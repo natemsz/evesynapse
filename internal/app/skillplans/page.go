@@ -764,9 +764,7 @@ func (app *plans) handleSkillPlanCreate(w http.ResponseWriter, r *http.Request) 
 	if name == "" {
 		name = "Untitled plan"
 	}
-	if len(name) > 80 {
-		name = name[:80]
-	}
+	name = module.Clip(name, 80)
 	if !app.userOwnsCharacter(ctx, userID, characterID) {
 		http.Redirect(w, r, "/skills/plans", http.StatusSeeOther)
 		return

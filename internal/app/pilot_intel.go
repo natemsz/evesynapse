@@ -160,11 +160,6 @@ func pctOf(n, top int64) int {
 	return max(3, int(n*100/top))
 }
 
-// likeEscape makes s a literal inside an ILIKE pattern.
-func likeEscape(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
-}
-
 // pilotAllTimeStats reads a pilot's solo kills and ISK
 // destroyed over their whole recorded history from the stored
 // daily aggregates folded at ingest. Profile-backed surfaces
@@ -294,7 +289,7 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 		chanIDs = append(chanIDs, c.ID)
 	}
 	if len(chanIDs) > 0 && utf8.RuneCountInString(v.Name) >= 3 && !strings.HasPrefix(v.Name, "Pilot #") {
-		if rows, err := app.queries.ListReportsNaming(ctx, db.ListReportsNamingParams{ChannelIds: chanIDs, Since: now.Add(-pilotReportsWindow), Pattern: likeEscape(v.Name)}); err == nil {
+		if rows, err := app.queries.ListReportsNaming(ctx, db.ListReportsNamingParams{ChannelIds: chanIDs, Since: now.Add(-pilotReportsWindow), Pattern: module.EscapeLike(v.Name)}); err == nil {
 			for _, r := range rows {
 				sys := names.system(r.SystemID)
 				p := pilotReport{Channel: chanName[r.ChannelID], System: sys.Name, Text: r.Text, By: r.Reporter, Ago: ageText(now, r.SeenAt)}
@@ -387,7 +382,7 @@ func (app *Application) handlePilotWatch(w http.ResponseWriter, r *http.Request)
 		flash(fmt.Sprintf("A channel watches up to %d pilots.", maxWatchPerChannel))
 		return
 	}
-	note := clipRunes(strings.TrimSpace(r.PostFormValue("note")), 140)
+	note := module.ClipRunes(strings.TrimSpace(r.PostFormValue("note")), 140)
 	if err := app.queries.AddIntelWatch(ctx, db.AddIntelWatchParams{ChannelID: c.ID, CharacterID: id, Note: note, AddedBy: ident.userID, AddedAt: time.Now().UTC()}); err != nil {
 		logging.Errorf("pilot watch: %v", err)
 		flash("That did not go through. Please try again.")

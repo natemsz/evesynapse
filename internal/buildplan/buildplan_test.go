@@ -10,8 +10,6 @@ import (
 	"errors"
 	"math"
 	"testing"
-
-	"evesynapse/internal/esi"
 )
 
 // ---------------------------------------------------------------------------
@@ -465,10 +463,9 @@ func TestPlanPriceHonesty(t *testing.T) {
 		t.Error("root cost must be incomplete when a price is missing")
 	}
 
-	// Adjusted price stands in when the average is absent.
 	root, err = Build(fixtureRecipes(), 1001, Input{
 		Runs:   1,
-		Prices: map[int64]esi.MarketPrice{34: {TypeID: 34, AdjustedPrice: 3.5}},
+		Prices: map[int64]float64{34: 3.5},
 	})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
@@ -513,7 +510,7 @@ func TestPlanJobFees(t *testing.T) {
 	// adjusted; index 5%, NPC station. Root's blueprint lists 2
 	// components + 10 mineral: EIV = 2x100 + 10x12 = 320, and
 	// the fee is 320 x (0.05 + 0.0025 + 0.04) = 29.6.
-	prices := map[int64]esi.MarketPrice{34: {TypeID: 34, AveragePrice: 10}}
+	prices := map[int64]float64{34: 10}
 	adjusted := map[int64]float64{34: 12, 1002: 100}
 	in := Input{Runs: 1, Prices: prices, Adjusted: adjusted, CostIndex: 0.05, FacilityTax: NPCFacilityTax}
 	root, err := Build(fixtureRecipes(), 1001, in)
@@ -564,7 +561,7 @@ func TestPlanJobFeesUnknown(t *testing.T) {
 	// No adjusted map: the fee stays unknown, never a zero.
 	root, err := Build(fixtureRecipes(), 1001, Input{
 		Runs:      1,
-		Prices:    map[int64]esi.MarketPrice{34: {TypeID: 34, AveragePrice: 10}},
+		Prices:    map[int64]float64{34: 10},
 		CostIndex: 0.05,
 	})
 	if err != nil {
@@ -577,7 +574,7 @@ func TestPlanJobFeesUnknown(t *testing.T) {
 	// the rest is still charged: 10 mineral at 12, 9%.
 	root, err = Build(fixtureRecipes(), 1001, Input{
 		Runs:      1,
-		Prices:    map[int64]esi.MarketPrice{34: {TypeID: 34, AveragePrice: 10}},
+		Prices:    map[int64]float64{34: 10},
 		Adjusted:  map[int64]float64{34: 12},
 		CostIndex: 0.05,
 	})
@@ -590,7 +587,7 @@ func TestPlanJobFeesUnknown(t *testing.T) {
 	// No index at all: unknown too, even with adjusted prices.
 	root, err = Build(fixtureRecipes(), 1001, Input{
 		Runs:     1,
-		Prices:   map[int64]esi.MarketPrice{34: {TypeID: 34, AveragePrice: 10}},
+		Prices:   map[int64]float64{34: 10},
 		Adjusted: map[int64]float64{34: 12, 1002: 100},
 	})
 	if err != nil {
@@ -606,7 +603,7 @@ func TestPlanResearchSaving(t *testing.T) {
 	// 9 at ME10, saving 10; the 2 components already round to 2
 	// either way. The component branch saves the same 10 under
 	// its own runs.
-	prices := map[int64]esi.MarketPrice{34: {TypeID: 34, AveragePrice: 10}}
+	prices := map[int64]float64{34: 10}
 	root, err := Build(fixtureRecipes(), 1001, Input{Runs: 1, Prices: prices})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
@@ -677,10 +674,10 @@ func TestPlanBuyVsBuildIncludesJobFeesAndOptimalChildren(t *testing.T) {
 	// Component market buy = 55 each (110 ISK total): cheaper in materials (100 < 110),
 	// BUT with a 17% system cost index + 4% SCC (21% fee) on adjusted EIV = 100,
 	// component JobCost = 21 ISK -> true build cost = 121 ISK > 110 ISK buy!
-	prices := map[int64]esi.MarketPrice{
-		34:   {TypeID: 34, AveragePrice: 10},
-		1002: {TypeID: 1002, AveragePrice: 55},
-		1001: {TypeID: 1001, AveragePrice: 250},
+	prices := map[int64]float64{
+		34:   10,
+		1002: 55,
+		1001: 250,
 	}
 	adjusted := map[int64]float64{34: 10, 1002: 55}
 	root, err := Build(fixtureRecipes(), 1001, Input{
@@ -731,7 +728,7 @@ func TestPlanDiamondDAGNoFalseCycleAndTrueCycle(t *testing.T) {
 		1008: {BlueprintTypeID: 2007, ProductTypeID: 1008, ProductQuantity: 1, TimeSeconds: 10,
 			Materials: []Material{{TypeID: 1007, Quantity: 1}}},
 	}
-	prices := map[int64]esi.MarketPrice{34: {AveragePrice: 10}}
+	prices := map[int64]float64{34: 10}
 
 	root, err := Build(src, 3001, Input{Runs: 1, Prices: prices})
 	if err != nil {

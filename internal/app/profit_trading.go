@@ -244,7 +244,7 @@ func (app *Application) handleProfitBasis(w http.ResponseWriter, r *http.Request
 	}
 	if err := app.queries.InsertManualCostBasis(ctx, db.InsertManualCostBasisParams{
 		PoolKind: kind, PoolID: poolID, TypeID: typeID, At: at.Add(-time.Second), Quantity: qty, UnitCost: unit,
-		Note: clip(strings.TrimSpace(r.Form.Get("note")), 200),
+		Note: module.Clip(strings.TrimSpace(r.Form.Get("note")), 200),
 	}); err != nil {
 		logging.Errorf("profit: manual basis for user %d: %v", userID, err)
 		back("Couldn't save that right now.")

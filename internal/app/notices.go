@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"evesynapse/internal/app/module"
 	"fmt"
 	json "github.com/goccy/go-json"
 	"html/template"
@@ -704,7 +705,7 @@ func (app *Application) sendNoticeNotifications(noticeID int64, title string) {
 		logging.Errorf("notices: recipients for %d: %v", noticeID, err)
 		return
 	}
-	ev := notifyEvent{Kind: notifyNotice, Key: fmt.Sprintf("%s|%d", notifyNotice, noticeID), Title: clip(title, notifyTitleMax), URL: "/"}
+	ev := notifyEvent{Kind: notifyNotice, Key: fmt.Sprintf("%s|%d", notifyNotice, noticeID), Title: module.Clip(title, notifyTitleMax), URL: "/"}
 	sent := 0
 	for _, userID := range users {
 		if ctx.Err() != nil {

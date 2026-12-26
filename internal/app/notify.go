@@ -208,7 +208,7 @@ func (c *notifyCollector) add(ev notifyEvent) {
 	}
 	c.keys[ev.Key] = true
 	if len(ev.Title) > notifyTitleMax {
-		ev.Title = clip(ev.Title, notifyTitleMax) + "…"
+		ev.Title = module.Clip(ev.Title, notifyTitleMax) + "…"
 	}
 	c.events = append(c.events, ev)
 }

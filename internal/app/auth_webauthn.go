@@ -895,10 +895,7 @@ func factorRegName(r *http.Request) string {
 		Name string `json:"name"`
 	}
 	json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&body)
-	name := strings.TrimSpace(body.Name)
-	if len(name) > 64 {
-		name = name[:64]
-	}
+	name := module.Clip(strings.TrimSpace(body.Name), 64)
 	if name == "" {
 		name = "Security key"
 	}

@@ -58,9 +58,7 @@ func planHouse(typicals, estSells map[int64]float64) map[int64]fitview.HouseValu
 // type at its house value, except that the build-cost tier never
 // prices a plan, and a zero or missing value is unpriced. (The guide
 // is not an input to resolution at all: no guide figure, average or
-// adjusted, can reach a plan price.) Resolved prices ride in
-// AveragePrice with the adjusted slot zeroed, so UnitPrice can never
-// fall through.
+// adjusted, can reach a plan price.)
 func TestResolvePlanPricesHouseOrder(t *testing.T) {
 	ids := []int64{1, 2, 3, 4, 5}
 	values := map[int64]fitview.HouseValue{
@@ -76,16 +74,8 @@ func TestResolvePlanPricesHouseOrder(t *testing.T) {
 		t.Fatalf("resolved %d prices, want %d: %v", len(out), len(want), out)
 	}
 	for id, price := range want {
-		p, ok := out[id]
-		if !ok {
-			t.Errorf("type %d missing from the resolved map", id)
-			continue
-		}
-		if p.AveragePrice != price || p.AdjustedPrice != 0 {
-			t.Errorf("type %d resolved = %+v, want average %v and no adjusted", id, p, price)
-		}
-		if got, known := buildplan.UnitPrice(out, id); !known || got != price {
-			t.Errorf("UnitPrice(%d) = %v/%v, want %v/true", id, got, known, price)
+		if out[id] != price {
+			t.Errorf("type %d resolved = %v, want %v", id, out[id], price)
 		}
 	}
 	// 3: a zero value is no price. 5: only a build cost stands
@@ -93,9 +83,6 @@ func TestResolvePlanPricesHouseOrder(t *testing.T) {
 	for _, id := range []int64{3, 5} {
 		if _, ok := out[id]; ok {
 			t.Errorf("type %d resolved, want it left unpriced", id)
-		}
-		if _, known := buildplan.UnitPrice(out, id); known {
-			t.Errorf("UnitPrice(%d) known, want unknown", id)
 		}
 	}
 }
@@ -111,7 +98,7 @@ func TestResolvePlanPricesHouseOrder(t *testing.T) {
 func TestPlanCarrierValueIsStoredEstSell(t *testing.T) {
 	ids, values := planCarrierSources()
 	prices := resolvePlanPrices(ids, values)
-	if got := prices[5001].AveragePrice; got != values[5001].Unit {
+	if got := prices[5001]; got != values[5001].Unit {
 		t.Fatalf("resolved hull price = %v, want the stored estimated sell %v", got, values[5001].Unit)
 	}
 	trees := planTestTrees(t, planCarrierRecipes(), 5001, buildplan.Input{

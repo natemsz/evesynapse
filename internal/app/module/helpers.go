@@ -31,12 +31,21 @@ func IDString(id int64) string {
 	return strconv.FormatInt(id, 10)
 }
 
-// Clip shortens s to at most max bytes without splitting a UTF-8 rune.
+// Clip shortens s to at most max bytes without splitting a character.
+// humanize.Clip counts characters and ends in an ellipsis instead.
 func Clip(s string, max int) string {
 	if len(s) <= max {
 		return s
 	}
 	return strings.ToValidUTF8(s[:max], "")
+}
+
+// ClipRunes shortens s to at most max characters.
+func ClipRunes(s string, max int) string {
+	if r := []rune(s); len(r) > max {
+		return string(r[:max])
+	}
+	return s
 }
 
 // GCMForKey builds an AES-GCM AEAD over key.

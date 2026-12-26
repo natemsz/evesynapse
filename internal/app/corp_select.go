@@ -215,7 +215,7 @@ func (app *Application) handleCorpSettingsSave(w http.ResponseWriter, r *http.Re
 		choices = append(choices, choice)
 	}
 	by := app.CorpActorFor(ctx, userID, corp).CharacterID
-	text := clip(strings.TrimSpace(r.Form.Get("srp_policy")), srpPolicyMax)
+	text := module.Clip(strings.TrimSpace(r.Form.Get("srp_policy")), srpPolicyMax)
 	if err := app.saveCorpSettings(ctx, owner, choices, text, by, time.Now().UTC()); err != nil {
 		logging.Errorf("corporation settings: save for corporation %d: %v", corp, err)
 		back("The settings could not be saved; check the server log.")

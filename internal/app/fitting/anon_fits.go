@@ -17,7 +17,6 @@ import (
 	"encoding/hex"
 	json "github.com/goccy/go-json"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -141,23 +140,7 @@ func (app *tool) handleFitSaveAnonymous(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "Pick a ship before sharing the fit.", http.StatusBadRequest)
 		return
 	}
-	name := strings.TrimSpace(req.Name)
-	if name == "" {
-		name = strings.TrimSpace(req.Fit.Name)
-	}
-	if name == "" {
-		name = "Unnamed fit"
-	}
-	if len(name) > 120 {
-		name = name[:120]
-	}
-	description := strings.TrimSpace(req.Description)
-	if len(description) > 500 {
-		description = description[:500]
-	}
-	req.Fit.Name = name
-	req.Fit.Description = description
-	req.Fit.Tags = fitview.ParseFitTags(req.Tags)
+	describeFit(&req.Fit, req.Name, req.Description, req.Tags)
 	raw, err := json.Marshal(req.Fit)
 	if err != nil {
 		http.Error(w, "That fitting couldn't be saved.", http.StatusBadRequest)
@@ -171,7 +154,7 @@ func (app *tool) handleFitSaveAnonymous(w http.ResponseWriter, r *http.Request) 
 	}
 	now := time.Now().UTC()
 	row, err := app.queries.CreateLocalFitting(ctx, db.CreateLocalFittingParams{
-		UserID: ownerID, Name: name, ShipTypeID: req.Fit.ShipTypeID,
+		UserID: ownerID, Name: req.Fit.Name, ShipTypeID: req.Fit.ShipTypeID,
 		ItemsJson: string(raw), IsPublic: false, IsDraft: false,
 		CreatedAt: now, UpdatedAt: now,
 	})

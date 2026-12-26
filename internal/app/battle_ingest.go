@@ -149,16 +149,16 @@ func fitFight(f *gamelog.Fight, now time.Time) string {
 	}
 	for i := range f.Tackles {
 		t := &f.Tackles[i]
-		t.From, t.To = truncate(t.From, battleMaxNameLen), truncate(t.To, battleMaxNameLen)
+		t.From, t.To = module.Clip(t.From, battleMaxNameLen), module.Clip(t.To, battleMaxNameLen)
 	}
 	for i := range f.Parties {
 		p := &f.Parties[i]
-		p.Name, p.Hull, p.Ticker = truncate(p.Name, battleMaxNameLen), truncate(p.Hull, battleMaxNameLen), truncate(p.Ticker, 16)
+		p.Name, p.Hull, p.Ticker = module.Clip(p.Name, battleMaxNameLen), module.Clip(p.Hull, battleMaxNameLen), module.Clip(p.Ticker, 16)
 		if len(p.Weapons) > battleMaxWeapons {
 			p.Weapons = p.Weapons[:battleMaxWeapons]
 		}
 		for j := range p.Weapons {
-			p.Weapons[j].Weapon = truncate(p.Weapons[j].Weapon, battleMaxNameLen)
+			p.Weapons[j].Weapon = module.Clip(p.Weapons[j].Weapon, battleMaxNameLen)
 		}
 	}
 	return ""
@@ -434,7 +434,7 @@ func (app *Application) handleAPIGameLog(w http.ResponseWriter, r *http.Request)
 	j.name = j.session
 	listener := gamelog.Listener(body)
 	if listener == "" {
-		listener = truncate(strings.TrimSpace(q.Get("listener")), battleMaxNameLen)
+		listener = module.Clip(strings.TrimSpace(q.Get("listener")), battleMaxNameLen)
 	}
 	charID := gamelog.SessionCharacter(j.session)
 	if listener == "" && charID == 0 {
@@ -599,7 +599,7 @@ func (app *Application) storeFight(ctx context.Context, userID, charID int64, f 
 		return 0, false, err
 	}
 	row, err := q.UpsertBattleFight(ctx, db.UpsertBattleFightParams{
-		UserID: userID, CharacterID: charID, Listener: f.Listener, SessionFile: truncate(f.Session, 64),
+		UserID: userID, CharacterID: charID, Listener: f.Listener, SessionFile: module.Clip(f.Session, 64),
 		StartedAt: f.Start.UTC(), EndedAt: f.End.UTC(),
 		DamageOut: dmgOut, DamageIn: dmgIn, RepsOut: repOut, RepsIn: repIn, CapIn: capIn,
 		PeakInDps: peak, PeakInAt: int32(peakAt), Pilots: int32(pilots),
@@ -662,16 +662,3 @@ func (app *Application) storeFight(ctx context.Context, userID, charID int64, f 
 	}
 	return row.ID, row.Inserted, nil
 }
-
-// truncate cuts s to at most n bytes on a rune boundary.
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	for n > 0 && !utf8RuneStart(s[n]) {
-		n--
-	}
-	return s[:n]
-}
-
-func utf8RuneStart(b byte) bool { return b&0xC0 != 0x80 }

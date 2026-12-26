@@ -97,7 +97,7 @@ func (app *Application) fillFleetReports(ctx context.Context, r *http.Request, v
 		keep.Set("owner", view.OwnerKey)
 	}
 	view.ClearHref = href()
-	if view.Query = truncate(strings.TrimSpace(r.URL.Query().Get("q")), 80); view.Query != "" {
+	if view.Query = module.Clip(strings.TrimSpace(r.URL.Query().Get("q")), 80); view.Query != "" {
 		keep.Set("q", view.Query)
 	}
 	beforeAt, beforeID, paged := parseKillmailCursor(r.URL.Query())

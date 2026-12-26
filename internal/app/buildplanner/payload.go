@@ -378,7 +378,7 @@ func planNumber(raw string, lo, hi float64) (float64, bool) {
 // planFinishPreset fills value/profit/shopping/schedule around a
 // rollup: product sell value, margin, verdict, buy lines, and the
 // slot-aware Gantt spans.
-func planFinishPreset(r *planRollup, root *buildplan.Node, prices map[int64]esi.MarketPrice, crew planCrew, nameOf func(int64) string) {
+func planFinishPreset(r *planRollup, root *buildplan.Node, prices map[int64]float64, crew planCrew, nameOf func(int64) string) {
 	t := &r.tot
 	// An empty list marshals as []: the client dereferences it.
 	t.Shopping = make([]planShopLine, 0, len(r.shop))
@@ -398,7 +398,7 @@ func planFinishPreset(r *planRollup, root *buildplan.Node, prices map[int64]esi.
 	}
 	// Unit first, then multiply: the client sees the same
 	// rounded unit, so both sides round identically.
-	if p, ok := buildplan.UnitPrice(prices, root.TypeID); ok {
+	if p, ok := prices[root.TypeID]; ok {
 		unit := planCents(p)
 		t.Value = unit * root.ProducedQty
 		t.Known = true
@@ -516,10 +516,10 @@ func planVerdictLine(landed, finished int64, onSale string) (text, cls string) {
 
 // planStockValue prices the aggregate stockpile for the hub
 // split: bought value comes from the preset, stock here.
-func planStockValue(stock map[int64]int64, prices map[int64]esi.MarketPrice) int64 {
+func planStockValue(stock map[int64]int64, prices map[int64]float64) int64 {
 	var total int64
 	for id, qty := range stock {
-		if p, ok := buildplan.UnitPrice(prices, id); ok {
+		if p, ok := prices[id]; ok {
 			total += planCents(p * float64(qty))
 		}
 	}
@@ -528,7 +528,7 @@ func planStockValue(stock map[int64]int64, prices map[int64]esi.MarketPrice) int
 
 // planTotalsFor adds one scenario's tree up into its canonical totals:
 // the one compute path every view reads.
-func planTotalsFor(root *buildplan.Node, prices map[int64]esi.MarketPrice, crew planCrew, stockValue int64, nameOf func(int64) string) planPresetTotals {
+func planTotalsFor(root *buildplan.Node, prices map[int64]float64, crew planCrew, stockValue int64, nameOf func(int64) string) planPresetTotals {
 	r := &planRollup{shop: make(map[int64]*planShopLine)}
 	r.tot.FeesKnown = true
 	r.add(root)
@@ -598,7 +598,7 @@ func planPathOK(path string) bool {
 
 // buildPlanPayload computes the client blob around the expanded
 // scenarios: their trees, and their canonical totals with schedules.
-func buildPlanPayload(trees planTrees, productID int64, prices map[int64]esi.MarketPrice, crew planCrew, stock map[int64]int64, nameOf func(int64) string, originOf func(int64, string) (string, string)) *planPayload {
+func buildPlanPayload(trees planTrees, productID int64, prices map[int64]float64, crew planCrew, stock map[int64]int64, nameOf func(int64) string, originOf func(int64, string) (string, string)) *planPayload {
 	stockValue := planStockValue(stock, prices)
 	totals := func(root *buildplan.Node) planPresetTotals {
 		return planTotalsFor(root, prices, crew, stockValue, nameOf)
@@ -635,8 +635,8 @@ func buildPlanPayload(trees planTrees, productID int64, prices map[int64]esi.Mar
 // sells now for the Bid). An item with no real market takes its estimated
 // value (the true value), as does a side with no order. Build-cost rows are
 // skipped so a plan never grades building against its own build cost.
-func planUnitPrices(rows map[int64]pricing.ItemPrice, regionID, productID int64, inputBuy, outputBuy bool) (map[int64]esi.MarketPrice, time.Time) {
-	out := make(map[int64]esi.MarketPrice, len(rows))
+func planUnitPrices(rows map[int64]pricing.ItemPrice, regionID, productID int64, inputBuy, outputBuy bool) (map[int64]float64, time.Time) {
+	out := make(map[int64]float64, len(rows))
 	var stamp time.Time
 	for id, ip := range rows {
 		if ip.Source == "build_cost" {
@@ -669,7 +669,7 @@ func planUnitPrices(rows map[int64]pricing.ItemPrice, regionID, productID int64,
 			price = ip.Mark
 		}
 		if price > 0 {
-			out[id] = esi.MarketPrice{TypeID: id, AveragePrice: price}
+			out[id] = price
 			if !ip.UpdatedAt.IsZero() && (stamp.IsZero() || ip.UpdatedAt.Before(stamp)) {
 				stamp = ip.UpdatedAt
 			}
@@ -702,15 +702,11 @@ func planMarketRegion(raw string) int64 {
 // is left out of the map, unpriced, like a type no tier knows. CCP's
 // guide prices play no part here; the guide still bases job fees, via
 // planAdjustedMap, because CCP defines the fee base on it.
-//
-// Resolved prices ride in AveragePrice with AdjustedPrice left
-// zero, so buildplan.UnitPrice reads exactly the resolved price
-// and can never fall through to an adjusted figure.
-func resolvePlanPrices(ids []int64, values map[int64]fitview.HouseValue) map[int64]esi.MarketPrice {
-	out := make(map[int64]esi.MarketPrice, len(ids))
+func resolvePlanPrices(ids []int64, values map[int64]fitview.HouseValue) map[int64]float64 {
+	out := make(map[int64]float64, len(ids))
 	for _, id := range ids {
 		if v, ok := values[id]; ok && v.Unit > 0 && !v.Build {
-			out[id] = esi.MarketPrice{TypeID: id, AveragePrice: v.Unit}
+			out[id] = v.Unit
 		}
 	}
 	return out
@@ -719,7 +715,7 @@ func resolvePlanPrices(ids []int64, values map[int64]fitview.HouseValue) map[int
 // planPricing is what a plan buys and sells at: a unit price per type, what
 // is on sale (buildplan.Input.Orders), and the market both come from.
 type planPricing struct {
-	Prices             map[int64]esi.MarketPrice
+	Prices             map[int64]float64
 	Orders             map[int64]pricing.SellBook
 	Market, MarketName string
 	Note               string

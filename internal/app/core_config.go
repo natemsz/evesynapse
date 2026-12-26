@@ -518,9 +518,7 @@ func (c Config) esiUserAgent() string {
 		}
 		return r
 	}, c.esiContact))
-	if len(contact) > 120 {
-		contact = contact[:120]
-	}
+	contact = module.Clip(contact, 120)
 	if contact != "" {
 		ua += "; " + contact
 	}

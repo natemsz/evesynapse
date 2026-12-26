@@ -42,6 +42,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"evesynapse/internal/app/module"
 	json "github.com/goccy/go-json"
 	"slices"
 	"strconv"
@@ -532,10 +533,7 @@ func (app *Application) recordResidueFailure(ctx context.Context, reportID int64
 	if prevErr == nil && prev.TextHash == hash {
 		attempts = prev.Attempts + 1
 	}
-	reason := passErr.Error()
-	if len(reason) > 300 {
-		reason = reason[:300]
-	}
+	reason := module.Clip(passErr.Error(), 300)
 	if attempts >= residueMaxAttempts {
 		if err := app.queries.MarkResidueDead(ctx, db.MarkResidueDeadParams{
 			ReportID: reportID, TextHash: hash, Attempts: attempts,
@@ -749,7 +747,7 @@ func validateResidueReply(in residueInput, raw string) []residueNote {
 				if e, ok := names[strings.ToLower(name)]; ok {
 					note = residueNote{Span: c.Span, Kind: c.Kind, EntityID: e.ID, EntityName: e.Name, N: boundN(c.N)}
 				} else {
-					note = residueNote{Span: c.Span, Kind: c.Kind, EntityName: capRunes(name, 128), N: boundN(c.N), Unconfirmed: true}
+					note = residueNote{Span: c.Span, Kind: c.Kind, EntityName: module.ClipRunes(name, 128), N: boundN(c.N), Unconfirmed: true}
 				}
 			}
 		case "count":
@@ -762,7 +760,7 @@ func validateResidueReply(in residueInput, raw string) []residueNote {
 			if name == "" {
 				continue
 			}
-			note = residueNote{Span: c.Span, Kind: c.Kind, EntityName: capRunes(name, 64), Unconfirmed: true}
+			note = residueNote{Span: c.Span, Kind: c.Kind, EntityName: module.ClipRunes(name, 64), Unconfirmed: true}
 		}
 		key := note.Span + "\x00" + note.Kind + "\x00" + strconv.FormatInt(note.EntityID, 10) + "\x00" + note.EntityName
 		if seen[key] {
@@ -773,13 +771,4 @@ func validateResidueReply(in residueInput, raw string) []residueNote {
 		notes = append(notes, note)
 	}
 	return notes
-}
-
-// capRunes bounds a stored name to n runes.
-func capRunes(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return string(r[:n])
 }

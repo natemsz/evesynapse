@@ -44,10 +44,6 @@ type characterLookupView struct {
 	NotFound bool
 }
 
-// likePattern escapes the characters LIKE gives a meaning to, so that
-// what was typed is matched as it stands.
-func likePattern(s string) string { return module.EscapeLike(s) }
-
 // findCharacters is the lookup: names containing q, or the character
 // with that id. Fewer than two characters of text find nothing, unless
 // they are a number.
@@ -56,7 +52,7 @@ func (app *Application) findCharacters(ctx context.Context, q string, limit int6
 	if _, err := strconv.ParseInt(q, 10, 64); err != nil && len([]rune(q)) < 2 {
 		return nil
 	}
-	rows, err := app.queries.FindCharacters(ctx, db.FindCharactersParams{Pattern: likePattern(q), Exact: q, RowLimit: limit})
+	rows, err := app.queries.FindCharacters(ctx, db.FindCharactersParams{Pattern: module.EscapeLike(q), Exact: q, RowLimit: limit})
 	if err != nil {
 		logging.Errorf("lookup: find characters: %v", err)
 		return nil

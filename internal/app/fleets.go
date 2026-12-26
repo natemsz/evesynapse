@@ -1063,7 +1063,7 @@ func (app *Application) renderFleet(w http.ResponseWriter, r *http.Request, op d
 	if op.Visibility == fleetPublic || facts.ViaToken {
 		data.HeadMeta = module.RenderPageMeta(module.PageMeta{
 			Title:       op.Title,
-			Description: clip(fmt.Sprintf("%s by %s, %s.", view.Kind, view.Owner, view.When), 160),
+			Description: module.Clip(fmt.Sprintf("%s by %s, %s.", view.Kind, view.Owner, view.When), 160),
 		})
 	}
 	app.render(ctx, w, http.StatusOK, "fleet.html", data)
@@ -1374,8 +1374,8 @@ func (app *Application) handleOpSignup(w http.ResponseWriter, r *http.Request) {
 		if !known {
 			role = ""
 		}
-		ship := clip(strings.TrimSpace(r.FormValue("ship")), opShortMax)
-		note := clip(strings.TrimSpace(r.FormValue("note")), opShortMax)
+		ship := module.Clip(strings.TrimSpace(r.FormValue("ship")), opShortMax)
+		note := module.Clip(strings.TrimSpace(r.FormValue("note")), opShortMax)
 		if response == opNo {
 			ship, role = "", "" // not coming: nothing to bring
 		}
@@ -1516,6 +1516,3 @@ func handleOldOpPath(w http.ResponseWriter, r *http.Request) {
 	}
 	http.Redirect(w, r, target, status)
 }
-
-// clip shortens s to at most max bytes without splitting a character.
-func clip(s string, max int) string { return module.Clip(s, max) }

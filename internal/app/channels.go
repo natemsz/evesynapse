@@ -702,7 +702,7 @@ func (app *Application) handleChannelReport(w http.ResponseWriter, r *http.Reque
 				}
 				quoted := make([]string, len(shown))
 				for i, s := range shown {
-					quoted[i] = "“" + clipRunes(s, 80) + "”"
+					quoted[i] = "“" + module.ClipRunes(s, 80) + "”"
 				}
 				msg += " Not read: " + strings.Join(quoted, " · ")
 				if len(skipped) > len(shown) {
@@ -749,7 +749,7 @@ func (app *Application) handleChannelReport(w http.ResponseWriter, r *http.Reque
 	base.Source = "form"
 	base.Clear = r.PostForm.Get("clear") != ""
 	text := strings.TrimSpace(r.PostForm.Get("text"))
-	base.Text = clipRunes(text, intelMaxText)
+	base.Text = module.ClipRunes(text, intelMaxText)
 	base.Pilots = base.Text
 	if n, err := strconv.ParseInt(strings.TrimSpace(r.PostForm.Get("hostiles")), 10, 32); err == nil && n > 0 && !base.Clear {
 		base.Hostiles = int32(min(n, 999)) // n fits 32 bits: ParseInt above
@@ -1020,7 +1020,7 @@ const (
 func (app *Application) postScanMessage(ctx context.Context, base db.InsertIntelReportParams, raw string, systemID int64, speaker string, at time.Time) int {
 	b := base
 	if speaker != "" {
-		b.Reporter = clipRunes(speaker, 40)
+		b.Reporter = module.ClipRunes(speaker, 40)
 	}
 	if !at.IsZero() && at.Before(base.CreatedAt.Add(time.Minute)) && at.After(base.CreatedAt.Add(-intelRetention)) {
 		b.SeenAt = at
@@ -1075,7 +1075,7 @@ func (app *Application) postChatLinesWith(ctx context.Context, base db.InsertInt
 		// character at the keyboard): what it makes is filed as
 		// theirs, not the account's first character's, so a roster
 		// naming them counts them as the reporter.
-		base.AuthorCharacterID, base.Reporter = speakerID, clipRunes(batchSpeaker, 40)
+		base.AuthorCharacterID, base.Reporter = speakerID, module.ClipRunes(batchSpeaker, 40)
 	}
 	asChat := ov.Kind == submitKindChat
 	// A scan pasted as chat lines is a scan, not chat: the same
@@ -1175,10 +1175,10 @@ func (app *Application) postChatLinesWith(ctx context.Context, base db.InsertInt
 		}
 		p := base
 		p.Source, p.SystemID, p.Clear, p.Hostiles = source, rep.SystemID, rep.Clear, int32(min(max(rep.Hostiles, 0), 999))
-		p.Text = clipRunes(rep.Text, intelMaxText)
+		p.Text = module.ClipRunes(rep.Text, intelMaxText)
 		p.Pilots = p.Text
 		if rep.Speaker != "" {
-			p.Reporter = clipRunes(rep.Speaker, 40)
+			p.Reporter = module.ClipRunes(rep.Speaker, 40)
 		}
 		if !rep.At.IsZero() && rep.At.Before(now.Add(time.Minute)) && rep.At.After(now.Add(-intelRetention)) {
 			p.SeenAt = rep.At
@@ -1230,7 +1230,7 @@ const (
 // one refusal left, and every skip here logs its reason and
 // the line's first fragment.
 func (app *Application) rescueRosterLine(ctx context.Context, base db.InsertIntelReportParams, nr intelchat.Report, source string) int {
-	frag := clipRunes(nr.Raw, 60)
+	frag := module.ClipRunes(nr.Raw, 60)
 	if strings.TrimSpace(nr.Text) == "" {
 		// Nothing but the chat's own shorthand ("clr", "nv",
 		// "+3"): with no system named, no roster stands in it.
@@ -1267,7 +1267,7 @@ func (app *Application) rescueRosterLine(ctx context.Context, base db.InsertInte
 	}
 	p.Clear = false
 	if nr.Speaker != "" {
-		p.Reporter = clipRunes(nr.Speaker, 40)
+		p.Reporter = module.ClipRunes(nr.Speaker, 40)
 	}
 	if !nr.At.IsZero() && nr.At.Before(base.CreatedAt.Add(time.Minute)) && nr.At.After(base.CreatedAt.Add(-intelRetention)) {
 		p.SeenAt = nr.At
@@ -1312,7 +1312,7 @@ func (app *Application) storeVerifiedRosterLine(ctx context.Context, base db.Ins
 	p.Pilots = p.Text
 	p.Clear = false
 	if nr.Speaker != "" {
-		p.Reporter = clipRunes(nr.Speaker, 40)
+		p.Reporter = module.ClipRunes(nr.Speaker, 40)
 	}
 	if !nr.At.IsZero() && nr.At.Before(base.CreatedAt.Add(time.Minute)) && nr.At.After(base.CreatedAt.Add(-intelRetention)) {
 		p.SeenAt = nr.At
@@ -1384,13 +1384,6 @@ func (app *Application) handleScanPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	back("Posted to " + c.Name + ".")
-}
-
-func clipRunes(s string, n int) string {
-	if utf8.RuneCountInString(s) <= n {
-		return s
-	}
-	return string([]rune(s)[:n])
 }
 
 func (app *Application) handleReportDelete(w http.ResponseWriter, r *http.Request) {

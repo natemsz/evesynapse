@@ -99,14 +99,6 @@ func charLink(viewer map[int64]bool, charID int64, name string) template.HTML {
 	return template.HTML(fmt.Sprintf(`<a href="/pilot/?character=%d">%s</a>`, charID, html.EscapeString(name)))
 }
 
-// killCharLink is charLink for kill contexts (killmail listings,
-// kill pages). The destination is the same as anywhere else,
-// the character's own sheet or the public pilot page, kept as
-// its own helper so kill templates name the context they mean.
-func killCharLink(viewer map[int64]bool, charID int64, name string) template.HTML {
-	return charLink(viewer, charID, name)
-}
-
 // killPageLink renders the "View kill" link for one killmail,
 // to the site's own kill page. An unknown id degrades to empty.
 func killPageLink(killmailID int64) template.HTML {
@@ -334,7 +326,6 @@ func linkFuncMap() template.FuncMap {
 		"itemLink":       itemLink,
 		"itemSublink":    itemSublink,
 		"charLink":       charLink,
-		"killCharLink":   killCharLink,
 		"killPageLink":   killPageLink,
 		"corpLink":       corpLink,
 		"allianceLink":   allianceLink,

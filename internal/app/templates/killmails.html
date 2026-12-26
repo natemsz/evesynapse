@@ -78,9 +78,9 @@
           <td data-sort="{{if .Warming}}0{{else}}{{.At.Unix}}{{end}}">{{if .Warming}}{{.Time}}{{else}}<a class="km-open" href="{{.Href}}" data-l-step="in" title="Show this kill">{{.Time}}</a>{{end}}</td>
           <td>{{placeLink .System}}</td>
           <td>{{if .Warming}}<small>details warming</small>{{else if .Loss}}<span class="badge loss">LOSS</span>{{else}}<span class="badge kill">KILL</span>{{end}}{{if .Solo}} <span class="kb-tag">solo</span>{{end}}</td>
-          <td>{{killCharLink $.ViewerChars .VictimID .Victim}}</td>
+          <td>{{charLink $.ViewerChars .VictimID .Victim}}</td>
           <td>{{if .ShipNoLink}}{{.Ship}}{{else}}{{itemLink .ShipTypeID .Ship}}{{end}}</td>
-          <td>{{killCharLink $.ViewerChars .FinalBlowID .FinalBlow}}{{if .YourBlow}} <span class="km-blow" title="Your final blow" aria-label="Your final blow">&#9733;</span>{{end}}</td>
+          <td>{{charLink $.ViewerChars .FinalBlowID .FinalBlow}}{{if .YourBlow}} <span class="km-blow" title="Your final blow" aria-label="Your final blow">&#9733;</span>{{end}}</td>
           <td>{{.Involved}}</td>
           <td class="num" data-sort="{{.ISK}}">{{if eq .Value "—"}}—{{else}}{{.Value}} ISK{{end}}</td>
           <td><small>{{killPageLink .KillmailID}}{{if .BattleHref}}<br><a href="{{.BattleHref}}">Fight analysis</a>{{end}}{{with .ReportHref}}<br><a href="{{.}}">Battle report</a>{{end}}</small></td>
@@ -112,7 +112,7 @@
     </div>
     {{end}}
     <dl class="insp-facts">
-      <div><dt>Victim</dt><dd>{{if .Row.VictimIsStructure}}{{.Row.CorpName}}{{else}}{{killCharLink $.ViewerChars .Row.VictimID .Row.VictimName}}{{end}}</dd></div>
+      <div><dt>Victim</dt><dd>{{if .Row.VictimIsStructure}}{{.Row.CorpName}}{{else}}{{charLink $.ViewerChars .Row.VictimID .Row.VictimName}}{{end}}</dd></div>
       {{if and .Row.CorpName (not .Row.VictimIsStructure)}}<div><dt>Corporation</dt><dd>{{.Row.CorpName}}</dd></div>{{end}}
       <div><dt>Where</dt><dd><span class="sec sec-{{.Row.SecTier}}">{{.Row.SecText}}</span> {{.Row.SystemName}}{{mapJump .Row.SystemID .Row.SystemName}}{{if .Row.RegionName}}, {{.Row.RegionName}}{{end}}</dd></div>
       <div><dt>Damage taken</dt><dd>{{.Damage}}</dd></div>

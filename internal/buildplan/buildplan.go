@@ -12,7 +12,6 @@ import (
 	"sort"
 	"strconv"
 
-	"evesynapse/internal/esi"
 	"evesynapse/internal/pricing"
 	"evesynapse/internal/reactionplan"
 )
@@ -112,7 +111,7 @@ type Input struct {
 	MEAll, TEAll *int
 	Owned        map[int64]OwnedBlueprint
 	Stock        map[int64]int64
-	Prices       map[int64]esi.MarketPrice // market-guide cache; nil = no prices at all
+	Prices       map[int64]float64 // one unit of each type; a type without one has no price
 	// Orders is what is on sale of each type. The plan buys the cheapest
 	// first, each place after the ones before it. A type with nothing on
 	// sale, or a nil map, costs its unit price.
@@ -296,24 +295,6 @@ func JobSeconds(baseSeconds, runs int64, te int) int64 {
 	return (baseSeconds*runs*int64(100-te) + 99) / 100
 }
 
-// UnitPrice picks the market-guide price for one type: the average
-// price when usable, the adjusted price behind it. ok=false when
-// the cache has nothing usable, callers say "no price data" and
-// never price at an invented zero.
-func UnitPrice(prices map[int64]esi.MarketPrice, typeID int64) (price float64, ok bool) {
-	p, hit := prices[typeID]
-	if !hit {
-		return 0, false
-	}
-	if p.AveragePrice > 0 {
-		return p.AveragePrice, true
-	}
-	if p.AdjustedPrice > 0 {
-		return p.AdjustedPrice, true
-	}
-	return 0, false
-}
-
 // The fixed terms of a manufacturing job's cost (EVE University,
 // "Manufacturing", Total job cost):
 //
@@ -447,7 +428,7 @@ type builder struct {
 	spare     map[int64]spare // what the plan's jobs have left over per type
 	bought    map[int64]int64 // what the plan already buys per type
 	undo      []func()        // the claims made so far, for a part that ends up bought
-	prices    map[int64]esi.MarketPrice
+	prices    map[int64]float64
 	orders    map[int64]pricing.SellBook
 	costIndex float64
 	adjusted  map[int64]float64
@@ -493,7 +474,7 @@ func (b *builder) release(mark int) {
 // units on sale after the ones the plan already buys. Units nobody has on
 // sale are counted as Missing and cost what the last ones on sale do.
 func (b *builder) price(n *Node) {
-	n.UnitPrice, n.PriceKnown = UnitPrice(b.prices, n.TypeID)
+	n.UnitPrice, n.PriceKnown = b.prices[n.TypeID]
 	n.BuyCost = n.UnitPrice * float64(n.Shortfall)
 	if b.orders == nil {
 		return

@@ -1,6 +1,7 @@
 package fitting
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -798,6 +799,17 @@ func browseKinds(raw, prefix string) []string {
 	return out
 }
 
+// unnamedFit is the name of a fit nobody named.
+const unnamedFit = "Unnamed fit"
+
+// describeFit puts what the save form says into the fit document: its
+// name (the form's, else the one the fit came with), description and tags.
+func describeFit(doc *fitview.FitDoc, name, description, tags string) {
+	doc.Name = module.Clip(cmp.Or(strings.TrimSpace(name), strings.TrimSpace(doc.Name), unnamedFit), 120)
+	doc.Description = module.Clip(strings.TrimSpace(description), 500)
+	doc.Tags = fitview.ParseFitTags(tags)
+}
+
 // handleFitSave serves POST /fittings/save/: create or update one
 // of the user's local fittings. The editor autosaves through this
 // same path: id 0 upserts the user's single draft row (never
@@ -834,23 +846,7 @@ func (app *tool) handleFitSave(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Pick a ship before saving the fit.", http.StatusBadRequest)
 		return
 	}
-	name := strings.TrimSpace(req.Name)
-	if name == "" {
-		name = strings.TrimSpace(req.Fit.Name)
-	}
-	if name == "" {
-		name = "Unnamed fit"
-	}
-	if len(name) > 120 {
-		name = name[:120]
-	}
-	description := strings.TrimSpace(req.Description)
-	if len(description) > 500 {
-		description = description[:500]
-	}
-	req.Fit.Name = name
-	req.Fit.Description = description
-	req.Fit.Tags = fitview.ParseFitTags(req.Tags)
+	describeFit(&req.Fit, req.Name, req.Description, req.Tags)
 	raw, err := json.Marshal(req.Fit)
 	if err != nil {
 		http.Error(w, "That fitting couldn't be saved.", http.StatusBadRequest)
@@ -868,7 +864,7 @@ func (app *tool) handleFitSave(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		isDraft = row.IsDraft
-		if isDraft && req.Promote && name != "Unnamed fit" {
+		if isDraft && req.Promote && req.Fit.Name != unnamedFit {
 			isDraft = false // the Save button names the draft: it becomes a real fit
 		}
 		if !isDraft {
@@ -880,7 +876,7 @@ func (app *tool) handleFitSave(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if err := app.queries.UpdateLocalFitting(ctx, db.UpdateLocalFittingParams{
-			Name: name, ShipTypeID: req.Fit.ShipTypeID, ItemsJson: string(raw),
+			Name: req.Fit.Name, ShipTypeID: req.Fit.ShipTypeID, ItemsJson: string(raw),
 			IsPublic: isPublic, IsDraft: isDraft, UpdatedAt: now, ID: id, UserID: userID,
 		}); err != nil {
 			logging.Errorf("fittings save: update %d: %v", id, err)
@@ -892,7 +888,7 @@ func (app *tool) handleFitSave(w http.ResponseWriter, r *http.Request) {
 		// duplicates.
 		id = draft.ID
 		if err := app.queries.UpdateLocalFitting(ctx, db.UpdateLocalFittingParams{
-			Name: name, ShipTypeID: req.Fit.ShipTypeID, ItemsJson: string(raw),
+			Name: req.Fit.Name, ShipTypeID: req.Fit.ShipTypeID, ItemsJson: string(raw),
 			IsPublic: false, IsDraft: true, UpdatedAt: now, ID: id, UserID: userID,
 		}); err != nil {
 			logging.Errorf("fittings save: update draft %d: %v", id, err)
@@ -901,12 +897,12 @@ func (app *tool) handleFitSave(w http.ResponseWriter, r *http.Request) {
 		}
 		isDraft = true
 	} else {
-		isDraft = !(req.Promote && name != "Unnamed fit")
+		isDraft = !(req.Promote && req.Fit.Name != unnamedFit)
 		if !isDraft {
 			isPublic = req.IsPublic && app.deps.ModuleEnabled("publicfits")
 		}
 		row, err := app.queries.CreateLocalFitting(ctx, db.CreateLocalFittingParams{
-			UserID: userID, Name: name, ShipTypeID: req.Fit.ShipTypeID,
+			UserID: userID, Name: req.Fit.Name, ShipTypeID: req.Fit.ShipTypeID,
 			ItemsJson: string(raw), IsPublic: isPublic, IsDraft: isDraft,
 			CreatedAt: now, UpdatedAt: now,
 		})

@@ -12,7 +12,6 @@ import (
 
 	"evesynapse/internal/buildplan"
 	db "evesynapse/internal/db/sqlc"
-	"evesynapse/internal/esi"
 	"evesynapse/internal/pricing"
 )
 
@@ -40,10 +39,10 @@ func planFixtureRecipes() buildplan.Source {
 
 func planFixtureName(id int64) string { return fmt.Sprintf("Type %d", id) }
 
-func planFixturePrices() map[int64]esi.MarketPrice {
-	return map[int64]esi.MarketPrice{
-		34:   {TypeID: 34, AveragePrice: 10},
-		1002: {TypeID: 1002, AveragePrice: 500},
+func planFixturePrices() map[int64]float64 {
+	return map[int64]float64{
+		34:   10,
+		1002: 500,
 	}
 }
 
@@ -73,7 +72,7 @@ func TestPlanSharedPartRunsOnce(t *testing.T) {
 		12:   {ProductTypeID: 12, ProductQuantity: 1, TimeSeconds: 10, Materials: []buildplan.Material{{TypeID: 1002, Quantity: 30}}},
 		1002: {ProductTypeID: 1002, ProductQuantity: 100, TimeSeconds: 1000, Materials: []buildplan.Material{{TypeID: 34, Quantity: 7}}},
 	}
-	prices := map[int64]esi.MarketPrice{34: {TypeID: 34, AveragePrice: 10}, 10: {TypeID: 10, AveragePrice: 5}}
+	prices := map[int64]float64{34: 10, 10: 5}
 	trees, err := expandPlan(recipes, 1, buildplan.Input{Prices: prices}, planCrew{}, url.Values{"pmask": {"full"}, "ov": {"0.0:b"}})
 	if err != nil {
 		t.Fatalf("expand plan: %v", err)
@@ -226,7 +225,7 @@ func TestPlanPayloadSchedule(t *testing.T) {
 // buying it finished would save.
 func TestPlanBuildsTheProductAtALoss(t *testing.T) {
 	prices := planFixturePrices()
-	prices[1001] = esi.MarketPrice{TypeID: 1001, AveragePrice: 50}
+	prices[1001] = 50
 	trees := planTestTrees(t, planFixtureRecipes(), 1001, buildplan.Input{
 		Runs: 1, Prices: prices, Adjusted: planFixtureAdjusted(),
 		CostIndex: 0.05,
@@ -390,7 +389,7 @@ func TestPlanPayloadOrigins(t *testing.T) {
 // few, and one cheap unit on sale does not make buying ten look cheap.
 func TestPlanBuysFromTheSellOrders(t *testing.T) {
 	prices := planFixturePrices()
-	prices[1002] = esi.MarketPrice{TypeID: 1002, AveragePrice: 40}
+	prices[1002] = 40
 	trees := planTestTrees(t, planFixtureRecipes(), 1001, buildplan.Input{
 		Runs: 10, Prices: prices, Adjusted: planFixtureAdjusted(), CostIndex: 0.05,
 		Orders: map[int64]pricing.SellBook{

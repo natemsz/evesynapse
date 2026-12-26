@@ -55,6 +55,7 @@ type plannerView struct {
 	Note            string
 	Warn            string
 	Liquidity       string
+	ValueWarning    string // the product's price is far over its estimated value
 	SettingsSummary string
 	EditHref        string
 	EditOpen        bool
@@ -136,6 +137,7 @@ type shopRow struct {
 	Stock  string
 	ToBuy  string
 	Cost   string
+	Warn   string // its price is far over the item's estimated value
 	cost   float64
 }
 
@@ -617,6 +619,7 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 		row := shopRow{TypeID: id, Name: g.name(id), Need: esi.FormatInt(n.Need), Stock: esi.FormatInt(n.FromStock), ToBuy: esi.FormatInt(n.ToBuy), Cost: "-", cost: c}
 		if price > 0 {
 			row.Cost = humanize.ISKCompact(c)
+			row.Warn = pricing.SellOrderWarning(price, r.prices[id].AskBest, r.prices[id].Mark)
 		} else {
 			row.cost = -1
 		}
@@ -664,6 +667,10 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 				depthSub += " · " + demandRow.Signal
 			}
 		}
+	}
+	v.ValueWarning = pricing.OutputWarning(v.Target, pr.Output[r.target], r.prices[r.target].Mark, e.OutputUnits)
+	if v.ValueWarning != "" && tone == "good" {
+		tone = "warn"
 	}
 	depthTone := ""
 	if !sellable && e.OutputUnits > 0 {

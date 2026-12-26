@@ -782,3 +782,24 @@ func TestRarelyMarketTradedCapitalContractHandoff(t *testing.T) {
 		t.Fatalf("NPC seeded item = %+v, want region_microstructure 1B", got)
 	}
 }
+
+// TestSellOrderWarning: a plan warns of a price far over the item's
+// estimated value, and only calls it manipulated when even the cheapest
+// order is.
+func TestSellOrderWarning(t *testing.T) {
+	for _, c := range []struct {
+		name                  string
+		unit, cheapest, value float64
+		want                  string
+	}{
+		{"a false listing", 729_900, 729_900, 208_117.09, "likely manipulated: 3.5 times its estimated value of 208.12\u00a0K ISK"},
+		{"more than the cheap orders hold", 349, 100, 100, "3.5 times its estimated value of 100 ISK: the cheaper orders run out"},
+		{"an ordinary spread", 140, 140, 100, ""},
+		{"no estimate", 729_900, 729_900, 0, ""},
+		{"nothing on sale", 0, 0, 100, ""},
+	} {
+		if got := SellOrderWarning(c.unit, c.cheapest, c.value); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}

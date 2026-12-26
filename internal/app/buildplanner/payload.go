@@ -96,6 +96,7 @@ type planNodeDTO struct {
 	Known     bool   `json:"known"`
 	Buy       int64  `json:"buy"`
 	OnSale    string `json:"onSale,omitempty"`
+	Warn      string `json:"warn,omitempty"` // Unit is far over the item's estimated value
 	Save      int64  `json:"save"`
 	SaveKnown bool   `json:"saveKnown"`
 	// BuildCost is what building this node's shortfall costs in its
@@ -234,6 +235,7 @@ type planShopLine struct {
 	Cost    int64  `json:"cost"`
 	Known   bool   `json:"known"`
 	OnSale  string `json:"onSale,omitempty"`
+	Warn    string `json:"warn,omitempty"`
 	missing int64
 }
 
@@ -359,12 +361,15 @@ type planPayload struct {
 	RxSlotsKnown bool   `json:"rxSlotsKnown,omitempty"`
 	// Crew is who the jobs are timed and slotted as; OwnerNote is set
 	// when the plan spans several characters.
-	Crew      planCrew         `json:"-"`
-	OwnerNote string           `json:"-"`
-	Root      *planNodeDTO     `json:"root"`
-	Full      planPresetTotals `json:"full"`
-	Optimized planPresetTotals `json:"optimized"`
-	BuyComp   planPresetTotals `json:"buyComp"`
+	Crew      planCrew `json:"-"`
+	OwnerNote string   `json:"-"`
+	// ValueWarning is set when the product's price is far over its
+	// estimated value: the margin counts on a price it may never fetch.
+	ValueWarning string           `json:"valueWarn,omitempty"`
+	Root         *planNodeDTO     `json:"root"`
+	Full         planPresetTotals `json:"full"`
+	Optimized    planPresetTotals `json:"optimized"`
+	BuyComp      planPresetTotals `json:"buyComp"`
 	// Custom is the reader's own mask (a preset plus per-node build or
 	// buy overrides, ?pmask=&ov=); absent without overrides.
 	Custom *planPresetTotals `json:"custom,omitempty"`
@@ -571,6 +576,39 @@ func planMaskFromQuery(q url.Values) (planPreset, map[string]bool, bool) {
 // planMaxOverrides bounds a custom mask's overrides.
 const planMaxOverrides = 500
 
+// warnOfPrices marks every part and buy line whose price is far over the
+// item's estimated value (pricing.SellOrderWarning), in every scenario.
+func (p *planPayload) warnOfPrices(m planPricing) {
+	warning := func(typeID, unit int64) string {
+		price := float64(unit) / 100
+		cheapest := price
+		if orders := m.Orders[typeID].Orders; len(orders) > 0 {
+			cheapest = orders[0].Price
+		}
+		return pricing.SellOrderWarning(price, cheapest, m.Values[typeID])
+	}
+	var parts func(n *planNodeDTO)
+	parts = func(n *planNodeDTO) {
+		if n == nil {
+			return
+		}
+		n.Warn = warning(n.ID, n.Unit)
+		for _, kid := range n.Kids {
+			parts(kid)
+		}
+	}
+	parts(p.Root)
+	for _, t := range []*planPresetTotals{&p.Full, &p.Optimized, &p.BuyComp, p.Custom} {
+		if t == nil {
+			continue
+		}
+		parts(t.Root)
+		for i := range t.Shopping {
+			t.Shopping[i].Warn = warning(t.Shopping[i].TypeID, t.Shopping[i].Unit)
+		}
+	}
+}
+
 // planPathOK accepts a node path: "0", then dot-separated child indexes.
 func planPathOK(path string) bool {
 	if path != "0" && !strings.HasPrefix(path, "0.") {
@@ -706,9 +744,10 @@ func resolvePlanPrices(ids []int64, values map[int64]fitview.HouseValue) map[int
 }
 
 // planPricing is what a plan buys and sells at: a unit price per type, what
-// is on sale (buildplan.Input.Orders), and the market both come from.
+// is on sale (buildplan.Input.Orders), and the market both come from. Values
+// is each type's estimated value there, which the prices are checked against.
 type planPricing struct {
-	Prices             map[int64]float64
+	Prices, Values     map[int64]float64
 	Orders             map[int64]pricing.SellBook
 	Market, MarketName string
 	Note               string
@@ -718,7 +757,7 @@ type planPricing struct {
 // ?input_mode=buy and ?output_mode=buy). The Forge's prices stand in for
 // what the market has none of.
 func (app *planner) planMarket(ctx context.Context, q url.Values, ids []int64, productID int64) planPricing {
-	m := planPricing{Market: plannerMarketGuide, MarketName: "The Forge"}
+	m := planPricing{Market: plannerMarketGuide, MarketName: "The Forge", Values: map[int64]float64{}}
 	regionID := planMarketRegion(q.Get("market"))
 	if regionID == 0 {
 		regionID = plannerForgeRegionID
@@ -738,6 +777,9 @@ func (app *planner) planMarket(ctx context.Context, q url.Values, ids []int64, p
 	} else {
 		m.Prices, _ = planUnitPrices(forge, plannerForgeRegionID, 0, false, false)
 	}
+	for id, ip := range forge {
+		m.Values[id] = ip.Mark
+	}
 	rows := forge
 	if regionID != plannerForgeRegionID {
 		rows, err = app.deps.GetItemPrices(ctx, regionID, ids)
@@ -755,6 +797,9 @@ func (app *planner) planMarket(ctx context.Context, q url.Values, ids []int64, p
 		return m
 	}
 	maps.Copy(m.Prices, local)
+	for id := range local {
+		m.Values[id] = rows[id].Mark
+	}
 	inLabel, outLabel := "sell", "sell"
 	if inputBuy {
 		inLabel = "buy"
@@ -775,8 +820,9 @@ func (app *planner) planMarket(ctx context.Context, q url.Values, ids []int64, p
 // planSellOrders is what regionID has on sale of ids, nil when it has no
 // orders on file at all: nothing is known to be missing there. An item
 // without a real market in either the region or The Forge (a hull that
-// trades by contract, a joke ask) keeps no orders and costs its value, as
-// in an appraisal.
+// trades by contract) keeps no orders and costs its value, as in an
+// appraisal. A listing far over the value is bought like any other and
+// carries a warning (warnOfPrices).
 func (app *planner) planSellOrders(ctx context.Context, regionID int64, ids []int64, local, forge map[int64]pricing.ItemPrice) map[int64]pricing.SellBook {
 	books, err := app.deps.SellBooks(ctx, regionID, ids)
 	if err != nil {
@@ -785,9 +831,8 @@ func (app *planner) planSellOrders(ctx context.Context, regionID int64, ids []in
 	if len(books) == 0 {
 		return nil
 	}
-	unreal := func(ip pricing.ItemPrice) bool { return ip.NoMarket || pricing.IsAskSpike(ip) }
 	for id, ip := range local {
-		if unreal(ip) && unreal(forge[id]) {
+		if ip.NoMarket && forge[id].NoMarket {
 			books[id] = pricing.SellBook{Cut: true}
 		}
 	}
@@ -1050,6 +1095,8 @@ func (app *planner) buildPlanPayloadView(ctx context.Context, a planPayloadArgs)
 	p.RxFacility = strings.TrimSpace(q.Get("rfac"))
 	p.RxSlotsFree, p.RxSlotsTotal, p.RxSlotsKnown = app.planFreeReactionSlots(ctx, chars, scoped)
 	p.OwnerNote = a.Crew.note(chars)
+	p.warnOfPrices(a.Pricing)
+	p.ValueWarning = pricing.OutputWarning(p.Name, a.Pricing.Prices[productID], a.Pricing.Values[productID], a.Trees.Full.ProducedQty)
 	app.writeBreakdowns(p)
 	raw, err := json.Marshal(p)
 	if err != nil {

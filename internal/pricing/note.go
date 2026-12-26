@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strconv"
 	"time"
+
+	"evesynapse/internal/humanize"
 )
 
 // NoMarketNote leads every no-real-market note; a page that also lists
@@ -86,6 +88,38 @@ func BookNote(bestBuy, bestSell float64) string {
 		return "At the hub: " + parts[0]
 	}
 	return "At the hub: " + parts[0] + ", " + parts[1]
+}
+
+// farOverValue is how many times its estimated value a price off the sell
+// orders has to be before a page warns of it: over an ordinary spread.
+const farOverValue = 1.5
+
+// SellOrderWarning warns of a unit price read off the sell orders that is
+// far over the item's estimated value; "" when it is not, or there is no
+// estimate. cheapest is the lowest order in it: with that one near the
+// value the price is high because the quantity is, not because of a listing
+// nobody trades at.
+func SellOrderWarning(unit, cheapest, value float64) string {
+	if value <= 0 || unit < farOverValue*value {
+		return ""
+	}
+	over := fmt.Sprintf("%.1f times its estimated value of %s ISK", unit/value, humanize.ISKCompact(value))
+	if cheapest < farOverValue*value {
+		return over + ": the cheaper orders run out"
+	}
+	return "likely manipulated: " + over
+}
+
+// OutputWarning is SellOrderWarning for what a plan makes and lists at the
+// lowest sell order, with what the units are worth at the estimated value.
+func OutputWarning(name string, unit, value float64, units int64) string {
+	warning := SellOrderWarning(unit, unit, value)
+	if warning == "" {
+		return ""
+	}
+	isk := humanize.ISKCompact
+	return fmt.Sprintf("The lowest sell order for %s, %s ISK, is %s. At that value the batch is worth %s ISK, not %s ISK.",
+		name, isk(unit), warning, isk(value*float64(units)), isk(unit*float64(units)))
 }
 
 // JoinNotes joins non-empty notes into one, in order.

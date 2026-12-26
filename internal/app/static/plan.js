@@ -206,7 +206,8 @@ function renderHeader(t) {
   var marginCls = "";
   if (t.profKnown) {
     setText("plan-margin", (t.profit > 0 ? "+" : "") + iskC(t.profit));
-    marginCls = signClass(t.profit);
+    // A gain counted on a doubtful price is a warning, not a gain.
+    marginCls = P.valueWarn && t.profit > 0 ? "warn" : signClass(t.profit);
     var sub = "";
     if (t.value > 0) sub = t.marginPct.toFixed(1) + "% of market value";
     if (t.elapsed > 0) {
@@ -217,10 +218,11 @@ function renderHeader(t) {
     setText("plan-margin", "—");
     setText("plan-margin-sub", marginNeeds(t));
   }
-  // The tile keeps its own class; the margin color rides beside it.
-  [["plan-margin", "l-stat-value"], ["plan-margin-sub", "l-stat-sub"]].forEach(function (pair) {
-    var el = $(pair[0]);
-    if (el) el.className = pair[1] + (marginCls ? " " + marginCls : "");
+  // Each keeps its own class; the margin color rides beside it.
+  [["plan-margin-tile", "l-stat bd-tile", marginCls === "warn" ? marginCls : ""],
+    ["plan-margin", "l-stat-value", marginCls], ["plan-margin-sub", "l-stat-sub", marginCls]].forEach(function (part) {
+    var el = $(part[0]);
+    if (el) el.className = part[1] + (part[2] ? " " + part[2] : "");
   });
   var verdict = $("plan-verdict");
   if (verdict) {
@@ -324,6 +326,7 @@ function nodeTitle(n) {
   } else {
     parts.push(coveredBy(n));
   }
+  if (n.warn && decide(n) === "buy") parts.push(n.warn);
   return parts.join(" · ");
 }
 
@@ -733,6 +736,7 @@ function renderInspector(t) {
     rows.push(["Nothing to do", coveredBy(n)]);
   }
   if (n.onSale) rows.push(["Market", n.onSale]);
+  if (n.warn) rows.push(["Price to buy", n.warn]);
   if (n.spare && n.short > 0) rows.push(["Left over from another job", intF(n.spare) + " of the " + intF(n.need) + " needed"]);
   html += '<dl class="insp-facts">' + rows.map(function (r) {
     return "<div><dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd></div>";
@@ -814,7 +818,8 @@ function renderBuyList(list, t) {
   } else {
     var total = t.materials;
     var rows = t.shopping.map(function (L) {
-      return "<tr><td>" + itemLink(L) + (L.onSale ? "<br><small>" + esc(L.onSale) + "</small>" : "") + "</td>" +
+      return "<tr><td>" + itemLink(L) + (L.onSale ? "<br><small>" + esc(L.onSale) + "</small>" : "") +
+        (L.warn ? '<br><small class="price-warn">' + esc(L.warn) + "</small>" : "") + "</td>" +
         '<td class="num">' + intF(L.qty) + "</td>" +
         '<td class="num">' + (L.known ? iskC(L.unit) : "—") + "</td>" +
         '<td class="num">' + (L.known ? iskC(L.cost) : "no price data") + "</td></tr>";

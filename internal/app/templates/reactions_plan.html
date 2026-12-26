@@ -52,6 +52,7 @@
 {{end}}
 
 {{if $v.Warn}}<p class="warn-note">{{$v.Warn}}</p>{{end}}
+{{with $v.ValueWarning}}<p class="warn-note">{{.}}</p>{{end}}
 {{if $v.Liquidity}}<p class="warn-note">{{$v.Liquidity}}</p>{{end}}
 {{if $v.Note}}<p class="notice"><small>{{$v.Note}}</small></p>{{end}}
 
@@ -140,7 +141,7 @@
     {{if $v.Shop}}
     <div class="tw"><table class="rx-table" data-narrow="cards">
       <thead><tr><th data-col="title">Material</th><th class="num">Need</th><th class="num">In stock</th><th class="num">To buy</th><th class="num" data-col="figure">Cost</th></tr></thead>
-      <tbody>{{range $v.Shop}}<tr><td>{{template "ui-item" (((itemRef .TypeID .Name).ItemPage).Sized "sm")}}</td><td class="num">{{.Need}}</td><td class="num">{{.Stock}}</td><td class="num">{{.ToBuy}}</td><td class="num">{{.Cost}}</td></tr>{{end}}</tbody>
+      <tbody>{{range $v.Shop}}<tr><td>{{template "ui-item" (((itemRef .TypeID .Name).ItemPage).Sized "sm")}}{{with .Warn}}<br><small class="price-warn">{{.}}</small>{{end}}</td><td class="num">{{.Need}}</td><td class="num">{{.Stock}}</td><td class="num">{{.ToBuy}}</td><td class="num">{{.Cost}}</td></tr>{{end}}</tbody>
     </table></div>
     {{if $v.Multibuy}}<details class="rx-mb"><summary>Multibuy text</summary><pre class="rx-multibuy" id="rx-multibuy">{{$v.Multibuy}}</pre></details>{{end}}
     {{else}}<p class="field-hint">Nothing to buy: stock and running jobs cover the chain.</p>{{end}}

@@ -2137,6 +2137,7 @@ table.is-narrow .spark-hover[data-spark-fallback] { border-bottom: 1px dotted va
    hover layer (under the line when the figure has one). */
 .price-note { font-size: var(--fs-xs); color: var(--muted); margin-left: 0.1em; line-height: 0; }
 .price-noted { cursor: help; }
+.price-warn { color: var(--warn); }
 .spark-note { display: block; font-size: var(--fs-xs); color: var(--text); line-height: 1.35; }
 .spark-note:not(:first-child) { margin-top: 0.35rem; padding-top: 0.3rem; border-top: 1px solid var(--box-edge); }
 #spark-layer {

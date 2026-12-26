@@ -13,6 +13,7 @@ import (
 	"evesynapse/internal/esi"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/markethistory"
+	"evesynapse/internal/pricing"
 	"evesynapse/internal/reactionplan"
 )
 
@@ -49,7 +50,7 @@ type screenRow struct {
 	PerRun           string
 	Input            string
 	Fees             string
-	Output           string
+	Output           template.HTML // with a note when the price is far over the item's value
 	Margin           string
 	MarginSort       float64
 	Profit           float64
@@ -136,7 +137,7 @@ func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 		for _, f := range p.g.formulas {
 			outputs[f.ProductTypeID] = true
 		}
-		in, out, _ := p.unitPrices(ctx, p.g.typeIDs(), outputs)
+		in, out, prices := p.unitPrices(ctx, p.g.typeIDs(), outputs)
 		pr := p.pricing(ctx, in, out)
 		demand := reactionDemand(ctx, p.deps, p.RegionID, p.g)
 		tf := fac.TimeFactor(p.Level)
@@ -173,8 +174,8 @@ func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 				row.Fees = humanize.ISKCompact(e.JobFees / runs)
 			}
 			row.Output = "-"
-			if pr.Output[f.ProductTypeID] > 0 {
-				row.Output = humanize.ISKCompact(e.Revenue / runs)
+			if unit := pr.Output[f.ProductTypeID]; unit > 0 {
+				row.Output = module.PriceNoted(humanize.ISKCompact(e.Revenue/runs), "", pricing.SellOrderWarning(unit, unit, prices[f.ProductTypeID].Mark))
 			}
 			row.Margin, row.SlotDay = "-", "-"
 			row.MarginSort, row.SlotDaySort, row.Profit = math.Inf(-1), math.Inf(-1), math.Inf(-1)

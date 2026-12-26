@@ -45,7 +45,7 @@ const wbDossierCap = 200
 
 // --- Roles ---------------------------------------------------------------
 
-// Workbench roles: the filter chips' buckets, by SDE group. The
+// Workbench roles: what the ships are filtered by, from the SDE group. The
 // labels are the design's; the membership is the SDE's group for
 // the type, nothing inferred per hull.
 var (
@@ -145,16 +145,28 @@ func wbCaps(group string) []string {
 
 // --- View ------------------------------------------------------------------
 
-// wbFilter is a chip over the ships or the pilots: it keeps the rows whose
-// data-<Group> names Value, and N says how many ships or pilots that is.
-type wbFilter struct {
-	Group, Value, Label string
-	N                   int
+// wbPick is a choice over the ships or the pilots: it keeps the rows whose
+// data-<Key> names the picked value. Its first option, Any, keeps them all.
+type wbPick struct {
+	Key, Name string
+	Options   module.Options
+	total     int
 }
 
-// wbFilters drops the chips that would keep every row or none.
-func wbFilters(total int, chips ...wbFilter) []wbFilter {
-	return slices.DeleteFunc(chips, func(c wbFilter) bool { return c.N == 0 || c.N == total })
+func newWbPick(key, name, anyLabel string, total int) *wbPick {
+	return &wbPick{Key: key, Name: name, Options: module.Options{{Label: anyLabel}}, total: total}
+}
+
+// add offers a value n rows have, unless it would keep every row or none.
+func (p *wbPick) add(value, label string, n int) {
+	if n > 0 && n < p.total {
+		p.Options = append(p.Options, module.Option{Value: value, Label: fmt.Sprintf("%s (%d)", label, n)})
+	}
+}
+
+// wbPicks drops the picks with nothing to choose.
+func wbPicks(picks ...*wbPick) []*wbPick {
+	return slices.DeleteFunc(picks, func(p *wbPick) bool { return len(p.Options) == 1 })
 }
 
 type wbInstance struct {
@@ -168,7 +180,7 @@ type wbHull struct {
 	Name    string
 	Class   string // SDE group
 	Sub     string // class, then the first item name the paste showed
-	Role    string // chip label
+	Role    string
 	RoleKey string
 	N       int
 	Grid    int // of N, how many on grid
@@ -183,6 +195,10 @@ func (h wbHull) Ref(page string) itemsheet.ItemRef {
 	return itemsheet.NewItemRef(h.TypeID, h.Name).WithSub(h.Sub).Link(page + "?open=" + wbPart("hull", h.TypeID)).Stepped("in")
 }
 
+// Alert is whether the hull's role changes what to do next: a bubble, or a
+// cyno.
+func (h wbHull) Alert() bool { return h.RoleKey == "dictor" || h.RoleKey == "recon" }
+
 type wbClassRow struct {
 	Class   string
 	Names   string
@@ -195,17 +211,41 @@ type wbClassRow struct {
 type wbPilot struct {
 	ID       int64
 	Name     string
-	CorpLine string // Corp [TICK] - Alliance, "" when not stored
+	CorpLine string // Corp [TICK] - Alliance, "" when not stored, or where the row's heading says it
 	Bucket   string // hostile | friendly | neutral | unknown
+	Standing string // the bucket in words, "" where the row's heading says it
 	Sec      string // dossier security status, "" when none stored
 	Age      string // dossier age ("6.6y", "19d old"), "" when none stored
-	History  string // "6 corps in history", "" when none stored
 	Young    bool   // dossier-backed: under 90 days old
 	Recent   bool   // dossier-backed: joined this corp within 7 days
 	KillHere bool   // the roster reading's own sighting: got a kill in this system this week
 	Kills    string // sighting line from the reading, "" when none
-	Facts    string // sec, age, history and kills, joined for the row's meta line
 	Detail   string // opens this pilot in the inspector, "" without a record
+}
+
+// Ref is the pilot's portrait and name, which open them in the inspector,
+// or their page when no record is stored.
+func (p wbPilot) Ref() itemsheet.ItemRef {
+	facts := slices.DeleteFunc([]string{p.Standing, p.CorpLine, p.Kills}, func(s string) bool { return s == "" })
+	r := itemsheet.ItemRef{Name: p.Name, Picture: portraitURL(p.ID, 64), Sub: strings.Join(facts, " · ")}
+	var warn []string
+	if p.KillHere {
+		warn = append(warn, "Kill here this week")
+	}
+	if p.Young {
+		warn = append(warn, "Under 90 days old")
+	}
+	if p.Recent {
+		warn = append(warn, "Joined under 7 days ago")
+	}
+	r.Warn = strings.Join(warn, " · ")
+	switch {
+	case p.Detail != "":
+		return r.Link(p.Detail).Stepped("in")
+	case p.ID > 0:
+		return r.Link(fmt.Sprintf("/pilot/?character=%d", p.ID))
+	}
+	return r
 }
 
 type wbAlliance struct {
@@ -220,11 +260,34 @@ type wbAlliance struct {
 	Pilots   []wbPilot
 }
 
+// Flags are the alliance's new faces in words, "" for none or not known.
+func (a wbAlliance) Flags() string {
+	var parts []string
+	if a.FlagsOK && a.Young > 0 {
+		parts = append(parts, humanize.Plural(a.Young, "pilot")+" under 90 days old")
+	}
+	if a.FlagsOK && a.Recent > 0 {
+		parts = append(parts, fmt.Sprintf("%d joined under 7 days ago", a.Recent))
+	}
+	return strings.Join(parts, " · ")
+}
+
 type wbDelta struct {
 	Name string
 	N    int    // how many changed hands
 	Dir  string // "added" | "left" | "grid"
-	Text string // the row's right-hand figure
+	Text string // the grid part of it
+}
+
+// Change is the hull's change in words: "2 more, 1 on grid now".
+func (d wbDelta) Change() string {
+	switch d.Dir {
+	case "added":
+		return strings.TrimSuffix(fmt.Sprintf("%d more, %s", d.N, d.Text), ", ")
+	case "left":
+		return fmt.Sprintf("%d gone", d.N)
+	}
+	return d.Text
 }
 
 type wbPilotDelta struct {
@@ -334,7 +397,9 @@ type workbenchView struct {
 	// The system.
 	SecText  string
 	SecTier  int
-	SysLine  string // "Catch - Nullsec"
+	RegionID int64
+	Region   string
+	Space    string // Highsec | Lowsec | Nullsec
 	HasStats bool
 	LastHour string // "151 jumps, 17 ships and 10 pods killed in the last hour"
 	Jumps1h  int64
@@ -348,13 +413,13 @@ type workbenchView struct {
 	PointBlank  int // ships within 50 km
 	Objects     int
 	Doctrine    string
-	ShipFilters []wbFilter
+	ShipPicks   []*wbPick
 	Types       []wbHull // aggregated by type (ships, then deployables)
 	Rows        []wbHull // individual rows, closest first
 	Classes     []wbClassRow
 
 	// Local panel.
-	PilotFilters []wbFilter
+	PilotPicks   []*wbPick
 	Alliances    []wbAlliance
 	AllPilots    []wbPilot
 	Unknown      []string
@@ -457,9 +522,7 @@ func (app *Application) buildWorkbench(ctx context.Context, rep db.IntelReport, 
 	v.SysName = sys.Name
 	v.SecText, v.SecTier = secRound(sys.Security)
 	region := names.region(sys.RegionID)
-	if region != "" {
-		v.SysLine = region + " · " + secClassWord(sys.Security)
-	}
+	v.Region, v.RegionID, v.Space = region, sys.RegionID, secClassWord(sys.Security)
 	// The snapshot's name: system, what the report is, region.
 	label := intelKindLabels[rep.Kind]
 	if label == "" {
@@ -553,6 +616,9 @@ func (app *Application) buildWorkbench(ctx context.Context, rep db.IntelReport, 
 			}
 			v.Hulls += n
 		}
+	}
+	if v.HasCounts {
+		v.Headline = localNotes(v.Headline)
 	}
 	app.wbFillSystem(ctx, v, rep.SystemID, names)
 	app.wbFillGang(ctx, v, rep, names)
@@ -744,14 +810,14 @@ func (app *Application) wbFillDScan(ctx context.Context, v *workbenchView, d *ds
 		onGrid += c.Grid
 		v.Objects += c.N
 	}
-	chips := []wbFilter{
-		{Group: "grid", Value: "on", Label: "On grid", N: onGrid},
-		{Group: "grid", Value: "off", Label: "Off grid", N: v.Objects - onGrid},
-	}
+	role := newWbPick("role", "Role", "Any role", v.Objects)
 	for _, slug := range wbRoleOrder {
-		chips = append(chips, wbFilter{Group: "role", Value: slug, Label: wbRoleLabel[slug], N: roleN[slug]})
+		role.add(slug, wbRoleLabel[slug], roleN[slug])
 	}
-	v.ShipFilters = wbFilters(v.Objects, chips...)
+	grid := newWbPick("grid", "Range", "Any range", v.Objects)
+	grid.add("on", "On grid", onGrid)
+	grid.add("off", "Off grid", v.Objects-onGrid)
+	v.ShipPicks = wbPicks(role, grid)
 	v.Doctrine = strings.Join(doctrineFlags(roleN), " + ")
 
 	// The aggregated table: ship types in the reading's own
@@ -918,24 +984,6 @@ func wbKg(m float64) string {
 
 // --- The local panel, the pilots' details ----------------------------------
 
-// wbFacts joins a pilot row's stored facts into its meta line.
-func wbFacts(p *wbPilot) string {
-	var parts []string
-	if p.Sec != "" {
-		parts = append(parts, "sec "+p.Sec)
-	}
-	if p.Age != "" {
-		parts = append(parts, p.Age)
-	}
-	if p.History != "" {
-		parts = append(parts, p.History)
-	}
-	if p.Kills != "" {
-		parts = append(parts, p.Kills)
-	}
-	return strings.Join(parts, " · ")
-}
-
 // wbBucketWord names a standing bucket the way the page speaks
 // of it; the buckets are channelStanding's.
 func wbBucketWord(b int) string {
@@ -1022,15 +1070,12 @@ func (p *wbPilot) settle(d *wbDossier, page string) {
 		p.Age = wbAge(d.ageDays)
 		p.Young = d.ageDays < 90
 	}
-	if n := len(d.payload.History); n > 0 {
-		p.History = humanize.Plural(n, "corp") + " in history"
-	}
 	p.Recent = d.joinDays >= 0 && d.joinDays <= 7
 }
 
-// wbPilotFilters are the chips over the pilots. The young and recent ones
-// need every pilot's record: over some of them they would understate.
-func wbPilotFilters(pilots []wbPilot, allSettled bool) []wbFilter {
+// wbPilotPicks are the choices over the pilots. New faces need every
+// pilot's record: over some of them the counts would understate.
+func wbPilotPicks(pilots []wbPilot, allSettled bool) []*wbPick {
 	n := map[string]int{}
 	for _, p := range pilots {
 		n[p.Bucket]++
@@ -1041,15 +1086,16 @@ func wbPilotFilters(pilots []wbPilot, allSettled bool) []wbFilter {
 			n["recent"]++
 		}
 	}
-	var chips []wbFilter
+	standing := newWbPick("standing", "Standing", "Any standing", len(pilots))
 	for _, b := range []string{"hostile", "neutral", "friendly", "unknown"} {
-		chips = append(chips, wbFilter{Group: "standing", Value: b, Label: wbBucketTitle(b), N: n[b]})
+		standing.add(b, wbBucketTitle(b), n[b])
 	}
+	faces := newWbPick("flag", "New faces", "New or not", len(pilots))
 	if allSettled {
-		chips = append(chips, wbFilter{Group: "flag", Value: "young", Label: "Under 90 days old", N: n["young"]},
-			wbFilter{Group: "flag", Value: "recent", Label: "Joined under 7 days ago", N: n["recent"]})
+		faces.add("young", "Under 90 days old", n["young"])
+		faces.add("recent", "Joined under 7 days ago", n["recent"])
 	}
-	return wbFilters(len(pilots), chips...)
+	return wbPicks(standing, faces)
 }
 
 // wbAge words a dossier age the way the roster shows it.
@@ -1091,7 +1137,7 @@ func (app *Application) wbFillLocal(ctx context.Context, v *workbenchView, chann
 			b := st.ofLocal(lp)
 			buckets[lp.ID] = b
 			counts[b]++
-			p := &wbPilot{ID: lp.ID, Name: lp.Name, Bucket: wbBucketWord(b)}
+			p := &wbPilot{ID: lp.ID, Name: lp.Name, Bucket: wbBucketWord(b), Standing: wbBucketTitle(wbBucketWord(b))}
 			// Corp line from the reading, tickers from the
 			// pilot's own settled record where it has one.
 			cn := corpName[lp.CorpID]
@@ -1123,14 +1169,13 @@ func (app *Application) wbFillLocal(ctx context.Context, v *workbenchView, chann
 				}
 			}
 			p.settle(d, v.Href)
+			p.KillHere = lp.LastSystem == systemID && !lp.LastKill.IsZero() && now.Sub(lp.LastKill) <= 7*24*time.Hour
 			if lp.Kills > 0 {
 				p.Kills = humanize.Plural(int(lp.Kills), "kill")
-				if lp.LastSystem > 0 {
+				if lp.LastSystem > 0 && !p.KillHere {
 					p.Kills += " · last in " + names.system(lp.LastSystem).Name
 				}
 			}
-			p.KillHere = lp.LastSystem == systemID && !lp.LastKill.IsZero() && now.Sub(lp.LastKill) <= 7*24*time.Hour
-			p.Facts = wbFacts(p)
 			byID[lp.ID] = p
 			v.AllPilots = append(v.AllPilots, *p)
 		}
@@ -1139,7 +1184,7 @@ func (app *Application) wbFillLocal(ctx context.Context, v *workbenchView, chann
 			v.Hostile, v.Friendly = counts[bucketHostile], counts[bucketFriendly]
 			v.Neutral, v.Unclass = counts[bucketNeutral], counts[bucketUnknown]
 		}
-		v.PilotFilters = wbPilotFilters(v.AllPilots, len(dossiers) == len(local.Pilots))
+		v.PilotPicks = wbPilotPicks(v.AllPilots, len(dossiers) == len(local.Pilots))
 		// Alliance sections, in the reading's own order; a
 		// corporation outside any alliance is its own section,
 		// and any pilot no group claims falls into a last one.
@@ -1176,6 +1221,14 @@ func (app *Application) wbFillLocal(ctx context.Context, v *workbenchView, chann
 			for b, word := range map[int]string{bucketHostile: "hostile", bucketFriendly: "friendly", bucketNeutral: "neutral"} {
 				if bc[b]*2 > len(members) {
 					sec.Badge, sec.BadgeKey = wbBucketTitle(word), word
+				}
+			}
+			for i := range sec.Pilots {
+				if sec.Pilots[i].Bucket == sec.BadgeKey {
+					sec.Pilots[i].Standing = ""
+				}
+				if len(corps) == 1 {
+					sec.Pilots[i].CorpLine = ""
 				}
 			}
 			if len(corps) > 1 || (len(corps) == 1 && corps[0] != sec.Name) {
@@ -1241,7 +1294,7 @@ func (app *Application) wbFillLocal(ctx context.Context, v *workbenchView, chann
 				b = bucketFriendly
 			}
 			buckets[ap.ID] = b
-			p := wbPilot{ID: ap.ID, Name: ap.Name, Bucket: wbBucketWord(b)}
+			p := wbPilot{ID: ap.ID, Name: ap.Name, Bucket: wbBucketWord(b), Standing: wbBucketTitle(wbBucketWord(b))}
 			if d := dossiers[ap.ID]; d != nil {
 				if d.payload.Corp.Name != "" {
 					p.CorpLine = d.payload.Corp.Name
@@ -1254,10 +1307,9 @@ func (app *Application) wbFillLocal(ctx context.Context, v *workbenchView, chann
 				}
 			}
 			p.settle(dossiers[ap.ID], v.Href)
-			p.Facts = wbFacts(&p)
 			v.AllPilots = append(v.AllPilots, p)
 		}
-		v.PilotFilters = wbPilotFilters(v.AllPilots, len(dossiers) == len(analysis.Pilots))
+		v.PilotPicks = wbPilotPicks(v.AllPilots, len(dossiers) == len(analysis.Pilots))
 		v.fillPilotDetails(dossiers, buckets)
 		return
 	}
@@ -1338,11 +1390,11 @@ func (app *Application) wbFillSystem(ctx context.Context, v *workbenchView, syst
 	if sov, err := app.queries.GetSystemSovereignty(ctx, systemID); err == nil {
 		switch {
 		case sov.AllianceID > 0:
-			v.Sov = "Sov: " + names.alliance(sov.AllianceID)
+			v.Sov = names.alliance(sov.AllianceID)
 		case sov.CorporationID > 0:
-			v.Sov = "Sov: " + names.corp(sov.CorporationID)
+			v.Sov = names.corp(sov.CorporationID)
 		case sov.FactionID > 0 && sov.FactionName != "":
-			v.Sov = "Sov: " + sov.FactionName
+			v.Sov = sov.FactionName
 		}
 	}
 	neighbours, err := app.queries.ListSDESystemNeighbours(ctx, systemID)
@@ -1478,7 +1530,7 @@ func (app *Application) wbFillDiffSets(v *workbenchView, curRes *scanResult, cur
 			left = append(left, wbDelta{Name: n, N: p.N - c.N, Dir: "left"})
 		case c.Known && p.Known && c.Grid != p.Grid:
 			grid = append(grid, wbDelta{Name: n, Dir: "grid",
-				Text: fmt.Sprintf("on grid %d → %d", p.Grid, c.Grid)})
+				Text: fmt.Sprintf("%d on grid, %d before", c.Grid, p.Grid)})
 		}
 	}
 	byN := func(ds []wbDelta) {

@@ -948,6 +948,7 @@ rect.l-flow-down { fill: var(--bad); }
 .bp-main > .l-pane-bar {
   position: static;
 }
+.l-stack > .l-pane-bar { margin-bottom: 0; }
 /* A side pane is short of height, and its title sits close to its list. */
 .l-pane--dir > .l-pane-bar { margin-bottom: var(--space-1); }
 .l-panes > .l-pane:first-child > .l-pane-bar {
@@ -1354,6 +1355,12 @@ tbody > tr > td:first-child { box-shadow: inset var(--row-edge-w, 0px) 0 0 var(-
 /* The marks inherit, so a table nested in a marked row starts clean. */
 td table { --row-edge: transparent; --row-edge-w: 0px; }
 #main-content table.is-narrow > :is(tbody, tfoot) > tr > td:first-child { box-shadow: none; }
+
+/* A row that names the rows under it, <th scope="rowgroup">, is a kicker
+   over them. */
+tbody > tr > th[scope="rowgroup"] { padding-top: var(--space-3); font: var(--fw-display) var(--fs-xs)/1.4 var(--font-display); letter-spacing: 0.06em; text-align: left; text-transform: uppercase; color: var(--text-bright); }
+th[scope="rowgroup"] small { font-family: var(--font-body); letter-spacing: 0; text-transform: none; }
+#main-content table.is-narrow > tbody > tr > th[scope="rowgroup"] { grid-column: 1 / -1; padding-top: var(--space-2); }
 
 /* Highlighted rows (the active character, your own war): one
    selection paint from the theme's accent, laid over the solid

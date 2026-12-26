@@ -1640,6 +1640,24 @@ func localSentence(l *localReading, scanned bool, systemID, posterID int64, now 
 	return s + ".", counts
 }
 
+// localNotes is what a local's sentence says besides its counts, for a page
+// that shows those as figures. Any other sentence is returned whole.
+func localNotes(sentence string) string {
+	n, rest, _ := strings.Cut(sentence, " in local")
+	rest, partial := strings.CutPrefix(rest, " (partial roster)")
+	if _, err := strconv.Atoi(n); err != nil || !strings.HasPrefix(rest, ": ") {
+		return sentence
+	}
+	_, notes, _ := strings.Cut(rest, "; ")
+	if partial {
+		notes = strings.TrimSuffix("partial roster; "+notes, "; ")
+	}
+	if notes == "" {
+		return ""
+	}
+	return strings.ToUpper(notes[:1]) + notes[1:]
+}
+
 // fleetSentence synthesises a fleet composition: its members are
 // named by their rows outright, so attribution is plain, and the
 // counts by standing carry each bucket's hulls. A composition

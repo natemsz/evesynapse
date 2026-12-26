@@ -22,6 +22,8 @@
 .wbd-map { overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--r-sm); }
 .wbd-map :is(.map-bar, .map-layers, .map-legend, .map-layer-legend, .map-card, .map-keys, .map-share, .map-shot, .map-mark) { display: none !important; }
 .wbd-map .map-stage { height: clamp(14rem, 34dvh, 24rem); }
+/* On a phone the threads come first, and the map after them. */
+@container page (width < 46rem) { .wbd-map { order: 1; } }
 /* The full map page bleeds the map past its frame; here it sits in a box. */
 .wbd-map .map { margin: 0; }
 

@@ -592,10 +592,13 @@ off.
   pictures), `Count n` ("x5" after the name),
   `CountFirst n` ("5 x" before it), `WithSub`, `Tier key` (the pip:
   `itemsheet.MetaTier(group).Key`: t2, t3, storyline, faction,
-  officer, deadspace, abyssal, or bpc). Classes: `.itm`,
+  officer, deadspace, abyssal, or bpc). In Go, `Warn` is a line under
+  the sub-line in the warning color, and `Picture` is an address of its
+  own for a row that is no item: the Intel Workbench's pilots are the
+  same row as its ships. Classes: `.itm`,
   `.itm--{xs,sm,md,lg}`, `.itm--trunc`, `.itm--noicon`, `.itm-pic`,
   `.itm-icon`, `.itm-meta.meta-<tier>`, `.itm-name`, `.itm-qty`,
-  `.itm-sub`.
+  `.itm-sub`, `.itm-warn`.
 - **`{{template "ui-attr-row" .}}`** takes an `itemsheet.AttrRow`:
   the kind's glyph and color, label, value (linked when `Link` is
   set), and under a changed value its base and change, `good` or
@@ -835,6 +838,13 @@ the note in the same layer, under the sparkline when `card` has one
 (`.spark-note`); with JS off the note rides as the title. The words
 come from the pricing engine (`pricing.ValueNote`, `pricing.BookNote`),
 never from a page.
+
+A planner counts on the sell orders that are really there, so it keeps
+their price and warns when it is over 1.5 times the item's estimated
+value: `pricing.SellOrderWarning` words it for a line of a buy list
+(`.price-warn`), and `pricing.OutputWarning` says above the page what the
+batch is worth at that value. A gain counted on such a price takes the
+warning color, not the gain's.
 
 ### Chart hover columns
 
@@ -1429,6 +1439,12 @@ on the markup:
   with more. Past Fleets is the worked example.
 - `data-col="extra"` on a header cell leaves that column out when there
   is no room.
+- `class="mid"` on a header cell and its cells centers a short mark of
+  its own width under its heading: a badge, a trend line, a percent
+  change. Figures stay `.num`, aligned right.
+- `<th scope="rowgroup" colspan="…">` in a row of its own names the rows
+  under it, one `tbody` a group (the Intel Workbench's pilots by
+  alliance). It reads as a kicker in a table and in its narrow form.
 - `class="wrap-heads"` on a table of many columns lets its headings
   wrap, so the figures set the widths and it stays a table longer
   (Trends, the Reaction Screener).
@@ -2319,6 +2335,7 @@ With less room: as many to a row as there is room for, down to one.
 - `.pos, .neg`: on a cell: good news in green, bad news in red, in the reader's own colors
 - `.narrow-only`: on text in a cell: it shows only when the table is not a table, such as a unit the header gave
 - `.wide-only`: on text in a cell: it shows only while the table is a table, such as a second line a phone can do without
+- `<th scope="rowgroup">`: alone in a row, with colspan: it names the rows under it. Give each group its own tbody
 - `.yours`: on a row: it is highlighted
 - `data-long`: on any other list of over 30 entries: on a phone it shows 25 and a Show all button, as a table does by itself
 - `data-row-sel`: on a row, with data-sel naming the address of a link in it: the whole row can be clicked

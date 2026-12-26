@@ -1,40 +1,36 @@
-// The intel workbench's open report (intel_workbench.html): the chips over
+// The intel workbench's open report (intel_workbench.html): the choices over
 // its ships and pilots, and the inspector a ship, a pilot or the paste box
 // opens in. The server renders every part; this shows, hides and posts.
 // Loaded only on the workbench page (base.html).
 (function () {
   "use strict";
 
-  // --- Chips ------------------------------------------------------------
-  // A chip keeps the rows whose data-<group> names its value. One value of
-  // a group is on at a time, and pressing it again lets go of it. Rows that
-  // say nothing about a group are not its business.
-  function filter(panel) {
-    var on = Array.from(panel.querySelectorAll('[data-wb-filter][aria-pressed="true"]')).map(function (chip) {
-      return { group: chip.getAttribute("data-wb-filter"), value: chip.value };
-    });
-    var list = '[data-role], [data-standing]';
-    panel.querySelectorAll(list).forEach(function (row) {
-      row.hidden = !on.every(function (f) {
-        return (row.getAttribute("data-" + f.group) || "").split(" ").indexOf(f.value) >= 0;
+  // --- The choices over a list --------------------------------------------
+  // One picks how the ships or the pilots are grouped, which is the panel
+  // that shows. The others keep the rows whose data-<key> names the picked
+  // value.
+  function sift(list) {
+    var view = list.querySelector("[data-wb-view]");
+    var on = Array.from(list.querySelectorAll("[data-wb-filter]")).filter(function (pick) { return pick.value; });
+    function kept(row) {
+      return on.every(function (pick) {
+        return (row.getAttribute("data-" + pick.getAttribute("data-wb-filter")) || "").split(" ").indexOf(pick.value) >= 0;
       });
-    });
-    panel.querySelectorAll("[data-wb-group]").forEach(function (group) {
-      group.hidden = !group.querySelector("[data-standing]:not([hidden])");
-    });
-    panel.querySelectorAll("[data-wb-none]").forEach(function (note) {
-      note.hidden = !on.length || !!Array.from(note.parentElement.querySelectorAll(list)).find(function (row) { return !row.hidden; });
+    }
+    list.querySelectorAll("[data-wb-panel]").forEach(function (panel) {
+      var rows = Array.from(panel.querySelectorAll("[data-role], [data-standing]"));
+      rows.forEach(function (row) { row.hidden = !kept(row); });
+      panel.querySelectorAll("[data-wb-group]").forEach(function (head) {
+        head.hidden = !head.parentElement.querySelector("[data-standing]:not([hidden])");
+      });
+      panel.querySelector("[data-wb-none]").hidden = rows.some(function (row) { return !row.hidden; });
+      panel.hidden = !!view && panel.id !== view.value;
     });
   }
-  function press(chip) {
-    var panel = chip.closest(".wb-side"), was = chip.getAttribute("aria-pressed") === "true";
-    panel.querySelectorAll('[data-wb-filter="' + chip.getAttribute("data-wb-filter") + '"]').forEach(function (other) {
-      var on = other === chip && !was;
-      other.setAttribute("aria-pressed", String(on));
-      other.classList.toggle("on", on);
-    });
-    filter(panel);
-  }
+  document.addEventListener("change", function (e) {
+    var picks = e.target.closest && e.target.closest("[data-wb-picks]");
+    if (picks) sift(picks.closest("[data-wb-list]"));
+  });
 
   // --- The inspector ----------------------------------------------------
   // The address names the open part (?open=hull-587), as the server reads
@@ -78,8 +74,6 @@
 
   document.addEventListener("click", function (e) {
     if (e.defaultPrevented || !e.target.closest) return;
-    var chip = e.target.closest("[data-wb-filter]");
-    if (chip) { press(chip); return; }
     var a = e.target.closest(".wbd a[href]");
     if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // a new tab is a plain link
     var con = a.closest(".wbd"), href = a.getAttribute("href");
@@ -130,9 +124,15 @@
     });
   });
 
-  // The chips are only counts until they can filter.
+  // Without this file every grouping shows under its own heading.
   function wake(root) {
-    root.querySelectorAll("[data-wb-filter]").forEach(function (chip) { chip.disabled = false; });
+    root.querySelectorAll("[data-wb-list]").forEach(function (list) {
+      var picks = list.querySelector("[data-wb-picks]");
+      if (!picks) return;
+      picks.hidden = false;
+      list.querySelectorAll("[data-wb-panel] > h4").forEach(function (h) { h.hidden = true; });
+      sift(list);
+    });
   }
   window.EveSynapseContent.onReady(wake);
   wake(document);

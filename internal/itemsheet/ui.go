@@ -27,6 +27,8 @@ type ItemRef struct {
 	Qty       int64
 	QtyPrefix bool   // "5 x Name" instead of "Name x5"
 	Sub       string // a second line under the name
+	Warn      string // a line under that, for what asks for a second look
+	Picture   string // the picture's address, for a row that is no item: a pilot
 	// MetaTier is the tier pip's class key (MetaTier(group).Key):
 	// t2, t3, storyline, faction, officer, deadspace, abyssal or bpc;
 	// "" and t1 show none.
@@ -63,6 +65,9 @@ func (r ItemRef) Px() int {
 // Src is the icon's address on the image server, at the smallest size
 // the server offers that covers the drawn size on a 2x screen.
 func (r ItemRef) Src() string {
+	if r.Picture != "" {
+		return r.Picture
+	}
 	size := 32
 	if r.Px() > 16 {
 		size = 64

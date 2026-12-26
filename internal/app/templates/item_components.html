@@ -22,7 +22,7 @@
     {{- if and .QtyText .QtyPrefix}}<span class="itm-qty">{{.QtyText}}</span>{{end -}}
     {{- if .Href}}<a class="itm-name" href="{{.Href}}"{{with .Step}} data-l-step="{{.}}"{{end}}{{if .Truncate}} title="{{.Name}}"{{end}}>{{.Name}}</a>{{else}}<span class="itm-name"{{if .Truncate}} title="{{.Name}}"{{end}}>{{.Name}}</span>{{end -}}
     {{- if and .QtyText (not .QtyPrefix)}}<span class="itm-qty">{{.QtyText}}</span>{{end -}}
-  </span>{{with .Sub}}<span class="itm-sub">{{.}}</span>{{end}}</span>
+  </span>{{with .Sub}}<span class="itm-sub">{{.}}</span>{{end}}{{with .Warn}}<span class="itm-sub itm-warn">{{.}}</span>{{end}}</span>
 </span>{{end}}{{end}}
 
 {{define "ui-attr-row"}}{{with .}}{{if .Resists}}

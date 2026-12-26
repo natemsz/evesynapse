@@ -64,6 +64,7 @@
 .itm-name { min-width: 0; overflow-wrap: break-word; }
 span.itm-name { color: var(--text-bright); }
 .itm-sub { color: var(--muted); font-size: var(--fs-xs); }
+.itm-warn { color: var(--warn); }
 .itm-qty { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .itm--trunc, .itm--trunc .itm-body, .itm--trunc .itm-line { overflow: hidden; }
 .itm--trunc .itm-name, .itm--trunc .itm-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }

@@ -81,6 +81,7 @@ var dataPieces = []Piece{
 			{".pos, .neg", "on a cell: good news in green, bad news in red, in the reader's own colors"},
 			{".narrow-only", "on text in a cell: it shows only when the table is not a table, such as a unit the header gave"},
 			{".wide-only", "on text in a cell: it shows only while the table is a table, such as a second line a phone can do without"},
+			{`<th scope="rowgroup">`, "alone in a row, with colspan: it names the rows under it. Give each group its own tbody"},
 			{".yours", "on a row: it is highlighted"},
 			{"data-long", "on any other list of over 30 entries: on a phone it shows 25 and a Show all button, as a table does by itself"},
 			{"data-row-sel", "on a row, with data-sel naming the address of a link in it: the whole row can be clicked"},

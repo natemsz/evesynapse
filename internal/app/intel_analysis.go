@@ -34,6 +34,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/intelanalyze"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/scan"
@@ -1215,7 +1216,29 @@ func applyAnalysis(rv *reportView, kind, raw string, names *killNames) {
 	// carry no kind label.
 	if a.Counts != nil && kind != intelanalyze.KindQuestion && kind != intelanalyze.KindChatter {
 		rv.Split = standingSplit(a.Counts)
+		rv.Hostiles, _ = reportThreat(rv.Hostiles, a)
 	}
+}
+
+// reportThreat is how many of the n a report counts are to be feared, and in
+// words what they are when none is known to be hostile. A scan's n is everyone
+// it saw, friends too; a number its reporter gave stands as it is.
+func reportThreat(n int32, a intelanalyze.Analysis) (int32, string) {
+	c := a.Counts
+	if n == 0 || c == nil || int(n) != c.Total() {
+		return n, ""
+	}
+	switch {
+	case c.Hostile > 0:
+		return int32(c.Hostile), ""
+	case c.Unclassified > 0 && len(a.Ships) > 0:
+		return int32(c.Unclassified), humanize.Plural(c.Unclassified, "ship")
+	case c.Unclassified > 0:
+		return int32(c.Unclassified), humanize.Plural(c.Unclassified, "pilot")
+	case c.Neutral > 0:
+		return 0, fmt.Sprintf("%d neutral", c.Neutral)
+	}
+	return 0, fmt.Sprintf("%d friendly", c.Friendly)
 }
 
 // gateReadingSentence phrases a gate-scoped reading from its

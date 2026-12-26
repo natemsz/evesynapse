@@ -1623,6 +1623,7 @@ func (app *Application) handleMapIntel(w http.ResponseWriter, r *http.Request) {
 		By    string `json:"by"`
 		Text  string `json:"text"`
 		N     int32  `json:"n"`
+		Said  string `json:"said,omitempty"` // what N counts, when that is not hostiles
 		Clear bool   `json:"clear,omitempty"`
 		Scan  string `json:"scan,omitempty"`
 		At    int64  `json:"at"`
@@ -1652,10 +1653,16 @@ func (app *Application) handleMapIntel(w http.ResponseWriter, r *http.Request) {
 		names := app.newKillNames(ctx)
 		for _, r := range rows {
 			rep := report{ID: r.ID, Ch: r.ChannelID, Sys: r.SystemID, By: r.Reporter, Text: r.Text, N: r.Hostiles, Clear: r.Clear, Scan: r.ScanID, At: r.SeenAt.Unix(), Kind: r.Kind}
-			// The reading travels with the row already; the
-			// gate is read off it, never looked up per report.
+			// The reading travels with the row already; the gate and
+			// the standings are read off it, never looked up per report.
 			var a intelanalyze.Analysis
-			if r.Analysis != "" && json.Unmarshal([]byte(r.Analysis), &a) == nil && a.Gate > 0 {
+			if r.Analysis != "" && json.Unmarshal([]byte(r.Analysis), &a) != nil {
+				a = intelanalyze.Analysis{}
+			}
+			if !r.Clear {
+				rep.N, rep.Said = reportThreat(r.Hostiles, a)
+			}
+			if a.Gate > 0 {
 				rep.Gate = a.Gate
 				if r.ScanID == "" {
 					if s, ok := gateReadingSentence(r.Kind, a, names.system(r.SystemID).Name, names.system(a.Gate).Name); ok {

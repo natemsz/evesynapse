@@ -80,8 +80,8 @@ func (app *Application) savedFeedViews(ctx context.Context, channels []accessCha
 func (app *Application) handleIntelViewSave(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	pick := app.postedPick(r)
-	if name := savedName(r.PostFormValue("name")); name != "" && pick.On() {
-		saveNamed(ctx, app, app.userID(ctx), intelViewsConfigID, intelView{Name: name, Pick: pick.query()})
+	if name := savedName(r.PostFormValue("name")); name != "" && pick.On() &&
+		saveNamed(ctx, app, app.userID(ctx), intelViewsConfigID, intelView{Name: name, Pick: pick.query()}) {
 		app.flash(ctx, "“"+name+"” is saved. The Intel Workbench lists it too.")
 	}
 	http.Redirect(w, r, pick.href("/intel/feed/"), http.StatusSeeOther)

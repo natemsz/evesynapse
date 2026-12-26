@@ -227,6 +227,15 @@ func TestAssetsScopeSelectorChecklist(t *testing.T) {
 	_, body = getPage(t, f.app, cookie, "/assets/")
 	mustContain(t, "saved filter scope", body,
 		`<a class="fchip" href="/assets/?scope=90000002,90000001">Pair</a>`)
+	// A list that cannot be read is not replaced by the next save.
+	ctx, kept := context.Background(), `{"filters": "unreadable"}`
+	if _, err := f.app.db.ExecContext(ctx, `UPDATE widget_configs SET config = $1 WHERE widget_id = $2`, kept, assetsFiltersConfigID); err != nil {
+		t.Fatal(err)
+	}
+	doReq(t, f.app, http.MethodPost, "/assets/filters", url.Values{"name": {"Next"}}, cookie)
+	if got, err := f.app.queries.GetWidgetConfig(ctx, db.GetWidgetConfigParams{UserID: f.userID, WidgetID: assetsFiltersConfigID}); err != nil || got != kept {
+		t.Errorf("an unreadable list after a save: %q, %v", got, err)
+	}
 
 	// One character: the button names them, and only their
 	// place is on the page.

@@ -28,25 +28,6 @@ const (
 	abyssalMarketMaxPage = 100
 )
 
-type abyssalMarketSortOpt struct {
-	Value    string
-	Label    string
-	Selected bool
-}
-
-type abyssalMarketScoreOpt struct {
-	Value    string
-	Label    string
-	Selected bool
-}
-
-type abyssalMarketTab struct {
-	Value  string
-	Label  string
-	Href   string
-	Active bool
-}
-
 type abyssalMarketRow struct {
 	ItemID       int64
 	TypeID       int64
@@ -137,16 +118,16 @@ type abyssalMarketView struct {
 	Sort           string
 	Families       []familyOption
 	Sizes          []string
-	MetaGroups     []metaGroupOption
+	MetaGroups     []module.Option
 	MetaLevels     []int
 	SourceMods     []string
 	RollSliders    []rollSlider
 	RollCatalogURL string
 	SlidersOpen    bool
 	ActiveChips    []abyssalMarketChip
-	Sorts          []abyssalMarketSortOpt
-	ScoreOpts      []abyssalMarketScoreOpt
-	StatusTabs     []abyssalMarketTab
+	Sorts          []module.Option
+	ScoreOpts      []module.Option
+	StatusTabs     []module.NavLink
 	Total          int64
 	TotalLabel     string
 	Rows           []abyssalMarketRow
@@ -325,7 +306,7 @@ func applyAbyssalMarketOptions(v *abyssalMarketView, rc abyssalRollControls, pq 
 		{"deal", "Best deal vs estimate"},
 		{"derived_desc", "Derived efficiency"},
 	} {
-		v.Sorts = append(v.Sorts, abyssalMarketSortOpt{Value: sc.val, Label: sc.label, Selected: v.Sort == sc.val})
+		v.Sorts = append(v.Sorts, module.Option{Value: sc.val, Label: sc.label, Selected: v.Sort == sc.val})
 	}
 	for _, sc := range []struct{ val, label string }{
 		{"", "Any score"},
@@ -335,7 +316,7 @@ func applyAbyssalMarketOptions(v *abyssalMarketView, rc abyssalRollControls, pq 
 		{"80", "80+ / 100"},
 		{"90", "90+ / 100"},
 	} {
-		v.ScoreOpts = append(v.ScoreOpts, abyssalMarketScoreOpt{Value: sc.val, Label: sc.label, Selected: v.ScoreMin == sc.val})
+		v.ScoreOpts = append(v.ScoreOpts, module.Option{Value: sc.val, Label: sc.label, Selected: v.ScoreMin == sc.val})
 	}
 }
 
@@ -349,8 +330,7 @@ func populateAbyssalMarketNav(v *abyssalMarketView, rc abyssalRollControls, q ur
 		if val == "listed" {
 			val = ""
 		}
-		v.StatusTabs = append(v.StatusTabs, abyssalMarketTab{
-			Value:  st.val,
+		v.StatusTabs = append(v.StatusTabs, module.NavLink{
 			Label:  st.label,
 			Href:   buildAbyssalMarketHref(q, map[string]string{"status": val, "page": "", "pick": ""}),
 			Active: v.ListedMode == st.val,

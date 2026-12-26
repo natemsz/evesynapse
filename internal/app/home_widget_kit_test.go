@@ -16,7 +16,7 @@ import (
 // defaults among their choices. The catalog lists them by category,
 // then title.
 func TestHomeWidgetDeclarationsHoldTheirContract(t *testing.T) {
-	ts, err := homeTemplateSet()
+	ts, err := pageTemplate("home.html")
 	if err != nil {
 		t.Fatalf("parse the home templates: %v", err)
 	}

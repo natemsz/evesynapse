@@ -97,8 +97,8 @@ type killmailsView struct {
 	TilesScopeHref  string // the tile scope swap link, "" when the tiles read the shown window
 	TilesScopeOther string // the scope the swap link switches to
 	WindowNote      string // the listed window's kill and loss counts, for the showing note
-	Ranges          []jobFilter
-	Filters         []jobFilter
+	Ranges          []module.NavLink
+	Filters         []module.NavLink
 	Pulse           *kmPulse
 	Hotspots        []kmSpot
 	SystemClear     string

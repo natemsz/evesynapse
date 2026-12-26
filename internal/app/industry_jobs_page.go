@@ -113,13 +113,9 @@ func jobOccupiesSlot(state string) bool {
 	return state == "active" || state == "ready" || state == "paused"
 }
 
-type jobFilter struct {
-	Key   string // its value in the address, "" for all
-	Label string
-	Count int
-	Href  string
-	On    bool
-	Icon  int64 // an item whose picture stands for it, 0 for none
+// countedOption is a filter's option with how many jobs it holds.
+func countedOption(value, label string, n int, picked string) module.Option {
+	return module.Option{Value: value, Label: fmt.Sprintf("%s (%s)", label, esi.FormatInt(int64(n))), Selected: value == picked}
 }
 
 type jobTile struct {
@@ -183,8 +179,8 @@ type jobsView struct {
 	Notes      []string // "Name: why the jobs are missing" (a missing scope, a refused fetch)
 	Tiles      []jobTile
 	Facilities []jobFacility
-	Activities []jobFilter
-	States     []jobFilter
+	Activities []module.Option
+	States     []module.Option
 	Rows       []jobListRow // the list view's table
 	Cut        int
 	Any        bool // any jobs at all in scope, before the filters
@@ -408,19 +404,19 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 		actCount[activityOf(j.ActivityID)]++
 		stateCount[j.state]++
 	}
-	view.Activities = append(view.Activities, jobFilter{Label: "All activities", Count: facTotal, On: jq.activity == ""})
+	view.Activities = append(view.Activities, countedOption("", "All activities", facTotal, jq.activity))
 	for _, t := range jobActivityTabs {
 		if actCount[t.key] == 0 && jq.activity != t.key {
 			continue
 		}
-		view.Activities = append(view.Activities, jobFilter{Key: t.key, Label: t.label, Count: actCount[t.key], On: jq.activity == t.key})
+		view.Activities = append(view.Activities, countedOption(t.key, t.label, actCount[t.key], jq.activity))
 	}
-	view.States = append(view.States, jobFilter{Label: "All states", Count: facTotal, On: jq.state == ""})
+	view.States = append(view.States, countedOption("", "All states", facTotal, jq.state))
 	for _, t := range jobStateTabs {
 		if stateCount[t.key] == 0 && jq.state != t.key {
 			continue
 		}
-		view.States = append(view.States, jobFilter{Key: t.key, Label: t.label, Count: stateCount[t.key], On: jq.state == t.key})
+		view.States = append(view.States, countedOption(t.key, t.label, stateCount[t.key], jq.state))
 	}
 
 	// The list: filtered, running and ready first by end, then the

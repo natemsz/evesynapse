@@ -6,7 +6,6 @@ import (
 	"html/template"
 	"net/http"
 	"regexp"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -55,11 +54,11 @@ func TestTemplatesUseOnlyFieldsThatExist(t *testing.T) {
 			drawnWith[page] = data
 			return ""
 		}}
-		ts, err := template.New("base").Funcs(linkFuncMap()).Funcs(note).
-			ParseFS(templatesFS, append(slices.Clone(pageTemplateFiles(page)), "templates/"+page)...)
+		ts, err := parsePageTemplate(page)
 		if err != nil {
 			t.Fatal(err)
 		}
+		ts.Funcs(note)
 		if _, err := ts.AddParseTree("base-itself", ts.Lookup("base").Tree.Copy()); err != nil {
 			t.Fatal(err)
 		}
@@ -73,9 +72,8 @@ func TestTemplatesUseOnlyFieldsThatExist(t *testing.T) {
 		t.Errorf("the walk drew only %d of %d pages", len(drawnWith), len(pages))
 	}
 
-	var fresh sync.Map
 	for _, page := range pages {
-		ts, err := parsedTemplate(&fresh, "base", page, pageTemplateFiles(page)...)
+		ts, err := parsePageTemplate(page)
 		if err != nil {
 			t.Fatal(err)
 		}

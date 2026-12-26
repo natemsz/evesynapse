@@ -7,6 +7,7 @@ import (
 
 	json "github.com/goccy/go-json"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/balancechart"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
@@ -54,15 +55,7 @@ type walletGraphView struct {
 	CharID  int64
 	PollURL string // set only while pending
 	Range   string // the active range key ("" = all recorded history)
-	Ranges  []walletGraphRange
-}
-
-// walletGraphRange is one range choice on the balance-history chart.
-type walletGraphRange struct {
-	Key   string
-	Label string
-	Href  string
-	On    bool
+	Ranges  []module.NavLink
 }
 
 // walletRangeCutoff resolves a range key to its window start;
@@ -80,20 +73,19 @@ func walletRangeCutoff(key string, now time.Time) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-func walletGraphRanges(characterID int64, active string) []walletGraphRange {
+func walletGraphRanges(characterID int64, active string) []module.NavLink {
 	href := func(key string) string {
 		if key == "" {
 			return fmt.Sprintf("/wallet/?character=%d", characterID)
 		}
 		return fmt.Sprintf("/wallet/?character=%d&range=%s", characterID, key)
 	}
-	out := make([]walletGraphRange, 0, 4)
-	for _, r := range []struct{ key, label string }{
-		{"30d", "30 days"}, {"12w", "12 weeks"}, {"ytd", "Year to date"}, {"", "All"},
-	} {
-		out = append(out, walletGraphRange{Key: r.key, Label: r.label, Href: href(r.key), On: r.key == active})
-	}
-	return out
+	return module.Options{
+		{Value: "30d", Label: "30 days"},
+		{Value: "12w", Label: "12 weeks"},
+		{Value: "ytd", Label: "Year to date"},
+		{Value: "", Label: "All"},
+	}.Links(active, href)
 }
 
 // AttachWalletGraph builds the section from stored rows: the

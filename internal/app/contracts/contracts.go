@@ -103,14 +103,6 @@ type contractRow struct {
 	MoreItems int
 }
 
-// contractFilter is one filter chip over the list.
-type contractFilter struct {
-	Label string
-	Href  string
-	Count int
-	On    bool
-}
-
 // contractsView is the Contracts page body.
 type contractsView struct {
 	CharacterName string
@@ -126,8 +118,8 @@ type contractsView struct {
 
 	// Kinds and Whose are the filter chips (?kind=, ?whose=); Total
 	// is every contract shown before a filter.
-	Kinds []contractFilter
-	Whose []contractFilter
+	Kinds []module.NavLink
+	Whose []module.NavLink
 	Total int
 }
 
@@ -177,8 +169,8 @@ func contractShows(row contractRow) []string {
 // contractFilters builds the chips: All plus every type, then every
 // whose-filter, each with its count. A chip with nothing behind it
 // stays off the bar unless it is the one in force.
-func contractFilters(base, show string, total int, counts map[string]int, party contractParty) (kinds, whose []contractFilter) {
-	kinds = append(kinds, contractFilter{Label: "All", Href: base, Count: total, On: show == ""})
+func contractFilters(base, show string, total int, counts map[string]int, party contractParty) (kinds, whose []module.NavLink) {
+	kinds = append(kinds, module.NavLink{Label: "All", Href: base, Count: esi.FormatInt(int64(total)), Active: show == ""})
 	for i, s := range contractShowOrder {
 		if counts[s.key] == 0 && show != s.key {
 			continue
@@ -187,7 +179,7 @@ func contractFilters(base, show string, total int, counts map[string]int, party 
 		if party.CorpID > 0 {
 			label = strings.Replace(label, "you", "the corporation", 1)
 		}
-		f := contractFilter{Label: label, Href: base + "&show=" + s.key, Count: counts[s.key], On: show == s.key}
+		f := module.NavLink{Label: label, Href: base + "&show=" + s.key, Count: esi.FormatInt(int64(counts[s.key])), Active: show == s.key}
 		if i < 4 {
 			kinds = append(kinds, f)
 		} else {

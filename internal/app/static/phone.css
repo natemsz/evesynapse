@@ -152,7 +152,7 @@
      edge with the page glass, its right edge fading. Chips do this
      by themselves; data-narrow="wrap" keeps them wrapping. */
   [data-narrow="swipe"],
-  .fchips:is(.l-chips, .market-chips):not([data-narrow="wrap"]) {
+  .fchips.l-chips:not([data-narrow="wrap"]) {
     display: flex;
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -168,9 +168,9 @@
     align-items: center; gap: 0.4rem; white-space: nowrap;
   }
   [data-narrow="swipe"]::-webkit-scrollbar,
-  .fchips:is(.l-chips, .market-chips)::-webkit-scrollbar { display: none; }
+  .fchips.l-chips::-webkit-scrollbar { display: none; }
   [data-narrow="swipe"] > *,
-  .fchips:is(.l-chips, .market-chips):not([data-narrow="wrap"]) > * { flex: none; scroll-snap-align: start; }
+  .fchips.l-chips:not([data-narrow="wrap"]) > * { flex: none; scroll-snap-align: start; }
 
   /* Table filter boxes span the column on a phone. */
   input[data-table-filter] { width: 100%; max-width: none; }

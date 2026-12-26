@@ -96,34 +96,10 @@ const (
 	tradefinderSortMargin = "margin"
 )
 
-type tradefinderSortChoice struct {
-	Value  string
-	Label  string
-	Active bool
-}
-
-var tradefinderSortOptions = []tradefinderSortChoice{
+var tradefinderSorts = module.Options{
 	{Value: tradefinderSortProfit, Label: "Net daily profit"},
 	{Value: tradefinderSortISKM3, Label: "Profit per m³"},
 	{Value: tradefinderSortMargin, Label: "Net margin %"},
-}
-
-func normalizeTradefinderSort(s string) string {
-	switch s {
-	case tradefinderSortISKM3, tradefinderSortMargin:
-		return s
-	default:
-		return tradefinderSortProfit
-	}
-}
-
-func tradefinderSortLabel(s string) string {
-	for _, o := range tradefinderSortOptions {
-		if o.Value == s {
-			return o.Label
-		}
-	}
-	return tradefinderSortOptions[0].Label
 }
 
 // tradefinderRow is one route line, display-ready.
@@ -178,12 +154,12 @@ type tradefinderView struct {
 	DestPicker    module.RegionPicker
 	Sort          string // profit | isk_m3 | margin
 	SortLabel     string
-	Sorts         []tradefinderSortChoice
+	Sorts         module.Options
 	RankCol       string // table column highlight key: profit | isk_m3 | margin
 	MinMargin     string // margin-% floor as typed (echoed in the form)
 	MinISK        int64  // destination 7-day average ISK-traded/day floor
 	MinISKParam   string
-	MinISKChoices []markethistory.ISKFloorChoice
+	MinISKChoices module.Options
 	MinVolume     int64  // optional sold-per-day floor from ?minvol=
 	Scope         string // the raw ?scope= value, carried by the filter form
 	Selector      *module.ScopeSelector
@@ -286,11 +262,11 @@ func (app *page) serveTradefinderCSV(w http.ResponseWriter, view *tradefinderVie
 // tradefinderISKChoices drops the ISK-traded choices under the
 // destination's activity floor: every route must clear that floor, so
 // a lower choice would change nothing.
-func tradefinderISKChoices(choices []markethistory.ISKFloorChoice, destID int64) []markethistory.ISKFloorChoice {
+func tradefinderISKChoices(choices module.Options, destID int64) module.Options {
 	floor := markethistory.DefaultMinISK(destID)
 	out := choices[:0]
 	for _, c := range choices {
-		if n, err := strconv.ParseInt(c.Value, 10, 64); err == nil && n < floor && !c.Active {
+		if n, err := strconv.ParseInt(c.Value, 10, 64); err == nil && n < floor && !c.Selected {
 			continue
 		}
 		out = append(out, c)
@@ -343,11 +319,7 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 	// The sale: listed at the destination's best sell (default), or
 	// sold at once into its best buy.
 	instant := module.QueryValue(q, "sale") == "instant"
-	sortBy := normalizeTradefinderSort(module.QueryValue(q, "sort"))
-	sorts := make([]tradefinderSortChoice, len(tradefinderSortOptions))
-	for i, o := range tradefinderSortOptions {
-		sorts[i] = tradefinderSortChoice{Value: o.Value, Label: o.Label, Active: o.Value == sortBy}
-	}
+	sortBy := tradefinderSorts.Known(module.QueryValue(q, "sort"))
 
 	view := &tradefinderView{
 		OriginID:      originID,
@@ -356,13 +328,13 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 		DestName:      destName,
 		SameRegion:    originID == destID,
 		Sort:          sortBy,
-		SortLabel:     tradefinderSortLabel(sortBy),
-		Sorts:         sorts,
+		SortLabel:     tradefinderSorts.Label(sortBy),
+		Sorts:         tradefinderSorts.Pick(sortBy),
 		RankCol:       sortBy,
 		MinMargin:     strconv.FormatFloat(minMargin, 'f', -1, 64),
 		MinISK:        minISK,
 		MinISKParam:   minISKParam,
-		MinISKChoices: tradefinderISKChoices(markethistory.ISKFloorChoices(minISKParam), destID),
+		MinISKChoices: tradefinderISKChoices(module.PickISKFloor(minISKParam), destID),
 		MinVolume:     minVolume,
 		Lowball:       includeLowball,
 		Instant:       instant,
@@ -385,7 +357,7 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 		addFilter("minvol", fmt.Sprintf("Sold/day ≥ %d", minVolume))
 	}
 	for _, choice := range view.MinISKChoices {
-		if choice.Active && choice.Value != "auto" {
+		if choice.Selected && choice.Value != "auto" {
 			if choice.Value == "0" {
 				addFilter("minisk", "No ISK minimum")
 			} else {

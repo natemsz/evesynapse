@@ -11,8 +11,8 @@
     <input type="search" class="ct-filter" placeholder="Search title, item, status or party" aria-label="Search the contracts" data-table-filter="contracts-table" data-row-class="ct-row">
   </div>
   <div class="ct-chips">
-    <nav class="l-seg" aria-label="Show contracts">{{range .Contracts.Kinds}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}} <span class="cnt">{{.Count}}</span></a>{{end}}</nav>
-    {{if .Contracts.Whose}}<nav class="l-seg" aria-label="Whose contracts">{{range .Contracts.Whose}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}} <span class="cnt">{{.Count}}</span></a>{{end}}</nav>{{end}}
+    {{template "switch" (switchOf "Show contracts" .Contracts.Kinds)}}
+    {{if .Contracts.Whose}}{{template "switch" (switchOf "Whose contracts" .Contracts.Whose)}}{{end}}
   </div>
   {{if .Contracts.Rows}}
   <div class="tw">

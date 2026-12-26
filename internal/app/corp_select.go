@@ -160,7 +160,7 @@ func (app *Application) handleCorpSettings(w http.ResponseWriter, r *http.Reques
 		if st, err := app.StandingFor(ctx, app.userID(ctx)); err == nil && app.HoldsProgramme(ctx, st, owner, permFleets) {
 			programmes = append([]string{permFleets}, programmes...)
 		}
-		view.Permissions = app.permissionsFor(owner, programmes, func(permission string) []permissionChoice {
+		view.Permissions = app.permissionsFor(owner, programmes, func(permission string) []module.Option {
 			return app.permissionChoices(ctx, owner, permission)
 		})
 		if policy, err := app.queries.GetDefaultSRPPolicy(ctx, db.GetDefaultSRPPolicyParams{OwnerKind: owner.Kind, OwnerID: owner.ID}); err == nil {

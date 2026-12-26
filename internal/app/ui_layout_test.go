@@ -127,7 +127,7 @@ func TestPhoneSheetAndFilterbarPrimitives(t *testing.T) {
 		}
 	}
 
-	buf, err := executeFragment("framework_parts.html", "filter-toggle", "demo-filters")
+	buf, err := drawTemplate("framework_parts.html", "filter-toggle", "demo-filters")
 	if err != nil {
 		t.Fatalf("execute filter-toggle: %v", err)
 	}
@@ -136,7 +136,7 @@ func TestPhoneSheetAndFilterbarPrimitives(t *testing.T) {
 	}
 
 	chips := []struct{ Label, Href string }{{Label: "Jita", Href: "/demo/"}}
-	buf, err = executeFragment("framework_parts.html", "filter-chips", chips)
+	buf, err = drawTemplate("framework_parts.html", "filter-chips", chips)
 	if err != nil {
 		t.Fatalf("execute filter-chips: %v", err)
 	}
@@ -144,7 +144,7 @@ func TestPhoneSheetAndFilterbarPrimitives(t *testing.T) {
 		t.Errorf("filter-chips output unexpected: %s", buf.String())
 	}
 
-	buf, err = executeFragment("framework_parts.html", "sheet-apply", "Apply filters")
+	buf, err = drawTemplate("framework_parts.html", "sheet-apply", "Apply filters")
 	if err != nil {
 		t.Fatalf("execute sheet-apply: %v", err)
 	}

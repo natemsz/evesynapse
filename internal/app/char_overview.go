@@ -230,10 +230,10 @@ type overviewView struct {
 	GroupPicked bool   // a skill group was picked in the URL, so a phone shows the sheet instead of the directory
 	BackHref    string // back to the directory state: no group picked
 
-	Tabs       []ovTab
+	Tabs       []module.NavLink
 	GroupName  string // the open group
 	Hidden     []ovHiddenField
-	LevelChips []ovChip
+	LevelChips []module.NavLink
 	PlanID     int64
 	PlanName   string
 
@@ -294,19 +294,6 @@ type dirGroup struct {
 	ShareLabel string // "34% of SP"
 	Selected   bool
 	Href       string
-}
-
-type ovTab struct {
-	Label string
-	Count string
-	On    bool
-	Href  string
-}
-
-type ovChip struct {
-	Label string
-	On    bool
-	Href  string
 }
 
 type queueChip struct {
@@ -756,13 +743,13 @@ func (st overviewState) AllGroups() bool { return st.Group == "all" }
 func (app *Application) ovTabs(view *characterView, ov *overviewView) {
 	st := view.State
 	charID := view.CharacterID
-	mk := func(label, count, surface string) ovTab {
-		return ovTab{
-			Label: label, Count: count, On: st.Surface == surface,
+	mk := func(label, count, surface string) module.NavLink {
+		return module.NavLink{
+			Label: label, Count: count, Active: st.Surface == surface,
 			Href: st.with(func(c *overviewState) { c.Surface = surface }).href(charID),
 		}
 	}
-	ov.Tabs = []ovTab{
+	ov.Tabs = []module.NavLink{
 		mk("Trained skills", strconv.Itoa(view.SkillsCount), "sheet"),
 		mk("Skill browse", strconv.Itoa(len(view.Catalog)), "browse"),
 	}
@@ -772,8 +759,8 @@ func (app *Application) ovTabs(view *characterView, ov *overviewView) {
 	for _, chip := range []struct{ label, level string }{
 		{"All levels", "all"}, {"Level V", "v"}, {"Levels I-IV", "mid"}, {"Untrained", "none"},
 	} {
-		ov.LevelChips = append(ov.LevelChips, ovChip{
-			Label: chip.label, On: st.Level == chip.level,
+		ov.LevelChips = append(ov.LevelChips, module.NavLink{
+			Label: chip.label, Active: st.Level == chip.level,
 			Href: st.with(func(c *overviewState) { c.Level = chip.level }).href(charID),
 		})
 	}

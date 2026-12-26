@@ -22,9 +22,7 @@
       <button class="btn" type="submit">Search</button>
     </form>
     {{if .ScopeKind}}<p class="kb-scope"><span class="kb-scope-k">{{.ScopeLabel}}</span> {{if .ScopeProfileHref}}<a href="{{.ScopeProfileHref}}"><strong>{{.ScopeName}}</strong></a>{{else}}<strong>{{.ScopeName}}</strong>{{end}} <a class="kb-scope-x" href="{{.ClearHref}}" aria-label="Show every kill">×</a></p>{{end}}
-    <nav class="l-seg" aria-label="Show">
-      {{range .Chips}}<a{{if .Active}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}}</a>{{end}}
-    </nav>
+    {{template "switch" (switchOf "Show" .Chips)}}
     <span class="badge kill kb-live-pill" data-live-pill role="status" hidden>Live</span>
   </div>
   {{with .Filter}}{{if .Bands}}
@@ -37,19 +35,19 @@
     <div class="filter-fields" id="kb-filters" data-narrow="sheet" data-sheet-title="Killboard filters" data-sheet-count="{{.Count}}">
     {{if .ShowRegion}}<div class="region-pick"><span class="field-label">Region</span>{{template "regionselector" .RegionPicker}}</div>{{end}}
     <label><small>Security</small>
-      <select name="sec" data-autosubmit><option value="">Any</option>{{range .Bands}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+      <select name="sec" data-autosubmit><option value="">Any</option>{{template "options" .Bands}}</select>
     </label>
     <label><small>Ship class</small>
-      <select name="class" data-autosubmit><option value="">Any</option>{{range .Classes}}<optgroup label="{{.Label}}">{{range .Opts}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</optgroup>{{end}}</select>
+      <select name="class" data-autosubmit><option value="">Any</option>{{range .Classes}}<optgroup label="{{.Label}}">{{template "options" .Opts}}</optgroup>{{end}}</select>
     </label>
     <label><small>Fleet size</small>
-      <select name="fleet" data-autosubmit><option value="">Any</option>{{range .Fleets}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+      <select name="fleet" data-autosubmit><option value="">Any</option>{{template "options" .Fleets}}</select>
     </label>
     <label><small>Value</small>
-      <select name="value" data-autosubmit><option value="">Any</option>{{range .Values}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+      <select name="value" data-autosubmit><option value="">Any</option>{{template "options" .Values}}</select>
     </label>
     {{if .ShowSide}}<label><small>Show</small>
-      <select name="side" data-autosubmit><option value="">Kills and losses</option>{{range .Sides}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+      <select name="side" data-autosubmit><option value="">Kills and losses</option>{{template "options" .Sides}}</select>
     </label>{{end}}
     <label><small>Up to</small>
       <input type="date" name="date" value="{{.Date}}" min="2003-05-06" max="{{.Today}}" data-autosubmit>
@@ -59,8 +57,8 @@
     <noscript><button class="btn small" type="submit">Apply</button></noscript>
     {{if .Pills}}
     <nav class="fchips l-chips" data-narrow="swipe" aria-label="Active filters">
-      {{range .Pills}}<a class="fchip kb-pill" href="{{.Href}}" aria-label="Remove {{.Label}}">{{.Label}} <span aria-hidden="true">×</span></a>{{end}}
-      {{if .Active}}<a class="fchip kb-f-clear" href="{{.ClearHref}}">Clear filters</a>{{end}}
+      {{range .Pills}}<a class="fchip" href="{{.Href}}" aria-label="Reset {{.Label}}">{{.Label}} <span aria-hidden="true">×</span></a>{{end}}
+      {{if .Active}}<a class="fchip" href="{{.ClearHref}}">Clear filters</a>{{end}}
     </nav>
     {{end}}
   </form>

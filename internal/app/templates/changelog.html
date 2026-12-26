@@ -11,30 +11,22 @@
       <div class="filter-fields" id="cl-filters" data-narrow="sheet" data-sheet-title="Version filters">
         <label><small>Release</small>
           <select id="cl-release" name="release">
-            {{range .Changelog.Releases}}
-            <option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
-            {{end}}
+            {{template "options" .Changelog.Releases}}
           </select>
         </label>
         <label><small>Major</small>
           <select id="cl-major" name="major">
-            {{range .Changelog.Majors}}
-            <option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
-            {{end}}
+            {{template "options" .Changelog.Majors}}
           </select>
         </label>
         <label><small>Minor</small>
           <select id="cl-minor" name="minor">
-            {{range .Changelog.Minors}}
-            <option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
-            {{end}}
+            {{template "options" .Changelog.Minors}}
           </select>
         </label>
         <label><small>Revision</small>
           <select id="cl-rev" name="rev">
-            {{range .Changelog.Revisions}}
-            <option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
-            {{end}}
+            {{template "options" .Changelog.Revisions}}
           </select>
         </label>
         <div class="l-filterbar-actions">
@@ -48,11 +40,7 @@
     </form>
   </search>
   {{if gt (len .Changelog.MinorLinks) 1}}
-  <nav class="l-cluster" aria-label="Minor versions in this major series"><div class="l-seg">
-    {{range .Changelog.MinorLinks}}
-    <a{{if .Active}} class="on"{{end}} href="{{.URL}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a>
-    {{end}}
-  </div></nav>
+  {{template "switch" (switchOf "Minor versions in this major series" .Changelog.MinorLinks)}}
   {{end}}
   <script type="application/json" id="cl-index">{{.Changelog.IndexJSON}}</script>
 </section>

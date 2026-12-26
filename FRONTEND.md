@@ -302,16 +302,20 @@ landing page's buttons: the box is glass, and the pick is filled with
 `--accent`, running to the box's edges, with its text in `--on-accent`. A
 count goes in a `.cnt` and stays in the words' face, so both share a line.
 
-- **Links:** `<nav class="l-seg">` around `<a href="...">` items; the
-  active one has `class="on"` and `aria-current="page"`.
+- **Links:** `{{template "switch" (switchOf "Time shown" .Spans)}}`
+  (framework_parts.html) draws it from a `[]module.NavLink`: the address,
+  the words, a count when there is one, and which one is active. The words
+  in `switchOf` are its name for screen readers; a page's own classes can
+  follow the list. For a fixed list of choices, `module.Options` holds
+  them and its `Links` makes the row.
 - **Panels on the page:** `<div class="l-seg" role="tablist" data-tabs
   hidden>` around `<button role="tab" aria-selected="true|false"
   aria-controls="...">` items (see "Tabs").
 - **Checkboxes**, where several can be on: `<div class="l-seg"
   role="group">` around `<label>` items. Contract Search's
   `Item Exchange | Auctions | Couriers` is the worked example.
-- **With a label:** `.seg-row > .seg-group`, with a `.seg-label` linked by
-  `aria-labelledby`. Add `.seg-row--end` to put the row at the right edge.
+- **With a label:** `.seg-row > .seg-group`, with a `.seg-label` before the
+  switch. Add `.seg-row--end` to put the row at the right edge.
   Market Trends and Abyssal Market are the worked examples.
 - **Radio buttons** drawn by a script: `role="radiogroup"` around
   `<button role="radio" aria-checked="true|false">` items (the map).
@@ -1196,11 +1200,12 @@ fallback.
 ### Select lists
 
 Write a plain single-choice `<select>` with a label; never build a
-dropdown of your own. app.js ("Select lists") gives every one, on
-every page and in markup a script builds, the selector's styled list
-in place of the browser's popup: one delegated handler, nothing to
-wire. The select stays the control. Its box, label, form field and
-value are untouched; a pick sets the value and fires `input` and
+dropdown of your own. Its choices are a `module.Options`, drawn with
+`{{template "options" .Sorts}}`; `Pick` marks the one in force. app.js
+("Select lists") gives every one, on every page and in markup a script
+builds, the selector's styled list in place of the browser's popup: one
+delegated handler, nothing to wire. The select stays the control. Its
+box, label, form field and value are untouched; a pick sets the value and fires `input` and
 `change`, so `data-autosubmit` and a script's change handler work as
 before, and a script that sets `.value` or rebuilds the options needs
 nothing more (the list is built from the options on each open). The
@@ -1414,8 +1419,8 @@ For a removable filter chip, `module.FilterResetLink` builds a link
 from the page path, query, parameter name and visible label. It drops
 that filter, pagination, the selected row and export mode. Use the
 resolved filter values for the labels and keep default settings out
-of the chip list. Use `.fchips.market-chips` with `.fchip` links and
-an accessible reset label. See Spread Scanner and Trade Finder.
+of the chip list. `{{template "filter-chips" .ActiveFilters}}` draws
+them. See Spread Scanner and Trade Finder.
 
 A data or market ranking table uses `data-narrow="cards"`, with
 `data-col="title"` on the item header and `data-col="figure"` on the key
@@ -2291,9 +2296,10 @@ With less room: it keeps its shape; its rows wrap as they would on their own.
 **Switch** (`/dev/kit/switch`). A few choices where one is always on, such as a view or a time window, joined in one box as tall as a field. Each is a link, so it works without JavaScript.
 With less room: it moves under its label when the two do not fit side by side. With many choices it wraps, and each line fills its width.
 
-- `.on`: on the choice in force, with aria-current="page"
+- `{{template "switch" (switchOf "Slot" .Links)}}`: draws it from a list of module.NavLink, the active one lit. The words are its name for screen readers, and classes for it can follow the list
+- `Options.Links`: makes that list from a fixed list of choices (module.Options), given the one in force and what each choice's address is
+- `Count`: on a link: a figure after its words, quieter and in the same face
 - `.l-seg--row`: on the switch: it keeps to one line, which scrolls inside the box
-- `.cnt`: on a count after a choice's words: quieter, and in the same face, so the two share a line
 - `.seg-row--end`: on the row: it sits at the right edge
 
 **View mode** (`/dev/kit/view-mode`). One button that shows the same results the other way, such as a list for a grid. It goes at the right end of the row above them.
@@ -2328,6 +2334,8 @@ With less room: they keep their size and are tall enough to press with a thumb.
 
 **Fields** (`/dev/kit/fields`). A form's fields. Each is a label around its caption and its control. A plain select gets the site's own list by itself.
 With less room: two fields to a row, with the button across the whole width under them.
+
+- `{{template "options" .}}`: inside a select: its choices, from module.Options. Pick marks the one in force, Known falls back to the first one
 
 **Settings** (`/dev/kit/settings`). Choices that each need a sentence: what it is and what it does at the left, its control at the right. Use it for a page of settings, where Fields would leave the reader guessing. It measures itself, so it works in a panel or beside another one.
 With less room: the control moves under its words, as wide as the row.

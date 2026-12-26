@@ -12,19 +12,19 @@
   <div class="l-head-act l-filterbar-inline-only tr-switches">
     <div class="seg-row seg-row--end">
       <div class="seg-group">
-        <span class="seg-label" id="tr-view-lbl">View</span>
-        <nav class="l-seg" aria-labelledby="tr-view-lbl">{{range .Modes}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
+        <span class="seg-label">View</span>
+        {{template "switch" (switchOf "View" .ModeLinks)}}
       </div>
       {{if ne .Mode "volatile"}}
       <div class="seg-group">
-        <span class="seg-label" id="tr-window-lbl">Window</span>
-        <nav class="l-seg" aria-labelledby="tr-window-lbl">{{range .Periods}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
+        <span class="seg-label">Window</span>
+        {{template "switch" (switchOf "Window" .PeriodLinks)}}
       </div>
       {{end}}
       {{if eq .Mode "changes"}}
       <div class="seg-group">
-        <span class="seg-label" id="tr-change-lbl">Change</span>
-        <nav class="l-seg" aria-labelledby="tr-change-lbl">{{range .Kinds}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
+        <span class="seg-label">Change</span>
+        {{template "switch" (switchOf "Change" .KindLinks)}}
       </div>
       {{end}}
     </div>
@@ -37,13 +37,13 @@
   <div class="l-filterbar-pickers tr-pickers">
     <label><span class="field-label">View</span>
       <select name="mode">
-        {{range .Modes}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
+        {{template "options" .Modes}}
       </select>
     </label>
     {{if ne .Mode "volatile"}}
     <label><span class="field-label">Window</span>
       <select name="period">
-        {{range .Periods}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
+        {{template "options" .Periods}}
       </select>
     </label>
     {{else}}<input type="hidden" name="period" value="{{.Period}}">{{end}}
@@ -55,19 +55,19 @@
     {{if eq .Mode "changes"}}
     <label class="tr-kind"><small>Change</small>
       <select name="kind">
-        {{range .Kinds}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
+        {{template "options" .Kinds}}
       </select>
     </label>
     {{else}}
     <label><small>Rank by</small>
       <select name="sort">
-        {{range .Sorts}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
+        {{template "options" .Sorts}}
       </select>
     </label>
     {{end}}
     <label><small>At least ISK traded per day</small>
       <select name="minisk">
-        {{range .MinISKChoices}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
+        {{template "options" .MinISKChoices}}
       </select>
     </label>
     <label><small>At least trades per day</small>
@@ -76,7 +76,7 @@
     {{if ne .Mode "changes"}}
     <label><small>Signal</small>
       <select name="signal">
-        {{range .Signals}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
+        {{template "options" .Signals}}
       </select>
     </label>
     <div class="tr-checks">

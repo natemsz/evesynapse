@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/humanize"
 )
@@ -152,14 +153,6 @@ type walletTile struct {
 	Value string
 	Sub   string
 	Tone  string // "ok" | "warn" | ""
-}
-
-// walletChip is one filter chip.
-type walletChip struct {
-	Label string
-	Count int
-	Href  string
-	On    bool
 }
 
 // walletFlowLine is one source or sink in the chosen range.
@@ -324,8 +317,8 @@ func (app *mod) shapeChips(view *walletView, c walletChoice, journal esi.WalletJ
 		if n == 0 && d.key != "" && d.key != c.cat {
 			continue
 		}
-		view.Chips = append(view.Chips, walletChip{Label: d.label, Count: n,
-			Href: c.href("/wallet/", map[string]string{"cat": d.key}) + "#wl-journal", On: c.cat == d.key})
+		view.Chips = append(view.Chips, module.NavLink{Label: d.label, Count: esi.FormatInt(int64(n)),
+			Href: c.href("/wallet/", map[string]string{"cat": d.key}) + "#wl-journal", Active: c.cat == d.key})
 	}
 	if c.ref != "" {
 		view.RefLabel = app.deps.HumanizeEnum(c.ref)
@@ -336,8 +329,8 @@ func (app *mod) shapeChips(view *walletView, c walletChoice, journal esi.WalletJ
 		if set == "30d" {
 			set = ""
 		}
-		view.Ranges = append(view.Ranges, walletChip{Label: walletRangeLabel(key), Href: c.href("/wallet/", map[string]string{"range": set}), On: c.rng == key})
-		view.JournalRanges = append(view.JournalRanges, walletChip{Label: walletRangeLabel(key), Href: c.href("/wallet/", map[string]string{"range": set}) + "#wl-journal", On: c.rng == key})
+		view.Ranges = append(view.Ranges, module.NavLink{Label: walletRangeLabel(key), Href: c.href("/wallet/", map[string]string{"range": set}), Active: c.rng == key})
+		view.JournalRanges = append(view.JournalRanges, module.NavLink{Label: walletRangeLabel(key), Href: c.href("/wallet/", map[string]string{"range": set}) + "#wl-journal", Active: c.rng == key})
 	}
 	exact := ""
 	if c.exact {

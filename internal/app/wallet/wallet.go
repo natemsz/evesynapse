@@ -60,7 +60,7 @@ type walletView struct {
 	Journal       module.EconSectionState
 	JournalRows   []walletJournalRow
 	JournalPager  *module.PageNav
-	JournalRanges []walletChip // the time range, again in the journal's bar
+	JournalRanges []module.NavLink // the time range, again in the journal's bar
 	Txns          module.EconSectionState
 	TxnRows       []walletTxnRow
 	TxnsPager     *module.PageNav
@@ -68,7 +68,7 @@ type walletView struct {
 	// The summary, the flow, the filters and the open trade
 	// (shape.go).
 	Tiles         []walletTile
-	Ranges        []walletChip
+	Ranges        []module.NavLink
 	FormatHref    string
 	FormatLabel   string
 	Sources       []walletFlowLine
@@ -79,7 +79,7 @@ type walletView struct {
 	BestSeller    string
 	BestSellerID  int64
 	BestSellerISK string
-	Chips         []walletChip
+	Chips         []module.NavLink
 	RefLabel      string
 	RefClear      string
 	Filtered      bool

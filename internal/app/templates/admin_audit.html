@@ -14,8 +14,8 @@
 <form class="l-filterbar au-filters" method="get" action="/admin/audit/">
   {{template "filter-toggle" "audit-filters"}}
   <div class="filter-fields" id="audit-filters" data-narrow="sheet" data-sheet-title="Audit filters">
-  <label>Action <select name="action" data-autosubmit>{{range .Actions}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
-  <label>Admin <select name="admin" data-autosubmit>{{range .Admins}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+  <label>Action <select name="action" data-autosubmit>{{template "options" .Actions}}</select></label>
+  <label>Admin <select name="admin" data-autosubmit>{{template "options" .Admins}}</select></label>
   <label>From <input type="date" name="from" value="{{.From}}"></label>
   <label>To <input type="date" name="to" value="{{.To}}"></label>
   <div class="sheet-foot sheet-only">{{if .Filtered}}<a class="btn btn-quiet" href="/admin/audit/">Clear</a>{{end}}<button class="btn" type="submit">Filter</button></div>

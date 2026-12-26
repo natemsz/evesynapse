@@ -1,5 +1,5 @@
 <form class="l-panel" method="get" action="#">
   <label>Quantity <input name="quantity" inputmode="numeric" value="100"></label>
-  <label>Station <select name="station"><option>Jita</option><option>Amarr</option></select></label>
+  <label>Station <select name="station">{{template "options" .Data}}</select></label>
   <button class="btn" type="submit">Work out the price</button>
 </form>

@@ -217,7 +217,7 @@ func fleetRowSub(op db.Op, owner string) string {
 		parts = append(parts, owner)
 	}
 	if op.FleetType != defaultFleetType(opOwner(op)) {
-		parts = append(parts, fleetOptionLabel(fleetTypeOptions, op.FleetType))
+		parts = append(parts, fleetTypeOptions.Label(op.FleetType))
 	}
 	if op.Visibility == fleetRestricted {
 		parts = append(parts, "private")

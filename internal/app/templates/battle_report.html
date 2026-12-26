@@ -41,7 +41,7 @@
 {{template "sharecard" .Share}}
 
 <div class="br-nav" id="br-views">
-  <nav class="l-tabbar" aria-label="Battle report">{{range .Tabs}}<a href="{{.Href}}" data-land-target="br-views"{{if .On}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
+  <nav class="l-tabbar" aria-label="Battle report">{{range .Tabs}}<a href="{{.Href}}" data-land-target="br-views"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
   {{if not .Tab}}<form class="br-find" method="get" action="{{.Path}}" role="search">
     <span class="searchwrap"><input type="search" name="q" value="{{.Q}}" placeholder="Pilot, corporation or ship" aria-label="Find a pilot, corporation, alliance or ship in this battle"></span>
     <button type="submit" class="btn">Find</button>
@@ -187,7 +187,7 @@
 </section>
 <section class="l-panel" id="br-losses" aria-labelledby="br-losses-h">
   <div class="l-panel-head"><h2 id="br-losses-h">Ships lost</h2>
-    <nav class="l-seg" aria-label="Order">{{range .Order}}<a href="{{.Href}}" data-land-target="br-losses"{{if .On}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav></div>
+    <nav class="l-seg" aria-label="Order">{{range .Order}}<a href="{{.Href}}" data-land-target="br-losses"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav></div>
   <div class="tw">
   <table class="br-losses" data-narrow="rows" data-nosort>
     <thead><tr><th>Time (EVE)</th><th data-col="title">Ship</th><th>Lost by</th><th data-col="extra">Most damage by</th><th class="num">Attackers</th><th class="num" data-col="figure">Value</th></tr></thead>
@@ -215,9 +215,9 @@
 </div>
 <section class="l-panel" id="br-damage" aria-labelledby="br-damage-h">
   <div class="l-panel-head"><h2 id="br-damage-h">Damage dealt</h2>
-    <nav class="l-seg" aria-label="Count by">{{range .By}}<a href="{{.Href}}" data-land-target="br-damage"{{if .On}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav></div>
+    <nav class="l-seg" aria-label="Count by">{{range .By}}<a href="{{.Href}}" data-land-target="br-damage"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav></div>
   <p class="l-note br-limits">Killmails hold no damage that was repaired, or done to a ship that got away.{{if not $ship}} A bar has a part for each ship it came from.{{end}}</p>
-  <nav class="fchips l-chips" aria-label="Side">{{range $i, $o := .Only}}<a class="fchip{{if .On}} on{{end}}{{if $i}} br-s{{$i}}{{end}}" href="{{.Href}}" data-land-target="br-damage"{{if .On}} aria-current="page"{{end}}>{{if $i}}<i class="br-key" aria-hidden="true"></i> {{end}}{{.Label}}</a>{{end}}</nav>
+  <nav class="fchips l-chips" aria-label="Side">{{range $i, $o := .Only}}<a class="fchip{{if .Active}} on{{end}}{{if $i}} br-s{{$i}}{{end}}" href="{{.Href}}" data-land-target="br-damage"{{if .Active}} aria-current="page"{{end}}>{{if $i}}<i class="br-key" aria-hidden="true"></i> {{end}}{{.Label}}</a>{{end}}</nav>
   <div class="tw">
   <table class="br-dealt" data-narrow="rows" data-nosort>
     <thead><tr><th class="num" data-col="extra">#</th><th data-col="title">{{.Damage.What}}</th>{{if not $ship}}<th>Ships</th>{{end}}<th class="br-wide" data-col="extra">{{if $ship}}Damage{{else}}By ship{{end}}</th><th class="num" data-col="figure">Total</th><th class="num">Share</th><th class="num">Kills</th></tr></thead>

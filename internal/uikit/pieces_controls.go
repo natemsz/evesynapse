@@ -83,10 +83,20 @@ var controlPieces = []Piece{
 			{"", "It moves under its label when the two do not fit side by side. With many choices it wraps, and each line fills its width."},
 		},
 		Marks: []Mark{
-			{".on", "on the choice in force, with aria-current=\"page\""},
+			{`{{template "switch" (switchOf "Slot" .Links)}}`, "draws it from a list of module.NavLink, the active one lit. The words are its name for screen readers, and classes for it can follow the list"},
+			{"Options.Links", "makes that list from a fixed list of choices (module.Options), given the one in force and what each choice's address is"},
+			{"Count", "on a link: a figure after its words, quieter and in the same face"},
 			{".l-seg--row", "on the switch: it keeps to one line, which scrolls inside the box"},
-			{".cnt", "on a count after a choice's words: quieter, and in the same face, so the two share a line"},
 			{".seg-row--end", "on the row: it sits at the right edge"},
+		},
+		Data: map[string][]module.NavLink{
+			"Window": module.Options{{Value: "1d", Label: "1 day"}, {Value: "7d", Label: "7 days"}, {Value: "30d", Label: "30 days"}}.
+				Links("7d", func(days string) string { return "#" + days }),
+			"Show": {
+				{Href: "#all", Label: "All", Count: "1,204", Active: true},
+				{Href: "#originals", Label: "Originals", Count: "310"},
+				{Href: "#copies", Label: "Copies", Count: "894"},
+			},
 		},
 	},
 	{
@@ -146,6 +156,10 @@ var controlPieces = []Piece{
 		Narrow: []Form{
 			{"", "Two fields to a row, with the button across the whole width under them."},
 		},
+		Marks: []Mark{
+			{`{{template "options" .}}`, "inside a select: its choices, from module.Options. Pick marks the one in force, Known falls back to the first one"},
+		},
+		Data: module.Options{{Value: "jita", Label: "Jita"}, {Value: "amarr", Label: "Amarr"}}.Pick("amarr"),
 	},
 	{
 		ID: "settings", Name: "Settings", Group: Controls,

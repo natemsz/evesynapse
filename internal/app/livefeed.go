@@ -80,7 +80,7 @@ type killLiveEvent struct {
 
 // killFrame is the kill event for one kill.
 func killFrame(row killRow) ([]byte, error) {
-	html, err := executeFragment("killboard.html", "kb-kill", row)
+	html, err := drawTemplate("killboard.html", "kb-kill", row)
 	if err != nil {
 		return nil, err
 	}
@@ -216,7 +216,7 @@ type sovFightLiveRow struct {
 func (h *killLiveHub) publishFightKill(row killRow, refs []sovFightKillRef) {
 	ev := killFightLiveEvent{Kill: row.ID}
 	for _, ref := range refs {
-		html, err := executeFragment("intel_sov.html", "sov-fight-kill", sovFightKillRow{Kill: row, Side: ref.Side})
+		html, err := drawTemplate("intel_sov.html", "sov-fight-kill", sovFightKillRow{Kill: row, Side: ref.Side})
 		if err != nil {
 			logging.Errorf("live feed: %v", err)
 			return
@@ -337,12 +337,12 @@ func (app *Application) publishKillboardStats(ctx context.Context) {
 			v.ScopeName = names.scopeName(e.kind, e.id)
 		}
 		v.Stats, v.Top = app.killboardBoardStats(ctx, names, e.kind, e.id, v.ScopeName)
-		stats, err := executeFragment("killboard.html", "kb-stats", v)
+		stats, err := drawTemplate("killboard.html", "kb-stats", v)
 		if err != nil {
 			logging.Errorf("live feed: %v", err)
 			return
 		}
-		side, err := executeFragment("killboard.html", "kb-side", v)
+		side, err := drawTemplate("killboard.html", "kb-side", v)
 		if err != nil {
 			logging.Errorf("live feed: %v", err)
 			return
@@ -646,7 +646,7 @@ func (app *Application) publishMarketBook(regionID, typeID int64) {
 		ev.At = item.BookSweptAt.UTC().Format(time.RFC3339)
 	}
 	render := func(define string, data any) (string, bool) {
-		buf, err := executeFragment("market.html", define, data)
+		buf, err := drawTemplate("market.html", define, data)
 		if err != nil {
 			logging.Errorf("live feed: %v", err)
 			return "", false
@@ -724,7 +724,7 @@ func (app *Application) LiveFeed(name string) module.LiveFeed {
 // ExecuteFragment renders one named template of a page into a
 // string (module.Deps).
 func (app *Application) ExecuteFragment(page, define string, data any) (string, error) {
-	buf, err := executeFragment(page, define, data)
+	buf, err := drawTemplate(page, define, data)
 	if err != nil {
 		return "", err
 	}

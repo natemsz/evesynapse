@@ -46,7 +46,7 @@ type fleetLeaderRow struct {
 
 type fleetLeadersView struct {
 	Title, Summary, Scoring string
-	Periods, Boards         []fleetReportChip
+	Periods, Boards         []module.NavLink
 	// Scopes switch between the public board and the viewer's groups'.
 	Scopes             []module.OwnerOption
 	GroupBoard, Scoped bool
@@ -115,12 +115,12 @@ func (app *Application) handleFleetLeaders(w http.ResponseWriter, r *http.Reques
 	}
 	view.GroupBoard = board == fleetBoardGroups
 	for _, p := range fleetLeaderPeriods {
-		view.Periods = append(view.Periods, fleetReportChip{Label: p.Label, Href: fleetLeadersHref(p.Key, board, ownerKey), On: p.Key == period})
+		view.Periods = append(view.Periods, module.NavLink{Label: p.Label, Href: fleetLeadersHref(p.Key, board, ownerKey), Active: p.Key == period})
 	}
 	if !view.Scoped {
-		view.Boards = []fleetReportChip{
-			{Label: "Pilots", Href: fleetLeadersHref(period, fleetBoardPilots, ""), On: board == fleetBoardPilots},
-			{Label: "Groups", Href: fleetLeadersHref(period, fleetBoardGroups, ""), On: board == fleetBoardGroups},
+		view.Boards = []module.NavLink{
+			{Label: "Pilots", Href: fleetLeadersHref(period, fleetBoardPilots, ""), Active: board == fleetBoardPilots},
+			{Label: "Groups", Href: fleetLeadersHref(period, fleetBoardGroups, ""), Active: board == fleetBoardGroups},
 		}
 	}
 	// The boards of the viewer's own groups sit beside the public one.

@@ -406,7 +406,7 @@ func TestTrendsIngestRankingAndWhatChangedFilter(t *testing.T) {
 	}
 
 	// Render every form of movers.html to guarantee no template runtime errors.
-	ts, err := homeTemplateSet()
+	ts, err := pageTemplate("home.html")
 	if err != nil {
 		t.Fatalf("homeTemplateSet: %v", err)
 	}

@@ -14,7 +14,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/esi"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
@@ -95,6 +97,13 @@ const (
 	kmPulseBase = 48
 )
 
+// killmailRanges are how far back the page can look.
+var killmailRanges = module.Options{
+	{Value: "", Label: "All recent"},
+	{Value: "30d", Label: "30 days"},
+	{Value: "7d", Label: "7 days"},
+}
+
 // killmailInspector is the open kill in the inspector pane.
 type killmailInspector struct {
 	Row       killmailRow
@@ -113,10 +122,7 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 			base.Set(k, v)
 		}
 	}
-	when := q.Get("when")
-	if when != "7d" && when != "30d" {
-		when = ""
-	}
+	when := killmailRanges.Known(q.Get("when"))
 	filter := q.Get("f")
 	switch filter {
 	case "kills", "losses", "solo", "blow", "big":
@@ -170,9 +176,7 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 		}
 		ranged = append(ranged, row)
 	}
-	for _, rg := range []struct{ key, label string }{{"", "All recent"}, {"30d", "30 days"}, {"7d", "7 days"}} {
-		view.Ranges = append(view.Ranges, jobFilter{Label: rg.label, Href: href(map[string]string{"when": rg.key}), On: when == rg.key})
-	}
+	view.Ranges = killmailRanges.Links(when, func(when string) string { return href(map[string]string{"when": when}) })
 
 	// The listed window's own sums: the panels below read the
 	// same rows, the showing note reports these counts, and the
@@ -453,7 +457,7 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 		if n == 0 && c.key != "" && c.key != filter {
 			continue
 		}
-		view.Filters = append(view.Filters, jobFilter{Label: c.label, Count: n, Href: href(map[string]string{"f": c.key}), On: filter == c.key})
+		view.Filters = append(view.Filters, module.NavLink{Label: c.label, Count: esi.FormatInt(int64(n)), Href: href(map[string]string{"f": c.key}), Active: filter == c.key})
 	}
 	var shown []killmailRow
 	var shownDest, shownLost float64

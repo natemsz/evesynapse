@@ -14,8 +14,8 @@
   </div>
 
   <div class="l-cluster kbt-bar">
-    <nav class="l-seg" aria-label="Period">{{range .Periods}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
-    <nav class="l-seg" aria-label="Rank by">{{range .Ranks}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+    {{template "switch" (switchOf "Period" .Periods)}}
+    {{template "switch" (switchOf "Rank by" .Ranks)}}
     {{if .ShowRegion}}<form method="get" action="/intel/kills/top/" class="l-cluster">
       {{range .Hidden}}<input type="hidden" name="{{.Value}}" value="{{.Label}}">{{end}}
       <span class="field-label">Region</span>{{template "regionselector" .RegionPicker}}

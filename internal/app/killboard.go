@@ -219,7 +219,7 @@ type killboardView struct {
 	BaseQuery string // the scope part of the URL, for the filter chips
 	// The narrowing chips, and the scope pill's label and its
 	// clear link (which keeps the narrowing).
-	Chips      []killChip
+	Chips      []module.NavLink
 	ScopeLabel string
 	ClearHref  string
 	// ScopeProfileHref links the scope banner's name to the
@@ -242,12 +242,6 @@ type killboardView struct {
 	// Filtered: the list is narrowed beyond its scope, so the live
 	// stream carries the same filters.
 	Filtered bool
-}
-
-type killChip struct {
-	Label  string
-	Href   string
-	Active bool
 }
 
 var killScopeLabels = map[string]string{
@@ -404,7 +398,7 @@ func (app *Application) handleKillboard(w http.ResponseWriter, r *http.Request) 
 	if v.ScopeKind != "fight" {
 		v.Filter = killFilterViewFor(app.killSDE(ctx), names, v.ScopeKind, v.ScopeID, v.Big, v.Solo, f, time.Now().UTC())
 	}
-	v.Chips = []killChip{
+	v.Chips = []module.NavLink{
 		{Label: "All kills", Href: killHref(v.BaseQuery, false, false), Active: !v.Big && !v.Solo},
 		{Label: "Big kills", Href: killHref(v.BaseQuery, !v.Big, v.Solo), Active: v.Big},
 		{Label: "Solo", Href: killHref(v.BaseQuery, v.Big, !v.Solo), Active: v.Solo},

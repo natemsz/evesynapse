@@ -7,7 +7,6 @@
 package app
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"embed"
@@ -1233,12 +1232,8 @@ func (app *Application) PageShell(ctx context.Context) module.ShellData {
 }
 
 func (app *Application) Fragment(page, define string, data any) (template.HTML, error) {
-	ts, err := parsedTemplate(&fragmentTemplates, "fragment", page, "templates/balancechart.html", "templates/walletflow.html", "templates/charselector.html", "templates/fit_workbench.html", "templates/item_components.html", "templates/locked.html", "templates/sectiontabs.html", "templates/chain_map.html")
+	buf, err := drawTemplate(page, define, data)
 	if err != nil {
-		return "", err
-	}
-	buf := new(bytes.Buffer)
-	if err := ts.ExecuteTemplate(buf, define, data); err != nil {
 		return "", err
 	}
 	return template.HTML(buf.String()), nil

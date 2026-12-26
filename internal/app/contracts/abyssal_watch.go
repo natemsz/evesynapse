@@ -202,26 +202,20 @@ func (app *mod) handleAbyssalWatchManage(w http.ResponseWriter, r *http.Request)
 	http.Redirect(w, r, dest, http.StatusSeeOther)
 }
 
-type abyssalWatchTolOption struct {
-	Value    int
-	Label    string
-	Selected bool
-}
-
 type abyssalWatchSettingRow struct {
 	ID         int64
 	Label      string
 	ItemHref   string
 	SearchHref string
 	LastAlert  string
-	TolOptions []abyssalWatchTolOption
+	TolOptions []module.Option
 }
 
 type abyssalWatchesSettingsView struct {
 	Rows []abyssalWatchSettingRow
 }
 
-func watchTolOptions(current int) []abyssalWatchTolOption {
+func watchTolOptions(current int) []module.Option {
 	choices := []struct {
 		v int
 		l string
@@ -232,9 +226,9 @@ func watchTolOptions(current int) []abyssalWatchTolOption {
 		{15, "Within 15% on all stats"},
 		{20, "Within 20% on all stats"},
 	}
-	out := make([]abyssalWatchTolOption, 0, len(choices))
+	out := make([]module.Option, 0, len(choices))
 	for _, c := range choices {
-		out = append(out, abyssalWatchTolOption{Value: c.v, Label: c.l, Selected: c.v == current})
+		out = append(out, module.Option{Value: strconv.Itoa(c.v), Label: c.l, Selected: c.v == current})
 	}
 	return out
 }

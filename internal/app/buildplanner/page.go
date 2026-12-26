@@ -78,8 +78,8 @@ type planView struct {
 	// SavedStructures the viewer's saved engineering complexes, and
 	// SavedStructure the one in use ("" for the presets).
 	Reactions       planReactionView
-	SavedStructures []plannerChoice
-	CorpStructures  []plannerChoice
+	SavedStructures []module.Option
+	CorpStructures  []module.Option
 	SavedStructure  string
 	HdrLanded       string
 	HdrLandedSub    string
@@ -102,20 +102,13 @@ type planView struct {
 	// "Judge as" scoping (character or tag), empty/nil when the
 	// plan is judged generally: a skill check against the
 	// scope's trained skills.
-	JudgeOptions []judgeOption
+	JudgeOptions []module.Option
 	SkillsJudge  *skillsJudge
 
 	Breakdown chainmap.Breakdown // the pop-up behind the margin tile
 
 	root   *buildplan.Node // the full build, for the CSV
 	nameOf func(int64) string
-}
-
-// judgeOption is one entry of the "Judge as" select.
-type judgeOption struct {
-	Value    string // "" | "char:<id>" | "tag:<name>"
-	Label    string
-	Selected bool
 }
 
 // skillJudgeLine is one required skill held up against a scope.
@@ -974,7 +967,7 @@ func defaultJudgeParam(chars []db.Character, actingID int64) string {
 // the account and builds the picker's options with the current
 // pick marked. Anything stale or foreign degrades to the
 // general view, never an empty judgment.
-func resolveJudgeScope(raw string, chars []db.Character) (judgeScope, []judgeOption) {
+func resolveJudgeScope(raw string, chars []db.Character) (judgeScope, []module.Option) {
 	scope := judgeScope{}
 	selected := ""
 	switch {
@@ -1004,14 +997,14 @@ func resolveJudgeScope(raw string, chars []db.Character) (judgeScope, []judgeOpt
 		}
 	}
 
-	options := []judgeOption{{Value: "", Label: "Everyone together", Selected: selected == ""}, {Value: judgeAllV, Label: allVPilot.Name, Selected: selected == judgeAllV}}
+	options := []module.Option{{Value: "", Label: "Everyone together", Selected: selected == ""}, {Value: judgeAllV, Label: allVPilot.Name, Selected: selected == judgeAllV}}
 	for _, ch := range chars {
 		value := "char:" + strconv.FormatInt(ch.CharacterID, 10)
-		options = append(options, judgeOption{Value: value, Label: ch.Name, Selected: value == selected})
+		options = append(options, module.Option{Value: value, Label: ch.Name, Selected: value == selected})
 	}
 	for _, tag := range tags.InUse(chars) {
 		value := "tag:" + tag
-		options = append(options, judgeOption{Value: value, Label: "Tag: " + tag, Selected: value == selected})
+		options = append(options, module.Option{Value: value, Label: "Tag: " + tag, Selected: value == selected})
 	}
 	return scope, options
 }

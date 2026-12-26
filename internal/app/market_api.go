@@ -341,11 +341,7 @@ func (app *Application) handleMarketAPIChanges(w http.ResponseWriter, r *http.Re
 		days = min(max(v, 1), marketChangeKeepDays)
 	}
 	kind := q.Get("kind")
-	valid := false
-	for _, k := range marketChangeKinds {
-		valid = valid || k.key == kind
-	}
-	if !valid {
+	if !marketChangeKinds.Has(kind) {
 		writeMarketAPIError(w, http.StatusBadRequest, "bad_kind", "kind is one of price_up, price_down, supply_down, spread_wide, buy_gap, or empty.")
 		return
 	}

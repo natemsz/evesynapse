@@ -1009,13 +1009,7 @@ type OwnerOption struct {
 type OwnerHead struct {
 	Name, Kind string
 	Options    []OwnerOption
-	Tabs       []OwnerTab
-}
-
-// OwnerTab is one of an owner's pages.
-type OwnerTab struct {
-	Label, Href string
-	On          bool
+	Tabs       []NavLink
 }
 
 // The pages an OwnerHead can have as tabs, for its on argument.
@@ -1075,10 +1069,12 @@ type SuggestPool struct {
 	Name string
 }
 
-// NavLink is one rendered nav link for category menus and section tab strips.
+// NavLink is one link of a row of them: a menu, a tab strip, a switch
+// (the "switch" template part), the filters in force.
 type NavLink struct {
 	Href   string
 	Label  string
+	Count  string // how many it leads to, "" for none said
 	Active bool
 }
 

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
@@ -117,23 +118,17 @@ func ownerPermissionKey(owner standing.Owner, permission string) db.GetOwnerPerm
 	return db.GetOwnerPermissionParams{OwnerKind: owner.Kind, OwnerID: owner.ID, Permission: permission}
 }
 
-// permissionChoice is one answer to "who else may run this".
-type permissionChoice struct {
-	Value, Label string
-	Selected     bool
-}
-
 // permissionChoices lists who an owner can hand a programme to, with
 // the stored choice marked.
-func (app *Application) permissionChoices(ctx context.Context, owner standing.Owner, permission string) []permissionChoice {
+func (app *Application) permissionChoices(ctx context.Context, owner standing.Owner, permission string) []module.Option {
 	current := ""
 	if rule, err := app.queries.GetOwnerPermission(ctx, ownerPermissionKey(owner, permission)); err == nil {
 		current = rule.Kind + ":" + rule.Ref
 	}
-	out := []permissionChoice{{Value: "", Label: "Nobody else", Selected: current == ""}}
+	out := []module.Option{{Value: "", Label: "Nobody else", Selected: current == ""}}
 	for _, who := range app.whoChoices(ctx, owner) {
 		if permissionRule(owner, who.Value) {
-			out = append(out, permissionChoice{Value: who.Value, Label: who.Label, Selected: who.Value == current})
+			out = append(out, module.Option{Value: who.Value, Label: who.Label, Selected: who.Value == current})
 		}
 	}
 	return out

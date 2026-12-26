@@ -12,7 +12,7 @@
   <div class="l-head-act">
     {{if not .Scope}}<a class="btn btn-quiet" href="/map/?layer=battles">On the map</a>{{end}}
     {{if .Scope}}<a class="btn btn-quiet" href="{{.Clear}}">All battles</a>{{end}}
-    <nav class="l-seg" aria-label="Pilots at least">{{range .Sizes}}<a href="{{.Href}}"{{if .On}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
+    {{template "switch" (switchOf "Pilots at least" .Sizes)}}
   </div>
 </div>
 <form class="l-panel l-focus l-filterbar br-search" method="get" action="/intel/battles/" role="search" data-auto-submit>
@@ -21,7 +21,7 @@
     <input type="text" name="q" id="br-q" value="{{.Missed}}" placeholder="System, region, alliance, corporation or pilot" aria-label="Find battles by place or by who fought" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="br-suggest" aria-autocomplete="list">
     <ul class="suggest" id="br-suggest" role="listbox" hidden></ul>
   </span>
-  <select name="sort" aria-label="Sort battles">{{range .Sorts}}<option value="{{.Key}}"{{if .On}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+  <select name="sort" aria-label="Sort battles">{{template "options" .Sorts}}</select>
   <button class="btn" type="submit">Search</button>
 </form>
 {{with .Missed}}<p class="l-dim" role="status">No system, region, alliance, corporation or pilot matches &ldquo;{{.}}&rdquo;.</p>{{end}}

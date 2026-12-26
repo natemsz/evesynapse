@@ -122,8 +122,8 @@ type industryView struct {
 	Blueprints    module.EconSectionState
 	BlueprintRows []blueprintRow
 	BPTiles       []jobTile
-	BPCats        []jobFilter // product categories, the directory
-	BPKinds       []jobFilter // originals, copies
+	BPCats        []typedLink      // product categories, the directory
+	BPKinds       []module.NavLink // originals, copies
 	BPInsp        *blueprintInspector
 	BPDepth       int
 	BPDirHref     string
@@ -408,12 +408,15 @@ func (app *Application) shapeBlueprints(ctx context.Context, r *http.Request, sc
 		if key == "" {
 			key = "-"
 		}
-		view.BPCats = append(view.BPCats, jobFilter{Label: label, Count: catCount[c], Href: href(key, kind, 0, true), On: cat == key, Icon: catIcon[c]})
+		view.BPCats = append(view.BPCats, typedLink{
+			NavLink: module.NavLink{Label: label, Count: esi.FormatInt(int64(catCount[c])), Href: href(key, kind, 0, true), Active: cat == key},
+			TypeID:  catIcon[c],
+		})
 	}
-	view.BPKinds = []jobFilter{
-		{Label: "All", Count: len(rows), Href: href(cat, "", 0, true), On: kind == ""},
-		{Label: "Originals", Count: originals, Href: href(cat, "bpo", 0, true), On: kind == "bpo"},
-		{Label: "Copies", Count: copies, Href: href(cat, "bpc", 0, true), On: kind == "bpc"},
+	view.BPKinds = []module.NavLink{
+		{Label: "All", Count: esi.FormatInt(int64(len(rows))), Href: href(cat, "", 0, true), Active: kind == ""},
+		{Label: "Originals", Count: esi.FormatInt(int64(originals)), Href: href(cat, "bpo", 0, true), Active: kind == "bpo"},
+		{Label: "Copies", Count: esi.FormatInt(int64(copies)), Href: href(cat, "bpc", 0, true), Active: kind == "bpc"},
 	}
 	var picked []blueprintRow
 	for _, row := range rows {

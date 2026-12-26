@@ -19,7 +19,7 @@
 </div>
 
 {{if .Filters}}
-<nav class="l-seg" aria-label="Filter notifications by type">{{range .Filters}}<a {{if .Active}}class="on"{{end}} href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+{{template "switch" (switchOf "Filter notifications by type" .Filters)}}
 {{end}}
 
 {{if .Rows}}

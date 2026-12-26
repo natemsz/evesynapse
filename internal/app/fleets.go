@@ -69,13 +69,7 @@ func validFleetShare(op db.Op, token string) bool {
 		subtle.ConstantTimeCompare([]byte(token), []byte(op.ShareToken.String)) == 1
 }
 
-// fleetOption is one answer in the planner's choices.
-type fleetOption struct {
-	Value, Label, Hint string
-	Selected           bool
-}
-
-var fleetTypeOptions = []fleetOption{
+var fleetTypeOptions = module.Options{
 	{Value: fleetTypeNPSI, Label: "NPSI", Hint: "Open to anyone who wants to fly"},
 	{Value: fleetTypeCorporation, Label: "Corporation", Hint: "A corporation's own fleet"},
 	{Value: fleetTypeAlliance, Label: "Alliance", Hint: "An alliance's own fleet"},
@@ -83,13 +77,13 @@ var fleetTypeOptions = []fleetOption{
 	{Value: fleetTypeCustom, Label: "Other", Hint: "Anything else"},
 }
 
-var fleetVisibilityOptions = []fleetOption{
+var fleetVisibilityOptions = module.Options{
 	{Value: fleetPublic, Label: "Public", Hint: "Listed on the Fleets page. Anyone can open it."},
 	{Value: fleetUnlisted, Label: "Link only", Hint: "Anyone with the share link can open it."},
 	{Value: fleetRestricted, Label: "Private", Hint: "Only the people you choose can open it, even with the link."},
 }
 
-var fleetJoinOptions = []fleetOption{
+var fleetJoinOptions = module.Options{
 	{Value: joinAnyone, Label: "Anyone", Hint: "Everyone who can open the fleet sees where to form up. Going on the roster takes an EVE sign-in."},
 	{Value: joinAccount, Label: "EveSynapse accounts", Hint: "Only pilots with an account here can sign up."},
 	{Value: joinByRule, Label: "Only who you choose", Hint: "Only the people you pick below can sign up."},
@@ -97,7 +91,7 @@ var fleetJoinOptions = []fleetOption{
 
 // fleetSignInOptions are what a fleet can ask of the pilots who sign up,
 // apart from who may (fleets_access.go).
-var fleetSignInOptions = []fleetOption{
+var fleetSignInOptions = module.Options{
 	{Value: signInNone, Label: "No sign-in", Hint: "Anyone who can open the fleet sees where it forms up. Going on the roster still takes an EVE sign-in."},
 	{Value: signInEVE, Label: "EVE sign-in", Hint: "Pilots sign in with EVE to see where it forms up and to sign up. No permissions are asked and no account is needed."},
 	{Value: signInScopes, Label: "EVE sign-in with the fleet's permissions", Hint: "Pilots sign up with an EveSynapse character that shares its kills and losses, and where it is and what it flies, with those running the fleet."},
@@ -110,32 +104,10 @@ const (
 	doctrineRequired  = "required"
 )
 
-var fleetDoctrineModes = []fleetOption{
+var fleetDoctrineModes = module.Options{
 	{Value: doctrineNone, Label: "Bring what you like", Hint: "No doctrine for this fleet."},
 	{Value: doctrineSuggested, Label: "Suggested", Hint: "Pilots see the doctrine and can bring something else."},
 	{Value: doctrineRequired, Label: "Required", Hint: "Pilots are told to bring one of its fits."},
-}
-
-func fleetOptions(list []fleetOption, selected string) []fleetOption {
-	out := make([]fleetOption, len(list))
-	copy(out, list)
-	for i := range out {
-		out[i].Selected = out[i].Value == selected
-	}
-	return out
-}
-
-func fleetOptionLabel(list []fleetOption, value string) string {
-	for _, o := range list {
-		if o.Value == value {
-			return o.Label
-		}
-	}
-	return ""
-}
-
-func validFleetOption(list []fleetOption, value string) bool {
-	return fleetOptionLabel(list, value) != ""
 }
 
 // fleetKindText names a fleet's kind in a sentence.
@@ -143,7 +115,7 @@ func fleetKindText(fleetType string) string {
 	if fleetType == fleetTypeCustom {
 		return "Fleet"
 	}
-	return fleetOptionLabel(fleetTypeOptions, fleetType) + " fleet"
+	return fleetTypeOptions.Label(fleetType) + " fleet"
 }
 
 // opGrantLink is one of the viewer's characters with the sign-in that
@@ -167,7 +139,7 @@ func fleetSignInText(signIn string) string {
 // fleetJoinSummary says who can sign up, as a viewer reads it.
 func fleetJoinSummary(op db.Op, rules []db.OpAccessRule) string {
 	if op.JoinGate != joinByRule {
-		return fleetOptionLabel(fleetJoinOptions, op.JoinGate)
+		return fleetJoinOptions.Label(op.JoinGate)
 	}
 	for _, rule := range rules {
 		if rule.Action == accessJoin {
@@ -215,7 +187,7 @@ type opFormView struct {
 	// DoctrineMode is none, suggested or required. DoctrineLocked: the
 	// fleet is over, so what it flew no longer changes.
 	DoctrineMode   string
-	DoctrineModes  []fleetOption
+	DoctrineModes  module.Options
 	DoctrineLocked bool
 	DoctrinesHref  string
 	FormUp         string
@@ -237,10 +209,10 @@ type opFormView struct {
 	ViewRule     string
 	JoinRule     string
 	RosterPublic bool
-	SignIns      []fleetOption
-	Types        []fleetOption
-	Visibilities []fleetOption
-	Gates        []fleetOption
+	SignIns      module.Options
+	Types        module.Options
+	Visibilities module.Options
+	Gates        module.Options
 	RuleChoices  []whoChoice
 
 	// SRPPolicyID is the replacement policy the fleet names; 0 is the
@@ -304,11 +276,11 @@ func (app *Application) opFormFor(ctx context.Context, v fleetViewer, form *opFo
 	if moduleCompiledIn("doctrines") {
 		form.DoctrinesHref = standing.Address("/doctrines/", owner.Key())
 	}
-	form.DoctrineModes = fleetOptions(fleetDoctrineModes, form.DoctrineMode)
-	form.Types = fleetOptions(fleetTypeOptions, form.Type)
-	form.Visibilities = fleetOptions(fleetVisibilityOptions, form.Visibility)
-	form.Gates = fleetOptions(fleetJoinOptions, form.JoinGate)
-	form.SignIns = fleetOptions(fleetSignInOptions, form.SignIn)
+	form.DoctrineModes = fleetDoctrineModes.Pick(form.DoctrineMode)
+	form.Types = fleetTypeOptions.Pick(form.Type)
+	form.Visibilities = fleetVisibilityOptions.Pick(form.Visibility)
+	form.Gates = fleetJoinOptions.Pick(form.JoinGate)
+	form.SignIns = fleetSignInOptions.Pick(form.SignIn)
 	if form.CanSetAccess {
 		form.RuleChoices = app.fleetRuleChoices(ctx, v, owner, form.ViewRule, form.JoinRule)
 	}
@@ -515,7 +487,7 @@ func (app *Application) handleOpSave(w http.ResponseWriter, r *http.Request) {
 
 	var rules []db.InsertOpAccessRuleParams
 	if form.CanSetAccess {
-		if !validFleetOption(fleetTypeOptions, form.Type) {
+		if !fleetTypeOptions.Has(form.Type) {
 			form.Type = defaultFleetType(owner)
 		}
 		// A choice left out is the narrowest one.
@@ -525,18 +497,18 @@ func (app *Application) handleOpSave(w http.ResponseWriter, r *http.Request) {
 		if form.JoinGate == "" {
 			form.JoinGate = joinByRule
 		}
-		if !validFleetOption(fleetVisibilityOptions, form.Visibility) {
+		if !fleetVisibilityOptions.Has(form.Visibility) {
 			form.Visibility = fleetRestricted
 			form.Errors = append(form.Errors, "Choose who can see the fleet.")
 		}
-		if !validFleetOption(fleetJoinOptions, form.JoinGate) {
+		if !fleetJoinOptions.Has(form.JoinGate) {
 			form.JoinGate = joinByRule
 			form.Errors = append(form.Errors, "Choose who can sign up.")
 		}
 		if form.SignIn == "" {
 			form.SignIn = signInNone
 		}
-		if !validFleetOption(fleetSignInOptions, form.SignIn) {
+		if !fleetSignInOptions.Has(form.SignIn) {
 			form.SignIn = signInNone
 			form.Errors = append(form.Errors, "Choose what signing up asks of a pilot.")
 		}
@@ -606,7 +578,7 @@ func (app *Application) checkFleetDoctrine(ctx context.Context, form *opFormView
 			form.DoctrineMode = doctrineSuggested
 		}
 	}
-	if !validFleetOption(fleetDoctrineModes, form.DoctrineMode) {
+	if !fleetDoctrineModes.Has(form.DoctrineMode) {
 		form.DoctrineMode = doctrineNone
 		form.Errors = append(form.Errors, "Choose what the fleet flies.")
 	}
@@ -939,7 +911,7 @@ func (app *Application) renderFleet(w http.ResponseWriter, r *http.Request, op d
 	view := &opView{
 		ID: op.ID, Title: op.Title, Description: op.Description, Owner: app.OwnerName(ctx, owner),
 		Kind:            fleetKindText(op.FleetType),
-		Visibility:      fleetOptionLabel(fleetVisibilityOptions, op.Visibility),
+		Visibility:      fleetVisibilityOptions.Label(op.Visibility),
 		JoinGate:        fleetJoinSummary(op, facts.Rules),
 		SignInText:      fleetSignInText(op.SignIn),
 		AsksPermissions: op.SignIn == signInScopes, NeedAccount: a.NeedAccount,

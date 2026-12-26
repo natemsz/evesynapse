@@ -12,17 +12,17 @@
   {{template "rx-fields" $c}}
   <label class="rx-f"><small>Daily ISK Traded (7d)</small>
     <select name="minisk" data-autosubmit>
-      {{range $s.MinISK}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
+      {{template "options" $s.MinISK}}
     </select>
   </label>
   <label class="rx-f"><small>Rank by</small>
     <select name="sort" data-autosubmit>
-      {{range $s.Sorts}}<option value="{{.Key}}"{{if .On}} selected{{end}}>{{.Label}}</option>{{end}}
+      {{template "options" $s.Sorts}}
     </select>
   </label>
   {{template "sheet-apply" "Apply"}}
   </div>
-  {{range $s.Cats}}{{if and .On .Key}}<input type="hidden" name="cat" value="{{.Key}}">{{end}}{{end}}
+  {{range $s.Cats}}{{if and .Active .Key}}<input type="hidden" name="cat" value="{{.Key}}">{{end}}{{end}}
   {{if $s.UsesName}}<input type="hidden" name="uses" value="{{$s.Uses}}">{{end}}
   <button class="btn" type="submit">Apply</button>
 </form>
@@ -30,7 +30,7 @@
 <section class="l-panel rx-screen" aria-label="Reaction formulas">
   <div class="rx-screen-head">
     <nav class="l-seg l-seg--row" aria-label="Formula families">
-      {{range $s.Cats}}<a class="{{if .Key}}rx-cat-dot rx-cat-{{.Key}}{{end}}{{if .On}} on{{end}}" href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+      {{range $s.Cats}}<a class="{{if .Key}}rx-cat-dot rx-cat-{{.Key}}{{end}}{{if .Active}} on{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
     </nav>
     {{template "rx-facsum" $c}}
   </div>

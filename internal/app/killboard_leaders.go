@@ -421,8 +421,8 @@ type killLeadersView struct {
 	Period       string
 	PeriodText   string
 	ByISK        bool
-	Periods      []killChip
-	Ranks        []killChip
+	Periods      []module.NavLink
+	Ranks        []module.NavLink
 	ScopeKind    string
 	ScopeID      int64
 	ScopeName    string
@@ -431,7 +431,7 @@ type killLeadersView struct {
 	ClearHref    string
 	RegionPicker module.RegionPicker
 	ShowRegion   bool
-	Hidden       []killOpt
+	Hidden       module.Options
 	Board        string // one board in full, "" for the overview
 	OverHref     string // back to the overview
 	Boards       []killLeaderBoard
@@ -493,9 +493,9 @@ func (app *Application) handleKillLeaders(w http.ResponseWriter, r *http.Request
 		if p.Key == v.Period {
 			v.PeriodText = p.Label
 		}
-		v.Periods = append(v.Periods, killChip{Label: "Last " + p.Label, Href: killLeadersHref(p.Key, v.ByISK, v.ScopeKind, v.ScopeID, v.Board), Active: p.Key == v.Period})
+		v.Periods = append(v.Periods, module.NavLink{Label: "Last " + p.Label, Href: killLeadersHref(p.Key, v.ByISK, v.ScopeKind, v.ScopeID, v.Board), Active: p.Key == v.Period})
 	}
-	v.Ranks = []killChip{
+	v.Ranks = []module.NavLink{
 		{Label: "By kills", Href: killLeadersHref(v.Period, false, v.ScopeKind, v.ScopeID, v.Board), Active: !v.ByISK},
 		{Label: "By ISK", Href: killLeadersHref(v.Period, true, v.ScopeKind, v.ScopeID, v.Board), Active: v.ByISK},
 	}
@@ -511,20 +511,20 @@ func (app *Application) handleKillLeaders(w http.ResponseWriter, r *http.Request
 		if v.ScopeKind == "region" {
 			sel = strconv.FormatInt(v.ScopeID, 10)
 		}
-		var regions []killOpt
+		var regions module.Options
 		for _, o := range app.killSDE(ctx).regions {
 			o.Selected = o.Value == sel
 			regions = append(regions, o)
 		}
 		v.RegionPicker = killOptRegionPicker(regions, "All of New Eden")
 		if v.Period != "week" {
-			v.Hidden = append(v.Hidden, killOpt{Value: "period", Label: v.Period})
+			v.Hidden = append(v.Hidden, module.Option{Value: "period", Label: v.Period})
 		}
 		if v.ByISK {
-			v.Hidden = append(v.Hidden, killOpt{Value: "rank", Label: "isk"})
+			v.Hidden = append(v.Hidden, module.Option{Value: "rank", Label: "isk"})
 		}
 		if v.Board != "" && v.Board != "region" {
-			v.Hidden = append(v.Hidden, killOpt{Value: "board", Label: v.Board})
+			v.Hidden = append(v.Hidden, module.Option{Value: "board", Label: v.Board})
 		}
 	}
 	if v.Board != "" {

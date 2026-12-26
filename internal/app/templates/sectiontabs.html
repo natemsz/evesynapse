@@ -16,7 +16,7 @@
 {{end}}
 
 {{define "owner-tabs"}}{{if gt (len .Tabs) 1}}<nav class="l-tabbar" aria-label="Pages of {{.Name}}">
-  {{range .Tabs}}<a href="{{.Href}}"{{if .On}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+  {{range .Tabs}}<a href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
 </nav>{{end}}{{end}}
 
 {{/* Who else can run an owner's programmes (permissionsView). It goes in

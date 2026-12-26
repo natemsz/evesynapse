@@ -112,13 +112,13 @@
     <input type="number" name="slots" form="rx-plan-form" min="1" max="500" step="1" value="{{$v.SlotsText}}">
   </label>
   <label class="rx-setcell"><span>Max job</span>
-    <select name="maxjob" form="rx-plan-form">{{range $v.MaxJobs}}<option value="{{.Key}}"{{if .On}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+    <select name="maxjob" form="rx-plan-form">{{template "options" $v.MaxJobs}}</select>
   </label>
   <label class="rx-setcell"><span>Stages</span>
-    <select name="stages" form="rx-plan-form">{{range $v.Stages}}<option value="{{.Key}}"{{if .On}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+    <select name="stages" form="rx-plan-form">{{template "options" $v.Stages}}</select>
   </label>
   <label class="rx-setcell"><span>Split for free slots</span>
-    <select name="minsplit" form="rx-plan-form">{{range $v.MinSplits}}<option value="{{.Key}}"{{if .On}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+    <select name="minsplit" form="rx-plan-form">{{template "options" $v.MinSplits}}</select>
   </label>
   <div class="rx-setcell rx-setwide rx-setchecks">
     <label class="rx-check"><input type="checkbox" name="sub" form="rx-plan-form" value="1"{{if $v.Sub}} checked{{end}}><input type="hidden" name="sub" form="rx-plan-form" value="0"> Subtract running jobs</label>

@@ -84,9 +84,7 @@
   <div class="l-pane-bar">
     <h2 class="l-pane-title">Offers worth your LP <small>{{len .Rows}} shown</small></h2>
   </div>
-  {{if .Chips}}<div class="fchips l-chips lp-chips market-chips" data-narrow="swipe" role="group" aria-label="Active filters">
-    {{range .Chips}}<a class="fchip lp-chip" href="{{.Href}}" aria-label="Reset {{.Label}}">{{.Label}} <span aria-hidden="true">&#10005;</span></a>{{end}}
-  </div>{{end}}
+  {{with .Chips}}{{template "filter-chips" .}}{{end}}
   {{if .Rows}}
   <div class="tw">
   <table class="lp-table" data-narrow="cards">

@@ -34,34 +34,10 @@ const (
 	scannerMaxStatAge = 3 * 24 * time.Hour
 )
 
-type scannerSortChoice struct {
-	Value  string
-	Label  string
-	Active bool
-}
-
-var scannerSortOptions = []scannerSortChoice{
+var scannerSorts = module.Options{
 	{Value: scannerSortProfit, Label: "Net daily profit"},
 	{Value: scannerSortSpread, Label: "Net spread %"},
 	{Value: scannerSortCalm, Label: "Spread vs volatility"},
-}
-
-func normalizeScannerSort(s string) string {
-	switch s {
-	case scannerSortSpread, scannerSortCalm:
-		return s
-	default:
-		return scannerSortProfit
-	}
-}
-
-func scannerSortLabel(s string) string {
-	for _, o := range scannerSortOptions {
-		if o.Value == s {
-			return o.Label
-		}
-	}
-	return scannerSortOptions[0].Label
 }
 
 // scannerRow is one opportunity line, display-ready.
@@ -106,11 +82,11 @@ type scannerView struct {
 	Picker        module.RegionPicker
 	Sort          string // profit | spread | calm
 	SortLabel     string
-	Sorts         []scannerSortChoice
+	Sorts         module.Options
 	RankCol       string // table column highlight key: profit | spread | calm
 	MinISK        int64  // regional 7-day average ISK-traded/day floor
 	MinISKParam   string
-	MinISKChoices []markethistory.ISKFloorChoice
+	MinISKChoices module.Options
 	MinTrades     int64  // regional 7-day average trades/day floor
 	MinVolume     int64  // optional sold-per-day floor from ?minvol=
 	MinSpread     string // spread-% floor as typed (echoed in the form)
@@ -222,22 +198,18 @@ func (app *page) buildScannerView(ctx context.Context, q map[string][]string) *s
 			minTrades = v
 		}
 	}
-	sortBy := normalizeScannerSort(module.QueryValue(q, "sort"))
-	sorts := make([]scannerSortChoice, len(scannerSortOptions))
-	for i, o := range scannerSortOptions {
-		sorts[i] = scannerSortChoice{Value: o.Value, Label: o.Label, Active: o.Value == sortBy}
-	}
+	sortBy := scannerSorts.Known(module.QueryValue(q, "sort"))
 
 	view := &scannerView{
 		RegionID:      regionID,
 		RegionName:    regionName,
 		Sort:          sortBy,
-		SortLabel:     scannerSortLabel(sortBy),
-		Sorts:         sorts,
+		SortLabel:     scannerSorts.Label(sortBy),
+		Sorts:         scannerSorts.Pick(sortBy),
 		RankCol:       sortBy,
 		MinISK:        minISK,
 		MinISKParam:   minISKParam,
-		MinISKChoices: markethistory.ISKFloorChoices(minISKParam),
+		MinISKChoices: module.PickISKFloor(minISKParam),
 		MinTrades:     minTrades,
 		MinVolume:     minVolume,
 		MinSpread:     strconv.FormatFloat(minSpread, 'f', -1, 64),
@@ -264,7 +236,7 @@ func (app *page) buildScannerView(ctx context.Context, q map[string][]string) *s
 		addFilter("minvol", fmt.Sprintf("Sold/day ≥ %d", minVolume))
 	}
 	for _, choice := range view.MinISKChoices {
-		if choice.Active && choice.Value != "auto" {
+		if choice.Selected && choice.Value != "auto" {
 			if choice.Value == "0" {
 				addFilter("minisk", "No ISK minimum")
 			} else {

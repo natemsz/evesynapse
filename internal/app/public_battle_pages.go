@@ -165,11 +165,6 @@ type brLoss struct {
 	Attackers int
 }
 
-type brTab struct {
-	Label, Href string
-	On          bool
-}
-
 // brChart is ships lost over time, a bar to a step of the clock.
 type brChart struct {
 	Step  string
@@ -259,7 +254,7 @@ type battleReportView struct {
 	Lost   int64
 	Value  string
 	Sides  []*brSide
-	Tabs   []brTab
+	Tabs   []module.NavLink
 	Tab    string
 
 	Q    string
@@ -267,12 +262,12 @@ type battleReportView struct {
 
 	Turns  []brTurn
 	Chart  *brChart
-	Order  []brTab
+	Order  []module.NavLink
 	Losses []brLoss
 	Nav    *module.PageNav
 
-	By     []brTab
-	Only   []brTab
+	By     []module.NavLink
+	Only   []module.NavLink
 	Damage struct {
 		Total, Pilots, Ships string
 		What                 string
@@ -485,7 +480,7 @@ func (x *battlePage) fill() {
 		if t.key != "" {
 			href += "?tab=" + t.key
 		}
-		x.view.Tabs = append(x.view.Tabs, brTab{Label: t.label, Href: href, On: t.key == tab})
+		x.view.Tabs = append(x.view.Tabs, module.NavLink{Label: t.label, Href: href, Active: t.key == tab})
 	}
 	on := 0
 	if s, err := strconv.Atoi(x.query.Get("side")); err == nil && s >= 1 && s <= len(x.view.Sides) {
@@ -841,7 +836,7 @@ func (x *battlePage) timeline() {
 	v, r := x.view, x.report
 	v.Turns, v.Chart = x.turns(), x.chart()
 	heavy := x.query.Get("order") != "time"
-	v.Order = []brTab{{Label: "Heaviest first", Href: x.href("order", ""), On: heavy}, {Label: "As they fell", Href: x.href("order", "time"), On: !heavy}}
+	v.Order = []module.NavLink{{Label: "Heaviest first", Href: x.href("order", ""), Active: heavy}, {Label: "As they fell", Href: x.href("order", "time"), Active: !heavy}}
 	list := r.Losses
 	if heavy {
 		list = x.byValue(func(battle.Loss) bool { return true })
@@ -948,15 +943,15 @@ func (x *battlePage) damage() {
 		}
 	}
 	for _, b := range battleDamageBy {
-		v.By = append(v.By, brTab{Label: b.label, Href: x.href("by", b.key), On: b.key == by})
+		v.By = append(v.By, module.NavLink{Label: b.label, Href: x.href("by", b.key), Active: b.key == by})
 	}
 	only := -1
 	if s, err := strconv.Atoi(x.query.Get("side")); err == nil && s >= 1 && s <= len(v.Sides) {
 		only = s - 1
 	}
-	v.Only = append(v.Only, brTab{Label: "Every side", Href: x.href("side", ""), On: only < 0})
+	v.Only = append(v.Only, module.NavLink{Label: "Every side", Href: x.href("side", ""), Active: only < 0})
 	for i, s := range v.Sides {
-		v.Only = append(v.Only, brTab{Label: s.Name, Href: x.href("side", strconv.Itoa(s.N)), On: only == i})
+		v.Only = append(v.Only, module.NavLink{Label: s.Name, Href: x.href("side", strconv.Itoa(s.N)), Active: only == i})
 	}
 
 	type line struct {
@@ -1394,8 +1389,8 @@ type battleListView struct {
 	Clear  string
 	Missed string // a search nothing matched
 	Kept   []battleKept
-	Sizes  []brTab
-	Sorts  []battleOrder
+	Sizes  []module.NavLink
+	Sorts  []module.Option
 	Heads  map[string]battleHead // by column
 	Order  string
 	Top    []battleLine
@@ -1407,11 +1402,6 @@ type battleListView struct {
 
 // battleKept is a part of the address the search form carries along.
 type battleKept struct{ Name, Value string }
-
-type battleOrder struct {
-	Key, Label string
-	On         bool
-}
 
 // battleHead is a column header that sorts: where it leads, and the order
 // the column is in now, as aria-sort has it.
@@ -1493,11 +1483,11 @@ func (app *Application) handlePublicBattles(w http.ResponseWriter, r *http.Reque
 		if s.pilots > 0 {
 			pilots = strconv.Itoa(s.pilots)
 		}
-		v.Sizes = append(v.Sizes, brTab{Label: s.label, Href: href("pilots", pilots), On: int64(s.pilots) == p.MinPilots})
+		v.Sizes = append(v.Sizes, module.NavLink{Label: s.label, Href: href("pilots", pilots), Active: int64(s.pilots) == p.MinPilots})
 	}
 	v.Order, v.Dated = order.label, order == battleSorts[0]
 	for _, o := range battleSorts {
-		v.Sorts = append(v.Sorts, battleOrder{o.key, o.label, o == order})
+		v.Sorts = append(v.Sorts, module.Option{Value: o.key, Label: o.label, Selected: o == order})
 		// A header leads to its column's first order, and from there to
 		// the other one.
 		h, seen := v.Heads[o.col]

@@ -56,14 +56,6 @@ var contactTiers = []struct{ key, label string }{
 	{"excellent", "Excellent"}, {"good", "Good"}, {"neutral", "Neutral"}, {"bad", "Bad"}, {"terrible", "Terrible"},
 }
 
-type contactFilter struct {
-	Key   string
-	Label string
-	Count int
-	Href  string
-	On    bool
-}
-
 // contactSegment is one tier's share of the standings bar, in a
 // 1000-unit viewBox.
 type contactSegment struct {
@@ -78,8 +70,8 @@ type contactsView struct {
 	Contacts      module.EconSectionState
 	Rows          []contactRow
 	Total         int
-	Tabs          []contactFilter // standing tiers, watched, blocked
-	Kinds         []contactFilter // characters, corporations, alliances, factions
+	Tabs          []module.NavLink // standing tiers, watched, blocked
+	Kinds         []module.NavLink // characters, corporations, alliances, factions
 	Bar           []contactSegment
 }
 
@@ -179,27 +171,27 @@ func (app *mod) handleContacts(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		view.Total = len(pending)
-		view.Tabs = append(view.Tabs, contactFilter{Key: "", Label: "All", Count: len(pending), Href: href("", kind), On: tab == ""})
+		view.Tabs = append(view.Tabs, module.NavLink{Label: "All", Count: esi.FormatInt(int64(len(pending))), Href: href("", kind), Active: tab == ""})
 		var at float64
 		for _, t := range contactTiers {
 			n := tierCount[t.key]
-			view.Tabs = append(view.Tabs, contactFilter{Key: t.key, Label: t.label, Count: n, Href: href(t.key, kind), On: tab == t.key})
+			view.Tabs = append(view.Tabs, module.NavLink{Label: t.label, Count: esi.FormatInt(int64(n)), Href: href(t.key, kind), Active: tab == t.key})
 			if n > 0 && len(pending) > 0 {
 				w := float64(n) / float64(len(pending)) * 1000
 				view.Bar = append(view.Bar, contactSegment{Tier: t.key, Label: t.label, Count: n, X: strconv.FormatFloat(at, 'f', 1, 64), W: strconv.FormatFloat(w, 'f', 1, 64)})
 				at += w
 			}
 		}
-		view.Tabs = append(view.Tabs, contactFilter{Key: "watched", Label: "Watched", Count: watched, Href: href("watched", kind), On: tab == "watched"})
+		view.Tabs = append(view.Tabs, module.NavLink{Label: "Watched", Count: esi.FormatInt(int64(watched)), Href: href("watched", kind), Active: tab == "watched"})
 		if blocked > 0 || tab == "blocked" {
-			view.Tabs = append(view.Tabs, contactFilter{Key: "blocked", Label: "Blocked", Count: blocked, Href: href("blocked", kind), On: tab == "blocked"})
+			view.Tabs = append(view.Tabs, module.NavLink{Label: "Blocked", Count: esi.FormatInt(int64(blocked)), Href: href("blocked", kind), Active: tab == "blocked"})
 		}
-		view.Kinds = append(view.Kinds, contactFilter{Label: "All kinds", Count: len(pending), Href: href(tab, ""), On: kind == ""})
+		view.Kinds = append(view.Kinds, module.NavLink{Label: "All kinds", Count: esi.FormatInt(int64(len(pending))), Href: href(tab, ""), Active: kind == ""})
 		for _, k := range []struct{ key, label string }{{"character", "Characters"}, {"corporation", "Corporations"}, {"alliance", "Alliances"}, {"faction", "Factions"}} {
 			if kindCount[k.key] == 0 && kind != k.key {
 				continue
 			}
-			view.Kinds = append(view.Kinds, contactFilter{Key: k.key, Label: k.label, Count: kindCount[k.key], Href: href(tab, k.key), On: kind == k.key})
+			view.Kinds = append(view.Kinds, module.NavLink{Label: k.label, Count: esi.FormatInt(int64(kindCount[k.key])), Href: href(tab, k.key), Active: kind == k.key})
 		}
 		for _, p := range pending {
 			switch {

@@ -194,6 +194,15 @@ func optChoice(key, label, def string, choices ...string) widgetOption {
 	return o
 }
 
+// optOneOf is optChoice from a list a page offers too.
+func optOneOf(key, label, def string, choices module.Options) widgetOption {
+	o := widgetOption{Key: key, Label: label, Kind: optKindChoice, Default: def}
+	for _, c := range choices {
+		o.Choices = append(o.Choices, widgetChoice{Value: c.Value, Label: c.Label})
+	}
+	return o
+}
+
 // optToggle declares an on or off option, off until it is set.
 func optToggle(key, label string) widgetOption {
 	return widgetOption{Key: key, Label: label, Kind: optKindToggle, Default: toggleOff}
@@ -848,26 +857,6 @@ func renderWidgetBodies(ts *template.Template, def *homeWidgetDef, w *homeWidget
 	return nil
 }
 
-// pageExtraTemplates are files a page is parsed with on top of the
-// shared ones: the home page carries every widget template.
-var pageExtraTemplates = map[string][]string{
-	"home.html": {"templates/widgets/*.html"},
-}
-
-// pageTemplateFiles is the shared file list a page is parsed with.
-func pageTemplateFiles(page string) []string {
-	extra := pageExtraTemplates[page]
-	if len(extra) == 0 {
-		return pageSharedTemplates
-	}
-	return append(append([]string{}, pageSharedTemplates...), extra...)
-}
-
-// homeTemplateSet is the parsed home page set, the one render uses.
-func homeTemplateSet() (*template.Template, error) {
-	return parsedTemplate(&pageTemplates, "base", "home.html", pageTemplateFiles("home.html")...)
-}
-
 // navLabelFor is the menu name of the page at href ("Wallet"), or ""
 // when no menu entry opens it.
 func navLabelFor(href string) string {
@@ -937,10 +926,10 @@ func (s *homeShared) fillCorpChoices(ctx context.Context, view *widgetSettingsVi
 				continue
 			}
 			cur := opts.Get(f.Key)
-			f.Choices = []widgetSettingsChoice{{Value: scopeAll, Label: "All corporations", Selected: cur == scopeAll}}
+			f.Choices = []module.Option{{Value: scopeAll, Label: "All corporations", Selected: cur == scopeAll}}
 			for _, c := range corps {
 				val := corpOptPfx + strconv.FormatInt(c.CorpID, 10)
-				f.Choices = append(f.Choices, widgetSettingsChoice{Value: val, Label: s.app.pulseCorpName(ctx, c), Selected: cur == val})
+				f.Choices = append(f.Choices, module.Option{Value: val, Label: s.app.pulseCorpName(ctx, c), Selected: cur == val})
 			}
 		}
 		fields = append(fields, f)

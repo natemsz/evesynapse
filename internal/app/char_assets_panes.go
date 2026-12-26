@@ -449,8 +449,8 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 		if t.id != "all" {
 			n = counts[t.id]
 		}
-		m.Tabs = append(m.Tabs, assetTab{
-			ID: t.id, Label: t.label, Count: n, Active: st.tab == t.id,
+		m.Tabs = append(m.Tabs, module.NavLink{
+			Label: t.label, Count: esi.FormatInt(int64(n)), Active: st.tab == t.id,
 			Href: st.href(map[string]string{"tab": t.id, "can": "", "ship": "", "item": ""}),
 		})
 	}
@@ -1530,8 +1530,8 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 		if t.id != "all" {
 			n = tabCounts[t.id]
 		}
-		m.Tabs = append(m.Tabs, assetTab{
-			ID: t.id, Label: t.label, Count: n, Active: st.tab == t.id,
+		m.Tabs = append(m.Tabs, module.NavLink{
+			Label: t.label, Count: esi.FormatInt(int64(n)), Active: st.tab == t.id,
 			Href: st.href(map[string]string{"tab": t.id, "can": "", "ship": "", "item": ""}),
 		})
 	}

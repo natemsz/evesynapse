@@ -37,13 +37,13 @@ type plannerView struct {
 	TargetID        int64
 	Target          string
 	Mode            string // runs | fill
-	Stages          []pill
+	Stages          module.Options
 	Finish          string
 	RunsText        string
 	SlotsText       string
 	DaysText        string
-	MaxJobs         []pill
-	MinSplits       []pill
+	MaxJobs         module.Options
+	MinSplits       module.Options
 	Sub             bool
 	Hangar          bool
 	Paste           string
@@ -196,18 +196,18 @@ type ganttBar struct {
 	Title  string
 }
 
-var maxJobChoices = []struct{ hours, label string }{
-	{"23", "23h (daily login)"},
-	{"70", "2d 22h"},
-	{"166", "6d 22h (weekly)"},
-	{"0", "No limit"},
+var maxJobChoices = module.Options{
+	{Value: "23", Label: "23h (daily login)"},
+	{Value: "70", Label: "2d 22h"},
+	{Value: "166", Label: "6d 22h (weekly)"},
+	{Value: "0", Label: "No limit"},
 }
 
-var minSplitChoices = []struct{ hours, label string }{
-	{"0", "Do not split for slots"},
-	{"1", "Split to 1h jobs"},
-	{"4", "Split to 4h jobs"},
-	{"12", "Split to 12h jobs"},
+var minSplitChoices = module.Options{
+	{Value: "0", Label: "Do not split for slots"},
+	{Value: "1", Label: "Split to 1h jobs"},
+	{Value: "4", Label: "Split to 4h jobs"},
+	{Value: "12", Label: "Split to 12h jobs"},
 }
 
 func handlePlanner(deps module.Deps) http.HandlerFunc {
@@ -365,9 +365,7 @@ func (r *planRun) readSettings(ctx context.Context) {
 	if maxJob == "" {
 		maxJob = "23"
 	}
-	for _, c := range maxJobChoices {
-		v.MaxJobs = append(v.MaxJobs, pill{Key: c.hours, Label: c.label, On: c.hours == maxJob})
-	}
+	v.MaxJobs = maxJobChoices.Pick(maxJob)
 	maxJobH, _ := strconv.ParseFloat(maxJob, 64)
 	minSplit := q.Get("minsplit")
 	if !q.Has("minsplit") && p.hasPrefs && p.prefs.MinSplit != "" {
@@ -376,9 +374,7 @@ func (r *planRun) readSettings(ctx context.Context) {
 	if minSplit == "" {
 		minSplit = "0"
 	}
-	for _, c := range minSplitChoices {
-		v.MinSplits = append(v.MinSplits, pill{Key: c.hours, Label: c.label, On: c.hours == minSplit})
-	}
+	v.MinSplits = minSplitChoices.Pick(minSplit)
 	minSplitH, _ := strconv.ParseFloat(minSplit, 64)
 	stagesStr := q.Get("stages")
 	if !q.Has("stages") && p.hasPrefs && p.prefs.Stages != "" {
@@ -390,10 +386,10 @@ func (r *planRun) readSettings(ctx context.Context) {
 		r.stages = reactionplan.SideBySide
 		v.StagesVal = "side"
 	}
-	v.Stages = []pill{
-		{Key: "order", Label: "In order (from stock on hand)", On: r.stages == reactionplan.InOrder},
-		{Key: "side", Label: "Side by side (standing chain)", On: r.stages == reactionplan.SideBySide},
-	}
+	v.Stages = module.Options{
+		{Value: "order", Label: "In order (from stock on hand)"},
+		{Value: "side", Label: "Side by side (standing chain)"},
+	}.Pick(v.StagesVal)
 	if q.Has("sub") {
 		v.Sub = q.Get("sub") != "0"
 	} else if p.hasPrefs {
@@ -1223,13 +1219,12 @@ func (r *planRun) buildSummary() {
 		parts = append(parts, plural(int(r.runs), "run")+" on "+plural(r.slots, "slot"))
 	}
 	for _, c := range v.MaxJobs {
-		if c.On {
-			if c.Key == "0" {
-				parts = append(parts, "no job cap")
-			} else {
-				parts = append(parts, c.Key+"h jobs")
-			}
-			break
+		switch {
+		case !c.Selected:
+		case c.Value == "0":
+			parts = append(parts, "no job cap")
+		default:
+			parts = append(parts, c.Value+"h jobs")
 		}
 	}
 	inLbl := "Sell"

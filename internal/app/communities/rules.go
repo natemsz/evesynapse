@@ -4,9 +4,9 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
-	"strconv"
 	"strings"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/standing"
 )
@@ -45,31 +45,11 @@ const (
 	doLead    = "lead"
 )
 
-// policyOption is one way of taking new members, as a form offers it.
-type policyOption struct {
-	Value, Label, Hint string
-	Selected           bool
-}
-
-func policyOptions(current string) []policyOption {
-	out := []policyOption{
-		{Value: policyApproval, Label: "Leaders approve", Hint: "Anyone can ask. A leader or admin says yes or no."},
-		{Value: policyOpen, Label: "Anyone can join", Hint: "Pilots join straight away."},
-		{Value: policyInvite, Label: "Invite link only", Hint: "Only people with your link can join."},
-	}
-	for i := range out {
-		out[i].Selected = out[i].Value == current
-	}
-	return out
-}
-
-func policyLabel(policy string) string {
-	for _, o := range policyOptions(policy) {
-		if o.Selected {
-			return o.Label
-		}
-	}
-	return policy
+// policies are the ways of taking new members, as a form offers them.
+var policies = module.Options{
+	{Value: policyApproval, Label: "Leaders approve", Hint: "Anyone can ask. A leader or admin says yes or no."},
+	{Value: policyOpen, Label: "Anyone can join", Hint: "Pilots join straight away."},
+	{Value: policyInvite, Label: "Invite link only", Hint: "Only people with your link can join."},
 }
 
 func validPolicy(policy string) bool {
@@ -179,15 +159,6 @@ func actionsFor(actor, targetRole, targetState, targetName string, targetHasAcco
 		return append(out, memberAction{Do: doRemove, Label: "Remove", Confirm: "Remove " + targetName + " from this community?"}, ban)
 	}
 	return nil
-}
-
-// countText writes a count with thousands separators.
-func countText(n int32) string {
-	s := strconv.Itoa(int(n))
-	for i := len(s) - 3; i > 0; i -= 3 {
-		s = s[:i] + "," + s[i:]
-	}
-	return s
 }
 
 // memberWord is "member" or "members" for a count.

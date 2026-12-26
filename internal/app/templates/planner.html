@@ -101,7 +101,7 @@
       <div class="plan-settings-fields plan-setgrid">
         <label class="plan-setcell"><span>Runs</span><input type="number" name="runs" form="plan-form" value="{{.Runs}}" min="1"></label>
         <label class="plan-setcell"><span>Judge as</span><select name="judge" form="plan-form" data-autosubmit>
-          {{range .JudgeOptions}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+          {{template "options" .JudgeOptions}}
         </select></label>
         <label class="plan-setcell"><span>Market</span><span class="market-wrap"><input type="text" id="plan-market-q" value="{{if ne .Market "guide"}}{{.MarketName}}{{end}}" placeholder="The Forge" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="plan-market-suggest" aria-autocomplete="list" aria-label="Sell market region"><input type="hidden" name="market" form="plan-form" id="market-value" value="{{.Market}}"><span id="plan-market-suggest" class="charselector-dropdown" hidden></span></span></label>
         {{if .Meta}}<label class="plan-setcell"><span>Build system</span><span class="sys-wrap"><input type="text" id="system-q" name="system" form="plan-form" value="{{.SystemName}}"{{if .SavedStructure}} disabled{{end}} placeholder="Jita" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="system-suggest" aria-autocomplete="list" aria-label="Build system"><span id="system-suggest" class="charselector-dropdown" hidden></span></span></label>
@@ -110,8 +110,8 @@
           <option value="35825"{{if and (not $saved) (eq .StructureID 35825)}} selected{{end}}>Raitaru</option>
           <option value="35826"{{if and (not $saved) (eq .StructureID 35826)}} selected{{end}}>Azbel</option>
           <option value="35827"{{if and (not $saved) (eq .StructureID 35827)}} selected{{end}}>Sotiyo</option>
-          {{if .SavedStructures}}<optgroup label="My Structures">{{range .SavedStructures}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</optgroup>{{end}}
-          {{if .CorpStructures}}<optgroup label="Corp Structures">{{range .CorpStructures}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</optgroup>{{end}}
+          {{if .SavedStructures}}<optgroup label="My Structures">{{template "options" .SavedStructures}}</optgroup>{{end}}
+          {{if .CorpStructures}}<optgroup label="Corp Structures">{{template "options" .CorpStructures}}</optgroup>{{end}}
         </select></label>
         <label class="plan-setcell"><span>Rigs</span><select name="rig" form="plan-form"{{if .SavedStructure}} disabled{{end}}>
           <option value=""{{if eq .RigTier ""}} selected{{end}}>No rigs</option>
@@ -139,7 +139,7 @@
         </select></label>
         <label class="plan-setcell"><span>Reaction slots</span><input type="number" name="rslots" form="plan-form" value="{{.Meta.RxSlots}}" data-own="{{.Meta.Crew.OwnRxSlots}}" min="1" max="{{.Meta.Crew.MaxRxSlots}}"></label>
         <label class="plan-setcell"><span>Reaction facility</span><select name="rfac" form="plan-form">
-          {{range .Reactions.Facilities}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+          {{template "options" .Reactions.Facilities}}
         </select></label>
         <label class="plan-setcell"><span>Skill time factor</span><input type="number" name="timef" form="plan-form" value="{{printf "%.2f" .Meta.Crew.TimeFactor}}" data-own="{{printf "%.2f" .Meta.Crew.OwnTimeFactor}}" min="0.05" max="1" step="0.01"></label>{{end}}
       </div>

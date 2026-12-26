@@ -199,15 +199,9 @@ type widgetSettingsView struct {
 // widgetSettingsField is one option as the sheet draws it.
 type widgetSettingsField struct {
 	Key, Label, Kind, Hint string
-	Choices                []widgetSettingsChoice // scope, choice and multi
-	On                     bool                   // toggle
-	Max                    int                    // multi: the most that may be picked, 0 for any number
-}
-
-// widgetSettingsChoice is one value a field offers.
-type widgetSettingsChoice struct {
-	Value, Label string
-	Selected     bool
+	Choices                []module.Option // scope, choice and multi
+	On                     bool            // toggle
+	Max                    int             // multi: the most that may be picked, 0 for any number
 }
 
 // settingsView is the sheet for a widget at its current values; nil
@@ -223,14 +217,14 @@ func (d *homeWidgetDef) settingsView(key string, opts widgetOptions, chars []db.
 		f := widgetSettingsField{Key: o.Key, Label: o.Label, Kind: o.Kind, Hint: o.Hint, Max: o.Max, On: cur == toggleOn}
 		switch o.Kind {
 		case optKindScope:
-			f.Choices = append(f.Choices, widgetSettingsChoice{Value: scopeAll, Label: "All characters", Selected: cur == scopeAll})
+			f.Choices = append(f.Choices, module.Option{Value: scopeAll, Label: "All characters", Selected: cur == scopeAll})
 			for _, c := range chars {
 				val := scopeCharPfx + strconv.FormatInt(c.CharacterID, 10)
-				f.Choices = append(f.Choices, widgetSettingsChoice{Value: val, Label: c.Name, Selected: cur == val})
+				f.Choices = append(f.Choices, module.Option{Value: val, Label: c.Name, Selected: cur == val})
 			}
 			for _, t := range tags.InUse(chars) {
 				val := scopeTagPfx + t
-				f.Choices = append(f.Choices, widgetSettingsChoice{Value: val, Label: "Tag: " + t, Selected: cur == val})
+				f.Choices = append(f.Choices, module.Option{Value: val, Label: "Tag: " + t, Selected: cur == val})
 			}
 		case optKindChoice, optKindMulti:
 			picked := map[string]bool{cur: true}
@@ -244,7 +238,7 @@ func (d *homeWidgetDef) settingsView(key string, opts widgetOptions, chars []db.
 				if !c.builtIn() {
 					continue
 				}
-				f.Choices = append(f.Choices, widgetSettingsChoice{Value: c.Value, Label: c.Label, Selected: picked[c.Value]})
+				f.Choices = append(f.Choices, module.Option{Value: c.Value, Label: c.Label, Selected: picked[c.Value]})
 			}
 		}
 		v.Fields = append(v.Fields, f)

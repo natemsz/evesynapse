@@ -394,7 +394,7 @@ func namedRegionPicker(field, anywhere string, current int64, ids []int64, names
 
 // killOptRegionPicker is namedRegionPicker over a killboard page's
 // region options (the selected one is current).
-func killOptRegionPicker(opts []killOpt, anywhere string) module.RegionPicker {
+func killOptRegionPicker(opts module.Options, anywhere string) module.RegionPicker {
 	var current int64
 	ids := make([]int64, 0, len(opts))
 	names := make([]string, 0, len(opts))

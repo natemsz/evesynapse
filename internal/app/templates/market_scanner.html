@@ -21,12 +21,12 @@
   <div class="filter-fields" id="scanner-filters" data-narrow="sheet" data-sheet-title="Spread filters" data-sheet-count="{{len $s.ActiveFilters}}">
     <label><small>Rank by</small>
       <select name="sort">
-        {{range $s.Sorts}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
+        {{template "options" $s.Sorts}}
       </select>
     </label>
     <label><small>At least ISK/day ({{$s.RegionName}})</small>
       <select name="minisk">
-        {{range $s.MinISKChoices}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
+        {{template "options" $s.MinISKChoices}}
       </select>
     </label>
     <label><small>At least trades/day</small>

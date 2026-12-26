@@ -98,8 +98,8 @@ type profitPositionRow struct {
 
 type profitView struct {
 	Owners       []module.CharLink
-	Spans        []marketTrendChoice
-	Grains       []marketTrendChoice
+	Spans        []module.NavLink
+	Grains       []module.NavLink
 	Grain        string // the charts' bucket unit: "day" or "week"
 	OwnerLabel   string
 	Corp         bool
@@ -153,12 +153,12 @@ type profitView struct {
 
 	// The overhaul's modes and the figures they drive.
 	Modes         profitModes
-	SplitLinks    []marketTrendChoice
-	ScaleLinks    []marketTrendChoice
-	TrendLinks    []marketTrendChoice
-	EffLinks      []marketTrendChoice
-	BulLinks      []marketTrendChoice
-	IndustryLinks []marketTrendChoice
+	SplitLinks    []module.NavLink
+	ScaleLinks    []module.NavLink
+	TrendLinks    []module.NavLink
+	EffLinks      []module.NavLink
+	BulLinks      []module.NavLink
+	IndustryLinks []module.NavLink
 	IndustryKind  string
 	ActivityLabel string // set when the activity filter is on
 	ClearActHref  string
@@ -440,12 +440,12 @@ func (app *Application) buildProfitView(ctx context.Context, userID int64, owner
 	}
 	href := func(owner string, days int) string { return mkHref(owner, days, view.Grain, chosen, modes) }
 	view.hrefModes = func(m profitModes) string { return mkHref(ownerParam, view.Days, view.Grain, chosen, m) }
-	modeLinks := func(set func(m *profitModes, v string), opts [][2]string, cur string) []marketTrendChoice {
-		var out []marketTrendChoice
+	modeLinks := func(set func(m *profitModes, v string), opts [][2]string, cur string) []module.NavLink {
+		var out []module.NavLink
 		for _, o := range opts {
 			m := modes
 			set(&m, o[0])
-			out = append(out, marketTrendChoice{Label: o[1], Href: view.hrefModes(m), Active: o[0] == cur})
+			out = append(out, module.NavLink{Label: o[1], Href: view.hrefModes(m), Active: o[0] == cur})
 		}
 		return out
 	}
@@ -473,10 +473,10 @@ func (app *Application) buildProfitView(ctx context.Context, userID int64, owner
 		view.Owners = append(view.Owners, module.CharLink{ID: id, Href: href(o, view.Days), Name: app.CorpDisplayName(ctx, id), Active: ownerParam == o, Image: fmt.Sprintf("https://images.evetech.net/corporations/%d/logo?size=64", id)})
 	}
 	for _, d := range []int{7, 30, 90, 365} {
-		view.Spans = append(view.Spans, marketTrendChoice{Label: fmt.Sprintf("%d days", d), Href: href(ownerParam, d), Active: d == view.Days})
+		view.Spans = append(view.Spans, module.NavLink{Label: fmt.Sprintf("%d days", d), Href: href(ownerParam, d), Active: d == view.Days})
 	}
 	for _, g := range []struct{ unit, label string }{{"day", "By day"}, {"week", "By week"}} {
-		view.Grains = append(view.Grains, marketTrendChoice{Label: g.label, Href: mkHref(ownerParam, view.Days, g.unit, true, modes), Active: g.unit == view.Grain})
+		view.Grains = append(view.Grains, module.NavLink{Label: g.label, Href: mkHref(ownerParam, view.Days, g.unit, true, modes), Active: g.unit == view.Grain})
 	}
 	if modes.Activity != "" {
 		m := modes

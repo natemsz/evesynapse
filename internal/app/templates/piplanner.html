@@ -31,7 +31,7 @@
     </label>
     <input type="hidden" name="home_id" id="pi-home-id" value="{{if .Form.HomeID}}{{.Form.HomeID}}{{end}}">
     <label class="pi-field pi-f-num"><span>Reach</span>
-      <select name="jumps">{{range .JumpChoice}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+      <select name="jumps">{{template "options" .JumpChoice}}</select>
     </label>
     <button type="submit" class="btn pi-goal-go">Plan colonies</button>
   </div>
@@ -52,7 +52,7 @@
     <input type="hidden" name="source" value="pilots">
     <label class="pi-field"><span>Pilots</span><input type="number" name="pilots" value="{{.Form.Pilots}}" min="1" max="20" inputmode="numeric"></label>
     <label class="pi-field"><span>Planets each</span><input type="number" name="planets_each" value="{{.Form.PlanetsEach}}" min="1" max="6" inputmode="numeric"></label>
-    <label class="pi-field"><span>Command center</span><select name="cc">{{range .CCChoice}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+    <label class="pi-field"><span>Command center</span><select name="cc">{{template "options" .CCChoice}}</select></label>
   </fieldset>
   {{end}}
   <fieldset class="pi-goal-row pi-buy">
@@ -65,8 +65,8 @@
   <details class="pi-goal-more">
     <summary>Schedule, taxes and yields</summary>
     <div class="pi-fields">
-      <label class="pi-field"><span>Reset extractors</span><select name="reset">{{range .ResetChoice}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
-      <label class="pi-field"><span>Collect and deliver</span><select name="haul">{{range .HaulChoice}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+      <label class="pi-field"><span>Reset extractors</span><select name="reset">{{template "options" .ResetChoice}}</select></label>
+      <label class="pi-field"><span>Collect and deliver</span><select name="haul">{{template "options" .HaulChoice}}</select></label>
       <label class="pi-field"><span>Customs tax, %</span><input type="number" name="tax" value="{{.Form.TaxPct}}" min="0" max="100" step="0.5" inputmode="decimal"></label>
       <label class="pi-field"><span>Yield per head per hour</span><input type="number" name="peak" value="{{.Form.Peak}}" min="50" step="50" inputmode="numeric"></label>
     </div>
@@ -266,7 +266,7 @@
       <div class="pi-view-head">
         <button type="button" class="btn btn-quiet pi-view-back" data-colony-back>Back to the plan</button>
         <h3 class="pi-view-title" id="pi-view-title">Colony</h3>
-        <label class="pi-field pi-view-cc"><span>Command center</span><select id="pi-view-cc">{{range $.Goal.CCChoice}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></label>
+        <label class="pi-field pi-view-cc"><span>Command center</span><select id="pi-view-cc">{{template "options" $.Goal.CCChoice}}</select></label>
       </div>
       <div class="pi-view-fit" id="pi-view-fit" aria-live="polite"></div>
       <div class="pi-stage">

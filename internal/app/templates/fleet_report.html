@@ -13,7 +13,7 @@
 </div>
 {{if not .Battle}}{{template "fleet-logs" .}}{{end}}
 
-{{if .Chips}}<nav class="l-cluster" aria-label="Battles of this fleet">{{range .Chips}}<a class="chip{{if .On}} on{{end}}" href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
+{{if .Chips}}<nav class="l-cluster" aria-label="Battles of this fleet">{{range .Chips}}<a class="chip{{if .Active}} on{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
 
 {{if .X}}{{template "fleet-explorer" .}}{{else}}{{with .Battle}}
 <section class="l-panel fl-cover" aria-labelledby="fl-cover-title">

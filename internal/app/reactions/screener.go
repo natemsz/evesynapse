@@ -19,9 +19,9 @@ import (
 // screenerView is the Screener page: every formula ranked by what one
 // slot earns in a day with every input bought.
 type screenerView struct {
-	Cats      []pill
-	MinISK    []markethistory.ISKFloorChoice
-	Sorts     []pill
+	Cats      []catLink
+	MinISK    module.Options
+	Sorts     module.Options
 	Rows      []screenRow
 	Unpriced  int
 	Thin      int
@@ -34,10 +34,10 @@ type screenerView struct {
 	UsesClear string
 }
 
-// pill is a filter or sort choice rendered as a link or option.
-type pill struct {
-	Key, Label, Href string
-	On               bool
+// catLink lists one category of formulas, whose key colors its dot.
+type catLink struct {
+	module.NavLink
+	Key string // "" for all of them
 }
 
 // screenRow is one formula's slot-day.
@@ -74,12 +74,12 @@ type screenRow struct {
 	iskTraded7d      float64
 }
 
-var screenSorts = []pill{
-	{Key: "slotday", Label: "ISK / slot / day"},
-	{Key: "chain", Label: "Chain ISK / slot / day"},
-	{Key: "margin", Label: "Net Margin %"},
-	{Key: "profit", Label: "Net Profit"},
-	{Key: "demand", Label: "Daily ISK Traded (7d)"},
+var screenSorts = module.Options{
+	{Value: "slotday", Label: "ISK / slot / day"},
+	{Value: "chain", Label: "Chain ISK / slot / day"},
+	{Value: "margin", Label: "Net Margin %"},
+	{Value: "profit", Label: "Net Profit"},
+	{Value: "demand", Label: "Daily ISK Traded (7d)"},
 }
 
 func handleScreener(deps module.Deps) http.HandlerFunc {
@@ -99,24 +99,22 @@ func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 	if cat.Label() == "" {
 		cat = ""
 	}
-	v.Cats = append(v.Cats, pill{Key: "", Label: "All formulas", Href: p.href(screenerPath, map[string]string{"cat": "", "minisk": p.q.Get("minisk"), "sort": p.q.Get("sort"), "uses": p.q.Get("uses")}), On: cat == ""})
+	addCat := func(c reactionplan.Category, label string) {
+		href := p.href(screenerPath, map[string]string{"cat": string(c), "minisk": p.q.Get("minisk"), "sort": p.q.Get("sort"), "uses": p.q.Get("uses")})
+		v.Cats = append(v.Cats, catLink{Key: string(c), NavLink: module.NavLink{Label: label, Href: href, Active: c == cat}})
+	}
+	addCat("", "All formulas")
 	for _, c := range reactionplan.Categories {
-		v.Cats = append(v.Cats, pill{Key: string(c), Label: c.Label(), Href: p.href(screenerPath, map[string]string{"cat": string(c), "minisk": p.q.Get("minisk"), "sort": p.q.Get("sort"), "uses": p.q.Get("uses")}), On: c == cat})
+		addCat(c, c.Label())
 	}
 	floorParam := p.q.Get("minisk")
 	if floorParam == "" {
 		floorParam = "0"
 	}
-	v.MinISK = markethistory.ISKFloorChoices(floorParam)
+	v.MinISK = module.PickISKFloor(floorParam)
 	minISK, _ := markethistory.ResolveMinISK(floorParam, p.RegionID)
-	sortKey := p.q.Get("sort")
-	for _, s := range screenSorts {
-		s.On = s.Key == sortKey || (sortKey == "" && s.Key == "slotday")
-		if s.On {
-			v.SortLabel = s.Label
-		}
-		v.Sorts = append(v.Sorts, s)
-	}
+	sortKey := screenSorts.Known(p.q.Get("sort"))
+	v.Sorts, v.SortLabel = screenSorts.Pick(sortKey), screenSorts.Label(sortKey)
 
 	uses, _ := strconv.ParseInt(p.q.Get("uses"), 10, 64)
 	if p.g.names[uses] == "" {

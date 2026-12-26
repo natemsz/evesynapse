@@ -43,16 +43,16 @@ func (app *Application) handOverOwners(r *http.Request, v fleetViewer) []standin
 
 // handOverChoices lists who an owner can hand a programme to, from what
 // the viewer's standing already holds, with the stored choice kept.
-func (app *Application) handOverChoices(r *http.Request, v fleetViewer, owner standing.Owner, permission string) []permissionChoice {
+func (app *Application) handOverChoices(r *http.Request, v fleetViewer, owner standing.Owner, permission string) []module.Option {
 	ctx := r.Context()
 	current := ""
 	if rule, err := app.queries.GetOwnerPermission(ctx, ownerPermissionKey(owner, permission)); err == nil {
 		current = ruleValue(rule.Kind, rule.Ref)
 	}
-	out := []permissionChoice{{Value: "", Label: "Nobody else", Selected: current == ""}}
+	out := []module.Option{{Value: "", Label: "Nobody else", Selected: current == ""}}
 	for _, who := range app.fleetRuleChoices(ctx, v, owner, current) {
 		if permissionRule(owner, who.Value) {
-			out = append(out, permissionChoice{Value: who.Value, Label: who.Label, Selected: who.Value == current})
+			out = append(out, module.Option{Value: who.Value, Label: who.Label, Selected: who.Value == current})
 		}
 	}
 	return out
@@ -74,7 +74,7 @@ func (app *Application) handleFleetPermissions(w http.ResponseWriter, r *http.Re
 		if app.ModuleEnabled("srp") {
 			programmes = append(programmes, permSRP)
 		}
-		view.Permissions = app.permissionsFor(owner, programmes, func(permission string) []permissionChoice {
+		view.Permissions = app.permissionsFor(owner, programmes, func(permission string) []module.Option {
 			return app.handOverChoices(r, v, owner, permission)
 		})
 		view.Permissions.Save = true
@@ -106,7 +106,7 @@ func (app *Application) handleFleetPermissionsSave(w http.ResponseWriter, r *htt
 	}
 	for _, choice := range choices {
 		offered := app.handOverChoices(r, v, owner, choice.permission)
-		if !slices.ContainsFunc(offered, func(c permissionChoice) bool { return c.Value == choice.value }) {
+		if !slices.ContainsFunc(offered, func(c module.Option) bool { return c.Value == choice.value }) {
 			back("That cannot be handed to the choice made; nothing was saved.")
 			return
 		}

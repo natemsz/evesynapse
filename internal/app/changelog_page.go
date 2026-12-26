@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/htmlsanitize"
 )
 
@@ -26,18 +27,6 @@ import (
 //go:embed changelog.md
 var changelogText string
 
-type changelogOption struct {
-	Value    string
-	Label    string
-	Selected bool
-}
-
-type changelogMinorLink struct {
-	Label  string
-	URL    string
-	Active bool
-}
-
 type changelogView struct {
 	Heading       string
 	Subheading    string
@@ -45,11 +34,11 @@ type changelogView struct {
 	Body          template.HTML
 	IndexJSON     template.JS
 
-	Releases   []changelogOption
-	Majors     []changelogOption
-	Minors     []changelogOption
-	Revisions  []changelogOption
-	MinorLinks []changelogMinorLink
+	Releases   []module.Option
+	Majors     []module.Option
+	Minors     []module.Option
+	Revisions  []module.Option
+	MinorLinks []module.NavLink
 }
 
 type changelogEntry struct {
@@ -456,47 +445,47 @@ func (idx *changelogIndex) view(releaseQ, majorQ, minorQ, revQ string) *changelo
 
 	v := &changelogView{
 		IndexJSON:  idx.IndexJSON,
-		Releases:   make([]changelogOption, 0, len(idx.Releases)),
-		Majors:     make([]changelogOption, 0, len(rel.Majors)),
-		Minors:     make([]changelogOption, 0, len(maj.Minors)),
-		Revisions:  make([]changelogOption, 0, len(min.Revisions)+1),
-		MinorLinks: make([]changelogMinorLink, 0, len(maj.Minors)),
+		Releases:   make([]module.Option, 0, len(idx.Releases)),
+		Majors:     make([]module.Option, 0, len(rel.Majors)),
+		Minors:     make([]module.Option, 0, len(maj.Minors)),
+		Revisions:  make([]module.Option, 0, len(min.Revisions)+1),
+		MinorLinks: make([]module.NavLink, 0, len(maj.Minors)),
 	}
 
 	for _, r := range idx.Releases {
-		v.Releases = append(v.Releases, changelogOption{
+		v.Releases = append(v.Releases, module.Option{
 			Value:    strconv.Itoa(r.Release),
 			Label:    strconv.Itoa(r.Release),
 			Selected: r.Release == rel.Release,
 		})
 	}
 	for _, m := range rel.Majors {
-		v.Majors = append(v.Majors, changelogOption{
+		v.Majors = append(v.Majors, module.Option{
 			Value:    strconv.Itoa(m.Major),
 			Label:    strconv.Itoa(m.Major),
 			Selected: m.Major == maj.Major,
 		})
 	}
 	for _, mn := range maj.Minors {
-		v.Minors = append(v.Minors, changelogOption{
+		v.Minors = append(v.Minors, module.Option{
 			Value:    strconv.Itoa(mn.Minor),
 			Label:    strconv.Itoa(mn.Minor),
 			Selected: mn.Minor == min.Minor,
 		})
-		v.MinorLinks = append(v.MinorLinks, changelogMinorLink{
+		v.MinorLinks = append(v.MinorLinks, module.NavLink{
 			Label:  mn.Label,
-			URL:    fmt.Sprintf("/changelog/?release=%d&major=%d&minor=%d", rel.Release, maj.Major, mn.Minor),
+			Href:   fmt.Sprintf("/changelog/?release=%d&major=%d&minor=%d", rel.Release, maj.Major, mn.Minor),
 			Active: mn.Minor == min.Minor && selectedRev == nil,
 		})
 	}
 
-	v.Revisions = append(v.Revisions, changelogOption{
+	v.Revisions = append(v.Revisions, module.Option{
 		Value:    "",
 		Label:    "All revisions",
 		Selected: selectedRev == nil,
 	})
 	for _, rv := range min.Revisions {
-		v.Revisions = append(v.Revisions, changelogOption{
+		v.Revisions = append(v.Revisions, module.Option{
 			Value:    strconv.Itoa(rv.Rev),
 			Label:    rv.Tag,
 			Selected: selectedRev != nil && rv.Rev == selectedRev.Rev,

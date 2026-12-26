@@ -444,7 +444,7 @@ type abyssalRollControls struct {
 	CategorySlug        string
 	CategoryLabel       string
 	Sizes               []string
-	MetaGroups          []metaGroupOption
+	MetaGroups          []module.Option
 	MetaLevels          []int
 	SourceMods          []string
 	RollSliders         []rollSlider
@@ -914,8 +914,8 @@ func (s *rollCatalogSummary) applyMetaFilters(out *abyssalRollControls, family, 
 	}
 	for _, spec := range abyssalMetaGroupSpecs {
 		if mgPresent[spec.Slug] {
-			out.MetaGroups = append(out.MetaGroups, metaGroupOption{
-				Slug:     spec.Slug,
+			out.MetaGroups = append(out.MetaGroups, module.Option{
+				Value:    spec.Slug,
 				Label:    spec.Label,
 				Selected: spec.Slug == metaGroup,
 			})

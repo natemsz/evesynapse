@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
@@ -15,18 +16,6 @@ func init() {
 	regions := make([]string, len(marketRegions))
 	for i, r := range marketRegions {
 		regions[i] = strconv.FormatInt(r.ID, 10) + ":" + r.Name
-	}
-	sorts := make([]string, len(moversSortChoices))
-	for i, s := range moversSortChoices {
-		sorts[i] = s.Value + ":" + s.Label
-	}
-	iskChoices := make([]string, len(moversISKChoices))
-	for i, c := range moversISKChoices {
-		iskChoices[i] = c.Value + ":" + c.Label
-	}
-	tradeChoices := make([]string, len(moversTradeChoices))
-	for i, c := range moversTradeChoices {
-		tradeChoices[i] = c.Value + ":" + c.Label
 	}
 	registerHomeWidget(homeWidgetDef{
 		ID: widgetMovers, Title: "Market Movers", Category: wcatMarket, Feature: "market_public",
@@ -42,11 +31,11 @@ func init() {
 		Options: []widgetOption{
 			optChoice("region", "Trade hub", strconv.FormatInt(defaultMarketRegion, 10), regions...),
 			optChoice("show", "Show", "both", "both:Risers and fallers", "rising:Risers", "falling:Fallers", "volatile:Most volatile"),
-			withHint(optChoice("sort", "Rank by", moversSortConfirmed, sorts...),
+			withHint(optOneOf("sort", "Rank by", moversSortConfirmed, moversSortChoices),
 				"Trend strength (σ) ranks confirmed trends by volatility-adjusted move. Raw % move skips volume checks and shows warning signs."),
-			withHint(optChoice("min_isk", "Minimum ISK traded/day", "auto", iskChoices...),
+			withHint(optOneOf("min_isk", "Minimum ISK traded/day", "auto", module.ISKFloors),
 				"7-day average daily ISK traded from regional history."),
-			withHint(optChoice("min_trades", "Minimum trades/day", strconv.FormatInt(markethistory.DefaultMinTrades, 10), tradeChoices...),
+			withHint(optOneOf("min_trades", "Minimum trades/day", strconv.FormatInt(markethistory.DefaultMinTrades, 10), moversTradeChoices),
 				"7-day average daily trade count from regional history."),
 		},
 		Build: buildMoversWidget,
@@ -116,8 +105,8 @@ func buildMoversWidget(ctx context.Context, app *Application, in *widgetInput) a
 	if show == "" {
 		show = "both"
 	}
-	sortBy := normalizeMoversSort(in.Opts.Get("sort"))
-	minISK, minISKParam := resolveMoversMinISK(in.Opts.Get("min_isk"), regionID)
+	sortBy := moversSortChoices.Known(in.Opts.Get("sort"))
+	minISK, minISKParam := markethistory.ResolveMinISK(in.Opts.Get("min_isk"), regionID)
 	minTrades := int64(markethistory.DefaultMinTrades)
 	if raw := in.Opts.Get("min_trades"); raw != "" {
 		if n, err := strconv.ParseInt(raw, 10, 64); err == nil && n >= 0 {

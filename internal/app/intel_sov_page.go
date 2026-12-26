@@ -70,7 +70,7 @@ type sovPageView struct {
 	HasPrev bool
 	// VulnChips switch the windows list between every window, the
 	// open ones and the ones opening in the next 24 hours.
-	VulnChips []sovChip
+	VulnChips []module.NavLink
 	// Alliances: the standings (top sovAllianceRows); AllianceOpts:
 	// every holding alliance, for the picker.
 	Alliances     []sovAllianceRow
@@ -126,11 +126,6 @@ func sovFightFigOf(id, kills int64, isk float64, dl int64, dli float64, dk int64
 		DefKilled: dk, DefKillV: humanize.ISKCompact(dki),
 		Href: "/intel/kills/?fight=" + strconv.FormatInt(id, 10),
 	}
-}
-
-type sovChip struct {
-	Label, Href string
-	On          bool
 }
 
 type sovAllianceOpt struct {
@@ -400,14 +395,14 @@ func (app *Application) loadSovPage(ctx context.Context, regionID, allianceID in
 		return "/intel/sov/?" + u.Encode()
 	}
 	v.ClearHref = href(regionID, 0)
-	chip := func(label, w string) sovChip {
+	chip := func(label, w string) module.NavLink {
 		saved := window
 		window = w
 		h := href(regionID, allianceID) + "#sov-vuln"
 		window = saved
-		return sovChip{Label: label, Href: h, On: window == w}
+		return module.NavLink{Label: label, Href: h, Active: window == w}
 	}
-	v.VulnChips = []sovChip{chip("All", ""), chip("Open now", "open"), chip("Opening in 24h", "soon")}
+	v.VulnChips = []module.NavLink{chip("All", ""), chip("Open now", "open"), chip("Opening in 24h", "soon")}
 	pickIDs := make([]int64, 0, len(regions))
 	pickNames := make([]string, 0, len(regions))
 	for _, r := range regions {
@@ -815,7 +810,7 @@ func (app *Application) handleSovFight(w http.ResponseWriter, r *http.Request) {
 	for _, k := range rows {
 		p.Kills = append(p.Kills, sovFightKillRow{Kill: names.row(k.Kill), Side: k.Side})
 	}
-	buf, err := executeFragment("intel_sov.html", "sov-fight-panel", p)
+	buf, err := drawTemplate("intel_sov.html", "sov-fight-panel", p)
 	if err != nil {
 		logging.Errorf("sov: fight %d panel: %v", id, err)
 		http.Error(w, "The fight could not be shown.", http.StatusInternalServerError)

@@ -41,7 +41,7 @@
 <div class="fchips">
   <span class="fchips-label">My filters</span>
   {{range .Filters}}
-  <span class="fchip-wrap"><a class="fchip" href="{{.Href}}">{{.Name}}</a><form method="post" action="/assets/filters/delete" class="fchip-del"><input type="hidden" name="name" value="{{.Name}}"><button type="submit" aria-label="Delete the filter {{.Name}}">×</button></form></span>
+  <span class="fchip-wrap"><a class="fchip" href="{{.Href}}">{{.Label}}</a><form method="post" action="/assets/filters/delete" class="fchip-del"><input type="hidden" name="name" value="{{.Label}}"><button type="submit" aria-label="Delete the filter {{.Label}}">×</button></form></span>
   {{end}}
   <details class="fchip-save">
     <summary class="fchip save">+ Save current view</summary>
@@ -156,9 +156,7 @@
       {{if .InCan}}<a href="{{.CanBack}}">{{.CrumbLoc}}</a><span class="crumb-sep">›</span><span class="crumb-here">{{.InCan}}</span>{{else}}<span class="crumb-here">{{placeLink .Loc}}</span>{{end}}
       <span class="crumb-cap">{{if .InCan}}{{.Stacks}} stacks inside{{else}}Viewing root hangar level{{end}}</span>
     </nav>
-    <div class="l-seg" role="group" aria-label="Hangar division">
-      {{range .Tabs}}<a {{if .Active}}class="on"{{end}} href="{{.Href}}">{{.Label}} <span class="cnt">{{.Count}}</span></a>{{end}}
-    </div>
+    {{template "switch" (switchOf "Hangar division" .Tabs)}}
     {{template "assets-fchips" $.Assets}}
     {{if .Cans}}
     <div class="canstrip">

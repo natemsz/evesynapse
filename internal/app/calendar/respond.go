@@ -25,29 +25,11 @@ import (
 // form that cannot work.
 // ---------------------------------------------------------------------------
 
-// calendarAnswer is one of the answers EVE takes.
-type calendarAnswer struct {
-	Value    string // what ESI calls it
-	Label    string
-	Selected bool
-}
-
-// calendarAnswers is the choice offered on an event, with the
-// character's current answer marked.
-func calendarAnswers(current string) []calendarAnswer {
-	out := []calendarAnswer{
-		{Value: "accepted", Label: "Accept"},
-		{Value: "tentative", Label: "Tentative"},
-		{Value: "declined", Label: "Decline"},
-	}
-	for i := range out {
-		out[i].Selected = out[i].Value == current
-	}
-	return out
-}
-
-func validCalendarAnswer(v string) bool {
-	return v == "accepted" || v == "tentative" || v == "declined"
+// calendarAnswers are the answers EVE takes, by what ESI calls them.
+var calendarAnswers = module.Options{
+	{Value: "accepted", Label: "Accept"},
+	{Value: "tentative", Label: "Tentative"},
+	{Value: "declined", Label: "Decline"},
 }
 
 // calendarEventURL is the calendar page with one event open.
@@ -71,7 +53,7 @@ func (app *mod) handleCalendarRespond(w http.ResponseWriter, r *http.Request) {
 	charID, _ := strconv.ParseInt(r.Form.Get("character"), 10, 64)
 	eventID, _ := strconv.ParseInt(r.Form.Get("event"), 10, 64)
 	answer := r.Form.Get("response")
-	if charID <= 0 || eventID <= 0 || !validCalendarAnswer(answer) {
+	if charID <= 0 || eventID <= 0 || !calendarAnswers.Has(answer) {
 		http.Error(w, "Bad request", http.StatusBadRequest)
 		return
 	}

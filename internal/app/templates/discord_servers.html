@@ -54,7 +54,7 @@
       <label class="field"><span class="field-label">Who</span>
         <select name="who">{{range .Who}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></label>
       <label class="field"><span class="field-label">Gets the role</span>
-        <select name="role">{{range .Roles}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+        <select name="role">{{template "options" .Roles}}</select></label>
       <button type="submit" class="btn">Add rule</button>
     </form>
   </section>
@@ -78,9 +78,9 @@
     {{end}}
     <form method="post" action="/discord/servers/{{$guild}}/channels" class="l-stack" aria-labelledby="ds-private-{{$guild}}">
       <label class="field"><span class="field-label">Channel</span>
-        <select name="channel">{{range .AllChannels}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+        <select name="channel">{{template "options" .AllChannels}}</select></label>
       <fieldset class="ds-ticks"><legend class="field-label">Roles that can open it</legend>
-        <div class="chip-list">{{range .Roles}}<label><input type="checkbox" name="role" value="{{.ID}}"> {{.Name}}</label>{{end}}</div></fieldset>
+        <div class="chip-list">{{range .Roles}}<label><input type="checkbox" name="role" value="{{.Value}}"> {{.Label}}</label>{{end}}</div></fieldset>
       <div class="form-actions"><button type="submit" class="btn">Save channel</button></div>
     </form>
   </section>
@@ -97,7 +97,7 @@
         </div>
         <div class="l-setting">
           <div><label for="ds-ops-{{$guild}}">Fleet channel</label><p id="ds-ops-hint-{{$guild}}">New fleets are posted here.</p></div>
-          <select id="ds-ops-{{$guild}}" name="ops_channel" aria-describedby="ds-ops-hint-{{$guild}}">{{range .Channels}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}</select>
+          <select id="ds-ops-{{$guild}}" name="ops_channel" aria-describedby="ds-ops-hint-{{$guild}}">{{template "options" .Channels}}</select>
         </div>
       </div>
       <div class="form-actions"><button type="submit" class="btn">Save</button></div>
@@ -111,7 +111,7 @@
       <label class="check-row"><input type="checkbox" name="kick_enabled" value="1"{{if .Kick}} checked{{end}}> <span>Remove anyone who gets no role from the rules</span></label>
       <fieldset class="ds-ticks"><legend class="field-label">Protected roles</legend>
         <p class="l-sub">Holders are never removed. Bots, the server's owner and anyone in their first 24 hours are always safe.</p>
-        <div class="chip-list">{{range .Exempt}}<label><input type="checkbox" name="exempt" value="{{.ID}}"{{if .Selected}} checked{{end}}> {{.Name}}</label>{{end}}</div></fieldset>
+        <div class="chip-list">{{range .Exempt}}<label><input type="checkbox" name="exempt" value="{{.Value}}"{{if .Selected}} checked{{end}}> {{.Label}}</label>{{end}}</div></fieldset>
       <div class="form-actions"><button type="submit" class="btn">Save</button></div>
     </form>
     <form method="post" action="/discord/servers/{{$guild}}/removals/preview" class="l-panel-foot"><p class="l-note">Check who that is before you turn it on. It goes by what is saved.</p><button type="submit" class="btn btn-quiet">Show who would be removed</button></form>

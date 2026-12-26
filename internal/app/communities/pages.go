@@ -14,6 +14,7 @@ import (
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/esi"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
@@ -105,7 +106,7 @@ type directoryView struct {
 	Characters []characterOption
 	AtLimit    bool
 	LedMost    int
-	Policies   []policyOption
+	Policies   module.Options
 }
 
 func (app *mod) handleDirectory(w http.ResponseWriter, r *http.Request) {
@@ -115,7 +116,7 @@ func (app *mod) handleDirectory(w http.ResponseWriter, r *http.Request) {
 	view := &directoryView{
 		Find: humanize.Clip(strings.TrimSpace(r.URL.Query().Get("q")), nameMax), Level: v.level(),
 		PilotName: v.pilot.Name, SignIn: signInHref(basePath), Account: accountHref,
-		LedMost: ledPerAccount, Policies: policyOptions(policyApproval),
+		LedMost: ledPerAccount, Policies: policies.Pick(policyApproval),
 	}
 	rows, err := app.queries.ListDirectoryCommunities(ctx, module.LikePattern(view.Find))
 	if err != nil {
@@ -125,7 +126,7 @@ func (app *mod) handleDirectory(w http.ResponseWriter, r *http.Request) {
 	for _, row := range rows {
 		view.Listed = append(view.Listed, directoryRow{
 			Path: pathOf(row.Slug), Name: row.Name, Description: row.Description,
-			Members: countText(row.MemberCount), Policy: policyLabel(row.JoinPolicy),
+			Members: esi.FormatInt(int64(row.MemberCount)), Policy: policies.Label(row.JoinPolicy),
 		})
 	}
 	if ids := v.characterIDs(); len(ids) > 0 {
@@ -134,7 +135,7 @@ func (app *mod) handleDirectory(w http.ResponseWriter, r *http.Request) {
 			logging.Errorf("communities: communities of user %d: %v", v.userID, err)
 		}
 		for _, row := range mine {
-			m := mineRow{Path: pathOf(row.Slug), Name: row.Name, Place: roleLabel(row.Role), Members: countText(row.MemberCount) + " " + memberWord(row.MemberCount), Closed: row.ArchivedAt.Valid}
+			m := mineRow{Path: pathOf(row.Slug), Name: row.Name, Place: roleLabel(row.Role), Members: esi.FormatInt(int64(row.MemberCount)) + " " + memberWord(row.MemberCount), Closed: row.ArchivedAt.Valid}
 			if row.State == statePending {
 				m.Place = "Waiting for approval"
 			} else if !m.Closed {
@@ -145,7 +146,7 @@ func (app *mod) handleDirectory(w http.ResponseWriter, r *http.Request) {
 			if v.userID != 0 && row.State == stateActive && row.Role != standing.CommunityMember {
 				m.Settings = m.Path + settingsPage
 				if row.PendingCount > 0 {
-					m.Pending = countText(row.PendingCount)
+					m.Pending = esi.FormatInt(int64(row.PendingCount))
 				}
 			}
 			view.Mine = append(view.Mine, m)
@@ -193,11 +194,6 @@ type memberRowView struct {
 	Actions      []rowAction
 }
 
-type peopleTab struct {
-	Label, Href, Count string
-	On                 bool
-}
-
 type communityView struct {
 	// FleetRecord is a listed community's place on the public fleet
 	// leaderboard, and FleetHref its board.
@@ -215,7 +211,7 @@ type communityView struct {
 	NeedsInvite                  bool
 	SeesPeople, Manages, Leads   bool
 	Managers                     []personView
-	Tabs                         []peopleTab
+	Tabs                         []module.NavLink
 	Show, Find                   string
 	Rows                         []memberRowView
 	RowsInline                   bool
@@ -300,7 +296,7 @@ func (app *mod) handleCommunity(w http.ResponseWriter, r *http.Request) {
 	path := pathOf(c.Slug)
 	view := &communityView{
 		ID: c.ID, Path: path, Name: c.Name, Description: c.Description,
-		Policy: policyLabel(c.JoinPolicy), PolicyValue: c.JoinPolicy, Members: countText(c.MemberCount), MemberWord: memberWord(c.MemberCount),
+		Policy: policies.Label(c.JoinPolicy), PolicyValue: c.JoinPolicy, Members: esi.FormatInt(int64(c.MemberCount)), MemberWord: memberWord(c.MemberCount),
 		Listed: c.Listed, Closed: c.ArchivedAt.Valid, Level: v.level(), PilotName: v.pilot.Name,
 		Account: accountHref, JoinLabel: "Join", Manages: role != "", Leads: role == standing.CommunityLeader,
 	}
@@ -391,7 +387,7 @@ type settingsView struct {
 	Head                  module.OwnerHead
 	Path                  string
 	Name, Description     string
-	Policies              []policyOption
+	Policies              module.Options
 	Listed, Closed        bool
 	Leads, CanReopen      bool
 	InviteURL, InviteHint string
@@ -406,7 +402,7 @@ func (app *mod) handleSettingsPage(w http.ResponseWriter, r *http.Request) {
 	data := &PageData{ShellData: app.deps.PageShell(ctx)}
 	view := &settingsView{
 		Head: app.deps.OwnerHead(ctx, standing.Owner{Kind: standing.OwnerCommunity, ID: c.ID}, nil, module.OwnerSettings),
-		Path: pathOf(c.Slug), Name: c.Name, Description: c.Description, Policies: policyOptions(c.JoinPolicy),
+		Path: pathOf(c.Slug), Name: c.Name, Description: c.Description, Policies: policies.Pick(c.JoinPolicy),
 		Listed: c.Listed, Closed: c.ArchivedAt.Valid, Leads: m.role == standing.CommunityLeader,
 	}
 	if view.Closed {
@@ -445,10 +441,10 @@ func (app *mod) fillPeople(ctx context.Context, view *communityView, c db.Commun
 		case "banned":
 			state, show = stateBanned, "banned"
 		}
-		view.Tabs = []peopleTab{
-			{Label: "Members", Href: view.Path, Count: countText(c.MemberCount), On: show == ""},
-			{Label: "Requests", Href: view.Path + "?show=requests", Count: countText(c.PendingCount), On: show == "requests"},
-			{Label: "Banned", Href: view.Path + "?show=banned", On: show == "banned"},
+		view.Tabs = []module.NavLink{
+			{Label: "Members", Href: view.Path, Count: esi.FormatInt(int64(c.MemberCount)), Active: show == ""},
+			{Label: "Requests", Href: view.Path + "?show=requests", Count: esi.FormatInt(int64(c.PendingCount)), Active: show == "requests"},
+			{Label: "Banned", Href: view.Path + "?show=banned", Active: show == "banned"},
 		}
 	}
 	view.Show = show

@@ -71,28 +71,23 @@ type discordServerView struct {
 	Name     string
 	Rules    []discordRuleView  // who gets which role (discord_rules.go)
 	Who      []module.WhoChoice // what a new rule can be about
-	Roles    []discordChoice    // the roles a new rule can give
-	Channels []discordChoice
+	Roles    []module.Option    // the roles a new rule can give
+	Channels []module.Option
 	// AutoJoin: members of the owner who have connected Discord are
 	// added to the server without an invite (discord_join.go).
 	AutoJoin bool
 	// Removals (discord_kick.go): whether members owed no role are
 	// removed, and the roles whose holders never are.
 	Kick   bool
-	Exempt []discordChoice
+	Exempt []module.Option
 	// Channel access (discord_channels.go): the channels the bot
 	// keeps private, and what a new one can be picked from.
 	Managed     []discordChannelView
-	AllChannels []discordChoice
+	AllChannels []module.Option
 	// Unreachable: Discord would not list the server's roles and
 	// channels (the bot was removed from it, or Discord is down).
 	Unreachable bool
 	MemberWord  string // "corporation" or "alliance"
-}
-
-type discordChoice struct {
-	ID, Name string
-	Selected bool
 }
 
 // discordShareView is one corporation the account directs that is in
@@ -104,21 +99,21 @@ type discordShareView struct {
 	On            bool
 }
 
-func discordRoleChoices(roles []dc.Role, current string) []discordChoice {
-	var out []discordChoice
+func discordRoleChoices(roles []dc.Role, current string) []module.Option {
+	var out []module.Option
 	for _, role := range roles {
 		if role.Managed {
 			continue // a bot's or integration's own role: cannot be given
 		}
-		out = append(out, discordChoice{ID: role.ID, Name: role.Name, Selected: role.ID == current})
+		out = append(out, module.Option{Value: role.ID, Label: role.Name, Selected: role.ID == current})
 	}
 	return out
 }
 
-func discordChannelChoices(channels []dc.Channel, current string) []discordChoice {
-	out := []discordChoice{{ID: "", Name: "Do not post fleets", Selected: current == ""}}
+func discordChannelChoices(channels []dc.Channel, current string) []module.Option {
+	out := []module.Option{{Value: "", Label: "Do not post fleets", Selected: current == ""}}
 	for _, ch := range channels {
-		out = append(out, discordChoice{ID: ch.ID, Name: "#" + ch.Name, Selected: ch.ID == current})
+		out = append(out, module.Option{Value: ch.ID, Label: "#" + ch.Name, Selected: ch.ID == current})
 	}
 	return out
 }
@@ -156,7 +151,7 @@ func (app *mod) handleDiscordServers(w http.ResponseWriter, r *http.Request) {
 				if all, aerr := app.discord.GuildChannels(ctx, guild.GuildID); aerr == nil {
 					sv.Managed = app.discordChannelViews(ctx, guild.GuildID, all, roles)
 					for _, ch := range all {
-						sv.AllChannels = append(sv.AllChannels, discordChoice{ID: ch.ID, Name: channelLabel(ch)})
+						sv.AllChannels = append(sv.AllChannels, module.Option{Value: ch.ID, Label: channelLabel(ch)})
 					}
 				}
 				sv.Kick = guild.KickEnabled
@@ -166,7 +161,7 @@ func (app *mod) handleDiscordServers(w http.ResponseWriter, r *http.Request) {
 					if role.Managed {
 						continue // a bot's own role: bots are never removed anyway
 					}
-					sv.Exempt = append(sv.Exempt, discordChoice{ID: role.ID, Name: role.Name, Selected: exempt[role.ID]})
+					sv.Exempt = append(sv.Exempt, module.Option{Value: role.ID, Label: role.Name, Selected: exempt[role.ID]})
 				}
 				sv.Channels = discordChannelChoices(channels, guild.OpsChannel)
 			}

@@ -266,6 +266,12 @@ func skillLevel(trained, next int, state string) template.HTML {
 	return l.Boxes()
 }
 
+// switchLinks is a row of links, the active one lit.
+type switchLinks struct {
+	Label, Class string
+	Links        []module.NavLink
+}
+
 // viewModeLink shows a page's results the other way.
 type viewModeLink struct{ Name, Glyph, Href string }
 
@@ -328,6 +334,12 @@ func linkFuncMap() template.FuncMap {
 		// the address that shows it.
 		"viewMode": func(name, href string) viewModeLink {
 			return viewModeLink{Name: name, Glyph: strings.ToLower(name), Href: href}
+		},
+		// The row of links that shows a page one of a few ways (the
+		// "switch" part), under a name for screen readers and with the
+		// page's own classes, if any.
+		"switchOf": func(label string, links []module.NavLink, class ...string) switchLinks {
+			return switchLinks{Label: label, Links: links, Class: strings.Join(class, " ")}
 		},
 		// Not a link: a fleet report's party table with its column
 		// headings, for the one row template both tables share.

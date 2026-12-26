@@ -17,6 +17,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/humanize"
@@ -74,9 +75,13 @@ func describeMarketChange(kind string, before, after, pct float64) (label, detai
 }
 
 // marketChangeKinds are the feed's filter choices.
-var marketChangeKinds = []struct{ key, label string }{
-	{"", "Everything"}, {"price_up", "Price jumps"}, {"price_down", "Price drops"},
-	{"supply_down", "Supply falls"}, {"spread_wide", "Spreads widening"}, {"buy_gap", "No real buyers"},
+var marketChangeKinds = module.Options{
+	{Value: "", Label: "Everything"},
+	{Value: "price_up", Label: "Price jumps"},
+	{Value: "price_down", Label: "Price drops"},
+	{Value: "supply_down", Label: "Supply falls"},
+	{Value: "spread_wide", Label: "Spreads widening"},
+	{Value: "buy_gap", Label: "No real buyers"},
 }
 
 // marketChangesPerPage is how many feed rows one page of the Trends

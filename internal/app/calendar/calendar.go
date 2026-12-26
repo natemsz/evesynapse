@@ -30,13 +30,6 @@ type calendarRow struct {
 	Important bool
 }
 
-type calendarFilter struct {
-	Label string
-	Count int
-	Href  string
-	On    bool
-}
-
 type calendarAttendeeRow struct {
 	Name     string
 	ID       int64
@@ -57,7 +50,7 @@ type calendarDetail struct {
 	// Answering the event: its id, the choices with the current one
 	// marked, and whether the character granted the scope for it.
 	EventID    int64
-	Answers    []calendarAnswer
+	Answers    module.Options
 	CanRespond bool
 	RelinkURL  string
 }
@@ -73,7 +66,7 @@ type calendarView struct {
 	// (comms_calendar_month.go). CanCreate: the account may create ops.
 	Month     *calMonth
 	CanCreate bool
-	Filters   []calendarFilter // the upcoming list's response filters
+	Filters   []module.NavLink // the upcoming list's response filters
 	Response  string           // the response filter in force
 	Awaiting  int              // upcoming events with no answer yet
 	Next      *calendarRow     // the next event
@@ -136,12 +129,12 @@ func (app *mod) handleCalendar(w http.ResponseWriter, r *http.Request) {
 		if view.View {
 			base += "&view=1"
 		}
-		view.Filters = append(view.Filters, calendarFilter{Label: "All events", Count: len(view.Rows), Href: base, On: want == ""})
+		view.Filters = append(view.Filters, module.NavLink{Label: "All events", Count: esi.FormatInt(int64(len(view.Rows))), Href: base, Active: want == ""})
 		for _, f := range []struct{ key, label string }{{"not_responded", "No answer yet"}, {"accepted", "Accepted"}, {"tentative", "Tentative"}, {"declined", "Declined"}} {
 			if counts[f.key] == 0 && want != f.key {
 				continue
 			}
-			view.Filters = append(view.Filters, calendarFilter{Label: f.label, Count: counts[f.key], Href: base + "&response=" + f.key, On: want == f.key})
+			view.Filters = append(view.Filters, module.NavLink{Label: f.label, Count: esi.FormatInt(int64(counts[f.key])), Href: base + "&response=" + f.key, Active: want == f.key})
 		}
 		if want != "" {
 			kept := view.Rows[:0]
@@ -178,7 +171,7 @@ func (app *mod) handleCalendar(w http.ResponseWriter, r *http.Request) {
 				current = ev.EventResponse
 			}
 		}
-		detail.Answers = calendarAnswers(current)
+		detail.Answers = calendarAnswers.Pick(current)
 		var ev esi.CalendarEvent
 		if app.deps.LoadSnapshot(ctx, active.CharacterID, esi.CalendarEventKind(eventID), &ev) {
 			detail.Title = ev.Title

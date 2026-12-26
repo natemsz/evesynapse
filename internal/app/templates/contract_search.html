@@ -87,7 +87,7 @@
         <label class="cs-field cs-field-meta" data-ab-meta-group-wrap{{if not $s.MetaGroups}} hidden{{end}}>Meta group
           <select name="meta_group">
             <option value="">All meta groups</option>
-            {{range $s.MetaGroups}}<option value="{{.Slug}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+            {{template "options" $s.MetaGroups}}
           </select></label>
         <label class="cs-field cs-field-meta" data-ab-meta-level-wrap{{if not $s.MetaLevels}} hidden{{end}}>Meta level
           <select name="meta_level">

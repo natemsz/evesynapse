@@ -125,7 +125,7 @@
     <form method="post" action="/home/layout">
       <input type="hidden" name="action" value="size">
       <input type="hidden" name="widget" value="{{.ID}}">
-      <label><small>Size</small> <select name="size">{{range .Sizes}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+      <label><small>Size</small> <select name="size">{{template "options" .Sizes}}</select></label>
       <button type="submit">Resize</button>
     </form>
     {{end}}

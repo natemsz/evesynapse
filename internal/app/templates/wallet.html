@@ -10,7 +10,7 @@
   <div class="l-head-pick">{{template "charselector" .WalletChars}}</div>
   {{with .Wallet}}<p class="l-head-sum"><b>{{.CharacterName}}</b> <a class="wl-profit" href="/profit/?character={{.CharacterID}}">Profit Analysis</a></p>
   <div class="l-head-act wl-head-act">
-    <nav class="l-seg" aria-label="Time range">{{range .Ranges}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}}</a>{{end}}</nav>
+    {{template "switch" (switchOf "Time range" .Ranges)}}
     <a class="fchip wl-fmt" href="{{.FormatHref}}" title="Show ISK amounts in the other form">{{.FormatLabel}}</a>
   </div>{{end}}
 </div>
@@ -79,8 +79,8 @@
 <p><small>Still syncing.{{if $.IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</small></p>
 {{else}}
 <div class="wl-bar">
-<nav class="l-seg" aria-label="Period">{{range .JournalRanges}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}}</a>{{end}}</nav>
-<nav class="l-seg" aria-label="Show">{{range .Chips}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}} {{.Count}}</a>{{end}}</nav>{{if .RefLabel}}<a class="fchip on wl-ref" href="{{.RefClear}}" aria-label="Stop showing only {{.RefLabel}}">{{.RefLabel}} &#10005;</a>{{end}}
+{{template "switch" (switchOf "Period" .JournalRanges)}}
+{{template "switch" (switchOf "Show" .Chips)}}{{if .RefLabel}}<a class="fchip on wl-ref" href="{{.RefClear}}" aria-label="Stop showing only {{.RefLabel}}">{{.RefLabel}} &#10005;</a>{{end}}
 <a class="btn" href="{{.JournalCSV}}" download>Export CSV</a>
 </div>
 {{if .JournalRows}}
@@ -185,7 +185,7 @@
 
 {{define "wallet-graph"}}
 <div class="wallet-graph-body" data-poll-state="{{.State}}"{{if eq .State "pending"}} data-live-region data-poll-url="{{.PollURL}}"{{end}}>
-  {{if .Ranges}}<nav class="l-seg" aria-label="Balance history range">{{range .Ranges}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}}</a>{{end}}</nav>{{end}}
+  {{if .Ranges}}{{template "switch" (switchOf "Balance history range" .Ranges)}}{{end}}
   {{if eq .State "chart"}}
   {{template "balance-chart" .Chart}}
   <p><small>Balance from {{.Chart.From}} to {{.Chart.To}}: every journal entry for recent days, daily samples further back.</small></p>

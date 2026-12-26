@@ -31,16 +31,9 @@ const killScanCap = 1000
 // alliance scope narrows by hull and place, a hull by place.
 var killScopeOrder = []string{"fight", "character", "corporation", "alliance", "ship", "system", "region"}
 
-// killOpt is one choice in a filter picker.
-type killOpt struct {
-	Value    string
-	Label    string
-	Selected bool
-}
-
 type killOptGroup struct {
 	Label string
-	Opts  []killOpt
+	Opts  module.Options
 }
 
 type killValueStep struct {
@@ -50,13 +43,13 @@ type killValueStep struct {
 }
 
 var (
-	killBands = []killOpt{
+	killBands = module.Options{
 		{Value: "high", Label: "High-sec"}, {Value: "low", Label: "Low-sec"}, {Value: "null", Label: "Null-sec"},
 		{Value: "wh", Label: "Wormhole space"}, {Value: "pochven", Label: "Pochven"}, {Value: "abyssal", Label: "Abyssal space"},
 	}
 	// The solo choice is the Solo chip, the 1B step the Big kills
 	// chip: one meaning each, two ways to pick it.
-	killFleets = []killOpt{
+	killFleets = module.Options{
 		{Value: "solo", Label: "Solo"}, {Value: "gang", Label: "2 to 10 attackers"},
 		{Value: "fleet", Label: "11 to 50 attackers"}, {Value: "blob", Label: "Over 50 attackers"},
 	}
@@ -64,7 +57,7 @@ var (
 		{"10m", "10M ISK and up", 1e7}, {"100m", "100M ISK and up", 1e8}, {"1b", "1B ISK and up", killBigValue},
 		{"10b", "10B ISK and up", 1e10}, {"100b", "100B ISK and up", 1e11},
 	}
-	killSides = []killOpt{{Value: "kills", Label: "Kills only"}, {Value: "losses", Label: "Losses only"}}
+	killSides = module.Options{{Value: "kills", Label: "Kills only"}, {Value: "losses", Label: "Losses only"}}
 )
 
 // killFilter is the narrowing on top of a page's scope. The Big and
@@ -308,7 +301,7 @@ type killPlace struct {
 type killSDESnap struct {
 	places  map[int64]killPlace
 	groups  map[int64]int64 // type id to group id
-	regions []killOpt
+	regions module.Options
 	classes []killOptGroup
 }
 
@@ -369,7 +362,7 @@ func (app *Application) loadKillSDE(ctx context.Context) (*killSDESnap, error) {
 		s.groups[t.TypeID] = t.GroupID
 	}
 	for _, r := range regions {
-		s.regions = append(s.regions, killOpt{Value: strconv.FormatInt(r.RegionID, 10), Label: r.Name})
+		s.regions = append(s.regions, module.Option{Value: strconv.FormatInt(r.RegionID, 10), Label: r.Name})
 	}
 	// Ships first, then what else dies on a killmail.
 	sets := []struct {
@@ -381,7 +374,7 @@ func (app *Application) loadKillSDE(ctx context.Context) (*killSDESnap, error) {
 		for _, row := range groups {
 			for _, c := range set.cats {
 				if row.CategoryID == c {
-					g.Opts = append(g.Opts, killOpt{Value: strconv.FormatInt(row.GroupID, 10), Label: row.Name})
+					g.Opts = append(g.Opts, module.Option{Value: strconv.FormatInt(row.GroupID, 10), Label: row.Name})
 				}
 			}
 		}
@@ -466,12 +459,12 @@ func (s *killStreamFilter) matches(k db.Kill) bool {
 
 // killFilterView is the filter form above the list.
 type killFilterView struct {
-	Hidden       []killOpt // name (Value) and value (Label) pairs the form carries
-	Bands        []killOpt
+	Hidden       module.Options // name (Value) and value (Label) pairs the form carries
+	Bands        module.Options
 	Classes      []killOptGroup
-	Fleets       []killOpt
-	Values       []killOpt
-	Sides        []killOpt
+	Fleets       module.Options
+	Values       module.Options
+	Sides        module.Options
 	RegionPicker module.RegionPicker
 	ShowRegion   bool
 	ShowSide     bool
@@ -483,7 +476,7 @@ type killFilterView struct {
 	ClearHref    string
 	// Narrowing pills for the hull and place a scope is narrowed by,
 	// each with the link that drops it.
-	Pills []killChip
+	Pills []module.NavLink
 }
 
 // killFilterViewFor builds the form for a page's scope and filters.
@@ -492,34 +485,26 @@ func killFilterViewFor(snap *killSDESnap, names *killNames, kind string, id int6
 	if !f.Date.IsZero() {
 		v.Date = f.Date.Format("2006-01-02")
 	}
-	pick := func(opts []killOpt, cur string) []killOpt {
-		out := make([]killOpt, len(opts))
-		for i, o := range opts {
-			o.Selected = o.Value == cur
-			out[i] = o
-		}
-		return out
-	}
-	v.Bands = pick(killBands, f.Band)
+	v.Bands = killBands.Pick(f.Band)
 	fleet := f.Fleet
 	if solo {
 		fleet = "solo"
 	}
-	v.Fleets = pick(killFleets, fleet)
+	v.Fleets = killFleets.Pick(fleet)
 	value := f.Value
 	if big {
 		value = "1b"
 	}
 	for _, s := range killValueSteps {
-		v.Values = append(v.Values, killOpt{Value: s.key, Label: s.label, Selected: s.key == value})
+		v.Values = append(v.Values, module.Option{Value: s.key, Label: s.label, Selected: s.key == value})
 	}
 	class := strconv.FormatInt(f.GroupID, 10)
 	for _, g := range snap.classes {
-		v.Classes = append(v.Classes, killOptGroup{Label: g.Label, Opts: pick(g.Opts, class)})
+		v.Classes = append(v.Classes, killOptGroup{Label: g.Label, Opts: g.Opts.Pick(class)})
 	}
 	v.ShowSide = killStatsEntity(kind)
 	if v.ShowSide {
-		v.Sides = pick(killSides, f.Side)
+		v.Sides = killSides.Pick(f.Side)
 	}
 	// The region picker sets the scope on New Eden and a region
 	// page, and narrows a pilot, corporation, alliance or hull.
@@ -529,30 +514,30 @@ func killFilterViewFor(snap *killSDESnap, names *killNames, kind string, id int6
 	}
 	v.ShowRegion = kind != "system" && f.SystemID == 0
 	if v.ShowRegion {
-		v.RegionPicker = killOptRegionPicker(pick(snap.regions, strconv.FormatInt(region, 10)), "Anywhere")
+		v.RegionPicker = killOptRegionPicker(snap.regions.Pick(strconv.FormatInt(region, 10)), "Anywhere")
 	}
 	// The form carries the scope and the hull and system narrowing;
 	// the pickers carry the rest.
 	if kind != "" && kind != "region" {
-		v.Hidden = append(v.Hidden, killOpt{Value: kind, Label: strconv.FormatInt(id, 10)})
+		v.Hidden = append(v.Hidden, module.Option{Value: kind, Label: strconv.FormatInt(id, 10)})
 	}
 	if f.ShipTypeID > 0 {
-		v.Hidden = append(v.Hidden, killOpt{Value: "ship", Label: strconv.FormatInt(f.ShipTypeID, 10)})
+		v.Hidden = append(v.Hidden, module.Option{Value: "ship", Label: strconv.FormatInt(f.ShipTypeID, 10)})
 	}
 	if f.SystemID > 0 {
-		v.Hidden = append(v.Hidden, killOpt{Value: "system", Label: strconv.FormatInt(f.SystemID, 10)})
+		v.Hidden = append(v.Hidden, module.Option{Value: "system", Label: strconv.FormatInt(f.SystemID, 10)})
 	}
 	// Each narrowing the URL holds beyond the scope.
 	drop := func(g killFilter) string { return killHref(killFilterQuery(kind, id, g), big, solo) }
 	if f.ShipTypeID > 0 {
 		g := f
 		g.ShipTypeID = 0
-		v.Pills = append(v.Pills, killChip{Label: "Ship: " + names.typeName(f.ShipTypeID), Href: drop(g)})
+		v.Pills = append(v.Pills, module.NavLink{Label: "Ship: " + names.typeName(f.ShipTypeID), Href: drop(g)})
 	}
 	if f.SystemID > 0 {
 		g := f
 		g.SystemID = 0
-		v.Pills = append(v.Pills, killChip{Label: "System: " + names.system(f.SystemID).Name, Href: drop(g)})
+		v.Pills = append(v.Pills, module.NavLink{Label: "System: " + names.system(f.SystemID).Name, Href: drop(g)})
 	}
 	for _, n := range []bool{f.Band != "", f.GroupID > 0, f.Fleet != "" || solo, f.Value != "" || big, f.Side != "", f.RegionID > 0 || (kind == "region"), !f.Date.IsZero(), f.ShipTypeID > 0, f.SystemID > 0} {
 		if n {

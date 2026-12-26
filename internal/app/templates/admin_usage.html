@@ -7,7 +7,7 @@
 
 {{with .AdminUsage}}
 <div class="l-cluster">
-  <nav class="l-seg" aria-label="Audience">{{range .Audiences}}<a {{if .Active}}class="on"{{end}} href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+  {{template "switch" (switchOf "Audience" .Audiences)}}
 </div>
 <p class="an-note prose">{{.BotExcluded}} Audience view: <strong>{{.AudienceLbl}}</strong>.</p>
 

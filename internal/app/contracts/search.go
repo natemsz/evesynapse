@@ -842,12 +842,6 @@ type rollSlider struct {
 	Ticks     []rollTick
 }
 
-type metaGroupOption struct {
-	Slug     string
-	Label    string
-	Selected bool
-}
-
 type rollModuleMeta struct {
 	Name      string `json:"name"`
 	MetaGroup string `json:"mg,omitempty"`
@@ -889,7 +883,7 @@ type searchView struct {
 	Regions      []regionOption
 	Families     []familyOption
 	Sizes        []string
-	MetaGroups   []metaGroupOption
+	MetaGroups   []module.Option
 	MetaLevels   []int
 	SourceMods   []string
 	SlidersOpen  bool

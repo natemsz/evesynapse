@@ -1483,17 +1483,17 @@ tbody tr[data-row-sel] { cursor: pointer; }
   grid-column: auto;
   text-align: left;
 }
-:is(.l-chips, .market-chips) .fchip {
+.l-chips .fchip {
   display: inline-flex; align-items: center; gap: var(--space-2);
   min-height: var(--control-h); max-width: 100%; overflow-wrap: anywhere;
   background: var(--surface-inset); border-color: var(--glass-edge);
 }
-:is(.l-chips, .market-chips) .fchip span { color: var(--accent); font-size: var(--fs-lg); }
-:is(.l-chips, .market-chips) .fchip:is(:hover, :focus-visible) { border-color: var(--accent); }
+.l-chips .fchip span { color: var(--accent); font-size: var(--fs-lg); }
+.l-chips .fchip:is(:hover, :focus-visible) { border-color: var(--accent); }
 #main-content [data-narrow="cards"].is-narrow tr[data-row-sel]:is(:focus-within, .yours) { background: var(--row-hover); }
 /* The one in force. */
-:is(.l-chips, .market-chips) .fchip.on { border-color: var(--sel-edge); background: var(--sel-bg); color: var(--text-bright); }
-:is(.l-chips, .market-chips) .fchip:active { background: var(--row-hover); }
+.l-chips .fchip.on { border-color: var(--sel-edge); background: var(--sel-bg); color: var(--text-bright); }
+.l-chips .fchip:active { background: var(--row-hover); }
 @media (hover: hover) {
   #main-content [data-narrow="cards"].is-narrow tr[data-row-sel]:hover { background: var(--row-hover); }
 }

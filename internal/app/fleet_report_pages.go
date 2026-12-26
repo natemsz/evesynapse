@@ -55,11 +55,6 @@ func (app *Application) fleetReportTab(ctx context.Context, op db.Op, v fleetVie
 	return v.opensReport(op, app.fleetFactsFor(ctx, v, []db.Op{op})[op.ID], attended)
 }
 
-type fleetReportChip struct {
-	Label, Href string
-	On          bool
-}
-
 type fleetReportPilot struct {
 	CharacterID, ShipTypeID int64
 	Name, Ship              string
@@ -115,7 +110,7 @@ type fleetReportView struct {
 	Closed     bool
 	Building   bool // closed, with its first build still to come
 	Demo       bool // the demo's invented fleet
-	Chips      []fleetReportChip
+	Chips      []module.NavLink
 	Battle     *fleetBattleView
 	Pilots     []fleetReportPilot
 	PilotsCut  bool
@@ -267,11 +262,11 @@ func (app *Application) fillFleetBattle(ctx context.Context, view *fleetReportVi
 	}
 	if len(battles) > 1 {
 		for _, b := range battles {
-			view.Chips = append(view.Chips, fleetReportChip{
+			view.Chips = append(view.Chips, module.NavLink{
 				Label: fmt.Sprintf("%s %s: %d %s, %d %s", systemName(b.SystemID), b.StartedAt.UTC().Format("15:04"),
 					b.Kills, map[bool]string{true: "kill", false: "kills"}[b.Kills == 1], b.Losses, map[bool]string{true: "loss", false: "losses"}[b.Losses == 1]),
-				Href: view.Path + "?battle=" + strconv.Itoa(int(b.Seq)),
-				On:   b.ID == shown.ID,
+				Href:   view.Path + "?battle=" + strconv.Itoa(int(b.Seq)),
+				Active: b.ID == shown.ID,
 			})
 		}
 	}

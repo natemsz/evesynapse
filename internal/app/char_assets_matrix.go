@@ -95,15 +95,6 @@ type assetScopeSelector struct {
 	Info       string
 }
 
-// assetTab is one hangar division pill of the matrix.
-type assetTab struct {
-	ID     string
-	Label  string
-	Count  int
-	Active bool
-	Href   string
-}
-
 // assetCanCard is one container at the selected place, drawn as a
 // folder: what is inside it is one click down.
 type assetCanCard struct {
@@ -232,7 +223,7 @@ type assetMatrix struct {
 	VolumeText string
 	ValueText  string
 	Unpriced   int64
-	Tabs       []assetTab
+	Tabs       []module.NavLink
 	Cans       []assetCanCard
 	CansStacks int
 	InCan      string // the drilled-into container's name, when in one
@@ -260,12 +251,6 @@ type assetSearch struct {
 	Inspector   *assetInspector
 }
 
-// assetFilterChip is one saved quick filter on the page.
-type assetFilterChip struct {
-	Name string
-	Href string
-}
-
 // assetsPageView is the Assets page body.
 type assetsPageView struct {
 	Loaded     bool
@@ -281,7 +266,7 @@ type assetsPageView struct {
 	Directory  []assetDirEntry
 	Matrix     *assetMatrix
 	Search     *assetSearch
-	Filters    []assetFilterChip
+	Filters    []module.NavLink
 	// The state the save-filter form carries.
 	FormQuery     string
 	FormTab       string
@@ -616,7 +601,7 @@ func (app *Application) buildAssetsPage(ctx context.Context, userID int64, chara
 		return st.href(map[string]string{"scope": scope, "can": "", "ship": "", "item": ""})
 	})
 	for _, f := range app.assetFiltersFor(ctx, userID) {
-		view.Filters = append(view.Filters, assetFilterChip{Name: f.Name, Href: f.href()})
+		view.Filters = append(view.Filters, module.NavLink{Label: f.Name, Href: f.href()})
 	}
 	view.FormQuery = st.query
 	view.FormTab = st.tab

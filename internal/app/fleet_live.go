@@ -656,11 +656,11 @@ type fleetLiveView struct {
 	// and how many pilots the chips keep. ListQuery carries the reader's
 	// choice through a saved edit.
 	Mode      string
-	Modes     []fleetChip
+	Modes     []module.NavLink
 	Flat      bool
-	Groupings []fleetChip
-	Classes   []fleetChip
-	Ships     []fleetChip
+	Groupings []module.NavLink
+	Classes   []module.NavLink
+	Ships     []typedLink
 	List      []fleetListGroup
 	ListQuery string
 	// Summary is the Overview's line per ship class for a flat fleet.

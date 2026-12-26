@@ -69,7 +69,7 @@
     <section class="l-panel sov-panel" id="sov-vuln" aria-labelledby="sov-vuln-h">
       <div class="sov-ph">
         <h2 id="sov-vuln-h">Vulnerability windows{{if .VulnTotal}} <span class="sov-count">{{.VulnTotal}}</span>{{end}}</h2>
-        <div class="l-seg">{{range .VulnChips}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}}</a>{{end}}</div>
+        {{template "switch" (switchOf "Which windows to show" .VulnChips)}}
         {{if gt .VulnTotal 3}}<input class="sov-search" type="search" placeholder="Filter" aria-label="Filter vulnerability windows" data-table-filter="sov-vuln-t" data-row-class="sov-row">{{end}}
       </div>
       {{if .Vuln}}

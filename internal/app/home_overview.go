@@ -1241,7 +1241,7 @@ func (app *Application) buildHomeView(ctx context.Context, customize, advance bo
 			}
 		}
 	}
-	ts, err := homeTemplateSet()
+	ts, err := pageTemplate("home.html")
 	if err != nil {
 		logging.Errorf("home: parse templates: %v", err)
 	}
@@ -1285,16 +1285,8 @@ type customizeEntry struct {
 	Size        wSize               // current size (on the home, or the default)
 	Default     wSize               // what Add a widget gives it
 	Multi       bool                // Add a widget can add another copy while one stands
-	Sizes       []customizeSize     // every declared size, for the no-script picker
+	Sizes       []module.Option     // every declared size, for the no-script picker
 	Settings    *widgetSettingsView // the no-script settings form, for a widget on the home with options
-}
-
-// customizeSize is one size a widget declares, as the no-script size
-// picker offers it.
-type customizeSize struct {
-	Value    string // "2x1"
-	Label    string // "2 by 1: the total beside its chart."
-	Selected bool
 }
 
 // customizeGroup is one category of the Add a widget dialog.
@@ -1334,7 +1326,7 @@ func buildCustomizeView(layout []homeLayoutItem) *customizeView {
 		}
 		entry.Size.W, entry.Size.H = widgetSize(homeLayoutItem{ID: def.ID, W: sizes[def.ID].W, H: sizes[def.ID].H})
 		for _, sz := range def.Sizes() {
-			entry.Sizes = append(entry.Sizes, customizeSize{
+			entry.Sizes = append(entry.Sizes, module.Option{
 				Value:    sz.String(),
 				Label:    fmt.Sprintf("%d by %d: %s", sz.W, sz.H, lowerFirst(def.FormFor(sz).Says)),
 				Selected: sz == entry.Size,

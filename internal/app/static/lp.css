@@ -28,9 +28,6 @@
 .lp-bal { --l-meter-gap: 0.4rem; }
 
 /* The offers. */
-.lp-chips { margin: 0 0 var(--space-3); }
-.lp-chip span { color: var(--muted); margin-left: 0.2rem; }
-.lp-chip:hover { border-color: var(--accent); }
 .lp-item { display: inline-flex; align-items: center; gap: 0.55rem; min-width: 0; }
 .lp-item img { flex: none; border-radius: var(--r-xs); }
 .lp-worth { color: var(--text-bright); font-weight: 600; }

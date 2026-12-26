@@ -9,7 +9,7 @@
 <div class="l-head">
   <div class="l-head-pick">{{template "charselector" .KillmailChars}}</div>
   {{with .Killmails}}{{if and .Loaded .Total}}<p class="l-head-sum">Last <b>{{.Total}}</b> killmails</p>
-  <div class="l-head-act"><nav class="l-seg" aria-label="Time range">{{range .Ranges}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}}</a>{{end}}</nav></div>{{end}}{{end}}
+  <div class="l-head-act">{{template "switch" (switchOf "Time range" .Ranges)}}</div>{{end}}{{end}}
 </div>
 
 {{if .Killmails}}
@@ -67,7 +67,7 @@
     <div class="l-pane-bar">
       <input type="search" class="km-filter" placeholder="Search pilots, ships, systems..." aria-label="Search killmails" data-table-filter="km-table" data-row-class="km-row">
     </div>
-    <div class="l-cluster km-chips"><nav class="l-seg" aria-label="Show">{{range .Filters}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}} {{.Count}}</a>{{end}}</nav>{{if .Filtered}}<a class="fchip km-clear" href="{{.ClearHref}}">Clear filters</a>{{end}}</div>
+    <div class="l-cluster km-chips">{{template "switch" (switchOf "Show" .Filters)}}{{if .Filtered}}<a class="fchip km-clear" href="{{.ClearHref}}">Clear filters</a>{{end}}</div>
     {{if .Rows}}
     <div class="tw">
     <table class="km-table" data-narrow="cards" id="km-table">

@@ -11,10 +11,8 @@
 
 <div class="controls-lg abm-toolbar">
   <div class="seg-group">
-    <span class="seg-label" id="abm-status-lbl">Status</span>
-    <nav class="l-seg" aria-labelledby="abm-status-lbl">
-      {{range .StatusTabs}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}
-    </nav>
+    <span class="seg-label">Status</span>
+    {{template "switch" (switchOf "Status" .StatusTabs)}}
   </div>
   <div class="abm-toolbar-act">
     {{if .ActiveChips}}<a class="btn btn-quiet" href="{{.ClearHref}}">Reset filters</a>{{end}}
@@ -43,7 +41,7 @@
     <label class="abm-f-md" data-ab-meta-group-wrap{{if not .MetaGroups}} hidden{{end}}><small>Meta group</small>
       <select name="meta_group">
         <option value="">All meta groups</option>
-        {{range .MetaGroups}}<option value="{{.Slug}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+        {{template "options" .MetaGroups}}
       </select>
     </label>
     <label class="abm-f-sm" data-ab-meta-level-wrap{{if not .MetaLevels}} hidden{{end}}><small>Meta level</small>
@@ -61,7 +59,7 @@
     <span class="abm-row-break" aria-hidden="true"></span>
     <label class="abm-f-sm"><small>Min score</small>
       <select name="score_min">
-        {{range .ScoreOpts}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+        {{template "options" .ScoreOpts}}
       </select>
     </label>
     <label class="abm-f-num"><small>Est. min ISK</small>
@@ -72,7 +70,7 @@
     </label>
     <label class="abm-f-md"><small>Sort by</small>
       <select name="sort" data-autosubmit>
-        {{range .Sorts}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+        {{template "options" .Sorts}}
       </select>
     </label>
     <label class="abm-f-check"><input type="checkbox" name="exclude_multi" value="1"{{if .ExcludeMulti}} checked{{end}} data-autosubmit><span>Exclude multi-item</span></label>

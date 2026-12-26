@@ -6,6 +6,15 @@
 </nav>
 {{end}}
 
+{{/* A switch: a few links that show the page one way or another, the
+     active one lit. switchOf "Name" links "page-class" makes its data. */}}
+{{define "switch"}}<nav class="l-seg{{with .Class}} {{.}}{{end}}" aria-label="{{.Label}}">
+  {{range .Links}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}{{with .Count}} <span class="cnt">{{.}}</span>{{end}}</a>{{end}}
+</nav>{{end}}
+
+{{/* The options of a select, from module.Options. */}}
+{{define "options"}}{{range .}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}{{end}}
+
 {{define "view-mode"}}<p class="view-mode"><span class="seg-label">View Mode:</span> <a class="btn btn-quiet" href="{{.Href}}" title="Show this as a {{.Glyph}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-{{.Glyph}}"/></svg>{{.Name}}</a></p>{{end}}
 
 {{define "meter"}}<span class="l-meter" aria-hidden="true"><i class="{{geo "w" .}}"></i></span>{{end}}

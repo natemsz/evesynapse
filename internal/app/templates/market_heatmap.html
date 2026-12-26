@@ -19,9 +19,9 @@
   {{if ne $h.ViewMode "map"}}<input type="hidden" name="view" value="{{$h.ViewMode}}">{{end}}
   {{if $h.ZoomKey}}<input type="hidden" name="sector" value="{{$h.ZoomKey}}">{{end}}
   {{range $h.HideParams}}<input type="hidden" name="hide" value="{{.}}">{{end}}
-  <div class="hm-group"><span class="field-label">Color</span><nav class="l-seg" aria-label="Color by">{{range $h.Colors}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav></div>
-  <div class="hm-group"><span class="field-label">Size</span><nav class="l-seg" aria-label="Size by">{{range $h.Sizes}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav></div>
-  <div class="hm-group"><span class="field-label">Preset</span><nav class="l-seg" aria-label="Preset">{{range $h.Presets}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav></div>
+  <div class="hm-group"><span class="field-label">Color</span>{{template "switch" (switchOf "Color by" $h.Colors)}}</div>
+  <div class="hm-group"><span class="field-label">Size</span>{{template "switch" (switchOf "Size by" $h.Sizes)}}</div>
+  <div class="hm-group"><span class="field-label">Preset</span>{{template "switch" (switchOf "Preset" $h.Presets)}}</div>
   <label class="hm-search"><span class="field-label">Filter</span><input type="search" name="q" value="{{$h.Query}}" placeholder="Item or sector, e.g. Isogen, Moon" data-hm-filter data-table-filter="hm-table" data-row-class="hm-row" autocomplete="off"></label>
   <button class="btn btn-quiet hm-go" type="submit">Filter</button>
     {{template "sheet-apply" "Apply"}}

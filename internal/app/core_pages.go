@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"html/template"
 	"net/http"
 	"slices"
@@ -254,30 +255,49 @@ func sectionForPage(page string) string {
 // in the binary and cannot change while it runs, so each set is parsed
 // once, on first use, and shared by every request after that (a parsed
 // set is safe to execute from many requests at once).
-var (
-	pageTemplates     sync.Map // page file -> *template.Template: base layout + partials + page
-	fragmentTemplates sync.Map // page file -> *template.Template: partials + page (live-region fragments)
-)
+var pageTemplates sync.Map // page file -> *template.Template
 
-// pageSharedTemplates are the files every full page is parsed with:
-// the layout and the partials any page may use. One list, so that
-// nothing else parsing a page into the same cache can leave one out.
+// pageSharedTemplates are the files every page is parsed with: the
+// layout and the partials any page may use.
 var pageSharedTemplates = []string{"templates/base.html", "templates/wordmark.html", "templates/notifybell.html", "templates/balancechart.html", "templates/walletflow.html", "templates/charselector.html", "templates/fitbrowser.html", "templates/fit_workbench.html", "templates/locked.html", "templates/sectiontabs.html", "templates/historysection.html", "templates/abyssalhowto.html", "templates/contractcards.html", "templates/contractlist.html", "templates/reportcard.html", "templates/mapview.html", "templates/themepicker.html", "templates/noticebanners.html", "templates/yourorders.html", "templates/reqicons.html", "templates/itemsheet.html", "templates/item_components.html", "templates/sharecard.html", "templates/fleetboard.html", "templates/fleetparts.html", "templates/pager.html", "templates/battletable.html", "templates/sectorheat.html", "templates/reactions_parts.html", "templates/chain_map.html", "templates/market_controls.html", "templates/place_parts.html", "templates/framework_parts.html"}
 
-// parsedTemplate returns the cached set for page, parsing it (with
-// the shared files first) the first time it is asked for.
-func parsedTemplate(cache *sync.Map, name, page string, shared ...string) (*template.Template, error) {
-	if ts, ok := cache.Load(page); ok {
+// pageExtraTemplates are files a page is parsed with on top of the
+// shared ones: the home page carries every widget template.
+var pageExtraTemplates = map[string][]string{
+	"home.html": {"templates/widgets/*.html"},
+}
+
+// pageTemplate is the page file's set.
+func pageTemplate(page string) (*template.Template, error) {
+	if ts, ok := pageTemplates.Load(page); ok {
 		return ts.(*template.Template), nil
 	}
-	files := append(append([]string{}, shared...), "templates/"+page)
-	ts, err := template.New(name).Funcs(linkFuncMap()).ParseFS(templatesFS, files...)
+	ts, err := parsePageTemplate(page)
 	if err != nil {
 		return nil, err
 	}
 	// Two first requests may both parse; one result is kept.
-	kept, _ := cache.LoadOrStore(page, ts)
+	kept, _ := pageTemplates.LoadOrStore(page, ts)
 	return kept.(*template.Template), nil
+}
+
+func parsePageTemplate(page string) (*template.Template, error) {
+	files := slices.Concat(pageSharedTemplates, pageExtraTemplates[page], []string{"templates/" + page})
+	return template.New("base").Funcs(linkFuncMap()).ParseFS(templatesFS, files...)
+}
+
+// drawTemplate renders one define of a page file's set: "base" for the
+// whole page, any other for a piece a script or a live feed puts in.
+func drawTemplate(page, define string, data any) (*bytes.Buffer, error) {
+	ts, err := pageTemplate(page)
+	if err != nil {
+		return nil, fmt.Errorf("parse template %s: %w", page, err)
+	}
+	buf := new(bytes.Buffer)
+	if err := ts.ExecuteTemplate(buf, define, data); err != nil {
+		return nil, fmt.Errorf("execute template %s/%s: %w", page, define, err)
+	}
+	return buf, nil
 }
 
 type shellProvider interface {
@@ -481,16 +501,9 @@ func (app *Application) render(ctx context.Context, w http.ResponseWriter, statu
 		app.fillShell(ctx, d.Shell(), page)
 	}
 
-	ts, err := parsedTemplate(&pageTemplates, "base", page, pageTemplateFiles(page)...)
+	buf, err := drawTemplate(page, "base", data)
 	if err != nil {
-		logging.Errorf("parse template %s: %v", page, err)
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
-
-	buf := new(bytes.Buffer)
-	if err := ts.ExecuteTemplate(buf, "base", data); err != nil {
-		logging.Errorf("execute template %s: %v", page, err)
+		logging.Errorf("%v", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}

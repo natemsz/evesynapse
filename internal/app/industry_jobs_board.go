@@ -118,7 +118,7 @@ type jobBoard struct {
 	List     bool   // the jobs as a list, not on the timeline
 	Count    int    // jobs in the view shown
 	ViewHref string // the same jobs the other way
-	Spans    []jobFilter
+	Spans    []module.NavLink
 	Ticks    []jobTick
 	Pilots   []jobBoardPilot
 	Open     *jobOpen
@@ -240,7 +240,7 @@ func (app *Application) buildJobBoard(ctx context.Context, jq jobsQuery, all, pi
 		if s.key == jq.span {
 			span = s
 		}
-		b.Spans = append(b.Spans, jobFilter{Label: s.label, On: s.key == jq.span, Href: jq.href(map[string]string{"span": s.key})})
+		b.Spans = append(b.Spans, module.NavLink{Label: s.label, Active: s.key == jq.span, Href: jq.href(map[string]string{"span": s.key})})
 	}
 	total := time.Duration(span.hours) * time.Hour
 

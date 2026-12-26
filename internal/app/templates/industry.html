@@ -28,7 +28,7 @@
   <div class="l-pane-bar"><h2 class="l-pane-title">Product groups <small>{{len .BPCats}}</small></h2></div>
   <div class="dirlist">
     <a class="diritem{{if .BPAllOn}} on{{end}}" href="{{.BPAllHref}}" data-l-step="in"><span class="dir-top"><span class="dir-name">All blueprints</span><span class="dir-val">{{.BPTotal}}</span></span></a>
-    {{range .BPCats}}<a class="diritem{{if .On}} on{{end}}" href="{{.Href}}" data-l-step="in"><span class="dir-top"><span class="dir-name">{{if .Icon}}{{template "ui-item" (((itemRef .Icon .Label).Sized "sm").Trunc)}}{{else}}{{.Label}}{{end}}</span><span class="dir-val">{{.Count}}</span></span></a>{{end}}
+    {{range .BPCats}}<a class="diritem{{if .Active}} on{{end}}" href="{{.Href}}" data-l-step="in"><span class="dir-top"><span class="dir-name">{{if .TypeID}}{{template "ui-item" (((itemRef .TypeID .Label).Sized "sm").Trunc)}}{{else}}{{.Label}}{{end}}</span><span class="dir-val">{{.Count}}</span></span></a>{{end}}
   </div>
 </nav>
 
@@ -37,7 +37,7 @@
     <a class="l-back" data-l-step="out" href="{{.BPDirHref}}">Product groups</a>
     <input type="search" id="bp-search" class="bp-filter" placeholder="Search blueprints..." aria-label="Search blueprints" data-table-filter="bp-table" data-row-class="bp-row" data-header-class="bp-cat-header">
   </div>
-  <nav class="l-seg" aria-label="Kind">{{range .BPKinds}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}} {{.Count}}</a>{{end}}</nav>
+  {{template "switch" (switchOf "Kind" .BPKinds)}}
   {{if .BlueprintRows}}
   <div class="tw">
   <table id="bp-table" data-narrow="cards">

@@ -1,7 +1,6 @@
 package app
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -135,14 +134,7 @@ type notificationsView struct {
 	Unread    int
 	Kind      string // active kind filter id, "" for all
 	KindTitle string // active kind's human title when filtered
-	Filters   []notifyFilterChoice
-}
-
-type notifyFilterChoice struct {
-	ID     string
-	Label  string
-	Href   string
-	Active bool
+	Filters   []module.NavLink
 }
 
 type notificationRow struct {
@@ -200,15 +192,14 @@ func (app *Application) handleNotifications(w http.ResponseWriter, r *http.Reque
 		view.KindTitle = activeKind.Title
 	}
 	if len(present) > 1 || filtered {
-		view.Filters = append(view.Filters, notifyFilterChoice{
+		view.Filters = append(view.Filters, module.NavLink{
 			Label: "All", Href: "/notifications/", Active: !filtered,
 		})
 		for _, k := range notifyKindList() {
 			if !present[k.ID] {
 				continue
 			}
-			view.Filters = append(view.Filters, notifyFilterChoice{
-				ID:     k.ID,
+			view.Filters = append(view.Filters, module.NavLink{
 				Label:  k.Title,
 				Href:   "/notifications/?kind=" + url.QueryEscape(k.ID),
 				Active: filtered && k.ID == activeKind.ID,
@@ -402,29 +393,22 @@ type notifySettingRow struct {
 	Summary    string
 	// Minutes is the choice of lead for the op reminder, with the
 	// current one marked; nil for every other kind.
-	Minutes []notifyMinutesOption
+	Minutes []module.Option
 	// Frequency is the undercut digest's maximum frequency, with the
 	// current one marked; nil for every other kind.
-	Frequency []notifyFrequencyOption
+	Frequency []module.Option
 	// CampSystemsText is the watched-systems box content, one system
 	// name per line; empty for every other kind.
 	CampSystemsText string
 }
 
-// notifyFrequencyOption is one cap the undercut digest can be set to.
-type notifyFrequencyOption struct {
-	Value    int
-	Label    string // "Every time", "At most daily"
-	Selected bool
-}
-
 // notifyFrequencyOptions lists the digest caps, the account's marked.
-func notifyFrequencyOptions(hours int) []notifyFrequencyOption {
+func notifyFrequencyOptions(hours int) []module.Option {
 	current := hours
 	if !validUndercutDigestHours(current) {
 		current = 0
 	}
-	out := make([]notifyFrequencyOption, 0, len(undercutDigestHours))
+	out := make([]module.Option, 0, len(undercutDigestHours))
 	for _, n := range undercutDigestHours {
 		label := "Every time"
 		switch n {
@@ -435,22 +419,15 @@ func notifyFrequencyOptions(hours int) []notifyFrequencyOption {
 		case 24:
 			label = "At most daily"
 		}
-		out = append(out, notifyFrequencyOption{Value: n, Label: label, Selected: n == current})
+		out = append(out, module.Option{Value: strconv.Itoa(n), Label: label, Selected: n == current})
 	}
 	return out
 }
 
-// notifyMinutesOption is one lead the op reminder can be set to.
-type notifyMinutesOption struct {
-	Value    int
-	Label    string // "30 minutes", "2 hours"
-	Selected bool
-}
-
 // notifyMinutesOptions lists the leads, the account's own marked.
-func notifyMinutesOptions(prefs notifyPrefs) []notifyMinutesOption {
+func notifyMinutesOptions(prefs notifyPrefs) []module.Option {
 	current := int(prefs.reminderLead() / time.Minute)
-	out := make([]notifyMinutesOption, 0, len(notifyReminderMinutes))
+	out := make([]module.Option, 0, len(notifyReminderMinutes))
 	for _, n := range notifyReminderMinutes {
 		label := fmt.Sprintf("%d minutes", n)
 		switch {
@@ -459,7 +436,7 @@ func notifyMinutesOptions(prefs notifyPrefs) []notifyMinutesOption {
 		case n > 60 && n%60 == 0:
 			label = fmt.Sprintf("%d hours", n/60)
 		}
-		out = append(out, notifyMinutesOption{Value: n, Label: label, Selected: n == current})
+		out = append(out, module.Option{Value: strconv.Itoa(n), Label: label, Selected: n == current})
 	}
 	return out
 }
@@ -791,15 +768,9 @@ func (app *Application) handleNotifyBadge(w http.ResponseWriter, r *http.Request
 	ctx := r.Context()
 	userID := app.userID(ctx)
 	badge := app.notifyBadgeFor(ctx, userID)
-	ts, err := parsedTemplate(&fragmentTemplates, "notify-bell", "notifybell.html")
+	buf, err := drawTemplate("notifybell.html", "notify-bell", badge)
 	if err != nil {
-		logging.Errorf("notify: parse the badge template: %v", err)
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
-	var buf bytes.Buffer
-	if err := ts.ExecuteTemplate(&buf, "notify-bell", badge); err != nil {
-		logging.Errorf("notify: render the badge: %v", err)
+		logging.Errorf("%v", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}

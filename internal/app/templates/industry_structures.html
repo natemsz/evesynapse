@@ -101,15 +101,15 @@
     </div>
     <div class="st-f">
       <label for="st-hull"><small>Hull</small></label>
-      <select id="st-hull" name="hull">{{range $v.Hulls}}<option value="{{.Key}}"{{if .On}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+      <select id="st-hull" name="hull">{{template "options" $v.Hulls}}</select>
     </div>
     <div class="st-f">
       <label for="st-me"><small>ME rig</small></label>
-      <select id="st-me" name="me">{{range $v.MERigs}}<option value="{{.Key}}"{{if .On}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+      <select id="st-me" name="me">{{template "options" $v.MERigs}}</select>
     </div>
     <div class="st-f">
       <label for="st-te"><small>TE rig</small></label>
-      <select id="st-te" name="te">{{range $v.TERigs}}<option value="{{.Key}}"{{if .On}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+      <select id="st-te" name="te">{{template "options" $v.TERigs}}</select>
     </div>
     <div class="st-f st-f-num">
       <label for="st-tax"><small>Facility tax %</small></label>

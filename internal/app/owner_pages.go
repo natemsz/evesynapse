@@ -23,7 +23,7 @@ func communityPath(slug string) string { return communitiesPath + slug + "/" }
 func (app *Application) OwnerHead(ctx context.Context, owner standing.Owner, options []module.OwnerOption, on string) module.OwnerHead {
 	head := module.OwnerHead{Kind: owner.Kind, Options: options}
 	add := func(page, href string) {
-		head.Tabs = append(head.Tabs, module.OwnerTab{Label: page, Href: href, On: page == on})
+		head.Tabs = append(head.Tabs, module.NavLink{Label: page, Href: href, Active: page == on})
 	}
 	closed := false
 	switch owner.Kind {
@@ -74,12 +74,12 @@ type permissionsView struct {
 type permissionRow struct {
 	Field, Name, Hint string
 	Href, Open        string
-	Choices           []permissionChoice
+	Choices           []module.Option
 }
 
 // permissionsFor lays out the programmes an owner can hand over, in the
 // order given. choices lists who each can go to.
-func (app *Application) permissionsFor(owner standing.Owner, permissions []string, choices func(permission string) []permissionChoice) *permissionsView {
+func (app *Application) permissionsFor(owner standing.Owner, permissions []string, choices func(permission string) []module.Option) *permissionsView {
 	view := &permissionsView{Always: "The leader and admins can always do these."}
 	switch owner.Kind {
 	case standing.OwnerCorporation:

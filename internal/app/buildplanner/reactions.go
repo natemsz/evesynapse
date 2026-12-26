@@ -7,24 +7,19 @@ import (
 
 	"evesynapse/internal/app/chainmap"
 	"evesynapse/internal/app/industryfac"
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/buildplan"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/reactionplan"
 )
 
-// plannerChoice is one option in a planner settings select.
-type plannerChoice struct {
-	Value, Label string
-	Selected     bool
-}
-
 // planReactionView is what the settings and the plan say about
 // reaction chains: whether they expand, in which refinery, and the
 // facility's figures in one line.
 type planReactionView struct {
 	On         bool
-	Facilities []plannerChoice
+	Facilities []module.Option
 	Note       string
 }
 
@@ -37,7 +32,7 @@ func (app *planner) planReactions(ctx context.Context, q url.Values, characterID
 	opts := industryfac.Refineries(ctx, app.deps, app.deps.UserID(ctx), characterIDs)
 	pick := industryfac.Pick(opts, q.Get("rfac"))
 	for i, o := range opts {
-		view.Facilities = append(view.Facilities, plannerChoice{Value: o.Key, Label: o.Label, Selected: i == pick})
+		view.Facilities = append(view.Facilities, module.Option{Value: o.Key, Label: o.Label, Selected: i == pick})
 	}
 	o := opts[pick]
 	fac := o.Fac
@@ -277,8 +272,8 @@ type planStructurePick struct {
 	HasOverride    bool
 	HasSCIOverride bool
 	SCIOverride    float64 // percent
-	SavedChoices   []plannerChoice
-	CorpChoices    []plannerChoice
+	SavedChoices   []module.Option
+	CorpChoices    []module.Option
 }
 
 // planSavedStructure turns structure=s:<id> (one of the viewer's
@@ -301,7 +296,7 @@ func (app *planner) planSavedStructure(ctx context.Context, q url.Values, charac
 	}
 	var pick planStructurePick
 	for _, o := range opts {
-		ch := plannerChoice{Value: o.Key, Label: o.Label, Selected: o.Key == want}
+		ch := module.Option{Value: o.Key, Label: o.Label, Selected: o.Key == want}
 		if o.Group == industryfac.GroupCorpComplexes {
 			pick.CorpChoices = append(pick.CorpChoices, ch)
 		} else {

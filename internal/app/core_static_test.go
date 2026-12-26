@@ -293,22 +293,18 @@ func TestPagesLinkVersionedAssets(t *testing.T) {
 }
 
 func TestTemplatesAreParsedOnce(t *testing.T) {
-	// The same shared files render uses: this test fills the cache
-	// render reads, and a list of its own that fell behind left every
-	// later page of the test run without the notifications partial.
-	shared := pageTemplateFiles("home.html")
-	first, err := parsedTemplate(&pageTemplates, "base", "home.html", shared...)
+	first, err := pageTemplate("home.html")
 	if err != nil {
 		t.Fatalf("parse home.html: %v", err)
 	}
-	second, err := parsedTemplate(&pageTemplates, "base", "home.html", shared...)
+	second, err := pageTemplate("home.html")
 	if err != nil {
 		t.Fatalf("parse home.html again: %v", err)
 	}
 	if first != second {
 		t.Fatal("home.html was parsed again instead of being reused")
 	}
-	if _, err := parsedTemplate(&pageTemplates, "base", "no-such-page.html", shared...); err == nil {
+	if _, err := pageTemplate("no-such-page.html"); err == nil {
 		t.Fatal("a page that does not exist parsed without error")
 	}
 }

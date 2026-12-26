@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/humanize"
@@ -28,13 +29,6 @@ const (
 	usageViewSigned   = "signed"
 	usageViewPublic   = "public"
 )
-
-type usageAudienceChoice struct {
-	Key    string
-	Label  string
-	Href   string
-	Active bool
-}
 
 type usageRouteRow struct {
 	Area      string
@@ -77,7 +71,7 @@ type adminUsageView struct {
 	Audience    string
 	AudienceLbl string
 	Links       []analyticsRangeLink
-	Audiences   []usageAudienceChoice
+	Audiences   []module.NavLink
 
 	KPIs []analyticsKPI
 
@@ -265,9 +259,7 @@ func (app *Application) buildAdminUsage(ctx context.Context, rangeKey, rawAudien
 		if choice.key != usageViewTogether {
 			href += "&audience=" + choice.key
 		}
-		v.Audiences = append(v.Audiences, usageAudienceChoice{
-			Key: choice.key, Label: choice.label, Href: href, Active: choice.key == audKey,
-		})
+		v.Audiences = append(v.Audiences, module.NavLink{Label: choice.label, Href: href, Active: choice.key == audKey})
 	}
 
 	// 1. Audience totals (signed, public, bot, signin) and real user errors.

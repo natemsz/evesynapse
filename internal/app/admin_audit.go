@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
@@ -72,8 +73,8 @@ func (app *Application) recordAdminAudit(ctx context.Context, action, target, de
 }
 
 type adminAuditView struct {
-	Actions []adminAuditOption
-	Admins  []adminAuditOption
+	Actions []module.Option
+	Admins  []module.Option
 	From    string // YYYY-MM-DD, as filtered
 	To      string
 	Rows    []adminAuditRow
@@ -82,12 +83,6 @@ type adminAuditView struct {
 	Filtered bool
 	Older    string
 	Newest   string
-}
-
-type adminAuditOption struct {
-	Value    string
-	Label    string
-	Selected bool
 }
 
 type adminAuditRow struct {
@@ -115,13 +110,13 @@ func (app *Application) handleAdminAudit(w http.ResponseWriter, r *http.Request)
 
 	params := db.ListAdminAuditParams{RowLimit: adminAuditPageSize + 1}
 	action := q.Get("action")
-	view.Actions = append(view.Actions, adminAuditOption{Value: "", Label: "All actions"})
+	view.Actions = append(view.Actions, module.Option{Value: "", Label: "All actions"})
 	for _, a := range adminAuditActions {
 		sel := a.Key == action
 		if sel {
 			params.Action = a.Key
 		}
-		view.Actions = append(view.Actions, adminAuditOption{Value: a.Key, Label: a.Label, Selected: sel})
+		view.Actions = append(view.Actions, module.Option{Value: a.Key, Label: a.Label, Selected: sel})
 	}
 	if id, err := strconv.ParseInt(q.Get("admin"), 10, 64); err == nil && id > 0 {
 		params.UserID = id
@@ -147,7 +142,7 @@ func (app *Application) handleAdminAudit(w http.ResponseWriter, r *http.Request)
 		view.Newest = adminAuditHref(next)
 	}
 
-	view.Admins = append(view.Admins, adminAuditOption{Value: "", Label: "All admins"})
+	view.Admins = append(view.Admins, module.Option{Value: "", Label: "All admins"})
 	if actors, err := app.queries.ListAdminAuditActors(ctx); err != nil {
 		logging.Errorf("admin: list audit admins: %v", err)
 	} else {
@@ -156,7 +151,7 @@ func (app *Application) handleAdminAudit(w http.ResponseWriter, r *http.Request)
 			if a.CharacterName != "" {
 				label = a.CharacterName + " (account " + strconv.FormatInt(a.UserID, 10) + ")"
 			}
-			view.Admins = append(view.Admins, adminAuditOption{Value: strconv.FormatInt(a.UserID, 10), Label: label, Selected: a.UserID == params.UserID})
+			view.Admins = append(view.Admins, module.Option{Value: strconv.FormatInt(a.UserID, 10), Label: label, Selected: a.UserID == params.UserID})
 		}
 	}
 

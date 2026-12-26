@@ -89,7 +89,7 @@ type marketBasketView struct {
 	MaxQty        int64 // the largest quantity a basket line holds (basketMaxQuantity)
 	RegionID      int64
 	Period        int
-	Periods       []marketTrendChoice
+	Periods       []module.NavLink
 	Value         string
 	ValueBuy      string
 	Chg1          trendFigure
@@ -230,7 +230,7 @@ func (app *Application) buildBasketView(ctx context.Context, b db.MarketBasket, 
 		days  int
 		label string
 	}{{1, "1 day"}, {7, "7 days"}, {30, "30 days"}} {
-		view.Periods = append(view.Periods, marketTrendChoice{
+		view.Periods = append(view.Periods, module.NavLink{
 			Label: p.label, Href: fmt.Sprintf("/market/baskets/%d/?period=%d", b.ID, p.days), Active: p.days == view.Period,
 		})
 	}

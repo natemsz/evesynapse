@@ -8,7 +8,7 @@
 {{define "assets-diritem"}}
 <a class="diritem{{if .Selected}} on{{end}}" href="{{.Href}}" data-name="{{.Title}}" data-l-step="in"{{if .Selected}} aria-current="true"{{end}}>
   <span class="dir-top">
-    {{if .SecKnown}}<span class="sec sec-{{.SecTier}} dir-sec">{{.SecText}}</span>{{end}}
+    {{if .SecKnown}}{{secBadge .SecText .SecTier}}{{end}}
     <span class="dir-name">{{.Title}}</span>
     {{if .HasValue}}<span class="dir-val">{{.ValueText}}</span>{{end}}
   </span>

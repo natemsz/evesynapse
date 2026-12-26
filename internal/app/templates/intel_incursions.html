@@ -27,7 +27,7 @@
       <h2>{{.Constellation}}</h2>
       <span class="iw-state iw-{{.StateKey}}">{{.State}}</span>
     </div>
-    <p class="iw-staging"><span class="iw-role">Staging</span> <span class="iw-staging-sys">{{placeLink .Staging}}{{if .StagingSecKnown}}<span class="sec-pill sec-{{.StagingSecTier}}">{{.StagingSecText}}</span>{{end}}</span></p>
+    <p class="iw-staging"><span class="iw-role">Staging</span> <span class="iw-staging-sys">{{if .StagingSecKnown}}{{secBadge .StagingSecText .StagingSecTier}} {{end}}{{placeLink .Staging}}</span></p>
     <div class="iw-infl">
       <span class="iw-role">Influence</span><span class="iw-infl-v">{{.InfluencePct}}%</span>
       <span class="l-meter{{if ge .InfluencePct 100}} full{{end}}" aria-hidden="true"><i class="{{geo "w" .InfluencePct}}"></i></span>

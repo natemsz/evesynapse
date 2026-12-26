@@ -28,7 +28,7 @@
   <li class="fleet-row" data-w-row data-search="{{.Search}}"{{if and .QueueKnown .NotTraining}} data-idle="1"{{end}}>
     <span class="pilot"><img class="portrait" src="{{.PortraitURL}}" alt="" width="32" height="32">{{if .OnlineKnown}}<span class="dot {{if .Online}}on{{else}}off{{end}}" title="{{if .Online}}Online{{else}}Offline{{end}}"></span>{{end}}</span>
     <span class="fleet-list-main"><a href="/character/?character={{.ID}}">{{.Name}}</a>{{if .Relink}} <strong class="relink">re-link needed</strong>{{end}}
-      <small>{{if .SystemName}}{{placeLink .SystemRef}}{{if .SecKnown}}<span class="sec-pill sec-{{.SecTier}}">{{.SecText}}</span>{{end}}{{end}}</small></span>
+      <small>{{if .SystemName}}{{if .SecKnown}}{{secBadge .SecText .SecTier}} {{end}}{{placeLink .SystemRef}}{{end}}</small></span>
     <span class="fleet-list-when">{{template "fleet-training" .}}</span>
   </li>{{end}}
 </ul>
@@ -94,7 +94,7 @@
 </p>{{end}}
 
 {{define "fleet-cell-pilot"}}<td><span class="pilot"><img class="portrait" src="{{.PortraitURL}}" alt="" width="32" height="32">{{if .OnlineKnown}}<span class="dot {{if .Online}}on{{else}}off{{end}}" title="{{if .Online}}Online{{else}}Offline{{end}}"></span>{{end}}</span> <a href="/character/?character={{.ID}}">{{.Name}}</a>{{if .Relink}} <strong class="relink">re-link needed</strong>{{end}}<br><small>{{if .CorpName}}{{corpLink .CorpID .CorpName}}{{end}}{{if and .CorpName .Tags}} · {{end}}{{.Tags}}</small></td>
-    <td class="opt2">{{placeLink .SystemRef}}{{if .SecKnown}}<span class="sec-pill sec-{{.SecTier}}">{{.SecText}}</span>{{end}}{{if .DockedName}}<br><small>{{placeLink .DockedRef}}</small>{{end}}</td>{{end}}
+    <td class="opt2">{{if .SecKnown}}{{secBadge .SecText .SecTier}} {{end}}{{placeLink .SystemRef}}{{if .DockedName}}<br><small>{{placeLink .DockedRef}}</small>{{end}}</td>{{end}}
 
 {{define "fleet-cell-wallet"}}<td class="num">{{if .WalletKnown}}{{iskFig .ISK}}{{else}}-{{end}}</td>{{end}}
 

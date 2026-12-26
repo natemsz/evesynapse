@@ -178,10 +178,15 @@ func secRound(sec float64) (text string, tier int) {
 // map's legend, whose swatches the canvas reads its colors from.
 func mapSecTiers() []int { return []int{10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0} }
 
-// secStatus renders a security status in its in-game color.
+// secStatus renders a security status in its in-game color. It goes
+// before the system's name, where a column of them lines up.
 func secStatus(sec float64) template.HTML {
-	text, tier := secRound(sec)
-	return template.HTML(fmt.Sprintf(`<span class="sec sec-%d">%s</span>`, tier, text))
+	return secBadge(secRound(sec))
+}
+
+// secBadge is secStatus for a status secRound already read.
+func secBadge(text string, tier int) template.HTML {
+	return template.HTML(fmt.Sprintf(`<span class="sec sec-%d">%s</span>`, tier, html.EscapeString(text)))
 }
 
 // signClass is the color of an amount that is gained or lost: "neg" for
@@ -295,6 +300,7 @@ func linkFuncMap() template.FuncMap {
 		"mapJump":        mapJump,
 		"regionLink":     regionLink,
 		"secStatus":      secStatus,
+		"secBadge":       secBadge,
 		"mapSecTiers":    mapSecTiers,
 		"stationLink":    stationLink,
 		"structureLink":  structureLink,

@@ -1389,17 +1389,33 @@ body:has(main .suggest:not([hidden])) main { position: relative; z-index: 5; }
   text-overflow: ellipsis;
 }
 
-/* Security status in EVE's own colors, 1.0 down to null: one
-   boxed pill everywhere it appears (tables, cards, kill lists, the
-   map, search), the figure in the figure face at one fixed size so
-   it reads the same beside a heading or inside a table cell. The
-   box and figure take their color from the .sec-N class. .sec-pill
-   is the same pill, spaced off the name it follows. */
-.sec, .sec-pill {
+/* Security status in EVE's own colors, 1.0 down to null: one tinted
+   badge everywhere it appears (tables, cards, kill lists, the map,
+   search), before the system's name. Every badge has the same width, so
+   the names under each other line up, and one fixed size, so it reads
+   the same beside a heading or inside a table cell. .sec-N alone is the
+   plain color. */
+.sec-10 { --sec: var(--sec-10); color: var(--sec); }
+.sec-9 { --sec: var(--sec-9); color: var(--sec); }
+.sec-8 { --sec: var(--sec-8); color: var(--sec); }
+.sec-7 { --sec: var(--sec-7); color: var(--sec); }
+.sec-6 { --sec: var(--sec-6); color: var(--sec); }
+.sec-5 { --sec: var(--sec-5); color: var(--sec); }
+.sec-4 { --sec: var(--sec-4); color: var(--sec); }
+.sec-3 { --sec: var(--sec-3); color: var(--sec); }
+.sec-2 { --sec: var(--sec-2); color: var(--sec); }
+.sec-1 { --sec: var(--sec-1); color: var(--sec); }
+.sec-0 { --sec: var(--sec-0); color: var(--sec); }
+.sec {
   display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  min-width: calc(4ch + 0.8em);
+  margin-inline-end: 0.15em;
   padding: 0.1em 0.4em;
-  border: 1px solid currentColor;
   border-radius: var(--r-xs);
+  background: color-mix(in srgb, var(--sec) 22%, transparent);
+  color: color-mix(in oklab, var(--sec) 80%, white);
   /* The whole figure, minus sign included, in the numeral face's own
      font, so one set of metrics both draws it and centers it. */
   font-family: var(--font-mono);
@@ -1408,29 +1424,15 @@ body:has(main .suggest:not([hidden])) main { position: relative; z-index: 5; }
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
   text-align: center;
-  vertical-align: middle;
+  vertical-align: 0.08em;
   white-space: nowrap;
 }
 /* Trimmed to the figures' cap height and baseline, the padding is
    the whole gap on each side, so the figure sits dead center in its
    box. Browsers without text-box keep the line-height box above. */
 @supports (text-box: trim-both cap alphabetic) {
-  .sec, .sec-pill { padding: 0.3em 0.4em; line-height: 1; text-box: trim-both cap alphabetic; }
+  .sec { padding: 0.4em; line-height: 1; text-box: trim-both cap alphabetic; }
 }
-/* On the line of the name it follows. */
-.sec-pill { margin-left: 0.35em; vertical-align: 0.08em; }
-.sec-10 { color: var(--sec-10); }
-.sec-9 { color: var(--sec-9); }
-.sec-8 { color: var(--sec-8); }
-.sec-7 { color: var(--sec-7); }
-.sec-6 { color: var(--sec-6); }
-.sec-5 { color: var(--sec-5); }
-.sec-4 { color: var(--sec-4); }
-.sec-3 { color: var(--sec-3); }
-.sec-2 { color: var(--sec-2); }
-.sec-1 { color: var(--sec-1); }
-.sec-0 { color: var(--sec-0); }
-.sug-label .sec, .qj-label .sec { margin-right: 0.4em; }
 
 /* --- top bar search --- */
 .topsearch { margin: 0; }
@@ -2155,7 +2157,7 @@ dd, .kpi-v, .fit-gl > b, .fit-vcorner > b, .fit-win-fig, .fit-bar-nums, .fit-cou
    words, in the body face. A pill that holds a bare figure (security
    status, a count) keeps the numeral face, and a pill that names its
    own face keeps it (no specificity here, so any class rule wins). */
-:where(td, dd) :where([class*="pill"], [class*="badge"], [class*="tag"], .cs-rolltag):where(:not(.sec, .sec-pill, .mkt-badge, [class*="stag"])) { font-family: var(--font-body); }
+:where(td, dd) :where([class*="pill"], [class*="badge"], [class*="tag"], .cs-rolltag):where(:not(.sec, .mkt-badge, [class*="stag"])) { font-family: var(--font-body); }
 /* A loss and a gain (signClass, signed), and a change that comes with
    its direction. Two classes strong, so no figure's own color hides it. */
 :root .neg, :is(.mt-chg, .mv-chg, .kpi-trend).down { color: var(--bad); }
@@ -5399,7 +5401,6 @@ button.gn-title:hover .gn-more, button.gn-title:focus-visible .gn-more { color: 
 .diritem:hover { background: var(--glass); }
 .diritem.on { background: var(--sel-bg); border-color: var(--sel-edge); }
 .dir-top { display: flex; align-items: center; gap: 0.5rem; }
-.dir-sec { flex: none; }
 .dir-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dir-name a { color: inherit; text-decoration: none; }
 .dir-val { flex: none; color: var(--text-bright); font-variant-numeric: tabular-nums; }

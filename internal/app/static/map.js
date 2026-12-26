@@ -4889,7 +4889,7 @@
         routePath.forEach(function (i, at) {
           if (!at) return;
           var seg = root.createElement("span");
-          seg.className = "sec sec-" + G.tier[i] + (LY && LY.campOf[i] >= 0 ? " camp" : LY && threatLevel(LY.threat[i]) >= 2 ? " hot" : "");
+          seg.className = "sec-" + G.tier[i] + (LY && LY.campOf[i] >= 0 ? " camp" : LY && threatLevel(LY.threat[i]) >= 2 ? " hot" : "");
           seg.title = S.n[i] + " " + secText(S.s[i]);
           strip.appendChild(seg);
         });

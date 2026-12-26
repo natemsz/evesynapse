@@ -8,8 +8,8 @@
 {{define "ovclone"}}
 <div class="ov-clone{{if .Selected}} sel{{end}}">
   <a class="ov-clone-main" href="{{.Href}}">
-    <span class="ov-clone-r1">{{if .Active}}<span class="ov-activedot" aria-hidden="true"></span>{{end}}<span class="ov-clone-nm">{{.Name}}</span>{{if .SystemSec}}<span class="sec-pill {{.SecClass}}">{{.SystemSec}}</span>{{end}}</span>
-    <span class="ov-clone-r2">{{if .SystemName}}{{.SystemName}} · {{end}}{{.Location}}<br>{{.ImplantCount}} implant{{if ne .ImplantCount 1}}s{{end}} installed</span>
+    <span class="ov-clone-r1">{{if .Active}}<span class="ov-activedot" aria-hidden="true"></span>{{end}}<span class="ov-clone-nm">{{.Name}}</span></span>
+    <span class="ov-clone-r2">{{if .SystemName}}{{.SystemSec}} {{.SystemName}} · {{end}}{{.Location}}<br>{{.ImplantCount}} implant{{if ne .ImplantCount 1}}s{{end}} installed</span>
     {{if .SlotBadges}}<span class="ov-slotbadges">{{range .SlotBadges}}<i{{if not .Filled}} class="off"{{end}}>{{.Num}}</i>{{end}}</span>{{end}}
   </a>
   {{if .CloneID}}
@@ -127,7 +127,7 @@
         {{if $v.LocationKnown}}
         <div class="tr">
           <span class="k">System</span>
-          <span class="ov-locval">{{if $v.SystemSec}}<span class="sec-pill {{$ov.SysSecClass}}">{{$v.SystemSec}}</span>{{end}} <span class="ov-sys">{{systemLink $v.SystemID $v.SystemName}}</span>{{mapJump $v.SystemID $v.SystemName}}{{if $v.RegionName}} <span class="muted">· {{regionLink $v.RegionID $v.RegionName}}</span>{{end}}</span>
+          <span class="ov-locval">{{$v.SystemSec}} <span class="ov-sys">{{systemLink $v.SystemID $v.SystemName}}</span>{{mapJump $v.SystemID $v.SystemName}}{{if $v.RegionName}} <span class="muted">· {{regionLink $v.RegionID $v.RegionName}}</span>{{end}}</span>
         </div>
         {{if $v.DockedAt}}
         <div class="tr"><span class="k">Docked</span><span class="ov-stn">{{placeLink $v.DockedRef}}</span></div>
@@ -318,7 +318,7 @@
         <div class="insp-head">
           <div>
             <h3>{{.Title}}</h3>
-            <p class="ov-itype">{{if .SystemName}}{{.SystemName}} · {{end}}{{.Location}}</p>
+            <p class="ov-itype">{{if .SystemName}}{{.SystemSec}} {{.SystemName}} · {{end}}{{.Location}}</p>
           </div>
         </div>
         <div class="slotsec">

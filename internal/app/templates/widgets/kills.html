@@ -54,6 +54,6 @@
 {{define "w-kills-list"}}<ul class="kl-list" data-w-fit>{{range .Data.Latest}}<li class="{{if .Lost}}kl-loss{{end}}">
   {{if .Href}}<a class="kl-ship" href="{{.Href}}">{{.Ship}}</a>{{else}}<span class="kl-ship">{{.Ship}}</span>{{end}}
   <span class="kl-value">{{if .Value}}{{.Value}}{{else}}<small>Not valued yet</small>{{end}}</span>
-  <small class="kl-where">{{if .Lost}}Lost in {{else}}Killed in {{end}}{{systemLink .SystemID .System}}{{if .SecKnown}}<span class="sec-pill sec-{{.SecTier}}">{{.SecText}}</span>{{end}}</small>
+  <small class="kl-where">{{if .Lost}}Lost in {{else}}Killed in {{end}}{{if .SecKnown}}{{secBadge .SecText .SecTier}} {{end}}{{systemLink .SystemID .System}}</small>
   <small class="kl-ago" title="{{.At}}">{{.Ago}}</small>
 </li>{{end}}</ul>{{end}}

@@ -13,7 +13,7 @@
   {{$r := .Result}}
   <header class="l-panel sc-head">
     <p class="sc-where">
-      {{if .SysName}}<span class="sec sec-{{.SecTier}}">{{.SecText}}</span> <a href="/system/?system={{$r.SystemID}}">{{.SysName}}</a>{{mapJump $r.SystemID .SysName}} <span class="muted">{{.RegionName}}</span>
+      {{if .SysName}}{{secBadge .SecText .SecTier}} <a href="/system/?system={{$r.SystemID}}">{{.SysName}}</a>{{mapJump $r.SystemID .SysName}} <span class="muted">{{.RegionName}}</span>
       · <a href="/map/?system={{$r.SystemID}}">Map</a> · <a href="/intel/kills/?system={{$r.SystemID}}">Kills</a>
       {{else}}<span class="muted">No system</span>{{end}}
       · <time datetime="{{rfc3339 .At}}" title="{{.At.UTC.Format "2006-01-02 15:04"}} EVE">{{.Ago}}</time>
@@ -140,7 +140,7 @@
           <img src="{{portrait .ID 64}}" alt="" width="32" height="32" loading="lazy">
           <span class="sc-killer-main"><a href="/intel/kills/?character={{.ID}}">{{.Name}}</a><span class="muted">{{.Org}}</span></span>
           <span class="sc-killer-n"><strong>{{.Kills}}</strong> <span class="muted">kills</span></span>
-          <span class="sc-killer-last">{{.Ago}}{{if .SystemName}} · <span class="sec sec-{{.SecTier}}">{{.SecText}}</span> {{.SystemName}}{{end}}</span>
+          <span class="sc-killer-last">{{.Ago}}{{if .SystemName}} · {{secBadge .SecText .SecTier}} {{.SystemName}}{{end}}</span>
         </li>{{end}}
       </ol>
       {{else}}<p class="muted">Nobody here has a public kill in the last 30 days.</p>{{end}}

@@ -197,7 +197,7 @@
 
 {{define "sov-adm"}}<span class="sov-adm sov-adm-{{.ADMTier}}">{{.ADM}}</span>{{template "meter" .ADMPct}}{{end}}
 
-{{define "sov-system"}}<span class="sov-sys">{{placeLink .Place}}<span class="sec-pill sec-{{.SecTier}}">{{.SecText}}</span>{{mapJump .Place.SystemID .Place.Name}}{{if .Region}}<span class="sov-region-n">{{.Region}}</span>{{end}}</span>{{end}}
+{{define "sov-system"}}<span class="sov-sys">{{secBadge .SecText .SecTier}} {{placeLink .Place}}{{mapJump .Place.SystemID .Place.Name}}{{if .Region}}<span class="sov-region-n">{{.Region}}</span>{{end}}</span>{{end}}
 
 {{define "sov-org"}}{{if .Faction}}<span class="sov-dim">{{.Name}}</span>{{else if .ID}}<a class="sov-org" href="{{.Href}}"><img src="https://images.evetech.net/alliances/{{.ID}}/logo?size=32" alt="" width="20" height="20" loading="lazy"><span>{{.Name}}</span></a>{{else}}<span class="sov-dim">—</span>{{end}}{{end}}
 

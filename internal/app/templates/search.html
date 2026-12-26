@@ -49,7 +49,7 @@
       <thead><tr><th scope="col">System</th><th scope="col">Region</th></tr></thead>
       <tbody>
       {{range .Systems}}
-        <tr><td><span class="sec sec-{{.SecTier}}">{{.Sec}}</span> <a href="/system/?system={{.ID}}">{{.Name}}</a></td><td><a href="/region/?region={{.RegionID}}">{{.RegionName}}</a></td></tr>
+        <tr><td>{{secBadge .Sec .SecTier}} <a href="/system/?system={{.ID}}">{{.Name}}</a></td><td><a href="/region/?region={{.RegionID}}">{{.RegionName}}</a></td></tr>
       {{end}}
       </tbody>
     </table>

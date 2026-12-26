@@ -55,7 +55,7 @@
     {{if .HasCounts}}<div class="l-stat{{if .Hostile}} hot{{end}}"><span class="l-stat-label">Hostile</span><span class="l-stat-value">{{.Hostile}}</span></div>{{end}}
     {{if .Hulls}}<div class="l-stat"><span class="l-stat-label">Ships</span><span class="l-stat-value">{{.Hulls}}</span>{{if .HasDScan}}<span class="l-stat-sub">{{.OnGrid}} on grid</span>{{end}}</div>{{end}}
     {{if .PilotsN}}<div class="l-stat"><span class="l-stat-label">In local</span><span class="l-stat-value">{{.PilotsN}}</span></div>{{end}}
-    <div class="l-stat"><span class="l-stat-label">{{with .KindLabel}}{{.}}{{else}}Report{{end}}</span>{{if .SysName}}<span class="l-stat-value text"><span class="sec sec-{{.SecTier}}">{{.SecText}}</span> {{.SysName}}</span>{{end}}<span class="l-stat-sub">{{.Ago}}{{if not .SeenAt.IsZero}} · <time datetime="{{.SeenAt.UTC.Format "2006-01-02T15:04:05Z"}}">{{.SeenAt.UTC.Format "15:04"}} EVE</time>{{end}}</span></div>
+    <div class="l-stat"><span class="l-stat-label">{{with .KindLabel}}{{.}}{{else}}Report{{end}}</span>{{if .SysName}}<span class="l-stat-value text">{{secBadge .SecText .SecTier}} {{.SysName}}</span>{{end}}<span class="l-stat-sub">{{.Ago}}{{if not .SeenAt.IsZero}} · <time datetime="{{.SeenAt.UTC.Format "2006-01-02T15:04:05Z"}}">{{.SeenAt.UTC.Format "15:04"}} EVE</time>{{end}}</span></div>
   </div>
 
   {{if .Rail}}
@@ -125,7 +125,7 @@
 
       {{if .SysName}}<article class="l-panel l-stack">
         <h3>System Context</h3>
-        <p class="wb-sys"><span class="sec sec-{{.SecTier}}">{{.SecText}}</span> <span class="wb-sys-name">{{.SysName}}</span></p>
+        <p class="wb-sys">{{secBadge .SecText .SecTier}} <span class="wb-sys-name">{{.SysName}}</span></p>
         {{if .SysLine}}<p class="wb-box-sub">{{.SysLine}}</p>{{end}}
         {{if .HasStats}}<div class="wb-sys-stats">
           <div><span class="wb-num">{{.Jumps1h}}</span><span class="wb-num-l">1H Jumps</span></div>
@@ -269,7 +269,7 @@
     <h3>Solar System &amp; Adjacent Gates</h3>
     {{if .Gates}}<div class="wb-gates">
       {{range .Gates}}<article class="l-panel">
-        <p class="wb-gate-head"><span class="sec sec-{{.SecTier}}">{{.SecText}}</span> <a href="/system/?system={{.SystemID}}">{{.Name}}</a>{{mapJump .SystemID .Name}}</p>
+        <p class="wb-gate-head">{{secBadge .SecText .SecTier}} <a href="/system/?system={{.SystemID}}">{{.Name}}</a>{{mapJump .SystemID .Name}}</p>
         <p class="wb-box-sub">{{.Class}}{{if .Region}} · {{.Region}}{{end}}</p>
         {{if .HasStats}}<p class="wb-gate-stats"><span><strong>{{.Jumps}}</strong> jumps</span> <span><strong>{{.Ship}}</strong> ship kills</span> <span><strong>{{.Pod}}</strong> pod kills</span> <span class="wb-box-sub">last hour</span></p>
         {{else}}<p class="wb-box-sub">No activity stored for the last hour.</p>{{end}}
@@ -371,7 +371,7 @@
     <li class="wbd-row{{if eq .ID $.OpenThread}} is-open{{end}}" data-thread="{{.ID}}" data-report="{{.ReportID}}" data-sys="{{.SystemID}}" data-at="{{.At}}">
       <span class="wbd-what">{{if .Clear}}Clear{{else if .Hostiles}}{{.Hostiles}} {{if eq .Hostiles 1}}hostile{{else}}hostiles{{end}}{{else if .Count}}{{.Count}} {{.Noun}}{{if ne .Count 1}}s{{end}}{{else}}Hostiles{{end}} in <b>{{.SystemName}}</b>{{if gt .Systems 1}} <span class="muted">· {{.Systems}} systems</span>{{end}}</span>
       <span class="wbd-sep" aria-hidden="true">|</span>
-      <span class="wbd-by">{{.Kind}}{{with .Reporter}} by {{.}}{{end}} in <span class="sec sec-{{.SecTier}}">{{.SecText}}</span> {{.SystemName}} at <time datetime="{{.Time.UTC.Format "2006-01-02T15:04:05Z"}}">{{.Time.UTC.Format "15:04"}}</time> <span class="muted">· {{.Ago}}{{with .ChName}} · {{.}}{{end}}</span></span>
+      <span class="wbd-by">{{.Kind}}{{with .Reporter}} by {{.}}{{end}} in {{secBadge .SecText .SecTier}} {{.SystemName}} at <time datetime="{{.Time.UTC.Format "2006-01-02T15:04:05Z"}}">{{.Time.UTC.Format "15:04"}}</time> <span class="muted">· {{.Ago}}{{with .ChName}} · {{.}}{{end}}</span></span>
       <span class="wbd-sep" aria-hidden="true">|</span>
       <a class="wbd-details" href="/intel/workbench/{{.ReportID}}/" data-wbd-open>Details</a>
     </li>

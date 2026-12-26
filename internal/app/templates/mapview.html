@@ -255,7 +255,7 @@
     </aside>
     </div>
     <ol class="map-legend" aria-label="Security status colors">
-      {{range $t := mapSecTiers}}<li><span class="map-swatch sec sec-{{$t}}" data-tier="{{$t}}"></span><span class="map-legend-v">{{if eq $t 10}}1.0{{else if eq $t 5}}0.5{{else if eq $t 0}}0.0{{end}}</span></li>{{end}}
+      {{range $t := mapSecTiers}}<li><span class="map-swatch sec-{{$t}}" data-tier="{{$t}}"></span><span class="map-legend-v">{{if eq $t 10}}1.0{{else if eq $t 5}}0.5{{else if eq $t 0}}0.0{{end}}</span></li>{{end}}
     </ol>
     {{/* The menu on a system or a region name (right-click, long
          press, M), filled by map.js. */}}

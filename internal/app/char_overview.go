@@ -276,7 +276,6 @@ type overviewView struct {
 	// ride the character view itself).
 	CloneJumpLeft string // "in 14h 22m" or "ready"
 	CloneJumpRaw  string // RFC3339 for the live countdown
-	SysSecClass   string // chip class for the character's own system
 
 	// Planetary industry: per-colony pills for the summary
 	// card and the full per-colony table under the panes.
@@ -343,8 +342,7 @@ type dirCloneCard struct {
 	Active       bool
 	Location     string
 	SystemName   string
-	SystemSec    string
-	SecClass     string
+	SystemSec    template.HTML // its security badge
 	ImplantCount int
 	SlotBadges   []ovSlotBadge // the active clone's ten slots
 	Selected     bool
@@ -393,8 +391,7 @@ type cloneInspector struct {
 	Title        string
 	Location     string
 	SystemName   string
-	SystemSec    string
-	SecClass     string
+	SystemSec    template.HTML
 	ImplantCount int
 	Enhancers    []implantSlotRow // slots 1-5
 	Hardwirings  []implantSlotRow // slots 6-10
@@ -493,14 +490,6 @@ func attrCode(id int64) string {
 	return strings.ToUpper(name[:3])
 }
 
-// secChipClass returns the site's own security color class
-// (sec-0..sec-10) for a system security value; the chip markup
-// pairs it with the shared .sec-pill class.
-func secChipClass(sec float64) string {
-	_, tier := secRound(sec)
-	return fmt.Sprintf("sec-%d", tier)
-}
-
 // fmtRate renders an SP-per-minute rate without a trailing
 // ".0": "40" or "40.5".
 func fmtRate(x float64) string {
@@ -553,11 +542,6 @@ func (app *Application) fillOverview(ctx context.Context, ch db.Character, view 
 		c.Clone = "active"
 		c.Insp = false
 	}).href(charID)
-	if view.SystemSec != "" {
-		if sec, err := strconv.ParseFloat(view.SystemSec, 64); err == nil {
-			ov.SysSecClass = secChipClass(sec)
-		}
-	}
 	// The trained banner's quick-add buttons stage the next
 	// level of each finished skill.
 	for i := range view.TrainedEntries {
@@ -1185,19 +1169,19 @@ func (app *Application) ovImplantBonuses(ctx context.Context, ids []int64) map[i
 // security for the clone bay chip: station locations read the
 // SDE station and system rows; structures have no SDE row, so
 // they get no chip.
-func (app *Application) ovCloneSystem(ctx context.Context, locID int64, locType string) (string, string, string) {
+func (app *Application) ovCloneSystem(ctx context.Context, locID int64, locType string) (name string, sec template.HTML) {
 	if locType != "station" || locID == 0 {
-		return "", "", ""
+		return "", ""
 	}
 	station, err := app.queries.GetSDEStation(ctx, locID)
 	if err != nil {
-		return "", "", ""
+		return "", ""
 	}
 	sys, err := app.queries.GetSDESystem(ctx, station.SystemID)
 	if err != nil {
-		return "", "", ""
+		return "", ""
 	}
-	return sys.Name, fmt.Sprintf("%.1f", sys.Security), secChipClass(sys.Security)
+	return sys.Name, secStatus(sys.Security)
 }
 
 // ovClones builds the directory's Clone Bay cards and the clone
@@ -1232,6 +1216,7 @@ func (app *Application) ovClones(ctx context.Context, view *characterView, ov *o
 		Active:       true,
 		Location:     activeLoc,
 		SystemName:   view.SystemName,
+		SystemSec:    view.SystemSec,
 		ImplantCount: len(view.Implants),
 		Selected:     st.Clone == "active",
 		Href: st.with(func(c *overviewState) {
@@ -1239,12 +1224,6 @@ func (app *Application) ovClones(ctx context.Context, view *characterView, ov *o
 			c.Clone = "active"
 			c.Insp = true
 		}).href(charID),
-	}
-	if view.SystemSec != "" {
-		active.SystemSec = view.SystemSec
-		if sec, err := strconv.ParseFloat(view.SystemSec, 64); err == nil {
-			active.SecClass = secChipClass(sec)
-		}
 	}
 	for slot := 1; slot <= 10; slot++ {
 		active.SlotBadges = append(active.SlotBadges, ovSlotBadge{Num: slot, Filled: slot <= len(view.Implants)})
@@ -1268,7 +1247,7 @@ func (app *Application) ovClones(ctx context.Context, view *characterView, ov *o
 				c.Clone = key
 			}).href(charID),
 		}
-		card.SystemName, card.SystemSec, card.SecClass = app.ovCloneSystem(ctx, jc.LocationID, jc.LocType)
+		card.SystemName, card.SystemSec = app.ovCloneSystem(ctx, jc.LocationID, jc.LocType)
 		ov.DirClones = append(ov.DirClones, card)
 	}
 
@@ -1293,8 +1272,7 @@ func (app *Application) ovClones(ctx context.Context, view *characterView, ov *o
 			Title:        "Active clone",
 			Location:     activeLoc,
 			SystemName:   view.SystemName,
-			SystemSec:    active.SystemSec,
-			SecClass:     active.SecClass,
+			SystemSec:    view.SystemSec,
 			ImplantCount: len(view.Implants),
 			Enhancers:    slotRows(view.Implants, 1, 5),
 			Hardwirings:  slotRows(view.Implants, 6, 10),
@@ -1306,13 +1284,12 @@ func (app *Application) ovClones(ctx context.Context, view *characterView, ov *o
 		if strconv.FormatInt(jc.CloneID, 10) != st.Clone {
 			continue
 		}
-		sysName, sysSec, secClass := app.ovCloneSystem(ctx, jc.LocationID, jc.LocType)
+		sysName, sysSec := app.ovCloneSystem(ctx, jc.LocationID, jc.LocType)
 		ov.CloneInsp = &cloneInspector{
 			Title:        jc.DisplayName,
 			Location:     jc.Location,
 			SystemName:   sysName,
 			SystemSec:    sysSec,
-			SecClass:     secClass,
 			ImplantCount: len(jc.Implants),
 			Enhancers:    slotRows(jc.Implants, 1, 5),
 			Hardwirings:  slotRows(jc.Implants, 6, 10),
@@ -1327,8 +1304,7 @@ func (app *Application) ovClones(ctx context.Context, view *characterView, ov *o
 		Title:        "Active clone",
 		Location:     activeLoc,
 		SystemName:   view.SystemName,
-		SystemSec:    active.SystemSec,
-		SecClass:     active.SecClass,
+		SystemSec:    view.SystemSec,
 		ImplantCount: len(view.Implants),
 		Enhancers:    slotRows(view.Implants, 1, 5),
 		Hardwirings:  slotRows(view.Implants, 6, 10),

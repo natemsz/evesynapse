@@ -699,7 +699,7 @@
       {{if $item.BestBuyLoc.Name}}<span class="l-stat-sub place">{{if $item.BestBuyVol}}<b>{{$item.BestBuyVol}}</b> units at {{end}}{{placeLink $item.BestBuyLoc}}</span>{{end}}
       {{if $item.BidNear}}<span class="l-stat-sub">Near depth: {{$item.BidNear}} within 5% of the best (orders that reach {{if $item.HubScope}}{{$item.HubScope}}{{else}}the hub{{end}})</span>{{end}}
 {{end}}
-{{define "mkt-book-row"}}<tr data-ok="{{.Key}}" data-price="{{.PriceRaw}}" data-sec-band="{{.SecBand}}" data-loc-text="{{.Loc.Name}}"><td class="{{if .Buy}}mkt-price-buy{{else}}mkt-price-sell{{end}}">{{.Price}}</td><td class="num mkt-col-vs">{{.VsBest}}</td><td class="num">{{.Volume}}</td><td>{{if .HasSec}}<span class="sec sec-{{.SecTier}}">{{.SecText}}</span> {{end}}{{placeLink .Loc}}{{if .Range}} <small class="muted">({{.Range}})</small>{{end}}</td></tr>{{end}}
+{{define "mkt-book-row"}}<tr data-ok="{{.Key}}" data-price="{{.PriceRaw}}" data-sec-band="{{.SecBand}}" data-loc-text="{{.Loc.Name}}"><td class="{{if .Buy}}mkt-price-buy{{else}}mkt-price-sell{{end}}">{{.Price}}</td><td class="num mkt-col-vs">{{.VsBest}}</td><td class="num">{{.Volume}}</td><td>{{if .HasSec}}{{secBadge .SecText .SecTier}} {{end}}{{placeLink .Loc}}{{if .Range}} <small class="muted">({{.Range}})</small>{{end}}</td></tr>{{end}}
 
 {{/* The order book panes' headers: the region's units on the side and
      the hub's best orders. Live via the book event. */}}

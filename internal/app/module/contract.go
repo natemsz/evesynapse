@@ -1365,7 +1365,7 @@ type Deps interface {
 	SystemRef(ctx context.Context, systemID int64) PlaceRef
 	// SystemSecurity is a solar system's stored security status the
 	// way pages show it: the one-decimal text and the color tier of
-	// the .sec-pill (the fleet overview's location badge). known is
+	// the .sec badge (the fleet overview's location badge). known is
 	// false when the SDE has no row for the system.
 	SystemSecurity(ctx context.Context, systemID int64) (text string, tier int, known bool)
 	// SystemRegion is a solar system's region name from the stored

@@ -305,7 +305,7 @@
         {{if or $l.Gap .IsDeal .IsEstimatedDeal}}<span class="l-sub">{{$l.Gap}}{{if .IsDeal}} <span class="cs-deal">Deal</span>{{else if .IsEstimatedDeal}} <span class="cs-deal est" title="{{.DealEvidenceNote}}">Est. deal</span>{{end}}</span>{{end}}{{end}}
       </td>
       <td class="cs-col-place">
-        <span class="cs-at">{{if .SecKnown}}<span class="sec-pill sec-{{.SecTier}}">{{.SecText}}</span> {{end}}<span class="cs-place">{{placeLink .Location}}</span></span>
+        <span class="cs-at">{{if .SecKnown}}{{secBadge .SecText .SecTier}} {{end}}<span class="cs-place">{{placeLink .Location}}</span></span>
         <span class="l-sub">{{.RegionName}}, <span class="cs-expires">{{.ExpiresText}}</span>{{if .LocationIsStructure}}, <span{{if .LocationNotPublic}} class="cs-partial"{{end}} title="{{if .LocationNotPublic}}Player structure, not public. {{else}}Player structure. {{end}}Docking is controlled by the structure's corporation, so check you can dock before you accept.">player structure{{if .LocationNotPublic}}, not public{{end}}</span>{{end}}</span>
         <button type="button" class="cs-copylink" data-copied-label="✓" data-copy data-copy-text="{{.CopyText}}" aria-label="Copy contract link" title="Copy contract link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5v-4h-11v11h4"/></svg></button>
       </td>

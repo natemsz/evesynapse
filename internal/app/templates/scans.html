@@ -32,7 +32,7 @@
   {{if .Own}}<section class="l-panel sc-own" aria-labelledby="sc-own-h">
     <h2 id="sc-own-h">Your scans</h2>
     <ol>
-      {{range .Own}}<li><a href="/intel/scan/{{.ID}}/"><span class="sc-own-k">{{.Title}}</span>{{if .System}}<span class="sc-own-sys"><span class="sec sec-{{.SecTier}}">{{.SecText}}</span> {{.System}}</span>{{end}}<time datetime="{{rfc3339 .At}}">{{.Ago}}</time></a></li>{{end}}
+      {{range .Own}}<li><a href="/intel/scan/{{.ID}}/"><span class="sc-own-k">{{.Title}}</span>{{if .System}}<span class="sc-own-sys">{{secBadge .SecText .SecTier}} {{.System}}</span>{{end}}<time datetime="{{rfc3339 .At}}">{{.Ago}}</time></a></li>{{end}}
     </ol>
   </section>{{end}}
   </div>

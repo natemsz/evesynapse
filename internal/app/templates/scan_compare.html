@@ -19,12 +19,12 @@
   <div class="sc-cols">
     {{with .A}}<section class="l-panel sc-cmp-side">
       <h2><a href="/intel/scan/{{.ID}}/">{{.Title}}</a></h2>
-      <p class="sc-note">{{if .SysName}}<span class="sec sec-{{.SecTier}}">{{.SecText}}</span> {{.SysName}} · {{end}}<time datetime="{{rfc3339 .At}}" title="{{.At.UTC.Format "2006-01-02 15:04"}} EVE">{{.Ago}}</time></p>
+      <p class="sc-note">{{if .SysName}}{{secBadge .SecText .SecTier}} {{.SysName}} · {{end}}<time datetime="{{rfc3339 .At}}" title="{{.At.UTC.Format "2006-01-02 15:04"}} EVE">{{.Ago}}</time></p>
       <p class="sc-cmp-head">{{.Headline}}</p>
     </section>{{end}}
     {{with .B}}<section class="l-panel sc-cmp-side">
       <h2><a href="/intel/scan/{{.ID}}/">{{.Title}}</a></h2>
-      <p class="sc-note">{{if .SysName}}<span class="sec sec-{{.SecTier}}">{{.SecText}}</span> {{.SysName}} · {{end}}<time datetime="{{rfc3339 .At}}" title="{{.At.UTC.Format "2006-01-02 15:04"}} EVE">{{.Ago}}</time></p>
+      <p class="sc-note">{{if .SysName}}{{secBadge .SecText .SecTier}} {{.SysName}} · {{end}}<time datetime="{{rfc3339 .At}}" title="{{.At.UTC.Format "2006-01-02 15:04"}} EVE">{{.Ago}}</time></p>
       <p class="sc-cmp-head">{{.Headline}}</p>
     </section>{{end}}
   </div>

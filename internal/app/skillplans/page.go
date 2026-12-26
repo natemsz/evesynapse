@@ -99,7 +99,7 @@ type skillPlanSummary struct {
 	Items     int
 	Character int64
 	Selected  bool   // the plan open in the editor
-	Left      string // "19h 8m left", "all trained" or "empty": what reviewing the list needs
+	Meta      string // "3 skills · 19h 8m left": what reviewing the list needs
 }
 
 // planListTimedMax is how many plans the picker times: each one is a full
@@ -438,12 +438,14 @@ func (app *plans) handleSkillPlans(w http.ResponseWriter, r *http.Request) {
 		p := &all[i]
 		p.Selected = selected != nil && p.ID == selected.ID
 		switch {
-		case p.Items == 0:
-			p.Left = "empty"
 		case p.Selected:
-			p.Left = planLeft(view.Plan)
+			p.Meta = view.Plan.Meta()
+		case p.Items == 0:
+			p.Meta = (&skillPlanDetail{}).Meta()
 		case i < planListTimedMax:
-			p.Left = planLeft(app.buildPlanDetailEnv(ctx, env, active, plans[i]))
+			p.Meta = app.buildPlanDetailEnv(ctx, env, active, plans[i]).Meta()
+		default:
+			p.Meta = humanize.Plural(p.Items, "skill")
 		}
 	}
 	view.PlanTotal = len(all)
@@ -490,17 +492,19 @@ func (app *plans) handleSkillPlans(w http.ResponseWriter, r *http.Request) {
 	app.deps.Render(ctx, w, http.StatusOK, "skillplans.html", data)
 }
 
-// planLeft says what is left in a computed plan, for the picker's list.
-func planLeft(d *skillPlanDetail) string {
+// Meta is a computed plan's line in the picker's list: its skills and
+// what is left to train.
+func (d *skillPlanDetail) Meta() string {
+	meta := humanize.Plural(d.Count, "skill")
 	switch {
-	case d == nil:
-		return ""
+	case d.Count == 0:
+		return meta + " · empty"
 	case d.TotalTime != "":
-		return d.TotalTime + " left"
-	case d.Count > 0 && len(d.Rows) == 0:
-		return "all trained"
+		return meta + " · " + d.TotalTime + " left"
+	case len(d.Rows) == 0:
+		return meta + " · all trained"
 	}
-	return ""
+	return meta
 }
 
 // ---------------------------------------------------------------------------

@@ -48,7 +48,7 @@
   <li class="plan-item{{if .Selected}} is-current{{end}}" data-name="{{.Name}}">
     <a class="plan-open" href="/skills/plans?character={{$.SkillPlans.CharacterID}}&plan={{.ID}}" data-l-step="in"{{if .Selected}} aria-current="page"{{end}}>
       <span class="plan-name">{{.Name}}</span>
-      <small class="plan-meta">{{.Items}} skill{{if ne .Items 1}}s{{end}}{{if .Left}} · {{.Left}}{{end}}</small>
+      <small class="plan-meta">{{.Meta}}</small>
     </a>
     <a class="plan-btn plan-btn-danger" href="/skills/plans?character={{$.SkillPlans.CharacterID}}&plan={{.ID}}&confirm=delete" data-plan-delete aria-label="Delete the plan {{.Name}}" title="Delete this plan"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></a>
     <form method="post" action="/skills/plans/delete" class="plan-confirm" hidden>
@@ -185,7 +185,7 @@
 
 {{define "plan-body"}}
 {{with .Plan}}
-<div id="plan-body" data-plan-body data-message="{{$.Message}}" tabindex="-1">
+<div id="plan-body" data-plan-body data-meta="{{.Meta}}" data-message="{{$.Message}}" tabindex="-1">
 {{with .Timeline}}
 <figure class="sp-timeline">
   <svg class="sp-tl-bar" viewBox="0 0 1000 18" preserveAspectRatio="none" aria-hidden="true">{{with .Queue}}<rect class="sp-seg queue" x="0" y="0" width="{{.W}}" height="18"><title>Current queue, {{.Time}}, ends {{.Ends}}{{if .Cut}}. Drawn shorter than it is{{end}}</title></rect>{{if .Cut}}<path class="sp-cut" d="M{{.Mid}} -4l8 26"/>{{end}}{{end}}{{range .Segments}}<rect class="sp-seg{{if not .Direct}} pre{{end}}" x="{{.X}}" y="0" width="{{.W}}" height="18"><title>{{.Title}}</title></rect>{{end}}</svg>

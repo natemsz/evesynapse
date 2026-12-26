@@ -1910,7 +1910,7 @@
       sec.textContent = it.sec;
       el.appendChild(sec);
     }
-    el.appendChild(document.createTextNode(it.label || it.sub || ""));
+    el.appendChild(document.createTextNode((it.sec ? " " : "") + (it.label || it.sub || "")));
   }
   window.EveSynapseHitLabel = hitLabel;
 
@@ -4858,6 +4858,10 @@
   // an edit (a prerequisite is in the way); that is read out through the
   // status region above the table. Without JavaScript the same forms
   // post normally and come back to the page with the reason flashed.
+  // Edits are saved one after the other, and the table is drawn from the
+  // last answer: an earlier one is already out of date.
+  var planEdits = Promise.resolve();
+  var planEditsLeft = 0;
   document.addEventListener("submit", function (ev) {
     var form = ev.target;
     if (!window.fetch || !form || !form.matches || !form.matches(".plan-level-form, .plan-move-form, .plan-remove-form")) return;
@@ -4872,17 +4876,21 @@
     var row = form.closest("tr");
     var skill = row ? row.getAttribute("data-skill") : "";
 
-    window.fetch(form.action, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: {
-        "X-Requested-With": "XMLHttpRequest",
-        "Content-Type": "application/x-www-form-urlencoded"
-      },
-      body: data.toString()
+    planEditsLeft++;
+    planEdits = planEdits.then(function () {
+      return window.fetch(form.action, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "X-Requested-With": "XMLHttpRequest",
+          "Content-Type": "application/x-www-form-urlencoded"
+        },
+        body: data.toString()
+      });
     }).then(function (resp) {
       return resp.text();
     }).then(function (html) {
+      if (--planEditsLeft) return;
       var probe = document.createElement("div");
       probe.innerHTML = html;
       var fresh = probe.querySelector("[data-plan-body]");
@@ -4903,6 +4911,8 @@
         }
       }
       body.replaceWith(fresh);
+      var meta = document.querySelector(".plan-item.is-current .plan-meta");
+      if (meta) meta.textContent = fresh.getAttribute("data-meta");
       // The fresh body gets what any new content gets (its timeline
       // ticks placed, its table measured for cards); initializers are
       // root-scoped and idempotent.
@@ -4919,9 +4929,10 @@
         target = next.querySelector("select[name='level']");
       }
       (target || fresh).focus();
-    }).catch(function () {
-      // The request itself failed: fall back to the plain post.
-      form.submit();
+    }, function () {
+      // The request itself failed: fall back to the plain post, unless
+      // a later edit is still to be sent and answers for both.
+      if (!--planEditsLeft) form.submit();
     });
   });
 

@@ -985,7 +985,6 @@
   & .cs-at { display: block; }
   & .cs-expires { text-transform: lowercase; }
   & .cs-col-cost { white-space: nowrap; }
-  & .cs-col-place .sec-pill { margin-left: 0; }
   & .cs-place { display: inline; max-width: none; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
   & .cs-copylink {
     position: absolute; top: .55rem; right: .35rem; display: grid; place-items: center;

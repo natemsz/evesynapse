@@ -28,7 +28,7 @@
       </tbody></table>
       {{if .Hot}}<h3>Closest to flipping</h3>
       <ul class="fw-hot">{{range .Hot}}<li class="{{.AttackerClass}}">
-        <span class="fw-sys">{{placeLink .System}}{{if .SecKnown}} <span class="sec-pill sec-{{.SecTier}}">{{.SecText}}</span>{{end}} <small>{{.Region}}</small></span>
+        <span class="fw-sys">{{if .SecKnown}}{{secBadge .SecText .SecTier}} {{end}}{{placeLink .System}} <small>{{.Region}}</small></span>
         <span class="fw-by">{{template "fw-logo" .AttackerID}}<small>{{.Attacker}} attacking</small></span>
         <span class="fw-pct l-metered"><b>{{.Percent}}%</b>{{template "meter" .Percent}}</span>
       </li>{{end}}</ul>{{end}}
@@ -59,7 +59,7 @@
       <tbody>
       {{range $rows}}
         <tr class="iw-row{{if .Tone}} iw-{{.Tone}}{{end}} {{.AttackerClass}}" data-search="{{.System.Name}} {{.Region}} {{.Occupier}} {{.Owner}} {{.State}}">
-          <td>{{placeLink .System}}{{if .SecKnown}} <span class="sec-pill sec-{{.SecTier}}">{{.SecText}}</span>{{end}}<span class="l-sub fw-narrow">{{.Region}}</span></td>
+          <td>{{if .SecKnown}}{{secBadge .SecText .SecTier}} {{end}}{{placeLink .System}}<span class="l-sub fw-narrow">{{.Region}}</span></td>
           <td class="fw-reg">{{if .Region}}{{.Region}}{{else}}—{{end}}</td>
           <td class="fw-occ">{{template "fw-logo" .OccupierID}}{{.Occupier}}{{if ne .OwnerID .OccupierID}}<span class="l-sub fw-narrow">owner {{.OwnerShort}}</span>{{end}}</td>
           <td class="fw-own{{if eq .OwnerID .OccupierID}} same{{end}}">{{template "fw-logo" .OwnerID}}{{.Owner}}</td>

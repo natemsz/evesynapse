@@ -11,7 +11,7 @@
 <section class="l-panel l-focus br-head" aria-label="The battle">
   <div class="br-where">
     <p class="br-place"><span>Battle in</span> {{systemLink .System.ID .System.Name}}{{mapJump .System.ID .System.Name}}</p>
-    <p class="br-when br-sys"><span class="sec sec-{{.System.SecTier}}">{{.System.SecText}}</span> {{regionLink .System.RegID .System.Region}}</p>
+    <p class="br-when br-sys">{{secBadge .System.SecText .System.SecTier}} {{regionLink .System.RegID .System.Region}}</p>
     <p class="br-when"><time datetime="{{rfc3339 .At}}">{{.Day}}, {{.From}}</time> to {{.To}} EVE <span class="l-dim br-length">({{.Length}})</span></p>
     {{if not .Settled}}<p class="br-open">Kills are still arriving. Last updated {{.BuiltAt}} EVE.</p>{{end}}
   </div>

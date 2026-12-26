@@ -517,8 +517,8 @@ func TestIntelSecPills(t *testing.T) {
 		t.Fatalf("incursions page: status %d", code)
 	}
 	mustContain(t, "/intel/incursions/", body,
-		"Fixture Null</a><span class=\"sec-pill sec-0\">-0.2</span>")
-	if n := strings.Count(body, "sec-pill sec-"); n != 1 {
+		`<span class="sec sec-0">-0.2</span>`)
+	if n := strings.Count(body, `class="sec `); n != 1 {
 		t.Errorf("incursions page: %d security pills, want exactly 1 (staging only)", n)
 	}
 
@@ -530,10 +530,10 @@ func TestIntelSecPills(t *testing.T) {
 		t.Fatalf("fw page: status %d", code)
 	}
 	mustContain(t, "/intel/fw/", body,
-		"Nourvukaiken</a> <span class=\"sec-pill sec-3\">0.3</span>",
-		"Jita</a> <span class=\"sec-pill sec-9\">0.9</span>",
+		`<span class="sec sec-3">0.3</span> <a`,
+		`<span class="sec sec-9">0.9</span> <a`,
 		"System #30002003")
-	if n := strings.Count(body, "sec-pill sec-"); n != 2 {
+	if n := strings.Count(body, `class="sec `); n != 2 {
 		t.Errorf("fw page: %d security pills, want 2 (known-security rows only)", n)
 	}
 }

@@ -116,8 +116,8 @@ func TestFleetSecurityBadge(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("GET /: status %d", code)
 	}
-	mustContain(t, "/ (fleet badge)", body, `<span class="sec-pill sec-0">-0.3</span>`)
-	if got := strings.Count(wideCard(body, "fleet"), "sec-pill"); got != 1 {
+	mustContain(t, "/ (fleet badge)", body, `<span class="sec sec-0">-0.3</span>`)
+	if got := strings.Count(wideCard(body, "fleet"), `class="sec `); got != 1 {
 		t.Errorf("security pills = %d, want 1 (only the pilot with a known location)", got)
 	}
 }

@@ -35,14 +35,14 @@
 {{define "w-sov-list"}}<ul class="sv-list" data-w-fit>{{range .}}{{template "w-sov-row" .}}{{end}}</ul>{{end}}
 
 {{define "w-sov-row"}}<li class="{{if .Open}}sv-open{{end}}">
-  <span class="sv-system">{{systemLink .System.Place.SystemID .System.Place.Name}}<span class="sec-pill sec-{{.System.SecTier}}">{{.System.SecText}}</span></span>
+  <span class="sv-system">{{secBadge .System.SecText .System.SecTier}} {{systemLink .System.Place.SystemID .System.Place.Name}}</span>
   <span class="sv-when">{{if .State}}{{.State}}{{if .Left}}, closes <span class="countdown" data-finish="{{.AtRaw}}" title="{{.At}}">{{.Left}}</span>{{end}}{{else}}<span class="countdown" data-finish="{{.AtRaw}}" title="{{.At}}">{{.Left}}</span>{{end}}</span>
   <small class="sv-sub">{{.What}}, {{.Alliance}}</small>
   <small class="sv-sub sv-region">{{.System.Region}}</small>
 </li>{{end}}
 
 {{define "w-sov-changes"}}{{if .Changes}}<ul class="sv-list" data-w-fit>{{range .Changes}}<li class="{{if .Gained}}sv-gain{{else}}sv-loss{{end}}">
-  <span class="sv-system">{{systemLink .System.Place.SystemID .System.Place.Name}}<span class="sec-pill sec-{{.System.SecTier}}">{{.System.SecText}}</span></span>
+  <span class="sv-system">{{secBadge .System.SecText .System.SecTier}} {{systemLink .System.Place.SystemID .System.Place.Name}}</span>
   <span class="sv-when">{{if .Gained}}Gained{{else}}Lost{{end}}</span>
   <small class="sv-sub">{{.System.Region}}</small>
   <small class="sv-sub sv-region">{{.Ago}}</small>

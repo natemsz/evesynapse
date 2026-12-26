@@ -39,7 +39,7 @@
     <section class="l-panel km-spots {{if .CharView}}s3{{else}}s6{{end}}" aria-labelledby="km-spots-h">
       <div class="km-ph"><h2 id="km-spots-h">Where you fight</h2>{{if .SystemClear}}<a class="km-reset" href="{{.SystemClear}}">Show all systems</a>{{end}}</div>
       <ul class="km-plist">
-        {{range .Hotspots}}<li><a class="km-pitem{{if .On}} on{{end}}" href="{{.Href}}"><span class="km-pname">{{.Name}} <span class="sec sec-{{.SecTier}}">{{.SecText}}</span></span><span class="km-pval"><span class="km-k">{{.Kills}} K</span> <span class="km-l">{{.Losses}} L</span></span></a></li>{{else}}<li class="muted">No systems yet.</li>{{end}}
+        {{range .Hotspots}}<li><a class="km-pitem{{if .On}} on{{end}}" href="{{.Href}}"><span class="km-pname">{{secBadge .SecText .SecTier}} {{.Name}}</span><span class="km-pval"><span class="km-k">{{.Kills}} K</span> <span class="km-l">{{.Losses}} L</span></span></a></li>{{else}}<li class="muted">No systems yet.</li>{{end}}
       </ul>
     </section>
 
@@ -114,7 +114,7 @@
     <dl class="insp-facts">
       <div><dt>Victim</dt><dd>{{if .Row.VictimIsStructure}}{{.Row.CorpName}}{{else}}{{charLink $.ViewerChars .Row.VictimID .Row.VictimName}}{{end}}</dd></div>
       {{if and .Row.CorpName (not .Row.VictimIsStructure)}}<div><dt>Corporation</dt><dd>{{.Row.CorpName}}</dd></div>{{end}}
-      <div><dt>Where</dt><dd><span class="sec sec-{{.Row.SecTier}}">{{.Row.SecText}}</span> {{.Row.SystemName}}{{mapJump .Row.SystemID .Row.SystemName}}{{if .Row.RegionName}}, {{.Row.RegionName}}{{end}}</dd></div>
+      <div><dt>Where</dt><dd>{{secBadge .Row.SecText .Row.SecTier}} {{.Row.SystemName}}{{mapJump .Row.SystemID .Row.SystemName}}{{if .Row.RegionName}}, {{.Row.RegionName}}{{end}}</dd></div>
       <div><dt>Damage taken</dt><dd>{{.Damage}}</dd></div>
       <div><dt>Attackers</dt><dd>{{.Row.Attackers}}{{if .Row.FinalName}}, final blow {{.Row.FinalName}}{{end}}</dd></div>
     </dl>

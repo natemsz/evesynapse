@@ -30,7 +30,6 @@
 .wbd-what b { font-weight: 700; }
 .wbd-sep { color: var(--muted); opacity: 0.6; }
 .wbd-by { color: var(--muted); }
-.wbd-by .sec { margin-right: 0.15rem; }
 .wbd-details { margin-left: auto; font-weight: 600; }
 .wbd-row.new { animation: wbd-arrive 2.4s ease-out 1; }
 @keyframes wbd-arrive {

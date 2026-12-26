@@ -71,7 +71,7 @@
     {{range $s.Rows}}
       <tr class="sc-row{{if .Picked}} yours{{end}}" data-row-sel data-sel="{{.PickHref}}">
         <td data-sort="{{.ItemName}}"><span class="mk-item"><a class="mk-rank-in" href="{{.PickHref}}" data-l-step="in" aria-label="Open opportunity {{.Rank}}">{{.Rank}}</a>{{template "ui-item" ((itemRef .TypeID .ItemName).Link (printf "/market/?type=%d&region=%d" .TypeID $s.RegionID))}}{{if .FlowBadge}} <span class="mk-warn" title="Recent trading volume skewed heavily into buy orders">{{.FlowBadge}}</span>{{end}}</span></td>
-        {{if not $s.HubOnly}}<td data-sort="{{.Station.Name}}"><span class="sc-station">{{if .SecKnown}}<span class="sec sec-{{.SecTier}} dir-sec">{{.SecText}}</span>{{end}}{{placeLink .Station}}</span></td>{{end}}
+        {{if not $s.HubOnly}}<td data-sort="{{.Station.Name}}"><span class="sc-station">{{if .SecKnown}}{{secBadge .SecText .SecTier}} {{end}}{{placeLink .Station}}</span></td>{{end}}
         <td class="num">{{.BestBuy}}</td>
         <td class="num">{{.BestSell}}</td>
         <td class="num mk-col-spread" data-sort="{{.SpreadPct}}"><span class="sc-val">{{.SpreadPct}}</span>{{if .SpreadEst}} <small title="Broker fee estimated: this station's fee is not on file">est.</small>{{end}}</td>
@@ -99,7 +99,7 @@
   <p class="sc-rank">Opportunity #{{.Rank}}</p>
   <div class="insp-head">
     <img src="{{typeIcon .TypeID 64}}" alt="" width="56" height="56" loading="lazy" data-fallback-src="/static/img/item.svg">
-    <div class="insp-titles"><h3><a href="/market/?type={{.TypeID}}&amp;region={{$s.RegionID}}">{{.ItemName}}</a></h3><p class="sc-station">{{if .SecKnown}}<span class="sec sec-{{.SecTier}} dir-sec">{{.SecText}}</span>{{end}}{{placeLink .Station}}</p></div>
+    <div class="insp-titles"><h3><a href="/market/?type={{.TypeID}}&amp;region={{$s.RegionID}}">{{.ItemName}}</a></h3><p class="sc-station">{{if .SecKnown}}{{secBadge .SecText .SecTier}} {{end}}{{placeLink .Station}}</p></div>
   </div>
   <div class="sc-big"><span>Estimated daily profit <sup>&dagger;</sup></span><b>{{.DailyProfit}} ISK</b></div>
   <div class="sc-mech">

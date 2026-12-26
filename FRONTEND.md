@@ -724,6 +724,15 @@ and Browse rows, the charge rows, the item sheet and the inspectors.
   radius. fit.js asks once
   per weapon and fit state (`chargeStats`) and filters as you type.
 
+### Security status (`.sec`)
+
+A solar system's name has its security status before it, as a badge in
+EVE's colors: `{{secStatus .Security}} {{systemLink .ID .Name}}`, or
+`{{secBadge .SecText .SecTier}}` for a status already rounded. A script
+writes `<span class="sec sec-N">0.3</span>` itself. Every badge has the
+same width, so names under each other line up. `.sec-N` without `.sec`
+is only the plain color, for a dot or a bar.
+
 ### Change cues (`data-fit-fig`, `.fit-delta`, `.fit-pulse`)
 
 When an edit in the fitting workbench moves a figure, fit.js shows it

@@ -18,7 +18,7 @@
   <div class="ch-feedpage{{if gt (len .Systems) 1}} has-hot{{end}}">
     {{if gt (len .Systems) 1}}<section class="l-panel ch-hotpanel" aria-labelledby="ch-hot-h">
       <h2 id="ch-hot-h">Systems in these reports</h2>
-      <ul class="ch-hot">{{range .Systems}}<li><a href="/map/?system={{.ID}}"><span class="sec sec-{{.SecTier}}">{{.SecText}}</span> {{.Name}}</a> <span class="ch-dim">{{.Reports}} {{if eq .Reports 1}}report{{else}}reports{{end}}{{if .Hostiles}} · up to {{.Hostiles}} hostiles{{end}} · {{.Ago}}</span></li>{{end}}</ul>
+      <ul class="ch-hot">{{range .Systems}}<li><a href="/map/?system={{.ID}}">{{secBadge .SecText .SecTier}} {{.Name}}</a> <span class="ch-dim">{{.Reports}} {{if eq .Reports 1}}report{{else}}reports{{end}}{{if .Hostiles}} · up to {{.Hostiles}} hostiles{{end}} · {{.Ago}}</span></li>{{end}}</ul>
     </section>{{end}}
 
     <section class="l-panel ch-main">

@@ -276,7 +276,7 @@ func TestMapPageAndPayload(t *testing.T) {
 		t.Fatalf("GET /map/ = %d", page.Code)
 	}
 	body := page.Body.String()
-	for _, want := range []string{`data-src="/map/universe.json?v=` + meta.Etag + `"`, `data-map-region="10000043"`, "The Forge", `class="map-swatch sec sec-10"`} {
+	for _, want := range []string{`data-src="/map/universe.json?v=` + meta.Etag + `"`, `data-map-region="10000043"`, "The Forge", `class="map-swatch sec-10"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("map page missing %q", want)
 		}

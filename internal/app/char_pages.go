@@ -180,8 +180,8 @@ type characterView struct {
 	// Location + ship snapshots.
 	LocationKnown bool
 	SystemName    string
-	SystemID      int64 // links the system name to its page
-	SystemSec     string
+	SystemID      int64         // links the system name to its page
+	SystemSec     template.HTML // its security badge, "" when the SDE does not know it
 	RegionID      int64
 	RegionName    string
 	DockedAt      string          // station/structure title, "" when in space
@@ -379,7 +379,7 @@ func (app *Application) fillCharacterLocation(ctx context.Context, ch db.Charact
 		view.LocationKnown = true
 		view.SystemName = app.LocationTitle(ctx, loc.SolarSystemID, "solar_system")
 		if sys, err := app.queries.GetSDESystem(ctx, loc.SolarSystemID); err == nil {
-			view.SystemSec = fmt.Sprintf("%.1f", sys.Security)
+			view.SystemSec = secStatus(sys.Security)
 			// The system name links to its page only while the
 			// SDE can render that page; until then it stays text.
 			view.SystemID = loc.SolarSystemID

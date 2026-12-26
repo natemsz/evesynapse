@@ -1699,6 +1699,8 @@ type Deps interface {
 	// DoctrineChosenFor reads the "for" of an address: the doctrine a
 	// keeper is choosing fits for, nil unless the account keeps it.
 	DoctrineChosenFor(ctx context.Context, userID int64, raw string) *NamedChoice
+	// DoctrinesKept lists the doctrines of these owners the account keeps.
+	DoctrinesKept(ctx context.Context, userID int64, owners []standing.Owner) []DoctrineChoices
 	// FleetRoles is the fleet-role taxonomy a fit’s tags are matched to.
 	FleetRoles() []string
 	// FitViewsPending counts a view of a public fit (a prefetch is not a

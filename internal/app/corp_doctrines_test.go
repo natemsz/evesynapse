@@ -81,11 +81,14 @@ func TestDoctrines(t *testing.T) {
 
 	// Fits: the keeper's own, a public one, never somebody's private one.
 	add := page + "/fits/add"
-	f.post(director, add, url.Values{"fit": {strconv.FormatInt(mine, 10)}, "fleet_role": {"Logistics"}, "note": {"anchor on the FC"}})
-	f.post(director, add, url.Values{"fit": {strconv.FormatInt(theirs, 10)}})
-	f.post(director, add, url.Values{"public": {strconv.FormatInt(theirs, 10)}})
-	f.post(director, add, url.Values{"public": {strconv.FormatInt(public, 10)}, "fleet_role": {"nonsense"}})
-	f.post(member, add, url.Values{"public": {strconv.FormatInt(public, 10)}})
+	f.post(director, add, url.Values{"pick": {"local:" + strconv.FormatInt(mine, 10)}, "fleet_role": {"Logistics"}, "note": {"anchor on the FC"}})
+	f.post(director, add, url.Values{"pick": {"local:" + strconv.FormatInt(theirs, 10)}})
+	f.post(director, add, url.Values{"pick": {"public:" + strconv.FormatInt(theirs, 10)}})
+	// The same from a fit's card, which names the doctrine in the form.
+	card := url.Values{"doctrine": {strconv.FormatInt(d.ID, 10)}, "pick": {"public:" + strconv.FormatInt(public, 10)}, "fleet_role": {"nonsense"}}
+	f.post(member, "/doctrines/fits/add", card)
+	f.post(director, "/doctrines/fits/add", card)
+	f.post(director, "/doctrines/fits/add", card) // already there
 	fits, _ := f.q.ListDoctrineFits(f.ctx, []int64{d.ID})
 	if len(fits) != 2 || fits[0].Name != "Fleet Guardian" || fits[0].FleetRole != "Logistics" || fits[1].Name != "Public Rifter" || fits[1].FleetRole != "" {
 		t.Fatalf("doctrine fits %+v", fits)
@@ -161,14 +164,14 @@ func TestDoctrines(t *testing.T) {
 	if strings.Contains(browse(member, doctrineFitsPath+chosen)+browse(member, module.PublicFitsPath+chosen), "/fits/add") {
 		t.Fatal("a member is offered the add-to-doctrine buttons")
 	}
-	mustContain(t, "corporate fits for a keeper", browse(director, doctrineFitsPath+chosen), page+"/fits/add", `name="copy"`)
-	mustContain(t, "public fits for a keeper", browse(director, module.PublicFitsPath+chosen), page+"/fits/add", `name="public"`)
+	mustContain(t, "corporate fits for a keeper", browse(director, doctrineFitsPath+chosen), page+"/fits/add", `name="pick" value="copy:`)
+	mustContain(t, "public fits for a keeper", browse(director, module.PublicFitsPath+chosen), page+"/fits/add", `name="pick" value="public:`)
 	// A keeper's own public fit adds as one of their saved fits, and the
 	// browser keeps the doctrine in its address, so after one add the
 	// next can follow.
 	ownPublic := f.savedFit(f.userID, "Keeper Rifter", 587, true, ``)
-	mustContain(t, "own public fit for a keeper", browse(director, module.PublicFitsPath+chosen), `name="fit" value="`+strconv.FormatInt(ownPublic, 10)+`"`)
-	if _, back := f.post(director, add, url.Values{"fit": {strconv.FormatInt(ownPublic, 10)}, "next": {module.PublicFitsPath + chosen}}); back != module.PublicFitsPath+chosen {
+	mustContain(t, "own public fit for a keeper", browse(director, module.PublicFitsPath+chosen), `name="pick" value="local:`+strconv.FormatInt(ownPublic, 10)+`"`)
+	if _, back := f.post(director, add, url.Values{"pick": {"local:" + strconv.FormatInt(ownPublic, 10)}, "next": {module.PublicFitsPath + chosen}}); back != module.PublicFitsPath+chosen {
 		t.Fatalf("adding a public fit went back to %q, want the browser still choosing for the doctrine", back)
 	}
 	added, _ := f.q.ListDoctrineFits(f.ctx, []int64{d.ID})
@@ -199,7 +202,7 @@ func TestDoctrines(t *testing.T) {
 	if _, err := f.app.db.ExecContext(f.ctx, `UPDATE local_fittings SET items_json = '{"name":"Fleet Claymore","shipTypeId":22468,"items":[{"typeId":42526,"qty":1}],"charges":{"42526":42832}}' WHERE id = $1`, booster); err != nil {
 		t.Fatal(err)
 	}
-	f.post(director, add, url.Values{"fit": {strconv.FormatInt(booster, 10)}, "fleet_role": {"Booster"}})
+	f.post(director, add, url.Values{"pick": {"local:" + strconv.FormatInt(booster, 10)}, "fleet_role": {"Booster"}})
 	_, body = getPage(t, f.app, member, "/doctrines/boosts.json")
 	mustContain(t, "doctrine boosts for a member", body, `"name":"Shield Lokis"`, `"charge":42832`, `"hull":22468`)
 	if _, body = getPage(t, f.app, stranger, "/doctrines/boosts.json"); strings.Contains(body, "Shield Lokis") {

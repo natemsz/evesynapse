@@ -3,7 +3,9 @@ package module
 import (
 	"cmp"
 	"context"
+	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	json "github.com/goccy/go-json"
@@ -62,8 +64,12 @@ type FitCard struct {
 	PlanURL string // a training plan for it
 	Delete  *FitDelete
 	Add     *FitAdd // in place of OpenURL while picking fits for a doctrine
+	AddURL  string  // opens the page's FitAddWindow for this fit
 
-	addField string
+	// Pick names the fit to a doctrine's add form: "local:12" for one of
+	// the reader's own, "eve:90000001:5" for one saved in game, "copy:7" for
+	// another doctrine's, "public:3" for somebody else's.
+	Pick string
 }
 
 // Where a fit of the reader's own is saved, as My Loadouts words it.
@@ -101,15 +107,47 @@ type FitDelete struct {
 // FitAdd is a card's form that copies the fit into a doctrine.
 type FitAdd struct {
 	Action string // where it posts
-	Field  string // how the fit is named: fit, public or copy
 	Next   string // the page to come back to
 	Roles  []string
 }
 
-// AddsAs names the field a doctrine's add form takes this fit in: copy
-// for another doctrine's fit, fit for the reader's own, public for
-// somebody else's.
-func (c *FitCard) AddsAs(field string) { c.addField = field }
+// DoctrineChoices are the doctrines of one owner a reader can add fits to.
+type DoctrineChoices struct {
+	Owner     string
+	Doctrines []NamedChoice
+}
+
+// FitAddWindow is the window that copies a fit of the page into a doctrine
+// the reader keeps (the "fitadd" partial). A page has one, and each card's
+// button says which fit it is for.
+type FitAddWindow struct {
+	Owners []DoctrineChoices
+	Roles  []string
+	Next   string   // the page to come back to
+	Fit    *FitCard // the fit the address asks for, without JavaScript
+}
+
+// OfferDoctrines puts the add button on each card of the page at self and
+// returns the window it opens, nil when there is no doctrine to add to.
+// asked is the page's "add" value.
+func OfferDoctrines(cards []FitCard, to []DoctrineChoices, roles []string, self, asked string) *FitAddWindow {
+	if len(to) == 0 {
+		return nil
+	}
+	window := &FitAddWindow{Owners: to, Roles: roles, Next: self}
+	join := "?"
+	if strings.Contains(self, "?") {
+		join = "&"
+	}
+	for i := range cards {
+		c := &cards[i]
+		c.AddURL = self + join + url.Values{"add": {c.Pick}}.Encode() + "#fit-add"
+		if c.Pick == asked {
+			window.Fit = c
+		}
+	}
+	return window
+}
 
 // ListFitContents fills in what each card's fit holds, in one pass.
 func ListFitContents(ctx context.Context, b *fitview.Builder, cards []FitCard) {
@@ -203,10 +241,10 @@ func PublicFitCardOf(row db.ListPublicFitsRow, userID int64) FitCard {
 		// A public fit is a saved fit made public: the author's own
 		// opens, and adds to a doctrine, as one of their saved fits.
 		card.OpenURL = "/fittings/?local=" + id
-		card.AddsAs("fit")
+		card.Pick = "local:" + id
 	} else {
 		card.OpenURL = "/fittings/?public=" + id
-		card.AddsAs("public")
+		card.Pick = "public:" + id
 	}
 	if row.TotalPrice > 0 {
 		card.Figures.Price = esi.FormatISK(row.TotalPrice) + " ISK"

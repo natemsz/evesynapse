@@ -38,7 +38,7 @@ func TestCorporationPagesShowOneCorporation(t *testing.T) {
 	}
 	add := module.DoctrineURL(mine.ID) + "/fits/add"
 	guardian := f.savedFit(f.userID, "Fleet Guardian", 11987, false, `"logi"`)
-	f.post(director, add, url.Values{"fit": {strconv.FormatInt(guardian, 10)}, "fleet_role": {"Logistics"}})
+	f.post(director, add, url.Values{"pick": {"local:" + strconv.FormatInt(guardian, 10)}, "fleet_role": {"Logistics"}})
 	f.savedFit(f.userID, "Mainline Loki", 29990, false, ``)
 	f.post(director, add, url.Values{"fit_name": {"mainline loki"}, "fleet_role": {"DPS"}})
 	f.post(director, add, url.Values{"fit_name": {"no such fit"}})

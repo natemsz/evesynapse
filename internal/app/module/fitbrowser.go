@@ -156,9 +156,11 @@ type FitBrowserView struct {
 	Note        string
 	// For is the doctrine a keeper is choosing fits for, when the page
 	// was opened from one.
-	For   *NamedChoice
-	Self  string // this page's address as filtered, to come back to
-	Empty string // what to say when there are no fits at all
+	For *NamedChoice
+	// AddWindow adds a fit to one of the reader's doctrines from its card.
+	AddWindow *FitAddWindow
+	Self      string // this page's address as filtered, to come back to
+	Empty     string // what to say when there are no fits at all
 	// NoMatch is what to say when no fit matches, "" for the usual line.
 	NoMatch string
 }
@@ -414,7 +416,7 @@ func (v *FitBrowserView) AddTo(chosen *NamedChoice, roles []string) {
 	v.For = chosen
 	for i := range v.Cards {
 		c := &v.Cards[i]
-		c.Add = &FitAdd{Action: DoctrineURL(chosen.ID) + "/fits/add", Field: c.addField, Next: v.Self, Roles: roles}
+		c.Add = &FitAdd{Action: DoctrineURL(chosen.ID) + "/fits/add", Next: v.Self, Roles: roles}
 	}
 }
 

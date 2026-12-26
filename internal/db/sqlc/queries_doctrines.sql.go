@@ -46,17 +46,6 @@ func (q *Queries) AddDoctrineFit(ctx context.Context, arg AddDoctrineFitParams) 
 	return id, err
 }
 
-const countDoctrineFits = `-- name: CountDoctrineFits :one
-SELECT COUNT(*)::bigint FROM doctrine_fits WHERE doctrine_id = $1
-`
-
-func (q *Queries) CountDoctrineFits(ctx context.Context, doctrineID int64) (int64, error) {
-	row := q.db.QueryRow(ctx, countDoctrineFits, doctrineID)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const countDoctrineReadinessByUser = `-- name: CountDoctrineReadinessByUser :one
 SELECT COUNT(*)::bigint AS doctrines,
        (COUNT(*) FILTER (WHERE r.pilots_ready > 0))::bigint AS flyable
@@ -545,7 +534,6 @@ WHERE doctrine_id = ANY($1::bigint[])
 ORDER BY doctrine_id, id
 `
 
-// The fits of several doctrines, in the order they were added.
 func (q *Queries) ListDoctrineFits(ctx context.Context, doctrineIds []int64) ([]DoctrineFit, error) {
 	rows, err := q.db.Query(ctx, listDoctrineFits, doctrineIds)
 	if err != nil {

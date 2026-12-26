@@ -44,6 +44,40 @@ func (app *Application) DoctrineChosenFor(ctx context.Context, userID int64, raw
 	return &module.NamedChoice{ID: d.ID, Name: d.Name}
 }
 
+// DoctrinesKept lists the doctrines an account can add fits to, by owner. An
+// owner without a doctrine is left out.
+func (app *Application) DoctrinesKept(ctx context.Context, userID int64, owners []standing.Owner) []module.DoctrineChoices {
+	st, err := app.StandingFor(ctx, userID)
+	if err != nil {
+		logging.Errorf("doctrines: standing of user %d: %v", userID, err)
+		return nil
+	}
+	var params db.ListDoctrinesForOwnersParams
+	for _, owner := range owners {
+		if app.OwnerPermits(ctx, st, owner, permDoctrines) {
+			params.OwnerKinds, params.OwnerIds = append(params.OwnerKinds, owner.Kind), append(params.OwnerIds, owner.ID)
+		}
+	}
+	if len(params.OwnerIds) == 0 {
+		return nil
+	}
+	rows, err := app.queries.ListDoctrinesForOwners(ctx, params)
+	if err != nil {
+		logging.Errorf("doctrines: kept by user %d: %v", userID, err)
+	}
+	byOwner := map[standing.Owner][]module.NamedChoice{}
+	for _, d := range rows {
+		byOwner[doctrineOwner(d)] = append(byOwner[doctrineOwner(d)], module.NamedChoice{ID: d.ID, Name: d.Name})
+	}
+	var out []module.DoctrineChoices
+	for _, owner := range owners {
+		if kept := byOwner[owner]; len(kept) > 0 {
+			out = append(out, module.DoctrineChoices{Owner: app.OwnerName(ctx, owner), Doctrines: kept})
+		}
+	}
+	return out
+}
+
 // readsDoctrine reports whether the session can read a doctrine. A
 // verified pilot reads its communities' doctrines; its public
 // corporation and alliance count for joining a fleet and nothing else.

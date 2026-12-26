@@ -245,7 +245,9 @@
   // hides it and gives the focus back. A click on the backdrop
   // itself, on any [data-close-modal] inside, or Escape closes the
   // topmost one; opts.onClose runs on every close, however it came.
-  // A button or link with data-open-modal="<id>" opens that one.
+  // A button or link with data-open-modal="<id>" opens that one. Many of
+  // them can share a window: whatever in it carries
+  // data-from-opener="<attribute>" takes that attribute of the one pressed.
   var modalStack = [];
   function modalIndex(el) {
     for (var i = modalStack.length - 1; i >= 0; i--) if (modalStack[i].el === el) return i;
@@ -285,6 +287,12 @@
     },
     isOpen: function (el) { return modalIndex(el) >= 0; }
   };
+  function fromOpener(box, opener) {
+    box.querySelectorAll("[data-from-opener]").forEach(function (el) {
+      var given = opener.getAttribute(el.getAttribute("data-from-opener")) || "";
+      if ("value" in el) el.value = given; else el.textContent = given;
+    });
+  }
   document.addEventListener("click", function (ev) {
     var t = ev.target;
     if (!t || !t.classList) return;
@@ -293,6 +301,7 @@
     if (opened) {
       ev.preventDefault();
       if (opener.getAttribute("role") === "menuitem") opener.closest("details").open = false;
+      fromOpener(opened, opener);
       EveSynapseModal.open(opened);
       return;
     }

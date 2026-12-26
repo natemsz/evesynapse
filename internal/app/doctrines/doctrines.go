@@ -368,12 +368,12 @@ func doctrineOwnerOf(d db.Doctrine) standing.Owner {
 	return standing.Owner{Kind: d.OwnerKind, ID: d.OwnerID}
 }
 
-// doctrineAccess loads the doctrine named in the address and says what
+// doctrineAccess loads the doctrine named in the address or the form and says what
 // the session may do with it: read it and keep it. Keeping takes an
 // account.
 func (app *mod) doctrineAccess(r *http.Request) (d db.Doctrine, reads, keeps bool) {
 	ctx := r.Context()
-	id, _ := strconv.ParseInt(chi.URLParam(r, "doctrineID"), 10, 64)
+	id, _ := strconv.ParseInt(cmp.Or(chi.URLParam(r, "doctrineID"), r.FormValue("doctrine")), 10, 64)
 	d, err := app.queries.GetDoctrine(ctx, id)
 	if err != nil {
 		return d, false, false
@@ -406,11 +406,13 @@ type doctrineView struct {
 	Keeps    bool
 	Full     bool // no room for another fit
 	Roles    []string
-	// RoleCounts is how many fits the doctrine has for each part.
+	// AddWindow adds one of its fits to another doctrine of the owner.
+	AddWindow *module.FitAddWindow
+	// RoleCounts is how many fits the doctrine has for each role.
 	RoleCounts []doctrineRoleCount
 }
 
-// doctrineRoleCount is one part in the fleet and how many fits fill it.
+// doctrineRoleCount is one role in the fleet and how many fits fill it.
 type doctrineRoleCount struct {
 	Role  string
 	Count int
@@ -462,6 +464,16 @@ func (app *mod) handleDoctrine(w http.ResponseWriter, r *http.Request) {
 	}
 	module.NameFitShips(ctx, app.deps.CachedTypeNames, app.queries, view.Fits)
 	module.ListFitContents(ctx, app.deps.FitBuilder(), view.Fits)
+	if keeps {
+		// A fit here can go into another doctrine of the same owner.
+		kept := app.deps.DoctrinesKept(ctx, userID, []standing.Owner{owner})
+		for i := range kept {
+			kept[i].Doctrines = slices.DeleteFunc(kept[i].Doctrines, func(o module.NamedChoice) bool { return o.ID == d.ID })
+		}
+		if len(kept) > 0 && len(kept[0].Doctrines) > 0 {
+			view.AddWindow = module.OfferDoctrines(view.Fits, kept, view.Roles, module.DoctrineURL(d.ID), r.URL.Query().Get("add"))
+		}
+	}
 	view.Full = len(view.Fits) >= doctrineFitsMost
 	counts := map[string]int{}
 	for _, fit := range view.Fits {
@@ -550,20 +562,12 @@ func (app *mod) doctrineFitSource(r *http.Request) (doc *fitview.FitDoc, problem
 		}
 		return &doc, "", 0
 	}
-	if id, _ := strconv.ParseInt(r.Form.Get("fit"), 10, 64); id > 0 {
-		row, err := app.queries.GetLocalFitting(ctx, db.GetLocalFittingParams{ID: id, UserID: userID})
-		if err != nil {
-			return nil, "That is not one of your saved fits.", 0
-		}
-		return read(row.ItemsJson)
-	}
-	// Picked from the suggestions: a fit saved here, or an in-game fit
-	// of one of the account's characters.
+	// Named by a card or a suggestion (module.FitCard.Pick).
 	if pick := r.Form.Get("pick"); pick != "" {
 		kind, rest, _ := strings.Cut(pick, ":")
+		id, _ := strconv.ParseInt(rest, 10, 64)
 		switch kind {
 		case "local":
-			id, _ := strconv.ParseInt(rest, 10, 64)
 			if row, err := app.queries.GetLocalFitting(ctx, db.GetLocalFittingParams{ID: id, UserID: userID}); err == nil {
 				return read(row.ItemsJson)
 			}
@@ -574,8 +578,18 @@ func (app *mod) doctrineFitSource(r *http.Request) (doc *fitview.FitDoc, problem
 					return app.deps.FitBuilder().FitDocFromESI(ctx, mine.fit), "", 0
 				}
 			}
+		case "public":
+			if row, err := app.queries.GetPublicFitting(ctx, id); err == nil {
+				return read(row.ItemsJson)
+			}
+			return nil, "That public fit is gone.", 0
+		case "copy":
+			if doc, ok := app.deps.DoctrineFitDoc(ctx, userID, id); ok {
+				return doc, "", 0
+			}
+			return nil, "That fit is not in a doctrine you can read.", 0
 		}
-		return nil, "That fit is not one of yours any more. Pick it from the list again.", 0
+		return nil, "That fit is not one of yours any more. Pick it again.", 0
 	}
 	// Typed, not picked: the fit of that name, saved here or in game.
 	if name := strings.TrimSpace(r.Form.Get("fit_name")); name != "" {
@@ -591,19 +605,6 @@ func (app *mod) doctrineFitSource(r *http.Request) (doc *fitview.FitDoc, problem
 			}
 		}
 		return nil, "None of your fits is called " + name + ". Pick one from the list.", 0
-	}
-	if id, _ := strconv.ParseInt(r.Form.Get("public"), 10, 64); id > 0 {
-		row, err := app.queries.GetPublicFitting(ctx, id)
-		if err != nil {
-			return nil, "That public fit is gone.", 0
-		}
-		return read(row.ItemsJson)
-	}
-	if id, _ := strconv.ParseInt(r.Form.Get("copy"), 10, 64); id > 0 {
-		if doc, ok := app.deps.DoctrineFitDoc(ctx, userID, id); ok {
-			return doc, "", 0
-		}
-		return nil, "That fit is not in a doctrine you can read.", 0
 	}
 	if text := strings.TrimSpace(r.Form.Get("eft")); text != "" {
 		if len(text) > doctrineEFTMax {
@@ -640,8 +641,9 @@ func (app *mod) accountEVEFits(ctx context.Context, userID int64) []eveFit {
 	return out
 }
 
-// handleDoctrineFitAdd copies a fit into a doctrine
-// (POST /doctrines/{doctrineID}/fits/add).
+// handleDoctrineFitAdd copies a fit into a doctrine: the one in the address
+// (POST /doctrines/{doctrineID}/fits/add), or the one picked on a fit's card
+// (POST /doctrines/fits/add).
 func (app *mod) handleDoctrineFitAdd(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := app.deps.UserID(ctx)
@@ -651,12 +653,12 @@ func (app *mod) handleDoctrineFitAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := module.DoctrineURL(d.ID)
-	if next := r.Form.Get("next"); module.IsLocalPath(next) &&
-		(strings.HasPrefix(next, doctrineFitsPath+"?") || strings.HasPrefix(next, module.PublicFitsPath+"?")) {
+	if next := r.Form.Get("next"); module.IsLocalPath(next) && (strings.HasPrefix(next, doctrinesPath) || strings.HasPrefix(next, "/fittings/")) {
 		path = next
 	}
 	back := app.deps.FlashBack(w, r, path)
-	if n, err := app.queries.CountDoctrineFits(ctx, d.ID); err != nil || n >= doctrineFitsMost {
+	has, err := app.queries.ListDoctrineFits(ctx, []int64{d.ID})
+	if err != nil || len(has) >= doctrineFitsMost {
 		back(fmt.Sprintf("A doctrine holds up to %d fits.", doctrineFitsMost))
 		return
 	}
@@ -680,6 +682,10 @@ func (app *mod) handleDoctrineFitAdd(w http.ResponseWriter, r *http.Request) {
 	}
 	doc.Name = name
 	raw, err := json.Marshal(doc)
+	if slices.ContainsFunc(has, func(f db.DoctrineFit) bool { return f.ItemsJson == string(raw) && f.FleetRole == role }) {
+		back(name + " is already in " + d.Name + ".")
+		return
+	}
 	var fitID int64
 	if err == nil {
 		fitID, err = app.queries.AddDoctrineFit(ctx, db.AddDoctrineFitParams{
@@ -924,9 +930,8 @@ func doctrineFitCard(fit db.DoctrineFit) module.FitCard {
 	open := "/fittings/?doctrine=" + module.IDString(fit.ID)
 	card := module.FitCard{
 		ID: fit.ID, Name: fit.Name, URL: open, OpenURL: open, Updated: fit.AddedAt,
-		ShipTypeID: fit.ShipTypeID, Role: fit.FleetRole, Note: fit.Note, Items: fit.ItemsJson,
+		ShipTypeID: fit.ShipTypeID, Role: fit.FleetRole, Note: fit.Note, Items: fit.ItemsJson, Pick: "copy:" + module.IDString(fit.ID),
 	}
-	card.AddsAs("copy")
 	return card
 }
 
@@ -949,6 +954,9 @@ func (app *mod) handleCorpFits(w http.ResponseWriter, r *http.Request) {
 	browser, cards := app.corpFitBrowser(ctx, owner, chosen, r.URL.Query())
 	view.Browser = browser.Run(cards)
 	view.Browser.AddTo(chosen, app.deps.FleetRoles())
+	if kept := app.deps.DoctrinesKept(ctx, userID, []standing.Owner{owner}); chosen == nil && len(kept) > 0 && len(kept[0].Doctrines) > 1 {
+		view.Browser.AddWindow = module.OfferDoctrines(view.Browser.Cards, kept, app.deps.FleetRoles(), view.Browser.Self, r.URL.Query().Get("add"))
+	}
 	module.ListFitContents(ctx, app.deps.FitBuilder(), view.Browser.Cards)
 	view.Browser.Placeholder = "Fit, ship, module or doctrine…"
 	view.Browser.Where = "in " + view.OwnerName + "'s doctrines"

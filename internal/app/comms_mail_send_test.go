@@ -129,6 +129,12 @@ func TestMailSend(t *testing.T) {
 		t.Fatalf("%d mail(s) posted after a shared name, want still 1", n)
 	}
 
+	// A reply names the pilot, so it goes to the pilot.
+	send("90000001", "Signal Works (pilot)", "Re: Hello", "Hello")
+	if got := transport.sent()[1]; !strings.Contains(got, `"recipients":[{"recipient_id":93300002,"recipient_type":"character"}]`) {
+		t.Fatalf("reply payload = %s, want only the pilot", got)
+	}
+
 	// Several recipients, one of them typed and ticked.
 	if code, page := postForm(t, app, cookie, "/mail/send/", url.Values{
 		"character": {"90000001"}, "to": {"member one, Signal Works (corporation), "}, "contact": {"Member One (pilot)"},
@@ -137,7 +143,7 @@ func TestMailSend(t *testing.T) {
 		t.Fatalf("mail to two: status %d, want it sent", code)
 	}
 	payload.Recipients = nil
-	if err := json.Unmarshal([]byte(transport.sent()[1]), &payload); err != nil {
+	if err := json.Unmarshal([]byte(transport.sent()[2]), &payload); err != nil {
 		t.Fatal(err)
 	}
 	if got := fmt.Sprint(payload.Recipients); got != "[{93300001 character} {98000002 corporation}]" {

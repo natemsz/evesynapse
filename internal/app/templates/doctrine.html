@@ -12,7 +12,7 @@
 {{if .Tags}}<p class="tag-row">{{range .Tags}}{{if $.Doctrine.Member}}<a href="/doctrines/?owner={{$.Doctrine.OwnerKey}}&amp;tag={{.}}">#{{.}}</a>{{else}}#{{.}}{{end}} {{end}}</p>{{end}}
 {{if .Description}}<p class="co-lede op-description">{{.Description}}</p>{{end}}
 
-{{if .RoleCounts}}<ul class="doctrine-roles" role="list" aria-label="Fits by part">{{range .RoleCounts}}<li><span class="fl-swatch {{roleClass .Role}}" aria-hidden="true"></span>{{.Role}} <b>{{.Count}}</b></li>{{end}}</ul>{{end}}
+{{if .RoleCounts}}<ul class="doctrine-roles" role="list" aria-label="Fits by role">{{range .RoleCounts}}<li><span class="fl-swatch {{roleClass .Role}}" aria-hidden="true"></span>{{.Role}} <b>{{.Count}}</b></li>{{end}}</ul>{{end}}
 {{if .Keeps}}
 <div class="l-stack doctrine-work">
 <div class="l-seg" role="tablist" aria-label="Doctrine" data-tabs hidden>
@@ -27,6 +27,7 @@
 {{end}}
 {{if .Fits}}
 {{template "fitcards" .Fits}}
+{{with .AddWindow}}{{template "fitadd" .}}{{end}}
 <p class="prose">The fitting tool shows a fit's numbers with your own skills and what you still have to train. To import a fit in game, copy its text and use "Import from clipboard" in the fitting window.</p>
 {{else}}
 <p class="co-note">No fits in this doctrine yet.{{if .Keeps}} Add some under Manage.{{end}}</p>
@@ -49,7 +50,7 @@
     <input type="hidden" name="pick" id="doctrine-myfit-id" value="">
     <span class="field-hint">Fits saved here and your characters' in-game fits. Type a fit's or a ship's name and pick from the list.</span></div>
   <div class="form-grid">
-    <label class="field"><span class="field-label">Part in the fleet</span>
+    <label class="field"><span class="field-label">Role in the fleet</span>
       <select name="fleet_role"><option value="">—</option>{{range .Roles}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>
     <label class="field"><span class="field-label">Note</span>
       <input type="text" name="note" maxlength="200" placeholder="e.g. Mainline, bring 2 sets of scripts"></label>
@@ -63,7 +64,7 @@
   <label class="field"><span class="field-label">EFT text, as the game and other tools copy it</span>
     <textarea name="eft" rows="6" required placeholder="[Guardian, Fleet logi]&#10;Damage Control II&#10;…"></textarea></label>
   <div class="form-grid">
-    <label class="field"><span class="field-label">Part in the fleet</span>
+    <label class="field"><span class="field-label">Role in the fleet</span>
       <select name="fleet_role"><option value="">—</option>{{range .Roles}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>
     <label class="field"><span class="field-label">Note</span>
       <input type="text" name="note" maxlength="200"></label>

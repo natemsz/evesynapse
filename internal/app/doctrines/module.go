@@ -54,6 +54,7 @@ var Module = module.Module{
 		r.With(deps.AnonPages()).Get("/doctrines/{doctrineID}", h((*mod).handleDoctrine))
 		auth.Post("/doctrines/{doctrineID}/save", h((*mod).handleDoctrineSave))
 		auth.Post("/doctrines/{doctrineID}/delete", h((*mod).handleDoctrineDelete))
+		auth.Post("/doctrines/fits/add", h((*mod).handleDoctrineFitAdd))
 		auth.Post("/doctrines/{doctrineID}/fits/add", h((*mod).handleDoctrineFitAdd))
 		auth.Post("/doctrines/{doctrineID}/fits/{fitID}/remove", h((*mod).handleDoctrineFitRemove))
 	},

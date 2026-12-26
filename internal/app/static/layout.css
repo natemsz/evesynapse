@@ -1561,7 +1561,7 @@ tbody tr[data-row-sel] { cursor: pointer; }
 }
 .l-card-foot > :is(button, a):is(:hover, :focus-visible) { color: var(--text-bright); }
 .l-card-foot svg { width: 18px; height: 18px; }
-.l-card-foot > .l-card-icon { margin-left: auto; }
+.l-card-foot > .l-card-icon:not(.l-card-icon + *) { margin-left: auto; }
 @media (pointer: coarse) {
   .l-card-foot > :is(button, a), .l-card-icon { min-width: var(--tap); min-height: var(--tap); }
 }

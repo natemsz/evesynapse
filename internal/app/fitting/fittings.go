@@ -140,6 +140,10 @@ func (app *tool) handleFittingsSaved(w http.ResponseWriter, r *http.Request) {
 		if c.Delete != nil {
 			c.Delete.Next = view.Browser.Self
 		}
+		c.Pick = "local:" + module.IDString(c.ID)
+		if c.Saved == module.FitSavedEVE {
+			c.Pick = "eve:" + module.IDString(view.CharacterID) + ":" + module.IDString(c.ID)
+		}
 		if view.CharacterID > 0 {
 			which := "local"
 			if c.Saved == module.FitSavedEVE {
@@ -148,6 +152,9 @@ func (app *tool) handleFittingsSaved(w http.ResponseWriter, r *http.Request) {
 			c.PlanURL = "/skills/plans/fit?character=" + module.IDString(view.CharacterID) + "&" + which + "=" + module.IDString(c.ID)
 		}
 	}
+	userID := app.deps.UserID(ctx)
+	kept := app.deps.DoctrinesKept(ctx, userID, app.deps.DoctrineOwners(ctx, userID))
+	view.Browser.AddWindow = module.OfferDoctrines(view.Browser.Cards, kept, app.deps.FleetRoles(), view.Browser.Self, r.URL.Query().Get("add"))
 	app.deps.Render(ctx, w, http.StatusOK, "fittings_saved.html", data)
 }
 

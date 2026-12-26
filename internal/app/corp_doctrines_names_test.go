@@ -38,7 +38,7 @@ func TestDoctrineFitBrowserSearchesItemNames(t *testing.T) {
 	if len(made) != 1 {
 		t.Fatalf("doctrines %+v, want the one made", made)
 	}
-	f.post(director, module.DoctrineURL(made[0].ID)+"/fits/add", url.Values{"fit": {strconv.FormatInt(fit.ID, 10)}})
+	f.post(director, module.DoctrineURL(made[0].ID)+"/fits/add", url.Values{"pick": {"local:" + strconv.FormatInt(fit.ID, 10)}})
 
 	_, body := getPage(t, f.app, director, doctrineFitsPath+"?q=test+module")
 	mustContain(t, "corporate fits by module name", body, `">Named Fit</a>`)

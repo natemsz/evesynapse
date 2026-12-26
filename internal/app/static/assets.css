@@ -104,7 +104,8 @@
 .can-go { flex: none; color: var(--muted); font-size: var(--fs-xl); }
 
 /* The matrix table. */
-.amx-table { margin: 0.9rem 0 0; background: var(--row-alt); border: 1px solid var(--box-edge); }
+.amx-table { margin: 0.9rem 0 0; background: var(--row-alt); border: 1px solid var(--box-edge); border-collapse: separate; border-spacing: 0; border-radius: var(--r-sm); overflow: clip; }
+.amx-table > tbody:last-child > tr:last-child > td { border-bottom: 0; }
 /* The figures take the width they need and no more, so none is cut
    when the inspector column is open; the item and its loadout share
    the rest, and the loadout chips wrap inside theirs. */

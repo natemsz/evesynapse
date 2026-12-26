@@ -77,6 +77,7 @@ var dataPieces = []Piece{
 			{`data-col="figure"`, "on a header cell: this column is the headline figure, on the title's line at the right edge"},
 			{`data-col="extra"`, "on a header cell: this column is left out when there is no room"},
 			{".num", "on a header cell and its cells: figures, aligned right"},
+			{".mid", "on a header cell and its cells: a short mark of its own width (a badge, a trend line, a percent change), centered under its heading"},
 			{".pos, .neg", "on a cell: good news in green, bad news in red, in the reader's own colors"},
 			{".narrow-only", "on text in a cell: it shows only when the table is not a table, such as a unit the header gave"},
 			{".wide-only", "on text in a cell: it shows only while the table is a table, such as a second line a phone can do without"},

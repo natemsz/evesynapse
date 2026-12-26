@@ -1168,6 +1168,10 @@ rect.l-flow-down { fill: var(--bad); }
 #main-content table.is-natural { width: max-content; min-width: 0; max-width: none; }
 /* Figures: .num on a header cell and on the cells under it. */
 :is(th, td).num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A short mark of its own width (a badge, a trend line, a percent change)
+   sits centered under its heading: .mid, on both cells as .num is. */
+table:not(.is-narrow) :is(th, td).mid { text-align: center; }
+table:not(.is-narrow) td.mid > :is(svg, .l-cluster) { margin-inline: auto; justify-content: center; }
 /* A table of many columns: its headings wrap, so the figures set the
    widths. */
 .wrap-heads th { white-space: normal; vertical-align: bottom; line-height: 1.2; }

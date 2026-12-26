@@ -46,13 +46,13 @@
       <h3 class="fo-h">Sell orders</h3>
       {{if .Sells}}<div class="tw">
 <table class="fo-table co-otable" data-narrow="cards">
-  <thead><tr><th data-col="title">Item</th><th class="num" data-col="figure">Price</th><th data-col="extra">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="num">Left</th><th>Location</th><th>Expires</th><th>Issued by</th></tr></thead>
+  <thead><tr><th data-col="title">Item</th><th class="num" data-col="figure">Price</th><th class="mid" data-col="extra">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="num">Left</th><th>Location</th><th>Expires</th><th>Issued by</th></tr></thead>
   <tbody>
   {{range .SellRows}}
     <tr class="co-orow{{if .Bad}} order-beaten{{end}}" data-search="{{.Item}} {{.Location.Name}} {{.Region}} {{.IssuedBy}}">
       <td><span class="fo-item"><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg">{{itemLink .TypeID .Item}}</span></td>
       <td class="num">{{sparkFigFallback .Price .Spark}}</td>
-      <td class="fo-trend" data-col="extra">{{.Line}}</td>
+      <td class="mid fo-trend" data-col="extra">{{.Line}}</td>
       <td>{{if .Status}}<span class="fo-pill {{.Tone}}">{{.Status}}</span>{{end}}</td>
       <td>{{if .Heat}}<span class="fo-heat {{.HeatTone}}" title="{{.HeatNote}}">{{.Heat}}</span>{{end}}</td>
       <td class="num"><span class="fo-vol">{{.Volume}}</span>{{template "meter" .LeftPct}}</td>
@@ -69,13 +69,13 @@
       <h3 class="fo-h">Buy orders</h3>
       {{if .Buys}}<div class="tw">
 <table class="fo-table co-otable" data-narrow="cards">
-  <thead><tr><th data-col="title">Item</th><th class="num" data-col="figure">Price</th><th data-col="extra">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="num">Left</th><th>Location</th><th>Expires</th><th>Issued by</th></tr></thead>
+  <thead><tr><th data-col="title">Item</th><th class="num" data-col="figure">Price</th><th class="mid" data-col="extra">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="num">Left</th><th>Location</th><th>Expires</th><th>Issued by</th></tr></thead>
   <tbody>
   {{range .BuyRows}}
     <tr class="co-orow{{if .Bad}} order-beaten{{end}}" data-search="{{.Item}} {{.Location.Name}} {{.Region}} {{.IssuedBy}}">
       <td><span class="fo-item"><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg">{{itemLink .TypeID .Item}}</span></td>
       <td class="num">{{sparkFigFallback .Price .Spark}}</td>
-      <td class="fo-trend" data-col="extra">{{.Line}}</td>
+      <td class="mid fo-trend" data-col="extra">{{.Line}}</td>
       <td>{{if .Status}}<span class="fo-pill {{.Tone}}">{{.Status}}</span>{{end}}</td>
       <td>{{if .Heat}}<span class="fo-heat {{.HeatTone}}" title="{{.HeatNote}}">{{.Heat}}</span>{{end}}</td>
       <td class="num"><span class="fo-vol">{{.Volume}}</span>{{template "meter" .LeftPct}}</td>

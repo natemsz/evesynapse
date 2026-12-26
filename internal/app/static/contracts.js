@@ -139,12 +139,6 @@
       row.classList.toggle("yours", !!link && abmPickID(link.getAttribute("href")) === id);
     });
   }
-  function abmPush(url) {
-    try {
-      window.EveSynapseContent.keepScroll();
-      window.history.pushState({ esSwap: 1, scroll: window.scrollY }, "", url);
-    } catch (e) { /* private mode: the pane still lands */ }
-  }
   function abmOpen(con, id, href) {
     var seq = ++abmPickSeq;
     // A newer pick cancels the pick still in flight; the
@@ -155,15 +149,17 @@
     abmInflight = window.AbortController ? new AbortController() : null;
     var ctrl = abmInflight;
     abmListScroll = window.scrollY;
+    // Asked for first: the panel's address takes this page's filters.
+    var panel = abmFetchFrag(id, ctrl);
+    window.EveSynapseContent.stepTo(href);
     abmMarkPicked(con, id);
     con.setAttribute("data-depth", "2");
     abmSetPane(con, '<aside class="l-pane l-pane--insp insp abm-insp" aria-label="Selected rolled item"><p class="muted cs-panel-loading">Loading\u2026</p></aside>');
     if (window.EveSynapseContent.panes(con) === 1) con.scrollIntoView();
-    abmFetchFrag(id, ctrl).then(function (html) {
+    panel.then(function (html) {
       if (abmInflight === ctrl) abmInflight = null;
       if (seq !== abmPickSeq || !document.contains(con)) return;
       abmSetPane(con, html);
-      abmPush(href);
     }).catch(function (err) {
       if (abmInflight === ctrl) abmInflight = null;
       if (seq !== abmPickSeq) return;
@@ -177,10 +173,10 @@
   function abmClose(con, href) {
     abmPickSeq++;
     abmAbortInflight();
+    window.EveSynapseContent.stepTo(href);
     abmSetPane(con, "");
     con.setAttribute("data-depth", "1");
     abmMarkPicked(con, "");
-    abmPush(href);
     if (window.EveSynapseContent.panes(con) === 1) window.scrollTo(0, abmListScroll);
   }
   function abmPlainClick(e) {

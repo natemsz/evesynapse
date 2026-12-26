@@ -462,6 +462,16 @@ test("a fragment-only history move is left to the browser", async function () {
   assert.deepEqual(env.scrolls, []);
 });
 
+test("back closes a pane the page opened in place", async function () {
+  const env = makeEnv();
+  loadSwap(env);
+  env.win.EveSynapseContent.stepTo("https://app.test/characters/?open=1");
+  env.mainEl.innerHTML = "HOME, OPEN";
+  env.win.location.href = "https://app.test/characters/";
+  env.firePopstate({ esSwap: 1, scroll: 0 });
+  await waitFor(function () { return env.mainEl.innerHTML === "HOME"; }, "the page without its pane");
+});
+
 test("back to a cached page restores without fetching or pushing", async function () {
   const env = makeEnv();
   loadSwap(env);

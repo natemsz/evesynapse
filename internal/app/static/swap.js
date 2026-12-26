@@ -839,8 +839,20 @@
   function keepScroll(url) {
     window.history.replaceState(
       Object.assign({}, window.history.state, { esSwap: 1, scroll: window.scrollY }), "", url || window.location.href);
+    if (url) docURL = window.location.href.split("#")[0];
+  }
+  // stepTo is a history step a page takes by itself: it already shows what
+  // is at url (a pane it opened in place), and Back returns to where the
+  // reader was.
+  function stepTo(url) {
+    try {
+      keepScroll();
+      window.history.pushState({ esSwap: 1, scroll: window.scrollY }, "", url);
+      docURL = window.location.href.split("#")[0];
+    } catch (e) { /* private mode: the page changed all the same */ }
   }
   window.EveSynapseContent.keepScroll = keepScroll;
+  window.EveSynapseContent.stepTo = stepTo;
 
   function scrollToTarget(id) {
     var el = id && document.getElementById ? document.getElementById(id) : null;

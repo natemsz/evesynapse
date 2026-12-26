@@ -2074,6 +2074,12 @@ Assets and the Character overview are the worked examples.
 - **A script asks how many panes show.** `EveSynapseContent.panes(con)`
   is 1 in the phone's form, 2 or 3 side by side, and 0 without a
   console. Don't measure the width for it.
+- **A script that opens a pane in place says so.**
+  `EveSynapseContent.stepTo(href)` adds the step to the browser's
+  history, so Back closes the pane again. Call it before the page
+  changes, while the reader's place can still be read. Never call
+  `pushState` yourself: Back would change the address and leave the
+  page as it is.
 - **The console shows as many panes as fit, always the deepest.**
   70rem and up: all three side by side (the inspector's column
   opens with it). 46 to 70rem: directory and main, and an open

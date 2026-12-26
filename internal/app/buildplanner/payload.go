@@ -349,6 +349,8 @@ type planPayload struct {
 	IndexPct   float64 `json:"indexPct"`
 	IndexKnown bool    `json:"indexKnown"`
 	PricesNote string  `json:"pricesNote"`
+	InputBuy   bool    `json:"-"`
+	OutputBuy  bool    `json:"-"`
 	// Slots and RxSlots are the manufacturing and reaction slots the
 	// jobs go to; Split is set when long ones are split over them.
 	Slots        int    `json:"slots"`
@@ -753,6 +755,8 @@ type planPricing struct {
 	Orders             map[int64]pricing.SellBook
 	Market, MarketName string
 	Note               string
+	// InputBuy bids for the inputs, OutputBuy sells to the buy orders.
+	InputBuy, OutputBuy bool
 }
 
 // planMarket prices the blueprint closure at the picked market (supports
@@ -772,14 +776,15 @@ func (app *planner) planMarket(ctx context.Context, q url.Values, ids []int64, p
 			m.MarketName = reg.Name
 		}
 	}
-	inputBuy := strings.EqualFold(strings.TrimSpace(q.Get("input_mode")), "buy")
-	outputBuy := strings.EqualFold(strings.TrimSpace(q.Get("output_mode")), "buy")
+	m.InputBuy = strings.EqualFold(strings.TrimSpace(q.Get("input_mode")), "buy")
+	m.OutputBuy = strings.EqualFold(strings.TrimSpace(q.Get("output_mode")), "buy")
+	standIn := "The Forge's prices"
 	forge, err := app.deps.GetItemPrices(ctx, plannerForgeRegionID, ids)
 	if err != nil {
 		logging.Errorf("planner: Forge prices: %v", err)
-		m.Prices = resolvePlanPrices(ids, app.deps.HouseValues(ctx, ids))
+		m.Prices, standIn = resolvePlanPrices(ids, app.deps.HouseValues(ctx, ids)), "default prices"
 	} else {
-		m.Prices, _ = planUnitPrices(forge, plannerForgeRegionID, productID, inputBuy, outputBuy)
+		m.Prices, _ = planUnitPrices(forge, plannerForgeRegionID, productID, m.InputBuy, m.OutputBuy)
 	}
 	maps.Copy(m.Rows, forge)
 	rows := forge
@@ -788,12 +793,12 @@ func (app *planner) planMarket(ctx context.Context, q url.Values, ids []int64, p
 	}
 	if err != nil {
 		logging.Errorf("planner: region prices: %v", err)
-		m.Note = m.MarketName + " prices are unavailable; default prices shown."
+		m.Note = m.MarketName + " prices are unavailable; " + standIn + " shown."
 		return m
 	}
-	local, stamp := planUnitPrices(rows, regionID, productID, inputBuy, outputBuy)
+	local, stamp := planUnitPrices(rows, regionID, productID, m.InputBuy, m.OutputBuy)
 	if len(local) == 0 {
-		m.Note = m.MarketName + " has no market prices on file yet; default prices shown."
+		m.Note = m.MarketName + " has no market prices on file yet; " + standIn + " shown."
 		return m
 	}
 	maps.Copy(m.Prices, local)
@@ -801,12 +806,12 @@ func (app *planner) planMarket(ctx context.Context, q url.Values, ids []int64, p
 		m.Rows[id] = rows[id].ValuedAt(forge[id])
 	}
 	inLabel, outLabel := "sell", "sell"
-	if inputBuy {
+	if m.InputBuy {
 		inLabel = "buy"
 	} else if m.Orders = app.planSellOrders(ctx, regionID, ids, rows, forge); m.Orders != nil {
 		inLabel = "sell walk"
 	}
-	if outputBuy {
+	if m.OutputBuy {
 		outLabel = "buy"
 	}
 	m.Note = "Inputs at " + m.MarketName + " " + inLabel + "; output at " + outLabel
@@ -1087,6 +1092,7 @@ func (app *planner) buildPlanPayloadView(ctx context.Context, a planPayloadArgs)
 	nameOf := a.NameOf
 	p := buildPlanPayload(a.Trees, productID, a.Pricing.Prices, a.Crew, nameOf, planOriginClassifier(a.Groups))
 	p.Market, p.MarketName, p.PricesNote = a.Pricing.Market, a.Pricing.MarketName, a.Pricing.Note
+	p.InputBuy, p.OutputBuy = a.Pricing.InputBuy, a.Pricing.OutputBuy
 	p.SystemID, p.SystemName = systemID, systemName
 	if a.Index != nil {
 		p.IndexKnown, p.IndexPct = true, *a.Index*100

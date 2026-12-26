@@ -489,7 +489,7 @@ func TestPlannerRegionWithoutRowsFallsBackToGuide(t *testing.T) {
 	if p.Market != "10000043" {
 		t.Errorf("market = %q, want the picked region id", p.Market)
 	}
-	if !strings.Contains(p.PricesNote, "has no market prices on file yet; default prices shown.") {
+	if !strings.Contains(p.PricesNote, "has no market prices on file yet; The Forge's prices shown.") {
 		t.Errorf("prices note = %q, want the fallback note", p.PricesNote)
 	}
 	// Same totals as the plain Jita-market plan: 142.16 landed

@@ -15,7 +15,7 @@
 
   <div class="l-sidebar l-sidebar--end ch-top">
     <section class="l-panel">
-      <h2>Your channels{{if .Channels}} <span class="ch-cnt">{{len .Channels}}</span>{{end}}</h2>
+      <h2>Your channels{{if .Channels}} <span class="cnt">{{len .Channels}}</span>{{end}}</h2>
       {{if .Channels}}<ul class="ch-chans">
         {{range .Channels}}<li>
           <a class="ch-chan" href="/intel/channels/{{.ID}}/">
@@ -30,7 +30,7 @@
       <p class="prose">Reports come in three ways: typed on the channel's page or the map, pasted from an in-game intel chat, or sent for you by <a href="#axon">EveSynapse Axon</a> while you play.</p>
     </section>
 
-    <form class="l-panel op-form ch-form" method="post" action="/intel/channels/create">
+    <form class="l-panel ch-form" method="post" action="/intel/channels/create">
       <h2>New channel</h2>
       <label class="field"><span class="field-label">Name</span>
         <input type="text" name="name" maxlength="60" required placeholder="e.g. Delve Intel"></label>
@@ -85,7 +85,7 @@
         </ul>
         <p class="prose">Axon is paired. <a href="evesynapse-axon://open">Open Axon on this computer</a>. If nothing opens, <a href="https://github.com/natemsz/axon/releases/latest" rel="noopener">get the latest Axon</a> and run it once to update.</p>
         {{else}}<p class="prose">None yet.</p>{{end}}
-        <form class="op-form ch-form" method="post" action="/intel/channels/pairing">
+        <form class="ch-form" method="post" action="/intel/channels/pairing">
           <label class="field"><span class="field-label">Computer name</span>
             <input type="text" name="name" maxlength="40" placeholder="e.g. Home PC"></label>
           <button type="submit" class="btn">Make a pairing code</button>

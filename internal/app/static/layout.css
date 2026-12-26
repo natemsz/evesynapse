@@ -1465,6 +1465,12 @@ tbody tr[data-row-sel] { cursor: pointer; }
   padding: 0.8rem 0.7rem;
   border-bottom: 1px solid var(--hairline);
 }
+/* The figure beside the title stays on one line. On a phone its half
+   grows to hold it, up to ten trillion ISK at 360 pixels. */
+#main-content [data-narrow="cards"].is-narrow > tbody > tr > td[data-col="figure"] { white-space: nowrap; }
+@container page (width < 34rem) {
+  #main-content [data-narrow="cards"].is-narrow > tbody > tr:not([hidden]):has(> [data-col="figure"]) { grid-template-columns: minmax(0, 1fr) minmax(min-content, 1fr); }
+}
 #main-content [data-narrow="cards"].is-narrow > tbody > tr > td[data-col="title"] {
   order: -3;
 }

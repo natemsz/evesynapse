@@ -357,6 +357,8 @@
   --text-bright: #fff;
   --accent: #f26619;
   --gold: #ffd27a;
+  /* A skill at level V, the same gold in every scheme. */
+  --level-v: #ffd27a;
   /* What a figure or a row says about itself, the same three
      everywhere: a gain, a loss, something to look at soon. */
   --good: #2fbf9a;
@@ -1784,7 +1786,7 @@ tbody th { font-weight: 400; }
 /* A count or a note riding on a title ("Contracts 3", "Skill
    directory 24 groups"): one step under the title, muted, in the
    case it was written. */
-:is(h2, h3) > :is(small, .cnt), .ch-cnt, .co-cnt, .l-pane-title small {
+:is(h2, h3) > :is(small, .cnt), .l-pane-title small {
   font-size: var(--fs-xs);
   font-weight: var(--fw-display);
   text-transform: none;
@@ -4283,15 +4285,15 @@ summary.as-select::-webkit-details-marker { display: none; }
 
 /* --- skill level boxes --- Five squares per skill (Go:
    module.SkillLevels): light for trained, gold at V, pulsing blue for
-   the level in training, darker blue for queued, the accent for the
-   levels a plan adds, dark for the rest. */
+   the level in training, darker blue for queued, an outline in the accent for
+   the levels a plan adds, dark for the rest. */
 .lvl { display: inline-flex; gap: 0.18rem; vertical-align: middle; white-space: nowrap; }
 .lvl i { --box: var(--track); flex: none; width: 0.7rem; height: 0.7rem; border: 1px solid var(--box); border-radius: 2px; background: var(--box); }
 .lvl i.on { --box: var(--text); }
-.lvl i.on.max { --box: var(--gold); }
+.lvl i.on.max { --box: var(--level-v); }
 .lvl i.training { --box: var(--info); animation: lvl-pulse 1.2s ease-in-out infinite; }
 .lvl i.queued { --box: color-mix(in srgb, var(--info) 35%, var(--track)); }
-.lvl i.plan { --box: var(--accent); }
+.lvl i.plan { --box: var(--accent); background: none; border-width: 2px; }
 @media (prefers-reduced-motion: reduce) { .lvl i.training { animation: none; } }
 @keyframes lvl-pulse {
   0%, 100% { opacity: 1; }
@@ -4486,9 +4488,7 @@ td.cal-day:hover .cal-add, .cal-add:focus-visible { opacity: 1; }
 .cal-key { padding: 0 0.3rem; border-left: 2px solid var(--track); }
 .cal-key.cal-op { border-left-color: var(--accent); }
 
-.op-form label, .op-signup label { display: inline-flex; align-items: center; gap: 0.4rem; margin-right: 0.75rem; }
-.op-form textarea { display: block; width: min(40rem, 100%); }
-.op-form input[type="text"] { width: min(26rem, 100%); }
+.op-signup label { display: inline-flex; align-items: center; gap: 0.4rem; margin-right: 0.75rem; }
 .op-description { white-space: pre-wrap; max-width: 48rem; }
 /* The op page: the op and your sign-up beside who is coming, while
    the details keep 30rem; the roster under them otherwise. */
@@ -4704,7 +4704,7 @@ table.notify-settings.is-narrow td:has(> .checkselector) { grid-column: 1 / -1; 
   grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
   gap: 0.9rem 1.25rem;
 }
-.field, .op-form label.field {
+.field {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -4722,10 +4722,11 @@ table.notify-settings.is-narrow td:has(> .checkselector) { grid-column: 1 / -1; 
 .field select, .field textarea { display: block; width: 100%; }
 .field textarea { min-height: 7rem; resize: vertical; }
 .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin-top: 0.9rem; }
-.check-row, .op-form label.check-row { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0 0 0.5rem; }
+.check-row { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0 0 0.5rem; }
+.form-grid + .check-row { margin-top: var(--space-2); }
 .check-row input { flex: none; margin: 0.2em 0 0; }
 .chip-list { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.4rem 0 0.25rem; }
-.chip-list label, .op-form .chip-list label {
+.chip-list label {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -4743,7 +4744,7 @@ table.notify-settings.is-narrow td:has(> .checkselector) { grid-column: 1 / -1; 
 .add-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0 0 0.5rem; }
 .add-row .charselector { flex: 1 1 12rem; max-width: none; margin: 0; }
 .add-row .check-row { flex: 1 1 16rem; margin: 0; }
-td .check-row, .op-form td label.check-row { margin: 0; }
+td .check-row { margin: 0; }
 /* A part in a fleet (DPS, Logistics...) has one color everywhere:
    the fleet pages, doctrines and loadouts (roleClass in templates). */
 .fl-r-dps { --fl-r: #3987e5; }

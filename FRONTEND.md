@@ -1615,7 +1615,7 @@ it. Find the job here and use its part as it is.
 | A status word or a kind | a badge, which sets its color and nothing else | the box comes from the word's color (style.css, "The box a badge") |
 | The state of a row or a card | a colored left edge | it lines up down a list; a colored top would read as an opening figure |
 | A share of a whole | `.l-meter`, in `--data` unless it carries a state | a colored bar means something is good, bad or running out |
-| A skill's levels | the five boxes of `module.SkillLevels` | light is trained, blue is in the queue, orange is only planned, and gold is level V |
+| A skill's levels | the five boxes of `module.SkillLevels` | light is trained, blue is in the queue, an outline is only planned, and gold is level V |
 | More pages | the `pager` partial; a feed that has no count puts its "Older" link in `.l-pager` | one place and one look for "there is more" |
 | A point in time | `humanize.Moment`: `Jan 24, 16:05 UTC`, with the year when it is not this one; a column of records keeps `2026-01-24 16:05 UTC` (`humanize.Finish`) | a sentence reads like a sentence, and a column lines up |
 
@@ -2245,7 +2245,7 @@ With less room: the bar moves under its figure when there is no room beside it. 
 - `--l-meter-fill`: the same way: the bar's color
 - `--l-meter-figure`: around a list of them: one width for every figure, so the bars line up
 
-**Level boxes** (`/dev/kit/levels`). A skill's five levels as boxes: trained, in training, queued, planned or none. All of them are gold at level V. Build them with module.SkillLevels, which also writes them out for a screen reader.
+**Level boxes** (`/dev/kit/levels`). A skill's five levels as boxes: trained, in training, queued, planned (an outline) or none. All of them are gold at level V, in every color scheme. Build them with module.SkillLevels, which also writes them out for a screen reader.
 With less room: they stay on one line.
 
 **Pager** (`/dev/kit/pager`). First, previous, next and last page. Build it with module.BuildPageNav. It draws nothing when there is only one page. With Count set it says how many things the pages hold, also on a single page.
@@ -2332,9 +2332,16 @@ With less room: they keep their size and are tall enough to press with a thumb.
 - `data-confirm`: on a form: the question asked before it is sent
 - `data-copy-text`: on a button, with data-copy: the text it copies
 
-**Fields** (`/dev/kit/fields`). A form's fields. Each is a label around its caption and its control. A plain select gets the site's own list by itself.
-With less room: two fields to a row, with the button across the whole width under them.
+**Fields** (`/dev/kit/fields`). A form's fields, each with its name over its control. A plain select gets the site's own list by itself.
+With less room: the fields go under each other, each as wide as the form.
 
+- `.form-grid`: holds the fields: as many to a row as fit
+- `.field`: a label around its name, its control and its hint
+- `.field.wide`: a field that takes the whole row
+- `.field-label`: the name
+- `.field-hint`: a short line under the control
+- `.check-row`: a label around a checkbox and its words
+- `.form-actions`: holds the buttons under the fields
 - `{{template "options" .}}`: inside a select: its choices, from module.Options. Pick marks the one in force, Known falls back to the first one
 
 **Settings** (`/dev/kit/settings`). Choices that each need a sentence: what it is and what it does at the left, its control at the right. Use it for a page of settings, where Fields would leave the reader guessing. It measures itself, so it works in a panel or beside another one.

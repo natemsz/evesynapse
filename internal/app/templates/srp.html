@@ -29,8 +29,8 @@
 <div class="l-stack srp-work">
 {{if $tabs}}
 <div class="l-seg" role="tablist" aria-label="Ship replacement" data-tabs hidden>
-  {{if and $corp.Handles $corp.Open}}<button type="button" role="tab" id="srp-handle-tab" aria-controls="srp-handle" aria-selected="true">Requests to handle <span class="co-cnt">{{$corp.OpenCount}}</span></button>{{end}}
-  <button type="button" role="tab" id="srp-claims-tab" aria-controls="srp-claims" aria-selected="false">Your claims{{with .Mine}} <span class="co-cnt">{{len .}}</span>{{end}}</button>
+  {{if and $corp.Handles $corp.Open}}<button type="button" role="tab" id="srp-handle-tab" aria-controls="srp-handle" aria-selected="true">Requests to handle <span class="cnt">{{$corp.OpenCount}}</span></button>{{end}}
+  <button type="button" role="tab" id="srp-claims-tab" aria-controls="srp-claims" aria-selected="false">Your claims{{with .Mine}} <span class="cnt">{{len .}}</span>{{end}}</button>
   {{if and $corp.Handles (not $corp.Open)}}<button type="button" role="tab" id="srp-handle-tab" aria-controls="srp-handle" aria-selected="false">Requests to handle</button>{{end}}
   {{if or $corp.Keeps $corp.Ledger}}<button type="button" role="tab" id="srp-policies-tab" aria-controls="srp-policies" aria-selected="false">{{if $corp.Keeps}}Policies and ledger{{else}}Ledger{{end}}</button>{{end}}
 </div>
@@ -46,7 +46,7 @@
     <p class="srp-policy">{{$corp.Policy}}</p>
   </section>
   {{end}}
-  <form method="post" action="/srp/request" class="l-panel co-card op-form">
+  <form method="post" action="/srp/request" class="l-panel co-card">
     <input type="hidden" name="owner" value="{{$corp.Key}}">
     <h3>Request a replacement</h3>
     {{if .Losses}}
@@ -116,7 +116,7 @@
       {{if .Earlier}}<p class="hint warn-note">{{.Earlier}}</p>{{end}}
       {{if .Note}}<blockquote class="srp-note"><span class="field-label">Pilot's note</span> {{.Note}}</blockquote>{{end}}
     </div>
-    <form method="post" action="/srp/{{.ID}}/decide" class="op-form srp-decide">
+    <form method="post" action="/srp/{{.ID}}/decide" class="srp-decide">
       <input type="hidden" name="owner" value="{{$corp.Key}}">
       <label class="field"><span class="field-label">Paid, in ISK</span>
         <input type="text" name="payout" value="{{.Suggested}}" inputmode="decimal" autocomplete="off"></label>
@@ -212,7 +212,7 @@
 
 {{/* A replacement policy's form, new or being changed. */}}
 {{define "srp-policy-form"}}
-  <form method="post" action="/srp/policies" class="op-form">
+  <form method="post" action="/srp/policies">
     <input type="hidden" name="owner" value="{{.Owner}}">
     <input type="hidden" name="id" value="{{.ID}}">
     {{if .ID}}<h3>Change {{.Name}}</h3>{{end}}

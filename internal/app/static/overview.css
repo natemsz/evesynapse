@@ -100,7 +100,9 @@
 
 .ov-dirsearch { width: 100%; margin-bottom: 0.55rem; padding: 0.42rem 0.6rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: var(--input-bg); color: var(--text); }
 .ov-dir .dir-sub { display: flex; justify-content: space-between; gap: 0.5rem; }
-.ov-dirsec { margin-top: 1.1rem; }
+/* The clone bay comes after the skill groups in the same pane: it slides
+   over their stuck bar, which is not its heading. */
+.ov-dirsec { position: relative; z-index: 4; margin: 1.1rem calc(-1 * var(--space-4)) 0; padding-inline: var(--space-4); background: var(--ground); }
 .ov-dirsub { margin: 0 0 0.55rem; color: var(--muted); font-size: var(--fs-xs); line-height: 1.5; }
 .ov-main { min-width: 0; }
 .ov-main .crumbs { padding-right: 1.5rem; }
@@ -181,7 +183,7 @@
 .ov-table .ov-nm { font-size: var(--fs-sm); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ov-table .ov-tag { flex: none; }
 .ov-table th.r, .ov-table td.r { text-align: right; }
-.ov-table th:first-child, .ov-table th:last-child { text-align: center; }
+.ov-skills th:first-child, .ov-skills th:last-child { text-align: center; }
 .ov-table tr.sel td { background: var(--glass); }
 .ov-cell { display: flex; align-items: center; gap: 0.6rem; color: var(--text); }
 .ov-cell:hover { text-decoration: none; }

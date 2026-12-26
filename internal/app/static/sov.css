@@ -25,7 +25,6 @@
 .sov-panel { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; scroll-margin-top: calc(var(--subnav-h) + var(--space-4)); }
 .sov-ph { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .sov-ph h2 { margin: 0 auto 0 0; display: inline-flex; align-items: baseline; gap: var(--space-2); }
-.sov-count { padding: 0 0.45rem; border: 1px solid var(--hairline); border-radius: var(--r-xs); color: var(--muted); font-family: var(--font-num); font-size: var(--fs-xs); }
 .sov-search { flex: 0 1 16rem; min-width: 8rem; font-size: var(--fs-xs); }
 .sov-h3 { margin: var(--space-2) 0 0; }
 .sov-note, .sov-empty { margin: 0; color: var(--muted); font-size: var(--fs-xs); }

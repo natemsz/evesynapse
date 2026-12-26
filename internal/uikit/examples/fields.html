@@ -1,5 +1,10 @@
 <form class="l-panel" method="get" action="#">
-  <label>Quantity <input name="quantity" inputmode="numeric" value="100"></label>
-  <label>Station <select name="station">{{template "options" .Data}}</select></label>
-  <button class="btn" type="submit">Work out the price</button>
+  <div class="form-grid">
+    <label class="field"><span class="field-label">Quantity</span>
+      <input type="text" name="quantity" inputmode="numeric" value="100"></label>
+    <label class="field"><span class="field-label">Station</span>
+      <select name="station">{{template "options" .Data}}</select>
+      <span class="field-hint">Where you mean to sell.</span></label>
+  </div>
+  <div class="form-actions"><button class="btn" type="submit">Work out the price</button></div>
 </form>

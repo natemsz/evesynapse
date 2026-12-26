@@ -22,7 +22,7 @@
 <div class="l-sidebar l-sidebar--end ch-top">
 <section class="l-panel ch-main">
   {{if .CanPost}}
-  <form class="op-form ch-report" method="post" action="/intel/channels/{{.ID}}/report">
+  <form class="ch-report" method="post" action="/intel/channels/{{.ID}}/report">
     <h2>Report a sighting</h2>
     <div class="ch-report-row">
       <label class="field"><span class="field-label">System</span>
@@ -41,7 +41,7 @@
 
   <details class="ch-paste">
   <summary>Paste lines from an in-game intel chat instead</summary>
-  <form class="op-form ch-form" method="post" action="/intel/channels/{{.ID}}/report">
+  <form class="ch-form" method="post" action="/intel/channels/{{.ID}}/report">
     <p class="ch-hint">Each line that names a system becomes a report, with counts like “+3”, “5 reds”, and “clr” for clear. Lines without a system are not posted, and you are shown which ones. To send them automatically while you play, use <a href="/intel/channels/#axon">EveSynapse Axon</a>.</p>
     <label class="field"><span class="field-label">Lines</span>
       <textarea name="lines" rows="6" spellcheck="false" placeholder="[ 2026.10.21 11:20:05 ] Scout > 1DQ1-A  Hostile One  Hostile Two +2"></textarea></label>
@@ -60,7 +60,7 @@
 {{/* Known hostiles (pilot_intel.go): added from a pilot's page,
      each with where it was last seen on a public kill. */}}
 <section class="l-panel ch-side">
-  <h2>Known hostiles{{if .Watch}} <span class="ch-cnt">{{len .Watch}}</span>{{end}}</h2>
+  <h2>Known hostiles{{if .Watch}} <span class="cnt">{{len .Watch}}</span>{{end}}</h2>
   {{if .Watch}}<ul class="ch-watch">
     {{range .Watch}}<li>
       <img class="ch-face" src="{{portrait .ID 64}}" alt="" width="32" height="32" loading="lazy">
@@ -87,7 +87,7 @@
 </section>
 
 <div class="ch-cards">
-  {{if .RuleChoices}}<form class="l-panel op-form ch-form" method="post" action="/intel/channels/{{.ID}}/grants">
+  {{if .RuleChoices}}<form class="l-panel ch-form" method="post" action="/intel/channels/{{.ID}}/grants">
     <h3>Share within {{.Org}}</h3>
     <input type="hidden" name="kind" value="rule">
     <label class="field"><span class="field-label">Who</span>
@@ -96,7 +96,7 @@
     <button type="submit" class="btn">Share</button>
     <p class="prose">Checked live: someone who leaves the corporation, loses the role or leaves the group loses access too.</p>
   </form>{{end}}
-  <form class="l-panel op-form ch-form" method="post" action="/intel/channels/{{.ID}}/grants">
+  <form class="l-panel ch-form" method="post" action="/intel/channels/{{.ID}}/grants">
     <h3>{{if .Org}}Give access to anyone else{{else}}Give access{{end}}</h3>
     <label class="field"><span class="field-label">Who</span>
       <select name="kind" data-ch-kind>
@@ -113,7 +113,7 @@
     <button type="submit" class="btn">Give access</button>
   </form>
 
-  <form class="l-panel op-form ch-form" method="post" action="/intel/channels/{{.ID}}/edit">
+  <form class="l-panel ch-form" method="post" action="/intel/channels/{{.ID}}/edit">
     <h3>Name and description</h3>
     <label class="field"><span class="field-label">Name</span>
       <input type="text" name="name" value="{{.Name}}" maxlength="60" required></label>
@@ -123,7 +123,7 @@
     <p class="prose">Axon links an in-game channel with the same name automatically.</p>
   </form>
 
-  <form class="l-panel op-form ch-form ch-danger" method="post" action="/intel/channels/{{.ID}}/delete">
+  <form class="l-panel ch-form ch-danger" method="post" action="/intel/channels/{{.ID}}/delete">
     <h3>Delete this channel</h3>
     <label class="field"><span class="field-label">Type “{{.Name}}” to confirm</span>
       <input type="text" name="confirm" autocomplete="off"></label>

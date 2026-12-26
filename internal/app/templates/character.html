@@ -161,7 +161,7 @@
       <div class="ov-chead"><span>Planetary industry{{if $v.PIKnown}} · {{$v.PIColonies}} colon{{if eq $v.PIColonies 1}}y{{else}}ies{{end}}{{end}}</span></div>
       {{if $v.PIKnown}}
       {{if $v.PISoonestIn}}<div class="ov-pibig">Soonest expiry {{$v.PISoonestIn}}</div>{{else if $v.PISoonest}}<div class="ov-pibig">Soonest expiry {{$v.PISoonest}}</div>{{end}}
-      <div class="ov-pisub">{{if $v.PIExpired}}<span class="bad">{{$v.PIExpired}} extractor{{if ne $v.PIExpired 1}}s{{end}} expired</span> · {{end}}Summary from your colony snapshots. Full detail is in the table below and on <a href="/planets/?character={{$v.CharacterID}}">My Colonies</a>.</div>
+      <div class="ov-pisub">{{if $v.PIExpired}}<span class="bad">{{$v.PIExpired}} extractor{{if ne $v.PIExpired 1}}s{{end}} expired</span> · {{end}}<a href="/planets/?character={{$v.CharacterID}}">My Colonies</a></div>
       {{if $ov.ColonyPills}}<div class="ov-pipills">{{range $ov.ColonyPills}}<span class="ov-pipill {{.Class}}">{{.Planet}} · {{.Label}}</span>{{end}}</div>{{end}}
       {{else}}
       <div class="ov-pisub">Not enabled for this character. <a href="/planets/?character={{$v.CharacterID}}">Re-link it to enable</a>.</div>

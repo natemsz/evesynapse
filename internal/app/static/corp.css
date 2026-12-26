@@ -19,7 +19,6 @@
 .doctrine-read small { display: block; color: var(--muted); font-size: var(--fs-xs); }
 .co-dim { color: var(--muted); }
 .co-hint { color: var(--muted); font-size: var(--fs-md); }
-.co-cnt { margin-left: 0.25rem; }
 
 /* The bar over a table: its filter box, and the controls that act on
    the table (tabs, the add-to-group picker). It wraps on a narrow page,

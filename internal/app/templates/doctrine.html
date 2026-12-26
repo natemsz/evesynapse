@@ -16,7 +16,7 @@
 {{if .Keeps}}
 <div class="l-stack doctrine-work">
 <div class="l-seg" role="tablist" aria-label="Doctrine" data-tabs hidden>
-  <button type="button" role="tab" id="doctrine-fits-tab" aria-controls="doctrine-fits" aria-selected="true">Fits <span class="co-cnt">{{len .Fits}}</span></button>
+  <button type="button" role="tab" id="doctrine-fits-tab" aria-controls="doctrine-fits" aria-selected="true">Fits <span class="cnt">{{len .Fits}}</span></button>
   <button type="button" role="tab" id="doctrine-manage-tab" aria-controls="doctrine-manage" aria-selected="false">Manage</button>
 </div>
 <section role="tabpanel" id="doctrine-fits" aria-labelledby="doctrine-fits-tab">
@@ -39,7 +39,7 @@
 <p class="co-note warn-note">This doctrine is full. Remove a fit to add another.</p>
 {{else}}
 <div class="co-cards">
-<form method="post" action="/doctrines/{{.ID}}/fits/add" class="l-panel co-card op-form">
+<form method="post" action="/doctrines/{{.ID}}/fits/add" class="l-panel co-card">
   <h3>Add one of your fits</h3>
   <div class="field"><label class="field-label" for="doctrine-myfit">Fit</label>
     <span class="searchwrap">
@@ -58,7 +58,7 @@
   <p class="hint">The doctrine keeps its own copy: changing or deleting your fit later does not change the doctrine.</p>
 </form>
 
-<form method="post" action="/doctrines/{{.ID}}/fits/add" class="l-panel co-card op-form">
+<form method="post" action="/doctrines/{{.ID}}/fits/add" class="l-panel co-card">
   <h3>Paste a fit</h3>
   <label class="field"><span class="field-label">EFT text, as the game and other tools copy it</span>
     <textarea name="eft" rows="6" required placeholder="[Guardian, Fleet logi]&#10;Damage Control II&#10;…"></textarea></label>
@@ -88,7 +88,7 @@
 </section>
 {{end}}
 
-<form method="post" action="/doctrines/{{.ID}}/save" class="l-panel co-card op-form form-card">
+<form method="post" action="/doctrines/{{.ID}}/save" class="l-panel co-card form-card">
   <h3>Details</h3>
   <div class="form-grid">
     <label class="field"><span class="field-label">Name</span>

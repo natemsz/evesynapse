@@ -152,11 +152,18 @@ var controlPieces = []Piece{
 	},
 	{
 		ID: "fields", Name: "Fields", Group: Controls,
-		Says: "A form's fields. Each is a label around its caption and its control. A plain select gets the site's own list by itself.",
+		Says: "A form's fields, each with its name over its control. A plain select gets the site's own list by itself.",
 		Narrow: []Form{
-			{"", "Two fields to a row, with the button across the whole width under them."},
+			{"", "The fields go under each other, each as wide as the form."},
 		},
 		Marks: []Mark{
+			{".form-grid", "holds the fields: as many to a row as fit"},
+			{".field", "a label around its name, its control and its hint"},
+			{".field.wide", "a field that takes the whole row"},
+			{".field-label", "the name"},
+			{".field-hint", "a short line under the control"},
+			{".check-row", "a label around a checkbox and its words"},
+			{".form-actions", "holds the buttons under the fields"},
 			{`{{template "options" .}}`, "inside a select: its choices, from module.Options. Pick marks the one in force, Known falls back to the first one"},
 		},
 		Data: module.Options{{Value: "jita", Label: "Jita"}, {Value: "amarr", Label: "Amarr"}}.Pick("amarr"),

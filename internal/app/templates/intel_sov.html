@@ -47,7 +47,7 @@
          contest. */}}
     <section class="l-panel sov-panel" id="sov-contests" aria-labelledby="sov-contests-h" data-sov-fights{{if .Contests}} data-live{{end}}>
       <div class="sov-ph">
-        <h2 id="sov-contests-h">Live contests{{if .ContestTotal}} <span class="sov-count">{{.ContestTotal}}</span>{{end}}</h2>
+        <h2 id="sov-contests-h">Live contests{{if .ContestTotal}} <span class="cnt">{{.ContestTotal}}</span>{{end}}</h2>
         <span class="badge kill sov-live-pill" data-live-pill role="status" hidden>Live</span>
         {{if gt .ContestTotal 3}}<input class="sov-search" type="search" placeholder="Filter by system, region or alliance" aria-label="Filter live contests" data-table-filter="sov-contests-t" data-row-class="sov-row">{{end}}
       </div>
@@ -68,7 +68,7 @@
 
     <section class="l-panel sov-panel" id="sov-vuln" aria-labelledby="sov-vuln-h">
       <div class="sov-ph">
-        <h2 id="sov-vuln-h">Vulnerability windows{{if .VulnTotal}} <span class="sov-count">{{.VulnTotal}}</span>{{end}}</h2>
+        <h2 id="sov-vuln-h">Vulnerability windows{{if .VulnTotal}} <span class="cnt">{{.VulnTotal}}</span>{{end}}</h2>
         {{template "switch" (switchOf "Which windows to show" .VulnChips)}}
         {{if gt .VulnTotal 3}}<input class="sov-search" type="search" placeholder="Filter" aria-label="Filter vulnerability windows" data-table-filter="sov-vuln-t" data-row-class="sov-row">{{end}}
       </div>
@@ -89,7 +89,7 @@
 
     <section class="l-panel sov-panel" id="sov-fights" aria-labelledby="sov-fights-h">
       <div class="sov-ph">
-        <h2 id="sov-fights-h">Ended contests, 7 days{{if .FightTotal}} <span class="sov-count">{{.FightTotal}}</span>{{end}}</h2>
+        <h2 id="sov-fights-h">Ended contests, 7 days{{if .FightTotal}} <span class="cnt">{{.FightTotal}}</span>{{end}}</h2>
         {{if gt .FightTotal 3}}<input class="sov-search" type="search" placeholder="Filter" aria-label="Filter ended contests" data-table-filter="sov-fights-t" data-row-class="sov-row">{{end}}
       </div>
       {{if .Fights}}
@@ -108,7 +108,7 @@
 
     <section class="l-panel sov-panel" id="sov-changes" aria-labelledby="sov-changes-h">
       <div class="sov-ph">
-        <h2 id="sov-changes-h">Changed hands, 7 days{{if .ClaimTotal}} <span class="sov-count">{{.ClaimTotal}}</span>{{end}}</h2>
+        <h2 id="sov-changes-h">Changed hands, 7 days{{if .ClaimTotal}} <span class="cnt">{{.ClaimTotal}}</span>{{end}}</h2>
         {{if gt .ClaimTotal 3}}<input class="sov-search" type="search" placeholder="Filter" aria-label="Filter changed systems" data-table-filter="sov-claims-t" data-row-class="sov-row">{{end}}
       </div>
       {{if .Claims}}

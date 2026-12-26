@@ -207,7 +207,7 @@
     <section class="l-pane l-pane--main ov-main" aria-label="Character sheet">
       <div class="l-pane-bar"><a class="l-back" data-l-step="out" href="{{if $ov.BackHref}}{{$ov.BackHref}}{{else}}/character/?character={{$v.CharacterID}}{{if $v.State.View}}&amp;view=1{{end}}{{end}}">Skill directory</a></div>
       <div class="crumbs"><span>Character</span><span class="crumb-sep">&rsaquo;</span>{{if $ov.BackHref}}<a href="{{$ov.BackHref}}">{{$v.CharacterName}}</a>{{else}}<span>{{$v.CharacterName}}</span>{{end}}<span class="crumb-sep">&rsaquo;</span><span class="crumb-here">{{if eq $v.State.Surface "clones"}}Clones &amp; implants{{else}}{{$ov.GroupName}}{{end}}</span></div>
-      {{template "switch" (switchOf "Sheet surface" $ov.Tabs)}}
+      <nav class="l-tabbar" aria-label="Character sheet">{{range $ov.Tabs}}<a href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}{{with .Count}} <span class="cnt">{{.}}</span>{{end}}</a>{{end}}</nav>
 
       {{if eq $v.State.Surface "clones"}}
         <div class="ov-clonelist">
@@ -262,24 +262,6 @@
         </div>
         {{end}}
 
-        <div class="l-cluster">
-          <span class="fchips-label">Skill filters</span>
-          {{template "switch" (switchOf "Skill level filters" $ov.LevelChips)}}
-        </div>
-
-        <form class="ov-tools" method="get" action="/character/">
-          {{range $ov.Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
-          {{if ne $v.State.Level "all"}}<input type="hidden" name="lvl" value="{{$v.State.Level}}">{{end}}
-          <input class="ov-search" type="search" name="q" value="{{$v.State.Query}}" placeholder="Search skills in the sheet and the browse catalog..." aria-label="Search skills">
-          <button class="btn" type="submit">Search</button>
-          {{if and (moduleOn "skillplans") $v.Plans}}
-          <label class="ov-planpick">Add to plan:
-            <select name="plan">{{range $v.Plans}}<option value="{{.ID}}"{{if eq .ID $ov.PlanID}} selected{{end}}>{{.Name}}</option>{{end}}</select>
-          </label>
-          {{end}}
-        </form>
-        {{if and (moduleOn "skillplans") (not $v.Plans)}}<p class="ov-note"><a href="/skills/plans?character={{$v.CharacterID}}">Create a skill plan</a> to stage skills from this page.</p>{{end}}
-
         {{if $ov.ShowImplantStrip}}
         <div class="ov-canstrip">
           <div class="ov-cs-head"><span>Active clone implants: pick a slot range to inspect the pod</span><span class="tot">{{len $v.Implants}} of 10 slots filled{{if $v.DockedAt}} · {{$v.DockedAt}}{{end}}</span></div>
@@ -288,6 +270,19 @@
           </div>
         </div>
         {{end}}
+
+        <form class="ov-tools controls-sm" method="get" action="/character/">
+          {{range $ov.Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+          {{if ne $v.State.Level "all"}}<input type="hidden" name="lvl" value="{{$v.State.Level}}">{{end}}
+          <span class="seg-group"><span class="seg-label">Skill filters</span>{{template "switch" (switchOf "Skill level filters" $ov.LevelChips)}}</span>
+          {{if and (moduleOn "skillplans") $v.Plans}}
+          <label class="ov-planpick">Add to plan:
+            <select name="plan">{{range $v.Plans}}<option value="{{.ID}}"{{if eq .ID $ov.PlanID}} selected{{end}}>{{.Name}}</option>{{end}}</select>
+          </label>
+          {{else if moduleOn "skillplans"}}<p class="ov-note ov-planpick"><a href="/skills/plans?character={{$v.CharacterID}}">Create a skill plan</a> to stage skills from this page.</p>{{end}}
+          <span class="ov-find"><input class="ov-search" type="search" name="q" value="{{$v.State.Query}}" placeholder="Search skills in the sheet and the browse catalog..." aria-label="Search skills">
+          <button class="btn" type="submit">Search</button></span>
+        </form>
 
         {{if $ov.ShowBrowseNote}}
         <p class="ov-note">Skill data is still loading. The full catalog appears when the static data import finishes{{if .IsAdmin}}; progress is on the <a href="/admin/sync/">Sync page</a>{{end}}.</p>
@@ -298,11 +293,11 @@
           <tbody>
           {{range $ov.Rows}}
           <tr{{if .Selected}} class="sel"{{end}}>
-            <td><a class="ov-cell" href="{{.SelectHref}}"><span class="ov-lvl{{if .Untrained}} zero{{end}}"><span>{{.LevelTile}}</span></span><span class="ov-cell-main"><span class="ov-nmline"><span class="ov-nm">{{.Name}}</span>{{if .Mastered}}<span class="ov-tag mastered">Mastered</span>{{else if .Untrained}}<span class="ov-tag untrained">Untrained</span>{{end}}</span><br><span class="ov-sub">{{.Group}}</span></span></a></td>
+            <td><a class="ov-cell" href="{{.SelectHref}}"><span class="ov-lvl{{if .Untrained}} zero{{end}}"><span>{{.LevelTile}}</span></span><span class="ov-cell-main"><span class="ov-nmline"><span class="ov-nm">{{.Name}}</span>{{if .Mastered}}<span class="ov-tag mastered">Mastered</span>{{else if .Untrained}}<span class="ov-tag untrained">Untrained</span>{{end}}</span><span class="ov-sub">{{.Group}}</span></span></a></td>
             <td>{{.Boxes}}<div class="ov-rank">{{if .Rank}}Rank {{.Rank}}{{end}}</div></td>
             <td>{{if .AttrPair}}<span class="ov-attr">{{.AttrPair}}</span>{{end}}</td>
             <td class="r"><span class="ov-val">{{.SP}}{{if .MaxSP}}<small>of {{.MaxSP}} SP</small>{{end}}</span></td>
-            <td class="r">{{if .StagedLevel}}<a class="ov-staged" href="{{.SelectHref}}">Staged L{{.StagedLevel}}</a>{{else if .StageLevel}}<a class="ov-planbtn" href="{{.StageHref}}">+ Plan L{{.StageLevel}}</a>{{else}}<span class="ov-sub">-</span>{{end}}</td>
+            <td class="r">{{if .StagedLevel}}<a class="ov-staged" href="{{.SelectHref}}">Staged L{{.StagedLevel}}</a>{{else if .StageLevel}}<a class="btn btn-quiet small" href="{{.StageHref}}">+ Plan L{{.StageLevel}}</a>{{else}}<span class="ov-sub">-</span>{{end}}</td>
           </tr>
           {{end}}
           </tbody>

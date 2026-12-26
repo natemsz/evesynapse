@@ -90,6 +90,13 @@ func TestIntelDashboardRows(t *testing.T) {
 	if rows[0].ReportID != r2 || rows[0].SystemName != "GE-8JZ" || rows[0].Systems != 2 || rows[0].ChName != "Group A" {
 		t.Errorf("row: %+v, want the newest report on GE-8JZ, spanning 2 systems", rows[0])
 	}
+	if _, err := f.app.insertIntelReport(ctx, db.InsertIntelReportParams{ChannelID: f.chanA, SystemID: grpSystem2, AuthorUserID: f.ownerID, AuthorCharacterID: f.charID,
+		Reporter: "Grp Scout", Text: "clear", Clear: true, Source: "form", SeenAt: now, CreatedAt: now}, false, nil); err != nil {
+		t.Fatal(err)
+	}
+	if rows = f.app.dashboardThreads(ctx, chans, nil, time.Now()); len(rows) != 1 || rows[0].Seen != "Clear" || rows[0].Hostiles != 0 {
+		t.Errorf("after a clear: %+v, want one thread that says so", rows)
+	}
 
 	req := httptest.NewRequest(http.MethodGet, "/intel/workbench/", nil)
 	req.AddCookie(sessionCookie(t, f.app, f.ownerID, f.charID, "Group Owner"))

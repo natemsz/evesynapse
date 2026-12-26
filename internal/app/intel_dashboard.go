@@ -27,6 +27,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/humanize"
+	"evesynapse/internal/intelanalyze"
 	"evesynapse/internal/logging"
 )
 
@@ -122,7 +123,7 @@ func (app *Application) dashboardThreads(ctx context.Context, channels []accessC
 		// A scan's picture counts what it saw when no standing
 		// split speaks: the d-scan's ships, the local's pilots.
 		switch {
-		case newest.Kind == "clear":
+		case newest.Kind == intelKindLabels[intelanalyze.KindClear]:
 			row.Hostiles, row.Seen = 0, "Clear"
 		case row.Hostiles > 0:
 			row.Seen = humanize.Plural(row.Hostiles, "hostile")
@@ -133,7 +134,10 @@ func (app *Application) dashboardThreads(ctx context.Context, channels []accessC
 		default:
 			row.Seen = "Hostiles"
 		}
-		row.Kind = dashKindLabel(newest)
+		row.Kind = newest.Kind
+		if row.Kind == intelKindLabels[intelanalyze.KindClear] || row.Kind == intelKindLabels[intelanalyze.KindSighting] {
+			row.Kind = "Report" // Seen says the rest
+		}
 		sys := names.system(r.SystemID)
 		row.SystemName = sys.Name
 		row.SecText, row.SecTier = secRound(sys.Security)
@@ -143,21 +147,6 @@ func (app *Application) dashboardThreads(ctx context.Context, channels []accessC
 		out = append(out, row)
 	}
 	return out
-}
-
-// dashKindLabel is a member's kind in the row's words: a scan's
-// rail label ("D-Scan", "Local") as it stands, a report kind as
-// the feed's badge says it.
-func dashKindLabel(m compMember) string {
-	if m.ScanKind != "" {
-		return m.Kind
-	}
-	var rv reportView
-	applyKind(&rv, m.Kind)
-	if rv.KindLabel != "" {
-		return rv.KindLabel
-	}
-	return "Report"
 }
 
 // workbenchDashboard is the workbench page's thread list, map and

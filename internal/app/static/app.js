@@ -4706,9 +4706,10 @@
   // --- Long lists on a phone ----------------------------------
   // Past 30 entries, a table in its narrow form or a list marked
   // data-long shows its first 25 there, and a Show all button after
-  // it. A table to fill in keeps every row. layout.css picks the 25 from what is showing, so a sort or a
-  // filter picks them again. The history entry remembers the press,
-  // so Back returns to the same place.
+  // it. A table to fill in keeps every row. layout.css picks the 25
+  // from what is showing, so a sort or a filter picks them again. The
+  // history entry remembers the press, so Back returns to the same
+  // place.
   function capList(list, entries) {
     var target = location.hash && document.getElementById(location.hash.slice(1));
     if (entries.length <= 30 || list.classList.contains("is-capped") ||

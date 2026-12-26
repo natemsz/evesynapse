@@ -1315,7 +1315,7 @@ same place:
 | `data-narrow` | On a phone, or in any box too narrow |
 |---|---|
 | `list` (the default) | a title with its facts under it, each with its label |
-| `cards` | a framed card with its facts in boxes, two across |
+| `cards` | a framed card with its facts side by side: two on a phone, as many as fit on a wider page |
 | `rows` | two or three short lines without labels, for a long list people scan |
 | `strip` | a title with up to four short figures in one line under it |
 | `scroll` | it stays a table and scrolls sideways in its own box, only for comparing columns: order books, price history, the calendar |

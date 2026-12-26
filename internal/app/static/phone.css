@@ -43,6 +43,9 @@
      but not from the name before it. */
   .map-jump { position: relative; }
   .map-jump::after { content: ""; position: absolute; inset: -1rem -1rem -1rem -0.2rem; }
+  /* A plain fold-out's heading is a line of text; the line around it
+     takes the tap. */
+  .page-body details > summary:is(:not([class]), .bt-add-sum) { padding-block: calc((var(--tap) - 1lh) / 2); }
   .l-pager-btn { min-width: var(--tap); }
   /* The map's system menu and its route's stops. */
   .map-menu [role="menuitem"] { min-height: var(--tap); }

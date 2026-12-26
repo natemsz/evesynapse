@@ -2594,6 +2594,10 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
 .pf-wf-gross { fill: var(--text); background: var(--text); }
 .pf-wf-industry { fill: color-mix(in srgb, var(--recycled) 55%, var(--note)); background: color-mix(in srgb, var(--recycled) 55%, var(--note)); }
 .pf-wf-conn { stroke: var(--muted); stroke-opacity: 0.6; stroke-width: 1; stroke-dasharray: 4 3; fill: none; vector-effect: non-scaling-stroke; }
+/* The steps' names, each centered under its bar, on two lines where
+   the bars stand close. */
+.pf-wf-names { position: relative; height: 2.4em; margin-top: 0.15rem; font-size: var(--fs-2xs); line-height: 1.2; color: var(--muted); }
+.pf-wf-names span { position: absolute; width: 19%; transform: translateX(-50%); text-align: center; text-wrap: balance; }
 .pf-wf-values { position: absolute; inset: 0; pointer-events: none; }
 .pf-wf-values span { position: absolute; transform: translateX(-50%); font-size: var(--fs-2xs); line-height: 1; color: var(--text-bright); text-shadow: 0 1px 3px var(--panel); white-space: nowrap; }
 .pf-wf-values span:first-child { color: var(--panel); text-shadow: none; }
@@ -5452,7 +5456,7 @@ html[data-vision="blueyellow"] .pip-t2 { background: #6b5280; color: #f5ecff; }
    and on a card the pair takes the card's full width. */
 .chars-table form { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
 .chars-table form input[name="tags"] { flex: 1 1 8rem; min-width: 0; width: auto; }
-.chars-table form .btn { flex: none; white-space: nowrap; }
+.chars-table form .btn { flex: none; }
 #main-content table.is-narrow.chars-table > tbody > tr > td:has(> form) { grid-column: 1 / -1; }
 
 /* Full screen boxes for the fitting editor and the map. Fixed in

@@ -1111,6 +1111,8 @@ a.l-stat:hover { text-decoration: none; }
 /* Figures: .num on a header cell and on the cells under it. .mt-num
    is its older name. */
 :is(th, td):is(.num, .mt-num) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A button in a table keeps its words on one line. */
+td .btn { white-space: nowrap; }
 /* Key/value tables (th + td rows, no header row) inside a pane wrap
    their values in the column, the way they do on phones: a fact
    list never scrolls sideways. */

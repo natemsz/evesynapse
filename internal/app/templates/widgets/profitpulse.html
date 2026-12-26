@@ -62,7 +62,7 @@
 </svg>
 <div class="pf-wf-values" aria-hidden="true">{{range $wf.Values}}<span class="{{geo "l" .XPos}} {{geo "t" .YPos}}">{{.Text}}</span>{{end}}</div>
 </div>
-<div class="pf-axis-x" aria-hidden="true">{{range $wf.Names}}<span class="{{.Class}} {{geo "l" .Pos}}">{{.Label}}</span>{{end}}</div>
+<div class="pf-wf-names" aria-hidden="true">{{range $wf.Names}}<span class="{{geo "l" .Pos}}">{{.Label}}</span>{{end}}</div>
 <div class="ctip" hidden></div>
 {{template "w-twin" .Data.WfTable}}
 </figure>{{end}}

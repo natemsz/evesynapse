@@ -544,21 +544,7 @@ label.notify-prompt-row:hover { background: var(--row-hover); }
 .notify-prompt-note { display: block; color: var(--muted); font-size: var(--fs-xs); }
 .notify-prompt-actions { display: flex; gap: 0.5rem; margin-top: 0.65rem; }
 .notify-prompt-fine { margin: 0.6rem 0 0; color: var(--muted); }
-.notify-prompt-close {
-  position: absolute;
-  top: 0.35rem;
-  right: 0.5rem;
-  padding: 0.15rem 0.4rem;
-  background: none;
-  border: 0;
-  border-radius: var(--r-sm);
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--fs-xl);
-  line-height: 1;
-  cursor: pointer;
-}
-.notify-prompt-close:hover, .notify-prompt-close:focus-visible { color: var(--text-bright); background: var(--row-hover); outline: none; }
+.notify-prompt-close { position: absolute; top: 0.5rem; right: 0.5rem; }
 html.js .notify-prompt {
   opacity: 0;
   transform: translateY(-0.25rem);

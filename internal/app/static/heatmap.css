@@ -142,6 +142,12 @@ html.js .hm-go { display: none; }
   white-space: nowrap;
 }
 .hm-tile .hm-badge { position: absolute; top: 0.2rem; right: 0.2rem; }
+.hm-val, .hm-mark { white-space: nowrap; }
+/* A small tile keeps its name and its change; the rest is in its
+   tooltip. */
+@container (width < 5.5rem) { .hm-mark, .hm-none, .hm-tile .hm-badge { display: none; } }
+@container (height < 3.25rem) { .hm-mark { display: none; } }
+@container (height < 2.5rem) { .hm-name { -webkit-line-clamp: 1; } }
 /* Bigger tiles step their text up, one size per step of room. */
 @container (min-width: 7rem) and (min-height: 3.5rem) {
   .hm-name, .hm-val { font-size: var(--fs-xs); }

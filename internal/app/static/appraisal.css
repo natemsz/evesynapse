@@ -52,8 +52,8 @@
   color: var(--note);
 }
 .ap-fld-head {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 0.6rem; margin: 0.85rem 0 0.35rem;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 0.35rem 0.6rem; white-space: nowrap; margin: 0.85rem 0 0.35rem;
 }
 .ap-fld-tools { display: inline-flex; align-items: center; gap: 0.6rem; }
 .ap-count {
@@ -68,6 +68,7 @@
   background: none; border: none; padding: 0; cursor: pointer;
 }
 .ap-clearlink:hover { color: var(--text-bright); }
+@media (pointer: coarse) { .ap-clearlink { min-height: var(--control-h); } }
 .ap-field { display: flex; flex-direction: column; gap: 0.3rem; }
 .ap-field textarea {
   width: 100%; resize: vertical;

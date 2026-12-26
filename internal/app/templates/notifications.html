@@ -9,9 +9,9 @@
   <p class="l-head-sum">{{if .Unread}}<small>{{.Unread}} unread</small>{{else if .Rows}}All caught up ({{len .Rows}} notifications){{else}}Alerts appear here as skills finish, mail arrives, or extractors stop.{{end}}</p>
   <div class="l-head-act">
     {{if .Unread}}
-    <form class="nt-mark-form" method="post" action="/notifications/read">
+    <form class="inline-form" method="post" action="/notifications/read">
       {{if .Kind}}<input type="hidden" name="kind" value="{{.Kind}}"><input type="hidden" name="return" value="/notifications/?kind={{.Kind}}">{{end}}
-      <button type="submit">{{if .Kind}}Mark shown read{{else}}Mark all read{{end}}</button>
+      <button type="submit" class="btn btn-quiet small">{{if .Kind}}Mark shown read{{else}}Mark all read{{end}}</button>
     </form>
     {{end}}
     <a class="btn btn-quiet small" href="/settings#notifications">Notification settings</a>
@@ -25,9 +25,9 @@
 {{if .Rows}}
 <section class="l-panel">
   <div class="tw" role="region" aria-label="Notifications" tabindex="0">
-    <table class="notify-table">
+    <table class="notify-table" data-narrow="rows">
       <thead>
-        <tr><th scope="col">What</th><th scope="col">Kind</th><th scope="col">When</th></tr>
+        <tr><th scope="col" data-col="title">What</th><th scope="col">Kind</th><th scope="col">When</th></tr>
       </thead>
       <tbody>
         {{range .Rows}}

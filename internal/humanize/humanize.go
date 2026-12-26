@@ -45,20 +45,30 @@ func Rank(rank float64) string {
 	return fmt.Sprintf("%.1fx", rank)
 }
 
-// Finish writes an ESI timestamp the way pages show times: "2006-01-02
-// 15:04 UTC", the input unchanged when it is not a timestamp, "" when empty.
+// Finish writes an ESI timestamp for a table's column, where the figures
+// line up: "2006-01-02 15:04 UTC". Anywhere else a time is a Moment. What is
+// not a timestamp comes back unchanged.
 func Finish(raw string) string {
-	if raw == "" {
-		return ""
+	t, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		return raw
 	}
-	if t, err := time.Parse(time.RFC3339, raw); err == nil {
-		return t.UTC().Format("2006-01-02 15:04 UTC")
-	}
-	return raw
+	return t.UTC().Format("2006-01-02 15:04 UTC")
 }
 
-// Moment says when something happened or a figure was taken: "Jan 2, 15:04
-// UTC", with the year when it is not this one.
+// MomentOf is Moment for an ESI timestamp. What is not one comes back
+// unchanged.
+func MomentOf(raw string) string {
+	t, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		return raw
+	}
+	return Moment(t)
+}
+
+// Moment says when something happened or a figure was taken, in a sentence
+// or beside a label: "Jan 2, 15:04 UTC", with the year when it is not this
+// one.
 func Moment(t time.Time) string {
 	t = t.UTC()
 	if t.Year() == time.Now().UTC().Year() {

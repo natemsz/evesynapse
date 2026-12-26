@@ -188,7 +188,7 @@ func buildReactionsWidget(ctx context.Context, app *Application, in *widgetInput
 					Runs:       max(int64(1), j.Runs),
 					Ready:      state == "ready",
 					EndRaw:     j.EndDate,
-					Ends:       humanize.Finish(j.EndDate),
+					Ends:       humanize.MomentOf(j.EndDate),
 					ReplanHref: fmt.Sprintf("/industry/reactions/plan/?target=%d&mode=runs&runs=%d", nameID, max(int64(1), j.Runs)),
 				}
 				row.end, _ = module.ParseRFC3339(j.EndDate)

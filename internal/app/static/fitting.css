@@ -716,7 +716,10 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
   padding: 0.1rem 0.3rem;
 }
 .fit-tip-x:hover { color: var(--text); }
-.fit-tip-states { margin-top: 0.4rem; }
+/* On one line: the tooltip's right padding is only for the close button
+   at the top, and the state switch may run into it. */
+.fit-tip-states { margin-top: 0.4rem; margin-right: -1.4rem; max-width: none; }
+.fit-tip-states > * { padding-inline: 0.4rem; }
 /* What follows the pointer mid-drag: the module's icon, its name
    and fitting cost, and why the spot under it will not take it. */
 /* A manual popover in the top layer (fitdrag.js), placed at the

@@ -32,7 +32,6 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/fitview"
-	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/pricing"
 	"evesynapse/internal/standing"
@@ -1149,8 +1148,6 @@ func (app *Application) SystemRegion(ctx context.Context, systemID int64) (strin
 func (app *Application) ConstellationName(id int64) (string, bool) {
 	return app.esi.CachedConstellationName(id)
 }
-
-func (app *Application) FormatFinish(ts string) string { return humanize.Finish(ts) }
 
 func (app *Application) HumanizeEnum(s string) string { return module.HumanizeEnum(s) }
 

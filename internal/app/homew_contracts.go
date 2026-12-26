@@ -152,7 +152,7 @@ func contractWidgetRowOf(b *charSnaps, c esi.Contract, own map[int64]bool, now t
 	}
 	if !row.due.IsZero() {
 		row.DueRaw = row.due.UTC().Format(time.RFC3339)
-		row.DueAt = humanize.Finish(row.DueRaw)
+		row.DueAt = humanize.MomentOf(row.DueRaw)
 		if row.due.After(now) {
 			row.Left = humanize.Duration(row.due.Sub(now))
 		} else {

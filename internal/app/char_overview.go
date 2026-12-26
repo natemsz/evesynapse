@@ -1090,7 +1090,7 @@ func (app *Application) ovStagedView(ctx context.Context, view *characterView, o
 	sv.TotalSP = esi.FormatInt(outcome.TotalSP)
 	sv.TotalTime = humanize.Duration(time.Duration(outcome.TotalSecond) * time.Second)
 	if outcome.StartsAt.After(time.Now()) {
-		sv.StartsNote = "Starts when your current queue finishes, " + humanize.Finish(outcome.StartsAt.UTC().Format(time.RFC3339)) + "."
+		sv.StartsNote = "Starts when your current queue finishes, " + humanize.Moment(outcome.StartsAt) + "."
 	}
 	if prereqs > 0 {
 		plural := "s"

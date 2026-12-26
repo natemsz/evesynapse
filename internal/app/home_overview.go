@@ -766,7 +766,7 @@ func (app *Application) buildFleet(ctx context.Context, userID int64, bundles []
 		if b.online != nil {
 			row.OnlineKnown = true
 			row.Online = b.online.Online
-			row.LastLogin = humanize.Finish(b.online.LastLogin)
+			row.LastLogin = humanize.MomentOf(b.online.LastLogin)
 		}
 		if b.queueKnown {
 			row.QueueKnown = true
@@ -947,7 +947,7 @@ func (app *Application) buildNetWorth(ctx context.Context, userID int64, bundles
 		w.AssetsBar = fmt.Sprintf("%.1f", pct)
 	}
 	if !asOf.IsZero() {
-		w.AsOf = humanize.Finish(asOf.UTC().Format(time.RFC3339))
+		w.AsOf = humanize.Moment(asOf)
 	}
 	// Net worth over time from the daily sampler (schema 019):
 	// the last month of days, a "building" note before two exist.

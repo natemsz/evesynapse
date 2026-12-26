@@ -279,7 +279,7 @@ func TestPlanPickerListsSearchesAndDeletes(t *testing.T) {
 	body := get("/skills/plans?character=" + char + "&plan=" + gamma)
 	mustContain(t, "plan picker", body,
 		"Your plans", "(3)", `data-plan-filter`, "Road to Beta", "Gunnery basics", "Empty idea",
-		"1 skill(s) · ", " left", "0 skill(s) · empty",
+		"1 skill · ", " left", "0 skills · empty",
 		`class="plan-item is-current" data-name="Gunnery basics"`, `aria-current="page"`,
 		`aria-label="Delete the plan Road to Beta"`)
 	if got := names(body); !reflect.DeepEqual(got, []string{"Road to Beta", "Gunnery basics", "Empty idea"}) {

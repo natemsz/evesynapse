@@ -233,14 +233,14 @@ func buildWarRow(ctx context.Context, deps module.Deps, warID int64, yourCorps m
 	row.Defender = deps.OrgLink(ctx, war.Defender.CorporationID, war.Defender.AllianceID)
 	row.AggShips, row.AggISK, row.AggISKExact = esi.FormatInt(war.Aggressor.ShipsKilled), humanize.ISKCompact(war.Aggressor.ISKDestroyed), esi.FormatISK(war.Aggressor.ISKDestroyed)
 	row.DefShips, row.DefISK, row.DefISKExact = esi.FormatInt(war.Defender.ShipsKilled), humanize.ISKCompact(war.Defender.ISKDestroyed), esi.FormatISK(war.Defender.ISKDestroyed)
-	row.Declared = deps.FormatFinish(war.Declared)
+	row.Declared = humanize.MomentOf(war.Declared)
 	row.Mutual = war.Mutual
 	row.OpenAllies = war.OpenForAllies
 	switch {
 	case war.Finished != "":
-		row.State, row.Tone = "Ended "+deps.FormatFinish(war.Finished), "ended"
+		row.State, row.Tone = "Ended "+humanize.MomentOf(war.Finished), "ended"
 	case war.Retracted != "":
-		row.State, row.Tone = "Retracted "+deps.FormatFinish(war.Retracted), "ended"
+		row.State, row.Tone = "Retracted "+humanize.MomentOf(war.Retracted), "ended"
 	case war.Started != "":
 		row.State, row.Tone = "Active", "active"
 	default:

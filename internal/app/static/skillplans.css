@@ -45,19 +45,30 @@
 .sp-empty { margin: var(--space-4) 0; color: var(--muted); }
 
 /* ---- The training timeline ----
-   The plan drawn to scale, left to right in training order: each
-   segment one row of the table, its length that row's share of the
-   time. Plan skills are the ember; prerequisites the plan pulled in
+   What is still to train, drawn to scale from now on: the current queue
+   in the color of a queued level, then the plan, each segment one row of
+   the table. Plan skills are the ember; prerequisites the plan pulled in
    sit quieter. A hairline in the pane's color parts the segments so
-   short ones still read as their own. */
+   short ones still read as their own, and a wider slash through the
+   queue says it is drawn shorter than it is. */
 .sp-timeline { margin: 0 0 var(--space-4); }
 .sp-tl-bar { display: block; width: 100%; height: 0.9rem; border-radius: var(--r-xs); background: var(--surface-inset); overflow: hidden; }
 .sp-seg { fill: color-mix(in srgb, var(--accent) 78%, var(--gold)); stroke: var(--surface-pane); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .sp-seg.pre { fill: color-mix(in srgb, var(--accent) 34%, var(--surface-inset)); }
-.sp-seg:hover { fill: var(--gold); }
+.sp-seg.queue { fill: var(--level-queued); }
+.sp-seg:not(.queue):hover { fill: var(--gold); }
+.sp-cut { stroke: var(--surface-pane); stroke-width: 5px; vector-effect: non-scaling-stroke; }
 .sp-tl-ticks { position: relative; height: 1.1rem; margin-top: 0.25rem; }
 .sp-tick { position: absolute; top: 0; transform: translateX(-50%); color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sp-tick.start { transform: none; }
+.sp-tick.end { transform: translateX(-100%); }
+.sp-tick:is(.start, .end)::before { display: none; }
 .sp-tick::before { content: ""; position: absolute; left: 50%; top: -0.35rem; width: 1px; height: 0.25rem; background: var(--hairline); }
+
+.sp-timeline .chart-legend { margin: var(--space-2) 0 0; }
+.legend-swatch.sp-key-queue { background: var(--level-queued); }
+.legend-swatch.sp-key-plan { background: color-mix(in srgb, var(--accent) 78%, var(--gold)); }
+.legend-swatch.sp-key-pre { background: color-mix(in srgb, var(--accent) 34%, var(--surface-inset)); }
 
 /* ---- The plan table ----
    The skill cell wraps, its "for …" note under the name, so the
@@ -80,7 +91,6 @@
 .plan-prereq td { color: var(--muted-2); }
 .plan-prereq td:nth-child(2) { padding-left: 1.4rem; }
 .plan-covered td { color: var(--muted); }
-.plan-covered td:nth-child(2) { padding-left: 0; }
 
 .plan-btn {
   display: inline-flex;

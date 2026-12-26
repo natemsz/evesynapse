@@ -227,7 +227,7 @@ func (app *Application) buildProdLine(ctx context.Context, userID int64, bundles
 			}
 		}
 		if detailed && runnerName != "" {
-			row.Runner = runnerName + " · ends " + humanize.Finish(runnerEnds)
+			row.Runner = runnerName + " · ends " + humanize.MomentOf(runnerEnds)
 		}
 		judged = append(judged, judgement{bp: bp, row: row, end: dueEnd})
 	}

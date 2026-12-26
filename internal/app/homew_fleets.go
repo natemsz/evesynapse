@@ -118,7 +118,7 @@ func (app *Application) homeFleetRowOf(ctx context.Context, f homeFleet, now tim
 	start := op.StartsAt.UTC()
 	row := homeFleetRow{
 		ID: op.ID, Href: module.OpURL(op.ID), Title: op.Title, Owner: f.Owner,
-		StartsRaw: start.Format(time.RFC3339), Starts: humanize.Finish(start.Format(time.RFC3339)),
+		StartsRaw: start.Format(time.RFC3339), Starts: humanize.Moment(start),
 		Live: f.Live, Answer: answerLabel(f.Answer), Coming: fleetCountText(op), Run: f.Access.Manage,
 	}
 	if f.Access.SeeNames && op.FcCharacterID != 0 {

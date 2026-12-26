@@ -92,7 +92,7 @@ func buildClonesWidget(ctx context.Context, app *Application, in *widgetInput) a
 				row.Fatigued, row.fatigueEnd = true, end
 				row.FatigueLeft = humanize.Duration(end.Sub(now))
 				row.FatigueRaw = end.Format(time.RFC3339)
-				row.FatigueAt = humanize.Finish(row.FatigueRaw)
+				row.FatigueAt = humanize.MomentOf(row.FatigueRaw)
 				v.Fatigued++
 			}
 		}
@@ -103,7 +103,7 @@ func buildClonesWidget(ctx context.Context, app *Application, in *widgetInput) a
 					row.CloneReady = false
 					row.CloneLeft = humanize.Duration(ready.Sub(now))
 					row.CloneRaw = ready.UTC().Format(time.RFC3339)
-					row.CloneAt = humanize.Finish(row.CloneRaw)
+					row.CloneAt = humanize.MomentOf(row.CloneRaw)
 				}
 			}
 			if b.clones.HomeLocation.LocationID > 0 {

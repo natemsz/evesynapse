@@ -364,8 +364,8 @@ func (app *Application) fillCharacterStatus(ctx context.Context, ch db.Character
 	if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapOnline, &online) {
 		view.OnlineKnown = true
 		view.Online = online.Online
-		view.LastLogin = humanize.Finish(online.LastLogin)
-		view.LastLogout = humanize.Finish(online.LastLogout)
+		view.LastLogin = humanize.MomentOf(online.LastLogin)
+		view.LastLogout = humanize.MomentOf(online.LastLogout)
 		view.Logins = esi.FormatInt(online.Logins)
 	}
 }
@@ -424,8 +424,8 @@ func (app *Application) fillCharacterFatigue(ctx context.Context, ch db.Characte
 	var fatigue esi.Fatigue
 	if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapFatigue, &fatigue) {
 		view.FatigueKnown = true
-		view.LastJump = humanize.Finish(fatigue.LastJumpDate)
-		view.FatigueUntil = humanize.Finish(fatigue.JumpFatigueExpireDate)
+		view.LastJump = humanize.MomentOf(fatigue.LastJumpDate)
+		view.FatigueUntil = humanize.MomentOf(fatigue.JumpFatigueExpireDate)
 		if t, err := time.Parse(time.RFC3339, fatigue.JumpFatigueExpireDate); err == nil {
 			if left := time.Until(t); left > 0 {
 				view.FatigueLeft = humanize.Duration(left) + " remaining"
@@ -476,7 +476,7 @@ func (app *Application) fillCharacterImplantsAndClones(ctx context.Context, ch d
 	if clonesLoaded {
 		view.ClonesKnown = true
 		view.HomeLocation = app.LocationTitle(ctx, clones.HomeLocation.LocationID, clones.HomeLocation.LocationType)
-		view.LastCloneJump = humanize.Finish(clones.LastCloneJumpDate)
+		view.LastCloneJump = humanize.MomentOf(clones.LastCloneJumpDate)
 		view.LastCloneJumpRaw = clones.LastCloneJumpDate
 		// Pilot-given clone names (ESI has no naming API).
 		customNames := map[int64]string{}
@@ -847,7 +847,7 @@ func (app *Application) fillCharacterPI(ctx context.Context, ch db.Character, vi
 	view.PIColonies = pi.Colonies
 	view.PIExpired = pi.Expired
 	if pi.SoonestOK {
-		view.PISoonest = humanize.Finish(pi.Soonest.UTC().Format(time.RFC3339))
+		view.PISoonest = humanize.Moment(pi.Soonest)
 		if left := time.Until(pi.Soonest); left > 0 {
 			view.PISoonestIn = "in " + humanize.Duration(left)
 		}

@@ -1368,8 +1368,6 @@ type Deps interface {
 	SystemRegion(ctx context.Context, systemID int64) (name string, known bool)
 	// ConstellationName reads the worker-warmed constellation name cache.
 	ConstellationName(id int64) (string, bool)
-	// FormatFinish writes an ESI timestamp the way pages show times.
-	FormatFinish(ts string) string
 	// HumanizeEnum turns an ESI snake_case enum into words.
 	HumanizeEnum(s string) string
 	// WarDetailWindow is how many of the newest wars the worker keeps

@@ -128,16 +128,32 @@ type skillPlanRow struct {
 	DownWhy  string
 }
 
-// planTimeline is the plan's training order drawn to scale: one
-// segment per row, its length the row's share of the plan's total
-// time, and tick marks at a step that keeps them readable. Segment
-// geometry is in a 1000-unit wide SVG viewBox; tick positions are
-// percentages of it.
+// planTimeline is the training still ahead, drawn to scale: the
+// character's current queue first, then one segment per row of the plan,
+// and tick marks at a step that keeps them readable. Segment geometry is in
+// a 1000-unit wide SVG viewBox; tick positions are percentages of it.
 type planTimeline struct {
+	Queue    *planQueue // nil when nothing is queued
 	Segments []planSegment
 	Ticks    []planTick
+	Prereqs  bool   // some segments are prerequisites
 	Total    string // the plan's total training time
 }
+
+// planQueue is the current queue at the start of the timeline. One much
+// longer than the plan is cut short, to leave the plan room.
+type planQueue struct {
+	W, Mid string // viewBox units
+	Cut    bool
+	Time   string // "12d 23h"
+	Ends   string // "Jan 7, 03:02 UTC"
+}
+
+const (
+	timelineWidth = 1000.0
+	queueWidthMax = 300.0
+	tickRoom      = 0.12 // the share of the bar a tick's label needs on a phone
+)
 
 type planSegment struct {
 	X, W   string // viewBox units, one decimal
@@ -147,17 +163,18 @@ type planSegment struct {
 
 type planTick struct {
 	Left  string // percent of the strip's width
-	Label string // "2d", "6h"
+	Label string // "Now", "Jan 7", "+2d"
+	Edge  string // "start" or "end" at the strip's own ends
 }
 
 // timelineStep picks a tick step for a total span: whole days when
 // the plan runs past two days, hours below that, never more than
-// about eight ticks.
+// about six ticks.
 func timelineStep(total time.Duration) time.Duration {
 	steps := []time.Duration{time.Hour, 2 * time.Hour, 6 * time.Hour, 12 * time.Hour,
 		24 * time.Hour, 48 * time.Hour, 7 * 24 * time.Hour, 14 * 24 * time.Hour, 30 * 24 * time.Hour}
 	for _, st := range steps {
-		if total/st <= 8 {
+		if total/st <= 6 {
 			return st
 		}
 	}
@@ -166,40 +183,56 @@ func timelineStep(total time.Duration) time.Duration {
 
 func tickLabel(d time.Duration) string {
 	if d%(24*time.Hour) == 0 {
-		return fmt.Sprintf("%dd", int(d/(24*time.Hour)))
+		return fmt.Sprintf("+%dd", int(d/(24*time.Hour)))
 	}
-	return fmt.Sprintf("%dh", int(d/time.Hour))
+	return fmt.Sprintf("+%dh", int(d/time.Hour))
 }
 
-// buildTimeline draws the steps the table shows, in the same order.
-func buildTimeline(steps []skillplan.Step, rows []skillPlanRow, total string) *planTimeline {
-	var sum float64
-	for _, st := range steps {
-		sum += st.Seconds
-	}
-	if sum <= 0 || len(rows) != len(steps) {
+// buildTimeline draws the steps the table shows, in the same order, after
+// the queue they wait for.
+func buildTimeline(out skillplan.Outcome, now time.Time, rows []skillPlanRow, total string) *planTimeline {
+	if out.TotalSecond <= 0 || len(rows) != len(out.Steps) {
 		return nil
 	}
+	units := func(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) }
 	tl := &planTimeline{Total: total}
-	var at float64
-	for i, st := range steps {
-		w := st.Seconds / sum * 1000
+	tick := func(at float64, label, edge string) {
+		tl.Ticks = append(tl.Ticks, planTick{Left: strconv.FormatFloat(at/timelineWidth*100, 'f', 2, 64), Label: label, Edge: edge})
+	}
+
+	at := 0.0
+	if queue := out.StartsAt.Sub(now); queue > 0 {
+		at = queue.Seconds() / (queue.Seconds() + out.TotalSecond) * timelineWidth
+		tl.Queue = &planQueue{Cut: at > queueWidthMax, Time: humanize.Duration(queue), Ends: humanize.Moment(out.StartsAt)}
+		at = min(at, queueWidthMax)
+		tl.Queue.W, tl.Queue.Mid = units(at), units(at/2)
+	}
+	start, width := at, timelineWidth-at
+	if start == 0 || start >= tickRoom*timelineWidth {
+		tick(0, "Now", "start")
+	}
+	if start >= tickRoom*timelineWidth {
+		tick(start, out.StartsAt.UTC().Format("Jan 2"), "")
+	}
+	for i, st := range out.Steps {
+		w := st.Seconds / out.TotalSecond * width
 		tl.Segments = append(tl.Segments, planSegment{
-			X:      strconv.FormatFloat(at, 'f', 1, 64),
-			W:      strconv.FormatFloat(w, 'f', 1, 64),
-			Direct: rows[i].Direct,
-			Title:  fmt.Sprintf("%s %s, %s", rows[i].Skill, rows[i].FromTo, rows[i].Time),
+			X: units(at), W: units(w), Direct: rows[i].Direct,
+			Title: fmt.Sprintf("%s %s, %s", rows[i].Skill, rows[i].FromTo, rows[i].Time),
 		})
+		tl.Prereqs = tl.Prereqs || !rows[i].Direct
 		at += w
 	}
-	span := time.Duration(sum * float64(time.Second))
-	step := timelineStep(span)
-	for t := step; t < span; t += step {
-		tl.Ticks = append(tl.Ticks, planTick{
-			Left:  strconv.FormatFloat(float64(t)/float64(span)*100, 'f', 2, 64),
-			Label: tickLabel(t),
-		})
+	span := time.Duration(out.TotalSecond * float64(time.Second))
+	for step, t := timelineStep(span), time.Duration(0); ; {
+		t += step
+		x := start + float64(t)/float64(span)*width
+		if x > (1-tickRoom)*timelineWidth {
+			break
+		}
+		tick(x, tickLabel(t), "")
 	}
+	tick(timelineWidth, out.StartsAt.Add(span).UTC().Format("Jan 2"), "end")
 	return tl
 }
 
@@ -559,7 +592,8 @@ func (app *plans) buildPlanDetailEnv(ctx context.Context, env *planBuildEnv, ch 
 		})
 	}
 
-	outcome := skillplan.Compute(graph, targets, ct, attrs, time.Now())
+	now := time.Now()
+	outcome := skillplan.Compute(graph, targets, ct, attrs, now)
 	if !skillsLoaded {
 		// Without the skills snapshot every step would read as
 		// from-scratch; say so instead of presenting fiction.
@@ -625,7 +659,7 @@ func (app *plans) buildPlanDetailEnv(ctx context.Context, env *planBuildEnv, ch 
 			FromTo:  fmt.Sprintf("%s → %s", esi.RomanLevel(s.FromLevel), esi.RomanLevel(s.ToLevel)),
 			SP:      esi.FormatInt(s.SPRemaining),
 			Time:    humanize.Duration(time.Duration(s.Seconds * float64(time.Second))),
-			Finish:  s.Finish.UTC().Format("2006-01-02 15:04 UTC"),
+			Finish:  humanize.Moment(s.Finish),
 		}
 		if !row.Direct {
 			row.NeededBy = neededByText(neededBy[s.SkillID])
@@ -680,7 +714,7 @@ func (app *plans) buildPlanDetailEnv(ctx context.Context, env *planBuildEnv, ch 
 			Skill:   nameOrID(names, item.SkillTypeID),
 			Direct:  true,
 			Covered: true,
-			Squares: module.SkillLevels{Trained: level}.Boxes(),
+			Squares: module.SkillLevels{Trained: min(trainedLevel(graph, ct, item.SkillTypeID), level), Queued: level}.Boxes(),
 			FromTo:  esi.RomanLevel(level),
 			Note:    note,
 		})
@@ -689,14 +723,14 @@ func (app *plans) buildPlanDetailEnv(ctx context.Context, env *planBuildEnv, ch 
 	if len(outcome.Steps) > 0 {
 		detail.TotalSP = esi.FormatInt(outcome.TotalSP)
 		detail.TotalTime = humanize.Duration(time.Duration(outcome.TotalSecond * float64(time.Second)))
-		detail.Timeline = buildTimeline(outcome.Steps, detail.Rows, detail.TotalTime)
-		detail.Finish = outcome.Steps[len(outcome.Steps)-1].Finish.UTC().Format("2006-01-02 15:04 UTC")
+		detail.Timeline = buildTimeline(outcome, now, detail.Rows, detail.TotalTime)
+		detail.Finish = humanize.Moment(outcome.Steps[len(outcome.Steps)-1].Finish)
 		detail.EVEText = eveImportText(outcome.Steps, names)
-		if ct.QueueEnd.After(time.Now()) {
-			detail.StartsNote = fmt.Sprintf("Plan timing starts when your current queue finishes (%s).",
-				ct.QueueEnd.UTC().Format("2006-01-02 15:04 UTC"))
+		if queue := outcome.StartsAt.Sub(now); queue > 0 {
+			detail.StartsNote = fmt.Sprintf("Your current queue trains first. It takes %s and ends %s, and the plan starts then.",
+				humanize.Duration(queue), humanize.Moment(outcome.StartsAt))
 		} else {
-			detail.StartsNote = "Plan timing starts now: your queue is empty."
+			detail.StartsNote = "Your queue is empty, so the plan starts now."
 		}
 	}
 	if attrsKnown {
@@ -714,7 +748,7 @@ func (app *plans) buildPlanDetailEnv(ctx context.Context, env *planBuildEnv, ch 
 			rv.Saving = humanize.Duration(time.Duration(saving * float64(time.Second)))
 		}
 		if rawAttrs.BonusRemaps != nil {
-			rv.BonusNote = fmt.Sprintf("%d bonus remap(s) available", *rawAttrs.BonusRemaps)
+			rv.BonusNote = humanize.Plural(*rawAttrs.BonusRemaps, "bonus remap") + " available"
 		}
 		detail.Remap = rv
 	} else if detail.AttrsNote == "" {

@@ -128,7 +128,7 @@ func (app *Application) trainingEventFor(ctx context.Context, b *charSnaps, entr
 		SkillID:  entry.SkillID,
 		Level:    esi.RomanLevel(entry.FinishedLevel),
 		LevelNum: entry.FinishedLevel,
-		Finish:   humanize.Finish(entry.FinishDate),
+		Finish:   humanize.MomentOf(entry.FinishDate),
 		FinishAt: finish.UTC().Format(time.RFC3339),
 		Left:     humanize.Duration(finish.Sub(now)),
 		finish:   finish,

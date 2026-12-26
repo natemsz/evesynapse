@@ -125,7 +125,7 @@ var dataPieces = []Piece{
 	},
 	{
 		ID: "levels", Name: "Level boxes", Group: Data,
-		Says: "A skill's five levels as boxes: trained, in training, queued, planned (an outline) or none. All of them are gold at level V, in every color scheme. Build them with module.SkillLevels, which also writes them out for a screen reader.",
+		Says: "A skill's five levels as boxes: trained, in training, queued, planned (light blue) or none. All of them are gold at level V, in every color scheme. Build them with module.SkillLevels, which also writes them out for a screen reader.",
 		Narrow: []Form{
 			{"", "They stay on one line."},
 		},

@@ -54,9 +54,9 @@ func structureClocks(structures esi.CorpStructures) []structureClock {
 	var out []structureClock
 	for _, s := range structures {
 		if at, ok := module.ParseRFC3339(s.UnanchorsAt); ok {
-			out = append(out, structureClock{Name: structureName(s), Text: "unanchoring", When: humanize.Finish(s.UnanchorsAt), At: at})
+			out = append(out, structureClock{Name: structureName(s), Text: "unanchoring", When: humanize.MomentOf(s.UnanchorsAt), At: at})
 		} else if at, ok := module.ParseRFC3339(s.StateTimerEnd); ok {
-			out = append(out, structureClock{Name: structureName(s), Text: "state change", When: humanize.Finish(s.StateTimerEnd), At: at})
+			out = append(out, structureClock{Name: structureName(s), Text: "state change", When: humanize.MomentOf(s.StateTimerEnd), At: at})
 		}
 	}
 	return out
@@ -118,7 +118,7 @@ func (app *Application) buildUpkeep(ctx context.Context, userID int64) *upkeepWi
 		for _, s := range structures {
 			if at, ok := module.ParseRFC3339(s.FuelExpires); ok && !at.After(now.Add(upkeepFuelDays*24*time.Hour)) {
 				view.Items = append(view.Items, upkeepItem{
-					Name: structureName(s), Text: "fuel expires", When: humanize.Finish(s.FuelExpires),
+					Name: structureName(s), Text: "fuel expires", When: humanize.MomentOf(s.FuelExpires),
 					Urgent: !at.After(now), at: at,
 				})
 			}

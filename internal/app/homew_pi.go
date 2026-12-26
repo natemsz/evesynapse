@@ -279,7 +279,7 @@ func piExpiryRows(ctx context.Context, app *Application, bundles []*charSnaps, n
 				row := piExpiryLine{
 					Char: b.ch.Name, CharID: b.ch.CharacterID, Planet: planet, Count: 1,
 					ExpiresRaw: ex.Expiry.UTC().Format(time.RFC3339),
-					Expires:    humanize.Finish(ex.Expiry.UTC().Format(time.RFC3339)),
+					Expires:    humanize.Moment(ex.Expiry),
 					at:         ex.Expiry,
 				}
 				if ex.Expiry.Before(now) {

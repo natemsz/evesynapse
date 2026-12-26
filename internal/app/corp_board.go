@@ -246,7 +246,7 @@ func (b *corpBoardBuild) structures() {
 		}
 		if at, ok := module.ParseRFC3339(s.FuelExpires); ok {
 			left := at.Sub(b.now)
-			row.fuelAt, row.FuelOn = at, humanize.Finish(s.FuelExpires)
+			row.fuelAt, row.FuelOn = at, humanize.MomentOf(s.FuelExpires)
 			row.Fuel, row.FuelTone = "Out of fuel", "bad"
 			if left > 0 {
 				row.Fuel, row.FuelTone = humanize.Duration(left), ""

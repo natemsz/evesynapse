@@ -771,7 +771,7 @@ func (app *mod) handleCorpStructures(w http.ResponseWriter, r *http.Request) {
 		}
 		row.System = app.deps.LocationTitle(ctx, s.SystemID, "solar_system")
 		if s.FuelExpires != "" {
-			row.Fuel = humanize.Finish(s.FuelExpires)
+			row.Fuel = humanize.MomentOf(s.FuelExpires)
 			if t, err := time.Parse(time.RFC3339, s.FuelExpires); err == nil {
 				left := time.Until(t)
 				if left > 0 {
@@ -793,7 +793,7 @@ func (app *mod) handleCorpStructures(w http.ResponseWriter, r *http.Request) {
 		}
 		reinforced := strings.HasSuffix(s.State, "_reinforce")
 		if reinforced && s.StateTimerEnd != "" {
-			row.Timer = humanize.Finish(s.StateTimerEnd)
+			row.Timer = humanize.MomentOf(s.StateTimerEnd)
 			row.TimerAt = s.StateTimerEnd
 		}
 		switch {
@@ -806,7 +806,7 @@ func (app *mod) handleCorpStructures(w http.ResponseWriter, r *http.Request) {
 			view.Reinforced++
 		}
 		if s.UnanchorsAt != "" {
-			row.Unanchors = humanize.Finish(s.UnanchorsAt)
+			row.Unanchors = humanize.MomentOf(s.UnanchorsAt)
 			row.StateTone = "bad"
 		}
 		if s.ReinforceHour != nil {

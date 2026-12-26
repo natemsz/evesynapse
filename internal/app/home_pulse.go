@@ -466,7 +466,7 @@ func (app *Application) pulseJoined(ctx context.Context, ref pulseCorpRef, now t
 			// else the stand-in with a want left for the worker.
 			name = app.DisplayCharacter(ctx, t.CharacterID)
 		}
-		out = append(out, pulseJoin{Name: name, Joined: humanize.Finish(t.StartDate), At: start})
+		out = append(out, pulseJoin{Name: name, Joined: humanize.MomentOf(t.StartDate), At: start})
 	}
 	slices.SortStableFunc(out, func(a, b pulseJoin) int { return cmp.Compare(a.Name, b.Name) })
 	if len(out) > 5 {
@@ -498,7 +498,7 @@ func (app *Application) pulseChanges(ctx context.Context, corpID int64, kind str
 				text = app.DisplayCharacter(ctx, id)
 			}
 		}
-		out = append(out, pulseChange{Text: text, When: humanize.Finish(r.At.UTC().Format(time.RFC3339)), At: r.At})
+		out = append(out, pulseChange{Text: text, When: humanize.Moment(r.At), At: r.At})
 		if len(out) >= 5 {
 			break
 		}
@@ -547,7 +547,7 @@ func (app *Application) pulseMoves(ctx context.Context, ref pulseCorpRef, now ti
 				move: pulseMove{
 					Division: div.Division,
 					Text:     text + " (" + esi.FormatISK(e.Amount) + " ISK)",
-					When:     humanize.Finish(e.Date),
+					When:     humanize.MomentOf(e.Date),
 					At:       at,
 				},
 				abs: abs,

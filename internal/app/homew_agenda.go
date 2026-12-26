@@ -156,7 +156,7 @@ func buildAgendaWidget(ctx context.Context, app *Application, in *widgetInput) a
 		}
 		raw := at.UTC().Format(time.RFC3339)
 		it := agendaItem{Kind: kind, Group: agendaGroupOf(kind), What: what, Who: who, Href: href,
-			AtRaw: raw, When: humanize.Finish(raw), at: at, charID: charID}
+			AtRaw: raw, When: humanize.MomentOf(raw), at: at, charID: charID}
 		if at.After(now) {
 			it.Left = "in " + humanize.Duration(at.Sub(now))
 		}

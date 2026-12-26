@@ -267,7 +267,7 @@ func (app *Application) buildJobBoard(ctx context.Context, jq jobsQuery, all, pi
 
 	bar := func(j scopedJob) jobBar {
 		out := jobBar{JobID: j.JobID, Icon: jobIcon(j.IndustryJob, 64), State: j.state, Class: jobClasses[jobSlotClass(j.ActivityID)],
-			Runs: "×" + esi.FormatInt(j.Runs), End: j.EndDate, EndText: humanize.Finish(j.EndDate), On: j.JobID == shown,
+			Runs: "×" + esi.FormatInt(j.Runs), End: j.EndDate, EndText: humanize.MomentOf(j.EndDate), On: j.JobID == shown,
 			Href: jq.href(map[string]string{"job": strconv.FormatInt(j.JobID, 10)})}
 		id := j.ProductTypeID
 		if id == 0 {

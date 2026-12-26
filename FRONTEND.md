@@ -1615,7 +1615,7 @@ it. Find the job here and use its part as it is.
 | A status word or a kind | a badge, which sets its color and nothing else | the box comes from the word's color (style.css, "The box a badge") |
 | The state of a row or a card | a colored left edge | it lines up down a list; a colored top would read as an opening figure |
 | A share of a whole | `.l-meter`, in `--data` unless it carries a state | a colored bar means something is good, bad or running out |
-| A skill's levels | the five boxes of `module.SkillLevels` | light is trained, blue is in the queue, an outline is only planned, and gold is level V |
+| A skill's levels | the five boxes of `module.SkillLevels` | light is trained, blue is in the queue, light blue is only planned, and gold is level V: the colors of the game's own skill window |
 | More pages | the `pager` partial; a feed that has no count puts its "Older" link in `.l-pager` | one place and one look for "there is more" |
 | A point in time | `humanize.Moment`: `Jan 24, 16:05 UTC`, with the year when it is not this one; a column of records keeps `2026-01-24 16:05 UTC` (`humanize.Finish`) | a sentence reads like a sentence, and a column lines up |
 

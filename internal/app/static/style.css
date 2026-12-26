@@ -367,6 +367,7 @@
   --gold: #ffd27a;
   /* A skill at level V, the same gold in every scheme. */
   --level-v: #ffd27a;
+  --level-queued: color-mix(in srgb, var(--info) 35%, var(--track));
   /* What a figure or a row says about itself, the same three
      everywhere: a gain, a loss, something to look at soon. */
   --good: #2fbf9a;
@@ -4294,15 +4295,15 @@ summary.as-select::-webkit-details-marker { display: none; }
 
 /* --- skill level boxes --- Five squares per skill (Go:
    module.SkillLevels): light for trained, gold at V, pulsing blue for
-   the level in training, darker blue for queued, an outline in the accent for
-   the levels a plan adds, dark for the rest. */
+   the level in training, darker blue for queued, light blue for the
+   levels a plan adds, dark for the rest. */
 .lvl { display: inline-flex; gap: 0.18rem; vertical-align: middle; white-space: nowrap; }
 .lvl i { --box: var(--track); flex: none; width: 0.7rem; height: 0.7rem; border: 1px solid var(--box); border-radius: 2px; background: var(--box); }
 .lvl i.on { --box: var(--text); }
 .lvl i.on.max { --box: var(--level-v); }
 .lvl i.training { --box: var(--info); animation: lvl-pulse 1.2s ease-in-out infinite; }
-.lvl i.queued { --box: color-mix(in srgb, var(--info) 35%, var(--track)); }
-.lvl i.plan { --box: var(--accent); background: none; border-width: 2px; }
+.lvl i.queued { --box: var(--level-queued); }
+.lvl i.plan { --box: var(--info-ink); }
 @media (prefers-reduced-motion: reduce) { .lvl i.training { animation: none; } }
 @keyframes lvl-pulse {
   0%, 100% { opacity: 1; }

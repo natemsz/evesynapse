@@ -348,7 +348,7 @@ func (app *Application) colonyRowsFor(ctx context.Context, ch db.Character, now 
 			TypeKey: colony.PlanetType,
 			Upgrade: colony.UpgradeLevel,
 			Pins:    colony.NumPins,
-			Updated: humanize.Finish(colony.LastUpdate),
+			Updated: humanize.MomentOf(colony.LastUpdate),
 			Owner:   ch.Name,
 			OwnerID: ch.CharacterID,
 			Key:     strconv.FormatInt(ch.CharacterID, 10) + "-" + strconv.FormatInt(colony.PlanetID, 10),

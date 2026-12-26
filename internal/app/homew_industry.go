@@ -136,7 +136,7 @@ func buildIndustryWidget(ctx context.Context, app *Application, in *widgetInput)
 				Icon:     contracts.TypeCategoryIconURL(nameID, category, 64),
 				Ready:    state == "ready",
 				EndRaw:   j.EndDate,
-				Ends:     humanize.Finish(j.EndDate),
+				Ends:     humanize.MomentOf(j.EndDate),
 			}
 			row.end, _ = module.ParseRFC3339(j.EndDate)
 			if row.Ready {

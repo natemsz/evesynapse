@@ -124,7 +124,7 @@ func (app *Application) mailHeaderRowOf(b *charSnaps, h esi.MailHeader, at, now 
 	row := mailHeaderRow{
 		Href:    fmt.Sprintf("/mail/?character=%d&box=inbox&mail=%d", b.ch.CharacterID, h.MailID),
 		Subject: h.Subject, SenderID: h.From, CharID: b.ch.CharacterID, Pilot: b.ch.Name,
-		Ago: humanize.Duration(now.Sub(at)) + " ago", At: humanize.Finish(h.Timestamp), at: at,
+		Ago: humanize.Duration(now.Sub(at)) + " ago", At: humanize.MomentOf(h.Timestamp), at: at,
 	}
 	if row.Subject == "" {
 		row.Subject = "(no subject)"

@@ -48,7 +48,7 @@
   <li class="plan-item{{if .Selected}} is-current{{end}}" data-name="{{.Name}}">
     <a class="plan-open" href="/skills/plans?character={{$.SkillPlans.CharacterID}}&plan={{.ID}}" data-l-step="in"{{if .Selected}} aria-current="page"{{end}}>
       <span class="plan-name">{{.Name}}</span>
-      <small class="plan-meta">{{.Items}} skill(s){{if .Left}} · {{.Left}}{{end}}</small>
+      <small class="plan-meta">{{.Items}} skill{{if ne .Items 1}}s{{end}}{{if .Left}} · {{.Left}}{{end}}</small>
     </a>
     <a class="plan-btn plan-btn-danger" href="/skills/plans?character={{$.SkillPlans.CharacterID}}&plan={{.ID}}&confirm=delete" data-plan-delete aria-label="Delete the plan {{.Name}}" title="Delete this plan"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></a>
     <form method="post" action="/skills/plans/delete" class="plan-confirm" hidden>
@@ -73,7 +73,7 @@
 <div class="l-pane-bar"><a class="l-back" data-l-step="out" href="/skills/plans?character={{$.SkillPlans.CharacterID}}">Your plans</a></div>
 <div class="sp-fit">
 <h2 class="sp-title">Training plan for “{{.FitName}}”</h2>
-<p><small>{{itemLink .ShipTypeID .ShipName}} · {{.ToTrain}} skill(s) to train · {{.AlreadyMet}} already covered{{if .MissingData}} · {{.MissingData}} without training data (left out){{end}}</small></p>
+<p><small>{{itemLink .ShipTypeID .ShipName}} · {{.ToTrain}} skill{{if ne .ToTrain 1}}s{{end}} to train · {{.AlreadyMet}} already covered{{if .MissingData}} · {{.MissingData}} without training data (left out){{end}}</small></p>
 <div class="tw">
 <table>
   <thead><tr><th>Skill</th><th>Level</th><th>Status</th></tr></thead>
@@ -188,13 +188,17 @@
 <div id="plan-body" data-plan-body data-message="{{$.Message}}" tabindex="-1">
 {{with .Timeline}}
 <figure class="sp-timeline">
-  <svg class="sp-tl-bar" viewBox="0 0 1000 18" preserveAspectRatio="none" aria-hidden="true">{{range .Segments}}<rect class="sp-seg{{if not .Direct}} pre{{end}}" x="{{.X}}" y="0" width="{{.W}}" height="18"><title>{{.Title}}</title></rect>{{end}}</svg>
-  <div class="sp-tl-ticks" aria-hidden="true">{{range .Ticks}}<span class="sp-tick {{geo "l" .Left}}">{{.Label}}</span>{{end}}</div>
-  <figcaption class="visually-hidden">The plan's training order drawn to scale, {{.Total}} in all.</figcaption>
+  <svg class="sp-tl-bar" viewBox="0 0 1000 18" preserveAspectRatio="none" aria-hidden="true">{{with .Queue}}<rect class="sp-seg queue" x="0" y="0" width="{{.W}}" height="18"><title>Current queue, {{.Time}}, ends {{.Ends}}{{if .Cut}}. Drawn shorter than it is{{end}}</title></rect>{{if .Cut}}<path class="sp-cut" d="M{{.Mid}} -4l8 26"/>{{end}}{{end}}{{range .Segments}}<rect class="sp-seg{{if not .Direct}} pre{{end}}" x="{{.X}}" y="0" width="{{.W}}" height="18"><title>{{.Title}}</title></rect>{{end}}</svg>
+  <div class="sp-tl-ticks" aria-hidden="true">{{range .Ticks}}<span class="sp-tick {{geo "l" .Left}}{{with .Edge}} {{.}}{{end}}">{{.Label}}</span>{{end}}</div>
+  <figcaption class="chart-legend">
+    {{with .Queue}}<span class="legend-item"><span class="legend-swatch sp-key-queue" aria-hidden="true"></span>Current queue, {{.Time}}{{if .Cut}} (drawn shorter){{end}}</span>{{end}}
+    <span class="legend-item"><span class="legend-swatch sp-key-plan" aria-hidden="true"></span>This plan, {{.Total}}</span>
+    {{if .Prereqs}}<span class="legend-item"><span class="legend-swatch sp-key-pre" aria-hidden="true"></span>Prerequisites in it</span>{{end}}
+  </figcaption>
 </figure>
 {{end}}
 <div class="sp-sumrow">
-<p class="plan-summary"><small>{{.Count}} skill(s) in this plan{{if .TotalSP}} · {{.TotalSP}} SP · {{.TotalTime}} to train{{end}}{{if .Finish}} · finishes {{.Finish}}{{end}}</small></p>
+<p class="plan-summary"><small>{{.Count}} skill{{if ne .Count 1}}s{{end}} in this plan{{if .TotalSP}} · {{.TotalSP}} SP · {{.TotalTime}} to train{{end}}{{if .Finish}} · finishes {{.Finish}}{{end}}</small></p>
 {{if .EVEText}}<button type="button" class="btn small" data-copy data-copy-text="{{.EVEText}}" title="Copies the plan for the game's skill plan import (Import from clipboard in the Skill Plans window)">Copy for EVE</button>{{end}}
 </div>
 {{if .StartsNote}}<p><small>{{.StartsNote}}</small></p>{{end}}

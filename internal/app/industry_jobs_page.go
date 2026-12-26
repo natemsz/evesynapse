@@ -323,7 +323,7 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 		if next.ProductTypeID == 0 {
 			name = app.typeNameOrID(ctx, next.BlueprintTypeID)
 		}
-		view.Tiles = append(view.Tiles, jobTile{Label: "Next to finish", Value: name, Sub: next.owner.Name + ", " + humanize.Finish(next.EndDate), Until: next.EndDate,
+		view.Tiles = append(view.Tiles, jobTile{Label: "Next to finish", Value: name, Sub: next.owner.Name + ", " + humanize.MomentOf(next.EndDate), Until: next.EndDate,
 			Href: jq.href(map[string]string{"job": strconv.FormatInt(next.JobID, 10)})})
 	}
 
@@ -514,8 +514,8 @@ func (app *Application) jobRow(ctx context.Context, j esi.IndustryJob) industryJ
 func (app *Application) jobInspectorFor(ctx context.Context, j scopedJob, stateText, closeHref string, now time.Time) *jobInspector {
 	in := &jobInspector{
 		Row:       jobListRow{industryJobRow: app.jobRow(ctx, j.IndustryJob), JobID: j.JobID, State: j.state, StateText: stateText},
-		Start:     humanize.Finish(j.StartDate),
-		End:       humanize.Finish(j.EndDate),
+		Start:     humanize.MomentOf(j.StartDate),
+		End:       humanize.MomentOf(j.EndDate),
 		EndRaw:    j.EndDate,
 		Duration:  humanize.Duration(time.Duration(j.Duration) * time.Second),
 		CloseHref: closeHref,

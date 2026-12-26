@@ -219,7 +219,7 @@ func (app *Application) fillQueue(ctx context.Context, view *skillsView, queue e
 		})
 		if i == 0 {
 			line := fmt.Sprintf("%s %s", nameFor(entry.SkillID), esi.RomanLevel(entry.FinishedLevel))
-			if f := humanize.Finish(entry.FinishDate); f != "" {
+			if f := humanize.MomentOf(entry.FinishDate); f != "" {
 				line += ", finishes " + f
 			}
 			view.Training = line
@@ -227,7 +227,7 @@ func (app *Application) fillQueue(ctx context.Context, view *skillsView, queue e
 	}
 
 	if n := len(sorted); n > 0 {
-		view.CompletesAt = humanize.Finish(sorted[n-1].FinishDate)
+		view.CompletesAt = humanize.MomentOf(sorted[n-1].FinishDate)
 	}
 }
 

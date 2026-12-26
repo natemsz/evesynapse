@@ -1639,7 +1639,7 @@ footer .hash-pop {
 /* Data chip: a small box that holds data, not a status (a colony
    and its timer, a container's item count, a contract's volume):
    the body face, in the case it was written, in a quiet box. */
-.lchip, .ov-pipill, .cs-gchip, .cd-dealbadge, .fo-pill:not(.fo-state), .fl-tag, .pl-tag, .wb-role-chip {
+.lchip, .ov-pipill, .cs-gchip, .cd-dealbadge, .fo-pill:not(.fo-state), .fl-tag, .pl-tag {
   font-family: var(--font-body);
   font-size: var(--fs-xs);
   font-weight: 400;
@@ -1656,7 +1656,7 @@ footer .hash-pop {
 :is(.pl-tag, .ib-tag).ok { background: color-mix(in srgb, var(--good) 14%, var(--panel)); }
 /* The box a badge stands in. It takes its line and its ground from the
    color of the word, so a kind sets its color and nothing else. */
-:is(.badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .prodline-chip, .asmbadge, .ov-tag, .iw-state, .co-state, .cd-estbadge, .cd-struct-tag, .fit-chip-state, .pc-type, .cs-gchip, .cd-dealbadge, .fo-pill, .wb-role-chip) {
+:is(.badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .prodline-chip, .asmbadge, .ov-tag, .iw-state, .co-state, .cd-estbadge, .cd-struct-tag, .fit-chip-state, .pc-type, .cs-gchip, .cd-dealbadge, .fo-pill) {
   padding: 0.1em 0.5em;
   border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
   border-radius: var(--r-xs);
@@ -1771,9 +1771,9 @@ html.js [data-tabs]:not([data-tabs-param]):not([data-tabs-ready]) + [role="tabpa
 .l-tabbar > :hover { color: var(--text); }
 .l-tabbar > :is(.on, [aria-selected="true"], [aria-current]) { color: var(--text-bright); border-bottom-color: var(--accent); }
 .l-tabbar > :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-/* A count in a tab or a switch stands in parentheses. */
-:is(.l-seg, .l-tabbar, .view-mode) .cnt::before { content: "("; }
-:is(.l-seg, .l-tabbar, .view-mode) .cnt::after { content: ")"; }
+/* A count in a tab, a switch or a chip stands in parentheses. */
+:is(.l-seg, .l-tabbar, .view-mode, .fchip) .cnt::before { content: "("; }
+:is(.l-seg, .l-tabbar, .view-mode, .fchip) .cnt::after { content: ")"; }
 @container page (max-width: 30rem) { .l-tabbar > a, .l-tabbar > button { padding-inline: 0.6rem; } }
 .cust-row { border: 1px solid var(--glass-edge); background: var(--row); padding: 0.6rem 0.8rem; margin: 0.5rem 0; border-radius: var(--r-sm); }
 .cust-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.3rem 0 0; }

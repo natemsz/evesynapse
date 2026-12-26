@@ -56,17 +56,17 @@ var (
 		"logi":    "Logistics",
 		"command": "Command / Links",
 		"capital": "Capitals / Supers",
-		"subcap":  "Subcap DPS / Tackle",
+		"subcap":  "DPS / Tackle",
 		"probes":  "Probes & Bubbles",
 	}
-	// The role chip a single hull type carries in the table.
-	wbRoleChip = map[string]string{
+	// The role of one hull type, in the table.
+	wbHullRole = map[string]string{
 		"dictor":  "Interdictor / Bubble",
 		"recon":   "Force Recon / Cyno",
 		"logi":    "Logistics",
 		"command": "Command / Links",
 		"capital": "Capital / Super",
-		"subcap":  "Subcap DPS / Tackle",
+		"subcap":  "DPS / Tackle",
 		"probes":  "Probes / Bubbles",
 	}
 	wbCapitalGroups = map[string]bool{
@@ -388,17 +388,38 @@ func (v *workbenchView) opens(part string) bool {
 
 // --- Handler ---------------------------------------------------------------
 
+// reportFromPath is the stored report the address names and its channel,
+// when the reader has access to it.
+func (app *Application) reportFromPath(r *http.Request) (rep db.IntelReport, c accessChannel, ok bool) {
+	ctx := r.Context()
+	id, err := strconv.ParseInt(chi.URLParam(r, "reportID"), 10, 64)
+	if err != nil {
+		return rep, c, false
+	}
+	if rep, err = app.queries.GetIntelReportFull(ctx, id); err != nil {
+		return rep, c, false
+	}
+	c, ok = app.channelAccess(ctx, app.intelIdentity(ctx), rep.ChannelID)
+	return rep, c, ok
+}
+
+// handleWorkbenchReport is GET /intel/workbench/{reportID}/report: the
+// open report alone, which dashboard.js puts beside the list.
+func (app *Application) handleWorkbenchReport(w http.ResponseWriter, r *http.Request) {
+	rep, c, ok := app.reportFromPath(r)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	app.RenderFragment(w, "intel_workbench.html", "wbd-report", app.buildWorkbench(r.Context(), rep, c))
+}
+
 func (app *Application) handleWorkbench(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := app.publicPage(ctx)
-	rid, _ := strconv.ParseInt(chi.URLParam(r, "reportID"), 10, 64)
 	id := app.intelIdentity(ctx)
-	rep, err := app.queries.GetIntelReportFull(ctx, rid)
-	c, access := accessChannel{}, false
-	if err == nil {
-		c, access = app.channelAccess(ctx, id, rep.ChannelID)
-	}
-	if err != nil || !access {
+	rep, c, ok := app.reportFromPath(r)
+	if !ok {
 		data.Workbench = &workbenchView{Error: "This report does not exist, or you have no access to its channel."}
 		data.IntelDashboard = app.workbenchDashboard(ctx, id, 0)
 		app.render(ctx, w, http.StatusNotFound, "intel_workbench.html", data)
@@ -735,7 +756,7 @@ func (app *Application) wbFillDScan(ctx context.Context, v *workbenchView, d *ds
 		if probes {
 			role = "probes"
 		}
-		h := wbHull{TypeID: c.ID, Name: c.Name, Class: c.Class, Role: wbRoleChip[role], RoleKey: role,
+		h := wbHull{TypeID: c.ID, Name: c.Name, Class: c.Class, Role: wbHullRole[role], RoleKey: role,
 			N: c.N, Grid: c.Grid, Range: groups.rangeText(c.ID), Instances: groups.instances(c.ID)}
 		h.Sub = c.Class
 		if first := groups.firstName(c.ID); first != "" && first != c.Name {

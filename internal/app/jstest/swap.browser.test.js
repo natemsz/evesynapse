@@ -470,6 +470,10 @@ test("back closes a pane the page opened in place", async function () {
   env.win.location.href = "https://app.test/characters/";
   env.firePopstate({ esSwap: 1, scroll: 0 });
   await waitFor(function () { return env.mainEl.innerHTML === "HOME"; }, "the page without its pane");
+  // Opening what is open already is no step: Back would seem dead.
+  const steps = env.pushes.length;
+  env.win.EveSynapseContent.stepTo(env.win.location.href);
+  assert.equal(env.pushes.length, steps);
 });
 
 test("back to a cached page restores without fetching or pushing", async function () {

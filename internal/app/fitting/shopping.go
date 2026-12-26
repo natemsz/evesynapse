@@ -59,6 +59,7 @@ type shoppingList struct {
 	Total       string
 	Basket      string // the name it gets as a market basket, "" for a part of the list
 	Multibuy    string
+	ByContract  int // items no market sells, which Multibuy leaves out
 	Lines       []shoppingLine
 }
 
@@ -421,6 +422,8 @@ func (v *shoppingView) list(h hubPrices, needs []fitNeed, at []int) shoppingList
 		}
 		if need.onMarket() {
 			buy.Add(need.name, need.Quantity)
+		} else {
+			out.ByContract++
 		}
 		out.Lines = append(out.Lines, line)
 	}

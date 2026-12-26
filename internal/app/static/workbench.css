@@ -16,7 +16,7 @@
 .wb-headline { max-width: 80ch; font-size: var(--fs-lg); color: var(--text); }
 /* The tracked gang: the gang this report's group stands in, with its
    likely ships and the basis for each. Stale reads muted. */
-.wb-gang { border-left: 3px solid var(--accent); padding-left: 0.7rem; }
+.wb-gang { border-left: 3px solid var(--muted-2); padding-left: 0.7rem; }
 .wb-gang.stale { border-left-color: var(--hairline); color: var(--muted); }
 .wb-gang p { margin: 0; font-size: var(--fs-sm); }
 .wb-gang .wb-gang-line { font-size: var(--fs-md); }
@@ -27,15 +27,18 @@
    so they are the largest figures on the page. */
 .wb-glance > :not(:last-child) { --fs-stat: var(--fs-6xl); --l-stat-fit: 22cqw; }
 
-/* Two panels side by side where both fit, else one over the other. */
-.wb-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr)); gap: var(--space-3); align-items: start; }
-.wb-side { min-width: 0; }
+/* Two panels side by side where both fit, else one over the other. The
+   ships are a table, the pilots a list that needs less. */
+.wb-sides { display: flex; flex-wrap: wrap; align-items: start; gap: var(--space-3); }
+.wb-side { flex: 1 1 23rem; min-width: 0; }
+.wb-side--ships { flex: 3 1 27rem; }
+.wb-side--pilots { flex: 2 1 20rem; }
 .wb-side > .fchips { margin-bottom: var(--space-2); }
 .wb-side .fchip:disabled { opacity: 1; cursor: default; }
 
 /* Ships */
 .wb-range { white-space: nowrap; }
-.wb-role-chip { white-space: nowrap; color: var(--muted-2); }
+.wb-role { color: var(--muted-2); }
 .wb-role-dictor { color: var(--bad); }
 .wb-role-recon { color: var(--warn); }
 .wb-role-logi { color: var(--good); }

@@ -843,8 +843,9 @@
   }
   // stepTo is a history step a page takes by itself: it already shows what
   // is at url (a pane it opened in place), and Back returns to where the
-  // reader was.
+  // reader was. The address it is at already is no step.
   function stepTo(url) {
+    if (new URL(url, window.location.href).href === window.location.href) return;
     try {
       keepScroll();
       window.history.pushState({ esSwap: 1, scroll: window.scrollY }, "", url);

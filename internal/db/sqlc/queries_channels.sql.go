@@ -1991,33 +1991,39 @@ func (q *Queries) ListRecentRosterReports(ctx context.Context, arg ListRecentRos
 }
 
 const listRecentThreads = `-- name: ListRecentThreads :many
-
-SELECT DISTINCT ON (thread_id) thread_id, group_id, channel_id, system_id, latest_at, composite
-FROM intel_group_composites
-WHERE channel_id = ANY($1::bigint[]) AND thread_id > 0
-  AND latest_at >= $2::timestamptz
-ORDER BY thread_id, latest_at DESC
+SELECT t.thread_id, t.channel_id, t.system_id, t.latest_at, t.composite,
+  (SELECT count(DISTINCT g.system_id) FROM intel_group_composites g WHERE g.thread_id = t.thread_id) AS systems
+FROM (
+  SELECT DISTINCT ON (thread_id) thread_id, channel_id, system_id, latest_at, composite
+  FROM intel_group_composites
+  WHERE channel_id = ANY($1::bigint[]) AND thread_id > 0
+    AND latest_at >= $2::timestamptz
+  ORDER BY thread_id, latest_at DESC
+) t
+ORDER BY t.latest_at DESC
+LIMIT $3
 `
 
 type ListRecentThreadsParams struct {
 	ChannelIds []int64   `json:"channel_ids"`
 	Since      time.Time `json:"since"`
+	MaxRows    int32     `json:"max_rows"`
 }
 
 type ListRecentThreadsRow struct {
 	ThreadID  int64        `json:"thread_id"`
-	GroupID   int64        `json:"group_id"`
 	ChannelID int64        `json:"channel_id"`
 	SystemID  int64        `json:"system_id"`
 	LatestAt  sql.NullTime `json:"latest_at"`
 	Composite string       `json:"composite"`
+	Systems   int64        `json:"systems"`
 }
 
-// A thread's groups, newest first.
-// The intel dashboard's rows (intel_dashboard.go): each recent
-// thread in the given channels, by its newest group.
+// The workbench's thread list: each recent thread in the given
+// channels by its newest group, the latest first, with how many systems
+// the thread was seen in.
 func (q *Queries) ListRecentThreads(ctx context.Context, arg ListRecentThreadsParams) ([]ListRecentThreadsRow, error) {
-	rows, err := q.db.Query(ctx, listRecentThreads, arg.ChannelIds, arg.Since)
+	rows, err := q.db.Query(ctx, listRecentThreads, arg.ChannelIds, arg.Since, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -2027,11 +2033,11 @@ func (q *Queries) ListRecentThreads(ctx context.Context, arg ListRecentThreadsPa
 		var i ListRecentThreadsRow
 		if err := rows.Scan(
 			&i.ThreadID,
-			&i.GroupID,
 			&i.ChannelID,
 			&i.SystemID,
 			&i.LatestAt,
 			&i.Composite,
+			&i.Systems,
 		); err != nil {
 			return nil, err
 		}
@@ -2189,38 +2195,6 @@ func (q *Queries) ListThreadCandidates(ctx context.Context, arg ListThreadCandid
 			&i.SystemID,
 			&i.LatestAt,
 		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listThreadsSystems = `-- name: ListThreadsSystems :many
-SELECT thread_id, system_id FROM intel_group_composites
-WHERE thread_id = ANY($1::bigint[])
-`
-
-type ListThreadsSystemsRow struct {
-	ThreadID int64 `json:"thread_id"`
-	SystemID int64 `json:"system_id"`
-}
-
-// The systems of several threads' groups, for the rows' system
-// counts.
-func (q *Queries) ListThreadsSystems(ctx context.Context, threadIds []int64) ([]ListThreadsSystemsRow, error) {
-	rows, err := q.db.Query(ctx, listThreadsSystems, threadIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListThreadsSystemsRow
-	for rows.Next() {
-		var i ListThreadsSystemsRow
-		if err := rows.Scan(&i.ThreadID, &i.SystemID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

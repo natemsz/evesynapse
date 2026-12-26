@@ -79,8 +79,8 @@
     markAll();
 
     // --- A thread, in place ---
-    // Beside the list a thread's page is loaded for its report and its
-    // inspector: the list, the map and the log stay put. The address
+    // Beside the list only the thread's report and its inspector are
+    // loaded: the list, the map and the log stay put. The address
     // follows (it is the report's own page), replaced rather than pushed,
     // so Back leaves the workbench as it came. On a phone the report is a
     // screen of its own, and the link goes there (swap.js).
@@ -93,26 +93,23 @@
       toMap("evesynapse:map-viewed", { id: r.id });
       toMap("evesynapse:map-focus", { system: r.sys });
     }
-    var parts = ["[data-wbd-main]", "[data-wbd-insp]"];
     function open(href, r) {
-      var n = ++opening, main = wbd.querySelector(parts[0]);
+      var n = ++opening, panes = wbd.querySelector(".l-panes"), main = panes.querySelector("[data-wbd-main]");
       main.setAttribute("aria-busy", "true");
       openThread = r.id;
       markOpen();
       viewed(r);
       window.EveSynapseContent.keepScroll(href);
-      fetch(href, { credentials: "same-origin" }).then(function (resp) {
+      fetch(href + "report", { credentials: "same-origin" }).then(function (resp) {
         return resp.ok ? resp.text() : Promise.reject(resp.status);
       }).then(function (html) {
         if (n !== opening || !main.isConnected) return;
-        var page = new DOMParser().parseFromString(html, "text/html");
-        parts.forEach(function (part) {
-          var from = page.querySelector(part), to = wbd.querySelector(part);
-          to.replaceChildren.apply(to, Array.from(from.childNodes).map(function (node) { return doc.importNode(node, true); }));
-        });
+        panes.querySelectorAll("[data-wbd-main], [data-wbd-insp], .l-scrim").forEach(function (old) { old.remove(); });
+        panes.insertAdjacentHTML("beforeend", html);
         wbd.setAttribute("data-depth", "1");
-        main.removeAttribute("aria-busy");
-        doc.dispatchEvent(new CustomEvent("evesynapse:content-ready", { detail: { root: main } }));
+        panes.querySelectorAll("[data-wbd-main], [data-wbd-insp]").forEach(function (pane) {
+          doc.dispatchEvent(new CustomEvent("evesynapse:content-ready", { detail: { root: pane } }));
+        });
         if (wbd.getBoundingClientRect().top < 0) wbd.scrollIntoView({ block: "start" });
       }).catch(function () {
         // A failed fetch falls back to the plain page load.
@@ -126,6 +123,13 @@
       e.preventDefault();
       open(a.getAttribute("href"), rowOf(a));
     }, true);
+    // Such a click loads the report alone, so hovering an entry need not
+    // fetch its page ahead (swap.js).
+    function hush(e) {
+      if (e.target.closest && e.target.closest("a[data-thread]") && window.EveSynapseContent.panes(wbd) > 1) e.stopPropagation();
+    }
+    wbd.addEventListener("mouseover", hush, true);
+    wbd.addEventListener("focusin", hush, true);
     // The report open on arrival counts as viewed, where it shows.
     if (first && (wbd.getAttribute("data-depth") !== "0" || window.EveSynapseContent.panes(wbd) > 1)) viewed(rowOf(first));
 

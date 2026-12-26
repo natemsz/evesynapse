@@ -61,6 +61,7 @@
       </tbody>
     </table>
     </div>
+    {{if and .Multibuy .ByContract}}<p class="sl-hint">{{.ByContract}} {{if eq .ByContract 1}}item is{{else}}items are{{end}} sold by contract only, so the copied list and the basket leave {{if eq .ByContract 1}}it{{else}}them{{end}} out.</p>{{end}}
   </div>
   {{else}}
   <p>{{if .LeftOff}}You already have everything this fit takes.{{else}}No items in this fit.{{end}}</p>

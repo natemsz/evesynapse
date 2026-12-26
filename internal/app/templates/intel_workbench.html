@@ -7,7 +7,6 @@
      beside them, and a ship or pilot of it in the inspector. dashboard.js
      opens a thread in place, workbench.js a ship or pilot; without them
      each is a link to this page with it open. */}}
-{{$v := .Workbench}}
 <div class="l-page">
 <div class="l-console wbd" data-depth="{{with .IntelDashboard}}{{.Depth}}{{else}}1{{end}}" data-insp="over" data-land-top data-wbd data-wbd-threads-url="/intel/workbench/threads" data-wbd-recent="{{with .IntelDashboard}}{{.RecentSec}}{{end}}">
 <div class="l-panes">
@@ -31,15 +30,24 @@
 </nav>
 {{end}}
 
+{{template "wbd-report" .Workbench}}
+</div>
+</div>
+</div>
+{{end}}
+
+{{/* The open report (workbenchView) and its inspector, also served alone
+     when a thread is opened in place. */}}
+{{define "wbd-report"}}
 <section class="l-pane l-pane--main wb" data-wbd-main aria-label="Report">
-{{with $v}}{{if .Error}}
+{{with .}}{{if .Error}}
   <div class="l-pane-bar"><a class="l-back" data-l-step="out" href="/intel/workbench/">Threads</a></div>
   <p class="wb-empty">{{.Error}}</p>
 {{else}}
   <div class="l-pane-bar">
     <a class="l-back" data-l-step="out" href="/intel/workbench/">Threads</a>
     <h2 class="l-pane-title">{{.Snapshot}}</h2>
-    {{if .CanPost}}<a class="btn l-push" data-l-step="in" data-wb-open href="{{.Href}}?open=paste">Paste scan</a>{{end}}
+    {{if .CanPost}}<a class="btn l-push" data-l-step="in" href="{{.Href}}?open=paste">Paste scan</a>{{end}}
   </div>
   <div class="wb-head">
     <p class="l-note"><time datetime="{{rfc3339 .SeenAt}}">{{.Seen}}</time>, {{.Ago}}{{with .Reporter}} · Reported by {{.}}{{end}}{{if .ChannelName}} · <a href="/intel/channels/{{.ChannelID}}/">{{.ChannelName}}</a>{{end}}</p>
@@ -55,7 +63,7 @@
     {{if .HasCounts}}<div class="l-stat{{if .Hostile}} hot{{end}}"><span class="l-stat-label">Hostile</span><span class="l-stat-value">{{.Hostile}}</span></div>{{end}}
     {{if .Hulls}}<div class="l-stat"><span class="l-stat-label">Ships</span><span class="l-stat-value">{{.Hulls}}</span>{{if .HasDScan}}<span class="l-stat-sub">{{.OnGrid}} on grid, {{.PointBlank}} within 50 km</span>{{end}}</div>{{end}}
     {{if .PilotsN}}<div class="l-stat"><span class="l-stat-label">In local</span><span class="l-stat-value">{{.PilotsN}}</span>{{if .HasCounts}}<span class="l-stat-sub">{{.Friendly}} friendly, {{.Neutral}} neutral</span>{{end}}</div>{{end}}
-    {{if .SysName}}<div class="l-stat"><span class="l-stat-label">System</span><span class="l-stat-value text">{{secBadge .SecText .SecTier}} {{.SysName}}</span><span class="l-stat-sub">{{or .LastHour .SysLine}}</span></div>{{end}}
+    {{if .SysName}}<div class="l-stat"><span class="l-stat-label">System</span><span class="l-stat-value text">{{secBadge .SecText .SecTier}} <a href="/system/?system={{.SystemID}}">{{.SysName}}</a>{{mapJump .SystemID .SysName}}</span><span class="l-stat-sub">{{or .LastHour .SysLine}}</span></div>{{end}}
   </div>
 
   <div class="l-tabbar" role="tablist" aria-label="Views of this report" data-tabs hidden>
@@ -68,7 +76,7 @@
     <h3 class="l-tab-h">Ships &amp; Pilots</h3>
     <div class="wb-sides">
     {{if .HasDScan}}
-    <section class="l-panel wb-side" aria-labelledby="wb-ships-h">
+    <section class="l-panel wb-side wb-side--ships" aria-labelledby="wb-ships-h">
       <div class="l-panel-head">
         <h3 id="wb-ships-h">D-Scan <small>{{.Objects}} objects{{with .Doctrine}}, {{.}}{{end}}</small></h3>
         <div class="l-seg" role="tablist" aria-label="Group the ships" data-tabs hidden>
@@ -83,9 +91,9 @@
         <div class="tw"><table data-narrow="rows">
           <thead><tr><th data-col="title">Hull &amp; Class</th><th>Role</th><th class="num" data-col="figure">Count</th><th>Grid &amp; Range</th></tr></thead>
           <tbody>
-          {{range .Types}}<tr data-row-sel data-sel="{{(.Ref $v.Href).Href}}" data-role="{{.RoleKey}}" data-grid="{{if .Grid}}on{{end}}{{if lt .Grid .N}} off{{end}}">
-            <td>{{template "ui-item" (.Ref $v.Href)}}</td>
-            <td><span class="wb-role-chip wb-role-{{.RoleKey}}">{{.Role}}</span></td>
+          {{range .Types}}<tr data-row-sel data-sel="{{(.Ref $.Href).Href}}" data-role="{{.RoleKey}}" data-grid="{{if .Grid}}on{{end}}{{if lt .Grid .N}} off{{end}}">
+            <td>{{template "ui-item" (.Ref $.Href)}}</td>
+            <td><span class="wb-role wb-role-{{.RoleKey}}">{{.Role}}</span></td>
             <td class="num">{{.N}}</td>
             <td>{{if .Grid}}{{.Grid}} on grid{{else}}Off grid{{end}}{{with .Range}} · <span class="wb-range">{{.}}</span>{{end}}</td>
           </tr>{{end}}
@@ -98,9 +106,9 @@
         <div class="tw"><table data-narrow="rows">
           <thead><tr><th data-col="title">Hull &amp; Class</th><th>Role</th><th data-col="figure">Distance</th></tr></thead>
           <tbody>
-          {{range .Rows}}<tr data-row-sel data-sel="{{(.Ref $v.Href).Href}}" data-role="{{.RoleKey}}" data-grid="{{if .Grid}}on{{else}}off{{end}}">
-            <td>{{template "ui-item" (.Ref $v.Href)}}</td>
-            <td><span class="wb-role-chip wb-role-{{.RoleKey}}">{{.Role}}</span></td>
+          {{range .Rows}}<tr data-row-sel data-sel="{{(.Ref $.Href).Href}}" data-role="{{.RoleKey}}" data-grid="{{if .Grid}}on{{else}}off{{end}}">
+            <td>{{template "ui-item" (.Ref $.Href)}}</td>
+            <td><span class="wb-role wb-role-{{.RoleKey}}">{{.Role}}</span></td>
             <td>{{.Range}}{{if .Grid}} · on grid{{end}}</td>
           </tr>{{end}}
           </tbody>
@@ -126,7 +134,7 @@
     {{end}}
 
     {{if not .NoLocal}}
-    <section class="l-panel wb-side" aria-labelledby="wb-local-h">
+    <section class="l-panel wb-side wb-side--pilots" aria-labelledby="wb-local-h">
       <div class="l-panel-head">
         <h3 id="wb-local-h">Local <small>{{.PilotsN}} pilots</small></h3>
         {{if .Alliances}}<div class="l-seg" role="tablist" aria-label="Group the pilots" data-tabs hidden>
@@ -210,7 +218,7 @@
     <h3 class="l-tab-h">System Jumps, Kills &amp; Sov</h3>
     <div class="l-stack">
     {{if .SysName}}<div class="l-split">
-      <div class="l-stat"><span class="l-stat-label">System</span><span class="l-stat-value text">{{secBadge .SecText .SecTier}} <a href="/system/?system={{.SystemID}}">{{.SysName}}</a></span><span class="l-stat-sub">{{.SysLine}}{{with .Sov}} · {{.}}{{end}}</span></div>
+      <div class="l-stat"><span class="l-stat-label">System</span><span class="l-stat-value text">{{secBadge .SecText .SecTier}} <a href="/system/?system={{.SystemID}}">{{.SysName}}</a>{{mapJump .SystemID .SysName}}</span><span class="l-stat-sub">{{.SysLine}}{{with .Sov}} · {{.}}{{end}}</span></div>
       {{if .HasStats}}<div class="l-stat"><span class="l-stat-label">1H Jumps</span><span class="l-stat-value">{{.Jumps1h}}</span></div>
       <div class="l-stat"><span class="l-stat-label">1H Ship/Pod</span><span class="l-stat-value">{{.ShipPod}}</span></div>
       <div class="l-stat"><span class="l-stat-label">1H NPC Kills</span><span class="l-stat-value">{{.NPC1h}}</span></div>{{end}}
@@ -233,10 +241,10 @@
 </section>
 
 <aside class="l-pane l-pane--insp insp" data-wbd-insp aria-label="Inspector">
-{{with $v}}{{if .Href}}
+{{with .}}{{if .Href}}
   <div class="l-pane-bar"><a class="l-back" data-l-step="out" data-wb-shut href="{{.Href}}">Report</a><a class="l-close" data-wb-shut href="{{.Href}}" aria-label="Close the inspector">&#10005;</a></div>
   {{range .HullDetails}}
-  <article data-wb-part="{{.Part}}"{{if ne .Part $v.Open}} hidden{{end}}>
+  <article data-wb-part="{{.Part}}"{{if ne .Part $.Open}} hidden{{end}}>
     <div class="insp-head">
       <span class="l-pic"><img src="{{typeRender .TypeID 128}}" alt="" width="72" height="72" loading="lazy" data-fallback-src="/static/img/item.svg"></span>
       <div><h3 class="l-keepcase">{{itemLink .TypeID .Title}}</h3><p class="l-sub">{{.Class}} · {{.Role}}</p></div>
@@ -253,7 +261,7 @@
   </article>
   {{end}}
   {{range .PilotDetails}}
-  <article data-wb-part="{{.Part}}"{{if ne .Part $v.Open}} hidden{{end}}>
+  <article data-wb-part="{{.Part}}"{{if ne .Part $.Open}} hidden{{end}}>
     <div class="insp-head">
       <span class="l-pic"><img src="{{portrait .ID 128}}" alt="" width="72" height="72" loading="lazy"></span>
       <div><h3 class="l-keepcase"><a href="/pilot/?character={{.ID}}">{{.Name}}</a></h3>{{with .Standing}}<p class="l-sub">{{.}}</p>{{end}}</div>
@@ -282,10 +290,7 @@
   {{end}}
 {{end}}{{end}}
 </aside>
-{{with $v}}{{if .Href}}<a class="l-scrim" data-wb-shut href="{{.Href}}" aria-label="Close the inspector" tabindex="-1"></a>{{end}}{{end}}
-</div>
-</div>
-</div>
+{{with .}}{{if .Href}}<a class="l-scrim" data-wb-shut href="{{.Href}}" aria-label="Close the inspector" tabindex="-1"></a>{{end}}{{end}}
 {{end}}
 
 {{/* Chips over the ships or the pilots (wbFilter). They only work with
@@ -300,7 +305,7 @@
   <div>
     <p><span class="wb-pilot-name">{{if .ID}}<a href="/pilot/?character={{.ID}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</span>
       <span class="visually-hidden">{{.Bucket}}</span>
-      {{if .Young}}<span class="badge wait">Young alt &lt;90d</span>{{end}}{{if .Recent}}<span class="badge wait">Joined &lt;7d</span>{{end}}{{if .KilledHere}}<span class="badge loss">Killed here this week</span>{{end}}</p>
+      {{if .Young}}<span class="badge wait">Young alt &lt;90d</span>{{end}}{{if .Recent}}<span class="badge wait">Joined &lt;7d</span>{{end}}{{if .KilledHere}}<span class="badge">Killed here this week</span>{{end}}</p>
     <p class="l-sub">{{.CorpLine}}{{if and .CorpLine .Facts}} · {{end}}{{.Facts}}</p>
   </div>
 </li>{{end}}

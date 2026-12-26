@@ -19,7 +19,6 @@ package app
 import (
 	"context"
 	"net/http"
-	"slices"
 	"time"
 
 	json "github.com/goccy/go-json"
@@ -88,27 +87,10 @@ func (app *Application) dashboardThreads(ctx context.Context, channels []accessC
 		ids = append(ids, c.ID)
 		chName[c.ID] = c.Name
 	}
-	rows, err := app.queries.ListRecentThreads(ctx, db.ListRecentThreadsParams{ChannelIds: ids, Since: now.Add(-dashThreadWindow)})
+	rows, err := app.queries.ListRecentThreads(ctx, db.ListRecentThreadsParams{ChannelIds: ids, Since: now.Add(-dashThreadWindow), MaxRows: dashThreadCap})
 	if err != nil {
 		logging.Warnf("intel: dashboard threads: %v", err)
 		return []threadRow{}
-	}
-	slices.SortFunc(rows, func(a, b db.ListRecentThreadsRow) int { return b.LatestAt.Time.Compare(a.LatestAt.Time) })
-	if len(rows) > dashThreadCap {
-		rows = rows[:dashThreadCap]
-	}
-	tids := make([]int64, len(rows))
-	for i, r := range rows {
-		tids[i] = r.ThreadID
-	}
-	spans := map[int64]map[int64]bool{}
-	if sys, err := app.queries.ListThreadsSystems(ctx, tids); err == nil {
-		for _, s := range sys {
-			if spans[s.ThreadID] == nil {
-				spans[s.ThreadID] = map[int64]bool{}
-			}
-			spans[s.ThreadID][s.SystemID] = true
-		}
 	}
 	names := app.newKillNames(ctx)
 	out := make([]threadRow, 0, len(rows))
@@ -124,7 +106,7 @@ func (app *Application) dashboardThreads(ctx context.Context, channels []accessC
 			}
 		}
 		row := threadRow{ID: r.ThreadID, ReportID: newest.ReportID, SystemID: r.SystemID,
-			Systems: max(len(spans[r.ThreadID]), 1), Reporter: newest.Reporter, ChName: chName[r.ChannelID],
+			Systems: int(r.Systems), Reporter: newest.Reporter, ChName: chName[r.ChannelID],
 			At: newest.SeenAt.Unix(), Ago: ageText(now, newest.SeenAt), Time: newest.SeenAt}
 		if comp.Counts != nil {
 			row.Hostiles = comp.Counts.Hostile

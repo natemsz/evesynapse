@@ -311,7 +311,8 @@ field, for a few choices of which one is always on. Views, time windows,
 listing states and local panels all use it. It is lit from above like the
 landing page's buttons: the box is glass, and the pick is filled with
 `--accent`, running to the box's edges, with its text in `--on-accent`. A
-count goes in a `.cnt` and stays in the words' face, so both share a line.
+count goes in a `.cnt`: it gets its parentheses there (in a tab bar and a
+chip too) and stays in the words' face, so both share a line.
 
 - **Links:** `{{template "switch" (switchOf "Time shown" .Spans)}}`
   (framework_parts.html) draws it from a `[]module.NavLink`: the address,

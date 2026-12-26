@@ -7338,7 +7338,7 @@
     if (!view || to.searchParams.has("channel") || to.searchParams.has("system")) return;
     new URLSearchParams(view).forEach(function (v, k) { to.searchParams.append(k, v); });
     var bare = a.getAttribute("href");
-    a.setAttribute("href", to.pathname + to.search);
+    a.setAttribute("href", to.pathname + to.search + to.hash);
     setTimeout(function () { a.setAttribute("href", bare); });
   }, true);
 

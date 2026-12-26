@@ -131,6 +131,7 @@ func (app *mod) handleDiscordServers(w http.ResponseWriter, r *http.Request) {
 	}
 	var shown []standing.Owner
 	if owner, options, ok := app.pickOwner(ctx, r, owners); ok {
+		data.NavOwner = owner
 		shown, view.Head = []standing.Owner{owner}, app.deps.OwnerHead(ctx, owner, options, module.OwnerDiscord)
 	}
 	for _, owner := range shown {

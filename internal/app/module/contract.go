@@ -35,6 +35,9 @@ type NavEntry struct {
 	// empty (or not found) appends it. It keeps a module's page where
 	// the menu always had it.
 	After string
+	// PerOwner: the page is about one corporation, alliance or community
+	// (?owner=), so its link names the one on screen.
+	PerOwner bool
 }
 
 // NavSection associates nav entries with a category section key (e.g. "industry").
@@ -1213,6 +1216,9 @@ type ShellData struct {
 	// search's sweep telemetry). Empty shows nothing.
 	SubTabNote   string
 	NavCharacter int64
+	// NavOwner is whose page this is: a corporation's, an alliance's or a
+	// community's. The menu's links to pages kept per owner name it.
+	NavOwner standing.Owner
 	// AxonPaired says the account has a paired EveSynapse Axon
 	// device, so the Intel menu links to Axon's fixed local
 	// address. Set by the shell fill; a device being paired says

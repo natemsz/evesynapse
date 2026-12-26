@@ -43,7 +43,7 @@ var Module = module.Module{
 	Nav: []module.NavSection{{
 		Section: "corporation",
 		Entries: []module.NavEntry{
-			{Href: "/discord/servers", Label: "Discord Server", Pages: []string{"discord_servers.html"}, After: "/srp/"},
+			{Href: "/discord/servers", Label: "Discord Server", Pages: []string{"discord_servers.html"}, After: "/srp/", PerOwner: true},
 		},
 	}},
 	Pages: []module.Page{

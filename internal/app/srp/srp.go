@@ -228,8 +228,8 @@ type srpView struct {
 	OwnerOptions []module.OwnerOption
 	Corp         *srpCorpView // nil when the account belongs to no owner
 	Losses       []srpLossChoice
-	Outside      int // recent losses that were not during one of its fleets
-	Refused      int // losses during a fleet that its policy does not cover
+	Outside      int                  // recent losses that were not during one of its fleets
+	Refused      int                  // losses during a fleet that its policy does not cover
 	Lapsed       []module.NamedChoice // characters whose losses wait for a new EVE sign-in
 	Mine         []srpRow
 }
@@ -249,7 +249,7 @@ func (app *mod) srpRows(ctx context.Context, requests []db.SrpRequest, ops map[i
 			Ship: app.deps.TypeNameOrID(ctx, req.ShipTypeID), ShipTypeID: req.ShipTypeID,
 			System: app.deps.LocationTitle(ctx, req.SolarSystemID, "solar_system"),
 			LostAt: req.LostAt.UTC().Format("2006-01-02 15:04"), LostOn: humanize.Moment(req.LostAt),
-			Op:     op.Title, OpURL: module.OpURL(req.OpID), KillmailID: req.KillmailID,
+			Op: op.Title, OpURL: module.OpURL(req.OpID), KillmailID: req.KillmailID,
 			Value: module.WholeISK(req.LossValue), Note: req.Note,
 			Open: req.Status == srpOpen, Paid: req.Status == srpPaid,
 			Payout: module.WholeISK(req.Payout), HandlerNote: req.HandlerNote,
@@ -320,7 +320,7 @@ func (app *mod) handleSRP(w http.ResponseWriter, r *http.Request) {
 	if cv.Keeps && owner.Kind != standing.OwnerCorporation {
 		cv.HandOver = module.PermissionsAddress(owner)
 	}
-	view.OwnerOptions, view.Corp = options, cv
+	data.NavOwner, view.OwnerOptions, view.Corp = owner, options, cv
 	policies, err := app.queries.ListSRPPolicies(ctx, db.ListSRPPoliciesParams{OwnerKind: owner.Kind, OwnerID: owner.ID})
 	if err != nil {
 		logging.Errorf("srp: policies of %s: %v", owner.Key(), err)

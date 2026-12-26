@@ -31,14 +31,14 @@ var Module = module.Module{
 	Nav: []module.NavSection{{
 		Section: "corporation",
 		Entries: []module.NavEntry{
-			{Href: "/doctrines/", Label: "Doctrines", Pages: []string{"doctrines.html", "doctrine.html"}, After: "/corporations/killmails/"},
-			{Href: "/doctrines/fits/", Label: "Corporate Loadouts", Pages: []string{"corp_fits.html"}, After: "/doctrines/"},
+			{Href: "/doctrines/", Label: "Doctrines", Pages: []string{"doctrines.html", "doctrine.html"}, After: "/corporations/killmails/", PerOwner: true},
+			{Href: "/doctrines/fits/", Label: "Corporate Loadouts", Pages: []string{"corp_fits.html"}, After: "/doctrines/", PerOwner: true},
 		},
 	}, {
 		Section: "fleets",
 		Entries: []module.NavEntry{
-			{Href: "/doctrines/", Label: "Doctrines", Pages: []string{"doctrines.html", "doctrine.html"}, After: "/fleets/history/"},
-			{Href: "/doctrines/fits/", Label: "Loadouts", Pages: []string{"corp_fits.html"}, After: "/doctrines/"},
+			{Href: "/doctrines/", Label: "Doctrines", Pages: []string{"doctrines.html", "doctrine.html"}, After: "/fleets/history/", PerOwner: true},
+			{Href: "/doctrines/fits/", Label: "Loadouts", Pages: []string{"corp_fits.html"}, After: "/doctrines/", PerOwner: true},
 		},
 	}},
 	Routes: func(r chi.Router, deps module.Deps) {

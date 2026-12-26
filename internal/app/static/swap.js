@@ -162,26 +162,6 @@
     return out;
   }
 
-  // Pure: pick the sidebar link to mark active for path. Exact
-  // matches win; otherwise the longest href that is a whole path
-  // segment prefix of the target.
-  function bestNavHref(hrefs, path) {
-    var want = normalizePath(path);
-    var i, h;
-    for (i = 0; i < hrefs.length; i++) {
-      if (normalizePath(hrefs[i]) === want) return hrefs[i];
-    }
-    var best = null;
-    for (i = 0; i < hrefs.length; i++) {
-      h = normalizePath(hrefs[i]);
-      if (h === "/") continue;
-      if (want.indexOf(h) === 0 && (want.length === h.length || want.charAt(h.length) === "/")) {
-        if (!best || h.length > normalizePath(best).length) best = hrefs[i];
-      }
-    }
-    return best;
-  }
-
   // Pure: skip prefetching on metered or very slow connections.
   function isSlowConnection(conn) {
     if (!conn) return false;
@@ -219,7 +199,6 @@
       scriptKey: scriptKey,
       scriptsMissing: scriptsMissing,
       stylesMissing: stylesMissing,
-      bestNavHref: bestNavHref,
       normalizePath: normalizePath,
       isSlowConnection: isSlowConnection,
       applyImgFallback: applyImgFallback,
@@ -366,20 +345,20 @@
     return bar ? bar.innerHTML : null;
   }
 
-  // Which menu the server lit for a document: its section and the
-  // link marked in the sidebar (the phone bar reads its mark back off
-  // the sidebar on content-ready). A page listed under
-  // two sections (Doctrines sits under Corporation and Fleets) is lit
-  // where the server put it, which the address alone cannot tell.
+  // A document's menus as the server drew them: the section, the
+  // address of every menu link (some name the pilot or the corporation
+  // the page is about) and which of them is lit.
+  var NAV_LINKS = ".sidenav a[href], a.phone-sheet-row[href]";
   function navMarks(doc) {
-    if (!doc || !doc.querySelector) return null;
     var side = doc.querySelector(".sidenav");
     if (!side) return null;
-    var link = side.querySelector(".menu a.active, a.navlink.active");
-    return {
-      section: side.getAttribute("data-section") || "",
-      href: link ? link.getAttribute("href") : ""
-    };
+    var links = doc.querySelectorAll(NAV_LINKS);
+    var marks = { section: side.getAttribute("data-section") || "", hrefs: [], lit: -1 };
+    for (var i = 0; i < links.length; i++) {
+      marks.hrefs.push(links[i].getAttribute("href"));
+      if (marks.lit < 0 && links[i].classList.contains("active") && side.contains(links[i])) marks.lit = i;
+    }
+    return marks;
   }
 
   // A document's stylesheet links as { href, path, media }, in
@@ -596,52 +575,30 @@
   }
 
   function lightBranch(branch) {
-    if (!branch) return;
     branch.classList.add("active");
     if (document.documentElement.getAttribute("data-nav") !== "rail") {
       branch.open = true;
     }
   }
 
-  // Marks the sidebar for the page just painted:
-  // as the server lit them when the entry carries its marks, else by
-  // the address (an entry cached before marks existed).
-  function syncActiveNav(path, marks) {
-    var sidebar = document.getElementById("site-nav");
-    if (!sidebar) return;
-    var side = sidebar.querySelector(".sidenav");
-    var links = sidebar.querySelectorAll(".sidenav a[href]");
-    var hrefs = [];
-    for (var i = 0; i < links.length; i++) hrefs.push(links[i].getAttribute("href") || "");
-    for (var j = 0; j < links.length; j++) {
-      links[j].classList.remove("active");
+  // Draws the menus as the server drew them for the page just painted
+  // (the phone bar reads its mark back off the sidebar on content-ready).
+  function syncNav(marks) {
+    var side = document.querySelector(".sidenav");
+    if (!side || !marks) return;
+    side.setAttribute("data-section", marks.section);
+    var branches = side.querySelectorAll("details.branch");
+    for (var b = 0; b < branches.length; b++) {
+      branches[b].classList.remove("active");
+      if (branches[b].getAttribute("data-nav-category") === marks.section) lightBranch(branches[b]);
     }
-    var branches = sidebar.querySelectorAll(".sidenav details.branch");
-    for (var k = 0; k < branches.length; k++) branches[k].classList.remove("active");
-    if (marks && marks.section) {
-      if (side) side.setAttribute("data-section", marks.section);
-      var home = null;
-      for (var b = 0; b < branches.length; b++) {
-        if (branches[b].getAttribute("data-nav-category") === marks.section) home = branches[b];
-      }
-      lightBranch(home);
-      var scope = home ? home.querySelectorAll("a[href]") : sidebar.querySelectorAll(".sidenav a.navlink[href]");
-      for (var n = 0; n < scope.length; n++) {
-        if (marks.href && scope[n].getAttribute("href") === marks.href) {
-          scope[n].classList.add("active");
-          break;
-        }
-      }
-      return;
-    }
-    var match = bestNavHref(hrefs, path);
-    if (!match) return;
-    for (var m = 0; m < links.length; m++) {
-      if (links[m].getAttribute("href") === match) {
-        links[m].classList.add("active");
-        lightBranch(links[m].closest ? links[m].closest("details.branch") : null);
-        break;
-      }
+    var links = document.querySelectorAll(NAV_LINKS);
+    // A menu that has gained or lost a link since is set right by the
+    // next full load.
+    var same = links.length === marks.hrefs.length;
+    for (var i = 0; i < links.length; i++) {
+      if (same) links[i].setAttribute("href", marks.hrefs[i]);
+      if (side.contains(links[i])) links[i].classList.toggle("active", same && i === marks.lit);
     }
   }
 
@@ -777,7 +734,7 @@
       if (bar && entry.subnav != null) bar.innerHTML = entry.subnav;
       hoistModals(main);
       if (entry.title) document.title = entry.title;
-      syncActiveNav(new URL(url, window.location.href).pathname, entry.nav);
+      syncNav(entry.nav);
       if (push === "top" || push === "instant") {
         window.scrollTo(0, 0);
       } else if (typeof push === "string" && push.indexOf("target:") === 0) {

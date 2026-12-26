@@ -34,12 +34,12 @@ var Module = module.Module{
 	Nav: []module.NavSection{{
 		Section: "corporation",
 		Entries: []module.NavEntry{
-			{Href: "/srp/", Label: "Ship Replacement", Pages: []string{"srp.html"}, After: "/doctrines/fits/"},
+			{Href: "/srp/", Label: "Ship Replacement", Pages: []string{"srp.html"}, After: "/doctrines/fits/", PerOwner: true},
 		},
 	}, {
 		Section: "fleets",
 		Entries: []module.NavEntry{
-			{Href: "/srp/", Label: "Ship Replacement", Pages: []string{"srp.html"}, After: "/doctrines/fits/"},
+			{Href: "/srp/", Label: "Ship Replacement", Pages: []string{"srp.html"}, After: "/doctrines/fits/", PerOwner: true},
 		},
 	}},
 	Routes: func(r chi.Router, deps module.Deps) {

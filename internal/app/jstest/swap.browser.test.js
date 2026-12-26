@@ -164,6 +164,7 @@ function makeEnv(opts) {
       if (id === "nav-drawer-toggle") return drawer;
       return null;
     },
+    querySelector: function () { return null; },
     querySelectorAll: function () { return []; },
     head: headEl,
     createElement: function (tag) {

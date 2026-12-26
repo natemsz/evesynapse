@@ -26,7 +26,7 @@ var Module = module.Module{
 	Nav: []module.NavSection{{
 		Section: "corporation",
 		Entries: []module.NavEntry{
-			{Href: "/groups/", Label: "Groups", Pages: []string{"groups.html"}, After: "/srp/"},
+			{Href: "/groups/", Label: "Groups", Pages: []string{"groups.html"}, After: "/srp/", PerOwner: true},
 		},
 	}},
 	Routes: func(r chi.Router, deps module.Deps) {

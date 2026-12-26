@@ -15,6 +15,7 @@ import (
 	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/standing"
 )
 
 // corpView is one corporation block on the Corporation page. All
@@ -191,7 +192,7 @@ func (app *Application) handleCorporations(w http.ResponseWriter, r *http.Reques
 		// The section tabs open the corporation subpages for one of
 		// the user's characters in it: those pages follow the
 		// selected character's corporation.
-		data.NavCharacter = linkChar[corpID]
+		data.NavCharacter, data.NavOwner = linkChar[corpID], standing.Owner{Kind: standing.OwnerCorporation, ID: corpID}
 		data.Corps = []corpView{view}
 		data.CorpOptions = options
 	}

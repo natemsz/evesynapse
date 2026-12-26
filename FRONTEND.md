@@ -1204,6 +1204,14 @@ section links carry the parameter from there. Character-
 scoped pages take the selected character from the shared page
 data, don't parse the parameter or build a second picker.
 
+A page about one corporation, alliance or community takes it from
+`PickOwner` (`?owner=`) and sets `data.NavOwner` to it. The menu's
+links to every page marked `PerOwner` in its `NavEntry` then name that
+owner, so a pick made on Doctrines is still there on Ship Replacement.
+Such a page can be listed under Corporation and Fleets both: a
+corporation's opens in the menu the reader came from, an alliance's or
+a community's always under Fleets (`sectionFor`, core_pages.go).
+
 The selector's script is shared by every picker on its markup
 (`.charselector[data-charselector]`): typing filters the options by
 `data-name` and `data-tags`, ArrowDown moves from the box into the

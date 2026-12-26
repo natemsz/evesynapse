@@ -69,6 +69,7 @@ func (app *Application) handleFleetPermissions(w http.ResponseWriter, r *http.Re
 	view := &fleetPermissionsView{Corporations: len(app.directedCorps(ctx, v.UserID)) > 0}
 	data := pageData{ShellData: app.PublicShell(ctx), FleetPermissions: view}
 	if owner, options, ok := app.PickOwner(ctx, r, app.handOverOwners(r, v)); ok {
+		data.NavOwner = owner
 		view.Head, view.OwnerKey = app.OwnerHead(ctx, owner, options, module.OwnerPermissions), owner.Key()
 		programmes := []string{permFleets, permDoctrines}
 		if app.ModuleEnabled("srp") {

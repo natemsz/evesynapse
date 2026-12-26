@@ -11,6 +11,7 @@ import (
 
 	"evesynapse/internal/app/module"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/standing"
 )
 
 // pageData is the view model shared by the templates.
@@ -187,10 +188,11 @@ type skillRow struct {
 // same address is listed under the section its reader came from too
 // (Doctrines under Corporation and Fleets), and then that one. A page
 // file that backs different addresses in two sections (the pilot's and
-// the corporation's killmails) keeps its own.
-func sectionFor(page, last string) string {
+// the corporation's killmails) keeps its own, and so does the page of an
+// alliance or a community, which has no place under Corporation.
+func sectionFor(page, last string, owner standing.Owner) string {
 	home := sectionForPage(page)
-	if last == "" || last == home {
+	if last == "" || last == home || owner.Kind == standing.OwnerAlliance || owner.Kind == standing.OwnerCommunity {
 		return home
 	}
 	hrefs := map[string]bool{}
@@ -329,7 +331,7 @@ func (app *Application) fillShell(ctx context.Context, shell *module.ShellData, 
 		navAs = page
 	}
 	if shell.Section == "" {
-		shell.Section = sectionFor(navAs, navSectionFrom(ctx))
+		shell.Section = sectionFor(navAs, navSectionFrom(ctx), shell.NavOwner)
 	}
 	if shell.NavState == "" {
 		shell.NavState = navStateFrom(ctx)
@@ -361,10 +363,18 @@ func (app *Application) fillShell(ctx context.Context, shell *module.ShellData, 
 	if shell.NavPage == "" {
 		shell.NavPage = page
 	}
+	owner := ""
+	if shell.NavOwner.ID != 0 {
+		owner = shell.NavOwner.Key()
+	}
+	if shell.NavCharacter == 0 && shell.Section == "corporation" && shell.NavOwner.Kind == standing.OwnerCorporation {
+		// The corporation's other pages follow one of its characters.
+		shell.NavCharacter = app.CorpActorFor(ctx, userID, shell.NavOwner.ID).CharacterID
+	}
 	if shell.NavCharacter == 0 {
 		shell.NavCharacter = navCharacterFrom(ctx)
 	}
-	shell.NavLinks = navLinksFor(shell.Section, navAs, shell.NavCharacter)
+	shell.NavLinks = navLinksFor(shell.Section, navAs, shell.NavCharacter, owner)
 	if !shell.LoggedIn {
 		shell.NavLinks = filterAnonNavLinks(shell.NavLinks, app.cfg.publicTools)
 	}

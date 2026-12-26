@@ -292,6 +292,7 @@ func (app *mod) handleCommunity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := &PageData{ShellData: app.deps.PublicShell(ctx)}
+	owner := standing.Owner{Kind: standing.OwnerCommunity, ID: c.ID}
 	role := managerRole(v, places)
 	path := pathOf(c.Slug)
 	view := &communityView{
@@ -329,9 +330,8 @@ func (app *mod) handleCommunity(w http.ResponseWriter, r *http.Request) {
 		view.Yours = append(view.Yours, place)
 		if p.State == stateActive {
 			view.SeesPeople = true
-			key := standing.Owner{Kind: standing.OwnerCommunity, ID: c.ID}.Key()
-			view.HistoryHref = standing.Address("/fleets/history/", key)
-			view.BoardHref = module.FleetLeadersFor(key)
+			view.HistoryHref = standing.Address("/fleets/history/", owner.Key())
+			view.BoardHref = module.FleetLeadersFor(owner.Key())
 		}
 	}
 	if !view.Closed && !view.NeedsInvite {
@@ -351,7 +351,6 @@ func (app *mod) handleCommunity(w http.ResponseWriter, r *http.Request) {
 		app.fillPeople(ctx, view, c, role, q)
 	}
 	if c.Listed && !c.ArchivedAt.Valid {
-		owner := standing.Owner{Kind: standing.OwnerCommunity, ID: c.ID}
 		row, err := app.queries.GetFleetLeaderPlace(ctx, db.GetFleetLeaderPlaceParams{Period: "all", Board: "group", EntityKind: owner.Kind, EntityID: owner.ID})
 		if err == nil {
 			view.FleetRecord = module.FleetRecordText(row.Place, row.Fleets, row.Kills, row.Deaths, row.Points)
@@ -361,7 +360,6 @@ func (app *mod) handleCommunity(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if app.deps.ModuleEnabled("doctrines") {
-		owner := standing.Owner{Kind: standing.OwnerCommunity, ID: c.ID}
 		doctrines, err := app.queries.ListCommunityDoctrines(ctx, db.ListCommunityDoctrinesParams{CommunityID: c.ID, IncludeMembers: view.SeesPeople})
 		if err != nil {
 			logging.Errorf("communities: doctrines of %d: %v", c.ID, err)
@@ -370,11 +368,11 @@ func (app *mod) handleCommunity(w http.ResponseWriter, r *http.Request) {
 			view.Doctrines = append(view.Doctrines, communityDoctrine{Name: d.Name, Category: d.Category, Href: module.DoctrineURL(d.ID)})
 		}
 		if view.SeesPeople && v.userID != 0 {
-			view.DoctrinesHref = standing.Address("/doctrines/", owner.Key())
+			view.DoctrinesHref, data.NavOwner = standing.Address("/doctrines/", owner.Key()), owner
 		}
 	}
 	if view.Manages {
-		view.Head = app.deps.OwnerHead(ctx, standing.Owner{Kind: standing.OwnerCommunity, ID: c.ID}, nil, module.OwnerPeople)
+		view.Head = app.deps.OwnerHead(ctx, owner, nil, module.OwnerPeople)
 	}
 	data.Community = view
 	app.deps.Render(ctx, w, http.StatusOK, "community.html", data)
@@ -400,8 +398,9 @@ func (app *mod) handleSettingsPage(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, c := r.Context(), m.community
 	data := &PageData{ShellData: app.deps.PageShell(ctx)}
+	data.NavOwner = standing.Owner{Kind: standing.OwnerCommunity, ID: c.ID}
 	view := &settingsView{
-		Head: app.deps.OwnerHead(ctx, standing.Owner{Kind: standing.OwnerCommunity, ID: c.ID}, nil, module.OwnerSettings),
+		Head: app.deps.OwnerHead(ctx, data.NavOwner, nil, module.OwnerSettings),
 		Path: pathOf(c.Slug), Name: c.Name, Description: c.Description, Policies: policies.Pick(c.JoinPolicy),
 		Listed: c.Listed, Closed: c.ArchivedAt.Valid, Leads: m.role == standing.CommunityLeader,
 	}

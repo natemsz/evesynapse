@@ -143,7 +143,7 @@ func (app *mod) handleDoctrines(w http.ResponseWriter, r *http.Request) {
 	if app.deps.HoldsProgramme(ctx, st, owner, permDoctrines) {
 		cv.HandOver = module.PermissionsAddress(owner)
 	}
-	view.OwnerOptions, view.Owner = options, cv
+	data.NavOwner, view.OwnerOptions, view.Owner = owner, options, cv
 
 	facets, err := app.queries.GetDoctrineFacets(ctx, db.GetDoctrineFacetsParams{OwnerKind: owner.Kind, OwnerID: owner.ID})
 	if err != nil {
@@ -447,6 +447,9 @@ func (app *mod) handleDoctrine(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data.Doctrine = view
+	if view.Member {
+		data.NavOwner = owner
+	}
 	fits, err := app.queries.ListDoctrineFits(ctx, []int64{d.ID})
 	if err != nil {
 		logging.Errorf("doctrines: fits of %d: %v", d.ID, err)
@@ -938,7 +941,7 @@ func (app *mod) handleCorpFits(w http.ResponseWriter, r *http.Request) {
 	if owner.Kind != standing.OwnerCorporation {
 		view.Title = "Loadouts"
 	}
-	view.OwnerOptions, view.OwnerKey, view.OwnerName = options, owner.Key(), app.deps.OwnerName(ctx, owner)
+	data.NavOwner, view.OwnerOptions, view.OwnerKey, view.OwnerName = owner, options, owner.Key(), app.deps.OwnerName(ctx, owner)
 	chosen := app.deps.DoctrineChosenFor(ctx, userID, r.URL.Query().Get("for"))
 	browser, cards := app.corpFitBrowser(ctx, owner, chosen, r.URL.Query())
 	view.Browser = browser.Run(cards)

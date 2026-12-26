@@ -18,10 +18,10 @@ import (
 // One corporation per page.
 //
 // The pages a corporation runs here (doctrines, its fits, ship
-// replacement, its settings) show one corporation at a time. Which one
-// is named in the address (?corporation=); the corporation selector at
-// the top of the page, the character selector's look, switches between
-// the ones the page is offered for.
+// replacement, its settings) show one corporation at a time, and so do
+// those of an alliance or a community. Which one is named in the address
+// (?owner=); the selector at the top of the page switches between the
+// ones the page is offered for.
 // ---------------------------------------------------------------------------
 
 // npcCorporation reports whether an id is one of the game's own
@@ -41,52 +41,31 @@ func (app *Application) playerCorps(ctx context.Context, userID int64) []int64 {
 	return out
 }
 
-// pickCorporation chooses the page's corporation among those offered:
-// the one the address names, else the one the character in use is in,
-// else the first. It returns 0 when none is offered.
+// pickCorporation is PickOwner for a page only corporations have. It
+// returns 0 when none is offered.
 func (app *Application) pickCorporation(ctx context.Context, r *http.Request, offered []int64) (int64, []module.OwnerOption) {
-	if len(offered) == 0 {
-		return 0, nil
+	owners := make([]standing.Owner, len(offered))
+	for i, corp := range offered {
+		owners[i] = standing.Owner{Kind: standing.OwnerCorporation, ID: corp}
 	}
-	has := func(id int64) bool {
-		return slices.Contains(offered, id)
-	}
-	active := offered[0]
-	if row, err := app.queries.GetCharacterCorporation(ctx, sessionCharID(app.sessions, ctx)); err == nil && has(row.CorporationID) {
-		active = row.CorporationID
-	}
-	if id, err := strconv.ParseInt(r.URL.Query().Get("corporation"), 10, 64); err == nil && has(id) {
-		active = id
-	}
-	options := make([]module.OwnerOption, 0, len(offered))
-	for _, corp := range offered {
-		options = append(options, module.OwnerOption{ID: corp, Name: app.CorpDisplayName(ctx, corp), Active: corp == active, Param: "corporation", Value: strconv.FormatInt(corp, 10)})
-	}
-	return active, options
+	owner, options, _ := app.PickOwner(ctx, r, owners)
+	return owner.ID, options
 }
 
-// PickOwner does the same for the pages that a corporation's or an
-// alliance's directors run (groups, Discord servers): among the owners
-// offered, the one the address names (?owner=), else the corporation
-// the character in use is in, else the first.
+// PickOwner chooses whose page is shown, among the owners offered: the one
+// the address names, else the corporation of the character it names, else
+// that of the character in use, else the first.
 func (app *Application) PickOwner(ctx context.Context, r *http.Request, offered []standing.Owner) (standing.Owner, []module.OwnerOption, bool) {
 	if len(offered) == 0 {
 		return standing.Owner{}, nil, false
 	}
 	active := offered[0]
-	if row, err := app.queries.GetCharacterCorporation(ctx, sessionCharID(app.sessions, ctx)); err == nil {
-		if mine := (standing.Owner{Kind: standing.OwnerCorporation, ID: row.CorporationID}); standing.Includes(offered, mine) {
-			active = mine
+	for _, owner := range []standing.Owner{
+		app.corporationOf(ctx, sessionCharID(app.sessions, ctx)), app.corporationOf(ctx, navCharacterFrom(ctx)), ownerInAddress(r),
+	} {
+		if standing.Includes(offered, owner) {
+			active = owner
 		}
-	}
-	if id, err := strconv.ParseInt(r.URL.Query().Get("corporation"), 10, 64); err == nil {
-		// An address from before the page had owners.
-		if named := (standing.Owner{Kind: standing.OwnerCorporation, ID: id}); standing.Includes(offered, named) {
-			active = named
-		}
-	}
-	if named, ok := standing.ParseAnyOwner(r.URL.Query().Get("owner")); ok && standing.Includes(offered, named) {
-		active = named
 	}
 	options := make([]module.OwnerOption, 0, len(offered))
 	for _, owner := range offered {
@@ -100,6 +79,25 @@ func (app *Application) PickOwner(ctx context.Context, r *http.Request, offered 
 		options = append(options, module.OwnerOption{ID: owner.ID, Name: name, Active: owner == active, Param: "owner", Value: owner.Key()})
 	}
 	return active, options, true
+}
+
+// corporationOf is the corporation a character is in, as an owner.
+func (app *Application) corporationOf(ctx context.Context, characterID int64) standing.Owner {
+	row, err := app.queries.GetCharacterCorporation(ctx, characterID)
+	if err != nil {
+		return standing.Owner{}
+	}
+	return standing.Owner{Kind: standing.OwnerCorporation, ID: row.CorporationID}
+}
+
+// ownerInAddress reads ?owner=, or the ?corporation= of an older link.
+func ownerInAddress(r *http.Request) standing.Owner {
+	query := r.URL.Query()
+	if owner, ok := standing.ParseAnyOwner(query.Get("owner")); ok {
+		return owner
+	}
+	corp, _ := strconv.ParseInt(query.Get("corporation"), 10, 64)
+	return standing.Owner{Kind: standing.OwnerCorporation, ID: corp}
 }
 
 // freeSRPPolicyName is a name no policy of the owner has.
@@ -153,7 +151,7 @@ func (app *Application) handleCorpSettings(w http.ResponseWriter, r *http.Reques
 	corp, options := app.pickCorporation(ctx, r, app.directedCorps(ctx, app.userID(ctx)))
 	if corp != 0 {
 		owner := standing.Owner{Kind: standing.OwnerCorporation, ID: corp}
-		view.ID, view.Head = corp, app.OwnerHead(ctx, owner, options, module.OwnerSettings)
+		data.NavOwner, view.ID, view.Head = owner, corp, app.OwnerHead(ctx, owner, options, module.OwnerSettings)
 		// Fleets are offered only to holders of the ops manager roles, so
 		// a setting cannot be used to get around OPS_MANAGER_ROLES.
 		programmes := []string{permDoctrines, permSRP, permIntel}

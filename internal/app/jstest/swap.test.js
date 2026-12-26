@@ -208,15 +208,6 @@ test("stylesMissing ignores edge-injected sheets", function () {
     [{ path: "/static/map.css" }]);
 });
 
-test("bestNavHref prefers exact matches, then longest prefix", function () {
-  const hrefs = ["/", "/market/", "/market/scanner/", "/wallet/"];
-  assert.equal(swap.bestNavHref(hrefs, "/market/"), "/market/");
-  assert.equal(swap.bestNavHref(hrefs, "/market"), "/market/");
-  assert.equal(swap.bestNavHref(hrefs, "/market/scanner/"), "/market/scanner/");
-  assert.equal(swap.bestNavHref(hrefs, "/market/restock/"), "/market/");
-  assert.equal(swap.bestNavHref(hrefs, "/nope/"), null);
-});
-
 test("isSlowConnection honors save-data and 2g", function () {
   assert.equal(swap.isSlowConnection(null), false);
   assert.equal(swap.isSlowConnection({}), false);

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"evesynapse/internal/app/module"
+	"evesynapse/internal/standing"
 )
 
 // ---------------------------------------------------------------------------
@@ -14,15 +15,6 @@ import (
 // category menus and the tab strip under each page's title both
 // render from it, so the two can never disagree.
 // ---------------------------------------------------------------------------
-
-// navEntry is one page in a section's nav: its link, its label, and
-// the template files that count as being on it (a list page and its
-// detail page can share one entry).
-type navEntry struct {
-	Href  string
-	Label string
-	Pages []string
-}
 
 var (
 	registeredModules []module.Module
@@ -41,7 +33,6 @@ func registerModules(modules []module.Module) {
 		registeredModules = append(registeredModules, m)
 		for _, sec := range m.Nav {
 			for _, e := range sec.Entries {
-				entry := navEntry{Href: e.Href, Label: e.Label, Pages: e.Pages}
 				list := sectionNav[sec.Section]
 				at := len(list)
 				for i, existing := range list {
@@ -50,10 +41,7 @@ func registerModules(modules []module.Module) {
 						break
 					}
 				}
-				list = append(list, navEntry{})
-				copy(list[at+1:], list[at:])
-				list[at] = entry
-				sectionNav[sec.Section] = list
+				sectionNav[sec.Section] = slices.Insert(list, at, e)
 			}
 		}
 		for _, p := range m.Pages {
@@ -90,44 +78,44 @@ func moduleCompiledIn(id string) bool {
 
 // sectionNav is every nav category's pages, in menu order. The keys
 // are the section keys sectionForPage returns.
-var sectionNav = map[string][]navEntry{
+var sectionNav = map[string][]module.NavEntry{
 	"pilot": {
-		{"/character/", "Overview", []string{"character.html"}},
-		{"/characters/", "Characters", []string{"characters.html"}},
-		{"/assets/", "Assets", []string{"assets.html"}},
-		{"/profit/", "Profit Analysis", []string{"profit.html", "profit_blueprint.html"}},
-		{"/killmails/", "Killmails", []string{"killmails.html"}},
+		{Href: "/character/", Label: "Overview", Pages: []string{"character.html"}},
+		{Href: "/characters/", Label: "Characters", Pages: []string{"characters.html"}},
+		{Href: "/assets/", Label: "Assets", Pages: []string{"assets.html"}},
+		{Href: "/profit/", Label: "Profit Analysis", Pages: []string{"profit.html", "profit_blueprint.html"}},
+		{Href: "/killmails/", Label: "Killmails", Pages: []string{"killmails.html"}},
 	},
 	"fitting": {},
 	"industry": {
-		{"/industry/", "Blueprints", []string{"industry.html"}},
-		{"/industry/jobs/", "My Jobs", []string{"industry_jobs.html"}},
-		{"/industry/mining/", "Mining Ledger", []string{"industry_mining.html"}},
-		{"/industry/structures/", "My Structures", []string{"industry_structures.html"}},
-		{"/planets/", "My Colonies", []string{"planets.html"}},
+		{Href: "/industry/", Label: "Blueprints", Pages: []string{"industry.html"}},
+		{Href: "/industry/jobs/", Label: "My Jobs", Pages: []string{"industry_jobs.html"}},
+		{Href: "/industry/mining/", Label: "Mining Ledger", Pages: []string{"industry_mining.html"}},
+		{Href: "/industry/structures/", Label: "My Structures", Pages: []string{"industry_structures.html"}},
+		{Href: "/planets/", Label: "My Colonies", Pages: []string{"planets.html"}},
 	},
 	"market": {
-		{"/market/", "Market", []string{"market.html"}},
-		{"/market/trends/", "Trends", []string{"market_trends.html"}},
-		{"/market/lp/", "LP Store", []string{"market_lp.html"}},
-		{"/market/baskets/", "Baskets", []string{"market_baskets.html", "market_basket.html"}},
+		{Href: "/market/", Label: "Market", Pages: []string{"market.html"}},
+		{Href: "/market/trends/", Label: "Trends", Pages: []string{"market_trends.html"}},
+		{Href: "/market/lp/", Label: "LP Store", Pages: []string{"market_lp.html"}},
+		{Href: "/market/baskets/", Label: "Baskets", Pages: []string{"market_baskets.html", "market_basket.html"}},
 	},
 	"corporation": {
-		{"/corporations/", "Overview", []string{"corporations.html"}},
-		{"/corporations/killmails/", "Killmails", []string{"killmails.html"}},
-		{"/corporations/settings/", "Settings", []string{"corp_settings.html"}},
+		{Href: "/corporations/", Label: "Overview", Pages: []string{"corporations.html"}},
+		{Href: "/corporations/killmails/", Label: "Killmails", Pages: []string{"killmails.html"}},
+		{Href: "/corporations/settings/", Label: "Settings", Pages: []string{"corp_settings.html"}, PerOwner: true},
 	},
 	"tools": {
-		{"/items/", "Item Browser", []string{"items.html"}},
+		{Href: "/items/", Label: "Item Browser", Pages: []string{"items.html"}},
 	},
 	"map": {
-		{"/map/", "Map", []string{"map.html"}},
+		{Href: "/map/", Label: "Map", Pages: []string{"map.html"}},
 	},
 	"fleets": {
-		{"/fleets/", "Fleets", []string{"fleets.html", "fleet.html", "fleet_composition.html", "fleet_form.html", "fleet_hidden.html", "fleet_permissions.html", "fleet_srp.html", "fleet_example.html"}},
-		{fleetReportsPath, "Fleet Reports", []string{"fleet_reports.html", "fleet_report.html"}},
-		{"/fleets/history/", "History", []string{"fleet_history.html"}},
-		{"/fleets/leaderboard/", "Leaderboards", []string{"fleet_leaders.html"}},
+		{Href: "/fleets/", Label: "Fleets", Pages: []string{"fleets.html", "fleet.html", "fleet_composition.html", "fleet_form.html", "fleet_hidden.html", "fleet_permissions.html", "fleet_srp.html", "fleet_example.html"}},
+		{Href: fleetReportsPath, Label: "Fleet Reports", Pages: []string{"fleet_reports.html", "fleet_report.html"}},
+		{Href: "/fleets/history/", Label: "History", Pages: []string{"fleet_history.html"}},
+		{Href: "/fleets/leaderboard/", Label: "Leaderboards", Pages: []string{"fleet_leaders.html"}},
 	},
 }
 
@@ -136,14 +124,19 @@ var sectionNav = map[string][]navEntry{
 // the link's section: the killmails page under Corporation lights
 // Corporation > Killmails, not Pilot > Killmails. A page asked for one
 // character (?character=) passes it on to its own section's links, so
-// moving between a pilot's pages, or a corporation's, keeps it.
-func navLinksFor(section, page string, character int64) map[string][]module.NavLink {
+// moving between a pilot's pages, or a corporation's, keeps it. A page
+// about one owner does the same for the pages kept per owner.
+func navLinksFor(section, page string, character int64, owner string) map[string][]module.NavLink {
 	out := make(map[string][]module.NavLink, len(sectionNav))
 	for sec, entries := range sectionNav {
 		links := make([]module.NavLink, len(entries))
 		for i, e := range entries {
 			href := e.Href
-			if sec == section && character > 0 && !strings.Contains(href, "?") {
+			switch {
+			case sec != section:
+			case e.PerOwner && owner != "":
+				href = standing.Address(href, owner)
+			case character > 0 && !strings.Contains(href, "?"):
 				href += "?character=" + strconv.FormatInt(character, 10)
 			}
 			links[i] = module.NavLink{Href: href, Label: e.Label, Active: sec == section && slices.Contains(e.Pages, page)}

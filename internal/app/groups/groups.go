@@ -108,6 +108,7 @@ func (app *mod) handleGroups(w http.ResponseWriter, r *http.Request) {
 	userID := app.deps.UserID(ctx)
 	view := &groupsView{}
 	if owner, options, ok := app.deps.PickOwner(ctx, r, app.deps.GroupOwners(ctx, userID)); ok {
+		data.NavOwner = owner
 		view.Head = app.deps.OwnerHead(ctx, owner, options, module.OwnerGroups)
 		// A community's or an alliance's groups are kept from Fleets,
 		// so the page stays in that menu; a corporation's stay under

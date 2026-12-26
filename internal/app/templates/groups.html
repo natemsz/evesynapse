@@ -53,7 +53,7 @@
       {{if .Members}}
       <ul class="row-list">
         {{range .Members}}
-        <li><span>{{.Name}}{{if .Outside}} <small>no longer in the {{$owner.Kind}} or not linked, so it does not count</small>{{end}}</span>
+        <li><span>{{.Name}}{{if .Outside}} <small>is no longer a linked member of the {{$owner.Kind}}, so the group gives them nothing</small>{{end}}</span>
           <form method="post" action="/groups/{{$group}}/members/remove" class="inline-form"><input type="hidden" name="owner" value="{{$owner.Key}}"><input type="hidden" name="group" value="{{$group}}"><input type="hidden" name="character" value="{{.CharacterID}}"><button type="submit" class="btn btn-neutral small" aria-label="Remove {{.Name}}">Remove</button></form></li>
         {{end}}
       </ul>
@@ -62,7 +62,7 @@
       <p class="l-sub">Nobody is in this group yet.</p>
       {{end}}
       <div class="l-panel-foot">
-        <p class="l-note">A group does nothing by itself. Name it in Permissions{{if not $owner.Community}} or in a Discord role rule{{end}} to give its members something.</p>
+        <p class="l-note">To let this group's members run fleets, doctrines or ship replacement, pick the group in <a href="{{$owner.Permissions}}">Permissions</a>.{{with $owner.Discord}} To give them a Discord role, pick it in a <a href="{{.}}">role rule</a>.{{end}}</p>
         <form method="post" action="/groups/{{.ID}}/delete" class="inline-form" data-confirm="Delete the group {{.Name}}? What it was used for, such as {{if not $owner.Community}}Discord roles and {{end}}permissions, goes with it."><input type="hidden" name="owner" value="{{$owner.Key}}"><button type="submit" class="btn btn-danger">Delete group</button></form>
       </div>
       {{else}}

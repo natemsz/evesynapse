@@ -1444,7 +1444,9 @@
   // Here the list appears, one panel shows at a time, and the
   // container gets .tabs-on so the CSS can drop the per-panel
   // headings the tabs now carry. Arrow keys move along the list; a
-  // URL hash naming a panel, or anything inside one, opens it.
+  // URL hash naming a panel, or anything inside one, opens it. A tab
+  // the reader picked stays open while the page's address keeps its
+  // path: for another corporation, character or page of rows.
   //
   // Link tabs (data-tabs-param, the "ui-tabbar" partial) render
   // visible with the server's choice of panel already showing, each
@@ -1453,7 +1455,9 @@
   // tab's address into the location bar, so the tab can be shared,
   // with no reload. A modified click still opens the link.
   var tabLists = [];
+  var pickedTabs = { path: "", panels: {} };
   function initTabs(root) {
+    if (pickedTabs.path !== window.location.pathname) pickedTabs = { path: window.location.pathname, panels: {} };
     var lists = root.querySelectorAll("[data-tabs]");
     for (var i = 0; i < lists.length; i++) setupTabs(lists[i]);
   }
@@ -1488,6 +1492,7 @@
         if (p) p.hidden = !on;
       });
       if (focus) tab.focus();
+      if (share) tabs.forEach(function (t) { pickedTabs.panels[t.getAttribute("aria-controls")] = t === tab; });
       if (linked && share && window.history && window.history.replaceState) {
         var u = new URL(tab.getAttribute("href"), window.location.href);
         window.history.replaceState(window.history.state, "", u.pathname + u.search);
@@ -1515,6 +1520,7 @@
     var start = null;
     var hit = tabForTarget(window.location.hash ? window.location.hash.slice(1) : "");
     if (hit && tabs.indexOf(hit.tab) >= 0) start = hit.tab;
+    if (!start && !linked) start = tabs.find(function (t) { return pickedTabs.panels[t.getAttribute("aria-controls")]; });
     if (!start) {
       tabs.forEach(function (t) {
         if (!start && t.getAttribute("aria-selected") === "true") start = t;

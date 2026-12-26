@@ -286,7 +286,7 @@ func (app *mod) handleCorpContracts(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := &PageData{ShellData: app.deps.PageShell(ctx)}
 
-	sel, ok, err := app.deps.PickCorpPage(ctx, r)
+	sel, ok, err := app.deps.PickCorpPage(ctx, r, esi.SnapCorpContracts)
 	if err != nil {
 		logging.Errorf("corp contracts: pick character: %v", err)
 		data.Error = "Could not load corporation data; check the server log."
@@ -297,7 +297,7 @@ func (app *mod) handleCorpContracts(w http.ResponseWriter, r *http.Request) {
 		app.deps.Render(ctx, w, http.StatusOK, "corp_contracts.html", data)
 		return
 	}
-	data.CorpChars = sel.Links
+	data.CorpOptions = sel.Corps
 	head := &corpContractsView{CorpViewBase: sel.Base}
 	data.CorpContracts = head
 

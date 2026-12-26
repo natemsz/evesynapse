@@ -66,7 +66,7 @@ func (app *mod) handleCorpMembers(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := &PageData{ShellData: app.deps.PageShell(ctx)}
 
-	sel, ok, err := app.deps.PickCorpPage(ctx, r)
+	sel, ok, err := app.deps.PickCorpPage(ctx, r, esi.SnapCorpMembers)
 	if err != nil {
 		logging.Errorf("corp members: pick character: %v", err)
 		data.Error = "Could not load corporation data; check the server log."
@@ -77,7 +77,7 @@ func (app *mod) handleCorpMembers(w http.ResponseWriter, r *http.Request) {
 		app.deps.Render(ctx, w, http.StatusOK, "corp_members.html", data)
 		return
 	}
-	data.CorpChars = sel.Links
+	data.CorpOptions = sel.Corps
 
 	view := &corpMembersView{CorpViewBase: sel.Base}
 	data.CorpMembers = view
@@ -219,7 +219,7 @@ func (app *mod) handleCorpWallets(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := &PageData{ShellData: app.deps.PageShell(ctx)}
 
-	sel, ok, err := app.deps.PickCorpPage(ctx, r)
+	sel, ok, err := app.deps.PickCorpPage(ctx, r, esi.SnapCorpWallets)
 	if err != nil {
 		logging.Errorf("corp wallets: pick character: %v", err)
 		data.Error = "Could not load corporation data; check the server log."
@@ -230,7 +230,7 @@ func (app *mod) handleCorpWallets(w http.ResponseWriter, r *http.Request) {
 		app.deps.Render(ctx, w, http.StatusOK, "corp_wallets.html", data)
 		return
 	}
-	data.CorpChars = sel.Links
+	data.CorpOptions = sel.Corps
 
 	view := &corpWalletsView{CorpViewBase: sel.Base}
 	data.CorpWallets = view
@@ -431,7 +431,7 @@ func (app *mod) handleCorpOrders(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := &PageData{ShellData: app.deps.PageShell(ctx)}
 
-	sel, ok, err := app.deps.PickCorpPage(ctx, r)
+	sel, ok, err := app.deps.PickCorpPage(ctx, r, esi.SnapCorpOrders)
 	if err != nil {
 		logging.Errorf("corp orders: pick character: %v", err)
 		data.Error = "Could not load corporation data; check the server log."
@@ -442,7 +442,7 @@ func (app *mod) handleCorpOrders(w http.ResponseWriter, r *http.Request) {
 		app.deps.Render(ctx, w, http.StatusOK, "corp_orders.html", data)
 		return
 	}
-	data.CorpChars = sel.Links
+	data.CorpOptions = sel.Corps
 
 	view := &corpOrdersView{CorpViewBase: sel.Base}
 	now := time.Now()
@@ -619,7 +619,7 @@ func (app *mod) handleCorpAssets(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := &PageData{ShellData: app.deps.PageShell(ctx)}
 
-	sel, ok, err := app.deps.PickCorpPage(ctx, r)
+	sel, ok, err := app.deps.PickCorpPage(ctx, r, esi.SnapCorpAssets)
 	if err != nil {
 		logging.Errorf("corp assets: pick character: %v", err)
 		data.Error = "Could not load corporation data; check the server log."
@@ -630,7 +630,7 @@ func (app *mod) handleCorpAssets(w http.ResponseWriter, r *http.Request) {
 		app.deps.Render(ctx, w, http.StatusOK, "corp_assets.html", data)
 		return
 	}
-	data.CorpChars = sel.Links
+	data.CorpOptions = sel.Corps
 
 	view := &corpAssetsView{CorpViewBase: sel.Base}
 	data.CorpAssets = view
@@ -727,7 +727,7 @@ func (app *mod) handleCorpStructures(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := &PageData{ShellData: app.deps.PageShell(ctx)}
 
-	sel, ok, err := app.deps.PickCorpPage(ctx, r)
+	sel, ok, err := app.deps.PickCorpPage(ctx, r, esi.SnapCorpStructures)
 	if err != nil {
 		logging.Errorf("corp structures: pick character: %v", err)
 		data.Error = "Could not load corporation data; check the server log."
@@ -738,7 +738,7 @@ func (app *mod) handleCorpStructures(w http.ResponseWriter, r *http.Request) {
 		app.deps.Render(ctx, w, http.StatusOK, "corp_structures.html", data)
 		return
 	}
-	data.CorpChars = sel.Links
+	data.CorpOptions = sel.Corps
 
 	view := &corpStructuresView{CorpViewBase: sel.Base}
 	data.CorpStructs = view

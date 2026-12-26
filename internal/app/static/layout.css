@@ -537,8 +537,8 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 /* Split card: figures that belong together, in one block with a divider
    between them. It measures itself, so it works in a page, a panel or a
    drawer: two to a row where it is narrow, up to six to a row where it
-   is wide, and seven or more in two even rows. The last row always
-   fills. A divider stops short of the edges, so the border's light runs
+   is wide, and seven or more in two even rows until there is room for
+   all of them on one. The last row always fills. A divider stops short of the edges, so the border's light runs
    on unbroken; the ones on the card's own edge are clipped away. It
    takes the steps of depth like any block. */
 .l-split { --l-n: 6; --l-m: 3; container-type: inline-size; display: flex; flex-wrap: wrap; border-radius: var(--r-md); overflow: clip; }
@@ -561,6 +561,8 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 }
 @container (min-width: 34rem) { .l-split > * { flex-basis: calc(100% / var(--l-m) - 1px); } }
 @container (min-width: 46rem) { .l-split > * { flex-basis: calc(100% / var(--l-n) - 1px); } }
+@container (min-width: 64rem) { .l-split:is(:has(> :nth-child(7):last-child), :has(> :nth-child(8):last-child)) > * { flex-basis: 10%; } }
+@container (min-width: 80rem) { .l-split:is(:has(> :nth-child(9):last-child), :has(> :nth-child(10):last-child)) > * { flex-basis: 8%; } }
 .l-split > a.l-stat:hover { background: var(--row-hover); }
 .l-split > .l-stat.on { background: var(--sel-bg); box-shadow: inset 0 -2px 0 var(--accent); }
 
@@ -603,7 +605,7 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
    ember one, laid over the lines on both its sides. The ground stops
    short of the frame, which would else come out as light as the lit line
    under it and read as one thick edge. A count (.cnt)
-   stays in the words' face, so the two share a line.
+   stays in the words' face and color, in parentheses the sheet adds.
    Without script a tablist stays hidden and every panel shows under its
    own heading; with it, .tabs-on lands on the container and the
    panels' .l-tab-h headings step aside, since the tab names the panel.
@@ -641,7 +643,8 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 .l-seg > :is(:focus-visible, :has(> input:focus-visible)) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .l-seg > [hidden] { display: none; }
 .l-seg > :disabled { opacity: 0.45; cursor: default; }
-.l-seg .cnt { opacity: 0.75; }
+:is(.l-seg, .l-tabbar) .cnt::before { content: "("; }
+:is(.l-seg, .l-tabbar) .cnt::after { content: ")"; }
 /* Two must not read as one with two picks: on a line they keep apart,
    and straight in a panel each has its own row. */
 div:has(> .l-seg + .l-seg) { column-gap: var(--space-4); }
@@ -833,7 +836,7 @@ a.l-stat:hover { text-decoration: none; }
   --edge-shine: inset 0 3px 0 color-mix(in srgb, var(--edge-light, var(--accent)) 35%, transparent);
 }
 :is(a.l-stat, .glance-tile):is(:hover, :focus-within) { --edge-lamp: 1.8; --edge-glow: 22%; --light: var(--accent); }
-:is(.l-split.l-flat, .l-flat > .l-stat) { border: 1px solid var(--hairline); background: var(--surface-inset); box-shadow: var(--lift); }
+:is(.l-split.l-flat, .l-flat:not(.l-split) > .l-stat) { border: 1px solid var(--hairline); background: var(--surface-inset); box-shadow: var(--lift); }
 /* Where the figures are ISK won or lost, the light is their state's. A
    color reads softer than neutral light, so there is more of it. */
 .l-tiles--money > .l-stat { --edge-light: var(--l-stat-color); }

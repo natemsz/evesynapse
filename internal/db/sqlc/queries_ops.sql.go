@@ -422,6 +422,47 @@ func (q *Queries) ListCharacterCorporationsByUser(ctx context.Context, userID in
 	return items, nil
 }
 
+const listCorpReadersByUser = `-- name: ListCorpReadersByUser :many
+SELECT cc.character_id, cc.corporation_id, COALESCE(f.state = 'ok', false)::boolean AS reads
+FROM characters c
+JOIN character_corporations cc ON cc.character_id = c.character_id
+LEFT JOIN snapshot_fetch_state f ON f.character_id = c.character_id AND f.kind = $1
+WHERE c.user_id = $2
+`
+
+type ListCorpReadersByUserParams struct {
+	Kind   string `json:"kind"`
+	UserID int64  `json:"user_id"`
+}
+
+type ListCorpReadersByUserRow struct {
+	CharacterID   int64 `json:"character_id"`
+	CorporationID int64 `json:"corporation_id"`
+	Reads         bool  `json:"reads"`
+}
+
+// The corporation of each of an account's characters, and whether the last
+// read of one corporation snapshot kind through it worked.
+func (q *Queries) ListCorpReadersByUser(ctx context.Context, arg ListCorpReadersByUserParams) ([]ListCorpReadersByUserRow, error) {
+	rows, err := q.db.Query(ctx, listCorpReadersByUser, arg.Kind, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCorpReadersByUserRow
+	for rows.Next() {
+		var i ListCorpReadersByUserRow
+		if err := rows.Scan(&i.CharacterID, &i.CorporationID, &i.Reads); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFleetsForCharacters = `-- name: ListFleetsForCharacters :many
 SELECT id, corporation_id, title, description, starts_at, duration_minutes, doctrine, form_up, fc_character_id, created_by_character, created_at, cancelled_at, capture_status, capture_checked_at, discord_announced_at, doctrine_id, owner_kind, owner_id, fleet_type, visibility, join_gate, share_token, roster_public, coming_count, maybe_count, doctrine_mode, doctrine_snapshot, doctrine_snapshot_ships, doctrine_snapshot_at, capture_boss_id, capture_detail, srp_policy_id, sign_in FROM ops
 WHERE (id IN (SELECT s.op_id FROM op_signups s WHERE s.character_id = ANY($1::bigint[]) AND s.response <> 'no')

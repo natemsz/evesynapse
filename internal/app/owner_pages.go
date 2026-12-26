@@ -25,11 +25,11 @@ func (app *Application) OwnerHead(ctx context.Context, owner standing.Owner, opt
 	add := func(page, href string) {
 		head.Tabs = append(head.Tabs, module.NavLink{Label: page, Href: href, Active: page == on})
 	}
-	closed := false
+	settings, closed := "", false
 	switch owner.Kind {
 	case standing.OwnerCorporation:
 		head.Name = app.CorpDisplayName(ctx, owner.ID)
-		add(module.OwnerSettings, module.CorpAddress(corpSettingsPath, owner.ID))
+		settings = module.CorpAddress(corpSettingsPath, owner.ID)
 	case standing.OwnerCommunity:
 		community, err := app.queries.GetCommunity(ctx, owner.ID)
 		if err != nil {
@@ -37,22 +37,24 @@ func (app *Application) OwnerHead(ctx context.Context, owner standing.Owner, opt
 			return head
 		}
 		head.Name, closed = community.Name, community.ArchivedAt.Valid
+		settings = communityPath(community.Slug) + "settings"
 		add(module.OwnerPeople, communityPath(community.Slug))
-		add(module.OwnerSettings, communityPath(community.Slug)+"settings")
 	default:
 		head.Name = app.OwnerName(ctx, owner)
 	}
-	if closed {
-		return head
+	if !closed {
+		if owner.Kind != standing.OwnerCommunity && app.ModuleEnabled("discord") {
+			add(module.OwnerDiscord, standing.Address("/discord/servers", owner.Key()))
+		}
+		if app.ModuleEnabled("groups") {
+			add(module.OwnerGroups, standing.Address("/groups/", owner.Key()))
+		}
+		if owner.Kind != standing.OwnerCorporation {
+			add(module.OwnerPermissions, module.PermissionsAddress(owner))
+		}
 	}
-	if owner.Kind != standing.OwnerCorporation {
-		add(module.OwnerPermissions, standing.Address(fleetPermissionsPath, owner.Key()))
-	}
-	if app.ModuleEnabled("groups") {
-		add(module.OwnerGroups, standing.Address("/groups/", owner.Key()))
-	}
-	if owner.Kind != standing.OwnerCommunity && app.ModuleEnabled("discord") {
-		add(module.OwnerDiscord, standing.Address("/discord/servers", owner.Key()))
+	if settings != "" {
+		add(module.OwnerSettings, settings)
 	}
 	return head
 }

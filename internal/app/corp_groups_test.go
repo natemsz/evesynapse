@@ -117,7 +117,7 @@ func TestGroupsAreKeptByDirectors(t *testing.T) {
 	// A member who leaves the corporation stays listed, marked.
 	f.joinCorp(fixtureCharB, discordOtherCorp)
 	_, body = getPage(t, f.app, cookie, groupsPath)
-	mustContain(t, "after a member left", body, "Fixture Mate <small>no longer in the corporation")
+	mustContain(t, "after a member left", body, "Fixture Mate <small>is no longer a linked member of the corporation")
 
 	f.post(cookie, "/groups/"+strconv.FormatInt(logi, 10)+"/members/remove", url.Values{"character": {"90000002"}})
 	if members, _ = f.q.ListOrgGroupMembers(f.ctx, logi); len(members) != 0 {

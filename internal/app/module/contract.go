@@ -218,17 +218,18 @@ func (s CorpSectionState) SnapshotAge() string {
 // the switcher and sub-nav links need. Embedded in each subpage’s view.
 type CorpViewBase struct {
 	CharacterName string
-	CharacterID   int64 // active character (switcher + sub-nav links)
+	CharacterID   int64 // the character the page reads through (its links)
 	CorpID        int64
 	CorpTitle     string // "Name [TICKER]", or "Corporation #<id>" until corp_info lands
 	MemberCount   string // member count from corp_info, "" when unknown
 }
 
-// CorpPageSelection is PickCorpPage’s result: the switcher state plus the
-// selected character’s corporation.
+// CorpPageSelection is PickCorpPage’s result: the character the page reads
+// its corporation through, the account’s corporations to choose from, and
+// the one shown.
 type CorpPageSelection struct {
 	Active db.Character
-	Links  []CharLink
+	Corps  []OwnerOption
 	Base   CorpViewBase
 }
 
@@ -269,6 +270,15 @@ func CorpAddress(path string, corp int64) string {
 		return path
 	}
 	return path + "?corporation=" + strconv.FormatInt(corp, 10)
+}
+
+// PermissionsAddress is where it is chosen who else can run an owner's
+// programmes: a part of a corporation's settings, or a page of its own.
+func PermissionsAddress(owner standing.Owner) string {
+	if owner.Kind == standing.OwnerCorporation {
+		return CorpAddress("/corporations/settings/", owner.ID)
+	}
+	return standing.Address("/fleets/permissions/", owner.Key())
 }
 
 // CorpActor is how an account acts for a corporation: the character of
@@ -1015,13 +1025,14 @@ type OwnerHead struct {
 	Tabs       []NavLink
 }
 
-// The pages an OwnerHead can have as tabs, for its on argument.
+// The pages an OwnerHead can have as tabs, for its on argument, in the
+// order of the tabs: that of the Corporation menu.
 const (
 	OwnerPeople      = "People"
-	OwnerSettings    = "Settings"
-	OwnerPermissions = "Permissions"
-	OwnerGroups      = "Groups"
 	OwnerDiscord     = "Discord"
+	OwnerGroups      = "Groups"
+	OwnerPermissions = "Permissions"
+	OwnerSettings    = "Settings"
 )
 
 // DiscordConfig is the Discord access an install has: the sign-in
@@ -1535,10 +1546,11 @@ type Deps interface {
 	// CorpSection resolves the display state of one corporation snapshot
 	// kind: loaded, still warming, or refused for want of an in-game role.
 	CorpSection(ctx context.Context, characterID int64, kind string, out any) CorpSectionState
-	// PickCorpPage resolves a corporation sub-page: the account’s active
-	// character, its switcher, and its corporation’s display identity.
-	// ok=false means the session has no user or no characters yet.
-	PickCorpPage(ctx context.Context, r *http.Request) (CorpPageSelection, bool, error)
+	// PickCorpPage resolves a corporation sub-page: the corporation, its
+	// display identity and which character to read the snapshot kind
+	// through, one that can when there is one. ok=false means the session
+	// has no user or no characters yet.
+	PickCorpPage(ctx context.Context, r *http.Request, kind string) (CorpPageSelection, bool, error)
 	// CorpStructureNames maps structure ids to the names in the stored
 	// structures snapshot.
 	CorpStructureNames(ctx context.Context, characterID int64) map[int64]string

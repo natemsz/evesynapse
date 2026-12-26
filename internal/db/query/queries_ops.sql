@@ -11,6 +11,15 @@ JOIN character_corporations cc ON cc.character_id = c.character_id
 WHERE c.user_id = $1
 ORDER BY c.character_id;
 
+-- The corporation of each of an account's characters, and whether the last
+-- read of one corporation snapshot kind through it worked.
+-- name: ListCorpReadersByUser :many
+SELECT cc.character_id, cc.corporation_id, COALESCE(f.state = 'ok', false)::boolean AS reads
+FROM characters c
+JOIN character_corporations cc ON cc.character_id = c.character_id
+LEFT JOIN snapshot_fetch_state f ON f.character_id = c.character_id AND f.kind = sqlc.arg(kind)
+WHERE c.user_id = sqlc.arg(user_id);
+
 -- name: CreateOp :one
 INSERT INTO ops (corporation_id, title, description, starts_at, duration_minutes, doctrine, form_up, fc_character_id, created_by_character, created_at, doctrine_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, sqlc.arg(doctrine_id))

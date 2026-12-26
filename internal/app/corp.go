@@ -175,29 +175,64 @@ func lapsedLogin(ch db.Character) (why, signIn string) {
 // ---------------------------------------------------------------------------
 
 // PickCorpPage resolves the corporation subpage context: the
-// signed-in user's characters and active one (pickCharacter
-// semantics), the active character's corporation ID from the
-// worker-maintained map, and the corporation's display identity
-// from its stored public payload. ok=false means the session has
-// no user or no characters yet.
-func (app *Application) PickCorpPage(ctx context.Context, r *http.Request) (module.CorpPageSelection, bool, error) {
-	_, active, links, err := app.pickCharacter(ctx, r)
+// corporation of the character in use (pickCharacter), which of the
+// account's characters in it the page reads kind through, a chooser of
+// the account's corporations, and the corporation's display identity from
+// its stored public payload. ok=false means the session has no user or
+// no characters yet.
+func (app *Application) PickCorpPage(ctx context.Context, r *http.Request, kind string) (module.CorpPageSelection, bool, error) {
+	characters, active, _, err := app.pickCharacter(ctx, r)
 	if err != nil {
 		return module.CorpPageSelection{}, false, err
 	}
-	if links == nil {
+	if len(characters) == 0 {
 		return module.CorpPageSelection{}, false, nil
 	}
+	rows, err := app.queries.ListCorpReadersByUser(ctx, db.ListCorpReadersByUserParams{UserID: app.userID(ctx), Kind: kind})
+	if err != nil {
+		return module.CorpPageSelection{}, false, err
+	}
+	seats := make(map[int64]db.ListCorpReadersByUserRow, len(rows))
+	for _, row := range rows {
+		seats[row.CharacterID] = row
+	}
+	corp := seats[active.CharacterID].CorporationID
+	var corps []int64
+	readers := make(map[int64]db.Character)
+	for _, ch := range characters {
+		seat, known := seats[ch.CharacterID]
+		if !known {
+			continue
+		}
+		reader, seen := readers[seat.CorporationID]
+		if !seen {
+			corps = append(corps, seat.CorporationID)
+		}
+		// One that can read it, and among those the character in use.
+		reads, inUse := seats[reader.CharacterID].Reads, ch.CharacterID == active.CharacterID
+		if !seen || seat.Reads && !reads || inUse && seat.Reads == reads {
+			readers[seat.CorporationID] = ch
+		}
+	}
+	if reader, ok := readers[corp]; ok {
+		active = reader
+	}
 
-	sel := module.CorpPageSelection{Active: active, Links: links}
+	sel := module.CorpPageSelection{Active: active}
+	for _, id := range corps {
+		sel.Corps = append(sel.Corps, module.OwnerOption{
+			ID: id, Name: app.CorpDisplayName(ctx, id), Active: id == corp,
+			Param: "character", Value: strconv.FormatInt(readers[id].CharacterID, 10),
+		})
+	}
 	base := module.CorpViewBase{
 		CharacterName: active.Name,
 		CharacterID:   active.CharacterID,
 		CorpTitle:     "Corporation",
+		CorpID:        corp,
 	}
-	if row, err := app.queries.GetCharacterCorporation(ctx, active.CharacterID); err == nil {
-		base.CorpID = row.CorporationID
-		base.CorpTitle = fmt.Sprintf("Corporation #%d", row.CorporationID)
+	if corp != 0 {
+		base.CorpTitle = fmt.Sprintf("Corporation #%d", corp)
 	}
 	var info esi.Corporation
 	if app.LoadSnapshot(ctx, active.CharacterID, esi.SnapCorpInfo, &info) && info.Name != "" {

@@ -68,6 +68,9 @@ type groupOwnerView struct {
 	NewHref string
 	// Community: the owner is a community.
 	Community bool
+	// Permissions and Discord are the pages a group is put to use on.
+	// Discord is empty for a community, and where the module is off.
+	Permissions, Discord string
 }
 
 type groupView struct {
@@ -136,7 +139,13 @@ func (app *mod) ownerGroups(ctx context.Context, owner standing.Owner, q url.Val
 		return nil, err
 	}
 	here := standing.Address(groupsPath, owner.Key()) + "&group="
-	view := &groupOwnerView{Key: owner.Key(), Kind: owner.Kind, NewHref: here + newGroup, Community: owner.Kind == standing.OwnerCommunity, Depth: 1}
+	view := &groupOwnerView{
+		Key: owner.Key(), Kind: owner.Kind, NewHref: here + newGroup, Community: owner.Kind == standing.OwnerCommunity, Depth: 1,
+		Permissions: module.PermissionsAddress(owner),
+	}
+	if !view.Community && app.deps.ModuleEnabled("discord") {
+		view.Discord = standing.Address("/discord/servers", owner.Key())
+	}
 	picked, open := q.Get("group"), -1
 	for i, group := range groups {
 		view.Groups = append(view.Groups, groupView{

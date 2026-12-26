@@ -7,7 +7,7 @@
 
 <div class="l-page">
 <div class="l-head">
-  <div class="l-head-pick">{{template "charselector" .KillmailChars}}</div>
+  {{if gt (len .CorpOptions) 1}}<div class="l-head-pick">{{template "corpselector" .CorpOptions}}</div>{{else if .KillmailChars}}<div class="l-head-pick">{{template "charselector" .KillmailChars}}</div>{{end}}
   {{with .Killmails}}{{if and .Loaded .Total}}<p class="l-head-sum">Last <b>{{.Total}}</b> killmails</p>
   <div class="l-head-act">{{template "switch" (switchOf "Time range" .Ranges)}}</div>{{end}}{{end}}
 </div>

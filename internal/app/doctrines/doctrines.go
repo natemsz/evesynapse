@@ -141,10 +141,7 @@ func (app *mod) handleDoctrines(w http.ResponseWriter, r *http.Request) {
 	cv := &doctrineOwnerView{Key: owner.Key(), Kind: owner.Kind, Name: app.deps.OwnerName(ctx, owner)}
 	cv.Manages = app.deps.OwnerPermits(ctx, st, owner, permDoctrines)
 	if app.deps.HoldsProgramme(ctx, st, owner, permDoctrines) {
-		cv.HandOver = standing.Address("/fleets/permissions/", owner.Key())
-		if owner.Kind == standing.OwnerCorporation {
-			cv.HandOver = module.CorpAddress("/corporations/settings/", owner.ID)
-		}
+		cv.HandOver = module.PermissionsAddress(owner)
 	}
 	view.OwnerOptions, view.Owner = options, cv
 

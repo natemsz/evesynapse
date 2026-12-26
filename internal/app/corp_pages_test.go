@@ -524,7 +524,8 @@ func TestCorpPagesRenderFromSnapshots(t *testing.T) {
 		t.Fatalf("members page (B): status %d", code)
 	}
 	mustContain(t, "/corporations/members/ (B)", body,
-		"Other Corp [OTHR]", "Second Pilot", "Member tracking needs the Director role in-game")
+		"Other Corp [OTHR]", "Second Pilot", "Member tracking needs the Director role in-game",
+		`aria-label="Select corporation"`, `href="?character=90000001" class="charselector-option"`)
 
 	code, body = getPage(t, app, cookie, "/corporations/wallets/?character=90000002")
 	if code != http.StatusOK {

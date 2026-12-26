@@ -8,7 +8,7 @@
 
 <div class="l-page">
 <div class="l-head">
-  <div class="l-head-pick">{{template "charselector" .CorpChars}}</div>
+  {{if gt (len .CorpOptions) 1}}<div class="l-head-pick">{{template "corpselector" .CorpOptions}}</div>{{end}}
   {{with .CorpOrders}}<p class="l-head-sum"><b>{{corpLink .CorpID .CorpTitle}}</b>: the corporation's open market orders.{{with .SnapshotAge}} <span class="fo-age">{{.}}</span>{{end}}</p>{{end}}
 </div>
 
@@ -36,8 +36,8 @@
   <div class="l-panel fo-tabs">
     <div class="co-bar">
       <div class="l-seg fo-seg" role="tablist" aria-label="Orders" data-tabs hidden>
-        <button type="button" role="tab" id="co-sell-tab" aria-controls="co-sell" aria-selected="true">Sell <span class="fo-cnt">{{.Sells}}</span></button>
-        <button type="button" role="tab" id="co-buy-tab" aria-controls="co-buy" aria-selected="false">Buy <span class="fo-cnt">{{.Buys}}</span></button>
+        <button type="button" role="tab" id="co-sell-tab" aria-controls="co-sell" aria-selected="true">Sell <span class="cnt">{{.Sells}}</span></button>
+        <button type="button" role="tab" id="co-buy-tab" aria-controls="co-buy" aria-selected="false">Buy <span class="cnt">{{.Buys}}</span></button>
       </div>
       <input type="search" class="co-filter" data-table-filter="co-orders" data-row-class="co-orow" placeholder="Filter by item, place or pilot" aria-label="Filter the orders">
     </div>

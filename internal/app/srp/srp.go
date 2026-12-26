@@ -316,7 +316,7 @@ func (app *mod) handleSRP(w http.ResponseWriter, r *http.Request) {
 	cv.Handles = app.deps.OwnerPermits(ctx, st, owner, permSRP)
 	cv.Keeps = app.deps.HoldsProgramme(ctx, st, owner, permSRP)
 	if cv.Keeps && owner.Kind != standing.OwnerCorporation {
-		cv.HandOver = standing.Address("/fleets/permissions/", owner.Key())
+		cv.HandOver = module.PermissionsAddress(owner)
 	}
 	view.OwnerOptions, view.Corp = options, cv
 	policies, err := app.queries.ListSRPPolicies(ctx, db.ListSRPPoliciesParams{OwnerKind: owner.Kind, OwnerID: owner.ID})

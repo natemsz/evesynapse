@@ -60,7 +60,7 @@ var Module = module.Module{
 // PageData is the view model passed to the corporation data templates.
 type PageData struct {
 	module.ShellData
-	CorpChars   []module.CharLink
+	CorpOptions []module.OwnerOption
 	CorpMembers *corpMembersView
 	CorpWallets *corpWalletsView
 	CorpOrders  *corpOrdersView

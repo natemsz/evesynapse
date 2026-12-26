@@ -30,8 +30,7 @@ type pageData struct {
 	ServerStatus       *serverStatusView
 	ESIHealth          *esiHealthView // Overview bar: ESI health and Tranquility players (signed-in Home only)
 	Corps              []corpView
-	CorpOptions        []module.OwnerOption // the corporations the Corporation page can show
-	CorpChars          []module.CharLink
+	CorpOptions        []module.OwnerOption // the corporations a corporation page can show
 	Assets             *assetsPageView
 	Planets            *planetsView
 	Market             *marketView

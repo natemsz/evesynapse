@@ -112,7 +112,7 @@ type PageData struct {
 	// The corporation's contracts: the page head and gates in
 	// CorpContracts, the list itself in Contracts like the pilot page.
 	CorpContracts *corpContractsView
-	CorpChars     []module.CharLink
+	CorpOptions   []module.OwnerOption
 }
 
 // Shell returns the embedded ShellData pointer for render.

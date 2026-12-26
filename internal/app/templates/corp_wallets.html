@@ -7,7 +7,7 @@
 
 <div class="l-page">
 <div class="l-head">
-  <div class="l-head-pick">{{template "charselector" .CorpChars}}</div>
+  {{if gt (len .CorpOptions) 1}}<div class="l-head-pick">{{template "corpselector" .CorpOptions}}</div>{{end}}
   {{with .CorpWallets}}<p class="l-head-sum"><b>{{corpLink .CorpID .CorpTitle}}</b></p>{{end}}
 </div>
 

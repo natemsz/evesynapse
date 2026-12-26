@@ -1494,6 +1494,10 @@ type Deps interface {
 	// SuggestTypes is the shared item search over the stored types; pool
 	// narrows it ("market" for anything sold).
 	SuggestTypes(ctx context.Context, query, pool string, limit int64) []SuggestItem
+	// SuggestPeople is the pilots, corporations and alliances the site
+	// knows by a name with query in it. A row that says a pilot's name
+	// is still being looked up may be the last one.
+	SuggestPeople(ctx context.Context, query string, limit int) []SuggestItem
 	// CorrectSearch is a query with its misspellings fixed against
 	// the static data names (items, systems, regions), for a search
 	// that found nothing as typed; ok is false when nothing changed.
@@ -1669,7 +1673,7 @@ type Deps interface {
 	CorpActorFor(ctx context.Context, userID, corp int64) CorpActor
 	// SendEVEMail sends an in-game mail from one of the account’s
 	// characters; ESIRefusalDetail says why the game refused one.
-	SendEVEMail(ctx context.Context, from db.Character, recipientID int64, recipientType, subject, body string, approvedCost int) error
+	SendEVEMail(ctx context.Context, from db.Character, to []esi.MailRecipient, subject, body string, approvedCost int) error
 	ESIRefusalDetail(err error) string
 
 	// --- the fit foundation -------------------------------------------------

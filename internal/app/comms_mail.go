@@ -6,6 +6,7 @@ import (
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
 )
 
@@ -34,13 +35,13 @@ import (
 
 // SendEVEMail sends one in-game mail from a character
 // (POST /characters/{id}/mail/). approvedCost is the most ISK EVE may
-// charge the sender for reaching the recipient.
+// charge the sender for reaching the recipients.
 //
 // ESI answers a sent mail with 201 and the new mail's ID as a bare
 // number. Nothing needs the ID, so the answer is not decoded at all:
 // reading it as an object fails on the number and reports a mail that
 // was in fact sent as refused, inviting a second, duplicate send.
-func (app *Application) SendEVEMail(ctx context.Context, from db.Character, recipientID int64, recipientType, subject, body string, approvedCost int) error {
+func (app *Application) SendEVEMail(ctx context.Context, from db.Character, to []esi.MailRecipient, subject, body string, approvedCost int) error {
 	token, err := app.validAccessToken(ctx, from)
 	if err != nil {
 		logging.Errorf("mail send: token for character %d: %v", from.CharacterID, err)
@@ -49,7 +50,7 @@ func (app *Application) SendEVEMail(ctx context.Context, from db.Character, reci
 	payload := map[string]any{
 		"approved_cost": approvedCost,
 		"body":          body,
-		"recipients":    []map[string]any{{"recipient_id": recipientID, "recipient_type": recipientType}},
+		"recipients":    to,
 		"subject":       subject,
 	}
 	return app.esi.PostJSONAuthed(ctx, token, fmt.Sprintf("/characters/%d/mail/", from.CharacterID), payload, nil)

@@ -13,6 +13,7 @@ import (
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/esi"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
@@ -181,7 +182,7 @@ func (app *mod) srpMailPaid(ctx context.Context, actor module.CorpActor, req db.
 		lines = append(lines, "Note: "+html.EscapeString(req.HandlerNote))
 	}
 	lines = append(lines, "", "Sent through EveSynapse by "+html.EscapeString(actor.Mailer.Name)+".")
-	err := app.deps.SendEVEMail(ctx, *actor.Mailer, req.CharacterID, "character", "SRP paid: "+ship, strings.Join(lines, "<br>"), 0)
+	err := app.deps.SendEVEMail(ctx, *actor.Mailer, []esi.MailRecipient{{RecipientID: req.CharacterID, RecipientType: "character"}}, "SRP paid: "+ship, strings.Join(lines, "<br>"), 0)
 	if err != nil {
 		logging.Errorf("srp: paid mail for request %d: %v", req.ID, err)
 		return "The EVE mail to the pilot was not sent" + app.deps.ESIRefusalDetail(err) + "."
@@ -245,7 +246,7 @@ func (app *mod) handleSRPPayList(w http.ResponseWriter, r *http.Request) {
 		lines = append(lines, "", "And "+humanize.Plural(left, "more request")+" on the site.")
 	}
 	subject := "SRP pay list: " + name + " (" + humanize.Plural(len(open), "request") + ")"
-	if err := app.deps.SendEVEMail(ctx, mailer, mailer.CharacterID, "character", subject, strings.Join(lines, "<br>"), 0); err != nil {
+	if err := app.deps.SendEVEMail(ctx, mailer, []esi.MailRecipient{{RecipientID: mailer.CharacterID, RecipientType: "character"}}, subject, strings.Join(lines, "<br>"), 0); err != nil {
 		logging.Errorf("srp: pay list mail for %s: %v", owner.Key(), err)
 		back("The pay list was not sent" + app.deps.ESIRefusalDetail(err) + ".")
 		return

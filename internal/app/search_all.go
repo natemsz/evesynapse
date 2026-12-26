@@ -1,8 +1,10 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -318,6 +320,57 @@ func (app *Application) searchPilotTier(ctx context.Context, q string, ownIDs ma
 	return hits, guesses
 }
 
+// SuggestPeople is the pilot, corporation and alliance tiers in one list,
+// for a box that takes any of them: the exact name first, then names that
+// begin with q, pilots before corporations before alliances. A pilot no
+// tier knows is looked up in EVE, and the row that says so is asked about
+// again.
+func (app *Application) SuggestPeople(ctx context.Context, q string, limit int) []module.SuggestItem {
+	each := (limit + 2) / 3
+	pilots, _ := app.searchPilotTier(ctx, q, nil, each)
+	pending := false
+	if len(pilots) == 0 {
+		var found *searchHit
+		if pending, found = app.notePilotNameSearch(ctx, q, nil); found != nil {
+			pilots = append(pilots, *found)
+		}
+	}
+	corporations, _ := app.searchCorporationTier(ctx, q, each)
+	alliances, _ := app.searchAllianceTier(ctx, q, each)
+	var out []module.SuggestItem
+	for _, kind := range []struct {
+		word string
+		hits []searchHit
+	}{{"Pilot", pilots}, {"Corporation", corporations}, {"Alliance", alliances}} {
+		for _, h := range kind.hits {
+			label := kind.word
+			if h.Label != label {
+				label += " · " + h.Label
+			}
+			out = append(out, module.SuggestItem{ID: h.ID, Name: h.Name, Label: label, Kind: h.Kind})
+		}
+	}
+	rank := func(row module.SuggestItem) int {
+		if strings.EqualFold(row.Name, q) {
+			return -1
+		}
+		tier, _ := nameMatchTier(row.Name, q)
+		return tier
+	}
+	slices.SortStableFunc(out, func(a, b module.SuggestItem) int { return cmp.Compare(rank(a), rank(b)) })
+	out = out[:min(len(out), limit)]
+	if pending {
+		p := pilotPendingHit(q)
+		out = append(out, module.SuggestItem{Name: p.Name, Label: p.Label, Kind: p.Kind})
+	}
+	return out
+}
+
+// pilotPendingHit is the row that says a pilot's name is being looked up.
+func pilotPendingHit(q string) searchHit {
+	return searchHit{Kind: "pilot-pending", Name: "Searching for “" + q + "”…", Label: "Pilot"}
+}
+
 func capHits(hits []searchHit, n int) []searchHit {
 	if len(hits) > n {
 		return hits[:n]
@@ -357,7 +410,7 @@ func (app *Application) handleTopbarSearch(w http.ResponseWriter, r *http.Reques
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	if set.Pending {
-		hits = append(hits, searchHit{Kind: "pilot-pending", Name: "Searching for “" + q + "”…", Label: "Pilot"})
+		hits = append(hits, pilotPendingHit(q))
 		// The box re-asks while a name resolves; a cached pending
 		// answer would hide the real suggestion when it lands.
 		w.Header().Set("Cache-Control", "no-store")

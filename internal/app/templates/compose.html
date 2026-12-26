@@ -22,12 +22,19 @@
 {{if $c.NeedsRelink}}
 <p><a class="btn" href="/auth/eve">Sign in again</a> <small>to let EveSynapse send mail as {{$c.CharacterName}}. Reading mail is unaffected.</small></p>
 {{else}}
-<form method="post" action="/mail/send/" class="l-stack mc-form">
+<form method="post" action="/mail/send/" id="mail-form" class="l-stack mc-form">
   <input type="hidden" name="character" value="{{$c.CharacterID}}">
   {{if $c.Back}}<input type="hidden" name="back" value="{{$c.Back}}">{{end}}
-  <label class="mc-field"><small>To (character, corporation, or alliance name)</small>
-    <input type="text" name="to" value="{{$c.To}}" required autocomplete="off">
-  </label>
+  <input type="hidden" name="picked" id="mail-picked" value="{{$c.Picked}}">
+  <div class="mc-field"><label for="mail-to"><small>To (characters, corporations or alliances, separated by commas)</small></label>
+    <div class="mc-to">
+      <span class="searchwrap">
+        <input type="text" name="to" id="mail-to" value="{{$c.To}}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="mail-to-suggest" aria-autocomplete="list" data-suggest="/mail/suggest?character={{$c.CharacterID}}" data-suggest-list data-suggest-target="mail-picked">
+        <ul class="suggest" id="mail-to-suggest" role="listbox" hidden></ul>
+      </span>
+      {{if $c.Contacts}}<a class="btn btn-quiet" href="#mail-contacts" data-open-modal="mail-contacts" aria-haspopup="dialog">Contacts</a>{{end}}
+    </div>
+  </div>
   <label class="mc-field"><small>Subject</small>
     <input type="text" name="subject" value="{{$c.Subject}}" maxlength="100" required>
   </label>
@@ -36,8 +43,29 @@
   </label>
   <div class="l-cluster mc-actions"><button class="btn" type="submit">Send mail</button>
   <a href="{{if $c.Back}}{{$c.Back}}{{else}}/mail/?character={{$c.CharacterID}}{{end}}">Cancel</a>
-  <small class="l-push">Sending mail costs a small in-game fee. The recipient name must match exactly.</small></div>
+  <small class="l-push">EVE can charge a small fee for each recipient.</small></div>
 </form>
+{{with $c.Contacts}}
+<div class="modal-backdrop" id="mail-contacts" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mail-contacts-title">
+    <div class="modal-head"><h2 id="mail-contacts-title">Contacts</h2><a class="modal-close" href="#mail-form" data-close-modal autofocus aria-label="Close">×</a></div>
+    <input type="search" data-table-filter="mail-book" data-row-class="mc-contact" placeholder="Filter by name or kind" aria-label="Filter the contacts">
+    <div class="mc-book">
+    <table id="mail-book">
+      <thead><tr><th>Name</th><th>Kind</th><th class="num">Standing</th></tr></thead>
+      <tbody>
+      {{range .}}<tr class="mc-contact" data-search="{{.Name}} {{.Kind}}">
+        <td><label class="check-row"><input type="checkbox" name="contact" value="{{.Name}}" form="mail-form" data-adds-to="mail-to"> {{.Name}}</label></td>
+        <td>{{.Kind}}</td>
+        <td class="num {{signClass .Standing}}">{{.Standing}}</td>
+      </tr>{{end}}
+      </tbody>
+    </table>
+    </div>
+    <a class="btn" href="#mail-form" data-close-modal>Done</a>
+  </div>
+</div>
+{{end}}
 {{end}}
 {{end}}
 </section>

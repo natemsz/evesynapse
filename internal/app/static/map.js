@@ -61,7 +61,7 @@
 
   // --- Security, as EVE shows it (core_linkfuncs.go secRound) ---
   function secRounded(s) {
-    var r = Math.round(s * 10) / 10;
+    var r = Math.sign(s) * Math.round(Math.abs(s) * 10) / 10;
     if (s > 0 && s < 0.05) r = 0.1;
     return r;
   }
@@ -4182,7 +4182,7 @@
       if (sel < 0 || cardWaits) { card.hidden = true; return; }
       var i = sel, rg = P.regions[S.r[i]];
       card.hidden = false;
-      card.querySelector(".map-card-name").textContent = S.n[i];
+      card.querySelector(".map-card-system").textContent = S.n[i];
       var sec = card.querySelector(".map-card-sec");
       sec.className = "map-card-sec sec sec-" + G.tier[i];
       sec.textContent = secText(S.s[i]);

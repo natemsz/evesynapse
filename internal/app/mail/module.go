@@ -39,6 +39,7 @@ var Module = module.Module{
 		auth := r.With(deps.RequireAuth())
 		auth.Get("/mail/", h((*mod).handleMail))
 		auth.Post("/mail/read/", h((*mod).handleMailMarkRead))
+		auth.Get("/mail/suggest", h((*mod).handleMailSuggest))
 		auth.Get("/mail/compose/", h((*mod).handleMailCompose))
 		auth.Post("/mail/send/", h((*mod).handleMailSend))
 	},

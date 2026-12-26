@@ -312,7 +312,9 @@ func (app *mod) handleMailMarkRead(w http.ResponseWriter, r *http.Request) {
 type mailComposeView struct {
 	CharacterID   int64
 	CharacterName string
-	To            string // sticky recipient name on error
+	To            string // the names typed so far, separated by commas
+	Picked        string // ids of the names picked from the suggestions
+	Contacts      []contact
 	Subject       string // sticky subject on error
 	Body          string // sticky body on error
 	Error         string // send failure, user-safe
@@ -339,6 +341,7 @@ func (app *mod) handleMailCompose(w http.ResponseWriter, r *http.Request) {
 	data.MailChars = links
 	q := r.URL.Query()
 	data.MailCompose = &mailComposeView{
+		Contacts:      app.contactBook(ctx, active.CharacterID),
 		CharacterID:   active.CharacterID,
 		CharacterName: active.Name,
 		NeedsRelink:   !module.CharacterHasScope(active, module.MailSendScope),
@@ -350,16 +353,8 @@ func (app *mod) handleMailCompose(w http.ResponseWriter, r *http.Request) {
 	app.deps.Render(ctx, w, http.StatusOK, "compose.html", data)
 }
 
-// mailRecipientResolution is the /universe/ids/ subset we need to
-// address mail: characters, corporations, alliances.
-type mailRecipientResolution struct {
-	Characters   []esi.UniverseIDEntry `json:"characters"`
-	Corporations []esi.UniverseIDEntry `json:"corporations"`
-	Alliances    []esi.UniverseIDEntry `json:"alliances"`
-}
-
-// handleMailSend serves POST /mail/send/: resolve the recipient
-// name, then POST /characters/{id}/mail/. A 403 means the character
+// handleMailSend serves POST /mail/send/: resolve the recipients'
+// names, then POST /characters/{id}/mail/. A 403 means the character
 // was linked before the send_mail scope existed.
 func (app *mod) handleMailSend(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -369,7 +364,7 @@ func (app *mod) handleMailSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	charID, _ := strconv.ParseInt(r.Form.Get("character"), 10, 64)
-	toName := strings.TrimSpace(r.Form.Get("to"))
+	names := recipientNames(slices.Concat(r.Form["to"], r.Form["contact"])...)
 	subject := strings.TrimSpace(r.Form.Get("subject"))
 	body := r.Form.Get("body")
 
@@ -379,7 +374,7 @@ func (app *mod) handleMailSend(w http.ResponseWriter, r *http.Request) {
 		data.MailChars = links
 	}
 	view := &mailComposeView{
-		CharacterID: charID, To: toName, Subject: subject, Body: body,
+		CharacterID: charID, To: strings.Join(names, ", "), Picked: r.Form.Get("picked"), Subject: subject, Body: body,
 		Back: safeBack(r.Form.Get("back")),
 	}
 	if active.CharacterID != 0 {
@@ -401,8 +396,13 @@ func (app *mod) handleMailSend(w http.ResponseWriter, r *http.Request) {
 		fail(module.RelinkNotice(ch.Name, "send mail"))
 		return
 	}
-	if toName == "" {
+	view.Contacts = app.contactBook(ctx, charID)
+	if len(names) == 0 {
 		fail("Enter a recipient.")
+		return
+	}
+	if len(names) > maxRecipients {
+		fail(fmt.Sprintf("EVE takes up to %d recipients on one mail; this one has %d.", maxRecipients, len(names)))
 		return
 	}
 	if subject == "" {
@@ -414,30 +414,20 @@ func (app *mod) handleMailSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Resolve the recipient name to an ID + type.
-	var res mailRecipientResolution
-	if err := app.deps.PostESIPublic(ctx, "/universe/ids/", []string{toName}, &res); err != nil {
-		logging.Errorf("mail send: resolve %q: %v", toName, err)
-		fail("Could not resolve recipient " + toName + ". Check the spelling.")
+	to, unknown, err := app.recipientsFor(ctx, names, recipientPreference(view.Picked, view.Contacts))
+	if err != nil {
+		logging.Errorf("mail send: resolve %d names: %v", len(names), err)
+		fail("Could not look up the recipients. Check the spelling and try again.")
 		return
 	}
-	var recipientID int64
-	var recipientType string
-	switch {
-	case len(res.Characters) > 0:
-		recipientID, recipientType = res.Characters[0].ID, "character"
-	case len(res.Corporations) > 0:
-		recipientID, recipientType = res.Corporations[0].ID, "corporation"
-	case len(res.Alliances) > 0:
-		recipientID, recipientType = res.Alliances[0].ID, "alliance"
-	default:
-		fail("No character, corporation, or alliance named " + toName + " found.")
+	if len(unknown) > 0 {
+		fail("No character, corporation, or alliance named " + strings.Join(unknown, " or ") + " found.")
 		return
 	}
 
 	// approved_cost: EVE charges a small fee per recipient; 100k
-	// ISK approved headroom covers any normal mail.
-	if err := app.deps.SendEVEMail(ctx, ch, recipientID, recipientType, subject, body, 100000); err != nil {
+	// ISK approved headroom each covers any normal mail.
+	if err := app.deps.SendEVEMail(ctx, ch, to, subject, body, 100000*len(to)); err != nil {
 		if errors.Is(err, module.ErrMailToken) {
 			fail("Could not reach EVE. Sign in again if it keeps failing.")
 			return
@@ -448,7 +438,7 @@ func (app *mod) handleMailSend(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		logging.Errorf("mail send: character %d: %v", charID, err)
-		fail("EVE refused the mail" + app.deps.ESIRefusalDetail(err) + ". Check the recipient and try again.")
+		fail("EVE refused the mail" + app.deps.ESIRefusalDetail(err) + ". Check the recipients and try again.")
 		return
 	}
 	// Sent from a mail (a reply, a forward, the quick reply): back to
@@ -462,7 +452,7 @@ func (app *mod) handleMailSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view.Sent = true
-	view.To, view.Subject, view.Body = "", "", ""
+	view.To, view.Picked, view.Subject, view.Body = "", "", "", ""
 	app.deps.Render(ctx, w, http.StatusOK, "compose.html", data)
 }
 

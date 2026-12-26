@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -143,6 +144,10 @@ func suggestLabel(category, group string) string {
 func writeSuggestJSON(w http.ResponseWriter, rows []suggestItem) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "private, max-age=30")
+	if slices.ContainsFunc(rows, func(row suggestItem) bool { return row.Kind == "pilot-pending" }) {
+		// Asked again until the name is found (pilotPendingHit).
+		w.Header().Set("Cache-Control", "no-store")
+	}
 	if rows == nil {
 		rows = []suggestItem{}
 	}

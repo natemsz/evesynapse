@@ -165,8 +165,11 @@ func regionLink(regionID int64, name string) template.HTML {
 // step, 0 (null) to 10 (1.0).
 func secRound(sec float64) (text string, tier int) {
 	r := math.Round(sec*10) / 10
-	if sec > 0 && sec < 0.05 {
+	switch {
+	case sec > 0 && sec < 0.05:
 		r = 0.1
+	case r == 0:
+		r = 0 // never "-0.0"
 	}
 	if r <= 0 {
 		return fmt.Sprintf("%.1f", r), 0

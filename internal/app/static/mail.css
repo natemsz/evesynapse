@@ -22,3 +22,11 @@
 .mc-field input, .mc-field textarea { width: 100%; }
 .mc-field textarea { min-height: 14rem; resize: vertical; font-family: var(--font-body); }
 .mc-actions small { color: var(--muted); }
+.mc-to { display: flex; gap: var(--space-2); }
+.mc-to > .searchwrap { flex: 1 1 auto; width: auto; min-width: 0; }
+.mc-to > .btn { flex: none; }
+#mail-contacts input[type="search"] { width: 100%; }
+/* The contact book scrolls inside its window, under its filter. */
+.mc-book { max-height: 55vh; margin: var(--space-3) 0; overflow-y: auto; }
+.mc-book table { width: 100%; }
+.mc-book th { position: sticky; top: 0; z-index: 1; background: var(--panel); }

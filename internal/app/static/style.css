@@ -1410,7 +1410,7 @@ body:has(main .suggest:not([hidden])) main { position: relative; z-index: 5; }
   display: inline-block;
   flex: none;
   box-sizing: border-box;
-  min-width: calc(4ch + 0.8em);
+  width: calc(4ch + 0.8em);
   margin-inline-end: 0.15em;
   padding: 0.1em 0.4em;
   border-radius: var(--r-xs);
@@ -1433,6 +1433,9 @@ body:has(main .suggest:not([hidden])) main { position: relative; z-index: 5; }
 @supports (text-box: trim-both cap alphabetic) {
   .sec { padding: 0.4em; line-height: 1; text-box: trim-both cap alphabetic; }
 }
+/* Beside a name in a heading's size it sits at the middle of the letters. */
+:is(h2, .wb-gate-head, .iw-staging-sys) > .sec { vertical-align: 0.2em; }
+.br-place > .sec { vertical-align: 0.4em; }
 
 /* --- top bar search --- */
 .topsearch { margin: 0; }

@@ -1914,6 +1914,47 @@
   }
   window.EveSynapseHitLabel = hitLabel;
 
+  // A box marked data-suggest-list holds names separated by commas. What is
+  // looked up is the one the caret stands in; any other box is one name.
+  function suggestPart(input) {
+    var all = input.value;
+    if (!input.hasAttribute("data-suggest-list")) return { from: 0, to: all.length, text: all.trim() };
+    var at = input.selectionStart === null ? all.length : input.selectionStart;
+    var from = all.slice(0, at).lastIndexOf(",") + 1;
+    var to = all.indexOf(",", at);
+    if (to < 0) to = all.length;
+    return { from: from, to: to, text: all.slice(from, to).trim() };
+  }
+
+  // The names in such a box, and the box with them written back: the last
+  // comma leaves it ready for the next name.
+  function listedNames(input) {
+    return input.value.split(",").map(function (n) { return n.trim(); }).filter(Boolean);
+  }
+  function listNames(input, names) {
+    input.value = names.length ? names.join(", ") + ", " : "";
+  }
+  function sameName(a, b) { return a.toLowerCase() === b.toLowerCase(); }
+
+  // A checkbox with data-adds-to="<box id>" puts its value in the box and
+  // takes it out again, and stays ticked exactly while the box has it.
+  function tickListed(input) {
+    var names = listedNames(input);
+    document.querySelectorAll('[data-adds-to="' + input.id + '"]').forEach(function (tick) {
+      tick.checked = names.some(function (n) { return sameName(n, tick.value); });
+    });
+  }
+  document.addEventListener("change", function (ev) {
+    var input = document.getElementById(ev.target.getAttribute && ev.target.getAttribute("data-adds-to") || "");
+    if (!input) return;
+    var names = listedNames(input).filter(function (n) { return !sameName(n, ev.target.value); });
+    if (ev.target.checked) names.push(ev.target.value);
+    listNames(input, names);
+  });
+  document.addEventListener("input", function (ev) {
+    if (ev.target.hasAttribute("data-suggest-list")) tickListed(ev.target);
+  });
+
   function attachSuggest(input, list, endpoint, onPick) {
     if (!input || !list || !window.fetch) return null;
     if (input.dataset.suggestBound) return input.__suggest || null;
@@ -1923,7 +1964,7 @@
     var timer = null;
     var retryTimer = null;
     var pendingRetries = 0;
-    var lastQuery = input.value.trim();
+    var lastQuery = suggestPart(input).text;
     var seq = 0;
 
     function isPending(it) {
@@ -2016,7 +2057,7 @@
       }).then(function (resp) {
         return resp.ok ? resp.json() : [];
       }).then(function (rows) {
-        if (reqSeq !== seq || input.value.trim() !== q) return; // closed or typed past this result
+        if (reqSeq !== seq || suggestPart(input).text !== q) return; // closed or typed past this result
         items = Array.isArray(rows) ? rows : [];
         selected = -1;
         paint();
@@ -2042,7 +2083,7 @@
     }
 
     input.addEventListener("input", function () {
-      var q = input.value.trim();
+      var q = suggestPart(input).text;
       if (q === lastQuery) return;
       lastQuery = q;
       if (timer) window.clearTimeout(timer);
@@ -2338,15 +2379,27 @@
     // doctrine pages and the fit browsers. A suggestion that is a
     // link is followed; any other fills the box, and where the box
     // names a hidden field (data-suggest-target) that takes what
-    // was picked, until the box is typed in again.
+    // was picked, until the box is typed in again. A box of several
+    // names (data-suggest-list) gets the pick in place of the name
+    // being typed, and its hidden field collects every pick.
     Array.prototype.forEach.call(root.querySelectorAll("input[data-suggest]"), function (input) {
       var base = input.getAttribute("data-suggest");
       var target = document.getElementById(input.getAttribute("data-suggest-target") || "");
-      if (target) input.addEventListener("input", function () { target.value = ""; });
+      var several = input.hasAttribute("data-suggest-list");
+      if (several) tickListed(input);
+      else if (target) input.addEventListener("input", function () { target.value = ""; });
       attachSuggest(input, document.getElementById(input.getAttribute("aria-controls")),
         function (q) { return base + (base.indexOf("?") === -1 ? "?" : "&") + "q=" + encodeURIComponent(q); },
         function (it, input) {
           if (it.url) { window.location.href = it.url; return; }
+          if (several) {
+            var part = suggestPart(input);
+            input.value = input.value.slice(0, part.from) + it.name + input.value.slice(part.to);
+            listNames(input, listedNames(input).filter(function (n, i, all) { return all.findIndex(function (m) { return sameName(m, n); }) === i; }));
+            tickListed(input);
+            if (target) target.value += it.id + ",";
+            return;
+          }
           input.value = it.name;
           if (target) target.value = it.value || it.id;
         });
@@ -4404,11 +4457,15 @@
   // sorting happens inside each group it bounds. data-nosort opts a
   // table out; empty headers do nothing.
   function sortKey(cell) {
-    // A price hover card's hidden text is not part of the figure.
     var raw = cell && cell.getAttribute("data-sort");
     if (!raw && cell) {
-      var pop = cell.querySelector(".spark-pop");
-      raw = pop ? cell.textContent.replace(pop.textContent, "") : cell.textContent;
+      raw = cell.textContent;
+      // A price hover card's hidden text is not part of the figure, and a
+      // system sorts by its name, not by the security badge before it.
+      cell.querySelectorAll(".spark-pop, .sec").forEach(function (extra) {
+        var rest = raw.replace(extra.textContent, "");
+        if (rest.trim()) raw = rest;
+      });
     }
     raw = (raw || "").trim();
     var m = raw.replace(/ISK|m³|,|\s|%|\+|×/g, "").replace(/^[−–]/, "-").match(/^(-?\d+(?:\.\d+)?(?:e[-+]?\d+)?)([KMBT]?)$/i);
@@ -4890,7 +4947,8 @@
     }).then(function (resp) {
       return resp.text();
     }).then(function (html) {
-      if (--planEditsLeft) return;
+      // A later edit is still to come, or the reader has left the page.
+      if (--planEditsLeft || !editor.isConnected) return;
       var probe = document.createElement("div");
       probe.innerHTML = html;
       var fresh = probe.querySelector("[data-plan-body]");

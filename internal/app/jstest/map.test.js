@@ -12,7 +12,7 @@ const map = require(path.join(__dirname, "..", "static", "map.js"));
 test("security rounds and colors like the server", () => {
   const cases = [
     [1.0, "1.0", 10], [0.45, "0.5", 5], [0.449, "0.4", 4],
-    [0.04, "0.1", 1], [0.0, "0.0", 0], [-0.04, "0.0", 0], [-0.46, "-0.5", 0]
+    [0.04, "0.1", 1], [0.0, "0.0", 0], [-0.04, "0.0", 0], [-0.05, "-0.1", 0], [-0.46, "-0.5", 0]
   ];
   for (const [s, text, tier] of cases) {
     assert.strictEqual(map.secText(s), text, "text for " + s);

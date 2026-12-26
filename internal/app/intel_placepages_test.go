@@ -47,6 +47,7 @@ func TestPlaceLinkHelpers(t *testing.T) {
 		{"sec high", secStatus(0.946), `<span class="sec sec-9">0.9</span>`},
 		{"sec barely low", secStatus(0.04), `<span class="sec sec-1">0.1</span>`},
 		{"sec null", secStatus(-0.32), `<span class="sec sec-0">-0.3</span>`},
+		{"sec just under zero", secStatus(-0.04), `<span class="sec sec-0">0.0</span>`},
 		{"ref fallback stays text", placeLink(module.PlaceRef{Name: "Station #60003760"}), `Station #60003760`},
 	}
 	for _, c := range cases {

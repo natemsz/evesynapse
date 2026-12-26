@@ -8,6 +8,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -41,6 +42,9 @@ func (s *mailSendTransport) RoundTrip(req *http.Request) (*http.Response, error)
 	raw, _ := io.ReadAll(req.Body)
 	switch {
 	case req.Method == http.MethodPost && req.URL.Path == "/universe/ids/":
+		if strings.Contains(string(raw), "Signal Works") {
+			return respond(http.StatusOK, `{"characters":[{"id":93300001,"name":"Member One"},{"id":93300002,"name":"Signal Works"}],"corporations":[{"id":98000002,"name":"Signal Works"}]}`)
+		}
 		if strings.Contains(string(raw), "Member One") {
 			return respond(http.StatusOK, `{"characters":[{"id":93300001,"name":"Member One"}]}`)
 		}
@@ -115,6 +119,22 @@ func TestMailSend(t *testing.T) {
 	}
 	if transport.tokens[0] != "Bearer fixture" {
 		t.Fatalf("mail was posted with Authorization %q, want the sender's token", transport.tokens[0])
+	}
+
+	// Several recipients, one typed twice. The name a pilot shares with a
+	// corporation goes to the one picked from the suggestions.
+	if code, page := postForm(t, app, cookie, "/mail/send/", url.Values{
+		"character": {"90000001"}, "to": {"member one, Signal Works, "}, "contact": {"Member One"}, "picked": {"98000002,"},
+		"subject": {"Both"}, "body": {"Hello"},
+	}); code != http.StatusOK || !strings.Contains(page, "Mail sent.") {
+		t.Fatalf("mail to two: status %d, want it sent", code)
+	}
+	payload.Recipients = nil
+	if err := json.Unmarshal([]byte(transport.sent()[1]), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(payload.Recipients); got != "[{93300001 character} {98000002 corporation}]" {
+		t.Fatalf("recipients = %s, want the pilot and the picked corporation", got)
 	}
 
 	// Refused for a missing scope: the form comes back saying so,

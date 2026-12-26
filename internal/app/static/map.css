@@ -585,7 +585,7 @@
 .map-route-pick { width: 100%; margin-bottom: 0.6rem; }
 .map-route-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; margin: 0 0 0.35rem; color: var(--text); }
 .map-route-sum strong { font-family: var(--font-num); font-size: var(--fs-lg); color: var(--text-bright); }
-.map-route-band { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.map-route-band { width: auto; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 /* The route at a glance: a segment a jump, in its security color. */
 .map-route-strip { display: flex; gap: 1px; height: 0.45rem; margin: 0 0 0.5rem; border-radius: 0.25rem; overflow: hidden; }
 .map-route-strip[hidden] { display: none; }

@@ -25,8 +25,8 @@ import (
 //	active   the character somebody is looking at: the one selected
 //	         in an account that has the site open (a request in the
 //	         last ten minutes; an open, visible page checks in every
-//	         half minute), or one a page was opened for. Everything
-//	         as often as ESI allows, as before.
+// half minute), or one a page was opened for. Everything as often as ESI
+// allows.
 //	watched  the other characters of an account that has the site
 //	         open. Where they are: every 2 minutes, which keeps the
 //	         fleet overview current. The rest: every 5.

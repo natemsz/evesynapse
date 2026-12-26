@@ -584,8 +584,7 @@ func (app *Application) handleHome(w http.ResponseWriter, r *http.Request) {
 	}
 	if !data.LoggedIn {
 		// The anonymous front door is the landing page: its own
-		// slim shell. Signed-in members skip it entirely and get
-		// their overview, as before.
+		// slim shell. Signed-in members skip it and get their overview.
 		landing := app.buildLanding()
 		landing.Error = data.Error
 		landing.HeadMeta = data.HeadMeta

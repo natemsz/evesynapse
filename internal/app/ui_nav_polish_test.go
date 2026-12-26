@@ -45,10 +45,9 @@ func TestPolishNavAndFavicon(t *testing.T) {
 	seedSnapshot(t, q, fixtureCharA, esi.SnapImplants, esi.Implants{})
 	seedSnapshot(t, q, fixtureCharA, esi.SnapFatigue, esi.Fatigue{})
 
-	// Home: branched nav markup and the Home branch marked.
-	// (Name-only session: the full home sheet fetches live when
-	// snapshots are missing, as before; the header is what this
-	// test is about.)
+	// Home: branched nav markup and the Home branch marked. (Name-only
+	// session: the full home sheet fetches live when snapshots are missing;
+	// the header is what this test is about.)
 	homeCookie := sessionCookie(t, app, user.ID, 0, "")
 	code, body := getPage(t, app, homeCookie, "/")
 	if code != http.StatusOK {
@@ -211,10 +210,9 @@ func (s *namesSplitTransport) RoundTrip(req *http.Request) (*http.Response, erro
 	return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(string(raw)))}, nil
 }
 
-// TestWarmCorpAssetNamesIsolatesTheBadItem: one item ESI no longer
-// resolves no longer fails its whole batch on every pass. The batch
-// is split down to it, the rest are named, it is settled unnamed,
-// and the next cycle asks nothing.
+// TestWarmCorpAssetNamesIsolatesTheBadItem: one item ESI cannot resolve
+// does not fail its whole batch. The batch is split down to it, the rest
+// are named, it is settled unnamed, and the next cycle asks nothing.
 func TestWarmCorpAssetNamesIsolatesTheBadItem(t *testing.T) {
 	transport := &namesSplitTransport{bad: 5005}
 	app, conn, q := buildCorpTestApp(t, transport)

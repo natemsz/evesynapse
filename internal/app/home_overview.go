@@ -62,12 +62,8 @@ const (
 	widgetSov         = "sov"
 	widgetLocal       = "local"
 	widgetDoctrines   = "doctrines"
-	// "server" (the Tranquility module) is retired: the player count
-	// and ESI health ride the Overview bar now. A saved layout naming
-	// it drops the entry on load; never reuse the id. "attention"
-	// (Needs Attention) is retired the same way: every line it
-	// listed is a Briefing line too. "skills" is retired as well:
-	// Training Horizon at one row high is what it showed.
+	// "server", "attention" and "skills" are ids of widgets that are gone. A
+	// saved layout naming one drops the entry on load; never reuse them.
 )
 
 // clampGrid holds a stored size inside the grid; 0 (unset) stays 0.

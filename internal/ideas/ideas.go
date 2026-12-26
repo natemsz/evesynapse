@@ -19,13 +19,6 @@ import (
 	"evesynapse/internal/humanize"
 )
 
-// Row is one scanner row of the CSV a trade-ideas answer was written
-// from, exactly as it was sent to the model: the 1-based row number
-// the model's "(#n)" references name, and the pre-formatted figure
-// strings (never re-derived numbers). The answer stores its rows
-// beside its body (trade_ideas.rows), and Parse composes each idea's
-// figure segment from them, so the model never transcribes, and
-// never slips on, the figures it used to copy out of the CSV.
 // CanonicalStrategies lists the fixed EVE Online trade strategies
 // Trade Ideas organizes opportunities into. Strategy headings matching
 // one of these titles normalize to its canonical label, order, and
@@ -39,6 +32,12 @@ var CanonicalStrategies = []string{
 	"Momentum & Breakouts",
 }
 
+// Row is one scanner row of the CSV a trade-ideas answer was written
+// from, exactly as it was sent to the model: the 1-based row number the
+// model's "(#n)" references name, and the pre-formatted figure strings
+// (never re-derived numbers). The answer stores its rows beside its body
+// (trade_ideas.rows), and Parse composes each idea's figure segment from
+// them, so the model never copies a figure out of the CSV.
 type Row struct {
 	N       int    `json:"n"`
 	TypeID  int64  `json:"type_id,omitempty"`
@@ -413,9 +412,8 @@ func normalizeStrategyKey(s string) string {
 }
 
 // composeIdeaCard resolves one idea bullet against the answer's stored
-// row set, returning both the legacy single-line string (for home
-// widgets and backward-compatible rendering) and a structured Card for
-// the Trade Ideas page.
+// row set, returning both a single-line string (for the Home widget) and
+// a structured Card for the Trade Ideas page.
 func composeIdeaCard(content string, rowByN map[int]Row) (string, Card) {
 	if len(rowByN) == 0 {
 		return content, Card{Reason: Inline(content)}

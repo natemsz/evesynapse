@@ -56,10 +56,10 @@ type signInPlan struct {
 	Outcome string
 }
 
-// planSignIn decides where a verified sign-in goes. A character
-// whose owner hash changed belongs to a new player: it never counts
-// as "already on an account" for that player, so it joins the
-// signed-in account as before, or asks the signed-out player.
+// planSignIn decides where a verified sign-in goes. A character whose
+// owner hash changed belongs to a new player: it never counts as
+// "already on an account" for that player, so it joins the signed-in
+// account, or asks the signed-out player.
 func (app *Application) planSignIn(ctx context.Context, sessionUserID, characterID int64, ownerHash string) (signInPlan, error) {
 	if sessionUserID != 0 {
 		switch _, err := app.queries.GetUser(ctx, sessionUserID); {

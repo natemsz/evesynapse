@@ -117,7 +117,7 @@ func (s *tierESI) about(characterID int64) int {
 // at all, not even a look at its token; a recent one gets its ordinary
 // data after five minutes but not its position; an account that comes
 // back is refreshed in full on the next cycle; and with tiers switched
-// off everything is refreshed every cycle as before.
+// off everything is refreshed every cycle.
 func TestWorkerWarmsByActivity(t *testing.T) {
 	transport := &tierESI{}
 	app, conn, q := buildCorpTestApp(t, transport)

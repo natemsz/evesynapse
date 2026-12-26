@@ -1,7 +1,7 @@
 // EveSynapse progressive enhancements. Everything here only ever
-// *adds* behavior: with JavaScript disabled the pages render and
-// work exactly as before (the nav is <details>-driven, the market
-// form submits, panels are simply unfolded).
+// *adds* behavior: the pages render and work with JavaScript
+// disabled (the nav is <details>-driven, the market form submits,
+// panels are simply unfolded).
 (function () {
   "use strict";
 
@@ -468,8 +468,8 @@
   // always in the row. Should the active tab ever be found in
   // the panel anyway, the More button takes its label and its
   // active styling until a layout puts it back. Widening the
-  // row restores folded tabs. Without JS nothing changes: the
-  // More element stays hidden and the strips render as before.
+  // row restores folded tabs. Without JS the More
+  // element stays hidden and the strip shows every tab.
   //
   // Pure: given each tab's width in row order, the active tab's
   // index (-1 for none), the row's inner width, the More
@@ -1884,8 +1884,8 @@
   // and watchlist finders, the planner, the skill-plan add box,
   // the Items DB search, and the banner's global search. Each
   // box names its feed (a pool of the one suggestion endpoint)
-  // and what a pick does; without one of them the plain form
-  // still submits exactly as before.
+  // and what a pick does. Without JavaScript the plain form
+  // submits.
   // hitLabel fills a result's type line: a system's security status
   // in its color, then the label text.
   function hitLabel(el, it) {
@@ -3370,8 +3370,7 @@
   // in both directions, and Escape still folds a branch (the
   // handler near the top of this file). The wide sidebar and
   // the drawer never see any of this: every handler checks
-  // railActive() first, so their menus open and stay by click
-  // exactly as before.
+  // railActive() first, so their menus open and stay by click.
   var railHoverCloseMs = 150; // crossing the rail→flyout gap must not flicker the flyout shut
   function cancelRailHoverClose(branch) {
     if (branch._railHoverTimer) {
@@ -4051,7 +4050,7 @@
   // overflow cannot clip it. A list of eight or more choices gets a
   // box to type in that filters them. Touch screens keep the system
   // picker, and so does a select marked data-native. Without
-  // JavaScript the select is the browser's own, as before.
+  // JavaScript the select is the browser's own.
   var SELECT_SEARCH_FROM = 8;
   var finePointer = window.matchMedia ? window.matchMedia('(pointer: fine)') : null;
   var openList = null;
@@ -4526,7 +4525,7 @@
   // whenever a table's box changes width (the window, the
   // sidebar opening or closing, a pane appearing beside it), so a
   // table is a table exactly while its columns fit. Without JS
-  // tables render exactly as before.
+  // it stays a table.
 
   // Pure: the label for each column index of a header row, with
   // colspans expanded so a cell's index finds its header.
@@ -5338,7 +5337,7 @@
   // and the sheet itself (data-narrow="sheet", titled from the picker's
   // data-title) holding a search field, the list and Done. Off the
   // phone band the sheet is a plain wrapper and the row stays
-  // hidden, so the picker looks and works as before.
+  // hidden.
   function buildSheet(root, input, dropdown) {
     if (root.querySelector(".checkselector-sheet")) return;
     var id = "checksheet-" + (++sheetSeq);
@@ -5471,7 +5470,7 @@
 // and the panel header offers All and None over the whole
 // list, not just the rows the search currently shows. Without
 // this script the rows are plain links that toggle one
-// character per load, as before.
+// character per load.
 (function () {
   "use strict";
   var openRoots = [];
@@ -6405,8 +6404,8 @@
 // key off .ap-switched + the bench's data-ap-view, which the
 // server sets to the result after an appraisal, so a run lands
 // on the valuation). The switch and the bottom dock render
-// hidden; without JavaScript the page keeps them hidden and the
-// bench stays stacked, as before. The dock only re-surfaces
+// hidden; without JavaScript they stay hidden and the bench
+// stays stacked. The dock only re-surfaces
 // actions the result already offers. The paste button is a
 // progressive enhancement on top of the same form: where the
 // browser allows clipboard reads it appears; everywhere else

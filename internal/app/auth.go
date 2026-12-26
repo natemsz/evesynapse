@@ -338,7 +338,7 @@ func (app *Application) handleEVELogin(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	} else {
-		// No choice: every feature this build has, as before the chooser.
+		// No choice: every feature this build has.
 		cfg.Scopes = app.requestableScopes()
 	}
 	// A targeted re-link (?module=&character=) asks for the module's

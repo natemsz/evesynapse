@@ -13,7 +13,7 @@ package app
 // link or a GET form, and a render is a pure function of the
 // snapshots plus that state. The only math beyond formatting is
 // the skillplan package's own (SP per level, training times,
-// plan computation), reused as the audit directs.
+// plan computation).
 
 import (
 	"context"

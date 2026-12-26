@@ -256,10 +256,7 @@ func (app *Application) drainAllianceRecord(ctx context.Context, id int64, allow
 			logging.Warnf("worker: alliance records: fetch member corporations for %d: %v (storing profile only)", id, err)
 		} else {
 			// Every member name in one pass: the bulk names
-			// endpoint resolves a whole roster (up to 1000 IDs)
-			// per call, where the old pass baked a capped few
-			// names through one fetch apiece and left the rest
-			// to trickle in through the corporation queue.
+			// endpoint resolves a whole roster (up to 1000 IDs) per call.
 			names, limited := app.resolveCorpNames(ctx, allowance, corpIDs)
 			if limited {
 				// ESI said stop: the record waits for a cycle that

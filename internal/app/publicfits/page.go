@@ -337,10 +337,9 @@ func (app *page) handlePublicFits(w http.ResponseWriter, r *http.Request) {
 	filters := app.parsePublicFitFilters(ctx, r.URL.Query())
 
 	// One query serves the page: the filtered total rides every row
-	// (COUNT(*) OVER()). A page past the end returns no rows to read
-	// the total from, so probe the first page once, then clamp and
-	// list the clamped page, the same page the old count-first flow
-	// rendered for an out-of-range request.
+	// (COUNT(*) OVER()). A page past the end returns no rows to read the
+	// total from, so probe the first page once, then clamp and list the
+	// clamped page.
 	rows, err := app.queries.ListPublicFits(ctx, filters.listParams(publicFitsPerPage))
 	if err != nil {
 		logging.Errorf("public fits: list: %v", err)

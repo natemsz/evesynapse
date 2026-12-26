@@ -1,10 +1,9 @@
 // EveSynapse persistent shell: internal navigations swap only the
 // <main> content instead of reloading the whole document. The shell
 // (sidebar, top bar, footer) renders once and is never touched;
-// every behavior below degrades to a plain full navigation, so with
-// JavaScript disabled (or when anything is off) the site works
-// exactly as before: links stay real links and every page is still
-// server-rendered.
+// every behavior below degrades to a plain full navigation: with
+// JavaScript disabled (or when anything is off) links are real links
+// and every page is server-rendered.
 //
 // What qualifies for a swap (see shouldSwapClick): an unmodified
 // left-click on a same-origin link with no target/download marker.
@@ -654,7 +653,7 @@
   // so the footer rides to its new place instead of jumping
   // there. Nothing is ever snapshotted, so the glass stays live
   // and blurred for the whole move. History restores and
-  // reduced-motion readers swap instantly, as before.
+  // reduced-motion readers swap instantly.
   var GLIDE_MS = 480;
   var DRAW_MS = 210;
   var DRAW_STAGGER_MS = 28;
@@ -807,7 +806,7 @@
     };
     // applySwapped resolves once the new content is painted and
     // its motion (if any) is under way. The content-ready
-    // dispatch is not its tail any more: performSwap fires it
+    // dispatch is not its tail: performSwap fires it
     // after the page's scripts are adopted, so a page script is
     // listening (or has run) by the time widgets reboot, the
     // sequence a full load produces.

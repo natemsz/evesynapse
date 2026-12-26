@@ -521,13 +521,12 @@ func (app *Application) handleMarket(w http.ResponseWriter, r *http.Request) {
 	}
 	data.Market = view
 	userID := app.userID(ctx)
-	// Anonymous renders never fetch and never queue anything but
-	// market wants: search reads the local SDE only, no guesses,
-	// but market history wants are theirs to leave too (the public
-	// market endpoints carry a huge ESI allowance, and the Market
-	// page is a public-facing tool) -- unless the anonymous-market
-	// switch is off (market_anon.go), which restores the old rule
-	// that a signed-in visit warms what an anonymous one then reads.
+	// Anonymous renders never fetch and never queue anything but market
+	// wants: search reads the local SDE only, no guesses, but market history
+	// wants are theirs to leave too (the public market endpoints carry a
+	// huge ESI allowance, and the Market page is a public-facing tool) --
+	// unless the anonymous-market switch is off (market_anon.go): then only
+	// a signed-in visit warms what an anonymous one reads.
 	anon := userID == 0
 	anonMarket := anon && !app.anonMarketBlocked()
 	var bookTook time.Duration // until the item's book was read, for the slow-view log
@@ -594,14 +593,12 @@ func (app *Application) handleMarket(w http.ResponseWriter, r *http.Request) {
 			app.notePageWant(ctx, pageWantHistory, typeID, view.Region)
 		}
 	} else if view.Query != "" {
-		// A search no longer renders a matches panel: the name
-		// filters the category browser's list below instead. The
-		// search itself still runs for its side effects: the
-		// exact-name lookup starts resolving an unknown name from
-		// ESI in the background, and every result's history is
-		// wanted now, so a tap on any of them lands on a chart
-		// instead of a wait. Anonymous searches prefetch too
-		// while the market switch is on.
+		// A search has no matches panel: the name filters the category browser's
+		// list below. The search itself runs for its side effects: the
+		// exact-name lookup starts resolving an unknown name from ESI in the
+		// background, and every result's history is wanted now, so a tap on any
+		// of them lands on a chart instead of a wait. Anonymous searches
+		// prefetch too while the market switch is on.
 		matches := app.searchTypes(ctx, view.Query, anon)
 		if !anon || anonMarket {
 			app.noteSearchHistoryWants(ctx, view.Region, matches)
@@ -1008,13 +1005,12 @@ func (app *Application) historyFetchSettled(ctx context.Context, regionID, typeI
 // on every search.
 const exactTypeLookupRetry = 10 * time.Minute
 
-// searchTypes merges exact hits (first) with partial matches
-// from the local SDE type table. The exact hits are read from
-// the stored type_names cache; a name the cache cannot settle
-// is resolved from ESI in the background and stored for the
-// next search, so the request thread never waits on the
-// lookup. Anonymous searches are the local SDE only, exactly
-// as before: no cache read, no lookup noted.
+// searchTypes merges exact hits (first) with partial matches from the
+// local SDE type table. The exact hits are read from the stored
+// type_names cache; a name the cache cannot settle is resolved from ESI
+// in the background and stored for the next search, so the request
+// thread never waits on the lookup. Anonymous searches are the local SDE
+// only: no cache read, no lookup noted.
 func (app *Application) searchTypes(ctx context.Context, query string, localOnly bool) []marketMatch {
 	var matches []marketMatch
 	seen := make(map[int64]bool)

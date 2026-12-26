@@ -474,10 +474,9 @@ func (app *Application) GetItemPrices(ctx context.Context, regionID int64, typeI
 			out[id] = p
 		}
 	}
-	// Bounded cold-start / fixture bootstrap: if any requested IDs have no
-	// row in market_item_prices yet (e.g., first seconds after upgrading to
-	// schema 205 before sweeps land, or tests seeding legacy tables directly),
-	// perform a bounded PK lookup for ONLY the still-missing IDs.
+	// An id with no row in market_item_prices, as before the first sweep
+	// lands, is priced from its stored estimate, read by primary key for
+	// those ids only.
 	if len(out) < len(ids) {
 		var stillMissing []int64
 		for _, id := range ids {
@@ -612,7 +611,8 @@ func (app *Application) GetAllForgeItemPrices(ctx context.Context) map[int64]pri
 	if len(out) > 0 {
 		return out
 	}
-	// Cold-start / legacy fixture bootstrap when market_item_prices is empty.
+	// Before the first sweep market_item_prices is empty: price what is
+	// known from the stored estimates.
 	var ids []int64
 	seen := map[int64]bool{}
 	for _, regID := range []int64{defaultMarketRegion, globalMarketRegion} {

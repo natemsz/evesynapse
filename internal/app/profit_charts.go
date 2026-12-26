@@ -4,7 +4,7 @@ package app
 // template only places. Colours come from classes on theme
 // tokens (--recycled, --good, --bad and --unverified
 // among them), words from HTML around the marks.
-// The hero merges the old running-total panels into one: earned
+// The hero puts the running totals in one panel: earned
 // as a filled area, net worth change as a line over it, and the
 // gap between them where ISK sits in stock and assets. Below it,
 // a waterfall walks gross in down to net earned, and the trading
@@ -742,9 +742,8 @@ type stackSeries struct {
 	cum                           []float64
 }
 
-// stackAreas stacks ordered cumulative series into area
-// polygons: positive totals stack up from zero, negative ones
-// down, as the old by-character chart drew them. It returns the
+// stackAreas stacks ordered cumulative series into area polygons:
+// positive totals stack up from zero, negative ones down. It returns the
 // polygons and the stack's upper and lower edges per bucket.
 func stackAreas(series []stackSeries, x func(int) float64, sc heroScale) (areas []pfLine, pos, neg []float64) {
 	n := 0

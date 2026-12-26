@@ -291,9 +291,9 @@ func (app *Application) DisplayCharacter(ctx context.Context, characterID int64)
 	return fmt.Sprintf("Character #%d", characterID)
 }
 
-// CharacterLabelPending reports whether a character label is
-// still waiting on its first local answer (used to render the
-// live region instead of the bare fallback).
+// CharacterLabelPending reports whether a character label is still
+// waiting on its first local answer: the page then shows the live region
+// instead of the bare fallback.
 func (app *Application) CharacterLabelPending(ctx context.Context, characterID int64) bool {
 	_, settled := app.ResolvedCharacterName(ctx, characterID)
 	return !settled

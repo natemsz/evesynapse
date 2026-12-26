@@ -30,10 +30,9 @@ func qtyOf(doc *FitDoc, typeID int64) (int, bool) {
 	return 0, false
 }
 
-// TestSanitizeFitDocCapsHostileFit is the audit 1.4 document
-// case: lines claiming 10,000 fitted instances are capped at
-// what a hull can carry when the snapshot can classify them,
-// while drone and cargo lines keep their bulk quantities.
+// TestSanitizeFitDocCapsHostileFit: lines claiming 10,000 fitted
+// instances are capped at what a hull can carry when the snapshot can
+// classify them, while drone and cargo lines keep their bulk quantities.
 func TestSanitizeFitDocCapsHostileFit(t *testing.T) {
 	doc := &FitDoc{ShipTypeID: 587, Items: []FitDocItem{
 		{TypeID: 9001, Qty: 10000, States: []string{fit.StateActive}},
@@ -97,10 +96,9 @@ func TestSanitizeFitDocKeepsLegitFit(t *testing.T) {
 	}
 }
 
-// TestSanitizeFitDocBoundsStateGrowth: without a snapshot the
-// quantities keep the legacy bulk clamp, but the per-instance
-// state array no longer grows to the claimed quantity, the
-// sanitize step itself must not be the amplifier.
+// TestSanitizeFitDocBoundsStateGrowth: without a snapshot the quantities
+// keep the bulk clamp, and the per-instance state array never grows to
+// the claimed quantity.
 func TestSanitizeFitDocBoundsStateGrowth(t *testing.T) {
 	doc := &FitDoc{ShipTypeID: 587, Items: []FitDocItem{
 		{TypeID: 9100, Qty: 10000, States: []string{fit.StateActive}},

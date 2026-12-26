@@ -57,10 +57,9 @@ func newFormRequest(t *testing.T, app *Application, cookie *http.Cookie, path st
 	return rec
 }
 
-// TestSyncShowsOneCharacter: the Sync page no longer prints every
-// character. It opens on the reader's own, and any other is found by
-// name or id through the search box; text that fits several lists them
-// to pick from.
+// TestSyncShowsOneCharacter: the Sync page opens on the reader's own
+// character, and any other is found by name or id through the search
+// box; text that fits several lists them to pick from.
 func TestSyncShowsOneCharacter(t *testing.T) {
 	f := newLookupFixture(t)
 

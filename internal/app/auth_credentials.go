@@ -16,12 +16,12 @@ package app
 //          (<name>_WRAPPED) and unwrapped at startup through the
 //          same endpoint that unwraps the token key.
 //
-// A credential with no external source keeps its plain env value,
-// exactly as before. Until a fetch lands, the plain value (when
-// one is set) serves, so the cutover is per credential: add the
-// external source, watch it land, then drop the plain value.
-// SHARED_CACHE_SECRET is deliberately not among them: it is a
-// class proof, shared freely with swarm operators by design.
+// A credential with no external source keeps its plain env value. Until
+// a fetch lands, the plain value (when one is set) serves, so the
+// cutover is per credential: add the external source, watch it land,
+// then drop the plain value. SHARED_CACHE_SECRET is deliberately not
+// among them: it is a class proof, shared freely with swarm operators by
+// design.
 // ---------------------------------------------------------------------------
 
 import (

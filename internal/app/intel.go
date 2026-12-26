@@ -75,9 +75,9 @@ func (app *Application) orgDisplay(ctx context.Context, corporationID, allianceI
 // Server status (Home page line).
 // ---------------------------------------------------------------------------
 
-// serverStatusView is the Home page's Tranquility line. Nil on
-// pageData until the first status refresh lands the status
-// snapshot, Home renders exactly as before without it.
+// serverStatusView is the Home page's Tranquility line. Nil on pageData
+// until the first status refresh lands the status snapshot; Home leaves
+// the line out then.
 type serverStatusView struct {
 	Players string // formatted
 }

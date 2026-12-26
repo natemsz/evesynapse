@@ -353,10 +353,9 @@ func TestPublicFitsBrowser(t *testing.T) {
 	if got := strings.Count(body, "<article"); got < 1 {
 		t.Errorf("page 2 holds %d cards, want the rest", got)
 	}
-	// A page past the end clamps to the last page with the total
-	// intact: the total folded into the list query must reproduce
-	// the old count-first flow even when the requested page itself
-	// returns no rows to read it from.
+	// A page past the end clamps to the last page with the total intact: the
+	// total comes with the list query, and must be right even when the
+	// requested page itself returns no rows to read it from.
 	_, body = get("/fittings/public/?sort=new&page=99")
 	if got := strings.Count(body, "<article"); got != 6 {
 		t.Errorf("overshoot page holds %d cards, want the last page's 6", got)
@@ -702,8 +701,8 @@ func TestPublicFitRatingCountsOnce(t *testing.T) {
 		t.Errorf("after two overlapping first ratings: count=%d sum=%d, want 1 and 4", got.RatingCount, got.RatingSum)
 	}
 
-	// The aggregates are whatever the rating rows say. A fit left
-	// miscounted by the old delta is put right by its next rating.
+	// The aggregates are whatever the rating rows say. A fit with a wrong
+	// count is put right by its next rating.
 	if _, err := rig.DB().ExecContext(ctx, `UPDATE local_fittings SET rating_count = 7, rating_sum = 31 WHERE id = $1`, fitID); err != nil {
 		t.Fatal(err)
 	}
@@ -761,9 +760,8 @@ func TestPublicSimulatorAnon(t *testing.T) {
 	}
 }
 
-// The item page's history section is the shared market chart
-// component (templates/historysection.html): the pins below
-// assert its markup, not the retired standalone sparkline.
+// The item page's history section is the shared market chart component
+// (templates/historysection.html): the pins below assert its markup.
 func TestPublicItemAndShipPages(t *testing.T) {
 	transport := &apptest.CountingTransport{}
 	rig := apptest.Build(t, transport)
@@ -803,11 +801,9 @@ func TestPublicItemAndShipPages(t *testing.T) {
 		}
 	}
 
-	// The standalone public item page is retired outright:
-	// nothing links to it, the sitemap and robots.txt point
-	// at the Item Database instead, and the URL itself is
-	// gone. The type page is public now and carries the hub
-	// prices and price history itself.
+	// There is no separate public item page: the sitemap and robots.txt
+	// point at the Item Database, and the type page is public and carries
+	// the hub prices and price history itself.
 	if code, _ := apptest.GetPage(t, rig, nil, "/item/587/"); code != http.StatusNotFound {
 		t.Errorf("old item URL status = %d, want 404", code)
 	}
@@ -829,8 +825,7 @@ func TestPublicItemAndShipPages(t *testing.T) {
 		"https://images.evetech.net/types/587/render?size=128",
 		`data-fallback-src="https://images.evetech.net/types/587/icon?size=128"`,
 	)
-	// The description leads the page now, in its card beside the
-	// type icon, it used to sit below the price history.
+	// The description leads the page, in its card beside the type icon.
 	if i, j := strings.Index(body, "The Rifter is a frigate."), strings.Index(body, "Hub prices"); i < 0 || j < 0 || i > j {
 		t.Error("item page: the description does not lead (it belongs above the hub prices)")
 	}

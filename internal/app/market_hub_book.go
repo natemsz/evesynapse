@@ -17,7 +17,7 @@ package app
 // answer moments ago.
 //
 // Low-RAM mode (LOW_RAM_MODE=1) keeps no book between sweeps: each
-// sweep then writes every item, as before, and the surfaces ask ESI.
+// sweep then writes every item, and the surfaces ask ESI.
 
 import (
 	"sort"

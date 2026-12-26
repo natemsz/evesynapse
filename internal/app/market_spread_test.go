@@ -19,13 +19,12 @@ import (
 	"evesynapse/internal/esi"
 )
 
-// TestMarketItemSpreadThinBookStored is the audit's Offender B
-// through the stored-book path: 214 bids (best 90.00, the mass
-// at 86.20) against only 3 asks at 1,890 / 2,400 / 3,100. The
-// extremes made this a 2000.0% headline KPI; the card now
-// names the thin book instead -- with three asks the median
-// is still a moon price, so depth, not the basis, is what
-// indicts it.
+// TestMarketItemSpreadThinBookStored: a thin book through the
+// stored-book path: 214 bids (best 90.00, the mass at 86.20) against
+// only 3 asks at 1,890 / 2,400 / 3,100. Its extremes read as a 2000.0%
+// spread, so the card names the thin book instead: with three asks the
+// median is still a moon price, so depth, not the basis, is what indicts
+// it.
 func TestMarketItemSpreadThinBookStored(t *testing.T) {
 	transport := &regionBookTransport{books: map[int64][][]esi.MarketOrder{}}
 	app, conn, q := buildCorpTestApp(t, transport)

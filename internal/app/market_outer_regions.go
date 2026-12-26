@@ -127,7 +127,7 @@ func (app *Application) regionSweepCurrent(ctx context.Context, regionID int64, 
 
 // runMarketLaneStep is one tick of the market lane: the outer reads
 // start on their own goroutines when none are running, then the hub pass
-// runs as before.
+// runs.
 func (app *Application) runMarketLaneStep(ctx context.Context) {
 	if app.outerSweepBusy.CompareAndSwap(false, true) {
 		if !app.startBackground(func() {

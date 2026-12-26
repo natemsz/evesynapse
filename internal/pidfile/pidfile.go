@@ -193,8 +193,7 @@ var ProcessCheck = runsProgram
 // file replaced under a running process reads back with a
 // " (deleted)" suffix, which is exactly the state right after an
 // update's swap. Where /proc is not available (anything but
-// Linux) there is nothing to compare, and the pidfile is taken at
-// its word as before.
+// Linux) there is nothing to compare, and the pidfile is taken at its word.
 func runsProgram(pid int, target string) bool {
 	exe, err := os.Readlink(filepath.Join("/proc", strconv.Itoa(pid), "exe"))
 	if err != nil {

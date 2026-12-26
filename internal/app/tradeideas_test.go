@@ -492,7 +492,7 @@ type roundTripperFunc func(*http.Request) (*http.Response, error)
 func (f roundTripperFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
 
 // TestTradeIdeasFailureBacksOff: a failed ask is recorded, and the
-// next cycle does not ask again (it used to, every cycle).
+// next cycle does not ask again.
 func TestTradeIdeasFailureBacksOff(t *testing.T) {
 	app, conn, q := buildCorpTestApp(t, &countingTransport{})
 	ctx := context.Background()

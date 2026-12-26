@@ -1221,7 +1221,7 @@ type ShellData struct {
 	// says the account has a saved theme, carried by ThemeScheme,
 	// ThemeTier, ThemeBackdrop and ThemeVision (the colour-blind
 	// mode). All unset is the anonymous
-	// render, where the browser's local choice rules as before.
+	// render, where the browser's local choice rules.
 	ThemeScheme    string
 	ThemeTier      string
 	ThemeBackdrop  string

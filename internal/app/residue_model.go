@@ -563,8 +563,7 @@ func (app *Application) recordResidueFailure(ctx context.Context, reportID int64
 // analysis, marked as model-read, so the map, the place pages
 // and the sentences use it like a deterministic one. A clear
 // the deterministic reading could not scope becomes the gate
-// clear it always said. Anything else the pass said stays a
-// note, exactly as before.
+// clear it always said. Anything else the pass said stays a note.
 func (app *Application) applyResidueGateReading(ctx context.Context, row db.IntelReport, a intelanalyze.Analysis, in residueInput, notes []residueNote) {
 	if a.Gate > 0 || !mentionsGate(row.Text) {
 		return

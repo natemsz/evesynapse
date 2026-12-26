@@ -144,14 +144,12 @@ func TestTrueValueContractFilters(t *testing.T) {
 		t.Error("fitted contract with two hulls sampled")
 	}
 
-	// Ship types no longer price through this function at
-	// all: they feed every tier into the learned correction
-	// (truevalue_learn.go, pinned in truevalue_learn_test.go).
-	// What remains here is the tiered estimate thin NON-ship
-	// types still use, over the samples inside their anchor's
-	// band: the strongest tier with two samples speaks --
-	// recorded sales over likely sales over asks -- and a
-	// lone sample at any tier cannot.
+	// Ship types do not price through this function: they feed every tier
+	// into the learned correction (truevalue_learn.go, pinned in
+	// truevalue_learn_test.go). What remains here is the tiered estimate
+	// thin NON-ship types still use, over the samples inside their anchor's
+	// band: the strongest tier with two samples speaks -- recorded sales
+	// over likely sales over asks -- and a lone sample at any tier cannot.
 	tiered := func(p float64, source string) tvContractSample {
 		return tvContractSample{price: p, at: time.Now(), source: source}
 	}
@@ -735,7 +733,7 @@ func TestTrueValueFitPricing(t *testing.T) {
 
 // TestTrueValueItemPage: the item page of a contract-traded
 // type shows Build cost and Estimated sell with its basis,
-// and CCP's adjusted price no longer poses as the price;
+// and never CCP's adjusted price as the price;
 // a healthy type's page is untouched.
 func TestTrueValueItemPage(t *testing.T) {
 	transport := &countingTransport{}

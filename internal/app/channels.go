@@ -810,12 +810,12 @@ type chatPostResult struct {
 	SkippedLines []string `json:"skippedLines,omitempty"`
 }
 
-// posterSystemID is the system the poster's character is in, as
-// the site last synced it: their stored location snapshot. It is
-// the fallback system for a paste that names none -- the site
-// knows where its reporter is, and a roster from there is about
-// there. 0 when no location is on file: no location is ever
-// invented, and the paste is refused exactly as before.
+// posterSystemID is the system the poster's character is in, as the site
+// last synced it: their stored location snapshot. It is the fallback
+// system for a paste that names none -- the site knows where its
+// reporter is, and a roster from there is about there. 0 when no
+// location is on file: no location is ever invented, and the paste is
+// refused.
 func (app *Application) posterSystemID(ctx context.Context, characterID int64) int64 {
 	if characterID <= 0 {
 		return 0
@@ -1007,17 +1007,15 @@ const (
 	msgFailed // a scan, but the store failed: handled, never prose
 )
 
-// postScanMessage offers one chat message the scan readings
-// before it is read as chat. A message carrying tabs gets the
-// scan tool's plain reading of it; a scan the client fused into
-// the message gets the fused re-reading; either is stored as
-// the scan report it is, not as prose. A message that is
-// neither falls through as msgNotScan, to be read as chat
-// exactly as before -- without tabs a single message cannot be
-// a tabbed paste, and the plain reading's one-line kinds (a
-// local list of one name, above all) must not swallow ordinary
-// chat. The speaker and moment are the message's own, as for
-// any chat report.
+// postScanMessage offers one chat message the scan readings before it is
+// read as chat. A message carrying tabs gets the scan tool's plain
+// reading of it; a scan the client fused into the message gets the fused
+// re-reading; either is stored as the scan report it is, not as prose. A
+// message that is neither falls through as msgNotScan, to be read as
+// chat: without tabs a single message cannot be a tabbed paste, and the
+// plain reading's one-line kinds (a local list of one name, above all)
+// must not swallow ordinary chat. The speaker and moment are the
+// message's own, as for any chat report.
 func (app *Application) postScanMessage(ctx context.Context, base db.InsertIntelReportParams, raw string, systemID int64, speaker string, at time.Time) int {
 	b := base
 	if speaker != "" {

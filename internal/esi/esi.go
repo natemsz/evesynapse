@@ -1456,8 +1456,7 @@ type SovSystem struct {
 	AllianceID    int64 `json:"alliance_id"`
 	CorporationID int64 `json:"corporation_id"`
 	FactionID     int64 `json:"faction_id"`
-	// An alliance claim's detail, read from GET /sovereignty/systems/
-	// only (the old flat /sovereignty/map/ payload had none): when
+	// An alliance claim's detail, read from GET /sovereignty/systems/: when
 	// the holder took the system, its sovereignty hub and that hub's
 	// vulnerability window, whether it is the alliance's capital,
 	// and the system's development, the activity defense multiplier

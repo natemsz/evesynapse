@@ -23,10 +23,9 @@ import (
 // icon; push is only a delivery channel on top, and only for a
 // browser the user has subscribed.
 //
-// The scope is deliberately small (the decision is option 1 of the
-// push and PWA note): a service worker at /sw.js that handles a push
-// and a click on it. It has no fetch handler and caches nothing, so
-// pages are served exactly as before.
+// The scope is deliberately small: a service worker at /sw.js that
+// handles a push and a click on it. It has no fetch handler and caches
+// nothing, so it never touches how a page is served.
 //
 // Push is off unless the server has a VAPID key pair in its
 // environment (make one with `evesynapse -push-keys`).

@@ -351,15 +351,14 @@ func TestTrueValueVanishedListings(t *testing.T) {
 	}
 }
 
-// TestTrueValueFulfilledSales: finished contracts from a
-// linked character's own sync are recorded sales. Two of them
-// (one as issuer, one as acceptor, both fitted) set the
-// titan's estimated sell ahead of its live listings; a
-// finished contract between strangers, a deleted one, and one
-// whose item list was never warmed contribute nothing. (The
-// unwarmed one completed 20 days out: age alone no longer
-// excludes a sale -- ship fits weight it -- but a sale whose
-// shape cannot be judged is no sample at any age.)
+// TestTrueValueFulfilledSales: finished contracts from a linked
+// character's own sync are recorded sales. Two of them (one as issuer,
+// one as acceptor, both fitted) set the titan's estimated sell ahead of
+// its live listings; a finished contract between strangers, a deleted
+// one, and one whose item list was never warmed contribute nothing. (The
+// unwarmed one completed 20 days out: age alone does not exclude a sale,
+// since ship fits weight it, but a sale whose shape cannot be judged is
+// no sample at any age.)
 func TestTrueValueFulfilledSales(t *testing.T) {
 	now := time.Now().UTC()
 	expires := now.Add(10 * 24 * time.Hour)

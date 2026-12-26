@@ -110,12 +110,11 @@ const (
 	sweepBackoffMax  = 30 * time.Minute
 )
 
-// sweepRegionPace is one region's in-memory pacing state: its
-// failure backoff and its current page window. It lives on the
-// Application (sweepPace) in memory only, by design for this
-// hotfix: a restart forgets it and grants each region one fresh
-// attempt, which is harmless (the staged cursor on disk is what
-// protects progress).
+// sweepRegionPace is one region's in-memory pacing state: its failure
+// backoff and its current page window. It lives on the Application
+// (sweepPace) in memory only: a restart forgets it and grants each
+// region one fresh attempt, which is harmless (the staged cursor on disk
+// is what protects progress).
 type sweepRegionPace struct {
 	failures    int       // consecutive failed pages since the last success
 	nextAttempt time.Time // no fetch before this while failures > 0

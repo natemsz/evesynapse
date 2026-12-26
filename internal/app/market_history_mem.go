@@ -1010,9 +1010,9 @@ type historyRead struct {
 }
 
 // storeHistoryReads stores a window of history reads. Errors are
-// recorded per pair as before. With the in-memory history on, the
-// answers land in memory and are written later (storeHistoryMem);
-// without it each pair takes the per-read SQL path.
+// recorded per pair. With the in-memory history on, the answers land in
+// memory and are written later (storeHistoryMem); without it each pair
+// takes the per-read SQL path.
 func (app *Application) storeHistoryReads(ctx context.Context, reads []historyRead) (landed []marketKey, limited bool) {
 	var ok []historyRead
 	var limitedCount int

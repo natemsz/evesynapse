@@ -178,7 +178,7 @@
 .wb-parser-actions { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; margin-top: 1rem; }
 
 /* Narrow screens: boxes stack, d-scan rows wrap, pilot facts drop
-   below the name, alliance headers wrap (per the approved copy). */
+   below the name, alliance headers wrap. */
 @container page (width < 52rem) {
   .wb-boxes { grid-template-columns: minmax(0, 1fr); }
   .wb-table thead { display: none; }

@@ -1711,7 +1711,7 @@
         // names claim their cells first, at display size, and the
         // region names stay visible behind them -- smaller,
         // thinner, still there to click. Everywhere else region
-        // names claim first, as before.
+        // names claim first.
         var terrSov = layer === "sov" && sovView === "territory" && LY && !V3;
         if (terrSov) layerLabels(k, ox, oy, label, inPlaceFirst);
         var F3l = focus3();
@@ -6183,9 +6183,8 @@
       if (sel >= 0) select(-1);
     }
     // The wheel always zooms about the cursor (wheelZoomFactor);
-    // it never pans. Guessing mouse-vs-touchpad from the delta
-    // misread smooth-scroll mice as touchpads and slid the map
-    // around instead of zooming, so there is no guess any more.
+    // it never pans. The delta cannot tell a smooth-scroll mouse
+    // from a touchpad, so nothing here tries to.
     function onWheel(e) {
       e.preventDefault();
       closeMenu();

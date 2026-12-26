@@ -280,11 +280,11 @@ type Application struct {
 	// restart resumes from the staged cursor.
 	sweepMu sync.Mutex
 
-	// sweepPaceMu guards sweepPace, the per-region failure
-	// backoff and adaptive page-window state for the region
-	// sweep (market_region_stats.go). In memory only by design
-	// for this hotfix: a restart forgets the backoff and grants
-	// each region one fresh attempt, which is harmless.
+	// sweepPaceMu guards sweepPace, the per-region failure backoff
+	// and adaptive page-window state for the region sweep
+	// (market_region_stats.go). In memory only: a restart forgets
+	// the backoff and grants each region one fresh attempt, which is
+	// harmless.
 	sweepPaceMu sync.Mutex
 	sweepPace   map[int64]*sweepRegionPace
 	// sweepPartials is each region's interrupted read, kept so it can

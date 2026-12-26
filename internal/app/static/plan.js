@@ -1169,7 +1169,7 @@ function wireStatic() {
 
 // Place pickers (build system, market region): fetched
 // autocomplete, type to search, click to fill. The system box
-// submits the picked NAME (the server resolves names as before);
+// submits the picked name, which the server resolves;
 // the market box fills a hidden field with the region id, "guide"
 // for the pinned The Forge row. Focusing a box that still holds the rendered
 // value selects it and lists only the pinned row, so typing

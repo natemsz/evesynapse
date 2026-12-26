@@ -61,8 +61,7 @@ var Module = module.Module{
 		r.With(deps.RequireAuth()).Post("/fittings/public/fit/{fitID}/rate", h((*page).handlePublicFitRate))
 	},
 	// Pages built ahead of any visit, and the views counted since the
-	// last cycle written in one batch: the same two chores, in the same
-	// place in the cycle, as before the module existed.
+	// last cycle written in one batch.
 	WorkerJobs: []module.WorkerJob{
 		{Name: "public fit pages", After: module.AfterGuidePrices, Start: func(ctx context.Context, deps module.Deps) { deps.RefreshPublicFitPages(ctx) }},
 		{Name: "public fit views", After: module.AfterGuidePrices, Start: func(ctx context.Context, deps module.Deps) { deps.FlushFitViews(ctx) }},

@@ -987,7 +987,7 @@ h3 + .tw > table, h3 + table {
   border-color: color-mix(in srgb, var(--text) 18%, transparent);
 }
 .btn.btn-neutral:hover { border-color: var(--accent); }
-.btn:focus-visible, a:focus-visible,
+.btn:focus-visible, .modal-close:focus-visible, a:focus-visible,
 :where(button:not([class]), input[type="submit"]:not([class]), input[type="button"]:not([class])):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;

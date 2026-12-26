@@ -1479,6 +1479,9 @@ type entity struct {
 	calc       map[int64]float64 // attributes touched by modifiers, post-pass
 }
 
+// count is how many of the item are fitted, never less than one.
+func (e *entity) count() float64 { return float64(max(e.instances, 1)) }
+
 // cycling reports whether the entity's active effects are
 // engaged: everything but modules always is; a module only when
 // active or overheated. Empty state (no SDE effects to derive
@@ -1803,10 +1806,7 @@ func capacitorDepletionSeconds(capacity, rechargeSecs, draw float64) float64 {
 	const dt = 0.05
 	level := capacity
 	for t := 0.0; t < 3600; t += dt {
-		x := level / capacity
-		if x < 0 {
-			x = 0
-		}
+		x := max(level/capacity, 0)
 		recharge := (10 * capacity / rechargeSecs) * (math.Sqrt(x) - x)
 		level += (recharge - draw) * dt
 		if level <= 0 {
@@ -1814,11 +1814,4 @@ func capacitorDepletionSeconds(capacity, rechargeSecs, draw float64) float64 {
 		}
 	}
 	return 0
-}
-
-func maxInt(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
 }

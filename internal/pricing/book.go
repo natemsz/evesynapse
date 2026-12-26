@@ -21,10 +21,7 @@ func TargetFillDepth(dailyVolume14d float64) int64 {
 		return 1
 	}
 	q := int64(math.Ceil(TargetDepthFraction * dailyVolume14d))
-	if q < 1 {
-		return 1
-	}
-	return q
+	return max(q, 1)
 }
 
 // IsValidBuyOrder reports whether a buy order passes pre-filter hygiene for a

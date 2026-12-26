@@ -401,7 +401,7 @@ func (app *Application) handleMarketTrendsChangesFragment(w http.ResponseWriter,
 	app.RenderFragment(w, "market_trends.html", "trends-changes", app.buildMarketTrendsView(r.Context(), q))
 }
 
-var marketTrendsCache = newViewCache[marketTrendsView](30*time.Second, 256)
+var marketTrendsCache = module.NewViewCache[marketTrendsView](30*time.Second, 256)
 
 func canonicalTrendsQuery(q map[string][]string) url.Values {
 	out := url.Values{}
@@ -418,7 +418,7 @@ func canonicalTrendsQuery(q map[string][]string) url.Values {
 func (app *Application) buildMarketTrendsView(ctx context.Context, q map[string][]string) *marketTrendsView {
 	canon := canonicalTrendsQuery(q)
 	key := fmt.Sprintf("%p:%s", app, canon.Encode())
-	return marketTrendsCache.getOrBuild(key, func() (*marketTrendsView, bool) {
+	return marketTrendsCache.GetOrBuild(key, func() (*marketTrendsView, bool) {
 		view := app.buildMarketTrendsViewFresh(ctx, canon)
 		return view, view.HasData || len(view.Changes) > 0
 	})

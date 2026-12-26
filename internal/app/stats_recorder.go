@@ -675,10 +675,7 @@ func sampleHost() (statsHostSample, bool) {
 			}
 			if hasAppCPU && appTicks >= hostPrev.appCPUTicks {
 				cores := float64(max(1, runtime.NumCPU()))
-				pct := float64(appTicks-hostPrev.appCPUTicks) / (dt * 100.0 * cores) * 100.0
-				if pct > 100 {
-					pct = 100
-				}
+				pct := min(float64(appTicks-hostPrev.appCPUTicks)/(dt*100.0*cores)*100.0, 100)
 				s.appCPUPct = pct
 			}
 			if hasNet && netRx >= hostPrev.netRx && netTx >= hostPrev.netTx {

@@ -46,10 +46,7 @@ func BrokerFeeRate(brokerRelations int, factionStanding, corpStanding float64) f
 		0.003*float64(brokerRelations) -
 		0.0003*factionStanding -
 		0.0002*corpStanding
-	if rate < minBrokerFee {
-		return minBrokerFee
-	}
-	return rate
+	return max(rate, minBrokerFee)
 }
 
 // SalesTaxRate is the sales tax on one sale: 7.5% reduced by

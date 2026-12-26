@@ -120,7 +120,7 @@ func buildNetWorthWidget(ctx context.Context, app *Application, in *widgetInput)
 		for i, d := range month {
 			days[i] = wDay{At: d.At, Values: []float64{d.Total()}}
 		}
-		v.Spark, _ = wLineChart("Net worth over the last 30 days", "Total", 1, days)
+		v.Spark, _ = wLineChart("Net worth over the last 30 days", "Total", days)
 	}
 	if in.Draws("wide") || in.Draws("tall") || in.Draws("medium") || in.Draws("large") {
 		span, hist := 30, month

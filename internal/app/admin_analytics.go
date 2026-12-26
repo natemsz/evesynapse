@@ -622,12 +622,10 @@ func (b *analyticsBuild) esiWindow() esiWindowData {
 			logging.Errorf("admin analytics: esi window: %v", err)
 		}
 	}
-	var max int64
+	var most int64
 	for _, r := range rows {
 		out.totalCalls += r.Calls
-		if r.Calls > max {
-			max = r.Calls
-		}
+		most = max(most, r.Calls)
 	}
 	out.families = len(rows)
 	for _, r := range rows {
@@ -639,7 +637,7 @@ func (b *analyticsBuild) esiWindow() esiWindowData {
 		if name != "" {
 			name = strings.ToUpper(name[:1]) + name[1:]
 		}
-		out.bars = append(out.bars, analyticsBar{Name: name, Pct: barPct(r.Calls, max), Value: val})
+		out.bars = append(out.bars, analyticsBar{Name: name, Pct: barPct(r.Calls, most), Value: val})
 	}
 	return out
 }
@@ -720,14 +718,12 @@ func (b *analyticsBuild) activitySection(v *analyticsView) {
 		{"Fits saved", fitsN},
 		{"Characters linked", linkedN},
 	}
-	var max int64
+	var most int64
 	for _, a := range acts {
-		if a.n > max {
-			max = a.n
-		}
+		most = max(most, a.n)
 	}
 	for _, a := range acts {
-		v.ActivityBars = append(v.ActivityBars, analyticsBar{Name: a.name, Pct: barPct(a.n, max), Value: esi.FormatInt(a.n)})
+		v.ActivityBars = append(v.ActivityBars, analyticsBar{Name: a.name, Pct: barPct(a.n, most), Value: esi.FormatInt(a.n)})
 	}
 }
 
@@ -899,10 +895,10 @@ func (b *analyticsBuild) inventory(v *analyticsView) {
 		v.InvNote = "No inventory snapshot yet. The worker snapshots the catalog once an hour."
 		return
 	}
-	var max int64
+	var most int64
 	for _, r := range rows {
-		if r.Name != "" && r.SizeBytes > max {
-			max = r.SizeBytes
+		if r.Name != "" {
+			most = max(most, r.SizeBytes)
 		}
 	}
 	shown := 0
@@ -914,7 +910,7 @@ func (b *analyticsBuild) inventory(v *analyticsView) {
 		v.InvBars = append(v.InvBars, analyticsBar{
 			Name:  r.Name,
 			Mono:  true,
-			Pct:   barPct(r.SizeBytes, max),
+			Pct:   barPct(r.SizeBytes, most),
 			Value: fmt.Sprintf("%s rows · %s", esi.FormatInt(r.RowsEst), humanBytes(r.SizeBytes)),
 		})
 	}

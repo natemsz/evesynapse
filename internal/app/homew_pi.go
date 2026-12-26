@@ -25,7 +25,7 @@ func init() {
 		Needs: []string{esi.SnapPlanets, needPlanetLayouts},
 		Options: []widgetOption{
 			optScope(),
-			withHint(optToggle("visit", "Only planets that need a visit", false),
+			withHint(optToggle("visit", "Only planets that need a visit"),
 				"Planets whose extractors have stopped or stop within a day."),
 		},
 		Build: buildPIWidget,

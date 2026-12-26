@@ -27,7 +27,7 @@ func init() {
 		Options: []widgetOption{
 			optScope(),
 			optChoice("sort", "Sort by", "name", "name:Name", "training:Training ends soonest", "wallet:Wallet, largest first", "location:Location"),
-			withHint(optToggle("idle", "Idle pilots first", false), "Pilots with nothing training lead the list."),
+			withHint(optToggle("idle", "Idle pilots first"), "Pilots with nothing training lead the list."),
 		},
 		Build: buildFleetWidget,
 	})

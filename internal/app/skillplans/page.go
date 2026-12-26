@@ -365,7 +365,8 @@ func (app *plans) handleSkillPlans(w http.ResponseWriter, r *http.Request) {
 	}
 	view.PlanPicked = selected != nil && want > 0 && selected.ID == want
 	if selected != nil {
-		view.Plan = app.buildPlanDetailEnv(ctx, env, active, *selected, r.URL.Query().Get("confirm") == "delete")
+		view.Plan = app.buildPlanDetailEnv(ctx, env, active, *selected)
+		view.Plan.ConfirmDelete = r.URL.Query().Get("confirm") == "delete"
 	}
 
 	// The picker: every plan with what is left to train in it, narrowed by
@@ -380,7 +381,7 @@ func (app *plans) handleSkillPlans(w http.ResponseWriter, r *http.Request) {
 		case p.Selected:
 			p.Left = planLeft(view.Plan)
 		case i < planListTimedMax:
-			p.Left = planLeft(app.buildPlanDetailEnv(ctx, env, active, plans[i], false))
+			p.Left = planLeft(app.buildPlanDetailEnv(ctx, env, active, plans[i]))
 		}
 	}
 	view.PlanTotal = len(all)
@@ -528,14 +529,14 @@ func (env *planBuildEnv) attrsLoaded(app *plans, ctx context.Context, cl *planCh
 
 // buildPlanDetail computes one plan against the character's
 // current training state and shapes it for the editor.
-func (app *plans) buildPlanDetail(ctx context.Context, ch db.Character, plan db.SkillPlan, confirmDelete bool) *skillPlanDetail {
-	return app.buildPlanDetailEnv(ctx, newPlanBuildEnv(), ch, plan, confirmDelete)
+func (app *plans) buildPlanDetail(ctx context.Context, ch db.Character, plan db.SkillPlan) *skillPlanDetail {
+	return app.buildPlanDetailEnv(ctx, newPlanBuildEnv(), ch, plan)
 }
 
 // buildPlanDetailEnv is buildPlanDetail against a shared
 // per-request environment (see planBuildEnv).
-func (app *plans) buildPlanDetailEnv(ctx context.Context, env *planBuildEnv, ch db.Character, plan db.SkillPlan, confirmDelete bool) *skillPlanDetail {
-	detail := &skillPlanDetail{ID: plan.ID, Name: plan.Name, ConfirmDelete: confirmDelete}
+func (app *plans) buildPlanDetailEnv(ctx context.Context, env *planBuildEnv, ch db.Character, plan db.SkillPlan) *skillPlanDetail {
+	detail := &skillPlanDetail{ID: plan.ID, Name: plan.Name}
 
 	items, err := env.itemsFor(app, ctx, plan.ID)
 	if err != nil {
@@ -1026,7 +1027,7 @@ func (app *plans) planEdited(w http.ResponseWriter, r *http.Request, req planEdi
 	}
 	view := &skillPlansView{
 		CharacterID: req.characterID,
-		Plan:        app.buildPlanDetail(ctx, db.Character{CharacterID: req.characterID}, req.plan, false),
+		Plan:        app.buildPlanDetail(ctx, db.Character{CharacterID: req.characterID}, req.plan),
 		Message:     refusal,
 	}
 	status := http.StatusOK
@@ -1069,7 +1070,7 @@ func (app *plans) movePlanSkill(ctx context.Context, plan db.SkillPlan, skillID 
 	if dir != "up" && dir != "down" {
 		return "Pick a direction to move it."
 	}
-	detail := app.buildPlanDetail(ctx, db.Character{CharacterID: plan.CharacterID}, plan, false)
+	detail := app.buildPlanDetail(ctx, db.Character{CharacterID: plan.CharacterID}, plan)
 	var row *skillPlanRow
 	for i := range detail.Rows {
 		if detail.Rows[i].SkillID == skillID && detail.Rows[i].Direct {

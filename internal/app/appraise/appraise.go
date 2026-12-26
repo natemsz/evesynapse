@@ -176,10 +176,7 @@ func parseMultiplier(raw string) int64 {
 	if err != nil || n < 1 {
 		return 1
 	}
-	if n > 1000 {
-		return 1000
-	}
-	return n
+	return min(n, 1000)
 }
 
 // computeAppraisal runs the whole flow over one paste under
@@ -1079,20 +1076,14 @@ func tickDown(best float64) (under float64, ok bool) {
 	for best/mag >= 10 {
 		mag *= 10
 	}
-	tick := mag / 1000
-	if tick < 0.01 {
-		tick = 0.01
-	}
+	tick := max(mag/1000, 0.01)
 	if floored := math.Floor(best/tick+1e-9) * tick; floored < best {
 		return math.Round(floored*100) / 100, floored > 0
 	}
 	// best sits on the grid: step one tick down, with the finer
 	// tick of the decade below when best is a power of ten.
 	if best == mag {
-		tick = mag / 10000
-		if tick < 0.01 {
-			tick = 0.01
-		}
+		tick = max(mag/10000, 0.01)
 	}
 	under = math.Round((best-tick)*100) / 100
 	return under, under > 0

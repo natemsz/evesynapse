@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -329,15 +330,11 @@ func (b *analyticsBuild) backlogTiles(v *esiDetailsView) {
 			tile.Delta = signedCount(latest.Depth-rs[len(rs)-2].Depth) + " since the previous cycle"
 		}
 		values := make([]float64, len(rs))
-		var max float64
 		for i, r := range rs {
 			values[i] = float64(r.Depth)
-			if values[i] > max {
-				max = values[i]
-			}
 		}
-		if max > 0 {
-			tile.Spark = areaChartSVG(values, max, "an-line-a", 260, 56, nil, "", "", "")
+		if most := slices.Max(values); most > 0 {
+			tile.Spark = areaChartSVG(values, most, "an-line-a", 260, 56, nil, "", "", "")
 		}
 		v.Backlogs = append(v.Backlogs, tile)
 	}

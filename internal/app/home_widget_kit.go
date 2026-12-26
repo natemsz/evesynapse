@@ -193,13 +193,9 @@ func optChoice(key, label, def string, choices ...string) widgetOption {
 	return o
 }
 
-// optToggle declares an on or off option.
-func optToggle(key, label string, on bool) widgetOption {
-	o := widgetOption{Key: key, Label: label, Kind: optKindToggle, Default: toggleOff}
-	if on {
-		o.Default = toggleOn
-	}
-	return o
+// optToggle declares an on or off option, off until it is set.
+func optToggle(key, label string) widgetOption {
+	return widgetOption{Key: key, Label: label, Kind: optKindToggle, Default: toggleOff}
 }
 
 // optMulti declares an option that picks some of its choices (at most

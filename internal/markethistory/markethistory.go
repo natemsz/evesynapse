@@ -82,22 +82,14 @@ func Sparkline(rows []db.MarketHistory) (points, area string, ok bool) {
 	if len(vals) < 2 {
 		return "", "", false
 	}
-	min, max := vals[0], vals[0]
-	for _, v := range vals[1:] {
-		if v < min {
-			min = v
-		}
-		if v > max {
-			max = v
-		}
-	}
-	span := max - min
+	low := slices.Min(vals)
+	span := slices.Max(vals) - low
 	var b strings.Builder
 	for i, v := range vals {
 		x := float64(i) / float64(len(vals)-1) * 100
 		y := 25.0
 		if span > 0 {
-			y = 25 - (v-min)/span*22
+			y = 25 - (v-low)/span*22
 		}
 		fmt.Fprintf(&b, "%.1f,%.1f ", x, y)
 	}
@@ -109,22 +101,17 @@ func Summarize(rows []db.MarketHistory) (Stats, bool) {
 	if len(rows) == 0 {
 		return Stats{}, false
 	}
-	min, max := math.Inf(1), math.Inf(-1)
+	low, high := math.Inf(1), math.Inf(-1)
 	var sum float64
 	for _, r := range rows {
-		if r.Average < min {
-			min = r.Average
-		}
-		if r.Average > max {
-			max = r.Average
-		}
+		low, high = min(low, r.Average), max(high, r.Average)
 		sum += r.Average
 	}
 	latest := rows[len(rows)-1]
 	return Stats{
 		Days:    len(rows),
-		Min:     esi.FormatISK(min),
-		Max:     esi.FormatISK(max),
+		Min:     esi.FormatISK(low),
+		Max:     esi.FormatISK(high),
 		Mean:    esi.FormatISK(sum / float64(len(rows))),
 		Latest:  esi.FormatISK(latest.Average),
 		LastDay: latest.Date,
@@ -776,13 +763,7 @@ func barWidth(n int) int {
 		return 1
 	}
 	w := ChartWidth / (2 * n)
-	if w < 1 {
-		return 1
-	}
-	if w > 10 {
-		return 10
-	}
-	return w
+	return min(max(w, 1), 10)
 }
 
 // ---------------------------------------------------------------------------

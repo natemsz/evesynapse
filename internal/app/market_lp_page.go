@@ -151,7 +151,7 @@ func (app *Application) handleMarketLP(w http.ResponseWriter, r *http.Request) {
 	app.render(ctx, w, http.StatusOK, "market_lp.html", data)
 }
 
-var marketLPCache = newViewCache[marketLPView](30*time.Second, 256)
+var marketLPCache = module.NewViewCache[marketLPView](30*time.Second, 256)
 
 func canonicalMarketLPQuery(q map[string][]string) url.Values {
 	out := url.Values{}
@@ -174,7 +174,7 @@ func cloneMarketLPView(src *marketLPView) *marketLPView {
 func (app *Application) buildMarketLPView(ctx context.Context, q map[string][]string) *marketLPView {
 	canon := canonicalMarketLPQuery(q)
 	key := fmt.Sprintf("%p:%s", app, canon.Encode())
-	cached := marketLPCache.getOrBuild(key, func() (*marketLPView, bool) {
+	cached := marketLPCache.GetOrBuild(key, func() (*marketLPView, bool) {
 		view := app.buildMarketLPViewFresh(ctx, canon)
 		return view, view.HasStores
 	})

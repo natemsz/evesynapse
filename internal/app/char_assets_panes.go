@@ -1274,7 +1274,7 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 		// The inspector shows the whole ship, so it prices the ship's
 		// whole subtree, the same bound the stored-rows inspector uses.
 		subItems := collectSubtreeAssets(shipCD.ix, shipItem)
-		shipLK := app.buildAssetLookupsForItems(ctx, subItems, st.buyBasis, 0)
+		shipLK := app.buildAssetLookupsForItems(ctx, subItems, st.buyBasis)
 		view.Inspector = app.buildAssetInspector(ctx, shipCD, shipItem, stPage, shipLK)
 	} else if itemCD != nil {
 		var matched *assetMatrixRow
@@ -1666,7 +1666,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 				ix := app.newAssetIndex(ctx, items)
 				if shipIt, ok := ix.byID[shipRow.ItemID]; ok {
 					subItems := collectSubtreeAssets(ix, shipIt)
-					lk := app.buildAssetLookupsForItems(ctx, subItems, st.buyBasis, 0)
+					lk := app.buildAssetLookupsForItems(ctx, subItems, st.buyBasis)
 					cd := &assetCharData{ch: ch, items: items, ix: ix}
 					m.Inspector = app.buildAssetInspector(ctx, cd, shipIt, stPage, lk)
 				}

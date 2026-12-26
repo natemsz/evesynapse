@@ -357,10 +357,7 @@ func Build(src Source, rootProductTypeID int64, in Input) (*Node, error) {
 	if b.costFactor <= 0 {
 		b.costFactor = 1
 	}
-	b.facilityTax = in.FacilityTax
-	if b.facilityTax < 0 {
-		b.facilityTax = 0
-	}
+	b.facilityTax = max(in.FacilityTax, 0)
 	b.alphaClone = in.AlphaClone
 	b.reaction = in.Reaction
 	if b.reaction.MatFactor <= 0 {

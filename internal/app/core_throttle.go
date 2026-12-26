@@ -99,10 +99,7 @@ func (t *anonThrottle) peek(key string) (bool, time.Duration) {
 		return true, 0
 	}
 	now := t.now()
-	tokens := b.tokens + now.Sub(b.at).Seconds()*t.perSecond
-	if tokens > t.burst {
-		tokens = t.burst
-	}
+	tokens := min(b.tokens+now.Sub(b.at).Seconds()*t.perSecond, t.burst)
 	if tokens >= 1 {
 		return true, 0
 	}

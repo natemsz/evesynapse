@@ -172,7 +172,7 @@ func buildGlanceWidget(ctx context.Context, app *Application, in *widgetInput) a
 				t.Value, t.Full = "-", "Not known yet"
 			}
 			if lines && len(t.days) > 1 {
-				t.Line, _ = wLineChart(t.Label+" over the last 30 days", t.Label, 1, t.days)
+				t.Line, _ = wLineChart(t.Label+" over the last 30 days", t.Label, t.days)
 			}
 			v.Tiles = append(v.Tiles, t)
 		}
@@ -180,7 +180,7 @@ func buildGlanceWidget(ctx context.Context, app *Application, in *widgetInput) a
 	if len(v.Tiles) > 0 && in.Draws("small") {
 		f := v.Tiles[0]
 		if len(f.days) > 1 {
-			f.Line, _ = wLineChart(f.Label+" over the last 30 days", f.Label, 1, f.days)
+			f.Line, _ = wLineChart(f.Label+" over the last 30 days", f.Label, f.days)
 		}
 		v.First = f
 	}
@@ -514,13 +514,7 @@ func glanceExtractors(_ context.Context, g *glanceBuild) glanceTile {
 
 // clampPct keeps a share inside 0 to 100.
 func clampPct(p float64) float64 {
-	if p < 0 {
-		return 0
-	}
-	if p > 100 {
-		return 100
-	}
-	return p
+	return min(max(p, 0), 100)
 }
 
 // glanceMail is the unread EVE mail across the card's pilots, from the

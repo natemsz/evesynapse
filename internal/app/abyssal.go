@@ -148,13 +148,7 @@ func abyssalCurveMult(score float64) float64 {
 }
 
 func clamp01Abyssal(v float64) float64 {
-	if v < 0 {
-		return 0
-	}
-	if v > 1 {
-		return 1
-	}
-	return v
+	return min(max(v, 0), 1)
 }
 
 // abyssalRange is one mutaplasmid band for one attribute.
@@ -235,13 +229,7 @@ func abyssalAttrPercentile(rolled, base float64, r abyssalRange, highGood bool) 
 // band's width against the reference width.
 func abyssalBandScale(r abyssalRange) float64 {
 	w := (r.MaxMult - r.MinMult) / abyssalBandRef
-	if w > 1 {
-		return 1
-	}
-	if w < 0 {
-		return 0
-	}
-	return w
+	return min(max(w, 0), 1)
 }
 
 // scoreAbyssal is the pure scorer. It is monotone by
@@ -333,10 +321,7 @@ func scoreAbyssal(in abyssalScoringInputs) abyssalScoring {
 			// The percentile of the unmutated value in this
 			// band: rolls at or better than it cost nothing.
 			basePctAdj := abyssalBasePercentile(rng, highGood[a.AttributeID])
-			deficit := basePctAdj - pct
-			if deficit < 0 {
-				deficit = 0
-			}
+			deficit := max(basePctAdj-pct, 0)
 			deficitSum += deficit
 			penaltyDrag += a.EffWeight * deficit
 			if pct < abyssalFitBrickPct {
@@ -430,10 +415,7 @@ func scoreAbyssal(in abyssalScoringInputs) abyssalScoring {
 			if dp, ok := derivedPctByAttr[a.AttributeID]; ok {
 				pct = dp
 			}
-			survive := 1 - pct
-			if survive < 0.005 {
-				survive = 0.005
-			}
+			survive := max(1-pct, 0.005)
 			exp := math.Min(1.0, a.EffWeight/maxPrimaryEff)
 			if a.PenaltyOnly {
 				exp *= 0.25
@@ -442,10 +424,7 @@ func scoreAbyssal(in abyssalScoringInputs) abyssalScoring {
 		}
 	}
 	if logP < 0 {
-		out.Attempts = math.Exp(-logP)
-		if out.Attempts > 100000 {
-			out.Attempts = 100000
-		}
+		out.Attempts = min(math.Exp(-logP), 100000)
 		if out.Attempts < 1 {
 			out.Attempts = 1
 		}

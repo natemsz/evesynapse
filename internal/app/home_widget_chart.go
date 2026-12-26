@@ -282,7 +282,7 @@ func wStackedChart(label, totalName string, layers []wLayer, days []wDay) (*wCha
 // wLineChart draws one series on a scale fitted to its own range (a
 // line need not start at zero), with a light wash under it. ok is
 // false under two days.
-func wLineChart(label, name string, slot int, days []wDay) (*wChart, bool) {
+func wLineChart(label, name string, days []wDay) (*wChart, bool) {
 	if len(days) < 2 {
 		return nil, false
 	}
@@ -301,7 +301,7 @@ func wLineChart(label, name string, slot int, days []wDay) (*wChart, bool) {
 		c.Table.Rows = append(c.Table.Rows, []string{d.At.Format("2006-01-02"), esi.FormatISK(d.Values[0])})
 	}
 	area := append(append([]string{}, line...), wPt(wChartW, wChartH), wPt(0, wChartH))
-	c.Series = []wSeries{{Name: name, Slot: slot, Line: strings.Join(line, " "), Area: strings.Join(area, " ")}}
+	c.Series = []wSeries{{Name: name, Slot: 1, Line: strings.Join(line, " "), Area: strings.Join(area, " ")}}
 	for _, v := range sc.ticks {
 		c.Grid = append(c.Grid, sc.y(v))
 		c.YTicks = append(c.YTicks, wTick{Label: pfShortISK(v), Pos: sc.y(v) / wChartH * 100})
@@ -310,7 +310,7 @@ func wLineChart(label, name string, slot int, days []wDay) (*wChart, bool) {
 	half := wChartW / float64(n-1) / 2
 	for i, d := range days {
 		date := d.At.Format("2006-01-02")
-		raw, _ := json.Marshal([][3]string{{name, iskCompact(d.Values[0]) + " ISK", "w-s" + strconv.Itoa(slot)}})
+		raw, _ := json.Marshal([][3]string{{name, iskCompact(d.Values[0]) + " ISK", "w-s1"}})
 		x := math.Max(wX(i, n)-half, 0)
 		c.Hits = append(c.Hits, wHit{X: x, W: math.Min(wX(i, n)+half, wChartW) - x, Date: date, Rows: string(raw),
 			Label: date + ": " + iskCompact(d.Values[0]) + " ISK"})

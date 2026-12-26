@@ -15,6 +15,7 @@ package app
 
 import (
 	"context"
+	"evesynapse/internal/app/module"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -160,7 +161,7 @@ type marketBrowseChildren struct {
 	Nodes  []marketBrowseNode
 }
 
-var marketBrowseChildrenCache = newViewCache[[]marketBrowseNode](5*time.Minute, 512)
+var marketBrowseChildrenCache = module.NewViewCache[[]marketBrowseNode](5*time.Minute, 512)
 
 // handleMarketBrowseChildren answers one tree level: the children
 // of one group, for market.js to unfold in place.
@@ -179,7 +180,7 @@ func (app *Application) handleMarketBrowseChildren(w http.ResponseWriter, r *htt
 	}
 	key := strconv.FormatInt(groupID, 10)
 	var nodes []marketBrowseNode
-	if cached, ok := marketBrowseChildrenCache.get(key); ok {
+	if cached, ok := marketBrowseChildrenCache.Get(key); ok {
 		nodes = *cached
 	} else {
 		parents, err := app.marketGroupParents(ctx)
@@ -189,7 +190,7 @@ func (app *Application) handleMarketBrowseChildren(w http.ResponseWriter, r *htt
 			return
 		}
 		nodes = app.buildMarketBrowseLevel(ctx, groupID, 1, region, map[int64]bool{}, 0, parents)
-		marketBrowseChildrenCache.put(key, &nodes)
+		marketBrowseChildrenCache.Put(key, &nodes)
 	}
 	app.RenderFragment(w, "market.html", "market-browse-children", marketBrowseChildren{Region: region, Nodes: nodes})
 }
@@ -326,7 +327,7 @@ func (v *marketBrowseView) ClearQueryHref() string {
 	})
 }
 
-var marketBrowseCache = newViewCache[marketBrowseView](30*time.Second, 256)
+var marketBrowseCache = module.NewViewCache[marketBrowseView](30*time.Second, 256)
 
 func canonicalMarketBrowseQuery(q url.Values) url.Values {
 	out := url.Values{}
@@ -346,7 +347,7 @@ func canonicalMarketBrowseQuery(q url.Values) url.Values {
 func (app *Application) buildMarketBrowse(ctx context.Context, region int64, q url.Values) *marketBrowseView {
 	canon := canonicalMarketBrowseQuery(q)
 	key := fmt.Sprintf("%p:%d?%s", app, region, canon.Encode())
-	return marketBrowseCache.getOrBuild(key, func() (*marketBrowseView, bool) {
+	return marketBrowseCache.GetOrBuild(key, func() (*marketBrowseView, bool) {
 		view := app.buildMarketBrowseFresh(ctx, region, canon)
 		return view, len(view.Tree) > 0
 	})

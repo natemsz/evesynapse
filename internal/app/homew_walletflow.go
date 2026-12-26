@@ -109,7 +109,7 @@ func buildWalletFlowWidget(ctx context.Context, app *Application, in *widgetInpu
 		v.Figs = []flowFig{fig("In", f.in7, f.in30), fig("Out", f.out7, f.out30), fig("Net", net7, net30)}
 	}
 	if in.Draws("wide") || in.Draws("tall") || in.Draws("medium") || in.Draws("large") {
-		v.Line, _ = wLineChart("Running net, income less spend, over 30 days", "Running net", 1, flowRunningDays(f, in.Now))
+		v.Line, _ = wLineChart("Running net, income less spend, over 30 days", "Running net", flowRunningDays(f, in.Now))
 	}
 	if in.Draws("medium") {
 		v.InSplit, _ = wSegments("Income, 30 days", flowSplit(f.refIn))

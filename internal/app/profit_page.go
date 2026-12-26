@@ -193,14 +193,14 @@ type profitView struct {
 	hrefModes func(m profitModes) string // the page's link builder, bound to owner, span and grain
 }
 
-// modeHref builds a page link carrying the given modes, plus a
-// fragment. A view built outside the handler (tests, the chart
-// builder's own fixtures) has no link builder and gets "".
-func (v *profitView) modeHref(m profitModes, frag string) string {
+// itemsHref links to the page's item list with the given modes set. A
+// view built outside the handler (tests, the chart builder's own
+// fixtures) has no link builder and gets "".
+func (v *profitView) itemsHref(m profitModes) string {
 	if v.hrefModes == nil {
 		return ""
 	}
-	return v.hrefModes(m) + frag
+	return v.hrefModes(m) + "#items"
 }
 
 // profitModes is the page's display state from the query string:

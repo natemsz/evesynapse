@@ -705,7 +705,7 @@ func (app *Application) buildAssetsPage(ctx context.Context, userID int64, chara
 	if st.query != "" {
 		priced = assetSearchPricedItems(datas, st.query)
 	}
-	lk := app.buildAssetLookupsPriced(ctx, allItems, priced, st.buyBasis, 0)
+	lk := app.buildAssetLookupsPriced(ctx, allItems, priced, st.buyBasis)
 
 	// The directory, from the stored folds with a counts-only
 	// fallback for characters whose first fold has not landed.
@@ -732,14 +732,14 @@ func (app *Application) buildAssetsPage(ctx context.Context, userID int64, chara
 // buildAssetLookupsForItems builds bounded type and item-aware
 // abyssal lookups for a specific slice of assets (used by search,
 // ship inspector, and unfolded character fallback).
-func (app *Application) buildAssetLookupsForItems(ctx context.Context, items []esi.Asset, buyBasis bool, queueFor int64) assetLookups {
-	return app.buildAssetLookupsPriced(ctx, items, items, buyBasis, queueFor)
+func (app *Application) buildAssetLookupsForItems(ctx context.Context, items []esi.Asset, buyBasis bool) assetLookups {
+	return app.buildAssetLookupsPriced(ctx, items, items, buyBasis)
 }
 
 // buildAssetLookupsPriced is buildAssetLookupsForItems with prices and
 // abyssal rolls read for priced alone (a subset of items): the type
 // facts (ship, volume, group, meta, category) still cover every item.
-func (app *Application) buildAssetLookupsPriced(ctx context.Context, items, priced []esi.Asset, buyBasis bool, queueFor int64) assetLookups {
+func (app *Application) buildAssetLookupsPriced(ctx context.Context, items, priced []esi.Asset, buyBasis bool) assetLookups {
 	typeSet := make(map[int64]bool)
 	for _, it := range items {
 		typeSet[it.TypeID] = true
@@ -760,7 +760,7 @@ func (app *Application) buildAssetLookupsPriced(ctx context.Context, items, pric
 	if err != nil {
 		logging.Errorf("assets: prices: %v", err)
 	}
-	abyssals := app.loadAssetAbyssals(ctx, priced, pricedTypes, queueFor)
+	abyssals := app.loadAssetAbyssals(ctx, priced, pricedTypes, 0)
 	now := time.Now().UTC()
 
 	typePrice := func(typeID int64) (float64, bool) {

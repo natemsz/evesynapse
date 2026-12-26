@@ -443,10 +443,7 @@ func TestLoadWebTier(t *testing.T) {
 func seedLoadRows(t *testing.T, tx *sql.Tx, table string, rowSQL []string) {
 	t.Helper()
 	for i := 0; i < len(rowSQL); i += 400 {
-		end := i + 400
-		if end > len(rowSQL) {
-			end = len(rowSQL)
-		}
+		end := min(i+400, len(rowSQL))
 		stmt := "INSERT INTO " + table + " VALUES " + strings.Join(rowSQL[i:end], ",")
 		if _, err := tx.ExecContext(context.Background(), stmt); err != nil {
 			t.Fatalf("seed %s rows %d-%d: %v", table, i, end, err)

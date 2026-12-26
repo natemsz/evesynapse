@@ -1528,10 +1528,7 @@ func (r *planRun) buildTimeline() {
 			var gr ganttRow
 			for _, b := range tr.bars {
 				leftPct := float64(b.start) / float64(makespan) * 100
-				wPct := float64(b.end-b.start) / float64(makespan) * 100
-				if wPct < 1.5 {
-					wPct = 1.5
-				}
+				wPct := max(float64(b.end-b.start)/float64(makespan)*100, 1.5)
 				if leftPct+wPct > 100 {
 					wPct = math.Max(1.0, 100-leftPct)
 				}

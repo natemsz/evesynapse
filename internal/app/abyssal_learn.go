@@ -1014,10 +1014,7 @@ func abyssalWeightRows(in []abyssalLearnRow) []abyssalLearnRow {
 	scale := s1 / s2 // maps sum(w) -> n_eff
 	rowCap := math.Min(2.0, 0.10*math.Max(nEff, 10))
 	for i := range rows {
-		w := rows[i].W * scale
-		if w > rowCap {
-			w = rowCap
-		}
+		w := min(rows[i].W*scale, rowCap)
 		rows[i].W = w
 	}
 	return rows
@@ -1025,13 +1022,7 @@ func abyssalWeightRows(in []abyssalLearnRow) []abyssalLearnRow {
 
 func xgoboostWorkers() int {
 	n := runtime.GOMAXPROCS(0)
-	if n > 4 {
-		return 4
-	}
-	if n < 1 {
-		return 1
-	}
-	return n
+	return min(max(n, 1), 4)
 }
 
 func abyssalXGOParams(monotone []int, nEff float64, rounds int, seed uint64, margin []float64, val *xgoboost.ValidationSet) xgoboost.Params {

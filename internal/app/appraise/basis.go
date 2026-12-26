@@ -120,13 +120,7 @@ func (app *page) parseHubValue(raw string) (int64, string, bool) {
 
 // clampPercent bounds the percent modifier to its sane range.
 func clampPercent(p float64) float64 {
-	if p < 50 {
-		return 50
-	}
-	if p > 200 {
-		return 200
-	}
-	return p
+	return min(max(p, 50), 200)
 }
 
 // basisFromValues reads hub/mode/pct parameters over a base

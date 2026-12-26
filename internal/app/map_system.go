@@ -15,6 +15,7 @@ package app
 
 import (
 	"context"
+	"evesynapse/internal/app/module"
 	"fmt"
 	json "github.com/goccy/go-json"
 	"net/http"
@@ -83,7 +84,7 @@ type mapSystemData struct {
 	Battles []mapSystemBattle `json:"battles,omitempty"`
 }
 
-var mapSystemCache = newViewCache[[]byte](mapSystemTTL, 512)
+var mapSystemCache = module.NewViewCache[[]byte](mapSystemTTL, 512)
 
 // handleMapSystem is GET /map/system.json?system=.
 func (app *Application) handleMapSystem(w http.ResponseWriter, r *http.Request) {
@@ -94,7 +95,7 @@ func (app *Application) handleMapSystem(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	key := fmt.Sprintf("%p:%d", app, sys)
-	bodyPtr := mapSystemCache.getOrBuild(key, func() (*[]byte, bool) {
+	bodyPtr := mapSystemCache.GetOrBuild(key, func() (*[]byte, bool) {
 		now := time.Now().UTC()
 		names := app.newKillNames(ctx)
 		out := mapSystemData{Kills: []mapSystemKill{}, More: "/intel/kills/?system=" + strconv.FormatInt(sys, 10)}

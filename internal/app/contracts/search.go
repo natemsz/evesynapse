@@ -285,10 +285,7 @@ func parseSearchFilters(q url.Values) searchFilters {
 	// The security floor steps in tenths across [-1, 1];
 	// anything unparseable or below -0.95 is simply off.
 	if v, err := strconv.ParseFloat(strings.TrimSpace(q.Get("sec_min")), 64); err == nil {
-		v = math.Round(v*10) / 10
-		if v > 1 {
-			v = 1
-		}
+		v = min(math.Round(v*10)/10, 1)
 		if v > -1 {
 			f.SecMin = v
 		}

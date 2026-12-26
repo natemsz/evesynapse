@@ -168,10 +168,7 @@ func computeAnchorFromWindow(regionID, typeID int32, active []HistoryBar, now ti
 	decayRate := math.Ln2 / HistoryHalfLifeDays
 	barWeights := make([]float64, len(active))
 	for i, b := range active {
-		ageDays := lastDate.Sub(b.Date).Hours() / 24.0
-		if ageDays < 0 {
-			ageDays = 0
-		}
+		ageDays := max(lastDate.Sub(b.Date).Hours()/24.0, 0)
 		barWeights[i] = math.Exp(-decayRate * ageDays)
 	}
 
@@ -406,10 +403,7 @@ func computeCalendarDailyVolume14d(active []HistoryBar, now time.Time) float64 {
 		}
 	}
 	rate := winsorSum / float64(HistoryWindowActiveDays)
-	if rate > activeMed {
-		return activeMed
-	}
-	return rate
+	return min(rate, activeMed)
 }
 
 func computeFlowAlpha(last HistoryBar, hBuy, hSell float64) float64 {
@@ -527,13 +521,7 @@ func weightedMedian(items []weightedVal) float64 {
 
 // clamp keeps v between lo and hi.
 func clamp[T int | float64](v, lo, hi T) T {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
+	return min(max(v, lo), hi)
 }
 
 func truncateUTC(t time.Time) time.Time {

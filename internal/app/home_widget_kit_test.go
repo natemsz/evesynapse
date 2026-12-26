@@ -101,7 +101,7 @@ func TestHomeWidgetDeclarationsHoldTheirContract(t *testing.T) {
 func TestWidgetSettingsFormsReadAsSent(t *testing.T) {
 	def := &homeWidgetDef{Options: []widgetOption{
 		optScope(),
-		optToggle("due", "Only planets that need a visit", false),
+		optToggle("due", "Only planets that need a visit"),
 		optMulti("topics", "Topics", "a,b", 2, "a:A", "b:B", "c:C"),
 		optChoice("range", "History", "30", "30:30 days", "90:90 days"),
 	}}

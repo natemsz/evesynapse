@@ -141,10 +141,7 @@ func FuzzySim(a, b string) (float32, int, bool) {
 	if la >= 5 && strings.HasSuffix(a, "s") && strings.TrimSuffix(a, "s") == b {
 		return 0.95, 1, true
 	}
-	sim := float32(1.0 - float64(d)/float64(maxL))
-	if sim < 0 {
-		sim = 0
-	}
+	sim := max(float32(1.0-float64(d)/float64(maxL)), 0)
 	pref := (la >= 4 && strings.HasPrefix(b, a)) || (la >= 3 && strings.ContainsRune(b, '-') && strings.HasPrefix(b, a))
 	if pref && sim < 0.85 {
 		sim = 0.85

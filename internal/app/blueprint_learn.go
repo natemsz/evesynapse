@@ -162,10 +162,7 @@ func bpWeightRows(in []bpLearnRow) []bpLearnRow {
 	scale := s1 / s2
 	rowCap := math.Min(2.0, 0.10*math.Max(nEff, 10))
 	for i := range rows {
-		w := rows[i].W * scale
-		if w > rowCap {
-			w = rowCap
-		}
+		w := min(rows[i].W*scale, rowCap)
 		rows[i].W = w
 	}
 	return rows

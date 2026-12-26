@@ -2988,10 +2988,7 @@ func (s *demoSeed) writeDemoWalletHistory(ctx context.Context, ch db.Character) 
 		// Prices move what the pilot holds, not the ISK sitting
 		// in the wallet, so the day's drift is on the next day's
 		// holdings: its worth less its balance.
-		holdings := worth - balanceOn(day.AddDate(0, 0, 1))
-		if holdings < 0 {
-			holdings = 0
-		}
+		holdings := max(worth-balanceOn(day.AddDate(0, 0, 1)), 0)
 		worth -= attr[next] + demoDrift(ch.CharacterID, next, holdings)
 		charIDs = append(charIDs, ch.CharacterID)
 		days = append(days, day.Format("2006-01-02"))

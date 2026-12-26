@@ -120,10 +120,7 @@ func tvSampleWeight(s tvContractSample, now time.Time) float64 {
 		w, halfLife, floor = tvVanishedWeight, tvVanishedHalfLife, tvVanishedFloor
 	}
 	age := max(now.Sub(s.at), 0)
-	decay := math.Pow(0.5, float64(age)/float64(halfLife))
-	if decay < floor {
-		decay = floor
-	}
+	decay := max(math.Pow(0.5, float64(age)/float64(halfLife)), floor)
 	return w * decay
 }
 

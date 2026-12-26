@@ -996,7 +996,7 @@ html.js .w-ti-tabs .ti-h { display: none; }
    fleets' roles beside it on the large form. */
 .fl-title { font-size: var(--fs-lg); line-height: 1.2; }
 .fl-facts, .fl-roles { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
-.fl-roles a, .fl-answer { color: var(--text-bright); }
+.fl-answer { color: var(--text-bright); }
 .fl-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; min-height: 0; }
 .fl-list > li { padding: 0.35rem 0 0.35rem 0.6rem; border-bottom: 1px solid var(--hairline); border-left: 2px solid transparent; }
 .fl-list > li:last-child { border-bottom: 0; }

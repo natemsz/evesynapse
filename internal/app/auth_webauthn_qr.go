@@ -68,8 +68,9 @@ func qrDigest(s string) string {
 	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
-func randomQRSecret(n int) (string, error) {
-	b := make([]byte, n)
+// randomQRSecret is a fresh 32-byte secret for a pairing link.
+func randomQRSecret() (string, error) {
+	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}
@@ -384,12 +385,12 @@ func (app *Application) handleWebAuthnQRCreate(w http.ResponseWriter, r *http.Re
 			return
 		}
 	}
-	token, err := randomQRSecret(32)
+	token, err := randomQRSecret()
 	if err != nil {
 		qrJSONError(w, http.StatusInternalServerError, "begin")
 		return
 	}
-	secret, err := randomQRSecret(32)
+	secret, err := randomQRSecret()
 	if err != nil {
 		qrJSONError(w, http.StatusInternalServerError, "begin")
 		return

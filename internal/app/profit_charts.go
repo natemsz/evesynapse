@@ -608,7 +608,7 @@ func (app *Application) buildProfitCharts(ctx context.Context, view *profitView,
 		if uncovered[i] {
 			m := view.Modes
 			m.Uncovered = b
-			strip[i] = coverSeg{Class: "sem-unverified", Href: view.modeHref(m, "#items"),
+			strip[i] = coverSeg{Class: "sem-unverified", Href: view.itemsHref(m),
 				Label: fmt.Sprintf("%s: %s units sold with no known cost, see them in the item table", label(b), esi.FormatInt(uncUnits[i]))}
 		} else {
 			strip[i] = coverSeg{Class: "sem-kept", Label: label(b) + ": every sale has a known cost"}
@@ -1212,7 +1212,7 @@ func buildWaterfall(view *profitView, gross, ind, earned, covCost, uncovRev floa
 		wf.Cap = &pfWfBar{X: net.X, Y: net.Y, W: net.W, H: capH, Class: "pf-wf-cap"}
 		m := view.Modes
 		m.Uncovered = "1"
-		wf.CapHref = view.modeHref(m, "#items")
+		wf.CapHref = view.itemsHref(m)
 	}
 	wf.Legend = []pfLegend{
 		{Class: "sem-recycled", Label: "Capital recycled (COGS)", Value: esi.FormatISK(covCost)},

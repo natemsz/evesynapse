@@ -225,7 +225,7 @@ type sovAllianceRow struct {
 	On       bool
 }
 
-var sovPageCache = newViewCache[sovPageView](30*time.Second, 128)
+var sovPageCache = module.NewViewCache[sovPageView](30*time.Second, 128)
 
 func normalizeSovWindow(w string) string {
 	if w == "open" || w == "soon" {
@@ -237,7 +237,7 @@ func normalizeSovWindow(w string) string {
 func (app *Application) cachedSovPage(ctx context.Context, regionID, allianceID int64, window string) *sovPageView {
 	w := normalizeSovWindow(window)
 	key := fmt.Sprintf("%p:%d:%d:%s", app, regionID, allianceID, w)
-	return sovPageCache.getOrBuild(key, func() (*sovPageView, bool) {
+	return sovPageCache.GetOrBuild(key, func() (*sovPageView, bool) {
 		v := app.loadSovPage(ctx, regionID, allianceID, w, time.Now().UTC())
 		return v, !v.Warming
 	})

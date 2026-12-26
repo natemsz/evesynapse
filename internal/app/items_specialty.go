@@ -97,13 +97,7 @@ func clampSectionPage(page, pageSize, total int) int {
 		return 1
 	}
 	pages := (total + pageSize - 1) / pageSize
-	if page < 1 {
-		return 1
-	}
-	if page > pages {
-		return pages
-	}
-	return page
+	return min(max(page, 1), pages)
 }
 
 // loadItemSection probes for one extra row on the first page so short

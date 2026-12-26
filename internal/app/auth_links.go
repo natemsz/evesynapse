@@ -6,10 +6,11 @@ import (
 	"errors"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // Character link states (characters.link_state): the worker-facing
@@ -95,7 +96,7 @@ func (app *Application) linkVerifiedCharacter(ctx context.Context, in linkCharac
 	var stateAt sql.NullTime
 	if result.OwnerChanged && !result.Moved {
 		state = linkStateOwnerChanged
-		stateAt = timeSet(time.Now().UTC())
+		stateAt = module.TimeSet(time.Now().UTC())
 	}
 
 	// The tokens are stored sealed when a TOKEN_ENCRYPTION_KEY is
@@ -249,16 +250,9 @@ func (app *Application) markCharacterTokenDead(ctx context.Context, characterID 
 	}
 	if err := app.queries.SetCharacterLinkState(ctx, db.SetCharacterLinkStateParams{
 		LinkState:   linkStateTokenDead,
-		LinkStateAt: timeSet(time.Now().UTC()),
+		LinkStateAt: module.TimeSet(time.Now().UTC()),
 		CharacterID: characterID,
 	}); err != nil {
 		return
 	}
-}
-
-// characterSyncs reports whether the worker may sync a character:
-// only healthy (ok) links are fetched; token_dead and
-// owner_changed characters wait for a fresh sign-in.
-func characterSyncs(ch db.Character) bool {
-	return module.CharacterSyncs(ch)
 }

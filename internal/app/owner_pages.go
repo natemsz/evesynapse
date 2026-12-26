@@ -27,10 +27,10 @@ func (app *Application) OwnerHead(ctx context.Context, owner standing.Owner, opt
 	}
 	closed := false
 	switch owner.Kind {
-	case ownerCorporation:
+	case standing.OwnerCorporation:
 		head.Name = app.CorpDisplayName(ctx, owner.ID)
 		add(module.OwnerSettings, module.CorpAddress(corpSettingsPath, owner.ID))
-	case ownerCommunity:
+	case standing.OwnerCommunity:
 		community, err := app.queries.GetCommunity(ctx, owner.ID)
 		if err != nil {
 			logging.Errorf("owner pages: community %d: %v", owner.ID, err)
@@ -45,13 +45,13 @@ func (app *Application) OwnerHead(ctx context.Context, owner standing.Owner, opt
 	if closed {
 		return head
 	}
-	if owner.Kind != ownerCorporation {
+	if owner.Kind != standing.OwnerCorporation {
 		add(module.OwnerPermissions, standing.Address(fleetPermissionsPath, owner.Key()))
 	}
 	if app.ModuleEnabled("groups") {
 		add(module.OwnerGroups, standing.Address("/groups/", owner.Key()))
 	}
-	if owner.Kind != ownerCommunity && app.ModuleEnabled("discord") {
+	if owner.Kind != standing.OwnerCommunity && app.ModuleEnabled("discord") {
 		add(module.OwnerDiscord, standing.Address("/discord/servers", owner.Key()))
 	}
 	return head
@@ -79,12 +79,12 @@ type permissionRow struct {
 
 // permissionsFor lays out the programmes an owner can hand over, in the
 // order given. choices lists who each can go to.
-func (app *Application) permissionsFor(owner orgOwner, permissions []string, choices func(permission string) []permissionChoice) *permissionsView {
+func (app *Application) permissionsFor(owner standing.Owner, permissions []string, choices func(permission string) []permissionChoice) *permissionsView {
 	view := &permissionsView{Always: "The leader and admins can always do these."}
 	switch owner.Kind {
-	case ownerCorporation:
+	case standing.OwnerCorporation:
 		view.Always = "Directors and the CEO can always do these."
-	case ownerAlliance:
+	case standing.OwnerAlliance:
 		view.Always = "Directors of the executor corporation can always do these."
 	}
 	key := owner.Key()
@@ -95,7 +95,7 @@ func (app *Application) permissionsFor(owner orgOwner, permissions []string, cho
 			row.Field, row.Name = "fleets_who", "Plan fleets"
 			row.Hint = "Plan fleets, and choose who can see and join them."
 			row.Href, row.Open = fleetsPath, "Fleets"
-			if roles := app.cfg.opsManagerRolesText(); owner.Kind == ownerCorporation && roles != "Director" {
+			if roles := app.cfg.opsManagerRolesText(); owner.Kind == standing.OwnerCorporation && roles != "Director" {
 				row.Hint += " Holders of " + roles + " always can."
 			}
 		case permDoctrines:

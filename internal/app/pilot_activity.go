@@ -58,10 +58,6 @@ import (
 	"strings"
 	"time"
 
-	db "evesynapse/internal/db/sqlc"
-	"evesynapse/internal/intelanalyze"
-	"evesynapse/internal/logging"
-
 	// goccyjson decodes the zKill history pages and the killmails
 	// folded into pilot activity: faster than encoding/json with
 	// identical results (TestAppDecoderParity in
@@ -69,6 +65,10 @@ import (
 	// RawMessage plumbing and the history error probe.
 	goccyjson "github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
+
+	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/intelanalyze"
+	"evesynapse/internal/logging"
 )
 
 const (

@@ -47,13 +47,14 @@ package app
 import (
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"maps"
 	"math"
 	"slices"
 	"sort"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/humanize"

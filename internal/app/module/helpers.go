@@ -6,14 +6,14 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
-	"evesynapse/internal/esi"
-	"evesynapse/internal/logging"
 	"fmt"
 	"strconv"
 	"strings"
 	"time"
 
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/esi"
+	"evesynapse/internal/logging"
 )
 
 // RFC3339 formats t in UTC to the second.

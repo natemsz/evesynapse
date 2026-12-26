@@ -28,10 +28,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"math"
 	"strconv"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/industryfac"
 	"evesynapse/internal/app/module"

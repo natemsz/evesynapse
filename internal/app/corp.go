@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"net/http"
 	"strconv"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -31,13 +31,8 @@ import (
 // snapshots and local tables only, never ESI.
 // ---------------------------------------------------------------------------
 
-// walletDivisionCount is EVE's fixed corporation wallet division
-// count (divisions 1..7; 1 is the master wallet).
-const walletDivisionCount = module.WalletDivisionCount
-
 // Fetch-state values stored in snapshot_fetch_state.state.
 const (
-	fetchStateOK          = module.FetchStateOK
 	fetchStateRoleMissing = "role_missing"
 	fetchStateError       = "error"
 	// fetchStateDead marks a definitive market failure (the
@@ -64,10 +59,10 @@ func corpSnapshotKinds() []string {
 		esi.SnapCorpMemberTracking,
 		esi.SnapCorpWallets,
 	}
-	for d := int64(1); d <= walletDivisionCount; d++ {
+	for d := int64(1); d <= module.WalletDivisionCount; d++ {
 		kinds = append(kinds, esi.CorpJournalKind(d))
 	}
-	for d := int64(1); d <= walletDivisionCount; d++ {
+	for d := int64(1); d <= module.WalletDivisionCount; d++ {
 		kinds = append(kinds, esi.CorpTxnsKind(d))
 	}
 	return append(kinds,
@@ -106,7 +101,7 @@ func divisionOfKind(kind string) (int64, bool) {
 	for _, prefix := range []string{esi.SnapCorpJournalPrefix, esi.SnapCorpTxnsPrefix} {
 		if len(kind) > len(prefix) && kind[:len(prefix)] == prefix {
 			var d int64
-			if _, err := fmt.Sscanf(kind[len(prefix):], "%d", &d); err == nil && d >= 1 && d <= walletDivisionCount {
+			if _, err := fmt.Sscanf(kind[len(prefix):], "%d", &d); err == nil && d >= 1 && d <= module.WalletDivisionCount {
 				return d, true
 			}
 		}
@@ -130,11 +125,6 @@ func (app *Application) corpKindState(ctx context.Context, characterID int64, ki
 	return row.State, row.Detail, true
 }
 
-// corpSectionState is the empty-state triage every corporation
-// section renders from: data loaded, still warming, or refused for
-// want of an in-game role.
-type corpSectionState = module.CorpSectionState
-
 // CorpSection resolves the display state for one snapshot kind:
 // a recorded role refusal wins, whatever is still stored; then a
 // decoded snapshot; otherwise the section is warming. A character
@@ -142,28 +132,28 @@ type corpSectionState = module.CorpSectionState
 // grant the scope behind the kind or any of the module that reads it:
 // nobody feeds this section, and the state carries the sign-in link
 // that would change that.
-func (app *Application) CorpSection(ctx context.Context, characterID int64, kind string, out any) corpSectionState {
+func (app *Application) CorpSection(ctx context.Context, characterID int64, kind string, out any) module.CorpSectionState {
 	state, detail, found := app.corpKindState(ctx, characterID, kind)
 	refused := found && state == fetchStateRoleMissing
 	if !refused {
 		if at, ok := app.loadSnapshotAt(ctx, characterID, kind, out); ok {
-			return corpSectionState{Loaded: true, FetchedAt: at}
+			return module.CorpSectionState{Loaded: true, FetchedAt: at}
 		}
 	}
 	ch, err := app.queries.GetCharacter(ctx, characterID)
-	if err == nil && !characterSyncs(ch) {
+	if err == nil && !module.CharacterSyncs(ch) {
 		why, signIn := lapsedLogin(ch)
-		return corpSectionState{Lapsed: why, SignInURL: signIn}
+		return module.CorpSectionState{Lapsed: why, SignInURL: signIn}
 	}
 	if refused {
-		return corpSectionState{Forbidden: true, RoleMissing: detail}
+		return module.CorpSectionState{Forbidden: true, RoleMissing: detail}
 	}
 	if m, ok := snapshotModule(kind); ok && err == nil {
 		if granted := scopeSet(ch.Scopes); kindLockedOut(granted, kind) || kindExcludedByGrants(granted, kind) {
-			return corpSectionState{Warming: true, NoFeeder: true, AddScopesURL: relinkURL(m.ID, characterID)}
+			return module.CorpSectionState{Warming: true, NoFeeder: true, AddScopesURL: relinkURL(m.ID, characterID)}
 		}
 	}
-	return corpSectionState{Warming: true}
+	return module.CorpSectionState{Warming: true}
 }
 
 // lapsedLogin says why a character that no longer syncs does not, and
@@ -184,34 +174,23 @@ func lapsedLogin(ch db.Character) (why, signIn string) {
 // the display identity of that corporation.
 // ---------------------------------------------------------------------------
 
-// corpViewBase carries what every corporation subpage header
-// renders: the viewing character, the corporation's display title,
-// and the IDs the switcher/sub-nav links need. Embedded in each
-// subpage's view.
-type corpViewBase = module.CorpViewBase
-
-// corpPageSelection is PickCorpPage's result: the switcher state
-// plus the selected character's corporation (from local tables
-// only).
-type corpPageSelection = module.CorpPageSelection
-
 // PickCorpPage resolves the corporation subpage context: the
 // signed-in user's characters and active one (pickCharacter
 // semantics), the active character's corporation ID from the
 // worker-maintained map, and the corporation's display identity
 // from its stored public payload. ok=false means the session has
 // no user or no characters yet.
-func (app *Application) PickCorpPage(ctx context.Context, r *http.Request) (corpPageSelection, bool, error) {
+func (app *Application) PickCorpPage(ctx context.Context, r *http.Request) (module.CorpPageSelection, bool, error) {
 	_, active, links, err := app.pickCharacter(ctx, r)
 	if err != nil {
-		return corpPageSelection{}, false, err
+		return module.CorpPageSelection{}, false, err
 	}
 	if links == nil {
-		return corpPageSelection{}, false, nil
+		return module.CorpPageSelection{}, false, nil
 	}
 
-	sel := corpPageSelection{Active: active, Links: links}
-	base := corpViewBase{
+	sel := module.CorpPageSelection{Active: active, Links: links}
+	base := module.CorpViewBase{
 		CharacterName: active.Name,
 		CharacterID:   active.CharacterID,
 		CorpTitle:     "Corporation",

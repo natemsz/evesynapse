@@ -25,7 +25,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -34,6 +33,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -608,7 +609,7 @@ func (app *Application) storeFight(ctx context.Context, userID, charID int64, f 
 	if err != nil {
 		return 0, false, err
 	}
-	if err := q.UpsertBattleFightSeries(ctx, db.UpsertBattleFightSeriesParams{FightID: row.ID, Series: string(series), Slices: string(slices), Aligned: string(aligned), AlignedAt: timeSet(now)}); err != nil {
+	if err := q.UpsertBattleFightSeries(ctx, db.UpsertBattleFightSeriesParams{FightID: row.ID, Series: string(series), Slices: string(slices), Aligned: string(aligned), AlignedAt: module.TimeSet(now)}); err != nil {
 		return 0, false, err
 	}
 	if err := q.DeleteBattleFightWeapons(ctx, row.ID); err != nil {

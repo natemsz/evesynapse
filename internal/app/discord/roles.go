@@ -11,6 +11,7 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	dc "evesynapse/internal/discord"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/standing"
 )
 
 // ---------------------------------------------------------------------------
@@ -83,8 +84,8 @@ func splitRoles(joined string) []string {
 
 // discordWanted is the roles an account of that standing should hold
 // in a server now, sorted: every role a rule gives it.
-func discordWanted(guild db.DiscordGuild, rules []db.DiscordRoleRule, st orgStanding) []string {
-	owner := orgOwner{Kind: guild.OwnerKind, ID: guild.OwnerID}
+func discordWanted(guild db.DiscordGuild, rules []db.DiscordRoleRule, st standing.Standing) []string {
+	owner := standing.Owner{Kind: guild.OwnerKind, ID: guild.OwnerID}
 	set := roleSet{}
 	for _, rule := range rules {
 		if meetsRule(st, owner, rule) {
@@ -158,7 +159,7 @@ func discordStop(err error) bool {
 // belongs to the server's owner and is not in the server is added to
 // it (discord_join.go). The row is kept even when nothing is held, as
 // the note of when the account was last looked for in that server.
-func (app *mod) discordSyncMember(ctx context.Context, guild db.DiscordGuild, rules []db.DiscordRoleRule, link db.DiscordLink, st orgStanding, wanted []string, had string, now time.Time) (changed bool, err error) {
+func (app *mod) discordSyncMember(ctx context.Context, guild db.DiscordGuild, rules []db.DiscordRoleRule, link db.DiscordLink, st standing.Standing, wanted []string, had string, now time.Time) (changed bool, err error) {
 	discordID := link.DiscordID
 	applied, member, err := app.discordApplyRoles(ctx, guild.GuildID, discordID, wanted, ruleRoles(rules), splitRoles(had))
 	if err != nil {
@@ -259,20 +260,20 @@ func (app *mod) discordSyncRoles(ctx context.Context, now time.Time) (changed in
 	// remembered too: the failure is logged once, at first need,
 	// and the account is passed over in every server, as it was
 	// when a failed lookup left it out of the standings entirely.
-	standings := map[int64]orgStanding{}
+	standings := map[int64]standing.Standing{}
 	standingFailed := map[int64]bool{}
-	standing := func(userID int64) (orgStanding, bool) {
+	standingOf := func(userID int64) (standing.Standing, bool) {
 		if st, ok := standings[userID]; ok {
 			return st, true
 		}
 		if standingFailed[userID] {
-			return orgStanding{}, false
+			return standing.Standing{}, false
 		}
 		st, err := app.standingFor(ctx, userID)
 		if err != nil {
 			logging.Errorf("discord: standing of user %d: %v", userID, err)
 			standingFailed[userID] = true
-			return orgStanding{}, false
+			return standing.Standing{}, false
 		}
 		standings[userID] = st
 		return st, true
@@ -290,7 +291,7 @@ func (app *mod) discordSyncRoles(ctx context.Context, now time.Time) (changed in
 		}
 		for _, link := range links {
 			grant, looked := given[link.DiscordID]
-			var st orgStanding
+			var st standing.Standing
 			var wanted []string
 			if len(rules) == 0 {
 				// No rules: the target is empty whatever the
@@ -308,13 +309,13 @@ func (app *mod) discordSyncRoles(ctx context.Context, now time.Time) (changed in
 					continue
 				}
 				known := false
-				st, known = standing(link.UserID)
+				st, known = standingOf(link.UserID)
 				if !known {
 					continue
 				}
 			} else {
 				known := false
-				st, known = standing(link.UserID)
+				st, known = standingOf(link.UserID)
 				if !known {
 					continue
 				}

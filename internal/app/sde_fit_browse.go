@@ -8,11 +8,12 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
+
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/fit"
 	"evesynapse/internal/fitview"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // fitBrowseGroup is one market group of a family's Browse tree

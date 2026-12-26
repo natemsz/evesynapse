@@ -29,17 +29,18 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"math/rand/v2"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // Trust arithmetic: a new signer starts at 0.9 (the 9-to-1

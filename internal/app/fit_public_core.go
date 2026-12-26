@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
-	json "github.com/goccy/go-json"
 	"time"
 
-	"evesynapse/internal/app/module"
+	json "github.com/goccy/go-json"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/fitview"
 )
 
@@ -25,14 +25,6 @@ func (app *Application) publicPage(ctx context.Context) pageData {
 // mechanism: module.PageMeta, composed by module.RenderPageMeta
 // (the fit page's original escaping discipline, now with the
 // canonical and twitter card the mechanism adds).
-
-// publicFitsPath, publicFitCard and publicFitCardOf are the public fits
-// module's card, read by the item page of a ship.
-const publicFitsPath = module.PublicFitsPath
-
-type publicFitCard = module.FitCard
-
-var publicFitCardOf = module.PublicFitCardOf
 
 // PublicFitBody is the fit-derived part of a public fit's page: priced
 // now the way the fitting tool's stats panel does, and the modules,

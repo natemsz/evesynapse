@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	db "evesynapse/internal/db/sqlc"
-
 	"github.com/jackc/pgx/v5"
+
+	db "evesynapse/internal/db/sqlc"
 )
 
 // TestPilotActivityAggregates folds a fixture set of kills, in

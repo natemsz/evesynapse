@@ -4,13 +4,14 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/mail"
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/esi"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
+
+	"evesynapse/internal/app/mail"
+	"evesynapse/internal/app/module"
+	"evesynapse/internal/esi"
 )
 
 // TestDefaultBuildEnablesModules: the default build compiles in every

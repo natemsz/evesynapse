@@ -3,11 +3,11 @@ package app
 import (
 	"context"
 	"errors"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"sort"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -80,7 +80,7 @@ func foresightScore(chance, stale float64, cost int) float64 {
 // fresh as ESI will give it: a call would buy nothing) to 1, and what
 // warming it is expected to cost in calls.
 func (app *Application) foresightStaleness(ctx context.Context, t db.ForesightTarget, now time.Time) (stale float64, cost int) {
-	key := marketKey{RegionID: t.RegionID, TypeID: t.SubjectID}
+	key := module.MarketKey{RegionID: t.RegionID, TypeID: t.SubjectID}
 	switch t.TargetKind {
 	case targetBook:
 		age, pages, held := app.books.age(key, now)
@@ -115,12 +115,12 @@ func (app *Application) foresightStaleness(ctx context.Context, t db.ForesightTa
 		}
 		return 1, 1
 	case targetCorporation:
-		if rec, err := app.queries.GetCorporationRecord(ctx, t.SubjectID); err == nil && rec.State == orgStateReady && rec.FetchedAt.Valid {
+		if rec, err := app.queries.GetCorporationRecord(ctx, t.SubjectID); err == nil && rec.State == module.OrgStateReady && rec.FetchedAt.Valid {
 			return staleByDay(now.Sub(rec.FetchedAt.Time)), 1
 		}
 		return 1, 1
 	case targetAlliance:
-		if rec, err := app.queries.GetAllianceRecord(ctx, t.SubjectID); err == nil && rec.State == orgStateReady && rec.FetchedAt.Valid {
+		if rec, err := app.queries.GetAllianceRecord(ctx, t.SubjectID); err == nil && rec.State == module.OrgStateReady && rec.FetchedAt.Valid {
 			return staleByDay(now.Sub(rec.FetchedAt.Time)), 1
 		}
 		return 1, 1
@@ -150,7 +150,7 @@ func staleByDay(age time.Duration) float64 {
 // foresightWarm warms one target and reports the calls it made, or
 // set in motion. limited: ESI said to stop.
 func (app *Application) foresightWarm(ctx context.Context, t db.ForesightTarget, now time.Time) (calls int, limited bool) {
-	key := marketKey{RegionID: t.RegionID, TypeID: t.SubjectID}
+	key := module.MarketKey{RegionID: t.RegionID, TypeID: t.SubjectID}
 	switch t.TargetKind {
 	case targetBook:
 		if _, _, _, err := app.fetchOrderBook(ctx, t.RegionID, t.SubjectID); err != nil {
@@ -177,14 +177,14 @@ func (app *Application) foresightWarm(ctx context.Context, t db.ForesightTarget,
 		// Foresight names come from the account's own records, so
 		// they queue at the orbit ring, like the name harvest.
 		if err := app.queries.UpsertCorporationWant(ctx, db.UpsertCorporationWantParams{
-			CorporationID: t.SubjectID, Priority: wantOrbit, NotedAt: timeSet(now),
+			CorporationID: t.SubjectID, Priority: wantOrbit, NotedAt: module.TimeSet(now),
 		}); err != nil {
 			logging.Errorf("foresight: want corporation %d: %v", t.SubjectID, err)
 		}
 		return 1, false
 	case targetAlliance:
 		if err := app.queries.UpsertAllianceWant(ctx, db.UpsertAllianceWantParams{
-			AllianceID: t.SubjectID, Priority: wantOrbit, NotedAt: timeSet(now),
+			AllianceID: t.SubjectID, Priority: wantOrbit, NotedAt: module.TimeSet(now),
 		}); err != nil {
 			logging.Errorf("foresight: want alliance %d: %v", t.SubjectID, err)
 		}
@@ -240,7 +240,7 @@ func (app *Application) foresightSpend(ctx context.Context, allowance *fetchBudg
 		cost   int
 	}
 	settle := func(t db.ForesightTarget, calls int) {
-		if err := app.queries.MarkForesightWarmed(ctx, db.MarkForesightWarmedParams{ID: t.ID, WarmedAt: timeSet(now), Calls: int64(calls)}); err != nil {
+		if err := app.queries.MarkForesightWarmed(ctx, db.MarkForesightWarmedParams{ID: t.ID, WarmedAt: module.TimeSet(now), Calls: int64(calls)}); err != nil {
 			logging.Errorf("foresight: settle target %d: %v", t.ID, err)
 		}
 	}

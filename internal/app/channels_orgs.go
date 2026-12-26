@@ -45,31 +45,31 @@ type accessChannel struct {
 
 // Org is the channel's owner organisation; ok is false for a personal
 // channel.
-func (c accessChannel) Org() (orgOwner, bool) {
+func (c accessChannel) Org() (standing.Owner, bool) {
 	if c.OwnerKind == "" {
-		return orgOwner{}, false
+		return standing.Owner{}, false
 	}
-	return orgOwner{Kind: c.OwnerKind, ID: c.OwnerID}, true
+	return standing.Owner{Kind: c.OwnerKind, ID: c.OwnerID}, true
 }
 
 // intelManagedOrgs lists the corporations and alliances whose channels
 // an account of that standing manages.
-func (app *Application) intelManagedOrgs(ctx context.Context, st orgStanding) []orgOwner {
+func (app *Application) intelManagedOrgs(ctx context.Context, st standing.Standing) []standing.Owner {
 	if !st.Working {
 		return nil
 	}
 	corps := slices.Sorted(maps.Keys(st.Corps))
-	var out []orgOwner
+	var out []standing.Owner
 	checked := make(map[int64]bool, len(corps))
 	for _, corp := range corps {
-		if own := (orgOwner{Kind: ownerCorporation, ID: corp}); app.OwnerPermits(ctx, st, own, permIntel) {
+		if own := (standing.Owner{Kind: standing.OwnerCorporation, ID: corp}); app.OwnerPermits(ctx, st, own, permIntel) {
 			out = append(out, own)
 		}
 		// Any member corporation's pilot can hold an alliance's hand-off,
 		// so every alliance is asked once, not only the executor's.
 		if alliance, _ := app.CorpAlliance(ctx, corp); alliance != 0 && !checked[alliance] {
 			checked[alliance] = true
-			if a := (orgOwner{Kind: ownerAlliance, ID: alliance}); app.OwnerPermits(ctx, st, a, permIntel) {
+			if a := (standing.Owner{Kind: standing.OwnerAlliance, ID: alliance}); app.OwnerPermits(ctx, st, a, permIntel) {
 				out = append(out, a)
 			}
 		}
@@ -85,7 +85,7 @@ func (id intelIdentity) managesChannel(ownerKind string, ownerID, ownerUserID in
 	if ownerKind == "" {
 		return ownerUserID == id.userID
 	}
-	return ownersInclude(id.managed, orgOwner{Kind: ownerKind, ID: ownerID})
+	return standing.Includes(id.managed, standing.Owner{Kind: ownerKind, ID: ownerID})
 }
 
 // accessibleChannels lists the channels an account can read: its own,
@@ -130,7 +130,7 @@ func (app *Application) accessibleChannels(ctx context.Context, id intelIdentity
 			logging.Warnf("channels: rule grants: %v", err)
 		}
 		for _, g := range rules {
-			owner := orgOwner{Kind: g.OwnerKind, ID: g.OwnerID}
+			owner := standing.Owner{Kind: g.OwnerKind, ID: g.OwnerID}
 			if !id.standing.Meets(owner, standing.Rule{Kind: g.RuleKind, Ref: g.RuleRef}) {
 				continue
 			}
@@ -189,7 +189,7 @@ func (app *Application) channelOwnerOptions(ctx context.Context, id intelIdentit
 
 // channelRuleGrants lists an organisation channel's rule grants as the
 // access list shows them.
-func (app *Application) channelRuleGrants(ctx context.Context, owner orgOwner, channelID int64) []grantView {
+func (app *Application) channelRuleGrants(ctx context.Context, owner standing.Owner, channelID int64) []grantView {
 	rows, err := app.queries.ListIntelChannelRules(ctx, channelID)
 	if err != nil {
 		return nil
@@ -208,7 +208,7 @@ func (app *Application) channelRuleGrants(ctx context.Context, owner orgOwner, c
 
 // addChannelRule shares an organisation channel with everyone who
 // meets a rule. raw is a "Who" choice ("kind" or "kind:ref").
-func (app *Application) addChannelRule(ctx context.Context, owner orgOwner, channelID int64, raw string, canPost bool) (label string, ok bool) {
+func (app *Application) addChannelRule(ctx context.Context, owner standing.Owner, channelID int64, raw string, canPost bool) (label string, ok bool) {
 	kind, ref, valid := app.ParseRuleWho(ctx, owner, raw)
 	if !valid {
 		return "", false

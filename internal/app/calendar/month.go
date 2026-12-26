@@ -2,11 +2,11 @@ package calendar
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"sort"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )

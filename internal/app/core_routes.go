@@ -263,7 +263,7 @@ func (app *Application) mountFleetRoutes(r chi.Router, anonPages func(http.Handl
 	fleets.Post("/fleets/{opID:[0-9]+}/report/logs", app.handleFleetReportLogs)
 	fleets.Post("/fleets/{opID:[0-9]+}/report/killmails", app.handleFleetReportKillmails)
 	fleets.Get("/fleets/{opID:[0-9]+}", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, opURL(mustFleetID(r)), http.StatusMovedPermanently)
+		http.Redirect(w, r, module.OpURL(mustFleetID(r)), http.StatusMovedPermanently)
 	})
 	fleets.Get("/f/{token}", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, fleetSharePath(chi.URLParam(r, "token")), http.StatusMovedPermanently)
@@ -437,7 +437,7 @@ func (app *Application) mountIntelRoutes(r chi.Router, anonPages func(http.Handl
 	if moduleCompiledIn("publicfits") {
 		// The public fit page's card (cards_more.go), beside the
 		// page the publicfits module routes.
-		r.With(anonPages).Get(publicFitsPath+"fit/{fitID}/card.png", app.handleFitCard)
+		r.With(anonPages).Get(module.PublicFitsPath+"fit/{fitID}/card.png", app.handleFitCard)
 		r.With(anonPages).Get("/fittings/share/{token}/card.png", app.handleSharedFitCard)
 	}
 	// Battle reports (public_battle_pages.go): built from public

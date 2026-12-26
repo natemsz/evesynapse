@@ -12,10 +12,11 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -261,15 +262,15 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 		effSub = fmt.Sprintf("%d%% ISK efficiency", int(math.Round(tDestroyed/(tDestroyed+tLost)*100)))
 	}
 	net := tDestroyed - tLost
-	netSub := "net " + iskCompact(net) + " ISK"
+	netSub := "net " + humanize.ISKCompact(net) + " ISK"
 	if net > 0 {
-		netSub = "net +" + iskCompact(net) + " ISK"
+		netSub = "net +" + humanize.ISKCompact(net) + " ISK"
 	}
 	view.Tiles = []jobTile{
 		{Label: "Kills", Value: strconv.FormatInt(tKills, 10), Sub: killSub, Href: href(map[string]string{"f": "kills"}), On: filter == "kills", Tone: "ok"},
 		{Label: "Losses", Value: strconv.FormatInt(tLosses, 10), Sub: lossSub, Href: href(map[string]string{"f": "losses"}), On: filter == "losses", Tone: "warn"},
-		{Label: "ISK destroyed", Value: iskCompact(tDestroyed), Sub: effSub},
-		{Label: "ISK lost", Value: iskCompact(tLost), Sub: netSub},
+		{Label: "ISK destroyed", Value: humanize.ISKCompact(tDestroyed), Sub: effSub},
+		{Label: "ISK lost", Value: humanize.ISKCompact(tLost), Sub: netSub},
 	}
 
 	view.Pulse = killPulse(ranged, now)
@@ -407,7 +408,7 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 			w := wingBy[id]
 			shared := humanize.Plural(w.kills, "shared kill")
 			view.Wing = append(view.Wing, kmWing{ID: id, Name: app.DisplayCharacter(ctx, id), Kills: w.kills,
-				ISK: iskCompact(w.isk), Shared: shared, Href: fmt.Sprintf("/pilot/?character=%d", id)})
+				ISK: humanize.ISKCompact(w.isk), Shared: shared, Href: fmt.Sprintf("/pilot/?character=%d", id)})
 		}
 	}
 
@@ -522,8 +523,8 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 	}
 	view.Total = len(view.Rows)
 	view.Rows = shown
-	view.ShownDestroyed = iskCompact(shownDest)
-	view.ShownLost = iskCompact(shownLost)
+	view.ShownDestroyed = humanize.ISKCompact(shownDest)
+	view.ShownLost = humanize.ISKCompact(shownLost)
 	view.ListHref = href(nil)
 	// The Older link pages the board window: it keeps the
 	// page's current choices and adds the union's cursor.
@@ -671,7 +672,7 @@ func killPulse(rows []killmailRow, now time.Time) *kmPulse {
 			peak, peakI = d.LostISK, i
 		}
 	}
-	p := &kmPulse{Destroyed: iskCompact(dest), Lost: iskCompact(lost), Width: kmPulseDays * kmPulseStep}
+	p := &kmPulse{Destroyed: humanize.ISKCompact(dest), Lost: humanize.ISKCompact(lost), Width: kmPulseDays * kmPulseStep}
 	for i := range days {
 		d := &days[i]
 		day := start.AddDate(0, 0, i)
@@ -683,7 +684,7 @@ func killPulse(rows []killmailRow, now time.Time) *kmPulse {
 			d.LossH = scaleBar(d.LostISK, peak)
 		}
 		d.KillY = kmPulseBase - d.KillH
-		d.Title = fmt.Sprintf("%s: %s ISK destroyed, %s ISK lost", d.Label, iskCompact(d.Destroyed), iskCompact(d.LostISK))
+		d.Title = fmt.Sprintf("%s: %s ISK destroyed, %s ISK lost", d.Label, humanize.ISKCompact(d.Destroyed), humanize.ISKCompact(d.LostISK))
 	}
 	if peakI >= 0 {
 		p.Peak = days[peakI].Label

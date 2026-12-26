@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -273,10 +274,10 @@ func TestKillPageAndKillmailsGateNonItemVictimLinks(t *testing.T) {
 	at := time.Now().UTC().Add(-time.Hour)
 	ingest := func(id int64, victimChar, shipType int64, items string) {
 		t.Helper()
-		esi := `{"killmail_id":` + idString(id) + `,"killmail_time":"` + at.Format("2006-01-02T15:04:05Z") + `","solar_system_id":30000142,` +
-			`"victim":{"character_id":` + idString(victimChar) + `,"corporation_id":98000101,"ship_type_id":` + idString(shipType) + `,"damage_taken":500,"items":[` + items + `]},` +
+		esi := `{"killmail_id":` + module.IDString(id) + `,"killmail_time":"` + at.Format("2006-01-02T15:04:05Z") + `","solar_system_id":30000142,` +
+			`"victim":{"character_id":` + module.IDString(victimChar) + `,"corporation_id":98000101,"ship_type_id":` + module.IDString(shipType) + `,"damage_taken":500,"items":[` + items + `]},` +
 			`"attackers":[{"character_id":90000001,"corporation_id":98000201,"ship_type_id":587,"weapon_type_id":2873,"damage_done":500,"final_blow":true}]}`
-		frame := `{"killmail_id":` + idString(id) + `,"hash":"h` + idString(id) + `","esi":` + esi + `,` +
+		frame := `{"killmail_id":` + module.IDString(id) + `,"hash":"h` + module.IDString(id) + `","esi":` + esi + `,` +
 			`"zkb":{"locationID":60003760,"totalValue":0,"points":1,"npc":false,"solo":false,"awox":false},"sequence_id":1}`
 		if err := app.ingestKillPackage(ctx, []byte(frame)); err != nil {
 			t.Fatalf("ingest kill %d: %v", id, err)

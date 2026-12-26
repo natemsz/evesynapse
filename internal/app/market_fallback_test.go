@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -196,7 +197,7 @@ func TestFallbackIngestDownloadsOnlyOnOrdersetAdvance(t *testing.T) {
 	// An hour later (gate reset by hand) with the same
 	// orderset: a poll, no download, nothing stored.
 	if err := q.UpsertMarketFetchState(ctx, db.UpsertMarketFetchStateParams{
-		Kind: fuzzworkFetchKind, State: fetchStateOK, AttemptedAt: time.Now().Add(-2 * time.Hour),
+		Kind: fuzzworkFetchKind, State: module.FetchStateOK, AttemptedAt: time.Now().Add(-2 * time.Hour),
 	}); err != nil {
 		t.Fatalf("reset poll gate: %v", err)
 	}
@@ -214,7 +215,7 @@ func TestFallbackIngestDownloadsOnlyOnOrdersetAdvance(t *testing.T) {
 	fixture.orderset.Store(4243)
 	fixture.csvBody = fuzzworkSnapshotCSV(t, 4243, fallbackMinRows+50)
 	if err := q.UpsertMarketFetchState(ctx, db.UpsertMarketFetchStateParams{
-		Kind: fuzzworkFetchKind, State: fetchStateOK, AttemptedAt: time.Now().Add(-2 * time.Hour),
+		Kind: fuzzworkFetchKind, State: module.FetchStateOK, AttemptedAt: time.Now().Add(-2 * time.Hour),
 	}); err != nil {
 		t.Fatalf("reset poll gate: %v", err)
 	}

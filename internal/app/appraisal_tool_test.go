@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 )
 
@@ -1273,7 +1274,7 @@ func TestPublicFitEscapesUserText(t *testing.T) {
 		t.Fatalf("create fitting: %v", err)
 	}
 	app.RefreshPublicFitPages(ctx)
-	code, body := getSwapPage(t, app, nil, publicFitsPath+"fit/"+strconv.FormatInt(row.ID, 10)+"/")
+	code, body := getSwapPage(t, app, nil, module.PublicFitsPath+"fit/"+strconv.FormatInt(row.ID, 10)+"/")
 	if code != http.StatusOK {
 		t.Fatalf("public fit page: status %d, want 200", code)
 	}

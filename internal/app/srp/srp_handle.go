@@ -2,8 +2,6 @@ package srp
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/humanize"
 	"fmt"
 	"html"
 	"net/http"
@@ -13,7 +11,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
 )

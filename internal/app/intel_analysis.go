@@ -24,18 +24,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 	"unicode"
 
+	json "github.com/goccy/go-json"
+
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/intelanalyze"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/scan"
+	"evesynapse/internal/standing"
 )
 
 const (
@@ -137,12 +139,12 @@ func (app *Application) intelSideOf(ctx context.Context, channelID int64) intelS
 	// its owner's side.
 	if ch, err := app.queries.GetIntelChannel(ctx, channelID); err == nil {
 		switch ch.OwnerKind {
-		case ownerCorporation:
+		case standing.OwnerCorporation:
 			side.corps[ch.OwnerID] = true
 			if a, _ := app.CorpAlliance(ctx, ch.OwnerID); a > 0 {
 				side.alliances[a] = true
 			}
-		case ownerAlliance:
+		case standing.OwnerAlliance:
 			side.alliances[ch.OwnerID] = true
 		}
 	}

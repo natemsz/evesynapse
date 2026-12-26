@@ -15,7 +15,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"evesynapse/internal/fitview"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -27,6 +26,7 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/fit"
+	"evesynapse/internal/fitview"
 )
 
 const (

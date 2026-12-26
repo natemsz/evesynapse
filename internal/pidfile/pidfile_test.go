@@ -1,7 +1,6 @@
 package pidfile
 
 import (
-	"evesynapse/internal/pidfile/pidfiletest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -9,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"evesynapse/internal/pidfile/pidfiletest"
 )
 
 func TestPidRunsProgram(t *testing.T) {

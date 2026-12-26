@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/markethistory"
@@ -176,14 +177,14 @@ func TestStructureContextlessResolvedIsDue(t *testing.T) {
 	// backfill case (names resolved before lookups wrote context).
 	const bareID = int64(1044752365888)
 	if err := q.SetStructureName(ctx, db.SetStructureNameParams{
-		StructureID: bareID, Name: "Bare Name", State: esi.StructureResolved, Source: esi.StructureSourceESI, ResolvedAt: timeSet(now),
+		StructureID: bareID, Name: "Bare Name", State: esi.StructureResolved, Source: esi.StructureSourceESI, ResolvedAt: module.TimeSet(now),
 	}); err != nil {
 		t.Fatalf("seed bare resolved: %v", err)
 	}
 	// A freshly resolved name WITH context is not due.
 	const coveredID = int64(1044752365999)
 	if err := q.SetStructureName(ctx, db.SetStructureNameParams{
-		StructureID: coveredID, Name: "Covered Name", State: esi.StructureResolved, Source: esi.StructureSourceESI, ResolvedAt: timeSet(now),
+		StructureID: coveredID, Name: "Covered Name", State: esi.StructureResolved, Source: esi.StructureSourceESI, ResolvedAt: module.TimeSet(now),
 	}); err != nil {
 		t.Fatalf("seed covered resolved: %v", err)
 	}
@@ -230,7 +231,7 @@ func TestStructureRenderZeroOutbound(t *testing.T) {
 	const structureID = int64(1044752365771)
 	if err := q.SetStructureName(ctx, db.SetStructureNameParams{
 		StructureID: structureID, Name: "Jita Holding", State: esi.StructureResolved, Source: esi.StructureSourceESI,
-		ResolvedAt: timeSet(time.Now().UTC()),
+		ResolvedAt: module.TimeSet(time.Now().UTC()),
 	}); err != nil {
 		t.Fatalf("seed structure name: %v", err)
 	}
@@ -275,10 +276,10 @@ func TestStructureResolutionNegativeCache(t *testing.T) {
 	if transport.callCount() != calls {
 		t.Fatalf("fresh negative was re-asked: calls %d → %d", calls, transport.callCount())
 	}
-	// Past structureMissingWindow it is due again.
-	stale := time.Now().UTC().Add(-(structureMissingWindow + time.Hour))
+	// Past module.StructureMissingWindow it is due again.
+	stale := time.Now().UTC().Add(-(module.StructureMissingWindow + time.Hour))
 	if err := q.SetStructureName(ctx, db.SetStructureNameParams{
-		StructureID: structureID, Name: "", State: esi.StructureMissing, Source: esi.StructureSourceESI, ResolvedAt: timeSet(stale),
+		StructureID: structureID, Name: "", State: esi.StructureMissing, Source: esi.StructureSourceESI, ResolvedAt: module.TimeSet(stale),
 	}); err != nil {
 		t.Fatalf("backdate miss: %v", err)
 	}
@@ -310,7 +311,7 @@ func TestStructureResolutionRenameRefreshAndScopeGate(t *testing.T) {
 	// present.
 	stale := time.Now().UTC().Add(-31 * 24 * time.Hour)
 	if err := q.SetStructureName(ctx, db.SetStructureNameParams{
-		StructureID: structureID, Name: "Old Name", State: esi.StructureResolved, Source: esi.StructureSourceESI, ResolvedAt: timeSet(stale),
+		StructureID: structureID, Name: "Old Name", State: esi.StructureResolved, Source: esi.StructureSourceESI, ResolvedAt: module.TimeSet(stale),
 	}); err != nil {
 		t.Fatalf("seed stale name: %v", err)
 	}
@@ -655,7 +656,7 @@ func TestHistorySectionNeverBlank(t *testing.T) {
 	}
 
 	// Settled empty: worker completed the fetch, zero rows.
-	app.recordMarketFetch(ctx, "history_10000002_34", fetchStateOK, "")
+	app.recordMarketFetch(ctx, "history_10000002_34", module.FetchStateOK, "")
 	item = &marketItem{TypeID: 34, RegionID: 10000002, RegionName: "The Forge"}
 	app.attachHistory(ctx, item, 34, 10000002, 0, nil)
 	if item.HistoryState != markethistory.StateEmpty {

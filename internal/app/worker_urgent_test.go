@@ -22,6 +22,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -32,7 +33,7 @@ func settlePilotName(t *testing.T, q *db.Queries, characterID int64, name string
 	payload := `{"profile":{"name":"` + name + `"}}`
 	if err := q.SetPilotRecord(context.Background(), db.SetPilotRecordParams{
 		CharacterID: characterID, Payload: payload, State: pilotStateReady,
-		FetchedAt: timeSet(time.Now().UTC()),
+		FetchedAt: module.TimeSet(time.Now().UTC()),
 	}); err != nil {
 		t.Fatalf("set pilot record %d: %v", characterID, err)
 	}
@@ -219,7 +220,7 @@ func TestSDEDescriptionLocalFirstAndFallback(t *testing.T) {
 	// The fallback lands; the page serves it.
 	if err := q.SetTypeDetail(ctx, db.SetTypeDetailParams{
 		TypeID: 35, Description: "Text from the fallback fetch.",
-		FetchedAt: timeSet(time.Now().UTC()),
+		FetchedAt: module.TimeSet(time.Now().UTC()),
 	}); err != nil {
 		t.Fatalf("set type detail: %v", err)
 	}

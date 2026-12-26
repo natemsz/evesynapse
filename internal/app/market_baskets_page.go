@@ -19,13 +19,14 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
-	"github.com/jackc/pgx/v5"
 )
 
 type marketBasketListRow struct {
@@ -127,7 +128,7 @@ func (app *Application) handleMarketBaskets(w http.ResponseWriter, r *http.Reque
 		row := app.basketListRow(b.ID, b.Name, b.RegionID, !b.UserID.Valid, b.ItemCount)
 		if b.ValueDay != "" {
 			row.Value = esi.FormatISK(b.ValueSell)
-			row.ValueShort = iskCompact(b.ValueSell)
+			row.ValueShort = humanize.ISKCompact(b.ValueSell)
 			row.Partial = b.PricedItems < b.ItemCount
 		}
 		if b.UserID.Valid {
@@ -246,7 +247,7 @@ func (app *Application) buildBasketView(ctx context.Context, b db.MarketBasket, 
 	} else if len(sums) == 1 && sums[0].ItemCount > 0 {
 		s := sums[0]
 		view.Value, view.ValueBuy = esi.FormatISK(s.ValueSell), esi.FormatISK(s.ValueBuy)
-		view.ValueShort, view.ValueBuyShort = iskCompact(s.ValueSell), iskCompact(s.ValueBuy)
+		view.ValueShort, view.ValueBuyShort = humanize.ISKCompact(s.ValueSell), humanize.ISKCompact(s.ValueBuy)
 		row.Partial = s.PricedItems < s.ItemCount
 		view.Chg1, view.Chg7, view.Chg30 = newTrendFigure(s.Chg1d), newTrendFigure(s.Chg7d), newTrendFigure(s.Chg30d)
 		view.Delta1, view.Delta7, view.Delta30 = signedISKShort(s.Delta1d), signedISKShort(s.Delta7d), signedISKShort(s.Delta30d)
@@ -291,7 +292,7 @@ func (app *Application) buildBasketView(ctx context.Context, b db.MarketBasket, 
 		if s.Priced {
 			line.priced, line.value = true, s.Value
 			line.Unit, line.Value = esi.FormatISK(s.Unit), esi.FormatISK(s.Value)
-			line.UnitShort, line.ValueShort = iskCompact(s.Unit), iskCompact(s.Value)
+			line.UnitShort, line.ValueShort = humanize.ISKCompact(s.Unit), humanize.ISKCompact(s.Value)
 			line.Share = fmt.Sprintf("%.1f%%", s.SharePct)
 			line.SharePct = strconv.FormatFloat(math.Round(s.SharePct), 'f', 0, 64)
 			line.Chg = newTrendFigure(pick(s.Chg1d, s.Chg7d, s.Chg30d))
@@ -299,7 +300,7 @@ func (app *Application) buildBasketView(ctx context.Context, b db.MarketBasket, 
 				line.impact = imp.Float64
 				line.Impact = esi.FormatISK(math.Abs(imp.Float64))
 				line.ImpactUp = imp.Float64 >= 0
-				line.ImpactShort = iskCompact(math.Abs(imp.Float64))
+				line.ImpactShort = humanize.ISKCompact(math.Abs(imp.Float64))
 			}
 		} else {
 			view.Unpriced++
@@ -314,7 +315,7 @@ func (app *Application) buildBasketView(ctx context.Context, b db.MarketBasket, 
 		}
 		for _, m := range movers {
 			mv := marketBasketMover{TypeID: m.TypeID, Name: app.typeNameOrID(ctx, m.TypeID), Unit: esi.FormatISK(m.Unit), Chg: newTrendFigure(sql.NullFloat64{Float64: m.Chg, Valid: !math.IsNaN(m.Chg)}),
-				Impact: iskCompact(math.Abs(m.Impact)), Qty: esi.FormatInt(qty[m.TypeID])}
+				Impact: humanize.ISKCompact(math.Abs(m.Impact)), Qty: esi.FormatInt(qty[m.TypeID])}
 			if sign > 0 {
 				view.MoversUp = append(view.MoversUp, mv)
 			} else {
@@ -379,7 +380,7 @@ func signedISKShort(d sql.NullFloat64) string {
 	if !d.Valid {
 		return ""
 	}
-	return iskCompactSigned(d.Float64)
+	return humanize.ISKCompactSigned(d.Float64)
 }
 
 // basketChangeBase finds the two worths a change compares: the

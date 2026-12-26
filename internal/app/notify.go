@@ -4,9 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"evesynapse/internal/app/module"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"maps"
 	"math"
 	"net/url"
@@ -16,11 +14,15 @@ import (
 	"sync/atomic"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
-	"github.com/jackc/pgx/v5"
+	"evesynapse/internal/standing"
 )
 
 // ---------------------------------------------------------------------------
@@ -260,7 +262,7 @@ func (app *Application) notifySkillEvents(ctx context.Context, c *notifyCollecto
 	id := b.ch.CharacterID
 	src := c.source(notifySkill, id)
 	for _, e := range b.queue {
-		finish, ok := parseRFC3339(e.FinishDate)
+		finish, ok := module.ParseRFC3339(e.FinishDate)
 		if !ok || finish.After(now) {
 			continue
 		}
@@ -309,7 +311,7 @@ func (app *Application) notifyCalendarEvents(c *notifyCollector, b *charSnaps, n
 	id := b.ch.CharacterID
 	src := c.source(notifyCalendar, id)
 	for _, ev := range b.calendar {
-		at, ok := parseRFC3339(ev.EventDate)
+		at, ok := module.ParseRFC3339(ev.EventDate)
 		if !ok || at.Before(now) {
 			continue
 		}
@@ -371,7 +373,7 @@ func (app *Application) notifyPIEvents(ctx context.Context, c *notifyCollector, 
 			if pin.ExtractorDetails == nil {
 				continue
 			}
-			expiry, ok := parseRFC3339(pin.ExpiryTime)
+			expiry, ok := module.ParseRFC3339(pin.ExpiryTime)
 			if !ok || expiry.After(now) {
 				continue
 			}
@@ -397,7 +399,7 @@ func (app *Application) notifyIndustryEvents(ctx context.Context, c *notifyColle
 	for _, j := range b.jobs {
 		done := j.Status == "ready"
 		if j.Status == "active" {
-			if end, ok := parseRFC3339(j.EndDate); ok && !end.After(now) {
+			if end, ok := module.ParseRFC3339(j.EndDate); ok && !end.After(now) {
 				done = true
 			}
 		}
@@ -504,7 +506,7 @@ func contractLapsed(c esi.Contract, now time.Time) bool {
 	if c.Status != "outstanding" || c.AcceptorID != 0 {
 		return false
 	}
-	expired, ok := parseRFC3339(c.DateExpired)
+	expired, ok := module.ParseRFC3339(c.DateExpired)
 	return ok && !expired.After(now)
 }
 
@@ -1048,7 +1050,7 @@ func (app *Application) notifyAccounts(ctx context.Context, characters []db.Char
 			logging.Errorf("notify: prune seen keys: %v", err)
 		}
 		if err := app.queries.PruneNotifications(ctx, db.PruneNotificationsParams{
-			ReadBefore:    timeSet(now.Add(-notifyReadKeep)),
+			ReadBefore:    module.TimeSet(now.Add(-notifyReadKeep)),
 			CreatedBefore: now.Add(-notifyUnreadKeep),
 		}); err != nil {
 			logging.Errorf("notify: prune notifications: %v", err)
@@ -1214,15 +1216,15 @@ func (p notifyPrefs) reminderLead() time.Duration {
 // fleetOwnersOfUser lists the owners an account's working characters
 // belong to, which characters belong to each, and the characters
 // themselves, from stored data.
-func (app *Application) fleetOwnersOfUser(ctx context.Context, userID int64) ([]orgOwner, map[string][]int64, map[int64]bool, error) {
+func (app *Application) fleetOwnersOfUser(ctx context.Context, userID int64) ([]standing.Owner, map[string][]int64, map[int64]bool, error) {
 	rows, err := app.queries.ListWorkingCharacterCorporationsByUser(ctx, userID)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	var owners []orgOwner
+	var owners []standing.Owner
 	members := map[string][]int64{}
 	mine := make(map[int64]bool, len(rows))
-	note := func(owner orgOwner, character int64) {
+	note := func(owner standing.Owner, character int64) {
 		key := owner.Key()
 		if _, known := members[key]; !known {
 			owners = append(owners, owner)
@@ -1235,14 +1237,14 @@ func (app *Application) fleetOwnersOfUser(ctx context.Context, userID int64) ([]
 		if row.CorporationID == 0 {
 			continue
 		}
-		note(orgOwner{Kind: ownerCorporation, ID: row.CorporationID}, row.CharacterID)
+		note(standing.Owner{Kind: standing.OwnerCorporation, ID: row.CorporationID}, row.CharacterID)
 		alliance, known := alliances[row.CorporationID]
 		if !known {
 			alliance, _ = app.CorpAlliance(ctx, row.CorporationID)
 			alliances[row.CorporationID] = alliance
 		}
 		if alliance != 0 {
-			note(orgOwner{Kind: ownerAlliance, ID: alliance}, row.CharacterID)
+			note(standing.Owner{Kind: standing.OwnerAlliance, ID: alliance}, row.CharacterID)
 		}
 	}
 	places, err := app.queries.ListCommunityMembershipsByUser(ctx, userID)
@@ -1251,15 +1253,15 @@ func (app *Application) fleetOwnersOfUser(ctx context.Context, userID int64) ([]
 	}
 	for _, place := range places {
 		mine[place.CharacterID] = true
-		note(orgOwner{Kind: ownerCommunity, ID: place.CommunityID}, place.CharacterID)
+		note(standing.Owner{Kind: standing.OwnerCommunity, ID: place.CommunityID}, place.CharacterID)
 	}
 	return owners, members, mine, nil
 }
 
 // fleetSourceParts names an owner in a notification baseline. A
 // corporation keeps the bare id its baselines were stored under.
-func fleetSourceParts(owner orgOwner) []any {
-	if owner.Kind == ownerCorporation {
+func fleetSourceParts(owner standing.Owner) []any {
+	if owner.Kind == standing.OwnerCorporation {
 		return []any{owner.ID}
 	}
 	return []any{owner.Kind, owner.ID}
@@ -1303,17 +1305,17 @@ func (app *Application) fleetsMemberMaySee(ctx context.Context, userID int64, op
 
 // settledOwnerName is an owner's name where it is already known, or ""
 // so a stored title never carries a placeholder.
-func (app *Application) settledOwnerName(ctx context.Context, owner orgOwner) string {
+func (app *Application) settledOwnerName(ctx context.Context, owner standing.Owner) string {
 	switch owner.Kind {
-	case ownerCorporation:
+	case standing.OwnerCorporation:
 		if name, settled := app.ResolvedCorpName(ctx, owner.ID); settled {
 			return name
 		}
-	case ownerAlliance:
+	case standing.OwnerAlliance:
 		if name, ok := app.resolvedAllianceName(ctx, owner.ID); ok {
 			return name
 		}
-	case ownerCommunity:
+	case standing.OwnerCommunity:
 		if community, err := app.queries.GetCommunity(ctx, owner.ID); err == nil {
 			return community.Name
 		}
@@ -1369,7 +1371,7 @@ func (app *Application) notifyOpEvents(ctx context.Context, c *notifyCollector, 
 		}
 	}
 	names := map[string]string{}
-	forOwner := func(owner orgOwner) string {
+	forOwner := func(owner standing.Owner) string {
 		name, known := names[owner.Key()]
 		if !known {
 			name = app.settledOwnerName(ctx, owner)
@@ -1396,7 +1398,7 @@ func (app *Application) notifyOpEvents(ctx context.Context, c *notifyCollector, 
 			Kind: notifyOp, CharacterID: recipient, Source: plannedSource[owner.Key()],
 			Key:   fmt.Sprintf("op|%d", op.ID),
 			Title: fmt.Sprintf("New fleet%s: %s, %s", forOwner(owner), op.Title, op.StartsAt.UTC().Format("Jan 2 15:04")),
-			URL:   opURL(op.ID),
+			URL:   module.OpURL(op.ID),
 		})
 	}
 
@@ -1464,7 +1466,7 @@ func (app *Application) notifyOpEvents(ctx context.Context, c *notifyCollector, 
 			// reminded of again at its new time.
 			Key:   fmt.Sprintf("opremind|%d|%d", op.ID, op.StartsAt.Unix()),
 			Title: fmt.Sprintf("Fleet%s starts at %s EVE time: %s", forOwner(owner), op.StartsAt.UTC().Format("15:04"), op.Title),
-			URL:   opURL(op.ID),
+			URL:   module.OpURL(op.ID),
 		})
 	}
 }

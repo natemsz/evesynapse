@@ -29,6 +29,7 @@ import (
 	"github.com/alexedwards/scs/pgxstore"
 	"github.com/alexedwards/scs/v2"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/pgtest"
@@ -651,7 +652,7 @@ func TestRefreshCorpSnapshotsRoleMissing(t *testing.T) {
 			t.Errorf("snapshot %s missing after pass: %v", kind, err)
 		}
 	}
-	if st, err := q.GetSnapshotFetchState(ctx, db.GetSnapshotFetchStateParams{CharacterID: fixtureCharA, Kind: esi.SnapCorpMembers}); err != nil || st.State != fetchStateOK {
+	if st, err := q.GetSnapshotFetchState(ctx, db.GetSnapshotFetchStateParams{CharacterID: fixtureCharA, Kind: esi.SnapCorpMembers}); err != nil || st.State != module.FetchStateOK {
 		t.Errorf("members fetch state: %+v, %v; want ok", st, err)
 	}
 

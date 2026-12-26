@@ -9,11 +9,12 @@ package ideas
 import (
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html/template"
 	"strconv"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/humanize"

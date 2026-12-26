@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/standing"
 )
 
 // TestDiscordServerReclaimClearsPreviousOwnersRules: a server the
@@ -85,7 +86,7 @@ func TestDiscordServerReclaimClearsPreviousOwnersRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if guild.OwnerKind != ownerCorporation || guild.OwnerID != discordOtherCorp || guild.AddedBy != other.ID {
+	if guild.OwnerKind != standing.OwnerCorporation || guild.OwnerID != discordOtherCorp || guild.AddedBy != other.ID {
 		t.Fatalf("claimed server %+v", guild)
 	}
 	if rules, err := f.q.ListDiscordRoleRulesForGuild(f.ctx, discordCorpGuild); err != nil || len(rules) != 0 {

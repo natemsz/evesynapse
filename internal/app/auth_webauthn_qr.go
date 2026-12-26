@@ -8,7 +8,6 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"io"
 	"math/big"
@@ -23,6 +22,7 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 	"rsc.io/qr"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 )

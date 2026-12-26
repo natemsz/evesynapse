@@ -4,9 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"evesynapse/internal/app/module"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"maps"
 	"net/http"
 	"runtime/debug"
@@ -18,10 +16,13 @@ import (
 	"sync/atomic"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -1185,7 +1186,7 @@ func (c *cycleState) refreshCoreSnapshots(ctx context.Context, ch db.Character, 
 			break // don't keep pushing this character this cycle
 		}
 		if state, ok := states[kind]; ok && state.State == fetchStateError && !refusalDetail(state.Detail) {
-			app.recordCorpFetchState(ctx, ch.CharacterID, kind, fetchStateOK, "")
+			app.recordCorpFetchState(ctx, ch.CharacterID, kind, module.FetchStateOK, "")
 		}
 		c.refreshed++
 	}
@@ -2082,7 +2083,7 @@ func (app *Application) warmPlanetName(ctx context.Context, budget *warmBudget, 
 			// passes stop re-asking until the miss ages out.
 			if serr := app.queries.SetPlanetName(ctx, db.SetPlanetNameParams{
 				PlanetID: id, Name: "", State: esi.PlanetMissing,
-				ResolvedAt: timeSet(time.Now().UTC()),
+				ResolvedAt: module.TimeSet(time.Now().UTC()),
 			}); serr != nil {
 				logging.Errorf("worker: record planet miss %d: %v", id, serr)
 			}
@@ -2097,7 +2098,7 @@ func (app *Application) warmPlanetName(ctx context.Context, budget *warmBudget, 
 	app.esi.StorePlaceName(id, planet.Name)
 	if err := app.queries.SetPlanetName(ctx, db.SetPlanetNameParams{
 		PlanetID: id, Name: planet.Name, State: esi.PlanetResolved,
-		ResolvedAt: timeSet(time.Now().UTC()),
+		ResolvedAt: module.TimeSet(time.Now().UTC()),
 	}); err != nil {
 		logging.Errorf("worker: persist planet name %d: %v", id, err)
 	}

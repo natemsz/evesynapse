@@ -16,7 +16,6 @@ package app
 import (
 	"context"
 	"errors"
-	"evesynapse/internal/htmlsanitize"
 	"fmt"
 	"io"
 	"net/http"
@@ -25,10 +24,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
-
-	"github.com/jackc/pgx/v5"
+	"evesynapse/internal/htmlsanitize"
 )
 
 const (

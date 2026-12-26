@@ -2,12 +2,14 @@ package app
 
 import (
 	"context"
-	json "github.com/goccy/go-json"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
 
+	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 )
@@ -223,7 +225,7 @@ func (app *Application) searchCorporationTier(ctx context.Context, q string, lim
 			rows, err := app.queries.SearchCorporationRecordsByName(ctx, q)
 			out := make([]orgSearchRecord, 0, len(rows))
 			for _, row := range rows {
-				if payload, ok := decodeCorpPayload(row.Payload); ok {
+				if payload, ok := module.DecodeCorpPayload(row.Payload); ok {
 					out = append(out, orgSearchRecord{id: row.CorporationID, name: payload.Corp.Name, ticker: payload.Corp.Ticker})
 				}
 			}
@@ -237,7 +239,7 @@ func (app *Application) searchAllianceTier(ctx context.Context, q string, limOrg
 			rows, err := app.queries.SearchAllianceRecordsByName(ctx, q)
 			out := make([]orgSearchRecord, 0, len(rows))
 			for _, row := range rows {
-				if payload, ok := decodeAlliancePayload(row.Payload); ok {
+				if payload, ok := module.DecodeAlliancePayload(row.Payload); ok {
 					out = append(out, orgSearchRecord{id: row.AllianceID, name: payload.Alliance.Name, ticker: payload.Alliance.Ticker})
 				}
 			}

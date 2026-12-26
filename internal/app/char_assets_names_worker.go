@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -148,7 +149,7 @@ func (app *Application) warmCharacterAssetNames(ctx context.Context, ch db.Chara
 		return 0, false
 	}
 	if refresh {
-		app.recordCorpFetchState(ctx, ch.CharacterID, charAssetNamesKind, fetchStateOK, "")
+		app.recordCorpFetchState(ctx, ch.CharacterID, charAssetNamesKind, module.FetchStateOK, "")
 	}
 
 	answered := make(map[int64]string, len(names))

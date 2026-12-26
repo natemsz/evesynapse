@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
@@ -20,7 +22,6 @@ import (
 	"evesynapse/internal/markethistory"
 	"evesynapse/internal/pricing"
 	"evesynapse/internal/tradefees"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -44,12 +45,8 @@ var marketRegions = []marketRegionOption{
 	{10000042, "Metropolis"},
 }
 
-// marketHubStations is each hub region's main trade station
-// (defined once in pricing, which reads the hub book's spread).
-var marketHubStations = pricing.HubStations
-
 // marketHubSystems is the solar system of each hub station in
-// marketHubStations, used to check solarsystem and jump-range buy orders.
+// pricing.HubStations, used to check solarsystem and jump-range buy orders.
 var marketHubSystems = map[int64]int64{
 	10000002: 30000142, // Jita
 	10000043: 30002187, // Amarr
@@ -196,7 +193,7 @@ type marketMatch struct {
 type marketOrderRow struct {
 	Price   string // esi.FormatISK
 	Volume  string // esi.FormatInt of volume_remain
-	Loc     placeRef
+	Loc     module.PlaceRef
 	VsBest  string // "Best", "+1.2%", "-1.5%"
 	Range   string // buy order range label when present
 	SecText string // rounded system security ("0.9") when known in SDE
@@ -260,8 +257,8 @@ type marketItem struct {
 	BestBuy         string // esi.FormatISK, "" when no buy orders
 	BestSellVol     string // volume remaining at best sell
 	BestBuyVol      string // volume remaining at best buy
-	BestSellLoc     placeRef
-	BestBuyLoc      placeRef
+	BestSellLoc     module.PlaceRef
+	BestBuyLoc      module.PlaceRef
 	Spread          string // "12.3%", net of broker fees and sales tax; "" unless both sides exist and the book is deep enough
 	SpreadGross     string // the raw gap, "14.9%", kept as the card's secondary line
 	SpreadAt        string // where the spread is read: "Between best buy and best sell at the hub station"
@@ -471,7 +468,7 @@ type yourOrderRow struct {
 	Side   string // "Sell" or "Buy"
 	Left   string // volume remaining
 	Price  string
-	Loc    placeRef
+	Loc    module.PlaceRef
 	Status string
 	Bad    bool // undercut: highlighted
 }
@@ -650,7 +647,7 @@ func marketBrowseGroupRow(row db.SdeMarketGroup) marketBrowseGroup {
 // filtered out by an arbitrary cutoff.
 func (app *Application) recentHistoryRows(ctx context.Context, regionID, typeID int64, limit int) []db.MarketHistory {
 	if app.historyMemOn() {
-		return app.recentHistoryMem(marketKey{RegionID: regionID, TypeID: typeID}, limit)
+		return app.recentHistoryMem(module.MarketKey{RegionID: regionID, TypeID: typeID}, limit)
 	}
 	rows, err := app.queries.ListMarketHistory(ctx, db.ListMarketHistoryParams{
 		RegionID: regionID, TypeID: typeID, RowLimit: int64(limit),
@@ -817,7 +814,7 @@ func (app *Application) attachHistory(ctx context.Context, item *marketItem, typ
 				hubSell, hubBuy = ip.AskBest, ip.BidBest
 			}
 		}
-		if stationID, ok := marketHubStations[regionID]; ok {
+		if stationID, ok := pricing.HubStations[regionID]; ok {
 			broker, salesTax, _ = app.tradeRatesFor(ctx, viewer, stationID)
 		} else {
 			broker, salesTax = app.tradeRatesNoStation(viewer)
@@ -988,8 +985,8 @@ func nearDepthText(units int64, orders int) string {
 // that distinguishes "ESI has no trades for this" (empty state)
 // from "never asked" (pending state).
 func (app *Application) historyFetchSettled(ctx context.Context, regionID, typeID int64) bool {
-	state, err := app.queries.GetMarketFetchState(ctx, marketFetchKind("history", marketKey{RegionID: regionID, TypeID: typeID}))
-	return err == nil && state.State == fetchStateOK
+	state, err := app.queries.GetMarketFetchState(ctx, module.MarketFetchKind("history", module.MarketKey{RegionID: regionID, TypeID: typeID}))
+	return err == nil && state.State == module.FetchStateOK
 }
 
 // exactTypeLookupRetry is how long a background exact-name
@@ -1138,7 +1135,7 @@ func (app *Application) attachEstimatedValue(ctx context.Context, item *marketIt
 		note = pricing.JoinNotes(note, pricing.BookNote(ip.BidBest, ip.AskBest))
 	}
 	if item.EstimatedSell != "" {
-		item.EstimatedSellFig = priceNoted(item.EstimatedSell, "", note)
+		item.EstimatedSellFig = module.PriceNoted(item.EstimatedSell, "", note)
 	}
 	if int64(ip.RegionID) != item.RegionID || item.HubScope == "" {
 		name, _ := app.MarketRegionName(ctx, int64(ip.RegionID))
@@ -1362,7 +1359,7 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 	// The held book is served at any age, with its sweep time: the
 	// last whole book the sweep read is better than none.
 	held := app.heldHubBook(regionID)
-	key := marketKey{RegionID: regionID, TypeID: typeID}
+	key := module.MarketKey{RegionID: regionID, TypeID: typeID}
 	if anon && app.anonMarketBlocked() {
 		// The switch is off: only a book a signed-in view fetched lately.
 		e, ok := app.books.get(key, time.Now())
@@ -1434,7 +1431,7 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 			sellAnchor = app.viewBookAnchor(ctx, regionID, typeID)
 			buyAnchor = sellAnchor
 		}
-		fig = orderFigures(sells, buys, marketHubStations[regionID], sellAnchor, buyAnchor)
+		fig = orderFigures(sells, buys, pricing.HubStations[regionID], sellAnchor, buyAnchor)
 	}
 	if fromSnapshot != nil {
 		item.SellOrders = int(fromSnapshot.SellOrders)
@@ -1458,8 +1455,8 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 
 	// Places per view: most rows share a few stations, and each place
 	// costs name and SDE lookups.
-	places := make(map[[2]int64]placeRef, 16)
-	placeOf := func(locationID, systemID int64) placeRef {
+	places := make(map[[2]int64]module.PlaceRef, 16)
+	placeOf := func(locationID, systemID int64) module.PlaceRef {
 		k := [2]int64{locationID, systemID}
 		if ref, ok := places[k]; ok {
 			return ref
@@ -1525,7 +1522,7 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 			bestBuy, bestSell := item.BestBuyRaw, item.BestSellRaw
 			var broker, salesTax float64
 			var estimated bool
-			if stationID, ok := marketHubStations[regionID]; ok {
+			if stationID, ok := pricing.HubStations[regionID]; ok {
 				broker, salesTax, estimated = app.tradeRatesFor(ctx, viewer, stationID)
 			} else {
 				broker, salesTax = app.tradeRatesNoStation(viewer)
@@ -1738,7 +1735,7 @@ func (app *Application) storedBook(ctx context.Context, regionID, typeID int64) 
 // NPC station or system the SDE knows links to its page; a player
 // structure stays text. Cache-only on top of orderLocation's own
 // resolution.
-func (app *Application) orderPlace(ctx context.Context, locationID, systemID int64) placeRef {
+func (app *Application) orderPlace(ctx context.Context, locationID, systemID int64) module.PlaceRef {
 	id := locationID
 	if id == 0 {
 		id = systemID
@@ -1939,9 +1936,9 @@ func (app *Application) watchlistRows(ctx context.Context, entries []db.MarketWa
 	// Hover cards read the stat pack's stored 30-day lines, one
 	// read per region for the whole list.
 	if sparkOn {
-		keys := make([]sparkKey, len(out))
+		keys := make([]module.SparkKey, len(out))
 		for i, r := range out {
-			keys[i] = sparkKey{RegionID: r.RegionID, TypeID: r.TypeID}
+			keys[i] = module.SparkKey{RegionID: r.RegionID, TypeID: r.TypeID}
 		}
 		cards := app.priceSparks(ctx, keys)
 		for i := range out {

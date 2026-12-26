@@ -45,14 +45,11 @@ func basketLineSVG(points, dir string) template.HTML {
 	return template.HTML(`<svg class="bk-line ` + template.HTMLEscapeString(dir) + `" viewBox="0 0 60 16" width="60" height="16" aria-hidden="true"><polyline points="` + template.HTMLEscapeString(points) + `"/></svg>`)
 }
 
-// sparkKey is one priced figure's history: a type in a region.
-type sparkKey = module.SparkKey
-
 // priceSparks is the hover card for every figure a table lists (see
 // priceSparkPairs).
-func (app *Application) priceSparks(ctx context.Context, keys []sparkKey) map[sparkKey]template.HTML {
+func (app *Application) priceSparks(ctx context.Context, keys []module.SparkKey) map[module.SparkKey]template.HTML {
 	pairs := app.priceSparkPairs(ctx, keys)
-	out := make(map[sparkKey]template.HTML, len(pairs))
+	out := make(map[module.SparkKey]template.HTML, len(pairs))
 	for k, p := range pairs {
 		out[k] = p.Card
 	}
@@ -66,21 +63,21 @@ func (app *Application) priceSparks(ctx context.Context, keys []sparkKey) map[sp
 // A type traded everywhere at one price (PLEX) reads from its one
 // market. Keys without a stored line are absent, so their figures
 // render plain; lines exist for the hub regions the sweep stores.
-func (app *Application) priceSparkPairs(ctx context.Context, keys []sparkKey) map[sparkKey]module.PriceSpark {
+func (app *Application) priceSparkPairs(ctx context.Context, keys []module.SparkKey) map[module.SparkKey]module.PriceSpark {
 	byRegion := make(map[int64][]int64)
-	seen := make(map[sparkKey]bool, len(keys))
+	seen := make(map[module.SparkKey]bool, len(keys))
 	for _, k := range keys {
 		if k.TypeID == 0 || k.RegionID == 0 {
 			continue
 		}
-		read := sparkKey{RegionID: marketRegionForType(k.TypeID, k.RegionID), TypeID: k.TypeID}
+		read := module.SparkKey{RegionID: marketRegionForType(k.TypeID, k.RegionID), TypeID: k.TypeID}
 		if seen[read] {
 			continue
 		}
 		seen[read] = true
 		byRegion[read.RegionID] = append(byRegion[read.RegionID], read.TypeID)
 	}
-	pairs := make(map[sparkKey]module.PriceSpark, len(seen))
+	pairs := make(map[module.SparkKey]module.PriceSpark, len(seen))
 	for regionID, typeIDs := range byRegion {
 		rows, err := app.queries.ListMarketValueSparks(ctx, db.ListMarketValueSparksParams{RegionID: regionID, TypeIds: typeIDs})
 		if err != nil {
@@ -92,15 +89,15 @@ func (app *Application) priceSparkPairs(ctx context.Context, keys []sparkKey) ma
 			if r.Spark30d == "" {
 				continue
 			}
-			pairs[sparkKey{RegionID: regionID, TypeID: r.TypeID}] = module.PriceSpark{
+			pairs[module.SparkKey{RegionID: regionID, TypeID: r.TypeID}] = module.PriceSpark{
 				Card: storedSparkCard(r.Spark30d, r.Low30d, r.High30d, r.Mean30d, regionName),
 				Line: priceLineSVG(r.Spark30d),
 			}
 		}
 	}
-	out := make(map[sparkKey]module.PriceSpark, len(keys))
+	out := make(map[module.SparkKey]module.PriceSpark, len(keys))
 	for _, k := range keys {
-		if p, ok := pairs[sparkKey{RegionID: marketRegionForType(k.TypeID, k.RegionID), TypeID: k.TypeID}]; ok {
+		if p, ok := pairs[module.SparkKey{RegionID: marketRegionForType(k.TypeID, k.RegionID), TypeID: k.TypeID}]; ok {
 			out[k] = p
 		}
 	}
@@ -143,7 +140,7 @@ func storedSparkCardPeriod(points string, lo, hi, mean float64, regionName strin
 
 // PriceSparks is priceSparks for the signed-in reader, gated on
 // their hover-card switch (module.Deps).
-func (app *Application) PriceSparks(ctx context.Context, keys []sparkKey) map[sparkKey]template.HTML {
+func (app *Application) PriceSparks(ctx context.Context, keys []module.SparkKey) map[module.SparkKey]template.HTML {
 	if !app.sparksOn(ctx, app.UserID(ctx)) || len(keys) == 0 {
 		return nil
 	}
@@ -154,7 +151,7 @@ func (app *Application) PriceSparks(ctx context.Context, keys []sparkKey) map[sp
 // with the hover card for when the table reads as cards and drops the
 // column. Signed out, none; the card follows the reader's hover-card
 // switch, the line does not.
-func (app *Application) PriceSparkLines(ctx context.Context, keys []sparkKey) map[sparkKey]module.PriceSpark {
+func (app *Application) PriceSparkLines(ctx context.Context, keys []module.SparkKey) map[module.SparkKey]module.PriceSpark {
 	if app.UserID(ctx) == 0 || len(keys) == 0 {
 		return nil
 	}
@@ -187,11 +184,6 @@ func sparkFig(fig any, card template.HTML) template.HTML {
 // the table reads as cards and drops that column (data-spark-fallback).
 func sparkFigFallback(fig any, card template.HTML) template.HTML {
 	return sparkWrap(fig, card, true)
-}
-
-// priceNoted is module.PriceNoted, the one price note renderer.
-func priceNoted(fig any, card template.HTML, note string) template.HTML {
-	return module.PriceNoted(fig, card, note)
 }
 
 func sparkWrap(fig any, card template.HTML, fallback bool) template.HTML {

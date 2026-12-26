@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -66,13 +67,13 @@ func TestHistoryFiguresFromMemoryMatchTheQuery(t *testing.T) {
 				t.Fatalf("%s: seed stat: %v", name, err)
 			}
 		}
-		if err := q.UpsertMarketHistoryDays(ctx, historyDaysParams(marketKey{RegionID: region, TypeID: viaSQL}, answer)); err != nil {
+		if err := q.UpsertMarketHistoryDays(ctx, historyDaysParams(module.MarketKey{RegionID: region, TypeID: viaSQL}, answer)); err != nil {
 			t.Fatalf("%s: store SQL pair: %v", name, err)
 		}
 		if err := q.RefreshMarketRegionStatAvgVolume(ctx, db.RefreshMarketRegionStatAvgVolumeParams{RegionID: region, TypeID: viaSQL}); err != nil {
 			t.Fatalf("%s: SQL refresh: %v", name, err)
 		}
-		if landed, _ := app.storeHistoryReads(ctx, []historyRead{{key: marketKey{RegionID: region, TypeID: viaMem}, rows: answer}}); len(landed) != 1 {
+		if landed, _ := app.storeHistoryReads(ctx, []historyRead{{key: module.MarketKey{RegionID: region, TypeID: viaMem}, rows: answer}}); len(landed) != 1 {
 			t.Fatalf("%s: in-memory store landed %d pairs, want 1", name, len(landed))
 		}
 		if _, err := app.writeHistoryMem(ctx); err != nil {
@@ -114,7 +115,7 @@ func TestHistoryFiguresFromMemoryMatchTheQuery(t *testing.T) {
 func TestHistoryInMemoryWritesOnlyChangedDays(t *testing.T) {
 	app, _, q := buildCorpTestApp(t, &historyCountTransport{calls: map[[2]int64]int{}})
 	ctx := context.Background()
-	key := marketKey{RegionID: 10000002, TypeID: 34}
+	key := module.MarketKey{RegionID: 10000002, TypeID: 34}
 	if err := q.UpsertMarketHistoryDays(ctx, historyDaysParams(key, []esi.MarketHistoryDay{
 		{Date: "2026-11-01", Average: 5, Highest: 6, Lowest: 4, Volume: 100, OrderCount: 3},
 		{Date: "2026-11-02", Average: 6, Highest: 7, Lowest: 5, Volume: 110, OrderCount: 4},
@@ -194,7 +195,7 @@ func TestHistoryKeepsTheDailyStatWindow(t *testing.T) {
 	app, _, q := buildCorpTestApp(t, &historyCountTransport{calls: map[[2]int64]int{}})
 	ctx := context.Background()
 	now := time.Now().UTC()
-	key := marketKey{RegionID: 10000002, TypeID: 34}
+	key := module.MarketKey{RegionID: 10000002, TypeID: 34}
 	day := func(ago int) string { return now.AddDate(0, 0, -ago).Format(time.DateOnly) }
 	// A stored day from before the window, as an older install holds.
 	if _, err := app.db.ExecContext(ctx, `INSERT INTO market_history (region_id, type_id, date, average, highest, lowest, volume, order_count)
@@ -232,7 +233,7 @@ func TestHistoryKeepsTheDailyStatWindow(t *testing.T) {
 func TestHistoryWritesOnlyWhatTheTableLacks(t *testing.T) {
 	app, _, q := buildCorpTestApp(t, &historyCountTransport{calls: map[[2]int64]int{}})
 	ctx := context.Background()
-	key := marketKey{RegionID: 10000002, TypeID: 34}
+	key := module.MarketKey{RegionID: 10000002, TypeID: 34}
 	app.histMem = newHistoryMem()
 	if err := app.loadHistoryMem(ctx); err != nil {
 		t.Fatalf("load: %v", err)
@@ -259,7 +260,7 @@ func TestHistoryWritesOnlyWhatTheTableLacks(t *testing.T) {
 		if err := app.db.QueryRowContext(ctx, `SELECT xmin::text FROM market_history WHERE region_id = $1 AND type_id = $2 AND date = $3`, key.RegionID, key.TypeID, day).Scan(&h); err != nil {
 			t.Fatalf("history row: %v", err)
 		}
-		if err := app.db.QueryRowContext(ctx, `SELECT xmin::text FROM market_fetch_state WHERE kind = $1`, marketFetchKind("history", key)).Scan(&f); err != nil {
+		if err := app.db.QueryRowContext(ctx, `SELECT xmin::text FROM market_fetch_state WHERE kind = $1`, module.MarketFetchKind("history", key)).Scan(&f); err != nil {
 			t.Fatalf("fetch state: %v", err)
 		}
 		return h + "/" + f
@@ -326,7 +327,7 @@ func TestAggregateHistoryFromMemoryMatchesTheQuery(t *testing.T) {
 	}
 	// The full year counts as built, so both runs refresh the last three
 	// days of these items.
-	app.recordMarketFetch(ctx, aggregateHistorySeedKind, fetchStateOK, "")
+	app.recordMarketFetch(ctx, aggregateHistorySeedKind, module.FetchStateOK, "")
 	app.refreshAggregateHistory(ctx, []int64{35, 36}, now)
 	viaSQL := read()
 	if len(viaSQL) == 0 {

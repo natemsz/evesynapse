@@ -34,7 +34,7 @@ func (f *notifyFixture) savedFit(userID int64, name string, ship int64, public b
 
 func (f *notifyFixture) doctrines(corp int64) []db.Doctrine {
 	f.t.Helper()
-	rows, err := f.q.ListDoctrinesForOwner(f.ctx, db.ListDoctrinesForOwnerParams{OwnerKind: ownerCorporation, OwnerID: corp})
+	rows, err := f.q.ListDoctrinesForOwner(f.ctx, db.ListDoctrinesForOwnerParams{OwnerKind: standing.OwnerCorporation, OwnerID: corp})
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestDoctrines(t *testing.T) {
 		t.Fatalf("doctrines %+v, want the one, tidied", made)
 	}
 	d := made[0]
-	page := doctrineURL(d.ID)
+	page := module.DoctrineURL(d.ID)
 
 	// Fits: the keeper's own, a public one, never somebody's private one.
 	add := page + "/fits/add"
@@ -145,30 +145,30 @@ func TestDoctrines(t *testing.T) {
 	}
 
 	// Public fits: everyone's public fits and nothing else, by name and tag.
-	public0 := browse(member, publicFitsPath)
+	public0 := browse(member, module.PublicFitsPath)
 	mustContain(t, "public fits", public0, "Public Rifter", "Fixture Stranger", "/fittings/?public="+strconv.FormatInt(public, 10))
 	if strings.Contains(public0, "Fleet Guardian") || strings.Contains(public0, "Secret Loki") || strings.Contains(public0, "Shield Lokis") {
 		t.Fatal("public fits lists a corporate fit, a doctrine, or a private fit")
 	}
-	mustContain(t, "public fits by tag", browse(member, publicFitsPath+"?tag=FRIGATE"), "Public Rifter")
-	if strings.Contains(browse(member, publicFitsPath+"?tag=logi"), "Public Rifter") || strings.Contains(browse(member, publicFitsPath+"?q=loki"), "Public Rifter") {
+	mustContain(t, "public fits by tag", browse(member, module.PublicFitsPath+"?tag=FRIGATE"), "Public Rifter")
+	if strings.Contains(browse(member, module.PublicFitsPath+"?tag=logi"), "Public Rifter") || strings.Contains(browse(member, module.PublicFitsPath+"?q=loki"), "Public Rifter") {
 		t.Fatal("public fits ignores its filters")
 	}
-	mustContain(t, "public fits for their owner", browse(stranger, publicFitsPath), "Public Rifter", "/fittings/?local="+strconv.FormatInt(public, 10))
+	mustContain(t, "public fits for their owner", browse(stranger, module.PublicFitsPath), "Public Rifter", "/fittings/?local="+strconv.FormatInt(public, 10))
 
 	// Only a keeper who came from a doctrine gets the add buttons, on either page.
 	chosen := "?for=" + strconv.FormatInt(d.ID, 10)
-	if strings.Contains(browse(member, doctrineFitsPath+chosen)+browse(member, publicFitsPath+chosen), "/fits/add") {
+	if strings.Contains(browse(member, doctrineFitsPath+chosen)+browse(member, module.PublicFitsPath+chosen), "/fits/add") {
 		t.Fatal("a member is offered the add-to-doctrine buttons")
 	}
 	mustContain(t, "corporate fits for a keeper", browse(director, doctrineFitsPath+chosen), page+"/fits/add", `name="copy"`)
-	mustContain(t, "public fits for a keeper", browse(director, publicFitsPath+chosen), page+"/fits/add", `name="public"`)
+	mustContain(t, "public fits for a keeper", browse(director, module.PublicFitsPath+chosen), page+"/fits/add", `name="public"`)
 	// A keeper's own public fit adds as one of their saved fits, and the
 	// browser keeps the doctrine in its address, so after one add the
 	// next can follow.
 	ownPublic := f.savedFit(f.userID, "Keeper Rifter", 587, true, ``)
-	mustContain(t, "own public fit for a keeper", browse(director, publicFitsPath+chosen), `name="fit" value="`+strconv.FormatInt(ownPublic, 10)+`"`)
-	if _, back := f.post(director, add, url.Values{"fit": {strconv.FormatInt(ownPublic, 10)}, "next": {publicFitsPath + chosen}}); back != publicFitsPath+chosen {
+	mustContain(t, "own public fit for a keeper", browse(director, module.PublicFitsPath+chosen), `name="fit" value="`+strconv.FormatInt(ownPublic, 10)+`"`)
+	if _, back := f.post(director, add, url.Values{"fit": {strconv.FormatInt(ownPublic, 10)}, "next": {module.PublicFitsPath + chosen}}); back != module.PublicFitsPath+chosen {
 		t.Fatalf("adding a public fit went back to %q, want the browser still choosing for the doctrine", back)
 	}
 	added, _ := f.q.ListDoctrineFits(f.ctx, []int64{d.ID})
@@ -225,7 +225,7 @@ func TestDoctrines(t *testing.T) {
 	if len(ops) != 1 || ops[0].DoctrineID != d.ID || ops[0].Doctrine != "Shield Lokis" {
 		t.Fatalf("ops %+v, want the one naming the doctrine", ops)
 	}
-	_, body = getPage(t, f.app, member, opURL(ops[0].ID))
+	_, body = getPage(t, f.app, member, module.OpURL(ops[0].ID))
 	mustContain(t, "op page", body, `<a href="`+page+`">Shield Lokis</a>`, "Doctrine fits", "Fleet Guardian")
 
 	// Handing it on: an accountant keeps doctrines once the director says so.
@@ -282,7 +282,7 @@ func TestCommunityDoctrineAccessAndFleetCopy(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	owner := orgOwner{Kind: ownerCommunity, ID: community.ID}
+	owner := standing.Owner{Kind: standing.OwnerCommunity, ID: community.ID}
 	list := func() []db.Doctrine {
 		rows, err := f.q.ListDoctrinesForOwner(f.ctx, db.ListDoctrinesForOwnerParams{OwnerKind: owner.Kind, OwnerID: owner.ID})
 		if err != nil {
@@ -301,7 +301,7 @@ func TestCommunityDoctrineAccessAndFleetCopy(t *testing.T) {
 		t.Fatalf("doctrines %+v, want one that names no real corporation", made)
 	}
 	d := made[0]
-	page := doctrineURL(d.ID)
+	page := module.DoctrineURL(d.ID)
 	fitID, err := f.q.AddDoctrineFit(f.ctx, db.AddDoctrineFitParams{
 		DoctrineID: d.ID, Name: "Fleet Caracal", ShipTypeID: 621, ItemsJson: `{"shipTypeId":621,"items":[]}`, FleetRole: "DPS", AddedAt: now,
 	})
@@ -324,7 +324,7 @@ func TestCommunityDoctrineAccessAndFleetCopy(t *testing.T) {
 	if !pilot.readsDoctrine(owner, module.DoctrineMembers) {
 		t.Fatal("a verified pilot in the community cannot read its doctrine")
 	}
-	if pilot.readsDoctrine(orgOwner{Kind: ownerCorporation, ID: discordCorp}, module.DoctrineMembers) {
+	if pilot.readsDoctrine(standing.Owner{Kind: standing.OwnerCorporation, ID: discordCorp}, module.DoctrineMembers) {
 		t.Fatal("a verified pilot's public corporation read that corporation's doctrine")
 	}
 	f.post(leader, page+"/save", url.Values{"name": {d.Name}, "visibility": {module.DoctrinePublic}})
@@ -369,19 +369,19 @@ func TestFitToolOpensLibraryFits(t *testing.T) {
 	seedSnapshot(t, q, fixtureCharA, esi.SnapCorpRoles, esi.CharacterRoles{Roles: []string{"Director"}})
 
 	postForm(t, app, cookie, "/doctrines/create", url.Values{"corporation": {"98000001"}, "name": {"Blaster boats"}})
-	made, _ := q.ListDoctrinesForOwner(ctx, db.ListDoctrinesForOwnerParams{OwnerKind: ownerCorporation, OwnerID: discordCorp})
+	made, _ := q.ListDoctrinesForOwner(ctx, db.ListDoctrinesForOwnerParams{OwnerKind: standing.OwnerCorporation, OwnerID: discordCorp})
 	if len(made) != 1 {
 		t.Fatalf("%d doctrine(s), want one", len(made))
 	}
-	postForm(t, app, cookie, doctrineURL(made[0].ID)+"/fits/add", url.Values{
+	postForm(t, app, cookie, module.DoctrineURL(made[0].ID)+"/fits/add", url.Values{
 		"eft": {"[Fixture Frigate, Pasted Boat]\nFixture Blaster\nBogus Module X9\n"}, "fleet_role": {"DPS"},
 	})
-	postForm(t, app, cookie, doctrineURL(made[0].ID)+"/fits/add", url.Values{"eft": {"not a fit at all"}})
+	postForm(t, app, cookie, module.DoctrineURL(made[0].ID)+"/fits/add", url.Values{"eft": {"not a fit at all"}})
 	fits, _ := q.ListDoctrineFits(ctx, []int64{made[0].ID})
 	if len(fits) != 1 || fits[0].Name != "Pasted Boat" || fits[0].ShipTypeID != fitShipID || fits[0].FleetRole != "DPS" {
 		t.Fatalf("pasted fits %+v", fits)
 	}
-	_, body := getPage(t, app, cookie, doctrineURL(made[0].ID))
+	_, body := getPage(t, app, cookie, module.DoctrineURL(made[0].ID))
 	mustContain(t, "doctrine page", body, "[Fixture Frigate, Pasted Boat]", "Fixture Blaster", "Keep this doctrine")
 
 	// Its fits list what they hold, and carry their text to copy.
@@ -396,12 +396,12 @@ func TestFitToolOpensLibraryFits(t *testing.T) {
 	}})
 	_, suggested := getPage(t, app, cookie, "/doctrines/suggest?scope=myfits&q=ingame")
 	mustContain(t, "in-game fit suggestions", suggested, "Ingame Boat", `"value":"eve:90000001:42"`, "in game on Fixture Ceo")
-	postForm(t, app, cookie, doctrineURL(made[0].ID)+"/fits/add", url.Values{"pick": {"eve:90000002:42"}})
-	postForm(t, app, cookie, doctrineURL(made[0].ID)+"/fits/add", url.Values{"pick": {"eve:90000001:42"}, "fit_name": {"Ingame Boat"}})
+	postForm(t, app, cookie, module.DoctrineURL(made[0].ID)+"/fits/add", url.Values{"pick": {"eve:90000002:42"}})
+	postForm(t, app, cookie, module.DoctrineURL(made[0].ID)+"/fits/add", url.Values{"pick": {"eve:90000001:42"}, "fit_name": {"Ingame Boat"}})
 	if all, _ := q.ListDoctrineFits(ctx, []int64{made[0].ID}); len(all) != 2 || all[1].Name != "Ingame Boat" || all[1].ShipTypeID != fitShipID {
 		t.Fatalf("after adding an in-game fit: %+v", all)
 	}
-	_, body = getPage(t, app, cookie, doctrineURL(made[0].ID))
+	_, body = getPage(t, app, cookie, module.DoctrineURL(made[0].ID))
 	mustContain(t, "doctrine page for a keeper with no saved fits", body, "Search your saved and in-game fits")
 
 	author, _ := q.CreateUser(ctx)

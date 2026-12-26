@@ -2,9 +2,9 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
 )

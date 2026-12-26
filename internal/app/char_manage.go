@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -10,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -81,7 +81,7 @@ func portraitOfAny(id any, size int) string {
 // still linked, else the first linked character, the same
 // fallback the per-character pages use. A nil result (signed out,
 // dev session, no characters, DB trouble) hides the switcher.
-func (app *Application) switcherEntries(ctx context.Context) []switcherEntry {
+func (app *Application) switcherEntries(ctx context.Context) []module.SwitcherEntry {
 	return app.switcherEntriesFor(ctx, app.sessionCharacters(ctx))
 }
 
@@ -140,20 +140,20 @@ func (app *Application) sessionCharacters(ctx context.Context) []db.Character {
 
 // switcherEntriesFor builds the switcher model from an account's
 // characters.
-func (app *Application) switcherEntriesFor(ctx context.Context, characters []db.Character) []switcherEntry {
+func (app *Application) switcherEntriesFor(ctx context.Context, characters []db.Character) []module.SwitcherEntry {
 	if len(characters) == 0 {
 		return nil
 	}
 	acting := app.actingCharacterID(ctx, characters)
-	entries := make([]switcherEntry, 0, len(characters))
+	entries := make([]module.SwitcherEntry, 0, len(characters))
 	for _, ch := range characters {
-		entries = append(entries, switcherEntry{
+		entries = append(entries, module.SwitcherEntry{
 			ID:          ch.CharacterID,
 			Name:        ch.Name,
 			Tags:        ch.Tags,
 			PortraitURL: portraitURL(ch.CharacterID, 32),
 			Active:      ch.CharacterID == acting,
-			Relink:      !characterSyncs(ch),
+			Relink:      !module.CharacterSyncs(ch),
 		})
 	}
 	return entries
@@ -245,7 +245,7 @@ func (app *Application) managedCharacterRow(ctx context.Context, ch db.Character
 		row.StateLabel = "Linked"
 	}
 	if ch.LinkStateAt.Valid {
-		row.Since = rfc3339(ch.LinkStateAt.Time)
+		row.Since = module.RFC3339(ch.LinkStateAt.Time)
 	}
 
 	if mapping, err := app.queries.GetCharacterCorporation(ctx, ch.CharacterID); err == nil {

@@ -1,14 +1,14 @@
 package calendar
 
 import (
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/humanize"
 	"net/http"
 	"sort"
 	"strconv"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 

@@ -17,12 +17,13 @@ package app
 import (
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"math"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"

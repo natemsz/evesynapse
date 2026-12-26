@@ -10,12 +10,13 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
-	json "github.com/goccy/go-json"
 	"net/http"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	"evesynapse/internal/humanize"
@@ -471,10 +472,10 @@ func (app *Application) handleScanCompare(w http.ResponseWriter, r *http.Request
 				}
 			}
 			if aRes.DScan.Value > 0 {
-				dd.ValueBefore = iskCompact(aRes.DScan.Value)
+				dd.ValueBefore = humanize.ISKCompact(aRes.DScan.Value)
 			}
 			if bRes.DScan.Value > 0 {
-				dd.ValueAfter = iskCompact(bRes.DScan.Value)
+				dd.ValueAfter = humanize.ISKCompact(bRes.DScan.Value)
 			}
 			v.DScan = dd
 		case aRes.Local != nil:

@@ -2,13 +2,15 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/balancechart"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"time"
 
+	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/balancechart"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
 )
@@ -222,8 +224,8 @@ func newKPITrend(now, then float64, since string) *kpiTrend {
 	}
 	return &kpiTrend{
 		Up:    pct > 0,
-		Delta: fmt.Sprintf("%s (%+.1f%%)", iskCompactSigned(now-then), pct),
-		Text:  fmt.Sprintf("%s ISK (%+.1f%%) over %s", iskCompactSigned(now-then), pct, since),
+		Delta: fmt.Sprintf("%s (%+.1f%%)", humanize.ISKCompactSigned(now-then), pct),
+		Text:  fmt.Sprintf("%s ISK (%+.1f%%) over %s", humanize.ISKCompactSigned(now-then), pct, since),
 		Since: since,
 	}
 }

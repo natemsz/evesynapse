@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 )
@@ -181,7 +182,7 @@ func (app *Application) noteTypingGuess(ctx context.Context, box string, kind pa
 func (app *Application) noteTypingPilotGuess(ctx context.Context, box string, id int64, now time.Time) {
 	app.noteTypingGuess(ctx, box, pageWantPilot, id, 0, now)
 	if err := app.queries.UpsertPilotWant(ctx, db.UpsertPilotWantParams{
-		CharacterID: id, Priority: wantTyping, NotedAt: timeSet(now),
+		CharacterID: id, Priority: wantTyping, NotedAt: module.TimeSet(now),
 	}); err != nil {
 		logging.Errorf("typing: note pilot guess %d for box %q: %v", id, box, err)
 	}
@@ -191,7 +192,7 @@ func (app *Application) noteTypingPilotGuess(ctx context.Context, box string, id
 func (app *Application) noteTypingCorporationGuess(ctx context.Context, box string, id int64, now time.Time) {
 	app.noteTypingGuess(ctx, box, pageWantCorporation, id, 0, now)
 	if err := app.queries.UpsertCorporationWant(ctx, db.UpsertCorporationWantParams{
-		CorporationID: id, Priority: wantTyping, NotedAt: timeSet(now),
+		CorporationID: id, Priority: wantTyping, NotedAt: module.TimeSet(now),
 	}); err != nil {
 		logging.Errorf("typing: note corporation guess %d for box %q: %v", id, box, err)
 	}
@@ -201,7 +202,7 @@ func (app *Application) noteTypingCorporationGuess(ctx context.Context, box stri
 func (app *Application) noteTypingAllianceGuess(ctx context.Context, box string, id int64, now time.Time) {
 	app.noteTypingGuess(ctx, box, pageWantAlliance, id, 0, now)
 	if err := app.queries.UpsertAllianceWant(ctx, db.UpsertAllianceWantParams{
-		AllianceID: id, Priority: wantTyping, NotedAt: timeSet(now),
+		AllianceID: id, Priority: wantTyping, NotedAt: module.TimeSet(now),
 	}); err != nil {
 		logging.Errorf("typing: note alliance guess %d for box %q: %v", id, box, err)
 	}
@@ -224,7 +225,7 @@ func (app *Application) noteTypingHistoryGuess(ctx context.Context, box string, 
 func (app *Application) noteTypingDetailGuess(ctx context.Context, box string, typeID int64, now time.Time) {
 	app.noteTypingGuess(ctx, box, pageWantTypeDescription, typeID, 0, now)
 	if err := app.queries.UpsertTypeDetailWant(ctx, db.UpsertTypeDetailWantParams{
-		TypeID: typeID, Priority: wantTyping, NotedAt: timeSet(now),
+		TypeID: typeID, Priority: wantTyping, NotedAt: module.TimeSet(now),
 	}); err != nil {
 		logging.Errorf("typing: note detail guess %d for box %q: %v", typeID, box, err)
 	}

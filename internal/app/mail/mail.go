@@ -3,9 +3,6 @@ package mail
 import (
 	"context"
 	"errors"
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/htmlsanitize"
-	"evesynapse/internal/humanize"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -14,8 +11,11 @@ import (
 	"strconv"
 	"strings"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/htmlsanitize"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 

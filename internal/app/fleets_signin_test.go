@@ -15,7 +15,7 @@ import (
 // a fleet that asks for an EVE sign-in keeps where it forms up from a
 // signed-out visitor, and one that asks nothing shows it to anyone.
 func TestFleetSignInDecidesWhoSignsUpAndSeesTheFormUp(t *testing.T) {
-	op := db.Op{ID: 1, OwnerKind: ownerCommunity, OwnerID: 5, Visibility: fleetPublic, JoinGate: joinAnyone, SignIn: signInScopes}
+	op := db.Op{ID: 1, OwnerKind: standing.OwnerCommunity, OwnerID: 5, Visibility: fleetPublic, JoinGate: joinAnyone, SignIn: signInScopes}
 	account := fleetViewer{UserID: 9, Standing: standing.New(), plans: map[string]bool{},
 		Characters: []accountCharacter{{CharacterID: 1, Name: "Granted"}, {CharacterID: 2, Name: "Not yet"}},
 		scopes:     map[int64]string{1: strings.Join(fleetPilotScopes, " "), 2: "esi-killmails.read_killmails.v1"}}

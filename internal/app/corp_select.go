@@ -2,15 +2,16 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/standing"
 )
 
 // ---------------------------------------------------------------------------
@@ -22,9 +23,6 @@ import (
 // the top of the page, the character selector's look, switches between
 // the ones the page is offered for.
 // ---------------------------------------------------------------------------
-
-// corpOption is one corporation in the selector.
-type corpOption = module.OwnerOption
 
 // npcCorporation reports whether an id is one of the game's own
 // corporations, which nobody runs: they have no directors, so no
@@ -46,7 +44,7 @@ func (app *Application) playerCorps(ctx context.Context, userID int64) []int64 {
 // pickCorporation chooses the page's corporation among those offered:
 // the one the address names, else the one the character in use is in,
 // else the first. It returns 0 when none is offered.
-func (app *Application) pickCorporation(ctx context.Context, r *http.Request, offered []int64) (int64, []corpOption) {
+func (app *Application) pickCorporation(ctx context.Context, r *http.Request, offered []int64) (int64, []module.OwnerOption) {
 	if len(offered) == 0 {
 		return 0, nil
 	}
@@ -60,9 +58,9 @@ func (app *Application) pickCorporation(ctx context.Context, r *http.Request, of
 	if id, err := strconv.ParseInt(r.URL.Query().Get("corporation"), 10, 64); err == nil && has(id) {
 		active = id
 	}
-	options := make([]corpOption, 0, len(offered))
+	options := make([]module.OwnerOption, 0, len(offered))
 	for _, corp := range offered {
-		options = append(options, corpOption{ID: corp, Name: app.CorpDisplayName(ctx, corp), Active: corp == active, Param: "corporation", Value: strconv.FormatInt(corp, 10)})
+		options = append(options, module.OwnerOption{ID: corp, Name: app.CorpDisplayName(ctx, corp), Active: corp == active, Param: "corporation", Value: strconv.FormatInt(corp, 10)})
 	}
 	return active, options
 }
@@ -71,35 +69,35 @@ func (app *Application) pickCorporation(ctx context.Context, r *http.Request, of
 // alliance's directors run (groups, Discord servers): among the owners
 // offered, the one the address names (?owner=), else the corporation
 // the character in use is in, else the first.
-func (app *Application) PickOwner(ctx context.Context, r *http.Request, offered []orgOwner) (orgOwner, []corpOption, bool) {
+func (app *Application) PickOwner(ctx context.Context, r *http.Request, offered []standing.Owner) (standing.Owner, []module.OwnerOption, bool) {
 	if len(offered) == 0 {
-		return orgOwner{}, nil, false
+		return standing.Owner{}, nil, false
 	}
 	active := offered[0]
 	if row, err := app.queries.GetCharacterCorporation(ctx, sessionCharID(app.sessions, ctx)); err == nil {
-		if mine := (orgOwner{Kind: ownerCorporation, ID: row.CorporationID}); ownersInclude(offered, mine) {
+		if mine := (standing.Owner{Kind: standing.OwnerCorporation, ID: row.CorporationID}); standing.Includes(offered, mine) {
 			active = mine
 		}
 	}
 	if id, err := strconv.ParseInt(r.URL.Query().Get("corporation"), 10, 64); err == nil {
 		// An address from before the page had owners.
-		if named := (orgOwner{Kind: ownerCorporation, ID: id}); ownersInclude(offered, named) {
+		if named := (standing.Owner{Kind: standing.OwnerCorporation, ID: id}); standing.Includes(offered, named) {
 			active = named
 		}
 	}
-	if named, ok := parseAnyOwner(r.URL.Query().Get("owner")); ok && ownersInclude(offered, named) {
+	if named, ok := standing.ParseAnyOwner(r.URL.Query().Get("owner")); ok && standing.Includes(offered, named) {
 		active = named
 	}
-	options := make([]corpOption, 0, len(offered))
+	options := make([]module.OwnerOption, 0, len(offered))
 	for _, owner := range offered {
 		name := app.OwnerName(ctx, owner)
 		switch owner.Kind {
-		case ownerAlliance:
+		case standing.OwnerAlliance:
 			name += " (alliance)"
-		case ownerCommunity:
+		case standing.OwnerCommunity:
 			name += " (community)"
 		}
-		options = append(options, corpOption{ID: owner.ID, Name: name, Active: owner == active, Param: "owner", Value: owner.Key()})
+		options = append(options, module.OwnerOption{ID: owner.ID, Name: name, Active: owner == active, Param: "owner", Value: owner.Key()})
 	}
 	return active, options, true
 }
@@ -154,7 +152,7 @@ func (app *Application) handleCorpSettings(w http.ResponseWriter, r *http.Reques
 	data.CorpSettings = view
 	corp, options := app.pickCorporation(ctx, r, app.directedCorps(ctx, app.userID(ctx)))
 	if corp != 0 {
-		owner := orgOwner{Kind: ownerCorporation, ID: corp}
+		owner := standing.Owner{Kind: standing.OwnerCorporation, ID: corp}
 		view.ID, view.Head = corp, app.OwnerHead(ctx, owner, options, module.OwnerSettings)
 		// Fleets are offered only to holders of the ops manager roles, so
 		// a setting cannot be used to get around OPS_MANAGER_ROLES.
@@ -186,7 +184,7 @@ func (app *Application) handleCorpSettingsSave(w http.ResponseWriter, r *http.Re
 		app.flashBack(w, r, corpSettingsPath)("Only a director or the CEO of the corporation can change its settings.")
 		return
 	}
-	owner := orgOwner{Kind: ownerCorporation, ID: corp}
+	owner := standing.Owner{Kind: standing.OwnerCorporation, ID: corp}
 	// Only a holder of the ops manager roles hands fleets on, and a form
 	// without the field leaves the choice alone.
 	setsFleets := r.Form.Has("fleets_who") && app.HoldsProgramme(ctx, st, owner, permFleets)
@@ -227,7 +225,7 @@ type corpHandOff struct {
 
 // saveCorpSettings stores the whole form in one transaction, so a save
 // that fails part way changes nothing.
-func (app *Application) saveCorpSettings(ctx context.Context, owner orgOwner, choices []corpHandOff, policy string, by int64, now time.Time) error {
+func (app *Application) saveCorpSettings(ctx context.Context, owner standing.Owner, choices []corpHandOff, policy string, by int64, now time.Time) error {
 	tx, err := app.pool.Begin(ctx)
 	if err != nil {
 		return err

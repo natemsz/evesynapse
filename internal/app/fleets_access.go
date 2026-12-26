@@ -73,7 +73,7 @@ const pilotAffiliationMaxAge = 24 * time.Hour
 // fleetViewer is who is asking: an account, a verified pilot, or nobody.
 type fleetViewer struct {
 	UserID     int64
-	Standing   orgStanding
+	Standing   standing.Standing
 	Characters []accountCharacter
 	Pilot      *fleetPilot
 	// scopes are what each of an account's characters granted, for a
@@ -177,37 +177,37 @@ func (v fleetViewer) characterIDs() []int64 {
 
 // owners lists every owner the viewer belongs to, once each:
 // corporations, then alliances, then communities.
-func (v fleetViewer) owners() []orgOwner {
+func (v fleetViewer) owners() []standing.Owner {
 	seen := map[string]bool{}
-	var corps, alliances, communities []orgOwner
-	add := func(list *[]orgOwner, o orgOwner) {
+	var corps, alliances, communities []standing.Owner
+	add := func(list *[]standing.Owner, o standing.Owner) {
 		if o.ID != 0 && !seen[o.Key()] {
 			seen[o.Key()] = true
 			*list = append(*list, o)
 		}
 	}
 	if p := v.Pilot; p != nil {
-		add(&corps, orgOwner{Kind: ownerCorporation, ID: p.CorporationID})
-		add(&alliances, orgOwner{Kind: ownerAlliance, ID: p.AllianceID})
+		add(&corps, standing.Owner{Kind: standing.OwnerCorporation, ID: p.CorporationID})
+		add(&alliances, standing.Owner{Kind: standing.OwnerAlliance, ID: p.AllianceID})
 		for _, id := range slices.Sorted(maps.Keys(p.Communities)) {
-			add(&communities, orgOwner{Kind: ownerCommunity, ID: id})
+			add(&communities, standing.Owner{Kind: standing.OwnerCommunity, ID: id})
 		}
 	}
 	for _, c := range v.Characters {
 		for _, corp := range slices.Sorted(maps.Keys(c.Standing.Corps)) {
-			add(&corps, orgOwner{Kind: ownerCorporation, ID: corp})
-			add(&alliances, orgOwner{Kind: ownerAlliance, ID: c.Standing.Alliance[corp]})
+			add(&corps, standing.Owner{Kind: standing.OwnerCorporation, ID: corp})
+			add(&alliances, standing.Owner{Kind: standing.OwnerAlliance, ID: c.Standing.Alliance[corp]})
 		}
 		for _, id := range slices.Sorted(maps.Keys(c.Standing.Communities)) {
-			add(&communities, orgOwner{Kind: ownerCommunity, ID: id})
+			add(&communities, standing.Owner{Kind: standing.OwnerCommunity, ID: id})
 		}
 	}
 	return append(append(corps, alliances...), communities...)
 }
 
 // planOwners lists the owners the account may plan fleets for.
-func (v fleetViewer) planOwners() []orgOwner {
-	var out []orgOwner
+func (v fleetViewer) planOwners() []standing.Owner {
+	var out []standing.Owner
 	for _, o := range v.owners() {
 		if v.plans[o.Key()] {
 			out = append(out, o)
@@ -218,17 +218,17 @@ func (v fleetViewer) planOwners() []orgOwner {
 
 // belongs reports whether the viewer is in an owner. A pilot counts by
 // its public affiliation and its community places.
-func (v fleetViewer) belongs(owner orgOwner) bool {
+func (v fleetViewer) belongs(owner standing.Owner) bool {
 	p := v.Pilot
 	if p == nil {
 		return v.UserID != 0 && v.Standing.Belongs(owner)
 	}
 	switch owner.Kind {
-	case ownerCorporation:
+	case standing.OwnerCorporation:
 		return p.CorporationID != 0 && p.CorporationID == owner.ID
-	case ownerAlliance:
+	case standing.OwnerAlliance:
 		return p.AllianceID != 0 && p.AllianceID == owner.ID
-	case ownerCommunity:
+	case standing.OwnerCommunity:
 		return p.Communities[owner.ID]
 	}
 	return false
@@ -237,20 +237,20 @@ func (v fleetViewer) belongs(owner orgOwner) bool {
 // meets reports whether the viewer satisfies one rule of a fleet. A
 // pilot can meet a member, corporation or community group rule, and
 // never one that rests on an account or an in-game role.
-func (v fleetViewer) meets(owner orgOwner, rule standing.Rule) bool {
+func (v fleetViewer) meets(owner standing.Owner, rule standing.Rule) bool {
 	p := v.Pilot
 	if p == nil {
 		return v.UserID != 0 && v.Standing.Meets(owner, rule)
 	}
 	switch rule.Kind {
-	case ruleMember:
+	case standing.RuleMember:
 		return v.belongs(owner)
-	case ruleCorp:
+	case standing.RuleCorp:
 		corp, _ := strconv.ParseInt(rule.Ref, 10, 64)
 		return corp != 0 && corp == p.CorporationID && v.belongs(owner)
-	case ruleGroup:
+	case standing.RuleGroup:
 		group, _ := strconv.ParseInt(rule.Ref, 10, 64)
-		return owner.Kind == ownerCommunity && p.Groups[group]
+		return owner.Kind == standing.OwnerCommunity && p.Groups[group]
 	}
 	return false
 }
@@ -275,7 +275,7 @@ func (v fleetViewer) commands(op db.Op, commanders []int64) bool {
 }
 
 // opOwner is who a fleet belongs to.
-func opOwner(op db.Op) orgOwner { return orgOwner{Kind: op.OwnerKind, ID: op.OwnerID} }
+func opOwner(op db.Op) standing.Owner { return standing.Owner{Kind: op.OwnerKind, ID: op.OwnerID} }
 
 // fleetFacts is what the access decision needs to know about a fleet
 // beyond its own row.
@@ -394,7 +394,7 @@ var fleetPilotScopes = []string{
 	"esi-location.read_ship_type.v1",
 }
 
-func (v fleetViewer) meetsAny(owner orgOwner, rules []standing.Rule) bool {
+func (v fleetViewer) meetsAny(owner standing.Owner, rules []standing.Rule) bool {
 	for _, rule := range rules {
 		if v.meets(owner, rule) {
 			return true
@@ -406,7 +406,7 @@ func (v fleetViewer) meetsAny(owner orgOwner, rules []standing.Rule) bool {
 // signers lists the viewer's characters that may sign up. Under a rule
 // each character has to meet it alone: one character's role does not
 // let its alts on the roster.
-func (v fleetViewer) signers(op db.Op, owner orgOwner, joinRules []standing.Rule) []accountCharacter {
+func (v fleetViewer) signers(op db.Op, owner standing.Owner, joinRules []standing.Rule) []accountCharacter {
 	if p := v.Pilot; p != nil {
 		switch op.JoinGate {
 		case joinAccount:
@@ -494,12 +494,12 @@ func (app *Application) fleetFactsFor(ctx context.Context, v fleetViewer, ops []
 // what the viewer's own standing already holds, so no choice scans the
 // known corporations. keep carries a stored rule the viewer could not
 // have picked, so another manager's choice survives an edit.
-func (app *Application) fleetRuleChoices(ctx context.Context, v fleetViewer, owner orgOwner, keep ...string) []whoChoice {
-	out := []whoChoice{{ruleMember, "Members of the " + owner.Kind}}
-	if owner.Kind == ownerAlliance {
+func (app *Application) fleetRuleChoices(ctx context.Context, v fleetViewer, owner standing.Owner, keep ...string) []whoChoice {
+	out := []whoChoice{{standing.RuleMember, "Members of the " + owner.Kind}}
+	if owner.Kind == standing.OwnerAlliance {
 		for _, corp := range slices.Sorted(maps.Keys(v.Standing.Corps)) {
 			if v.Standing.Alliance[corp] == owner.ID {
-				out = append(out, whoChoice{ruleCorp + ":" + strconv.FormatInt(corp, 10), "Members of " + app.CorpDisplayName(ctx, corp)})
+				out = append(out, whoChoice{standing.RuleCorp + ":" + strconv.FormatInt(corp, 10), "Members of " + app.CorpDisplayName(ctx, corp)})
 			}
 		}
 	}
@@ -508,9 +508,9 @@ func (app *Application) fleetRuleChoices(ctx context.Context, v fleetViewer, own
 		logging.Errorf("fleets: groups of %s: %v", owner.Key(), err)
 	}
 	for _, group := range groups {
-		out = append(out, whoChoice{ruleGroup + ":" + strconv.FormatInt(group.ID, 10), "Group: " + group.Name})
+		out = append(out, whoChoice{standing.RuleGroup + ":" + strconv.FormatInt(group.ID, 10), "Group: " + group.Name})
 	}
-	if owner.Kind == ownerCorporation {
+	if owner.Kind == standing.OwnerCorporation {
 		out = append(out, eveRoleChoices()...)
 	}
 	for _, value := range keep {

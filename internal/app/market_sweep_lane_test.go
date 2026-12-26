@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -254,7 +255,7 @@ func TestOuterRegionStartsMidWindowOncePerWindow(t *testing.T) {
 	app := &Application{hubWindows: map[int64]esiWindow{
 		delve: {lastModified: at("06:00:00"), expires: at("06:05:00")},
 	}}
-	state := &db.MarketFetchState{State: fetchStateOK, AttemptedAt: at("06:00:03")}
+	state := &db.MarketFetchState{State: module.FetchStateOK, AttemptedAt: at("06:00:03")}
 
 	if !app.sweepDueFrom(delve, state, at("06:17:00")) {
 		t.Fatal("Delve is not due two minutes into a window with three left")
@@ -348,7 +349,7 @@ func TestHubBooksRestoreOnlyWhileStoredRowsMatch(t *testing.T) {
 
 	app.saveHubBooks(ctx)
 	app.hubBooks = nil
-	app.RecordMarketFetchAt(ctx, regionSweepKind(regionID), fetchStateOK, "", time.Now().UTC().Add(time.Minute))
+	app.RecordMarketFetchAt(ctx, regionSweepKind(regionID), module.FetchStateOK, "", time.Now().UTC().Add(time.Minute))
 	app.restoreHubBooks(ctx)
 	if app.heldHubBook(regionID) != nil {
 		t.Fatal("a book older than the stored rows was restored")

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html/template"
 	"net/http"
 	"net/url"
@@ -14,9 +13,9 @@ import (
 	"time"
 
 	"github.com/alexedwards/scs/v2"
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
@@ -384,10 +383,7 @@ func OrderRangeLabel(r string) string {
 // spoke for a line. The strings are stored on priced rows, so
 // they are data, not display text; pages word them for readers.
 const (
-	// AppraisalTierRetiredTypical: the retired typical sell (the
-	// region's order median, retired 2026-12-04). Nothing prices at it
-	// now; the value is kept so appraisals saved before then still word
-	// their lines.
+	// AppraisalTierRetiredTypical: the typical sell, the region's order median. Nothing prices at it any more; appraisals saved with it still word their lines.
 	AppraisalTierRetiredTypical = "typical"
 	// AppraisalTierWorth: the engine's estimated value (Mark) at the
 	// basis hub.
@@ -426,17 +422,14 @@ const (
 	// AppraisalTierFallback: the labeled Fuzzwork aggregate,
 	// inside its hard expiry, with its as-of stamp.
 	AppraisalTierFallback = "fallback"
-	// AppraisalTierBuildCost: the stored true-value build
-	// cost, the last resort: it
-	// speaks only when no market, estimate or fallback price
-	// exists, and every figure it touches is asterisked and
-	// labeled as build cost where it is shown.
+	// AppraisalTierBuildCost: the stored true-value build cost, the last
+	// resort: it speaks only when no market, estimate or fallback price
+	// exists, and every figure it touches is asterisked and labeled as build
+	// cost where it is shown.
 	AppraisalTierBuildCost = "build_cost"
 	// AppraisalTierUnpriced: no tier could price the line.
 	AppraisalTierUnpriced = "unpriced"
-	// The retired typical tiers of the other pricing modes (the typical
-	// buy, or split between the two typicals): kept only so appraisals
-	// saved before 2026-12-04 still word their lines.
+	// The typical tiers of the other pricing modes (the typical buy, or split between the two typicals): kept for the same saved appraisals.
 	AppraisalTierRetiredTypicalBuy       = "typical_buy"
 	AppraisalTierRetiredTypicalSplit     = "typical_split"
 	AppraisalTierRetiredTypicalSplitSell = "typical_split_sell"

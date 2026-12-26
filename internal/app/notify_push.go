@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"io"
 	"io/fs"
 	"net/http"
@@ -12,6 +11,9 @@ import (
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/webpush"
@@ -257,7 +259,7 @@ func (app *Application) pushTestOne(ctx context.Context, w http.ResponseWriter, 
 			logging.Warnf("push: test to subscription %d: accepted with HTTP %d, then dropped (%s)", row.ID, res.Status, res.Detail)
 			http.Error(w, "this browser's push service ("+host+") took the message and then dropped it"+pushDetail(res), http.StatusBadGateway)
 		default:
-			_ = app.queries.MarkPushSubscriptionOK(ctx, db.MarkPushSubscriptionOKParams{At: timeSet(time.Now().UTC()), ID: row.ID})
+			_ = app.queries.MarkPushSubscriptionOK(ctx, db.MarkPushSubscriptionOKParams{At: module.TimeSet(time.Now().UTC()), ID: row.ID})
 			w.WriteHeader(http.StatusNoContent)
 		}
 		return
@@ -347,7 +349,7 @@ func (app *Application) pushToUser(ctx context.Context, userID int64, messages [
 			switch {
 			case err == nil && res.OK():
 				accepted++
-				_ = app.queries.MarkPushSubscriptionOK(ctx, db.MarkPushSubscriptionOKParams{At: timeSet(time.Now().UTC()), ID: row.ID})
+				_ = app.queries.MarkPushSubscriptionOK(ctx, db.MarkPushSubscriptionOKParams{At: module.TimeSet(time.Now().UTC()), ID: row.ID})
 				continue
 			case err == nil && res.Gone:
 				_ = app.queries.DeletePushSubscriptionByID(ctx, row.ID)

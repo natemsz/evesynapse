@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"html/template"
 	"math"
@@ -14,8 +13,10 @@ import (
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
 )
@@ -45,7 +46,7 @@ type assetDirEntry struct {
 	LocationID int64
 	All        bool // the global row: every place in scope summed
 	Title      string
-	Loc        placeRef
+	Loc        module.PlaceRef
 	SecKnown   bool
 	SecText    string
 	SecTier    int
@@ -220,9 +221,9 @@ type assetInspector struct {
 type assetMatrix struct {
 	Global     bool
 	Title      string
-	CrumbLoc   string   // the selected place's name, for the breadcrumb (Title becomes the can's name inside one)
-	ListHref   string   // back to the directory state: no place, container or search picked
-	Loc        placeRef // Title classified for the link policy
+	CrumbLoc   string          // the selected place's name, for the breadcrumb (Title becomes the can's name inside one)
+	ListHref   string          // back to the directory state: no place, container or search picked
+	Loc        module.PlaceRef // Title classified for the link policy
 	SecKnown   bool
 	SecText    string
 	SecTier    int
@@ -237,7 +238,7 @@ type assetMatrix struct {
 	InCan      string // the drilled-into container's name, when in one
 	CanBack    string // href out of the container
 	Rows       []assetMatrixRow
-	Pager      *pageNav
+	Pager      *module.PageNav
 	Sort       string
 	SortDir    string // "asc" or "desc"
 	SortHrefs  map[string]string
@@ -252,7 +253,7 @@ type assetSearch struct {
 	Characters  int // characters with at least one hit
 	Only        bool
 	Rows        []assetMatrixRow
-	Pager       *pageNav
+	Pager       *module.PageNav
 	Sort        string
 	SortDir     string
 	SortHrefs   map[string]string
@@ -919,7 +920,7 @@ func (app *Application) buildAssetDirectory(ctx context.Context, userID int64, d
 		}
 	}
 
-	placeMemo := make(map[int64]placeRef)
+	placeMemo := make(map[int64]module.PlaceRef)
 	entries := make([]assetDirEntry, 0, len(byLoc))
 	var maxValue float64
 	for _, locID := range locOrder {
@@ -939,7 +940,7 @@ func (app *Application) buildAssetDirectory(ctx context.Context, userID int64, d
 		}
 		e.Loc = app.LinkPlaceMemo(ctx, placeMemo, locID, title)
 		if a.priced > 0 {
-			e.ValueText = assetISK(a.value)
+			e.ValueText = humanize.ISKCompact(a.value)
 		}
 		if sysID, ok := app.assetLocationSystem(ctx, locID, a.locType); ok {
 			if text, tier, known := app.SystemSecurity(ctx, sysID); known {
@@ -970,7 +971,7 @@ func (app *Application) buildAssetDirectory(ctx context.Context, userID int64, d
 	}
 
 	// The global row leads: every place in scope, summed.
-	global := assetDirEntry{All: true, Title: "All Locations", Loc: placeRef{Name: "All Locations"}, Href: st.href(map[string]string{"loc": "all", "can": "", "ship": "", "item": "", "q": ""})}
+	global := assetDirEntry{All: true, Title: "All Locations", Loc: module.PlaceRef{Name: "All Locations"}, Href: st.href(map[string]string{"loc": "all", "can": "", "ship": "", "item": "", "q": ""})}
 	for _, e := range entries {
 		global.Stacks += e.Stacks
 		global.Ships += e.Ships
@@ -983,7 +984,7 @@ func (app *Application) buildAssetDirectory(ctx context.Context, userID int64, d
 		}
 	}
 	if global.HasValue {
-		global.ValueText = assetISK(global.Value)
+		global.ValueText = humanize.ISKCompact(global.Value)
 	}
 	return append([]assetDirEntry{global}, entries...)
 }
@@ -1006,9 +1007,6 @@ func (app *Application) assetLocationSystem(ctx context.Context, locID int64, lo
 	}
 	return 0, false
 }
-
-// assetISK writes an asset value in the house compact form.
-func assetISK(v float64) string { return iskCompact(v) }
 
 // assetVolume formats a volume in m3: whole numbers with
 // thousands separators at any real size, one decimal below ten.
@@ -1033,11 +1031,11 @@ func (app *Application) attachAssetSparks(ctx context.Context, v *assetsPageView
 	if v.Search != nil {
 		lists = append(lists, v.Search.Rows)
 	}
-	var keys []sparkKey
+	var keys []module.SparkKey
 	for _, rows := range lists {
 		for _, r := range rows {
 			if r.ValueText != "" && !r.IsAbyssal {
-				keys = append(keys, sparkKey{RegionID: defaultMarketRegion, TypeID: r.TypeID})
+				keys = append(keys, module.SparkKey{RegionID: defaultMarketRegion, TypeID: r.TypeID})
 			}
 		}
 	}
@@ -1048,7 +1046,7 @@ func (app *Application) attachAssetSparks(ctx context.Context, v *assetsPageView
 	for _, rows := range lists {
 		for i := range rows {
 			if rows[i].ValueText != "" && !rows[i].IsAbyssal {
-				rows[i].Spark = cards[sparkKey{RegionID: defaultMarketRegion, TypeID: rows[i].TypeID}]
+				rows[i].Spark = cards[module.SparkKey{RegionID: defaultMarketRegion, TypeID: rows[i].TypeID}]
 			}
 		}
 	}

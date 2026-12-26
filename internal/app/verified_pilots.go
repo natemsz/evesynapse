@@ -217,7 +217,7 @@ func (app *Application) GroupOwners(ctx context.Context, userID int64) []standin
 	}
 	for _, id := range slices.Sorted(maps.Keys(st.Communities)) {
 		if st.ManagesCommunity(id) {
-			owners = append(owners, standing.Owner{Kind: ownerCommunity, ID: id})
+			owners = append(owners, standing.Owner{Kind: standing.OwnerCommunity, ID: id})
 		}
 	}
 	return owners

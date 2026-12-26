@@ -6,7 +6,9 @@ import (
 	"time"
 
 	"evesynapse/internal/app/contracts"
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -64,8 +66,8 @@ type prodLineRow struct {
 // A job missing either stamp, or with an end not after its
 // start, leaves the row without a bar.
 func prodLineBar(row *prodLineRow, startRaw, endRaw string, now time.Time) {
-	start, okS := parseRFC3339(startRaw)
-	end, okE := parseRFC3339(endRaw)
+	start, okS := module.ParseRFC3339(startRaw)
+	end, okE := module.ParseRFC3339(endRaw)
 	if !okS || !okE || !end.After(start) {
 		return
 	}
@@ -147,7 +149,7 @@ func (app *Application) buildProdLine(ctx context.Context, userID int64, bundles
 				if j.BlueprintTypeID != bp {
 					continue
 				}
-				end, _ := parseRFC3339(j.EndDate)
+				end, _ := module.ParseRFC3339(j.EndDate)
 				switch j.Status {
 				case "ready":
 					dueReady = true
@@ -181,7 +183,7 @@ func (app *Application) buildProdLine(ctx context.Context, userID int64, bundles
 		case !dueEnd.IsZero():
 			row.State = prodLineDue
 			if dueEnd.After(now) {
-				row.Note = "Delivers in " + humanDuration(time.Until(dueEnd).Round(time.Minute))
+				row.Note = "Delivers in " + humanize.Duration(time.Until(dueEnd).Round(time.Minute))
 			} else {
 				row.Note = "Ready for delivery"
 			}
@@ -208,7 +210,7 @@ func (app *Application) buildProdLine(ctx context.Context, userID int64, bundles
 			row.Chip = "healthy"
 			prodLineBar(&row, runnerStart, runnerEnds, now)
 			if row.HasBar {
-				row.BarLabel = "Ends in " + humanDuration(time.Until(runnerEnd).Round(time.Minute))
+				row.BarLabel = "Ends in " + humanize.Duration(time.Until(runnerEnd).Round(time.Minute))
 			}
 		default:
 			row.Chip = row.Note
@@ -223,7 +225,7 @@ func (app *Application) buildProdLine(ctx context.Context, userID int64, bundles
 			}
 		}
 		if detailed && runnerName != "" {
-			row.Runner = runnerName + " · ends " + formatFinish(runnerEnds)
+			row.Runner = runnerName + " · ends " + humanize.Finish(runnerEnds)
 		}
 		judged = append(judged, judgement{bp: bp, row: row, end: dueEnd})
 	}

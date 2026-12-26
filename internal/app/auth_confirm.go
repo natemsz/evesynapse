@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 )
@@ -265,7 +266,7 @@ type confirmView struct {
 // linkAccountView is the signed-in account, shown by its
 // characters, so a player can tell which account they are on.
 type linkAccountView struct {
-	Chars []switcherEntry
+	Chars []module.SwitcherEntry
 	More  int
 	Total int
 }

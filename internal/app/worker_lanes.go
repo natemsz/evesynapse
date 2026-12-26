@@ -2,13 +2,13 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 )
 

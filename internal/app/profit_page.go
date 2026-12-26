@@ -97,7 +97,7 @@ type profitPositionRow struct {
 }
 
 type profitView struct {
-	Owners       []assetCharLink
+	Owners       []module.CharLink
 	Spans        []marketTrendChoice
 	Grains       []marketTrendChoice
 	Grain        string // the charts' bucket unit: "day" or "week"
@@ -262,9 +262,9 @@ func (app *Application) handleProfit(w http.ResponseWriter, r *http.Request) {
 		data.Error = "Profit figures are unavailable right now. Try again shortly."
 	}
 	if view != nil && len(view.Positions) > 0 {
-		keys := make([]sparkKey, len(view.Positions))
+		keys := make([]module.SparkKey, len(view.Positions))
 		for i, p := range view.Positions {
-			keys[i] = sparkKey{RegionID: defaultMarketRegion, TypeID: p.TypeID}
+			keys[i] = module.SparkKey{RegionID: defaultMarketRegion, TypeID: p.TypeID}
 		}
 		if cards := app.PriceSparks(ctx, keys); len(cards) > 0 {
 			for i := range view.Positions {
@@ -294,8 +294,8 @@ func (app *Application) profitCorpsFor(ctx context.Context, chars []db.Character
 			corpOf[r.CharacterID] = r.CorporationID
 		}
 	}
-	kinds := make([]string, 0, walletDivisionCount)
-	for d := 1; d <= walletDivisionCount; d++ {
+	kinds := make([]string, 0, module.WalletDivisionCount)
+	for d := 1; d <= module.WalletDivisionCount; d++ {
 		kinds = append(kinds, fmt.Sprintf("%s%d", esi.SnapCorpJournalPrefix, d))
 	}
 	withJournal := map[int64]bool{}
@@ -462,15 +462,15 @@ func (app *Application) buildProfitView(ctx context.Context, userID int64, owner
 	view.IndustryLinks = modeLinks(func(m *profitModes, v string) { m.Industry = v },
 		[][2]string{{"", "All"}, {"manufacturing", "Manufacturing"}, {"reactions", "Reactions"}}, modes.Industry)
 	view.IndustryKind = modes.Industry
-	view.Owners = append(view.Owners, assetCharLink{Href: href("", view.Days), Name: "All your characters", Active: ownerParam == ""})
+	view.Owners = append(view.Owners, module.CharLink{Href: href("", view.Days), Name: "All your characters", Active: ownerParam == ""})
 	for _, ch := range chars {
 		o := strconv.FormatInt(ch.CharacterID, 10)
-		view.Owners = append(view.Owners, assetCharLink{ID: ch.CharacterID, Href: href(o, view.Days), Name: ch.Name, Active: ownerParam == o, Image: portraitURL(ch.CharacterID, 64)})
+		view.Owners = append(view.Owners, module.CharLink{ID: ch.CharacterID, Href: href(o, view.Days), Name: ch.Name, Active: ownerParam == o, Image: portraitURL(ch.CharacterID, 64)})
 	}
 	corpIDs := slices.Sorted(maps.Keys(corps))
 	for _, id := range corpIDs {
 		o := "corp-" + strconv.FormatInt(id, 10)
-		view.Owners = append(view.Owners, assetCharLink{ID: id, Href: href(o, view.Days), Name: app.CorpDisplayName(ctx, id), Active: ownerParam == o, Image: fmt.Sprintf("https://images.evetech.net/corporations/%d/logo?size=64", id)})
+		view.Owners = append(view.Owners, module.CharLink{ID: id, Href: href(o, view.Days), Name: app.CorpDisplayName(ctx, id), Active: ownerParam == o, Image: fmt.Sprintf("https://images.evetech.net/corporations/%d/logo?size=64", id)})
 	}
 	for _, d := range []int{7, 30, 90, 365} {
 		view.Spans = append(view.Spans, marketTrendChoice{Label: fmt.Sprintf("%d days", d), Href: href(ownerParam, d), Active: d == view.Days})

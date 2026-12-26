@@ -11,9 +11,9 @@ import (
 	"reflect"
 	"testing"
 
-	"evesynapse/internal/esi"
-
 	goccyjson "github.com/goccy/go-json"
+
+	"evesynapse/internal/esi"
 )
 
 func TestAppDecoderParityKillmail(t *testing.T) {

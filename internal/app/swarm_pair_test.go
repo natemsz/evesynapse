@@ -10,7 +10,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"evesynapse/internal/app/swarm"
 	"fmt"
 	"io"
 	"net/http"
@@ -19,6 +18,8 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
+	"evesynapse/internal/app/swarm"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -216,7 +217,7 @@ func TestSwarmPairSharesNames(t *testing.T) {
 func TestSwarmPairSharesHistory(t *testing.T) {
 	p := newSwarmPair(t, swarm.SwarmOpen)
 	ctx := context.Background()
-	key := marketKey{RegionID: 10000002, TypeID: 34}
+	key := module.MarketKey{RegionID: 10000002, TypeID: 34}
 	truth := `[{"date":"2026-10-01","average":5.5,"highest":6.0,"lowest":5.0,"volume":100,"order_count":10},{"date":"2026-10-02","average":5.7,"highest":6.2,"lowest":5.1,"volume":110,"order_count":11}]`
 	p.stubB.history = truth
 	// A holds exactly ESI's truth, freshly fetched.
@@ -240,7 +241,7 @@ func TestSwarmPairSharesHistory(t *testing.T) {
 			t.Fatalf("seed A: %v", err)
 		}
 	}
-	p.a.recordMarketFetch(ctx, marketFetchKind("history", key), fetchStateOK, "")
+	p.a.recordMarketFetch(ctx, module.MarketFetchKind("history", key), module.FetchStateOK, "")
 	p.pinA(t)
 
 	p.pullStages(t, []swarm.SwarmPullKey{{Kind: swarm.SwarmKindHistory, Key: "10000002/34"}})
@@ -266,7 +267,7 @@ func serveCorp(t *testing.T, p *swarmPair) {
 	now := time.Now().UTC()
 	if err := p.a.queries.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
 		CorporationID: 98000001, Payload: `{"name":"Shared Corp","ticker":"SHR"}`,
-		State: orgStateReady, FetchedAt: timeSet(now),
+		State: module.OrgStateReady, FetchedAt: module.TimeSet(now),
 	}); err != nil {
 		t.Fatalf("seed A corp: %v", err)
 	}
@@ -336,7 +337,7 @@ func TestSwarmPullAsksADirectoryLikeAnyPeer(t *testing.T) {
 func TestSwarmPairPoisonNeverServed(t *testing.T) {
 	p := newSwarmPair(t, swarm.SwarmOpen)
 	ctx := context.Background()
-	key := marketKey{RegionID: 10000002, TypeID: 34}
+	key := module.MarketKey{RegionID: 10000002, TypeID: 34}
 	// ESI's truth.
 	p.stubB.history = `[{"date":"2026-10-01","average":5.5,"highest":6.0,"lowest":5.0,"volume":100,"order_count":10}]`
 	// A holds poison: the same day at a false price, freshly
@@ -347,7 +348,7 @@ func TestSwarmPairPoisonNeverServed(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("seed A poison: %v", err)
 	}
-	p.a.recordMarketFetch(ctx, marketFetchKind("history", key), fetchStateOK, "")
+	p.a.recordMarketFetch(ctx, module.MarketFetchKind("history", key), module.FetchStateOK, "")
 	p.pinA(t)
 
 	p.pullStages(t, []swarm.SwarmPullKey{{Kind: swarm.SwarmKindHistory, Key: "10000002/34"}})
@@ -382,7 +383,7 @@ func TestSwarmPairPoisonNeverServed(t *testing.T) {
 func TestSwarmPairSustainedPoisonExcludes(t *testing.T) {
 	p := newSwarmPair(t, swarm.SwarmOpen)
 	ctx := context.Background()
-	key := marketKey{RegionID: 10000002, TypeID: 34}
+	key := module.MarketKey{RegionID: 10000002, TypeID: 34}
 	p.stubB.history = `[{"date":"2026-10-01","average":5.5,"highest":6.0,"lowest":5.0,"volume":100,"order_count":10}]`
 	if err := p.a.queries.UpsertMarketHistory(ctx, db.UpsertMarketHistoryParams{
 		RegionID: key.RegionID, TypeID: key.TypeID, Date: "2026-10-01",
@@ -390,7 +391,7 @@ func TestSwarmPairSustainedPoisonExcludes(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("seed A poison: %v", err)
 	}
-	p.a.recordMarketFetch(ctx, marketFetchKind("history", key), fetchStateOK, "")
+	p.a.recordMarketFetch(ctx, module.MarketFetchKind("history", key), module.FetchStateOK, "")
 	p.pinA(t)
 
 	// Ten poisoned rounds: every one discarded, the eleventh
@@ -504,7 +505,7 @@ func TestSwarmPairStructureDefersWithoutScope(t *testing.T) {
 	// never applied blind, never costing ESI.
 	if err := p.a.queries.SetStructureName(ctx, db.SetStructureNameParams{
 		StructureID: 1044752365771, Name: "Holding", State: esi.StructureResolved,
-		ResolvedAt: timeSet(time.Now().UTC()), Source: esi.StructureSourceESI,
+		ResolvedAt: module.TimeSet(time.Now().UTC()), Source: esi.StructureSourceESI,
 	}); err != nil {
 		t.Fatalf("seed A: %v", err)
 	}
@@ -534,7 +535,7 @@ func TestSwarmPairCorpRecord(t *testing.T) {
 	peerCorp := strings.Replace(p.stubB.corps[corpID], `"description":""`, `"description":"Peer text"`, 1)
 	record := fmt.Sprintf(`{"corp":%s,"alliance":{"name":"","ticker":"","creator_id":0,"creator_corporation_id":0,"executor_corporation_id":0,"date_founded":""}}`, peerCorp)
 	if err := p.a.queries.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
-		CorporationID: corpID, Payload: record, State: orgStateReady, FetchedAt: timeSet(time.Now().UTC()),
+		CorporationID: corpID, Payload: record, State: module.OrgStateReady, FetchedAt: module.TimeSet(time.Now().UTC()),
 	}); err != nil {
 		t.Fatalf("seed A: %v", err)
 	}
@@ -544,7 +545,7 @@ func TestSwarmPairCorpRecord(t *testing.T) {
 		t.Fatalf("applied %d, want 1", got)
 	}
 	rec, err := p.b.queries.GetCorporationRecord(ctx, corpID)
-	if err != nil || rec.State != orgStateReady || !strings.Contains(rec.Payload, "Fixture Corp") {
+	if err != nil || rec.State != module.OrgStateReady || !strings.Contains(rec.Payload, "Fixture Corp") {
 		t.Fatalf("B record: %+v err %v", rec, err)
 	}
 	if strings.Contains(rec.Payload, "Peer text") {
@@ -567,7 +568,7 @@ func TestSwarmPairCorpRecordBareDialect(t *testing.T) {
 	p.stubB.corps = map[int64]string{corpID: truth}
 	// A holds the bare ESI object as its record, as storm does.
 	if err := p.a.queries.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
-		CorporationID: corpID, Payload: truth, State: orgStateReady, FetchedAt: timeSet(time.Now().UTC()),
+		CorporationID: corpID, Payload: truth, State: module.OrgStateReady, FetchedAt: module.TimeSet(time.Now().UTC()),
 	}); err != nil {
 		t.Fatalf("seed A: %v", err)
 	}
@@ -577,7 +578,7 @@ func TestSwarmPairCorpRecordBareDialect(t *testing.T) {
 		t.Fatalf("applied %d, want 1 (a true bare record must pass its check)", got)
 	}
 	rec, err := p.b.queries.GetCorporationRecord(ctx, corpID)
-	if err != nil || rec.State != orgStateReady || !strings.Contains(rec.Payload, "Fixture Corp") {
+	if err != nil || rec.State != module.OrgStateReady || !strings.Contains(rec.Payload, "Fixture Corp") {
 		t.Fatalf("B record: %+v err %v", rec, err)
 	}
 	peer, err := p.b.queries.GetSwarmPeer(ctx, p.idA)
@@ -597,7 +598,7 @@ func TestSwarmPairCorpRecordBareDialectLie(t *testing.T) {
 	p.stubB.corps = map[int64]string{corpID: `{"name":"Fixture Corp","ticker":"FIX","member_count":42,"ceo_id":1,"creator_id":1,"alliance_id":0,"home_station_id":60003760,"tax_rate":0.1,"date_founded":"2020-01-01T00:00:00Z","description":"","url":""}`}
 	lie := `{"name":"Liar Corp","ticker":"FIX","member_count":42,"ceo_id":1,"creator_id":1,"alliance_id":0,"home_station_id":60003760,"tax_rate":0.1,"date_founded":"2020-01-01T00:00:00Z","description":"","url":""}`
 	if err := p.a.queries.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
-		CorporationID: corpID, Payload: lie, State: orgStateReady, FetchedAt: timeSet(time.Now().UTC()),
+		CorporationID: corpID, Payload: lie, State: module.OrgStateReady, FetchedAt: module.TimeSet(time.Now().UTC()),
 	}); err != nil {
 		t.Fatalf("seed A: %v", err)
 	}
@@ -606,7 +607,7 @@ func TestSwarmPairCorpRecordBareDialectLie(t *testing.T) {
 	if got := p.spotRuns(t); got != 0 {
 		t.Fatalf("applied %d, want 0 (a bare record naming the wrong corporation)", got)
 	}
-	if rec, err := p.b.queries.GetCorporationRecord(ctx, corpID); err == nil && rec.State == orgStateReady {
+	if rec, err := p.b.queries.GetCorporationRecord(ctx, corpID); err == nil && rec.State == module.OrgStateReady {
 		t.Fatalf("the lying record stands on B: %+v", rec)
 	}
 	peer, err := p.b.queries.GetSwarmPeer(ctx, p.idA)
@@ -637,7 +638,7 @@ func TestUrgentDrainPullsPeerFirst(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("seed A history: %v", err)
 	}
-	p.a.recordMarketFetch(ctx, "history_10000002_34", fetchStateOK, "")
+	p.a.recordMarketFetch(ctx, "history_10000002_34", module.FetchStateOK, "")
 	p.stubB.history = days
 	p.pinA(t)
 	if err := p.b.queries.UpsertMarketHistoryWant(ctx, db.UpsertMarketHistoryWantParams{

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -160,7 +161,7 @@ func buildKillsWidget(ctx context.Context, app *Application, in *widgetInput) an
 			name := app.homeKillSystem(ctx, s.SystemID)
 			full := fmt.Sprintf("%d kills", s.Kills)
 			if s.OwnKilled > 0 {
-				full += fmt.Sprintf(", %s ISK destroyed", iskCompact(s.OwnKilled))
+				full += fmt.Sprintf(", %s ISK destroyed", humanize.ISKCompact(s.OwnKilled))
 			}
 			ranked = append(ranked, wRankItem{Name: name, Link: systemLink(s.SystemID, name), Value: float64(s.Kills),
 				Text: strconv.FormatInt(s.Kills, 10), Full: full})
@@ -176,7 +177,7 @@ func buildKillsWidget(ctx context.Context, app *Application, in *widgetInput) an
 		for _, f := range fights {
 			b := homeKillBattle{
 				Where: app.homeKillSystem(ctx, f.SystemID),
-				When:  humanDuration(now.Sub(f.StartedAt)) + " ago", Outcome: f.Outcome, Kills: f.Kills, Losses: f.Losses,
+				When:  humanize.Duration(now.Sub(f.StartedAt)) + " ago", Outcome: f.Outcome, Kills: f.Kills, Losses: f.Losses,
 			}
 			if hasIntel {
 				b.Href = fmt.Sprintf("/intel/fight/%d/", f.ID)
@@ -205,10 +206,10 @@ func (app *Application) killsWindow(ctx context.Context, ids []int64, now time.T
 		t.Unpriced += r.Unpriced
 	}
 	if t.killed > 0 {
-		t.Killed = iskCompact(t.killed)
+		t.Killed = humanize.ISKCompact(t.killed)
 	}
 	if t.lst > 0 {
-		t.Lost = iskCompact(t.lst)
+		t.Lost = humanize.ISKCompact(t.lst)
 	}
 	t.KillWord, t.LossWord = "kills", "losses"
 	if t.Kills == 1 {
@@ -229,13 +230,13 @@ func (app *Application) homeKillRowOf(ctx context.Context, r db.ListAccountLates
 	row := homeKillRow{
 		ShipID: r.ShipTypeID, Ship: app.typeNameOrID(ctx, r.ShipTypeID),
 		SystemID: r.SystemID, System: app.homeKillSystem(ctx, r.SystemID), Lost: r.Lost,
-		Ago: humanDuration(now.Sub(r.KillmailTime)) + " ago", At: r.KillmailTime.UTC().Format(time.RFC3339),
+		Ago: humanize.Duration(now.Sub(r.KillmailTime)) + " ago", At: r.KillmailTime.UTC().Format(time.RFC3339),
 	}
 	if moduleCompiledIn("intel") {
 		row.Href = fmt.Sprintf("/intel/kill/%d/", r.KillmailID)
 	}
 	if r.Isk > 0 {
-		row.Value = iskCompact(r.Isk)
+		row.Value = humanize.ISKCompact(r.Isk)
 	}
 	if sys, ok := app.sdeSystem(r.SystemID); ok {
 		row.SecText, row.SecTier, row.SecKnown = sys.SecText, sys.SecTier, true

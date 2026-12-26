@@ -3,14 +3,15 @@ package app
 import (
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html"
+	"net/http"
 	"regexp"
 	"sort"
 	"strings"
 
-	"net/http"
+	json "github.com/goccy/go-json"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
 )
@@ -64,8 +65,8 @@ func (app *Application) corporationOverview(ctx context.Context, corpID, charact
 	var corp esi.Corporation
 	var alliance esi.Alliance
 	held := false
-	if rec, err := app.queries.GetCorporationRecord(ctx, corpID); err == nil && rec.State == orgStateReady && rec.Payload != "" {
-		var payload corporationRecordPayload
+	if rec, err := app.queries.GetCorporationRecord(ctx, corpID); err == nil && rec.State == module.OrgStateReady && rec.Payload != "" {
+		var payload module.CorporationRecordPayload
 		if json.Unmarshal([]byte(rec.Payload), &payload) == nil && payload.Corp.Name != "" {
 			corp, alliance, held = payload.Corp, payload.Alliance, true
 		}

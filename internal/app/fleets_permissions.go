@@ -31,10 +31,10 @@ type fleetPermissionsView struct {
 
 // handOverOwners lists the alliances and communities the viewer runs by
 // position.
-func (app *Application) handOverOwners(r *http.Request, v fleetViewer) []orgOwner {
-	var out []orgOwner
+func (app *Application) handOverOwners(r *http.Request, v fleetViewer) []standing.Owner {
+	var out []standing.Owner
 	for _, owner := range v.owners() {
-		if owner.Kind != ownerCorporation && app.HoldsProgramme(r.Context(), v.Standing, owner, permDoctrines) {
+		if owner.Kind != standing.OwnerCorporation && app.HoldsProgramme(r.Context(), v.Standing, owner, permDoctrines) {
 			out = append(out, owner)
 		}
 	}
@@ -43,7 +43,7 @@ func (app *Application) handOverOwners(r *http.Request, v fleetViewer) []orgOwne
 
 // handOverChoices lists who an owner can hand a programme to, from what
 // the viewer's standing already holds, with the stored choice kept.
-func (app *Application) handOverChoices(r *http.Request, v fleetViewer, owner orgOwner, permission string) []permissionChoice {
+func (app *Application) handOverChoices(r *http.Request, v fleetViewer, owner standing.Owner, permission string) []permissionChoice {
 	ctx := r.Context()
 	current := ""
 	if rule, err := app.queries.GetOwnerPermission(ctx, ownerPermissionKey(owner, permission)); err == nil {
@@ -78,7 +78,7 @@ func (app *Application) handleFleetPermissions(w http.ResponseWriter, r *http.Re
 			return app.handOverChoices(r, v, owner, permission)
 		})
 		view.Permissions.Save = true
-		if owner.Kind == ownerCommunity {
+		if owner.Kind == standing.OwnerCommunity {
 			data.NavAs = "communities.html"
 		}
 	}
@@ -93,8 +93,8 @@ func (app *Application) handleFleetPermissionsSave(w http.ResponseWriter, r *htt
 		http.Redirect(w, r, fleetsPath, http.StatusSeeOther)
 		return
 	}
-	owner, ok := parseAnyOwner(r.PostForm.Get("owner"))
-	if !ok || !ownersInclude(app.handOverOwners(r, v), owner) {
+	owner, ok := standing.ParseAnyOwner(r.PostForm.Get("owner"))
+	if !ok || !standing.Includes(app.handOverOwners(r, v), owner) {
 		app.flashBack(w, r, fleetPermissionsPath)("Only the people who run it can change that.")
 		return
 	}

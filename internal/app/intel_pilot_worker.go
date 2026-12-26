@@ -10,13 +10,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"net/http"
 	"slices"
 	"sort"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -104,7 +106,7 @@ func (app *Application) drainPilotNameWants(ctx context.Context, allowance *fetc
 		if err != nil {
 			if code, has := esi.StatusCode(err); has && (code == http.StatusBadRequest || code == http.StatusNotFound) {
 				if serr := app.queries.SetPilotNameWantMissing(ctx, db.SetPilotNameWantMissingParams{
-					ResolvedAt: timeSet(now), NormalizedName: want.NormalizedName,
+					ResolvedAt: module.TimeSet(now), NormalizedName: want.NormalizedName,
 				}); serr != nil {
 					logging.Errorf("worker: pilot name wants: settle miss %q: %v", want.DisplayName, serr)
 					continue
@@ -113,8 +115,8 @@ func (app *Application) drainPilotNameWants(ctx context.Context, allowance *fetc
 				continue
 			}
 			if serr := app.queries.SetPilotNameWantError(ctx, db.SetPilotNameWantErrorParams{
-				ResolvedAt:     timeSet(now),
-				NextTryAt:      timeSet(now.Add(pilotNameWantRetryDelay)),
+				ResolvedAt:     module.TimeSet(now),
+				NextTryAt:      module.TimeSet(now.Add(pilotNameWantRetryDelay)),
 				NormalizedName: want.NormalizedName,
 			}); serr != nil {
 				logging.Errorf("worker: pilot name wants: record error %q: %v", want.DisplayName, serr)
@@ -150,7 +152,7 @@ func (app *Application) drainPilotNameWants(ctx context.Context, allowance *fetc
 		}
 		if match == nil {
 			if serr := app.queries.SetPilotNameWantMissing(ctx, db.SetPilotNameWantMissingParams{
-				ResolvedAt: timeSet(now), NormalizedName: want.NormalizedName,
+				ResolvedAt: module.TimeSet(now), NormalizedName: want.NormalizedName,
 			}); serr != nil {
 				logging.Errorf("worker: pilot name wants: settle miss %q: %v", want.DisplayName, serr)
 				continue
@@ -164,7 +166,7 @@ func (app *Application) drainPilotNameWants(ctx context.Context, allowance *fetc
 			continue
 		}
 		if serr := app.queries.SetPilotNameWantReady(ctx, db.SetPilotNameWantReadyParams{
-			CharacterID: match.ID, ResolvedAt: timeSet(now), NormalizedName: want.NormalizedName,
+			CharacterID: match.ID, ResolvedAt: module.TimeSet(now), NormalizedName: want.NormalizedName,
 		}); serr != nil {
 			logging.Errorf("worker: pilot name wants: settle %q: %v", want.DisplayName, serr)
 			continue
@@ -187,7 +189,7 @@ func (app *Application) drainPilotRecord(ctx context.Context, id int64, allowanc
 	var profile esi.Character
 	if found, settled, limited := app.fetchRecord(ctx, "pilot", "/characters/%d/", id, &profile, func() error {
 		return app.setPilotRecord(ctx, db.SetPilotRecordParams{
-			CharacterID: id, Payload: "", State: pilotStateMissing, FetchedAt: timeSet(now),
+			CharacterID: id, Payload: "", State: pilotStateMissing, FetchedAt: module.TimeSet(now),
 		})
 	}); !found {
 		return settled, limited
@@ -313,7 +315,7 @@ func (app *Application) drainPilotRecord(ctx context.Context, id int64, allowanc
 		return false, false
 	}
 	if err := app.setPilotRecord(ctx, db.SetPilotRecordParams{
-		CharacterID: id, Payload: string(encoded), State: pilotStateReady, FetchedAt: timeSet(now),
+		CharacterID: id, Payload: string(encoded), State: pilotStateReady, FetchedAt: module.TimeSet(now),
 	}); err != nil {
 		logging.Errorf("worker: pilot records: store record for %d: %v", id, err)
 		return false, false
@@ -404,7 +406,7 @@ func (app *Application) notePilotOrbit(ctx context.Context) {
 		if noted >= maxOrbitPilotsPerCycle {
 			break
 		}
-		if err := app.queries.InsertPilotOrbitWant(ctx, db.InsertPilotOrbitWantParams{CharacterID: id, NotedAt: timeSet(time.Now().UTC())}); err != nil {
+		if err := app.queries.InsertPilotOrbitWant(ctx, db.InsertPilotOrbitWantParams{CharacterID: id, NotedAt: module.TimeSet(time.Now().UTC())}); err != nil {
 			logging.Errorf("worker: pilot orbit: note %d: %v", id, err)
 			continue
 		}

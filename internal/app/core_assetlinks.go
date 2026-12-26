@@ -1,10 +1,11 @@
 package app
 
 import (
-	json "github.com/goccy/go-json"
 	"net/http"
 	"regexp"
 	"strings"
+
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/logging"
 )

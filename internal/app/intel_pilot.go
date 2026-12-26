@@ -3,17 +3,18 @@ package app
 import (
 	"context"
 	"database/sql"
-	"evesynapse/internal/htmlsanitize"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html/template"
 	"net/http"
 	"strconv"
 	"time"
 
+	json "github.com/goccy/go-json"
+
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/htmlsanitize"
 	"evesynapse/internal/logging"
 )
 

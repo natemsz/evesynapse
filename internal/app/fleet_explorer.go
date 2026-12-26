@@ -22,10 +22,11 @@ package app
 
 import (
 	"fmt"
-	json "github.com/goccy/go-json"
 	"sort"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/gamelog"
 	"evesynapse/internal/humanize"
@@ -1604,7 +1605,7 @@ func fleetFindings(x fleetDetailInput, d fleetDetail) []fleetFinding {
 			eff = fmt.Sprintf(" (%.0f%% of the ISK destroyed was theirs)", destroyed*100/(destroyed+lost))
 		}
 		say("outcome", fmt.Sprintf("%s for %s, %s ISK destroyed against %s lost%s.",
-			humanize.Plural(kills, "kill"), fleetLossWord(losses), iskCompact(destroyed), iskCompact(lost), eff))
+			humanize.Plural(kills, "kill"), fleetLossWord(losses), humanize.ISKCompact(destroyed), humanize.ISKCompact(lost), eff))
 	}
 	// Focus: how much of the fleet's damage went into what it killed.
 	var onKilled, total int64

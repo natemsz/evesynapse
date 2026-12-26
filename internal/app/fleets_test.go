@@ -9,7 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/standing"
 )
 
 // TestOnlyAManagerRoleHandsOnFleetPlanning: a director outside
@@ -17,7 +19,7 @@ import (
 // fleet planning to a role, and a holder of the manager role can.
 func TestOnlyAManagerRoleHandsOnFleetPlanning(t *testing.T) {
 	f := newOpsFixture(t)
-	key := db.GetOwnerPermissionParams{OwnerKind: ownerCorporation, OwnerID: opsCorp, Permission: permFleets}
+	key := db.GetOwnerPermissionParams{OwnerKind: standing.OwnerCorporation, OwnerID: opsCorp, Permission: permFleets}
 	save := url.Values{"corporation": {strconv.FormatInt(opsCorp, 10)}, "fleets_who": {"eve_role:Accountant"}}
 
 	f.app.cfg.opsManagerRoles = parseRoleList("Personnel_Manager")
@@ -112,7 +114,7 @@ func TestPrivateFleetStaysOffPublicBoards(t *testing.T) {
 	if _, body := anonymous("/fleets/leaderboard/"); !strings.Contains(body, pilot) {
 		t.Error("the public board leaves out a public fleet's pilot")
 	}
-	if code, body := anonymous(opURL(id)); code != http.StatusOK || !strings.Contains(body, "Fleet totals") {
+	if code, body := anonymous(module.OpURL(id)); code != http.StatusOK || !strings.Contains(body, "Fleet totals") {
 		t.Errorf("a public fleet's totals: %d", code)
 	}
 	if code, body := anonymous(fleetReportPath(id)); code != http.StatusNotFound || strings.Contains(body, pilot) {
@@ -139,14 +141,14 @@ func TestOutsiderCannotReadWhoIsOnARunningFleet(t *testing.T) {
 		t.Fatal(err)
 	}
 	const pilot = "Fixture Member"
-	if _, _, body := f.get(f.other, opURL(id)); strings.Contains(body, pilot) {
+	if _, _, body := f.get(f.other, module.OpURL(id)); strings.Contains(body, pilot) {
 		t.Error("an outsider read the sign-up list of a running fleet")
 	}
-	if _, _, body := f.get(f.member, opURL(id)); !strings.Contains(body, pilot) {
+	if _, _, body := f.get(f.member, module.OpURL(id)); !strings.Contains(body, pilot) {
 		t.Error("the owner's member cannot read the sign-up list of a running fleet")
 	}
 	setStart(time.Now().UTC().Add(-6 * time.Hour))
-	if _, _, body := f.get(f.other, opURL(id)); !strings.Contains(body, pilot) {
+	if _, _, body := f.get(f.other, module.OpURL(id)); !strings.Contains(body, pilot) {
 		t.Error("a closed fleet's public sign-up list stayed hidden")
 	}
 }
@@ -175,7 +177,7 @@ func TestAnonymousViewerGetsNoDetailsOfARestrictedFleet(t *testing.T) {
 	if missingCode != http.StatusNotFound || !strings.Contains(missing, "Fleet not available") {
 		t.Fatalf("a link that does not exist: %d", missingCode)
 	}
-	for _, path := range []string{opURL(id), opURL(id) + "edit", link} {
+	for _, path := range []string{module.OpURL(id), module.OpURL(id) + "edit", link} {
 		code, body := anonymous(path)
 		if code != missingCode || !strings.Contains(body, "Fleet not available") {
 			t.Errorf("GET %s: %d, want the answer for a fleet that does not exist", path, code)
@@ -207,7 +209,7 @@ func TestAnonymousViewerGetsNoDetailsOfARestrictedFleet(t *testing.T) {
 			t.Errorf("the share page shows %q to an anonymous viewer", secret)
 		}
 	}
-	if code, _ := anonymous(opURL(id)); code != http.StatusNotFound {
+	if code, _ := anonymous(module.OpURL(id)); code != http.StatusNotFound {
 		t.Errorf("a link-only fleet by its address, with no link: %d", code)
 	}
 }

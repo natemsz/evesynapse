@@ -7,14 +7,14 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"evesynapse/internal/app/tradeideas"
-	"evesynapse/internal/ideas"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/tradeideas"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/ideas"
 )
 
 const metaReply = `{"id":"resp_1","object":"response","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"### Station Flips\n* **Tritanium** · Jita IV-4 — deep volume"}]}]}`

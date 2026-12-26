@@ -15,14 +15,15 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"net/http"
 	"sort"
 	"strconv"
 	"time"
 
+	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 )

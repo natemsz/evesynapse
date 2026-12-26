@@ -2,12 +2,13 @@ package app
 
 import (
 	"crypto/sha256"
-	"evesynapse/internal/app/module"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"testing"
 	"time"
+
+	"evesynapse/internal/app/module"
 )
 
 func TestLiveFeedPerIPCap(t *testing.T) {

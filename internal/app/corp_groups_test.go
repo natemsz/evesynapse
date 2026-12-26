@@ -2,15 +2,17 @@ package app
 
 import (
 	"encoding/json"
-	discordmod "evesynapse/internal/app/discord"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"testing"
 
+	discordmod "evesynapse/internal/app/discord"
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/standing"
 )
 
 const (
@@ -23,9 +25,9 @@ const (
 // corporation's stored record.
 func (f *notifyFixture) ceoOf(corporationID, characterID int64) {
 	f.t.Helper()
-	payload, _ := json.Marshal(corporationRecordPayload{Corp: esi.Corporation{Name: "Corp", CEOID: characterID}})
+	payload, _ := json.Marshal(module.CorporationRecordPayload{Corp: esi.Corporation{Name: "Corp", CEOID: characterID}})
 	if err := f.q.SetCorporationRecord(f.ctx, db.SetCorporationRecordParams{
-		CorporationID: corporationID, Payload: string(payload), State: orgStateReady, FetchedAt: timeSet(notifyT0),
+		CorporationID: corporationID, Payload: string(payload), State: module.OrgStateReady, FetchedAt: module.TimeSet(notifyT0),
 	}); err != nil {
 		f.t.Fatal(err)
 	}
@@ -34,7 +36,7 @@ func (f *notifyFixture) ceoOf(corporationID, characterID int64) {
 // group returns the id of an owner's group by name.
 func (f *notifyFixture) group(name string) int64 {
 	f.t.Helper()
-	groups, err := f.q.ListOrgGroupsForOwner(f.ctx, db.ListOrgGroupsForOwnerParams{OwnerKind: ownerCorporation, OwnerID: discordCorp})
+	groups, err := f.q.ListOrgGroupsForOwner(f.ctx, db.ListOrgGroupsForOwnerParams{OwnerKind: standing.OwnerCorporation, OwnerID: discordCorp})
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -80,10 +82,10 @@ func TestGroupsAreKeptByDirectors(t *testing.T) {
 	f.post(cookie, "/groups/create", url.Values{"owner": {discordCorpOwner}, "name": {"logistics WING"}})
 	f.post(cookie, "/groups/create", url.Values{"owner": {discordCorpOwner}, "name": {"   "}})
 	f.post(cookie, "/groups/create", url.Values{"owner": {"corporation:98000002"}, "name": {"Not mine"}})
-	if groups, _ := f.q.ListOrgGroupsForOwner(f.ctx, db.ListOrgGroupsForOwnerParams{OwnerKind: ownerCorporation, OwnerID: discordCorp}); len(groups) != 1 {
+	if groups, _ := f.q.ListOrgGroupsForOwner(f.ctx, db.ListOrgGroupsForOwnerParams{OwnerKind: standing.OwnerCorporation, OwnerID: discordCorp}); len(groups) != 1 {
 		t.Fatalf("%d group(s), want the one", len(groups))
 	}
-	if groups, _ := f.q.ListOrgGroupsForOwner(f.ctx, db.ListOrgGroupsForOwnerParams{OwnerKind: ownerCorporation, OwnerID: discordOtherCorp}); len(groups) != 0 {
+	if groups, _ := f.q.ListOrgGroupsForOwner(f.ctx, db.ListOrgGroupsForOwnerParams{OwnerKind: standing.OwnerCorporation, OwnerID: discordOtherCorp}); len(groups) != 0 {
 		t.Fatal("a group was made for a corporation the account does not direct")
 	}
 
@@ -145,8 +147,8 @@ func TestDiscordManyRoles(t *testing.T) {
 	f.connect(sessionCookie(t, f.app, mate.ID, fixtureCharB, "Fixture Mate"), "bob")
 	f.post(cookie, "/groups/"+strconv.FormatInt(logi, 10)+"/members/add", url.Values{"character": {"90000002"}})
 
-	f.addRule(cookie, discordCorpGuild, ruleMember, discordRoleMember)
-	f.addRule(cookie, discordCorpGuild, ruleCEO, groupRoleCEO)
+	f.addRule(cookie, discordCorpGuild, standing.RuleMember, discordRoleMember)
+	f.addRule(cookie, discordCorpGuild, standing.RuleCEO, groupRoleCEO)
 	f.addRule(cookie, discordCorpGuild, "eve_role:Director", groupRoleDirector)
 	body := f.addRule(cookie, discordCorpGuild, logiRef, groupRoleLogi)
 	mustContain(t, "the rules", body, "<td>CEO</td>", "<td>In-game role: Director</td>", "<td>Group: Logistics</td>",
@@ -197,7 +199,7 @@ func TestDiscordManyRoles(t *testing.T) {
 	}
 	rules, _ := f.q.ListDiscordRoleRulesForGuild(f.ctx, discordCorpGuild)
 	for _, rule := range rules {
-		if rule.Kind == ruleGroup {
+		if rule.Kind == standing.RuleGroup {
 			t.Fatal("a rule about a deleted group is still there")
 		}
 	}

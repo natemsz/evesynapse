@@ -2,15 +2,16 @@ package discord
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	dc "evesynapse/internal/discord"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/standing"
 )
 
 // ---------------------------------------------------------------------------
@@ -130,11 +131,11 @@ func (app *mod) discordAnnounceOps(ctx context.Context, now time.Time) (posted i
 			return posted
 		}
 		retry := false
-		owner := orgOwner{Kind: op.OwnerKind, ID: op.OwnerID}
+		owner := standing.Owner{Kind: op.OwnerKind, ID: op.OwnerID}
 		targets := app.discordOpsChannels(ctx, guilds, owner)
 		if len(targets) > 0 {
 			lead := "New fleet"
-			if owner.Kind == ownerCorporation {
+			if owner.Kind == standing.OwnerCorporation {
 				if name, settled := app.resolvedCorpName(ctx, owner.ID); settled && name != "" {
 					lead += " for " + name
 				}
@@ -148,7 +149,7 @@ func (app *mod) discordAnnounceOps(ctx context.Context, now time.Time) (posted i
 			if op.Doctrine != "" {
 				text += " · " + op.Doctrine
 			}
-			text += "\nSign up: " + app.deps.SiteURL(opPath(op.ID))
+			text += "\nSign up: " + app.deps.SiteURL(module.OpURL(op.ID))
 			for _, guild := range targets {
 				err := app.discord.SendChannel(ctx, guild.OpsChannel, dc.Message{Content: text})
 				switch {

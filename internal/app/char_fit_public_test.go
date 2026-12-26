@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/fitview"
@@ -52,7 +53,7 @@ func TestPublicFitPageMirrorsTool(t *testing.T) {
 	if n := app.RefreshPublicFitPages(ctx); n != 1 {
 		t.Fatalf("built %d public fit pages, want 1", n)
 	}
-	code, body := getSwapPage(t, app, nil, publicFitsPath+"fit/"+strconv.FormatInt(row.ID, 10)+"/")
+	code, body := getSwapPage(t, app, nil, module.PublicFitsPath+"fit/"+strconv.FormatInt(row.ID, 10)+"/")
 	if code != http.StatusOK {
 		t.Fatalf("public fit page (anonymous): status %d, want 200", code)
 	}
@@ -112,7 +113,7 @@ func TestPublicFitPageTooltips(t *testing.T) {
 		t.Fatalf("create fitting: %v", err)
 	}
 	app.RefreshPublicFitPages(ctx)
-	code, body := getSwapPage(t, app, nil, publicFitsPath+"fit/"+strconv.FormatInt(row.ID, 10)+"/")
+	code, body := getSwapPage(t, app, nil, module.PublicFitsPath+"fit/"+strconv.FormatInt(row.ID, 10)+"/")
 	if code != http.StatusOK {
 		t.Fatalf("public fit page (anonymous): status %d, want 200", code)
 	}
@@ -155,7 +156,7 @@ func TestPrefetchIsNotAView(t *testing.T) {
 	app.RefreshPublicFitPages(ctx)
 	handler := app.Handler()
 	get := func(prefetch bool) *httptest.ResponseRecorder {
-		r := httptest.NewRequest(http.MethodGet, publicFitsPath+"fit/"+strconv.FormatInt(row.ID, 10)+"/", nil)
+		r := httptest.NewRequest(http.MethodGet, module.PublicFitsPath+"fit/"+strconv.FormatInt(row.ID, 10)+"/", nil)
 		if prefetch {
 			r.Header.Set("X-Swap-Prefetch", "1")
 		}
@@ -249,7 +250,7 @@ func TestPublicFitCostIsHullPlusParts(t *testing.T) {
 	// the hull's part of it 62%.
 	const total = 1620.0
 	const hullLine = `<li class="fc-hull"><span>Hull</span> <b>1.00 K</b> <small>62%</small></li>`
-	code, body := getSwapPage(t, app, nil, publicFitsPath+"fit/"+strconv.FormatInt(row.ID, 10)+"/")
+	code, body := getSwapPage(t, app, nil, module.PublicFitsPath+"fit/"+strconv.FormatInt(row.ID, 10)+"/")
 	if code != http.StatusOK {
 		t.Fatalf("public fit page: status %d", code)
 	}
@@ -325,7 +326,7 @@ func TestPublicFitCostBuildTier(t *testing.T) {
 	}
 	const note = "* Part of this value is priced at build cost, where no market or contract price is known."
 	const hullLine = `<li class="fc-hull"><span>Hull</span> <b>5.00 K*</b> <small>91%</small></li>`
-	code, body := getSwapPage(t, app, nil, publicFitsPath+"fit/"+strconv.FormatInt(row.ID, 10)+"/")
+	code, body := getSwapPage(t, app, nil, module.PublicFitsPath+"fit/"+strconv.FormatInt(row.ID, 10)+"/")
 	if code != http.StatusOK {
 		t.Fatalf("public fit page: status %d", code)
 	}

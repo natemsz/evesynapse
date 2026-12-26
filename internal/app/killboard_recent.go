@@ -13,6 +13,7 @@ import (
 	"time"
 
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -123,7 +124,7 @@ func (app *Application) noteRecentKillPrice(ctx context.Context, killmailID int6
 	}
 	r.mu.Unlock()
 	if found && app.killLive.Subscribers() > 0 {
-		app.killLive.publishKillPriced(app.newKillNames(ctx).row(priced), priced, iskCompact(valueOurs), valueOurs >= killBigValue)
+		app.killLive.publishKillPriced(app.newKillNames(ctx).row(priced), priced, humanize.ISKCompact(valueOurs), valueOurs >= killBigValue)
 	}
 }
 

@@ -37,6 +37,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
@@ -499,7 +500,7 @@ func (app *Application) typicalAnchors(ctx context.Context, regionID int64, type
 			switch source {
 			case anchorTraded:
 				if app.historyMemOn() {
-					side.expect = tradedBand30d(app.histMem.get(marketKey{RegionID: regionID, TypeID: typeID}), today)
+					side.expect = tradedBand30d(app.histMem.get(module.MarketKey{RegionID: regionID, TypeID: typeID}), today)
 				}
 			case anchorValue:
 				side.expect = universeBand(universeBook, typeID, universe[typeID], buy)
@@ -708,7 +709,7 @@ func (app *Application) regionSeedDue(ctx context.Context, kind string, regionID
 // done.
 func (app *Application) markRegionSeeded(ctx context.Context, kind string, regionID int64) {
 	key := kind + "_" + strconv.FormatInt(regionID, 10)
-	app.recordMarketFetch(ctx, key, fetchStateOK, "")
+	app.recordMarketFetch(ctx, key, module.FetchStateOK, "")
 	app.noteRegionSeeded(key)
 }
 
@@ -779,7 +780,7 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 		}
 		app.noteRegionVerified(regionID, now)
 		res.sweptAt = now
-		app.recordMarketFetch(ctx, regionSweepKind(regionID), fetchStateOK, "")
+		app.recordMarketFetch(ctx, regionSweepKind(regionID), module.FetchStateOK, "")
 		return res, nil
 	}
 	touched := append(append([]int64(nil), res.changed...), res.gone...)
@@ -1322,7 +1323,7 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 			app.hubConfirmMu.Unlock()
 		}
 	}
-	app.recordMarketFetch(ctx, regionSweepKind(regionID), fetchStateOK, "")
+	app.recordMarketFetch(ctx, regionSweepKind(regionID), module.FetchStateOK, "")
 	return res, nil
 }
 

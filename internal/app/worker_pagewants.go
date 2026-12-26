@@ -2,18 +2,20 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html/template"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/pricing"
 )
 
 // ---------------------------------------------------------------------------
@@ -73,15 +75,15 @@ const (
 // wantPilot, WantCorporation and WantAlliance queue a public record at
 // a closeness. Queue writes only: nothing is fetched here.
 func (app *Application) wantPilot(ctx context.Context, id, closeness int64) error {
-	return app.queries.UpsertPilotWant(ctx, db.UpsertPilotWantParams{CharacterID: id, Priority: closeness, NotedAt: timeSet(time.Now().UTC())})
+	return app.queries.UpsertPilotWant(ctx, db.UpsertPilotWantParams{CharacterID: id, Priority: closeness, NotedAt: module.TimeSet(time.Now().UTC())})
 }
 
 func (app *Application) WantCorporation(ctx context.Context, id, closeness int64) error {
-	return app.queries.UpsertCorporationWant(ctx, db.UpsertCorporationWantParams{CorporationID: id, Priority: closeness, NotedAt: timeSet(time.Now().UTC())})
+	return app.queries.UpsertCorporationWant(ctx, db.UpsertCorporationWantParams{CorporationID: id, Priority: closeness, NotedAt: module.TimeSet(time.Now().UTC())})
 }
 
 func (app *Application) WantAlliance(ctx context.Context, id, closeness int64) error {
-	return app.queries.UpsertAllianceWant(ctx, db.UpsertAllianceWantParams{AllianceID: id, Priority: closeness, NotedAt: timeSet(time.Now().UTC())})
+	return app.queries.UpsertAllianceWant(ctx, db.UpsertAllianceWantParams{AllianceID: id, Priority: closeness, NotedAt: module.TimeSet(time.Now().UTC())})
 }
 
 type pageWant struct {
@@ -162,7 +164,7 @@ func (app *Application) notePageWant(ctx context.Context, kind pageWantKind, id 
 	case pageWantTypeDescription:
 		if _, settled := app.descriptionState(ctx, id); !settled {
 			if err := app.queries.UpsertTypeDetailWant(ctx, db.UpsertTypeDetailWantParams{
-				TypeID: id, Priority: viewedPriority(ctx), NotedAt: timeSet(time.Now().UTC()),
+				TypeID: id, Priority: viewedPriority(ctx), NotedAt: module.TimeSet(time.Now().UTC()),
 			}); err != nil {
 				logging.Errorf("pagewant: note type detail want for %d: %v", id, err)
 			}
@@ -174,7 +176,7 @@ func (app *Application) notePageWant(ctx context.Context, kind pageWantKind, id 
 		// (and the global PLEX market): a crawler walking every
 		// region's item pages must not pull all of them into memory
 		// and the history lane.
-		_, hub := marketHubStations[regionID]
+		_, hub := pricing.HubStations[regionID]
 		if regionID > 0 && (hub || regionID == globalMarketRegion || app.userID(ctx) > 0) {
 			if err := app.queries.UpsertMarketHistoryWant(ctx, db.UpsertMarketHistoryWantParams{
 				RegionID: regionID, TypeID: id,

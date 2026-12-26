@@ -2,10 +2,10 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
@@ -53,18 +53,18 @@ func (app *Application) notifySRPEvents(ctx context.Context, c *notifyCollector,
 	}
 	mine := map[int64]bool{}
 	characterIDs := make([]int64, 0, len(rows))
-	var owners []orgOwner
-	asked := map[orgOwner]string{}
+	var owners []standing.Owner
+	asked := map[standing.Owner]string{}
 	// Every owner has its source from the start, so its first request is
 	// news and not part of a baseline.
-	addOwner := func(o orgOwner) {
+	addOwner := func(o standing.Owner) {
 		if o.ID == 0 {
 			return
 		}
 		if _, seen := asked[o]; seen {
 			return
 		}
-		if o.Kind == ownerCorporation {
+		if o.Kind == standing.OwnerCorporation {
 			asked[o] = c.source(notifySRPNew, o.ID)
 		} else {
 			asked[o] = c.source(notifySRPNew, o.Key())
@@ -77,9 +77,9 @@ func (app *Application) notifySRPEvents(ctx context.Context, c *notifyCollector,
 		if row.CorporationID == 0 {
 			continue
 		}
-		addOwner(orgOwner{Kind: ownerCorporation, ID: row.CorporationID})
+		addOwner(standing.Owner{Kind: standing.OwnerCorporation, ID: row.CorporationID})
 		if alliance, _ := app.CorpAlliance(ctx, row.CorporationID); alliance != 0 {
-			addOwner(orgOwner{Kind: ownerAlliance, ID: alliance})
+			addOwner(standing.Owner{Kind: standing.OwnerAlliance, ID: alliance})
 		}
 	}
 	if len(characterIDs) > 0 {
@@ -88,7 +88,7 @@ func (app *Application) notifySRPEvents(ctx context.Context, c *notifyCollector,
 			logging.Errorf("notify: communities of user %d: %v", userID, err)
 		}
 		for _, id := range communities {
-			addOwner(orgOwner{Kind: ownerCommunity, ID: id})
+			addOwner(standing.Owner{Kind: standing.OwnerCommunity, ID: id})
 		}
 	}
 	if len(owners) == 0 {
@@ -96,7 +96,7 @@ func (app *Application) notifySRPEvents(ctx context.Context, c *notifyCollector,
 	}
 
 	answered := c.source(notifySRPDone, userID)
-	decided, err := app.queries.ListSRPRequestsDecidedForUser(ctx, db.ListSRPRequestsDecidedForUserParams{UserID: userID, Since: timeSet(now.Add(-srpNotifyWindow))})
+	decided, err := app.queries.ListSRPRequestsDecidedForUser(ctx, db.ListSRPRequestsDecidedForUserParams{UserID: userID, Since: module.TimeSet(now.Add(-srpNotifyWindow))})
 	if err != nil {
 		logging.Errorf("notify: answered requests of user %d: %v", userID, err)
 	}
@@ -114,7 +114,7 @@ func (app *Application) notifySRPEvents(ctx context.Context, c *notifyCollector,
 		c.add(notifyEvent{
 			Kind: notifySRPDone, CharacterID: req.CharacterID, Source: answered,
 			Key:   fmt.Sprintf("srpdone|%d|%s|%d", req.ID, req.Status, req.HandledAt.Time.Unix()),
-			Title: title, URL: standing.Address(srpPath, orgOwner{Kind: req.OwnerKind, ID: req.OwnerID}.Key()),
+			Title: title, URL: standing.Address(srpPath, standing.Owner{Kind: req.OwnerKind, ID: req.OwnerID}.Key()),
 		})
 	}
 
@@ -131,12 +131,12 @@ func (app *Application) notifySRPEvents(ctx context.Context, c *notifyCollector,
 	if err != nil {
 		return
 	}
-	handles := map[orgOwner]bool{}
+	handles := map[standing.Owner]bool{}
 	for _, req := range open {
 		if req.UserID.Valid && req.UserID.Int64 == userID {
 			continue
 		}
-		owner := orgOwner{Kind: req.OwnerKind, ID: req.OwnerID}
+		owner := standing.Owner{Kind: req.OwnerKind, ID: req.OwnerID}
 		may, known := handles[owner]
 		if !known {
 			may = app.OwnerPermits(ctx, st, owner, permSRP)

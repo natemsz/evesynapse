@@ -16,6 +16,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/pricing"
 	"evesynapse/internal/reactionplan"
 )
@@ -573,9 +574,9 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 	profit, margin, perSlot := "-", "", "-"
 	tone := ""
 	if r.priced {
-		profit = isk(e.NetProfit) + " ISK"
+		profit = humanize.ISKCompact(e.NetProfit) + " ISK"
 		margin = signedPct(e.NetMarginPct) + " net"
-		perSlot = isk(e.ISKPerSlotDay) + " ISK"
+		perSlot = humanize.ISKCompact(e.ISKPerSlotDay) + " ISK"
 		switch {
 		case e.NetProfit > 0:
 			tone = "good"
@@ -596,7 +597,7 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 		shopCost += c
 		row := shopRow{TypeID: id, Name: g.name(id), Need: esi.FormatInt(n.Need), Stock: esi.FormatInt(n.FromStock), ToBuy: esi.FormatInt(n.ToBuy), Cost: "-", cost: c}
 		if price > 0 {
-			row.Cost = isk(c)
+			row.Cost = humanize.ISKCompact(c)
 		} else {
 			row.cost = -1
 		}
@@ -610,7 +611,7 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 		}
 	}
 	v.Multibuy = strings.TrimRight(mb.String(), "\n")
-	v.ShopTotal = isk(shopCost)
+	v.ShopTotal = humanize.ISKCompact(shopCost)
 	bName := v.Target + " (" + plural(int(plan.TargetRuns), "run") + ") inputs"
 	if runes := []rune(bName); len(runes) > 60 {
 		bName = string(runes[:60])
@@ -618,7 +619,7 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 	v.BasketName = bName
 	jobFees := "-"
 	if ne.FeesKnown {
-		jobFees = isk(ne.JobFees)
+		jobFees = humanize.ISKCompact(ne.JobFees)
 	}
 	buyM3 := 0.0
 	for _, id := range plan.Bought {
@@ -627,7 +628,7 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 	outM3 := ne.OutputM3
 	haul := "No hauling cost set"
 	if p.Haul > 0 {
-		haul = "Hauling cost " + isk(p.Haul*(buyM3+outM3))
+		haul = "Hauling cost " + humanize.ISKCompact(p.Haul*(buyM3+outM3))
 	}
 	haul += " · " + strconv.FormatFloat(math.Ceil(buyM3/dstM3), 'f', 0, 64) + " DST / " + strconv.FormatFloat(math.Ceil(buyM3/jfM3), 'f', 0, 64) + " JF"
 	depth, depthSub := "-", "No trades in 7 days in "+p.regionName
@@ -663,7 +664,7 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 			if daysToSell < 1.5 {
 				daysStr = strconv.FormatFloat(daysToSell, 'f', 1, 64) + " days"
 			}
-			v.Liquidity += " At VWAP (7d) of " + isk(demandRow.TradedAvg7d) + " the batch is worth " + isk(vwapBatch) + "; at the current volume it takes about " + daysStr + " to sell."
+			v.Liquidity += " At VWAP (7d) of " + humanize.ISKCompact(demandRow.TradedAvg7d) + " the batch is worth " + humanize.ISKCompact(vwapBatch) + "; at the current volume it takes about " + daysStr + " to sell."
 		}
 	}
 	if r.priced {
@@ -684,12 +685,12 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 	}
 	excess := ""
 	if e.ExcessValue > 0 {
-		excess = " · Excess " + isk(e.ExcessValue)
+		excess = " · Excess " + humanize.ISKCompact(e.ExcessValue)
 	}
 	v.KPIs = []kpi{
 		{Label: "Net Profit & Margin", Value: profit, Margin: margin, Sub: whole + excess, Tone: tone, Opens: v.Breakdown != nil},
 		{Label: "ISK / slot / day", Value: perSlot, Sub: whole + ": " + plural(r.clean.JobCount, "job") + ", " + strconv.FormatFloat(float64(r.clean.SlotSeconds)/86400, 'f', 1, 64) + " slot-days", Tone: tone},
-		{Label: "Shopping + job fees", Value: isk(shopCost+ne.JobFees) + " ISK", Sub: left + "materials " + isk(shopCost) + " · jobs " + jobFees},
+		{Label: "Shopping + job fees", Value: humanize.ISKCompact(shopCost+ne.JobFees) + " ISK", Sub: left + "materials " + humanize.ISKCompact(shopCost) + " · jobs " + jobFees},
 		{Label: "Hauling & compression", Value: esi.FormatInt(int64(math.Round(buyM3))) + " → " + esi.FormatInt(int64(math.Round(outM3))) + " m³", Sub: left + lowerFirst(haul, left != "")},
 		{Label: "Output vs 7d volume", Value: depth, Sub: depthSub, Tone: depthTone},
 	}
@@ -929,7 +930,7 @@ func (r *planRun) buildStages() chainmap.Map {
 				facts = append(facts, "x"+esi.FormatInt(n.Need)+" in "+plural(int(plan.TargetRuns), "run"))
 				toStart := plural(int(n.Runs), "run") + " to start"
 				if priced && n.Runs > 0 {
-					toStart += ", revenue " + isk(e.Revenue)
+					toStart += ", revenue " + humanize.ISKCompact(e.Revenue)
 				}
 				facts = append(facts, toStart)
 				have = n.Runs == 0
@@ -961,9 +962,9 @@ func (r *planRun) buildStages() chainmap.Map {
 				}
 				if !math.IsNaN(reactCost) && !math.IsNaN(buyCost) {
 					if buyCost < reactCost {
-						facts = append(facts, "buying saves "+isk(reactCost-buyCost))
+						facts = append(facts, "buying saves "+humanize.ISKCompact(reactCost-buyCost))
 					} else if reactCost < buyCost {
-						facts = append(facts, "reacting saves "+isk(buyCost-reactCost))
+						facts = append(facts, "reacting saves "+humanize.ISKCompact(buyCost-reactCost))
 					}
 				}
 				c.ToggleHref = p.planHref(v, map[string]string{"o": encodeOverrides(over), "optimize": ""})
@@ -1014,7 +1015,7 @@ func (r *planRun) buildStages() chainmap.Map {
 			case have:
 				c.Cost = "Covered"
 			case !math.IsNaN(costVal):
-				c.Cost = isk(costVal) + " ISK"
+				c.Cost = humanize.ISKCompact(costVal) + " ISK"
 			}
 			c.Meta = strings.Join(facts, " · ")
 			cards = append(cards, rawCard{card: c, cost: costVal})
@@ -1356,8 +1357,8 @@ func (r *planRun) buildBreakdown(d db.ListReactionDemandRow, hasDemand bool) *ch
 			margin = net / proceeds * 100
 		}
 		b.Cases.Rows = append(b.Cases.Rows, chainmap.BreakdownCase{
-			Label: label, Note: note, Figures: []string{isk(unit), isk(revenue)},
-			Profit: isk(net), Margin: signedPct(margin), On: on,
+			Label: label, Note: note, Figures: []string{humanize.ISKCompact(unit), humanize.ISKCompact(revenue)},
+			Profit: humanize.ISKCompact(net), Margin: signedPct(margin), On: on,
 		})
 	}
 	ip := r.prices[r.target]
@@ -1603,7 +1604,7 @@ func valueOrGap(units, price float64) string {
 	if price <= 0 {
 		return "-"
 	}
-	return isk(units * price)
+	return humanize.ISKCompact(units * price)
 }
 
 func plural(n int, word string) string {

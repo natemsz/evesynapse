@@ -31,9 +31,10 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"strings"
+
+	"evesynapse/internal/app/module"
 )
 
 // The sealed member-list envelope: "swm:v1:" +

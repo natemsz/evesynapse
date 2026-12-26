@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 // Market's show option: how a scope of several characters reads.
@@ -100,7 +101,7 @@ func buildMarketWidget(ctx context.Context, app *Application, in *widgetInput) a
 			}
 			if at, ok := orderExpiry(o); ok && at.After(in.Now) && at.Sub(in.Now) <= marketExpiringSoon {
 				soon = append(soon, expiring{row: marketAttention{Char: b.ch.Name, CharID: b.ch.CharacterID, TypeID: o.TypeID,
-					Why: "Expires in " + humanDuration(at.Sub(in.Now))}, at: at})
+					Why: "Expires in " + humanize.Duration(at.Sub(in.Now))}, at: at})
 			}
 		}
 	}
@@ -144,13 +145,13 @@ func buildMarketWidget(ctx context.Context, app *Application, in *widgetInput) a
 	v.Lead = wLead{Label: "Open orders", Value: strconv.Itoa(base.Open), Full: fmt.Sprintf("%d open orders", base.Open),
 		Sub: fmt.Sprintf("%d sell, %d buy", base.SellCount, base.BuyCount)}
 	v.Split, _ = wSegments("Sell value against buy escrow", []wPart{
-		{Name: "Sell orders", Slot: 1, Value: sell, Text: base.SellValue, Full: base.SellValue + " ISK", Short: iskCompact(sell)},
-		{Name: "Buy escrow", Slot: 2, Value: buy, Text: base.BuyValue, Full: base.BuyValue + " ISK", Short: iskCompact(buy)},
+		{Name: "Sell orders", Slot: 1, Value: sell, Text: base.SellValue, Full: base.SellValue + " ISK", Short: humanize.ISKCompact(sell)},
+		{Name: "Buy escrow", Slot: 2, Value: buy, Text: base.BuyValue, Full: base.BuyValue + " ISK", Short: humanize.ISKCompact(buy)},
 	})
 	if (in.Draws("medium") || in.Draws("large")) && base.Merge != mergePerCharacter {
 		v.Tiles = []wTile{
-			{Label: "Sell orders", Value: iskCompact(sell), Unit: "ISK", Full: fmt.Sprintf("%d sell (%s ISK)", base.SellCount, base.SellValue)},
-			{Label: "Buy escrow", Value: iskCompact(buy), Unit: "ISK", Full: fmt.Sprintf("%d buy (%s ISK in escrow)", base.BuyCount, base.BuyValue)},
+			{Label: "Sell orders", Value: humanize.ISKCompact(sell), Unit: "ISK", Full: fmt.Sprintf("%d sell (%s ISK)", base.SellCount, base.SellValue)},
+			{Label: "Buy escrow", Value: humanize.ISKCompact(buy), Unit: "ISK", Full: fmt.Sprintf("%d buy (%s ISK in escrow)", base.BuyCount, base.BuyValue)},
 			{Label: "Undercut", Value: strconv.Itoa(v.Undercut), Full: fmt.Sprintf("%d sell orders undercut", v.Undercut)},
 		}
 	}

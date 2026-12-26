@@ -134,19 +134,8 @@ type PageData struct {
 func (p *PageData) Shell() *module.ShellData { return &p.ShellData }
 
 // The standing model under this module's names.
-type (
-	orgOwner    = standing.Owner
-	orgStanding = standing.Standing
-	whoChoice   = module.WhoChoice
-)
-
-const (
-	ownerCorporation = standing.OwnerCorporation
-	ownerAlliance    = standing.OwnerAlliance
-)
-
 // meetsRule asks a standing whether it meets one stored rule.
-func meetsRule(st orgStanding, owner orgOwner, rule db.DiscordRoleRule) bool {
+func meetsRule(st standing.Standing, owner standing.Owner, rule db.DiscordRoleRule) bool {
 	return st.Meets(owner, standing.Rule{Kind: rule.Kind, Ref: rule.Ref})
 }
 
@@ -208,33 +197,35 @@ func (app *mod) render(ctx context.Context, w http.ResponseWriter, status int, p
 	app.deps.Render(ctx, w, status, page, &data)
 }
 
-func (app *mod) standingFor(ctx context.Context, userID int64) (orgStanding, error) {
+func (app *mod) standingFor(ctx context.Context, userID int64) (standing.Standing, error) {
 	return app.deps.StandingFor(ctx, userID)
 }
 
-func (app *mod) manageableOwners(ctx context.Context, userID int64) []orgOwner {
+func (app *mod) manageableOwners(ctx context.Context, userID int64) []standing.Owner {
 	return app.deps.ManageableOwners(ctx, userID)
 }
 
-func (app *mod) ownerName(ctx context.Context, o orgOwner) string { return app.deps.OwnerName(ctx, o) }
+func (app *mod) ownerName(ctx context.Context, o standing.Owner) string {
+	return app.deps.OwnerName(ctx, o)
+}
 
 func (app *mod) corpAlliance(ctx context.Context, corpID int64) (int64, int64) {
 	return app.deps.CorpAlliance(ctx, corpID)
 }
 
-func (app *mod) whoChoices(ctx context.Context, owner orgOwner) []whoChoice {
+func (app *mod) whoChoices(ctx context.Context, owner standing.Owner) []module.WhoChoice {
 	return app.deps.WhoChoices(ctx, owner)
 }
 
-func (app *mod) ruleWho(ctx context.Context, owner orgOwner, rule db.DiscordRoleRule) string {
+func (app *mod) ruleWho(ctx context.Context, owner standing.Owner, rule db.DiscordRoleRule) string {
 	return app.deps.RuleWho(ctx, owner, standing.Rule{Kind: rule.Kind, Ref: rule.Ref})
 }
 
-func (app *mod) parseRuleWho(ctx context.Context, owner orgOwner, raw string) (string, string, bool) {
+func (app *mod) parseRuleWho(ctx context.Context, owner standing.Owner, raw string) (string, string, bool) {
 	return app.deps.ParseRuleWho(ctx, owner, raw)
 }
 
-func (app *mod) pickOwner(ctx context.Context, r *http.Request, offered []orgOwner) (orgOwner, []module.OwnerOption, bool) {
+func (app *mod) pickOwner(ctx context.Context, r *http.Request, offered []standing.Owner) (standing.Owner, []module.OwnerOption, bool) {
 	return app.deps.PickOwner(ctx, r, offered)
 }
 
@@ -245,6 +236,3 @@ func (app *mod) resolvedCorpName(ctx context.Context, corpID int64) (string, boo
 func (app *mod) displayCharacter(ctx context.Context, characterID int64) string {
 	return app.deps.DisplayCharacter(ctx, characterID)
 }
-
-// opPath is a fleet's page.
-func opPath(id int64) string { return module.OpURL(id) }

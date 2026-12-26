@@ -15,7 +15,9 @@ import (
 	"strconv"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -32,7 +34,7 @@ const (
 type structureClock struct {
 	Name string
 	Text string // "unanchoring" or "state change"
-	When string // formatFinish of the end time
+	When string // humanize.Finish of the end time
 	At   time.Time
 }
 
@@ -51,10 +53,10 @@ func structureName(s esi.CorpStructure) string {
 func structureClocks(structures esi.CorpStructures) []structureClock {
 	var out []structureClock
 	for _, s := range structures {
-		if at, ok := parseRFC3339(s.UnanchorsAt); ok {
-			out = append(out, structureClock{Name: structureName(s), Text: "unanchoring", When: formatFinish(s.UnanchorsAt), At: at})
-		} else if at, ok := parseRFC3339(s.StateTimerEnd); ok {
-			out = append(out, structureClock{Name: structureName(s), Text: "state change", When: formatFinish(s.StateTimerEnd), At: at})
+		if at, ok := module.ParseRFC3339(s.UnanchorsAt); ok {
+			out = append(out, structureClock{Name: structureName(s), Text: "unanchoring", When: humanize.Finish(s.UnanchorsAt), At: at})
+		} else if at, ok := module.ParseRFC3339(s.StateTimerEnd); ok {
+			out = append(out, structureClock{Name: structureName(s), Text: "state change", When: humanize.Finish(s.StateTimerEnd), At: at})
 		}
 	}
 	return out
@@ -114,9 +116,9 @@ func (app *Application) buildUpkeep(ctx context.Context, userID int64) *upkeepWi
 		}
 		view := upkeepCorpView{Name: app.pulseCorpName(ctx, ref)}
 		for _, s := range structures {
-			if at, ok := parseRFC3339(s.FuelExpires); ok && !at.After(now.Add(upkeepFuelDays*24*time.Hour)) {
+			if at, ok := module.ParseRFC3339(s.FuelExpires); ok && !at.After(now.Add(upkeepFuelDays*24*time.Hour)) {
 				view.Items = append(view.Items, upkeepItem{
-					Name: structureName(s), Text: "fuel expires", When: formatFinish(s.FuelExpires),
+					Name: structureName(s), Text: "fuel expires", When: humanize.Finish(s.FuelExpires),
 					Urgent: !at.After(now), at: at,
 				})
 			}

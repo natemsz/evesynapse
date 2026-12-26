@@ -2,12 +2,12 @@ package contacts
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"net/http"
 	"sort"
 	"strconv"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
 )

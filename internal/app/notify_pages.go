@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -14,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
@@ -301,7 +301,7 @@ func (app *Application) handleNotificationsOpen(w http.ResponseWriter, r *http.R
 // markNotificationsRead marks one kind read, or every kind when kind
 // is not one that exists.
 func (app *Application) markNotificationsRead(ctx context.Context, userID int64, kind string) {
-	now := timeSet(time.Now().UTC())
+	now := module.TimeSet(time.Now().UTC())
 	var err error
 	if _, ok := notifyKindByID(kind); ok {
 		err = app.queries.MarkNotificationsReadByKind(ctx, db.MarkNotificationsReadByKindParams{ReadAt: now, UserID: userID, Kind: kind})

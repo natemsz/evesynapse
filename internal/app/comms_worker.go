@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -112,7 +114,7 @@ func (app *Application) fetchSnapshotKind(ctx context.Context, ch db.Character, 
 			return corpFetchFailed
 		}
 	}
-	app.recordCorpFetchState(ctx, ch.CharacterID, kind, fetchStateOK, "")
+	app.recordCorpFetchState(ctx, ch.CharacterID, kind, module.FetchStateOK, "")
 	return corpFetchOK
 }
 

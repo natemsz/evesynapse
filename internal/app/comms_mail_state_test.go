@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"evesynapse/internal/app/module"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )

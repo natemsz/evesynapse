@@ -4,10 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/humanize"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"net/http"
 	"net/url"
 	"slices"
@@ -17,14 +14,17 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/fit"
 	"evesynapse/internal/fitview"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------

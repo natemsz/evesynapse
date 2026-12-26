@@ -12,6 +12,7 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	dc "evesynapse/internal/discord"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/standing"
 )
 
 // ---------------------------------------------------------------------------
@@ -39,7 +40,7 @@ func (app *mod) discordRuleViews(ctx context.Context, guild db.DiscordGuild, rol
 	for _, role := range roles {
 		names[role.ID] = role.Name
 	}
-	owner := orgOwner{Kind: guild.OwnerKind, ID: guild.OwnerID}
+	owner := standing.Owner{Kind: guild.OwnerKind, ID: guild.OwnerID}
 	out := make([]discordRuleView, 0, len(rules))
 	for _, rule := range rules {
 		name, exists := names[rule.RoleID]
@@ -62,7 +63,7 @@ func (app *mod) handleDiscordRuleAdd(w http.ResponseWriter, r *http.Request) {
 		back("That server is not yours to change.")
 		return
 	}
-	owner := orgOwner{Kind: guild.OwnerKind, ID: guild.OwnerID}
+	owner := standing.Owner{Kind: guild.OwnerKind, ID: guild.OwnerID}
 	kind, ref, ok := app.parseRuleWho(ctx, owner, r.Form.Get("who"))
 	if !ok {
 		back("That is not something a rule in this server can be about.")

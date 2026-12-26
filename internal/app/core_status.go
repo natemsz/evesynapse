@@ -7,7 +7,6 @@ package app
 
 import (
 	"context"
-	json "github.com/goccy/go-json"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -15,6 +14,9 @@ import (
 	"sync"
 	"time"
 
+	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -338,7 +340,7 @@ func (app *Application) statusMarket(ctx context.Context, now time.Time, dbUp bo
 	var stalest time.Time
 	done := 0
 	for _, row := range rows {
-		if row.State != fetchStateOK {
+		if row.State != module.FetchStateOK {
 			continue // a sweep under way or retrying: its last success is unknown here
 		}
 		done++

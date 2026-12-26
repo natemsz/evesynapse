@@ -1,16 +1,16 @@
 package fitting
 
 import (
-	"evesynapse/internal/app/module"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html/template"
 	"net/http"
 	"sort"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/fitview"
 	"evesynapse/internal/logging"

@@ -8,12 +8,13 @@ package app
 import (
 	"context"
 	"errors"
-	"evesynapse/internal/app/module"
-	json "github.com/goccy/go-json"
 	"sort"
 	"strconv"
 	"time"
 
+	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -25,11 +26,11 @@ import (
 func (app *Application) storeStructureName(ctx context.Context, structureID int64, name, state, source string, at time.Time) bool {
 	if existing, err := app.queries.GetStructureName(ctx, structureID); err == nil &&
 		existing.State == esi.StructureResolved &&
-		structureSourceRank(existing.Source) > structureSourceRank(source) {
+		module.StructureSourceRank(existing.Source) > module.StructureSourceRank(source) {
 		return false
 	}
 	if err := app.queries.SetStructureName(ctx, db.SetStructureNameParams{
-		StructureID: structureID, Name: name, State: state, ResolvedAt: timeSet(at), Source: source,
+		StructureID: structureID, Name: name, State: state, ResolvedAt: module.TimeSet(at), Source: source,
 	}); err != nil {
 		logging.Errorf("worker: structures: store %s name for %d: %v", source, structureID, err)
 		return false
@@ -112,7 +113,7 @@ type structureResolverPool struct {
 func (app *Application) structureResolvers(ctx context.Context, characters []db.Character) structureResolverPool {
 	pool := structureResolverPool{corpOf: map[int64]int64{}}
 	for _, ch := range characters {
-		if !app.characterMaySync(ctx, ch) || !module.CharacterHasScope(ch, structureScope) {
+		if !app.characterMaySync(ctx, ch) || !module.CharacterHasScope(ch, module.StructureScope) {
 			continue
 		}
 		if app.refusalSettled(ctx, ch.CharacterID, structureNamesKind) {
@@ -149,8 +150,8 @@ func (app *Application) structureResolvers(ctx context.Context, characters []db.
 func (app *Application) resolveStructureNames(ctx context.Context, characters []db.Character, allowance *fetchBudget) (resolved int, limited bool) {
 	now := time.Now().UTC()
 	ids, err := app.queries.ListStructureResolutions(ctx, db.ListStructureResolutionsParams{
-		ResolvedCutoff:  now.Add(-structureRenameWindow),
-		MissingCutoff:   now.Add(-structureMissingWindow),
+		ResolvedCutoff:  now.Add(-module.StructureRenameWindow),
+		MissingCutoff:   now.Add(-module.StructureMissingWindow),
 		ResolutionLimit: maxStructureResolutionsPerCycle,
 	})
 	if err != nil {
@@ -162,7 +163,7 @@ func (app *Application) resolveStructureNames(ctx context.Context, characters []
 	}
 	// Refusals older than the missing window are stale: the
 	// character may have gained access since.
-	if err := app.queries.PruneStructureProbes(ctx, now.Add(-structureMissingWindow)); err != nil {
+	if err := app.queries.PruneStructureProbes(ctx, now.Add(-module.StructureMissingWindow)); err != nil {
 		logging.Errorf("worker: structures: prune probes: %v", err)
 	}
 	corpIdx := app.corpStructureIndex(ctx)
@@ -223,7 +224,7 @@ idsLoop:
 			continue
 		}
 		asked := map[int64]bool{}
-		if prior, err := app.queries.ListStructureProbes(ctx, db.ListStructureProbesParams{StructureID: id, Since: now.Add(-structureMissingWindow)}); err == nil {
+		if prior, err := app.queries.ListStructureProbes(ctx, db.ListStructureProbesParams{StructureID: id, Since: now.Add(-module.StructureMissingWindow)}); err == nil {
 			for _, cid := range prior {
 				asked[cid] = true
 			}
@@ -386,9 +387,3 @@ func (app *Application) persistStructureContexts(ctx context.Context, structures
 		}
 	}
 }
-
-// structureSourceRank orders name provenance: ESI truth (the
-// authenticated lookup, then the corp structure list) always
-// outranks the community tier, so a lower-trust name can never
-// overwrite a better one.
-func structureSourceRank(source string) int { return module.StructureSourceRank(source) }

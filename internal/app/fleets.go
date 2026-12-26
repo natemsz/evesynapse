@@ -6,7 +6,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"net/http"
 	"net/url"
 	"slices"
@@ -16,11 +15,13 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
 )
@@ -59,8 +60,6 @@ const (
 	fleetsPath  = "/fleets/"
 	planPath    = "/fleets/plan"
 )
-
-func opURL(id int64) string { return module.OpURL(id) }
 
 func fleetSharePath(token string) string { return "/f/" + url.PathEscape(token) + "/" }
 
@@ -179,11 +178,11 @@ func fleetJoinSummary(op db.Op, rules []db.OpAccessRule) string {
 }
 
 // defaultFleetType is the type a new fleet of an owner starts on.
-func defaultFleetType(owner orgOwner) string {
+func defaultFleetType(owner standing.Owner) string {
 	switch owner.Kind {
-	case ownerAlliance:
+	case standing.OwnerAlliance:
 		return fleetTypeAlliance
-	case ownerCommunity:
+	case standing.OwnerCommunity:
 		return fleetTypeCommunity
 	}
 	return fleetTypeCorporation
@@ -192,8 +191,6 @@ func defaultFleetType(owner orgOwner) string {
 // ---------------------------------------------------------------------------
 // Planning and changing a fleet.
 // ---------------------------------------------------------------------------
-
-type opChoice = module.NamedChoice
 
 // fleetOwnerChoice is an owner the planner can pick.
 type fleetOwnerChoice struct {
@@ -227,7 +224,7 @@ type opFormView struct {
 	OwnerName      string
 	FCID           int64
 	FCName         string
-	FCs            []opChoice
+	FCs            []module.NamedChoice
 	Errors         []string
 
 	// CanSetAccess: the viewer may change who can see and join the
@@ -250,18 +247,18 @@ type opFormView struct {
 	// owner's default. SRPPolicySet: the form sent a choice.
 	SRPPolicyID  int64
 	SRPPolicySet bool
-	SRPPolicies  []opChoice
+	SRPPolicies  []module.NamedChoice
 	SRPHref      string
 }
 
 // opDoctrineGroup is one owner's doctrines, as the form offers them.
 type opDoctrineGroup struct {
 	Owner   string
-	Choices []opChoice
+	Choices []module.NamedChoice
 }
 
 // opFormFor fills the form's choices for one owner.
-func (app *Application) opFormFor(ctx context.Context, v fleetViewer, form *opFormView, owner orgOwner, fcID int64) {
+func (app *Application) opFormFor(ctx context.Context, v fleetViewer, form *opFormView, owner standing.Owner, fcID int64) {
 	form.OwnerKey, form.OwnerName = owner.Key(), app.OwnerName(ctx, owner)
 	if len(form.StartsAt) >= len("2006-01-02") {
 		form.Date = form.StartsAt[:len("2006-01-02")]
@@ -281,13 +278,13 @@ func (app *Application) opFormFor(ctx context.Context, v fleetViewer, form *opFo
 	for _, c := range v.Characters {
 		if c.Standing.Belongs(owner) {
 			listed = listed || c.CharacterID == fcID
-			form.FCs = append(form.FCs, opChoice{ID: c.CharacterID, Name: c.Name, Selected: c.CharacterID == fcID})
+			form.FCs = append(form.FCs, module.NamedChoice{ID: c.CharacterID, Name: c.Name, Selected: c.CharacterID == fcID})
 		}
 	}
 	// Another manager's commander stays selectable, so saving a change
 	// never swaps the FC by accident.
 	if form.ID != 0 && fcID != 0 && !listed {
-		form.FCs = append(form.FCs, opChoice{ID: fcID, Name: app.DisplayCharacter(ctx, fcID), Selected: true})
+		form.FCs = append(form.FCs, module.NamedChoice{ID: fcID, Name: app.DisplayCharacter(ctx, fcID), Selected: true})
 	}
 	form.FCID = fcID
 	if fcID != 0 {
@@ -299,7 +296,7 @@ func (app *Application) opFormFor(ctx context.Context, v fleetViewer, form *opFo
 	}
 	group := opDoctrineGroup{Owner: form.OwnerName}
 	for _, d := range doctrines {
-		group.Choices = append(group.Choices, opChoice{ID: d.ID, Name: d.Name, Selected: d.ID == form.DoctrineID})
+		group.Choices = append(group.Choices, module.NamedChoice{ID: d.ID, Name: d.Name, Selected: d.ID == form.DoctrineID})
 	}
 	if len(group.Choices) > 0 {
 		form.Doctrines = []opDoctrineGroup{group}
@@ -323,18 +320,18 @@ func (app *Application) opFormFor(ctx context.Context, v fleetViewer, form *opFo
 			logging.Errorf("fleets: replacement policies of %s: %v", owner.Key(), err)
 		}
 		for _, p := range policies {
-			form.SRPPolicies = append(form.SRPPolicies, opChoice{ID: p.ID, Name: p.Name, Selected: p.ID == form.SRPPolicyID})
+			form.SRPPolicies = append(form.SRPPolicies, module.NamedChoice{ID: p.ID, Name: p.Name, Selected: p.ID == form.SRPPolicyID})
 		}
 	}
 }
 
 // fleetOwnerLabel names an owner with its kind, so a corporation and a
 // community with one name can be told apart in a list.
-func fleetOwnerLabel(owner orgOwner, name string) string {
+func fleetOwnerLabel(owner standing.Owner, name string) string {
 	switch owner.Kind {
-	case ownerAlliance:
+	case standing.OwnerAlliance:
 		return name + " (alliance)"
-	case ownerCommunity:
+	case standing.OwnerCommunity:
 		return name + " (community)"
 	}
 	return name + " (corporation)"
@@ -355,7 +352,7 @@ func (app *Application) handleOpNew(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	owner := owners[0]
-	if want, ok := parseAnyOwner(r.URL.Query().Get("owner")); ok && standing.Includes(owners, want) {
+	if want, ok := standing.ParseAnyOwner(r.URL.Query().Get("owner")); ok && standing.Includes(owners, want) {
 		owner = want
 	}
 	// A day picked on the calendar starts the form there, at 19:00.
@@ -366,7 +363,7 @@ func (app *Application) handleOpNew(w http.ResponseWriter, r *http.Request) {
 	form := &opFormView{
 		StartsAt: start.Format(opDateTimeLayout), Duration: 60, CanSetAccess: true,
 		Type: defaultFleetType(owner), Visibility: fleetRestricted, JoinGate: joinByRule, SignIn: signInNone,
-		ViewRule: ruleMember, JoinRule: ruleMember, DoctrineMode: doctrineNone,
+		ViewRule: standing.RuleMember, JoinRule: standing.RuleMember, DoctrineMode: doctrineNone,
 	}
 	app.opFormFor(ctx, v, form, owner, sessionCharID(app.sessions, ctx))
 	app.renderOpForm(w, r, form)
@@ -379,7 +376,7 @@ func (app *Application) handleOpEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !a.Manage {
-		http.Redirect(w, r, opURL(op.ID), http.StatusSeeOther)
+		http.Redirect(w, r, module.OpURL(op.ID), http.StatusSeeOther)
 		return
 	}
 	form := &opFormView{
@@ -388,7 +385,7 @@ func (app *Application) handleOpEdit(w http.ResponseWriter, r *http.Request) {
 		Doctrine: op.Doctrine, DoctrineID: op.DoctrineID, DoctrineMode: op.DoctrineMode,
 		DoctrineLocked: module.OpEnd(op).Before(time.Now()), FormUp: op.FormUp,
 		CanSetAccess: a.Plan, Type: op.FleetType, Visibility: op.Visibility, JoinGate: op.JoinGate, SignIn: op.SignIn,
-		RosterPublic: op.RosterPublic, ViewRule: ruleMember, JoinRule: ruleMember,
+		RosterPublic: op.RosterPublic, ViewRule: standing.RuleMember, JoinRule: standing.RuleMember,
 		SRPPolicyID: op.SrpPolicyID.Int64,
 	}
 	rules, err := app.queries.ListOpAccessRules(ctx, op.ID)
@@ -449,7 +446,7 @@ func (app *Application) handleOpSave(w http.ResponseWriter, r *http.Request) {
 	form.SRPPolicySet = r.PostForm.Has("srp_policy")
 	form.SRPPolicyID, _ = strconv.ParseInt(r.PostForm.Get("srp_policy"), 10, 64)
 
-	var owner orgOwner
+	var owner standing.Owner
 	var existing db.Op
 	if id != 0 {
 		op, err := app.queries.GetOp(ctx, id)
@@ -477,7 +474,7 @@ func (app *Application) handleOpSave(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, fleetsPath, http.StatusSeeOther)
 			return
 		}
-		want, ok := parseAnyOwner(r.FormValue("owner"))
+		want, ok := standing.ParseAnyOwner(r.FormValue("owner"))
 		if !ok || !standing.Includes(owners, want) {
 			form.Errors = append(form.Errors, "Choose an owner you can plan fleets for.")
 			want = owners[0]
@@ -556,13 +553,13 @@ func (app *Application) handleOpSave(w http.ResponseWriter, r *http.Request) {
 		choices := app.fleetRuleChoices(ctx, v, owner, keep...)
 		addRule := func(action, value string) {
 			if value == "" {
-				value = ruleMember
+				value = standing.RuleMember
 			}
 			if !slices.ContainsFunc(choices, func(c whoChoice) bool { return c.Value == value }) {
 				form.Errors = append(form.Errors, "Choose who the fleet is for from the list.")
 				return
 			}
-			if value == ruleMember {
+			if value == standing.RuleMember {
 				return // no rule means the owner's members
 			}
 			kind, ref := splitRuleValue(value)
@@ -595,14 +592,14 @@ func (app *Application) handleOpSave(w http.ResponseWriter, r *http.Request) {
 		app.renderOpForm(w, r, form)
 		return
 	}
-	http.Redirect(w, r, opURL(saved), http.StatusSeeOther)
+	http.Redirect(w, r, module.OpURL(saved), http.StatusSeeOther)
 }
 
 // checkFleetDoctrine settles what the form says the fleet flies. A
 // doctrine picked from the list has to be the fleet owner's and gives
 // the fleet its name. Only a doctrine from the list can be required,
 // since only that has fits to bring.
-func (app *Application) checkFleetDoctrine(ctx context.Context, form *opFormView, owner orgOwner) {
+func (app *Application) checkFleetDoctrine(ctx context.Context, form *opFormView, owner standing.Owner) {
 	if form.DoctrineMode == "" {
 		form.DoctrineMode = doctrineNone
 		if form.DoctrineID != 0 || form.Doctrine != "" {
@@ -636,7 +633,7 @@ func (app *Application) checkFleetDoctrine(ctx context.Context, form *opFormView
 }
 
 // saveFleet writes a fleet and its access rules together.
-func (app *Application) saveFleet(ctx context.Context, form *opFormView, owner orgOwner, start time.Time, fcID int64, rules []db.InsertOpAccessRuleParams, now time.Time) (int64, error) {
+func (app *Application) saveFleet(ctx context.Context, form *opFormView, owner standing.Owner, start time.Time, fcID int64, rules []db.InsertOpAccessRuleParams, now time.Time) (int64, error) {
 	tx, err := app.pool.Begin(ctx)
 	if err != nil {
 		return 0, err
@@ -650,7 +647,7 @@ func (app *Application) saveFleet(ctx context.Context, form *opFormView, owner o
 			return 0, err
 		}
 		corp := int64(0)
-		if owner.Kind == ownerCorporation {
+		if owner.Kind == standing.OwnerCorporation {
 			corp = owner.ID
 		}
 		id, err = q.CreateFleet(ctx, db.CreateFleetParams{
@@ -842,7 +839,7 @@ type opView struct {
 
 	// The sign-up form: the viewer's characters that may sign up, and
 	// the answer already given for the one selected.
-	Characters []opChoice
+	Characters []module.NamedChoice
 	Mine       string
 	MyShip     string
 	MyRole     string
@@ -921,7 +918,7 @@ func (app *Application) renderFleet(w http.ResponseWriter, r *http.Request, op d
 	ctx := r.Context()
 	now := time.Now()
 	owner := opOwner(op)
-	path := opURL(op.ID)
+	path := module.OpURL(op.ID)
 	if facts.ViaToken {
 		path = fleetSharePath(op.ShareToken.String)
 	}
@@ -949,7 +946,7 @@ func (app *Application) renderFleet(w http.ResponseWriter, r *http.Request, op d
 		When: start.Format("Mon Jan 2, 15:04") + " EVE",
 		Day:  start.Format("Mon Jan 2"), Clock: start.Format("15:04"),
 		WhenRaw:   start.Format(time.RFC3339),
-		Length:    humanDuration(time.Duration(op.DurationMinutes) * time.Minute),
+		Length:    humanize.Duration(time.Duration(op.DurationMinutes) * time.Minute),
 		Doctrine:  op.Doctrine,
 		Cancelled: op.CancelledAt.Valid,
 		Over:      module.OpEnd(op).Before(now),
@@ -982,7 +979,7 @@ func (app *Application) renderFleet(w http.ResponseWriter, r *http.Request, op d
 	fits, doctrine := app.fleetFits(ctx, op)
 	readable := doctrine != nil && v.readsDoctrine(owner, doctrine.Visibility)
 	if readable {
-		view.DoctrineURL = doctrineURL(doctrine.ID)
+		view.DoctrineURL = module.DoctrineURL(doctrine.ID)
 	}
 	if a.Join || a.Manage || (doctrine != nil && doctrine.Visibility == module.DoctrinePublic) {
 		if readable {
@@ -1150,7 +1147,7 @@ func (app *Application) fillFleetSignup(ctx context.Context, r *http.Request, vi
 		}
 	}
 	for _, c := range a.Signers {
-		view.Characters = append(view.Characters, opChoice{ID: c.CharacterID, Name: c.Name, Selected: c.CharacterID == selected})
+		view.Characters = append(view.Characters, module.NamedChoice{ID: c.CharacterID, Name: c.Name, Selected: c.CharacterID == selected})
 	}
 	row, err := app.queries.GetOpSignup(ctx, db.GetOpSignupParams{OpID: op.ID, CharacterID: selected})
 	if err != nil {
@@ -1318,7 +1315,7 @@ func (app *Application) fillRosterWhere(ctx context.Context, lists ...[]opSignup
 			if w.system != 0 {
 				list[i].NowSystem = names.system(w.system).Name
 				if d := now.Sub(w.at); d >= 2*time.Minute {
-					list[i].NowAge = humanDuration(d.Truncate(time.Minute)) + " ago"
+					list[i].NowAge = humanize.Duration(d.Truncate(time.Minute)) + " ago"
 				}
 			}
 		}
@@ -1345,7 +1342,7 @@ func (app *Application) handleOpSignup(w http.ResponseWriter, r *http.Request) {
 		app.renderFleetHidden(w, r, v)
 		return
 	}
-	back := opURL(op.ID)
+	back := module.OpURL(op.ID)
 	if facts.ViaToken {
 		back = fleetSharePath(share)
 	}
@@ -1406,7 +1403,7 @@ func (app *Application) handleOpCancel(w http.ResponseWriter, r *http.Request) {
 	if a.Manage {
 		cancelled := sql.NullTime{}
 		if !op.CancelledAt.Valid {
-			cancelled = timeSet(time.Now().UTC())
+			cancelled = module.TimeSet(time.Now().UTC())
 		}
 		if err := app.queries.SetOpCancelled(ctx, db.SetOpCancelledParams{CancelledAt: cancelled, ID: op.ID}); err != nil {
 			logging.Errorf("fleets: cancel fleet %d: %v", op.ID, err)
@@ -1414,7 +1411,7 @@ func (app *Application) handleOpCancel(w http.ResponseWriter, r *http.Request) {
 			logging.Errorf("fleets: mark report of %d: %v", op.ID, err)
 		}
 	}
-	http.Redirect(w, r, opURL(op.ID), http.StatusSeeOther)
+	http.Redirect(w, r, module.OpURL(op.ID), http.StatusSeeOther)
 }
 
 // handleFleetShareReset makes a new share link; the old one stops
@@ -1437,7 +1434,7 @@ func (app *Application) handleFleetShareReset(w http.ResponseWriter, r *http.Req
 			app.flash(ctx, "New share link made. The old link no longer works.")
 		}
 	}
-	http.Redirect(w, r, opURL(op.ID), http.StatusSeeOther)
+	http.Redirect(w, r, module.OpURL(op.ID), http.StatusSeeOther)
 }
 
 // handleFleetCommander adds or removes a co-FC. Only a pilot on the
@@ -1469,7 +1466,7 @@ func (app *Application) handleFleetCommander(w http.ResponseWriter, r *http.Requ
 			logging.Errorf("fleets: add commander %d to %d: %v", characterID, op.ID, err)
 		}
 	}
-	http.Redirect(w, r, opURL(op.ID), http.StatusSeeOther)
+	http.Redirect(w, r, module.OpURL(op.ID), http.StatusSeeOther)
 }
 
 // firstCharacter is the character an action is recorded under.

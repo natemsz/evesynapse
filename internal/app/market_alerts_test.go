@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/markethistory"
@@ -170,7 +171,7 @@ func TestMarketWorkerHistoryDrainAndGate(t *testing.T) {
 		t.Fatalf("stored history for type 1000: rows=%d err=%v, want 2", len(rows), err)
 	}
 	state, err := q.GetMarketFetchState(ctx, "history_10000002_1000")
-	if err != nil || state.State != fetchStateOK {
+	if err != nil || state.State != module.FetchStateOK {
 		t.Fatalf("fetch state: state=%v err=%v, want ok", state.State, err)
 	}
 

@@ -35,7 +35,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"io"
 	"math/big"
 	"net/http"
@@ -46,7 +45,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 )
@@ -240,7 +241,7 @@ func (app *Application) handleAPIPair(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := time.Now().UTC()
-	if n, err := app.queries.UseIntelPairingCode(ctx, db.UseIntelPairingCodeParams{ID: row.ID, At: timeSet(now)}); err != nil || n == 0 {
+	if n, err := app.queries.UseIntelPairingCode(ctx, db.UseIntelPairingCodeParams{ID: row.ID, At: module.TimeSet(now)}); err != nil || n == 0 {
 		intelAPIError(w, http.StatusUnauthorized, "unknown, used or expired pairing code")
 		return
 	}
@@ -499,7 +500,7 @@ func (app *Application) intelTokenCheck(next http.Handler, limit int64, gate int
 			intelAPIError(w, http.StatusTooManyRequests, "too many requests: slow down")
 			return
 		}
-		_ = app.queries.TouchIntelToken(r.Context(), db.TouchIntelTokenParams{ID: tok.ID, At: timeSet(now)})
+		_ = app.queries.TouchIntelToken(r.Context(), db.TouchIntelTokenParams{ID: tok.ID, At: module.TimeSet(now)})
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), intelTokenCtxKey{}, tok.UserID)))
 	})
 }

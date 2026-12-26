@@ -8,11 +8,12 @@ package app
 
 import (
 	"context"
-	json "github.com/goccy/go-json"
 	"maps"
 	"slices"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"

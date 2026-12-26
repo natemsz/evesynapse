@@ -13,7 +13,6 @@ package appraise
 import (
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"maps"
 	"net/http"
 	"slices"
@@ -21,6 +20,7 @@ import (
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"

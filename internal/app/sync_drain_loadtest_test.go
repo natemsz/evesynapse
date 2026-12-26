@@ -52,6 +52,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -212,7 +213,7 @@ func runDrainStage(t *testing.T, n, maxCycles int) drainStageResult {
 	// host, so its fetch state is seeded fresh like a recently
 	// polled instance.
 	if err := q.UpsertMarketFetchState(ctx, db.UpsertMarketFetchStateParams{
-		Kind: fuzzworkFetchKind, State: fetchStateOK, AttemptedAt: time.Now().UTC(),
+		Kind: fuzzworkFetchKind, State: module.FetchStateOK, AttemptedAt: time.Now().UTC(),
 	}); err != nil {
 		t.Fatalf("stage %d: seed fuzzwork gate: %v", n, err)
 	}
@@ -311,7 +312,7 @@ func runDrainStage(t *testing.T, n, maxCycles int) drainStageResult {
 // list; keyed detail kinds are derived per pilot below.
 func drainListKinds() []string {
 	kinds := append([]string{}, coreSnapshotKinds...)
-	for d := int64(1); d <= walletDivisionCount; d++ {
+	for d := int64(1); d <= module.WalletDivisionCount; d++ {
 		kinds = append(kinds,
 			fmt.Sprintf("%s%d", esi.SnapCorpJournalPrefix, d),
 			fmt.Sprintf("%s%d", esi.SnapCorpTxnsPrefix, d))
@@ -931,7 +932,7 @@ func writeSyncDrainReport(t *testing.T, results []drainStageResult, verdict, def
 	b.WriteString("Real sync cycle (`app.refreshCycle`) against embedded Postgres and a canned in-process ESI stub. ")
 	b.WriteString("Per-pilot work mix mirrors what the cycle performs: ")
 	fmt.Fprintf(&b, "the core %d kinds, the corporation %d, the economy 8 plus one contract's items, one PI colony plus its layout, ",
-		len(coreSnapshotKinds), 4+2*walletDivisionCount)
+		len(coreSnapshotKinds), 4+2*module.WalletDivisionCount)
 	b.WriteString("the comms 5 plus two mail bodies and one calendar event with attendees, ")
 	b.WriteString("two killmail details plus one corporation killmail, and a batched asset-name lookup. ")
 	b.WriteString("Character lane allowance is the production shape (four urgency lanes of 120 fetches); ")

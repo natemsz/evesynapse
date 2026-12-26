@@ -18,7 +18,9 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/markethistory"
 )
 
 const (
@@ -122,9 +124,9 @@ func (app *Application) marketChangesForRegionFiltered(ctx context.Context, regi
 			Detail:        detail,
 			Dir:           dir,
 			Detected:      ageText(now, r.DetectedAt),
-			ISKTradedDay:  iskCompact(r.IskTraded7d),
+			ISKTradedDay:  humanize.ISKCompact(r.IskTraded7d),
 			TradesDay:     formatTradesPerDay(r.AvgOrders7d),
-			LowTrades:     r.AvgOrders7d < float64(defaultMoversMinTrades),
+			LowTrades:     r.AvgOrders7d < float64(markethistory.DefaultMinTrades),
 			SpreadWidened: r.SpreadWidened,
 			HubBadge:      hubBadge,
 			HubTitle:      hubTitle,

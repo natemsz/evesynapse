@@ -9,13 +9,14 @@ package app
 
 import (
 	"context"
-	"golang.org/x/oauth2"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
+
+	"golang.org/x/oauth2"
 )
 
 // pkceSessionCookie extracts the session cookie a response set.

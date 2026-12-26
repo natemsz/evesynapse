@@ -217,7 +217,7 @@ func (app *Application) fillQueue(ctx context.Context, view *skillsView, queue e
 		})
 		if i == 0 {
 			line := fmt.Sprintf("%s %s", nameFor(entry.SkillID), esi.RomanLevel(entry.FinishedLevel))
-			if f := formatFinish(entry.FinishDate); f != "" {
+			if f := humanize.Finish(entry.FinishDate); f != "" {
 				line += ", finishes " + f
 			}
 			view.Training = line
@@ -225,13 +225,9 @@ func (app *Application) fillQueue(ctx context.Context, view *skillsView, queue e
 	}
 
 	if n := len(sorted); n > 0 {
-		view.CompletesAt = formatFinish(sorted[n-1].FinishDate)
+		view.CompletesAt = humanize.Finish(sorted[n-1].FinishDate)
 	}
 }
-
-// formatFinish renders an ESI RFC3339 timestamp the way the home
-// page does; unparseable values pass through, empty stays empty.
-func formatFinish(raw string) string { return humanize.Finish(raw) }
 
 // fillSkillSections computes the header stats and the per-group
 // skill tables (every skill, heaviest first, SP subtotal per

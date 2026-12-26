@@ -16,12 +16,12 @@ package swarm
 // ---------------------------------------------------------------------------
 
 import (
-	"evesynapse/internal/app/module"
 	"fmt"
 	"net"
 	"net/url"
 	"strings"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/logging"
 )
 

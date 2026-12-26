@@ -2,9 +2,9 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"fmt"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 )
@@ -32,9 +32,6 @@ import (
 // Compose
 // ---------------------------------------------------------------------------
 
-// errMailToken: the sending character's sign-in could not be used.
-var errMailToken = module.ErrMailToken
-
 // SendEVEMail sends one in-game mail from a character
 // (POST /characters/{id}/mail/). approvedCost is the most ISK EVE may
 // charge the sender for reaching the recipient.
@@ -47,7 +44,7 @@ func (app *Application) SendEVEMail(ctx context.Context, from db.Character, reci
 	token, err := app.validAccessToken(ctx, from)
 	if err != nil {
 		logging.Errorf("mail send: token for character %d: %v", from.CharacterID, err)
-		return errMailToken
+		return module.ErrMailToken
 	}
 	payload := map[string]any{
 		"approved_cost": approvedCost,

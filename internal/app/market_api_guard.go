@@ -25,7 +25,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	json "github.com/goccy/go-json"
 	"math/big"
 	"net/http"
 	"strconv"
@@ -33,10 +32,13 @@ import (
 	"sync"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/marketwire"
-	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -165,7 +167,7 @@ func (app *Application) flushMarketAPIUsage(ctx context.Context) {
 		}
 	}
 	for id, at := range touched {
-		_ = app.queries.TouchAPIKey(ctx, db.TouchAPIKeyParams{ID: id, LastUsedAt: timeSet(at)})
+		_ = app.queries.TouchAPIKey(ctx, db.TouchAPIKeyParams{ID: id, LastUsedAt: module.TimeSet(at)})
 	}
 	_ = app.queries.PruneAPIKeyUsage(ctx, time.Now().UTC().AddDate(0, 0, -90).Format("2006-01-02"))
 }

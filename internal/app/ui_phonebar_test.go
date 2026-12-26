@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"evesynapse/internal/app/module"
 )
 
 // TestTabsMoreWrapperGuard pins the More wrapper's own [hidden]
@@ -244,7 +246,7 @@ func TestSheetSwitcherCap(t *testing.T) {
 	for _, tc := range []struct{ in, shown, more int }{
 		{0, 0, 0}, {3, 3, 0}, {6, 6, 0}, {7, 5, 2}, {8, 5, 3}, {12, 5, 7},
 	} {
-		entries := make([]switcherEntry, tc.in)
+		entries := make([]module.SwitcherEntry, tc.in)
 		got, more := sheetSwitcherCap(entries)
 		if len(got) != tc.shown || more != tc.more {
 			t.Errorf("cap(%d) = %d shown, %d more; want %d shown, %d more",

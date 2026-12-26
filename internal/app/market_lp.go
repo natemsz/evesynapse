@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -72,7 +73,7 @@ func (app *Application) refreshLPStores(ctx context.Context) (stored int, limite
 					logging.Errorf("worker: lp stores: seed %d: %v", id, err)
 				}
 			}
-			app.recordMarketFetch(ctx, lpCorpListKind, fetchStateOK, "")
+			app.recordMarketFetch(ctx, lpCorpListKind, module.FetchStateOK, "")
 		}
 	}
 
@@ -111,7 +112,7 @@ func (app *Application) refreshLPStores(ctx context.Context) (stored int, limite
 			})
 			continue
 		}
-		if app.storeLPOffers(ctx, corpID, offers, fetchStateOK, now) {
+		if app.storeLPOffers(ctx, corpID, offers, module.FetchStateOK, now) {
 			changed = true
 		}
 		stored++

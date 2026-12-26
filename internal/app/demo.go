@@ -29,18 +29,20 @@ package app
 import (
 	"context"
 	"errors"
-	"evesynapse/internal/app/module"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
+	"evesynapse/internal/standing"
 )
 
 // The demo cast. Character and corporation IDs are fictional and
@@ -119,7 +121,7 @@ func (app *Application) sessionIsDemo(ctx context.Context) bool {
 // plus the demo account, whose pilots have no tokens to spend and
 // whose data is the seed's, never ESI's.
 func (app *Application) characterMaySync(ctx context.Context, ch db.Character) bool {
-	if !characterSyncs(ch) {
+	if !module.CharacterSyncs(ch) {
 		return false
 	}
 	return !app.isDemoUser(ctx, ch.UserID)
@@ -199,7 +201,7 @@ func (app *Application) ensureDemoAccount(ctx context.Context) error {
 // older explorer build, so the demo seeds again to show the current one.
 // The worker never rebuilds the demo's reports itself.
 func (app *Application) demoExplorersStale(ctx context.Context) bool {
-	rows, err := app.queries.ListOwnerFleetDetailVersions(ctx, db.ListOwnerFleetDetailVersionsParams{OwnerKind: ownerCommunity, OwnerID: demoCommunityID})
+	rows, err := app.queries.ListOwnerFleetDetailVersions(ctx, db.ListOwnerFleetDetailVersionsParams{OwnerKind: standing.OwnerCommunity, OwnerID: demoCommunityID})
 	if err != nil {
 		return false
 	}
@@ -309,7 +311,7 @@ func (app *Application) demoSeedPresent(ctx context.Context) bool {
 	// A fleet battle seeded before battles had explorers makes the seed
 	// out of date: the worker never rebuilds the demo's reports, so the
 	// demo seeds again to gain them.
-	missing, err := app.queries.CountFleetBattlesWithoutDetail(ctx, db.CountFleetBattlesWithoutDetailParams{OwnerKind: ownerCommunity, OwnerID: demoCommunityID})
+	missing, err := app.queries.CountFleetBattlesWithoutDetail(ctx, db.CountFleetBattlesWithoutDetailParams{OwnerKind: standing.OwnerCommunity, OwnerID: demoCommunityID})
 	if err != nil || missing != 0 {
 		return false
 	}

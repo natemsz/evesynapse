@@ -69,7 +69,6 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"maps"
 	"math"
 	"net/http"
@@ -78,10 +77,11 @@ import (
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
-
-	"github.com/jackc/pgx/v5"
 )
 
 const (

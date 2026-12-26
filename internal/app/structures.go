@@ -2,8 +2,8 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/logging"
 )
 
@@ -43,10 +43,6 @@ import (
 // ---------------------------------------------------------------------------
 
 const (
-	// structureIDThreshold separates player structure ids (11+,
-	// e.g. 1044752365771) from stations (~6×10⁷) and systems
-	// (~3×10⁷) in location-id fields that don't carry a kind.
-	structureIDThreshold = module.StructureIDThreshold
 	// maxStructureResolutionsPerCycle bounds structure lookups
 	// per worker cycle; a cold backlog converges over a few
 	// cycles instead of bursting.
@@ -66,17 +62,11 @@ const (
 	// the owner is unknown): a refusal costs error budget, and a
 	// stranger to the structure is almost always refused.
 	maxStructureFallbackResolvers = 2
-	// structureRenameWindow is how long a resolved name is
-	// trusted before the worker re-asks.
-	structureRenameWindow = module.StructureRenameWindow
-	// structureMissingWindow is how long a 403/404 answer is
-	// trusted before the worker re-asks.
-	structureMissingWindow = module.StructureMissingWindow
 )
 
 // isStructureID reports whether a bare location id is in the
 // player-structure range (as opposed to a station or system id).
-func isStructureID(id int64) bool { return id > structureIDThreshold }
+func isStructureID(id int64) bool { return id > module.StructureIDThreshold }
 
 // NoteStructureIDs records structure ids a view encountered so
 // the worker resolves them in the background. Each id is written

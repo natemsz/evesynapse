@@ -13,7 +13,6 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
-	"evesynapse/internal/humanize"
 	"evesynapse/internal/pricing"
 	"evesynapse/internal/reactionplan"
 )
@@ -59,10 +58,6 @@ type facilityOption struct {
 	Warn     string
 	Note     string
 	SaveHref string
-}
-
-func hullName(id int64) string {
-	return industryfac.HullName(id)
 }
 
 // pageCtx is one render's shared state: the viewer, their characters
@@ -303,7 +298,7 @@ func (p *pageCtx) loadFacilities(ctx context.Context) {
 		sci = "SCI " + pct(f.SCI*100, 2)
 	}
 	p.FacSummary = fmt.Sprintf("%s (%s) · Mat %s · Time %s · %s + Tax %s + 4%% SCC",
-		hullName(f.Hull), f.Band.Label(), pct(-(1-f.MaterialFactor())*100, 2), pct(-(1-f.TimeFactor(p.Level))*100, 1), sci, pct(f.Tax*100, 2))
+		industryfac.HullName(f.Hull), f.Band.Label(), pct(-(1-f.MaterialFactor())*100, 2), pct(-(1-f.TimeFactor(p.Level))*100, 1), sci, pct(f.Tax*100, 2))
 }
 
 func (p *pageCtx) savePrefs(ctx context.Context, maxJob, stages, minSplit string, sub, hangar bool, includePlanner bool) {
@@ -456,8 +451,6 @@ func pct(v float64, digits int) string {
 	}
 	return s + "%"
 }
-
-func isk(v float64) string { return humanize.ISKCompact(v) }
 
 func dur(seconds int64) string {
 	if seconds <= 0 {

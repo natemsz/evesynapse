@@ -150,7 +150,7 @@ func (app *Application) handleFleets(w http.ResponseWriter, r *http.Request) {
 		}
 		start := op.StartsAt.UTC()
 		row := fleetBoardRow{
-			Href: opURL(op.ID), Title: op.Title, Sub: fleetRowSub(op, name),
+			Href: module.OpURL(op.ID), Title: op.Title, Sub: fleetRowSub(op, name),
 			Day: start.Format("Mon Jan 2"), Clock: start.Format("15:04"), WhenRaw: start.Format(time.RFC3339),
 			Count: fleetCountText(op), Ahead: op.StartsAt.After(now),
 			Live:      !op.CancelledAt.Valid && !op.StartsAt.After(now),
@@ -330,7 +330,7 @@ func (app *Application) handleFleetHistory(w http.ResponseWriter, r *http.Reques
 	owners := v.owners()
 	if len(owners) > 0 {
 		owner := owners[0]
-		if want, ok := parseAnyOwner(r.URL.Query().Get("owner")); ok && standing.Includes(owners, want) {
+		if want, ok := standing.ParseAnyOwner(r.URL.Query().Get("owner")); ok && standing.Includes(owners, want) {
 			owner = want
 		}
 		for _, o := range owners {
@@ -344,7 +344,7 @@ func (app *Application) handleFleetHistory(w http.ResponseWriter, r *http.Reques
 	app.render(ctx, w, http.StatusOK, "fleet_history.html", pageData{ShellData: app.PublicShell(ctx), PAPs: view})
 }
 
-func (app *Application) fillFleetHistory(ctx context.Context, v fleetViewer, view *papsView, owner orgOwner, now time.Time) {
+func (app *Application) fillFleetHistory(ctx context.Context, v fleetViewer, view *papsView, owner standing.Owner, now time.Time) {
 	past, err := app.queries.ListPastFleetsForOwners(ctx, db.ListPastFleetsForOwnersParams{
 		OwnerKinds: []string{owner.Kind}, OwnerIds: []int64{owner.ID}, EndedBefore: now, RowLimit: fleetsPast,
 	})
@@ -377,7 +377,7 @@ func (app *Application) fillFleetHistory(ctx context.Context, v fleetViewer, vie
 		}
 		view.Past = append(view.Past, fleetBoardRow{
 			Report: report,
-			Href:   opURL(op.ID), Title: op.Title, Sub: fleetRowSub(op, ""),
+			Href:   module.OpURL(op.ID), Title: op.Title, Sub: fleetRowSub(op, ""),
 			Day: start.Format("Mon Jan 2"), Clock: start.Format("15:04"), WhenRaw: start.Format(time.RFC3339),
 			Count: pastFleetCount(op, outcomes[op.ID]), Cancelled: op.CancelledAt.Valid,
 		})

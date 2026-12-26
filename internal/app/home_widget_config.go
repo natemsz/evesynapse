@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"evesynapse/internal/app/module"
 	"io"
 	"maps"
 	"net/http"
@@ -15,6 +14,7 @@ import (
 	json "github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/tags"
@@ -67,9 +67,6 @@ func (s widgetScope) Label() string {
 	return ""
 }
 
-// userTags lists every tag in use across the account's characters.
-func userTags(chars []db.Character) []string { return tags.InUse(chars) }
-
 // scopeOnAccount reports whether a scope value names this account's
 // characters: every character, a linked character, or a tag in use.
 func scopeOnAccount(v string, chars []db.Character) bool {
@@ -88,7 +85,7 @@ func scopeOnAccount(v string, chars []db.Character) bool {
 		}
 	case strings.HasPrefix(v, scopeTagPfx):
 		tag := strings.TrimPrefix(v, scopeTagPfx)
-		if slices.Contains(userTags(chars), tag) {
+		if slices.Contains(tags.InUse(chars), tag) {
 			return true
 		}
 	}
@@ -107,7 +104,7 @@ func applyScope(v string, chars []db.Character, bundles []*charSnaps) ([]db.Char
 	case strings.HasPrefix(v, scopeTagPfx):
 		tag := strings.TrimPrefix(v, scopeTagPfx)
 		keep = func(c db.Character) bool {
-			return slices.Contains(splitTags(c.Tags), tag)
+			return slices.Contains(tags.Split(c.Tags), tag)
 		}
 		scope = widgetScope{Value: v, Tag: tag}
 	default:
@@ -231,7 +228,7 @@ func (d *homeWidgetDef) settingsView(key string, opts widgetOptions, chars []db.
 				val := scopeCharPfx + strconv.FormatInt(c.CharacterID, 10)
 				f.Choices = append(f.Choices, widgetSettingsChoice{Value: val, Label: c.Name, Selected: cur == val})
 			}
-			for _, t := range userTags(chars) {
+			for _, t := range tags.InUse(chars) {
 				val := scopeTagPfx + t
 				f.Choices = append(f.Choices, widgetSettingsChoice{Value: val, Label: "Tag: " + t, Selected: cur == val})
 			}

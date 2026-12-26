@@ -3,16 +3,16 @@ package app
 import (
 	"context"
 	"database/sql"
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/htmlsanitize"
 	"fmt"
 	"html/template"
 	"net/http"
 	"strconv"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/htmlsanitize"
 	"evesynapse/internal/logging"
 )
 
@@ -33,7 +33,6 @@ import (
 // Organization record states (corporation_records / alliance_records).
 const (
 	orgStatePending = "pending"
-	orgStateReady   = module.OrgStateReady
 	orgStateMissing = "missing"
 )
 
@@ -211,7 +210,7 @@ func (app *Application) orgFallbackState(ctx context.Context, kind pageWantKind,
 		switch state {
 		case orgStateMissing:
 			return "missing"
-		case orgStateReady:
+		case module.OrgStateReady:
 			app.requeueUnreadableOrg(ctx, kind, id)
 			return "loading"
 		}
@@ -249,7 +248,7 @@ func (app *Application) requeueUnreadableOrg(ctx context.Context, kind pageWantK
 // the page and its live-region fragment.
 func (app *Application) loadCorporationView(ctx context.Context, id int64) *corporationPageView {
 	rec, err := app.queries.GetCorporationRecord(ctx, id)
-	if err == nil && rec.State == orgStateReady {
+	if err == nil && rec.State == module.OrgStateReady {
 		if view, ok := app.buildCorporationView(ctx, id, rec.Payload); ok {
 			view.Freshness = app.orgFreshness(ctx, pageWantCorporation, id, rec.FetchedAt)
 			return view
@@ -268,7 +267,7 @@ func (app *Application) loadCorporationView(ctx context.Context, id int64) *corp
 // the same local tiers every other page uses (and note their own
 // wants while unresolved).
 func (app *Application) buildCorporationView(ctx context.Context, id int64, payload string) (*corporationPageView, bool) {
-	p, ok := decodeCorpPayload(payload)
+	p, ok := module.DecodeCorpPayload(payload)
 	if !ok {
 		return nil, false
 	}
@@ -331,7 +330,7 @@ func (app *Application) buildCorporationView(ctx context.Context, id int64, payl
 // the page and its live-region fragment.
 func (app *Application) loadAllianceView(ctx context.Context, id int64) *alliancePageView {
 	rec, err := app.queries.GetAllianceRecord(ctx, id)
-	if err == nil && rec.State == orgStateReady {
+	if err == nil && rec.State == module.OrgStateReady {
 		if view, ok := app.buildAllianceView(ctx, id, rec.Payload); ok {
 			view.Freshness = app.orgFreshness(ctx, pageWantAlliance, id, rec.FetchedAt)
 			return view
@@ -347,7 +346,7 @@ func (app *Application) loadAllianceView(ctx context.Context, id int64) *allianc
 
 // buildAllianceView turns a stored payload into the render model.
 func (app *Application) buildAllianceView(ctx context.Context, id int64, payload string) (*alliancePageView, bool) {
-	p, ok := decodeAlliancePayload(payload)
+	p, ok := module.DecodeAlliancePayload(payload)
 	if !ok {
 		return nil, false
 	}
@@ -425,8 +424,8 @@ func (app *Application) ResolvedCorpName(ctx context.Context, corpID int64) (str
 	if err != nil {
 		return "", false
 	}
-	if rec.State == orgStateReady {
-		if payload, ok := decodeCorpPayload(rec.Payload); ok {
+	if rec.State == module.OrgStateReady {
+		if payload, ok := module.DecodeCorpPayload(rec.Payload); ok {
 			app.esi.StoreCorpName(corpID, payload.Corp.Name)
 			return payload.Corp.Name, true
 		}
@@ -470,8 +469,8 @@ func (app *Application) resolvedAllianceName(ctx context.Context, allianceID int
 	if err != nil {
 		return "", false
 	}
-	if rec.State == orgStateReady {
-		if payload, ok := decodeAlliancePayload(rec.Payload); ok {
+	if rec.State == module.OrgStateReady {
+		if payload, ok := module.DecodeAlliancePayload(rec.Payload); ok {
 			app.esi.StoreAllianceName(allianceID, payload.Alliance.Name)
 			return payload.Alliance.Name, true
 		}
@@ -514,16 +513,4 @@ func (app *Application) resolvedPlaceName(ctx context.Context, id int64) (string
 		return "", true
 	}
 	return "", false
-}
-
-type corporationRecordPayload = module.CorporationRecordPayload
-type allianceMemberCorp = module.AllianceMemberCorp
-type allianceRecordPayload = module.AllianceRecordPayload
-
-func decodeCorpPayload(raw string) (corporationRecordPayload, bool) {
-	return module.DecodeCorpPayload(raw)
-}
-
-func decodeAlliancePayload(raw string) (allianceRecordPayload, bool) {
-	return module.DecodeAlliancePayload(raw)
 }

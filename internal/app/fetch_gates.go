@@ -33,7 +33,7 @@ func (app *Application) deferFetch(ctx context.Context, kind, key string, now ti
 
 // urgentHistory asks the gates to serve one due market history before
 // the urgent drain spends ESI; fail-open like deferFetch.
-func (app *Application) urgentHistory(ctx context.Context, key marketKey) (served bool) {
+func (app *Application) urgentHistory(ctx context.Context, key module.MarketKey) (served bool) {
 	for _, m := range registeredModules {
 		for _, g := range m.FetchGates {
 			if func() (s bool) {

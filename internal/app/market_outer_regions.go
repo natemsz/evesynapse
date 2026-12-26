@@ -119,7 +119,7 @@ func heldBookMaxAge(regionID int64) time.Duration {
 // rows has no orders there rather than not being read yet.
 func (app *Application) regionSweepCurrent(ctx context.Context, regionID int64, now time.Time) bool {
 	state, err := app.queries.GetMarketFetchState(ctx, regionSweepKind(regionID))
-	if err != nil || state.State != fetchStateOK {
+	if err != nil || state.State != module.FetchStateOK {
 		return false
 	}
 	return now.Sub(state.AttemptedAt) <= 2*regionGate(regionID)

@@ -7,7 +7,9 @@ import (
 	"strconv"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 func init() {
@@ -83,7 +85,7 @@ func buildMailWidget(ctx context.Context, app *Application, in *widgetInput) any
 				if h.IsRead {
 					continue
 				}
-				at, ok := parseRFC3339(h.Timestamp)
+				at, ok := module.ParseRFC3339(h.Timestamp)
 				if !ok {
 					continue
 				}
@@ -124,7 +126,7 @@ func (app *Application) mailHeaderRowOf(b *charSnaps, h esi.MailHeader, at, now 
 	row := mailHeaderRow{
 		Href:    fmt.Sprintf("/mail/?character=%d&box=inbox&mail=%d", b.ch.CharacterID, h.MailID),
 		Subject: h.Subject, SenderID: h.From, CharID: b.ch.CharacterID, Pilot: b.ch.Name,
-		Ago: humanDuration(now.Sub(at)) + " ago", At: formatFinish(h.Timestamp), at: at,
+		Ago: humanize.Duration(now.Sub(at)) + " ago", At: humanize.Finish(h.Timestamp), at: at,
 	}
 	if row.Subject == "" {
 		row.Subject = "(no subject)"

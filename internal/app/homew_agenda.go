@@ -10,7 +10,9 @@ import (
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 func init() {
@@ -154,9 +156,9 @@ func buildAgendaWidget(ctx context.Context, app *Application, in *widgetInput) a
 		}
 		raw := at.UTC().Format(time.RFC3339)
 		it := agendaItem{Kind: kind, Group: agendaGroupOf(kind), What: what, Who: who, Href: href,
-			AtRaw: raw, When: formatFinish(raw), at: at, charID: charID}
+			AtRaw: raw, When: humanize.Finish(raw), at: at, charID: charID}
 		if at.After(now) {
-			it.Left = "in " + humanDuration(at.Sub(now))
+			it.Left = "in " + humanize.Duration(at.Sub(now))
 		}
 		items = append(items, it)
 	}
@@ -166,12 +168,12 @@ func buildAgendaWidget(ctx context.Context, app *Application, in *widgetInput) a
 			if !f.Access.View {
 				continue
 			}
-			what := template.HTML(`<a href="` + template.HTMLEscapeString(opURL(f.Op.ID)) + `">` + template.HTMLEscapeString(f.Op.Title) + `</a>`)
+			what := template.HTML(`<a href="` + template.HTMLEscapeString(module.OpURL(f.Op.ID)) + `">` + template.HTMLEscapeString(f.Op.Title) + `</a>`)
 			at := f.Op.StartsAt
 			if f.Live {
 				at = now
 			}
-			add("fleet", at, what, template.HTML(template.HTMLEscapeString(f.Owner)), opURL(f.Op.ID), 0)
+			add("fleet", at, what, template.HTML(template.HTMLEscapeString(f.Owner)), module.OpURL(f.Op.ID), 0)
 			if f.Live {
 				items[len(items)-1].Live, items[len(items)-1].Left = true, "running now"
 			}
@@ -184,7 +186,7 @@ func buildAgendaWidget(ctx context.Context, app *Application, in *widgetInput) a
 		id := b.ch.CharacterID
 		if wants["calendar"] && b.calendarKnown && moduleCompiledIn("calendar") {
 			for _, ev := range b.calendar {
-				at, ok := parseRFC3339(ev.EventDate)
+				at, ok := module.ParseRFC3339(ev.EventDate)
 				if !ok || at.Before(now) {
 					continue
 				}
@@ -206,7 +208,7 @@ func buildAgendaWidget(ctx context.Context, app *Application, in *widgetInput) a
 		}
 		if wants["skill"] && b.queueKnown {
 			if head := queueHead(b.queue, now); head != nil {
-				if at, ok := parseRFC3339(head.FinishDate); ok && at.After(now) {
+				if at, ok := module.ParseRFC3339(head.FinishDate); ok && at.After(now) {
 					what := itemLink(head.SkillID, app.typeNameOrID(ctx, head.SkillID)) + template.HTML(" "+romanNumeral(int64(head.FinishedLevel))+" finishes")
 					add("skill", at, what, who, "/characters/", id)
 				}
@@ -220,7 +222,7 @@ func buildAgendaWidget(ctx context.Context, app *Application, in *widgetInput) a
 				if jobState(j, now) != "active" {
 					continue
 				}
-				at, ok := parseRFC3339(j.EndDate)
+				at, ok := module.ParseRFC3339(j.EndDate)
 				if !ok {
 					continue
 				}

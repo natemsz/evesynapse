@@ -9,6 +9,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -121,7 +122,7 @@ func buildSovWidget(ctx context.Context, app *Application, in *widgetInput) any 
 				What: sovEventLabel(c.EventType), Alliance: name, at: c.StartTime.UTC()}
 			if c.StartTime.After(now) {
 				it.Left, it.AtRaw = durText(c.StartTime.Sub(now)), c.StartTime.UTC().Format(time.RFC3339)
-				it.At = formatFinish(it.AtRaw)
+				it.At = humanize.Finish(it.AtRaw)
 			} else {
 				it.Open = true
 				it.State = "Defenders " + strconv.Itoa(sovPct(c.DefenderScore)) + "%"
@@ -145,7 +146,7 @@ func buildSovWidget(ctx context.Context, app *Application, in *widgetInput) any 
 				it.Open, it.State, it.at = true, "Open now", w.VulnEnd.Time.UTC()
 			}
 			it.AtRaw = it.at.Format(time.RFC3339)
-			it.At = formatFinish(it.AtRaw)
+			it.At = humanize.Finish(it.AtRaw)
 			it.Left = durText(it.at.Sub(now))
 			v.Windows = append(v.Windows, it)
 		}

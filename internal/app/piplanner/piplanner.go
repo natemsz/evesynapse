@@ -3,7 +3,6 @@ package piplanner
 import (
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html/template"
 	"maps"
 	"math"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"

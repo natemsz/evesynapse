@@ -26,6 +26,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
 )
@@ -36,8 +37,6 @@ const (
 	moversSortConfirmed = "confirmed"
 	moversSortISKMove   = "isk_move"
 	moversSortRawPct    = "raw_pct"
-
-	defaultMoversMinTrades = markethistory.DefaultMinTrades
 )
 
 type moversFloorChoice struct {
@@ -222,10 +221,6 @@ func marketHubRegionIDs() []int64 {
 	return ids
 }
 
-func defaultMoversMinISK(regionID int64) int64 {
-	return markethistory.DefaultMinISK(regionID)
-}
-
 func normalizeMoversSort(s string) string {
 	switch s {
 	case moversSortISKMove, moversSortRawPct:
@@ -246,12 +241,12 @@ func moversSortLabel(s string) string {
 
 func resolveMoversMinISK(raw string, regionID int64) (int64, string) {
 	if raw == "" || raw == "auto" {
-		return defaultMoversMinISK(regionID), "auto"
+		return markethistory.DefaultMinISK(regionID), "auto"
 	}
 	if n, err := strconv.ParseInt(raw, 10, 64); err == nil && n >= 0 {
 		return n, strconv.FormatInt(n, 10)
 	}
-	return defaultMoversMinISK(regionID), "auto"
+	return markethistory.DefaultMinISK(regionID), "auto"
 }
 
 func formatTradesPerDay(v float64) string {
@@ -374,7 +369,7 @@ type marketTrendsView struct {
 	Kind           string
 	Kinds          []marketTrendChoice
 	ChangesPerPage int
-	ChangesPager   *pageNav
+	ChangesPager   *module.PageNav
 
 	// The framework console: the ranked items are its main pane and
 	// ?type= opens one in the inspector (depth 2).
@@ -436,7 +431,7 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		Mode:      "rising",
 		Sort:      normalizeMoversSort(get("sort")),
 		Period:    7,
-		MinTrades: defaultMoversMinTrades,
+		MinTrades: markethistory.DefaultMinTrades,
 	}
 	if id, err := strconv.ParseInt(get("region"), 10, 64); err == nil {
 		if _, ok := marketStaticRegionName(id); ok {
@@ -477,7 +472,7 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 	if view.MinISK == 0 {
 		view.MinISKLabel = "0 ISK"
 	} else {
-		view.MinISKLabel = iskCompact(float64(view.MinISK)) + " ISK"
+		view.MinISKLabel = humanize.ISKCompact(float64(view.MinISK)) + " ISK"
 	}
 
 	view.Picker = module.RegionPicker{Picks: app.RegionPicks(ctx, marketHubRegionIDs(), view.RegionID, module.RegionQueryHref("/market/trends/", q, "region"))}
@@ -498,7 +493,7 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 	if !matchedISK {
 		view.MinISKChoices = append(view.MinISKChoices, marketTrendChoice{
 			Value:  view.MinISKParam,
-			Label:  iskCompact(float64(view.MinISK)) + " ISK",
+			Label:  humanize.ISKCompact(float64(view.MinISK)) + " ISK",
 			Active: true,
 		})
 	}
@@ -509,7 +504,7 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 	if view.MinISKParam != "auto" {
 		addFilter("minisk", "≥ "+view.MinISKLabel+"/day")
 	}
-	if view.MinTrades != defaultMoversMinTrades {
+	if view.MinTrades != markethistory.DefaultMinTrades {
 		addFilter("mintrades", "Trades/day ≥ "+strconv.FormatInt(view.MinTrades, 10))
 	}
 	if view.Mode != "changes" {
@@ -603,14 +598,14 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 			if view.Kind != "" {
 				h += "&kind=" + view.Kind
 			}
-			if pp := pageParam(p); pp != "" {
+			if pp := module.PageParam(p); pp != "" {
 				h += "&page=" + pp
 			}
 			return h
 		}
 		// Paging swaps only the feed (trends-changes) from its fragment
 		// endpoint; with JS off the links load the page.
-		view.ChangesPager = buildPageNav(page, (total+marketChangesPerPage-1)/marketChangesPerPage, total, "tr-changes", pageHref).
+		view.ChangesPager = module.BuildPageNav(page, (total+marketChangesPerPage-1)/marketChangesPerPage, total, "tr-changes", pageHref).
 			WithFragments(func(p int) string {
 				return strings.Replace(pageHref(p), "/market/trends/?", "/market/trends/changes-fragment?", 1)
 			})
@@ -700,16 +695,16 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 			TypeID:           r.TypeID,
 			Name:             app.typeNameOrID(ctx, r.TypeID),
 			Value:            esi.FormatISK(displayVal),
-			ValueShort:       iskCompact(displayVal),
+			ValueShort:       humanize.ISKCompact(displayVal),
 			UnconstrainedVal: unconVal,
 			FlowAlpha:        r.FlowAlpha,
 			FlowBadge:        flowBadge,
 			Confidence:       r.Confidence,
 			Orders:           esi.FormatInt(r.SellOrders),
 			TradedDay:        esi.FormatInt(int64(math.Round(r.AvgDailyVolume30d))),
-			ISKTradedDay:     iskCompact(r.IskTraded7d),
+			ISKTradedDay:     humanize.ISKCompact(r.IskTraded7d),
 			TradesDay:        formatTradesPerDay(r.AvgOrders7d),
-			ISKMoveDay:       iskCompact(iskMove),
+			ISKMoveDay:       humanize.ISKCompact(iskMove),
 			MoveSigma:        moveSigmaText,
 			MoveSigmaSort:    moveSigmaSort,
 			VolRatio:         volRatioText,
@@ -725,15 +720,15 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 			ConfirmedHubs:    r.ConfirmedHubs,
 			HubBadge:         hubBadge,
 			HubTitle:         hubTitle,
-			LowTrades:        r.AvgOrders7d < float64(defaultMoversMinTrades),
+			LowTrades:        r.AvgOrders7d < float64(markethistory.DefaultMinTrades),
 			SpreadWidened:    r.SpreadWidened,
 			SingleHub:        r.ConfirmedHubs == 0,
 		}
 		if r.BestSell > 0 {
-			row.BestSell, row.SellShort = esi.FormatISK(r.BestSell), iskCompact(r.BestSell)
+			row.BestSell, row.SellShort = esi.FormatISK(r.BestSell), humanize.ISKCompact(r.BestSell)
 		}
 		if r.BestBuy > 0 {
-			row.BestBuy, row.BuyShort = esi.FormatISK(r.BestBuy), iskCompact(r.BestBuy)
+			row.BestBuy, row.BuyShort = esi.FormatISK(r.BestBuy), humanize.ISKCompact(r.BestBuy)
 		}
 		if r.SpreadPct.Valid {
 			row.SpreadPct = strconv.FormatFloat(r.SpreadPct.Float64, 'f', 1, 64) + "%"
@@ -753,7 +748,7 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 			row.BookPrice = esi.FormatISK(r.BookPrice)
 		}
 		if r.TrueValue.Valid && r.TrueValue.Float64 > 0 {
-			row.TrueValue, row.TrueValueShort = esi.FormatISK(r.TrueValue.Float64), iskCompact(r.TrueValue.Float64)
+			row.TrueValue, row.TrueValueShort = esi.FormatISK(r.TrueValue.Float64), humanize.ISKCompact(r.TrueValue.Float64)
 		}
 		// Period-matched sparkline (schema 214 + 243): 7-day line for
 		// 1d/7d views (falling back to 30-day before backfill), 30-day

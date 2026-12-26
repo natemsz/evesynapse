@@ -10,16 +10,18 @@ import (
 	"strings"
 	"time"
 
-	db "evesynapse/internal/db/sqlc"
-	"evesynapse/internal/esi"
-	"evesynapse/internal/logging"
-
 	// json is goccy/go-json under the standard library's name: it
 	// decodes the stored killmail details faster than
 	// encoding/json with identical results (TestAppDecoderParity
 	// in decode_parity_test.go).
 	json "github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
+	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
+	"evesynapse/internal/logging"
 )
 
 // ---------------------------------------------------------------------------
@@ -37,11 +39,11 @@ const maxKillmailsShown = 50
 // killmailRow is one list line. Rows without a stored detail yet
 // carry Warming=true and placeholder fields.
 type killmailRow struct {
-	KillmailID  int64    // set even while warming, the zKillboard link never waits
-	Time        string   // formatted kill time, ", " while warming
-	System      placeRef // link-ified per the place policy; text when the SDE doesn't know it
-	Kill        bool     // badge: victim is someone else
-	Loss        bool     // badge: victim is the viewing character
+	KillmailID  int64           // set even while warming, the zKillboard link never waits
+	Time        string          // formatted kill time, ", " while warming
+	System      module.PlaceRef // link-ified per the place policy; text when the SDE doesn't know it
+	Kill        bool            // badge: victim is someone else
+	Loss        bool            // badge: victim is the viewing character
 	Victim      string
 	VictimID    int64
 	Ship        string // victim ship type name
@@ -254,7 +256,7 @@ func warmingKillmailRow(killmailID int64) killmailRow {
 	return killmailRow{
 		KillmailID: killmailID,
 		Time:       "—",
-		System:     placeRef{Name: "—"},
+		System:     module.PlaceRef{Name: "—"},
 		Victim:     "—",
 		Ship:       "—",
 		FinalBlow:  "—",
@@ -267,7 +269,7 @@ func warmingKillmailRow(killmailID int64) killmailRow {
 // killmailRow builds one list line from the stored detail. A
 // missing detail (worker has not warmed it yet) yields the
 // warming placeholder row.
-func (app *Application) killmailRow(ctx context.Context, viewer killmailViewer, ref esi.KillmailRef, values map[int64]float64, placeMemo map[int64]placeRef) killmailRow {
+func (app *Application) killmailRow(ctx context.Context, viewer killmailViewer, ref esi.KillmailRef, values map[int64]float64, placeMemo map[int64]module.PlaceRef) killmailRow {
 	stored, err := app.queries.GetKillmailDetail(ctx, ref.KillmailID)
 	if err != nil {
 		if !errors.Is(err, pgx.ErrNoRows) {
@@ -289,11 +291,11 @@ func (app *Application) killmailRow(ctx context.Context, viewer killmailViewer, 
 // viewer's own part in it. value and priced carry the killboard's
 // stored price for the kill, absent while the board has not
 // priced it.
-func (app *Application) killmailRowFor(ctx context.Context, viewer killmailViewer, km esi.Killmail, value float64, priced bool, placeMemo map[int64]placeRef) killmailRow {
+func (app *Application) killmailRowFor(ctx context.Context, viewer killmailViewer, km esi.Killmail, value float64, priced bool, placeMemo map[int64]module.PlaceRef) killmailRow {
 	row := warmingKillmailRow(km.KillmailID)
 	row.Warming = false
 
-	row.Time = formatFinish(km.KillmailTime)
+	row.Time = humanize.Finish(km.KillmailTime)
 	row.System = app.LinkPlaceMemo(ctx, placeMemo, km.SolarSystemID, app.LocationTitle(ctx, km.SolarSystemID, "solar_system"))
 	isLoss := km.Victim.CharacterID == viewer.characterID
 	if viewer.corporationID > 0 {
@@ -353,7 +355,7 @@ func (app *Application) killmailRowFor(ctx context.Context, viewer killmailViewe
 // board holds: its full killmail from kill_details, shaped by
 // the same fill the ESI rows use. A kill whose detail has been
 // pruned renders from its board summary row instead.
-func (app *Application) boardKillmailRow(ctx context.Context, viewer killmailViewer, k db.Kill, values map[int64]float64, placeMemo map[int64]placeRef) killmailRow {
+func (app *Application) boardKillmailRow(ctx context.Context, viewer killmailViewer, k db.Kill, values map[int64]float64, placeMemo map[int64]module.PlaceRef) killmailRow {
 	if payload, err := app.queries.GetKillDetail(ctx, k.KillmailID); err == nil {
 		if km, ok := decodeBoardKillmail(payload); ok {
 			value, priced := values[k.KillmailID]
@@ -379,10 +381,10 @@ func decodeBoardKillmail(payload []byte) (esi.Killmail, bool) {
 // The parties and the value are the summary's own; the viewer's
 // attacking ship is known only when they landed the final blow,
 // and the wing list stays empty.
-func (app *Application) summaryKillmailRow(ctx context.Context, viewer killmailViewer, k db.Kill, values map[int64]float64, placeMemo map[int64]placeRef) killmailRow {
+func (app *Application) summaryKillmailRow(ctx context.Context, viewer killmailViewer, k db.Kill, values map[int64]float64, placeMemo map[int64]module.PlaceRef) killmailRow {
 	row := warmingKillmailRow(k.KillmailID)
 	row.Warming = false
-	row.Time = formatFinish(k.KillmailTime.UTC().Format(time.RFC3339))
+	row.Time = humanize.Finish(k.KillmailTime.UTC().Format(time.RFC3339))
 	row.System = app.LinkPlaceMemo(ctx, placeMemo, k.SystemID, app.LocationTitle(ctx, k.SystemID, "solar_system"))
 	row.At = k.KillmailTime
 	row.SystemID = k.SystemID
@@ -493,7 +495,7 @@ func (app *Application) killmailUnionRows(ctx context.Context, viewer killmailVi
 	// the board appraises every kill at ingest, and this page
 	// reads that figure instead of pricing at render.
 	values := app.killBoardValues(ctx, allRefs)
-	placeMemo := make(map[int64]placeRef)
+	placeMemo := make(map[int64]module.PlaceRef)
 
 	rows := make([]killmailRow, 0, len(refs))
 	for _, ref := range refs {

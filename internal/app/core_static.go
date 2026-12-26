@@ -38,9 +38,7 @@ package app
 import (
 	"bytes"
 	"crypto/sha256"
-
 	"encoding/hex"
-	"github.com/andybalholm/brotli"
 	"io/fs"
 	"mime"
 	"net/http"
@@ -49,6 +47,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/andybalholm/brotli"
 	"github.com/tdewolff/minify/v2"
 	"github.com/tdewolff/minify/v2/css"
 )

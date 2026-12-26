@@ -25,7 +25,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	json "github.com/goccy/go-json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -33,6 +32,8 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -40,7 +41,6 @@ import (
 	"evesynapse/internal/markethistory"
 	"evesynapse/internal/marketwire"
 	"evesynapse/internal/pricing"
-	"github.com/jackc/pgx/v5"
 )
 
 const (

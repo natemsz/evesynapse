@@ -42,18 +42,19 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"evesynapse/internal/app/module"
-	json "github.com/goccy/go-json"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/intelanalyze"
 	"evesynapse/internal/inteltag"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -266,7 +267,7 @@ func (app *Application) sweepResidueBacklog(ctx context.Context) {
 		return // fresh work is waiting; the backlog keeps
 	}
 	ids, err := app.queries.ListResidueBacklogReports(ctx, db.ListResidueBacklogReportsParams{
-		Limit: residueSweepBatch, NextAttemptAt: timeSet(time.Now().UTC()),
+		Limit: residueSweepBatch, NextAttemptAt: module.TimeSet(time.Now().UTC()),
 	})
 	if err != nil {
 		logging.Warnf("residue: backlog sweep: %v", err)
@@ -346,7 +347,7 @@ func (app *Application) processResidue(ctx context.Context, eng residueEngine, r
 		}
 		if err := app.queries.MarkResidueDead(ctx, db.MarkResidueDeadParams{
 			ReportID: reportID, TextHash: hash, Attempts: attempts,
-			LastAttemptAt: timeSet(now),
+			LastAttemptAt: module.TimeSet(now),
 			DeadReason:    "identical report text already read (sha256 " + hash[:12] + ")",
 		}); err != nil {
 			logging.Warnf("residue: mark duplicate report %d: %v", reportID, err)
@@ -532,7 +533,7 @@ func (app *Application) recordResidueFailure(ctx context.Context, reportID int64
 	if attempts >= residueMaxAttempts {
 		if err := app.queries.MarkResidueDead(ctx, db.MarkResidueDeadParams{
 			ReportID: reportID, TextHash: hash, Attempts: attempts,
-			LastAttemptAt: timeSet(now), DeadReason: reason,
+			LastAttemptAt: module.TimeSet(now), DeadReason: reason,
 		}); err != nil {
 			logging.Warnf("residue: dead-letter report %d: %v", reportID, err)
 			return
@@ -542,7 +543,7 @@ func (app *Application) recordResidueFailure(ctx context.Context, reportID int64
 	}
 	if err := app.queries.UpsertResidueAttempt(ctx, db.UpsertResidueAttemptParams{
 		ReportID: reportID, TextHash: hash, Attempts: attempts,
-		LastAttemptAt: timeSet(now), NextAttemptAt: timeSet(now.Add(residueBackoff(attempts))),
+		LastAttemptAt: module.TimeSet(now), NextAttemptAt: module.TimeSet(now.Add(residueBackoff(attempts))),
 	}); err != nil {
 		logging.Warnf("residue: count failed pass for report %d: %v", reportID, err)
 	}

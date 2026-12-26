@@ -6,7 +6,6 @@ package buildplanner
 
 import (
 	"context"
-	json "github.com/goccy/go-json"
 	"html/template"
 	"maps"
 	"math"
@@ -15,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/buildplan"
 	db "evesynapse/internal/db/sqlc"

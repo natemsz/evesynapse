@@ -44,7 +44,7 @@ type miningEntryRow struct {
 	Qty     string
 	Volume  string
 	Value   string // "" when unpriced
-	System  placeRef
+	System  module.PlaceRef
 	Pilot   string
 	PilotID int64
 	Href    string
@@ -205,8 +205,8 @@ func (app *Application) buildMiningView(ctx context.Context, r *http.Request, ch
 		overall.sys[e.SolarSystemID] = true
 	}
 	view.Tiles = []jobTile{
-		{Label: "Mined, 30 days", Value: iskCompact(overall.vol) + " m³", Sub: "volume of ore mined"},
-		{Label: "Estimated value, 30 days", Value: iskCompact(overall.val) + " ISK", Sub: "at EveSynapse's own prices"},
+		{Label: "Mined, 30 days", Value: humanize.ISKCompact(overall.vol) + " m³", Sub: "volume of ore mined"},
+		{Label: "Estimated value, 30 days", Value: humanize.ISKCompact(overall.val) + " ISK", Sub: "at EveSynapse's own prices"},
 		{Label: "Systems", Value: strconv.Itoa(len(overall.sys)), Sub: "mined in over 30 days"},
 	}
 	maxVol := 0.0
@@ -221,8 +221,8 @@ func (app *Application) buildMiningView(ctx context.Context, r *http.Request, ch
 			Href: mq.href(map[string]string{"pilot": strconv.FormatInt(ch.CharacterID, 10), "entry": ""})}
 		p.Volume, p.Value, p.SharePct = "0 m³", "0", "0"
 		if t != nil {
-			p.Volume = iskCompact(t.vol) + " m³"
-			p.Value = iskCompact(t.val)
+			p.Volume = humanize.ISKCompact(t.vol) + " m³"
+			p.Value = humanize.ISKCompact(t.val)
 			p.Systems = len(t.sys)
 			if maxVol > 0 {
 				p.SharePct = strconv.Itoa(int(t.vol / maxVol * 100))
@@ -262,7 +262,7 @@ func (app *Application) buildMiningView(ctx context.Context, r *http.Request, ch
 		view.Cut = len(picked) - maxIndustryRows
 		picked = picked[:maxIndustryRows]
 	}
-	sysMemo := map[int64]placeRef{}
+	sysMemo := map[int64]module.PlaceRef{}
 	for _, e := range picked {
 		row := app.miningEntryRow(ctx, e, volume[e.TypeID], price, sysMemo)
 		row.Href = mq.href(map[string]string{"entry": row.Key})
@@ -288,8 +288,8 @@ func (app *Application) buildMiningView(ctx context.Context, r *http.Request, ch
 			row := app.miningEntryRow(ctx, e, volume[e.TypeID], price, sysMemo)
 			in := &miningInspector{Row: row, CloseHref: mq.href(map[string]string{"entry": ""})}
 			if t := per[e.owner.CharacterID]; t != nil {
-				in.PilotVolume = iskCompact(t.vol) + " m³"
-				in.PilotValue = iskCompact(t.val) + " ISK"
+				in.PilotVolume = humanize.ISKCompact(t.vol) + " m³"
+				in.PilotValue = humanize.ISKCompact(t.val) + " ISK"
 				in.PilotSys = len(t.sys)
 			}
 			view.Insp = in
@@ -300,7 +300,7 @@ func (app *Application) buildMiningView(ctx context.Context, r *http.Request, ch
 	return view
 }
 
-func (app *Application) miningEntryRow(ctx context.Context, e minedEntry, unitVol float64, price map[int64]float64, sysMemo map[int64]placeRef) miningEntryRow {
+func (app *Application) miningEntryRow(ctx context.Context, e minedEntry, unitVol float64, price map[int64]float64, sysMemo map[int64]module.PlaceRef) miningEntryRow {
 	row := miningEntryRow{
 		Key:     miningKey(e),
 		DateISO: e.Date,
@@ -309,7 +309,7 @@ func (app *Application) miningEntryRow(ctx context.Context, e minedEntry, unitVo
 		TypeID:  e.TypeID,
 		Icon:    "https://images.evetech.net/types/" + strconv.FormatInt(e.TypeID, 10) + "/icon?size=64",
 		Qty:     esi.FormatInt(e.Quantity),
-		Volume:  iskCompact(float64(e.Quantity)*unitVol) + " m³",
+		Volume:  humanize.ISKCompact(float64(e.Quantity)*unitVol) + " m³",
 		Pilot:   e.owner.Name,
 		PilotID: e.owner.CharacterID,
 	}
@@ -317,7 +317,7 @@ func (app *Application) miningEntryRow(ctx context.Context, e minedEntry, unitVo
 		row.Date = t.Format("Jan 2")
 	}
 	if p, ok := price[e.TypeID]; ok {
-		row.Value = iskCompact(float64(e.Quantity)*p) + " ISK"
+		row.Value = humanize.ISKCompact(float64(e.Quantity)*p) + " ISK"
 	}
 	sys, ok := sysMemo[e.SolarSystemID]
 	if !ok {

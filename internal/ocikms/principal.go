@@ -34,11 +34,12 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"io"
 	"net/http"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
 )
 
 // instanceIdentity is the metadata service's answer: who this

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 func init() {
@@ -101,7 +102,7 @@ func trainingMeters(bundles []*charSnaps, ends map[int64]time.Time, now time.Tim
 		m := trainingMeter{Name: b.ch.Name, Text: "Idle", Tone: "bad"}
 		if end, ok := ends[b.ch.CharacterID]; ok && end.After(now) {
 			m.left, m.Tone = end.Sub(now), ""
-			m.Text = humanDuration(m.left)
+			m.Text = humanize.Duration(m.left)
 			if m.left < 24*time.Hour {
 				m.Tone = "warn"
 			}

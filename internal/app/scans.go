@@ -25,7 +25,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"maps"
 	"math/big"
 	"net/http"
@@ -36,6 +35,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -2307,7 +2307,7 @@ func prepScanView(v *scanPageView) {
 		v.TypesGrid = withPct(sortCounts(v.TypesGrid))
 		v.TypesOff = withPct(sortCounts(v.TypesOff))
 		if d.Value > 0 && len(d.Prices) > 0 {
-			v.ValueText = iskCompact(d.Value)
+			v.ValueText = humanize.ISKCompact(d.Value)
 			vals := make([]scanTypeValue, 0, len(d.Prices))
 			for _, c := range d.Types {
 				p, ok := d.Prices[c.ID]
@@ -2611,7 +2611,7 @@ func scanDescription(v *scanPageView) string {
 		s := "D-scan in " + place + ": " + humanize.Plural(r.DScan.Ships, "ship") + ", " +
 			strconv.Itoa(r.DScan.ShipsGrid) + " on grid."
 		if r.DScan.Value > 0 {
-			s += " Hull value ≈ " + iskCompact(r.DScan.Value) + " ISK."
+			s += " Hull value ≈ " + humanize.ISKCompact(r.DScan.Value) + " ISK."
 		}
 		return s
 	case r.Local != nil:

@@ -24,6 +24,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -120,9 +121,9 @@ type sovEndedFight struct {
 // sovFightFigOf dresses a fight's stored figures.
 func sovFightFigOf(id, kills int64, isk float64, dl int64, dli float64, dk int64, dki float64) sovFightFig {
 	return sovFightFig{
-		ID: id, Kills: kills, ISK: iskCompact(isk),
-		DefLost: dl, DefLostV: iskCompact(dli),
-		DefKilled: dk, DefKillV: iskCompact(dki),
+		ID: id, Kills: kills, ISK: humanize.ISKCompact(isk),
+		DefLost: dl, DefLostV: humanize.ISKCompact(dli),
+		DefKilled: dk, DefKillV: humanize.ISKCompact(dki),
 		Href: "/intel/kills/?fight=" + strconv.FormatInt(id, 10),
 	}
 }
@@ -144,7 +145,7 @@ type sovTile struct {
 
 // sovSystem is a system cell: link, security pill and region.
 type sovSystem struct {
-	Place   placeRef
+	Place   module.PlaceRef
 	SecText string
 	SecTier int
 	Region  string
@@ -602,7 +603,7 @@ func foldRows[T any](rows []T) (shown, more []T) {
 
 func sovSystemOf(id int64, name string, sec float64, region string) sovSystem {
 	text, tier := secRound(sec)
-	return sovSystem{Place: placeRef{Name: name, SystemID: id}, SecText: text, SecTier: tier, Region: region}
+	return sovSystem{Place: module.PlaceRef{Name: name, SystemID: id}, SecText: text, SecTier: tier, Region: region}
 }
 
 // sovEventLabel names a contest's structure in plain words.

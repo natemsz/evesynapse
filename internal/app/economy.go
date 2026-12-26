@@ -2,8 +2,9 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"fmt"
+
+	"evesynapse/internal/app/module"
 )
 
 // ---------------------------------------------------------------------------
@@ -14,23 +15,18 @@ import (
 // answering 403, say) says that instead.
 // ---------------------------------------------------------------------------
 
-// econSectionState is the empty-state triage for one economy
-// dataset: loaded, still warming, or unavailable with a note
-// explaining why (mirrors the corporation sections' states).
-type econSectionState = module.EconSectionState
-
 // EconSection resolves one economy section's display state: a
 // decoded snapshot wins; otherwise the recorded fetch state
 // decides between the warming note and the failure note.
-func (app *Application) EconSection(ctx context.Context, characterID int64, kind string, out any) econSectionState {
+func (app *Application) EconSection(ctx context.Context, characterID int64, kind string, out any) module.EconSectionState {
 	if at, ok := app.loadSnapshotAt(ctx, characterID, kind, out); ok {
-		return econSectionState{Loaded: true, FetchedAt: at}
+		return module.EconSectionState{Loaded: true, FetchedAt: at}
 	}
 	state, detail, found := app.corpKindState(ctx, characterID, kind)
 	if found && (state == fetchStateError || state == fetchStateRoleMissing) && detail != "" {
-		return econSectionState{Note: detail}
+		return module.EconSectionState{Note: detail}
 	}
-	return econSectionState{Warming: true}
+	return module.EconSectionState{Warming: true}
 }
 
 // EconLocationTitle renders an order/transaction/contract

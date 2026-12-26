@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"evesynapse/internal/esi"
+	"evesynapse/internal/tags"
 )
 
 func init() {
@@ -66,7 +67,7 @@ func buildFleetWidget(ctx context.Context, app *Application, in *widgetInput) an
 			continue
 		}
 		w.Rows = append(w.Rows, r)
-		for _, tag := range splitTags(r.Tags) {
+		for _, tag := range tags.Split(r.Tags) {
 			tagSeen[tag] = true
 		}
 		if r.QueueKnown && r.NotTraining {

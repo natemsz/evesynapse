@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"io"
 	"net/http"
 	"net/url"
@@ -11,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
 )
 

@@ -12,13 +12,13 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
-	"evesynapse/internal/balancechart"
 	"fmt"
 	"math"
 	"sort"
 	"strings"
 	"time"
 
+	"evesynapse/internal/balancechart"
 	"evesynapse/internal/esi"
 )
 

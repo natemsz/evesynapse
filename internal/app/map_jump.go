@@ -24,12 +24,13 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	json "github.com/goccy/go-json"
-	"github.com/klauspost/compress/gzip"
 	"math"
 	"net/http"
 	"strings"
 	"sync"
+
+	json "github.com/goccy/go-json"
+	"github.com/klauspost/compress/gzip"
 
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"

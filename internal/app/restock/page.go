@@ -2,7 +2,6 @@ package restock
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"html/template"
 	"net/http"
 	"sort"
@@ -10,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/humanize"

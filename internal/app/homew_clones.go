@@ -7,7 +7,9 @@ import (
 	"strconv"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 func init() {
@@ -86,22 +88,22 @@ func buildClonesWidget(ctx context.Context, app *Application, in *widgetInput) a
 		v.Known = true
 		row := clonePilotRow{CharID: b.ch.CharacterID, Name: b.ch.Name}
 		if b.fatigue != nil {
-			if end, ok := parseRFC3339(b.fatigue.JumpFatigueExpireDate); ok && end.After(now) {
+			if end, ok := module.ParseRFC3339(b.fatigue.JumpFatigueExpireDate); ok && end.After(now) {
 				row.Fatigued, row.fatigueEnd = true, end
-				row.FatigueLeft = humanDuration(end.Sub(now))
+				row.FatigueLeft = humanize.Duration(end.Sub(now))
 				row.FatigueRaw = end.Format(time.RFC3339)
-				row.FatigueAt = formatFinish(row.FatigueRaw)
+				row.FatigueAt = humanize.Finish(row.FatigueRaw)
 				v.Fatigued++
 			}
 		}
 		if b.clones != nil && detail {
 			row.CloneKnown, row.CloneReady = true, true
-			if last, ok := parseRFC3339(b.clones.LastCloneJumpDate); ok {
+			if last, ok := module.ParseRFC3339(b.clones.LastCloneJumpDate); ok {
 				if ready := last.Add(time.Duration(24-infomorphLevel(b)) * time.Hour); ready.After(now) {
 					row.CloneReady = false
-					row.CloneLeft = humanDuration(ready.Sub(now))
+					row.CloneLeft = humanize.Duration(ready.Sub(now))
 					row.CloneRaw = ready.UTC().Format(time.RFC3339)
-					row.CloneAt = formatFinish(row.CloneRaw)
+					row.CloneAt = humanize.Finish(row.CloneRaw)
 				}
 			}
 			if b.clones.HomeLocation.LocationID > 0 {

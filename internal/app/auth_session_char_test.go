@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alexedwards/scs/v2"
+
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
-
-	"github.com/alexedwards/scs/v2"
 )
 
 // TestSessionCharIDRoundTrip: the acting character survives the

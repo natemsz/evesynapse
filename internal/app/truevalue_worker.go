@@ -5,8 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
-	"github.com/jackc/pgx/v5"
 	"maps"
 	"math"
 	"slices"
@@ -15,6 +13,10 @@ import (
 	"sync"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/buildplan"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
@@ -1182,8 +1184,7 @@ var (
 	// tvRuleContractOnly: contract-only items, with no build cost to band
 	// their samples, so asks alone need tvEvidenceOnlyMinListings.
 	tvRuleContractOnly = tvEvidenceRule{SaleWindow: tvEvidenceRetention, AskWindow: tvEvidenceRetention, MinSold: 2, MinLikely: 2, MinAsk: tvEvidenceOnlyMinListings, Decay: true}
-	// tvRuleBlueprint: copies and researched originals (E2 rulings
-	// 2026-12-02): sales trade slowly, so likely sales count back to the
+	// tvRuleBlueprint: copies and researched originals: they trade slowly, so likely sales count back to the
 	// blueprint evidence retention, and likely sales and asks need 5.
 	tvRuleBlueprint = tvEvidenceRule{SaleWindow: tvBPEvidenceRetention, AskWindow: tvSampleWindow, MinSold: tvBPMinConfirmed, MinLikely: tvBPMinLikely, MinAsk: tvBPMinAsk}
 	// tvRuleAnySale: the last word for an item with no real market whose
@@ -1612,7 +1613,7 @@ func (app *Application) syncBlueprintObservations(ctx context.Context, now time.
 			logging.Errorf("true values: blueprint backfill: %v", err)
 			return
 		}
-		app.RecordMarketFetchAt(ctx, tvBPObsCursorKind, fetchStateOK, "", now)
+		app.RecordMarketFetchAt(ctx, tvBPObsCursorKind, module.FetchStateOK, "", now)
 	case err != nil:
 		logging.Errorf("true values: blueprint cursor: %v", err)
 		return
@@ -1622,7 +1623,7 @@ func (app *Application) syncBlueprintObservations(ctx context.Context, now time.
 			logging.Errorf("true values: blueprint incremental ingest: %v", err)
 			return
 		}
-		app.RecordMarketFetchAt(ctx, tvBPObsCursorKind, fetchStateOK, "", now)
+		app.RecordMarketFetchAt(ctx, tvBPObsCursorKind, module.FetchStateOK, "", now)
 	}
 	if _, err := app.queries.MarkTVBlueprintObservationsVanished(ctx); err != nil {
 		logging.Errorf("true values: mark blueprint vanished: %v", err)
@@ -1645,7 +1646,7 @@ func (app *Application) refreshBlueprintPrices(ctx context.Context, now time.Tim
 		logging.Errorf("true values: blueprint prices: %v", err)
 		return 0
 	}
-	app.RecordMarketFetchAt(ctx, tvBPPriceStampKind, fetchStateOK, "", now.UTC())
+	app.RecordMarketFetchAt(ctx, tvBPPriceStampKind, module.FetchStateOK, "", now.UTC())
 	if written > 0 {
 		logging.Infof("true values: blueprint pricing updated %d rows", written)
 	}

@@ -38,17 +38,18 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // The shared kinds (plus the membership list, which signs with

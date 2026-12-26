@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"io"
 	"maps"
@@ -14,8 +13,10 @@ import (
 
 	json "github.com/goccy/go-json"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/tags"
 )
@@ -581,7 +582,7 @@ type fleetRow struct {
 	CorpName    string
 	Tags        string
 	SystemName  string
-	SystemRef   placeRef // SystemName classified for the link policy
+	SystemRef   module.PlaceRef // SystemName classified for the link policy
 	// The location system's security badge, from the stored
 	// sde_systems row (the fleet read carries it alongside the
 	// title): text and tier by the shared secStatus rounding.
@@ -589,7 +590,7 @@ type fleetRow struct {
 	SecText        string
 	SecTier        int
 	DockedName     string
-	DockedRef      placeRef // DockedName classified for the link policy
+	DockedRef      module.PlaceRef // DockedName classified for the link policy
 	ShipTypeName   string
 	ShipTypeID     int64
 	ShipName       string
@@ -617,8 +618,6 @@ type fleetWidget struct {
 	Idle     int
 	TotalISK string
 }
-
-func splitTags(raw string) []string { return tags.Split(raw) }
 
 type netWorthWidget struct {
 	Any             bool
@@ -714,9 +713,6 @@ func orderExpiry(o esi.CharOrder) (time.Time, bool) {
 	return issued.Add(time.Duration(o.Duration) * 24 * time.Hour), true
 }
 
-// parseRFC3339 parses a snapshot timestamp; ok=false for ""/junk.
-func parseRFC3339(raw string) (time.Time, bool) { return module.ParseRFC3339(raw) }
-
 // ---------------------------------------------------------------------------
 // Widget builders. All pure reads over the decoded bundles; the
 // only app state they touch is the type-name cache and the
@@ -743,7 +739,7 @@ func (app *Application) buildFleet(ctx context.Context, userID int64, bundles []
 			Relink:      b.ch.LinkState != "" && b.ch.LinkState != linkStateOK,
 			WalletKnown: b.walletKnown,
 		}
-		for _, tag := range splitTags(b.ch.Tags) {
+		for _, tag := range tags.Split(b.ch.Tags) {
 			tagSeen[tag] = true
 		}
 		if b.location != nil {
@@ -769,7 +765,7 @@ func (app *Application) buildFleet(ctx context.Context, userID int64, bundles []
 		if b.online != nil {
 			row.OnlineKnown = true
 			row.Online = b.online.Online
-			row.LastLogin = formatFinish(b.online.LastLogin)
+			row.LastLogin = humanize.Finish(b.online.LastLogin)
 		}
 		if b.queueKnown {
 			row.QueueKnown = true
@@ -782,10 +778,10 @@ func (app *Application) buildFleet(ctx context.Context, userID int64, bundles []
 					name = fmt.Sprintf("Type #%d", head.SkillID)
 				}
 				row.Training = fmt.Sprintf("%s %s", name, esi.RomanLevel(head.FinishedLevel))
-				if t, ok := parseRFC3339(head.FinishDate); ok {
+				if t, ok := module.ParseRFC3339(head.FinishDate); ok {
 					row.TrainingFinish = t.UTC().Format(time.RFC3339)
 					if t.After(time.Now()) {
-						row.TrainingLeft = "in " + humanDuration(time.Until(t))
+						row.TrainingLeft = "in " + humanize.Duration(time.Until(t))
 					} else {
 						row.NotTraining = true
 					}
@@ -959,7 +955,7 @@ func (app *Application) buildNetWorth(ctx context.Context, userID int64, bundles
 		w.AssetsBar = fmt.Sprintf("%.1f", pct)
 	}
 	if !asOf.IsZero() {
-		w.AsOf = formatFinish(asOf.UTC().Format(time.RFC3339))
+		w.AsOf = humanize.Finish(asOf.UTC().Format(time.RFC3339))
 	}
 	// Net worth over time from the daily sampler (schema 019):
 	// the last month of days, a "building" note before two exist.
@@ -1031,7 +1027,7 @@ func (app *Application) buildMarket(ctx context.Context, bundles []*charSnaps, s
 			row.Buy = fmt.Sprintf("%d buy · %s ISK in escrow", cBuy, esi.FormatISK(cBuySum))
 		}
 		if !soonest.IsZero() {
-			row.Soonest = fmt.Sprintf("%s (in %s)", app.typeNameOrID(ctx, soonestType), humanDuration(time.Until(soonest)))
+			row.Soonest = fmt.Sprintf("%s (in %s)", app.typeNameOrID(ctx, soonestType), humanize.Duration(time.Until(soonest)))
 		}
 		w.PerChar = append(w.PerChar, row)
 	}

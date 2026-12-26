@@ -8,13 +8,13 @@ package intel
 import (
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html/template"
 	"net/http"
 	"sort"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"

@@ -11,6 +11,7 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	dc "evesynapse/internal/discord"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/standing"
 )
 
 // ---------------------------------------------------------------------------
@@ -109,14 +110,14 @@ func (app *mod) discordKickPlan(ctx context.Context, guild db.DiscordGuild, now 
 			byDiscord[l.DiscordID] = l
 		}
 	}
-	standings := map[int64]orgStanding{}
-	standing := func(userID int64) (orgStanding, error) {
+	standings := map[int64]standing.Standing{}
+	standingOf := func(userID int64) (standing.Standing, error) {
 		if st, ok := standings[userID]; ok {
 			return st, nil
 		}
 		st, err := app.standingFor(ctx, userID)
 		if err != nil {
-			return orgStanding{}, err
+			return standing.Standing{}, err
 		}
 		standings[userID] = st
 		return st, nil
@@ -135,7 +136,7 @@ func (app *mod) discordKickPlan(ctx context.Context, guild db.DiscordGuild, now 
 		}
 		// Connected, and owed a role here: stays.
 		if link, linked := byDiscord[m.User.ID]; linked {
-			st, serr := standing(link.UserID)
+			st, serr := standingOf(link.UserID)
 			if serr != nil {
 				return kickPlan{}, serr // not knowing is not a reason to remove
 			}

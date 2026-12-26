@@ -24,7 +24,6 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"net/http"
 	"sort"
@@ -33,7 +32,9 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -187,7 +188,7 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 		if st, err := app.queries.GetKillEntityStats(ctx, db.GetKillEntityStatsParams{Kind: "character", EntityID: id, Since: since}); err == nil {
 			v.Kills, v.Solo, v.Losses = st.Kills, st.Solo, st.Losses
 			if st.IskKilled > 0 {
-				v.ISK = iskCompact(st.IskKilled)
+				v.ISK = humanize.ISKCompact(st.IskKilled)
 			}
 		} else {
 			logging.Warnf("pilot intel %d: stats: %v", id, err)
@@ -203,7 +204,7 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 				k.Flew = names.typeName(r.Flew)
 			}
 			if r.Value > 0 {
-				k.Value = iskCompact(r.Value)
+				k.Value = humanize.ISKCompact(r.Value)
 			}
 			v.Recent = append(v.Recent, k)
 		}
@@ -247,7 +248,7 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 		if st, err := app.pilotAllTimeStats(ctx, id); err == nil {
 			v.Solo = st.Solo
 			if st.IskKilled > 0 {
-				v.ISK = iskCompact(st.IskKilled)
+				v.ISK = humanize.ISKCompact(st.IskKilled)
 			}
 		} else {
 			logging.Warnf("pilot intel %d: stats: %v", id, err)

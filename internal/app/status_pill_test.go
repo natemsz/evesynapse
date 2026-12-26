@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -33,7 +34,7 @@ func seedPillMarket(t *testing.T, q *db.Queries, attemptedAt time.Time) {
 	t.Helper()
 	for _, region := range sweptRegions {
 		if err := q.UpsertMarketFetchState(context.Background(), db.UpsertMarketFetchStateParams{
-			Kind: regionSweepKind(region.ID), State: fetchStateOK, AttemptedAt: attemptedAt,
+			Kind: regionSweepKind(region.ID), State: module.FetchStateOK, AttemptedAt: attemptedAt,
 		}); err != nil {
 			t.Fatalf("seed market state %d: %v", region.ID, err)
 		}

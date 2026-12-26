@@ -49,9 +49,9 @@ import (
 	"sort"
 	"time"
 
-	db "evesynapse/internal/db/sqlc"
-
 	"github.com/natemsz/xgoboost"
+
+	db "evesynapse/internal/db/sqlc"
 )
 
 const (

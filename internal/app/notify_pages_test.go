@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/humanize"
@@ -556,7 +557,7 @@ func TestNotifyNewOps(t *testing.T) {
 	plan(corp, director, "Long past", now.Add(-24*time.Hour))
 	plan(corp, director, "Next year", now.Add(400*24*time.Hour))
 	cancelled := plan(corp, director, "Called off", now.Add(72*time.Hour))
-	if err := f.q.SetOpCancelled(f.ctx, db.SetOpCancelledParams{ID: cancelled, CancelledAt: timeSet(later)}); err != nil {
+	if err := f.q.SetOpCancelled(f.ctx, db.SetOpCancelledParams{ID: cancelled, CancelledAt: module.TimeSet(later)}); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.pass(later); n != 1 {
@@ -567,7 +568,7 @@ func TestNotifyNewOps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rows[0].Kind != notifyOp || rows[0].Url != opURL(fresh) || rows[0].CharacterID != f.ch.CharacterID {
+	if rows[0].Kind != notifyOp || rows[0].Url != module.OpURL(fresh) || rows[0].CharacterID != f.ch.CharacterID {
 		t.Fatalf("stored as %+v, want kind op, the op page, and the character in that corporation", rows[0])
 	}
 	// Once only.
@@ -636,7 +637,7 @@ func TestNotifyOpReminder(t *testing.T) {
 	}
 	answer := func(op int64, response string) {
 		t.Helper()
-		if code, _ := f.post(cookie, opURL(op)+"signup", url.Values{"character": {"90000001"}, "response": {response}}); code != http.StatusSeeOther {
+		if code, _ := f.post(cookie, module.OpURL(op)+"signup", url.Values{"character": {"90000001"}, "response": {response}}); code != http.StatusSeeOther {
 			t.Fatalf("sign-up %q: %d", response, code)
 		}
 	}
@@ -675,7 +676,7 @@ func TestNotifyOpReminder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rows[0].Kind != notifyOpReminder || rows[0].Url != opURL(op) || rows[0].CharacterID != f.ch.CharacterID {
+	if rows[0].Kind != notifyOpReminder || rows[0].Url != module.OpURL(op) || rows[0].CharacterID != f.ch.CharacterID {
 		t.Fatalf("stored as %+v, want an op reminder linking to the op, for the character that signed up", rows[0])
 	}
 	// Once, and not after it has started.
@@ -744,7 +745,7 @@ func TestNotifyOpReminder(t *testing.T) {
 	// Cancelled: none.
 	fourth := plan("Called off", day.Add(48*time.Hour))
 	answer(fourth, "yes")
-	if err := f.q.SetOpCancelled(f.ctx, db.SetOpCancelledParams{ID: fourth, CancelledAt: timeSet(at)}); err != nil {
+	if err := f.q.SetOpCancelled(f.ctx, db.SetOpCancelledParams{ID: fourth, CancelledAt: module.TimeSet(at)}); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.pass(day.Add(48*time.Hour - time.Hour)); n != 0 {

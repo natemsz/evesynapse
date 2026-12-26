@@ -14,11 +14,12 @@ package app
 
 import (
 	"context"
-	json "github.com/goccy/go-json"
 	"math"
 	"net/http"
 	"sort"
 	"strings"
+
+	json "github.com/goccy/go-json"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"

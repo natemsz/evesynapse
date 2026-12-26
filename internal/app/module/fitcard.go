@@ -3,9 +3,10 @@ package module
 import (
 	"cmp"
 	"context"
-	json "github.com/goccy/go-json"
 	"strconv"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"

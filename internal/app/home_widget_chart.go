@@ -11,6 +11,7 @@ import (
 	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 // ---------------------------------------------------------------------------
@@ -264,17 +265,17 @@ func wStackedChart(label, totalName string, layers []wLayer, days []wDay) (*wCha
 				v = d.Values[li]
 			}
 			sum += v
-			rows = append(rows, [3]string{l.Name, iskCompact(v) + " ISK", "w-s" + strconv.Itoa(l.Slot)})
+			rows = append(rows, [3]string{l.Name, humanize.ISKCompact(v) + " ISK", "w-s" + strconv.Itoa(l.Slot)})
 			row = append(row, esi.FormatISK(v))
 		}
-		rows = append(rows, [3]string{totalName, iskCompact(sum) + " ISK", ""})
+		rows = append(rows, [3]string{totalName, humanize.ISKCompact(sum) + " ISK", ""})
 		row = append(row, esi.FormatISK(sum))
 		c.Table.Rows = append(c.Table.Rows, row)
 		x := math.Max(wX(i, n)-half, 0)
 		w := math.Min(wX(i, n)+half, wChartW) - x
 		raw, _ := json.Marshal(rows)
 		c.Hits = append(c.Hits, wHit{X: x, W: w, Date: date, Rows: string(raw),
-			Label: fmt.Sprintf("%s: %s ISK in total", date, iskCompact(sum))})
+			Label: fmt.Sprintf("%s: %s ISK in total", date, humanize.ISKCompact(sum))})
 	}
 	return c, true
 }
@@ -310,10 +311,10 @@ func wLineChart(label, name string, days []wDay) (*wChart, bool) {
 	half := wChartW / float64(n-1) / 2
 	for i, d := range days {
 		date := d.At.Format("2006-01-02")
-		raw, _ := json.Marshal([][3]string{{name, iskCompact(d.Values[0]) + " ISK", "w-s1"}})
+		raw, _ := json.Marshal([][3]string{{name, humanize.ISKCompact(d.Values[0]) + " ISK", "w-s1"}})
 		x := math.Max(wX(i, n)-half, 0)
 		c.Hits = append(c.Hits, wHit{X: x, W: math.Min(wX(i, n)+half, wChartW) - x, Date: date, Rows: string(raw),
-			Label: date + ": " + iskCompact(d.Values[0]) + " ISK"})
+			Label: date + ": " + humanize.ISKCompact(d.Values[0]) + " ISK"})
 	}
 	return c, true
 }
@@ -363,7 +364,7 @@ func wSegments(label string, parts []wPart) (*wSegbar, bool) {
 		for _, p := range parts[6:] {
 			rest.Value += p.Value
 		}
-		rest.Text, rest.Full = iskCompact(rest.Value), esi.FormatISK(rest.Value)
+		rest.Text, rest.Full = humanize.ISKCompact(rest.Value), esi.FormatISK(rest.Value)
 		parts = append(parts[:5:5], rest)
 	}
 	total := 0.0
@@ -484,9 +485,9 @@ func wBarChart(label, name string, days []wDay) (*wBars, bool) {
 			top, bot := math.Min(sc.y(v), b.ZeroY), math.Max(sc.y(v), b.ZeroY)
 			b.Bars = append(b.Bars, wBar{X: float64(i)*band + (band-bw)/2, Y: top, W: bw, H: math.Max(bot-top, 1), Down: v < 0})
 		}
-		raw, _ := json.Marshal([][3]string{{name, iskCompact(v) + " ISK", tone}})
+		raw, _ := json.Marshal([][3]string{{name, humanize.ISKCompact(v) + " ISK", tone}})
 		b.Hits = append(b.Hits, wHit{X: float64(i) * band, W: band, Date: date, Rows: string(raw),
-			Label: date + ": " + iskCompact(v) + " ISK"})
+			Label: date + ": " + humanize.ISKCompact(v) + " ISK"})
 	}
 	for _, v := range sc.ticks {
 		b.Grid = append(b.Grid, sc.y(v))

@@ -12,6 +12,7 @@ import (
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
 )
@@ -76,7 +77,7 @@ func (app *Application) handleFleetReports(w http.ResponseWriter, r *http.Reques
 
 func (app *Application) fillFleetReports(ctx context.Context, r *http.Request, v fleetViewer, view *fleetReportsView) {
 	owners := v.owners()
-	picked, only := parseAnyOwner(r.URL.Query().Get("owner"))
+	picked, only := standing.ParseAnyOwner(r.URL.Query().Get("owner"))
 	only = only && standing.Includes(owners, picked)
 	names := map[string]string{}
 	view.Owners = append(view.Owners, module.OwnerOption{Name: "All your groups", Active: !only, Param: "owner", Value: "all"})
@@ -94,7 +95,7 @@ func (app *Application) fillFleetReports(ctx context.Context, r *http.Request, v
 		return fleetReportsPath + "?" + keep.Encode()
 	}
 	if only {
-		owners = []orgOwner{picked}
+		owners = []standing.Owner{picked}
 		view.Owner, view.OwnerKey = names[picked.Key()], picked.Key()
 		keep.Set("owner", view.OwnerKey)
 	}
@@ -147,10 +148,10 @@ func (app *Application) fillFleetReports(ctx context.Context, r *http.Request, v
 			DestroyedN: row.IskDestroyed, LostN: row.IskLost,
 		}
 		if row.IskDestroyed > 0 {
-			out.Destroyed = iskCompact(row.IskDestroyed)
+			out.Destroyed = humanize.ISKCompact(row.IskDestroyed)
 		}
 		if row.IskLost > 0 {
-			out.Lost = iskCompact(row.IskLost)
+			out.Lost = humanize.ISKCompact(row.IskLost)
 		}
 		seen := map[int64]bool{}
 		for _, id := range row.SystemIds {

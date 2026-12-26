@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strconv"
 	"time"
+
+	"evesynapse/internal/humanize"
 )
 
 func init() {
@@ -100,9 +102,9 @@ func upkeepMeterFor(it upkeepItem, name string, now time.Time) upkeepMeter {
 	case it.Urgent || left <= 0:
 		m.Pct, m.Tone, m.Text = 0, "bad", it.Text+", past due"
 	case left < 48*time.Hour:
-		m.Tone, m.Text = "warn", it.Text+", "+humanDuration(left)+" left"
+		m.Tone, m.Text = "warn", it.Text+", "+humanize.Duration(left)+" left"
 	default:
-		m.Text = it.Text + ", " + humanDuration(left) + " left"
+		m.Text = it.Text + ", " + humanize.Duration(left) + " left"
 	}
 	if m.Pct > 100 {
 		m.Pct = 100

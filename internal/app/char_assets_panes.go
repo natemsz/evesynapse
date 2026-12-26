@@ -2,20 +2,22 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/eveimg"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"net/url"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+
 	"evesynapse/internal/app/contracts"
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/eveimg"
 	"evesynapse/internal/fitview"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
 )
@@ -276,7 +278,7 @@ func (app *Application) attachAssetInspectorLinks(ctx context.Context, insp *ass
 					if ip, ok := prices[ab.SourceTypeID]; ok {
 						p, side := ip.Mark, module.AppraisalModeMark
 						if p > 0 {
-							insp.BasePriceText = assetISK(p)
+							insp.BasePriceText = humanize.ISKCompact(p)
 							tier := pricingTierForItemPrice(ip, side)
 							insp.BasePriceNote = variationPriceNote(module.AppraisedLine{Tier: tier, AsOf: ip.UpdatedAt}, now)
 						}
@@ -297,7 +299,7 @@ func (app *Application) attachAssetInspectorLinks(ctx context.Context, insp *ass
 				insp.RollScore = itemsheet.ScoreText(ab.Score.Float64)
 			}
 			if ab.EstValue.Valid && ab.EstValue.Float64 > 0 && insp.ValueText == "" {
-				insp.ValueText = assetISK(ab.EstValue.Float64)
+				insp.ValueText = humanize.ISKCompact(ab.EstValue.Float64)
 				var asof time.Time
 				if ab.ScoredAt.Valid {
 					asof = ab.ScoredAt.Time
@@ -422,7 +424,7 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 		m.InCan = name
 		m.CanBack = st.href(map[string]string{"can": "", "ship": "", "item": ""})
 		m.Title = name
-		m.Loc = placeRef{Name: name}
+		m.Loc = module.PlaceRef{Name: name}
 		m.Stacks = int64(total)
 		value, priced, stacks := canCD.ix.subtreeValue(canItem, lk.itemPrice)
 		if unit, ok := lk.itemPrice(canItem); ok {
@@ -432,7 +434,7 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 		stacks--
 		m.Unpriced = int64(stacks - priced)
 		if priced > 0 {
-			m.ValueText = assetISK(value)
+			m.ValueText = humanize.ISKCompact(value)
 		} else {
 			m.ValueText = ""
 		}
@@ -499,20 +501,20 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 			if row.ItemHref != "" {
 				row.ItemHref = stPage.href(map[string]string{
 					"item": strconv.FormatInt(row.ItemID, 10), "ship": "",
-					"loc": rowLoc, "page": pageParam(page),
+					"loc": rowLoc, "page": module.PageParam(page),
 				})
 			}
 			if row.ShipHref != "" {
 				row.ShipHref = stPage.href(map[string]string{
 					"ship": strconv.FormatInt(row.ItemID, 10),
-					"loc":  rowLoc, "can": "", "page": pageParam(page),
+					"loc":  rowLoc, "can": "", "page": module.PageParam(page),
 				})
 			}
 		}
 		m.Rows = append(m.Rows, row)
 	}
-	m.Pager = buildPageNav(page, pages, totalRows, "assets-list-top", func(p int) string {
-		return stPage.href(map[string]string{"page": pageParam(p), "ship": "", "item": ""})
+	m.Pager = module.BuildPageNav(page, pages, totalRows, "assets-list-top", func(p int) string {
+		return stPage.href(map[string]string{"page": module.PageParam(p), "ship": "", "item": ""})
 	})
 
 	if shipCD != nil && (global || (sel != nil && shipPlace == sel.LocationID)) {
@@ -556,7 +558,7 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 				TypeName:  typeName,
 				GroupName: row.GroupName,
 				IconURL:   row.IconURL,
-				CloseHref: stPage.href(map[string]string{"item": "", "page": pageParam(page)}),
+				CloseHref: stPage.href(map[string]string{"item": "", "page": module.PageParam(page)}),
 				ValueText: row.ValueText,
 				ValueNote: row.ValueNote,
 			}
@@ -705,7 +707,7 @@ func collectCharRows(cd *assetCharData, locFilter, canFilter int64, st assetPage
 					Href:   st.href(map[string]string{"can": strconv.FormatInt(it.ItemID, 10), "ship": "", "loc": strconv.FormatInt(locID, 10)}),
 				}
 				if inside := val - own; inside > 0 {
-					card.ValueText = assetISK(inside)
+					card.ValueText = humanize.ISKCompact(inside)
 				}
 				cans = append(cans, card)
 				continue // the card stands for the container in this view
@@ -743,7 +745,7 @@ func plainRowCand(it esi.Asset, division string, lk assetLookups, row assetMatri
 	if unit, ok := lk.itemPrice(it); ok {
 		cand.value = unit * float64(it.Quantity)
 		cand.hasValue = true
-		cand.row.ValueText = assetISK(cand.value)
+		cand.row.ValueText = humanize.ISKCompact(cand.value)
 	}
 	cand.row.ValueNote = lk.itemPriceNote(it)
 	cand.row.IsAbyssal = lk.isMutated(it.TypeID)
@@ -760,7 +762,7 @@ func shipRowCand(cd *assetCharData, it esi.Asset, st assetPageState, lk assetLoo
 	value, priced, _ := cd.ix.subtreeValue(it, lk.itemPrice)
 	if priced > 0 {
 		cand.value, cand.hasValue = value, true
-		cand.row.ValueText = assetISK(value)
+		cand.row.ValueText = humanize.ISKCompact(value)
 	}
 	cand.volume = lk.volumeOf(it.TypeID) * float64(it.Quantity)
 	cand.row.VolumeText = assetVolume(cand.volume)
@@ -813,7 +815,7 @@ func (app *Application) buildAssetInspector(ctx context.Context, cd *assetCharDa
 
 	total, priced, stacks := cd.ix.subtreeValue(ship, lk.itemPrice)
 	if priced > 0 {
-		insp.TotalText = assetISK(total)
+		insp.TotalText = humanize.ISKCompact(total)
 	}
 	if priced < stacks {
 		insp.PricedNote = fmt.Sprintf("Priced from %d of %d stacks; the rest have no house price yet.", priced, stacks)
@@ -933,7 +935,7 @@ func (app *Application) buildAssetInspector(ctx context.Context, cd *assetCharDa
 				Highlighted: g.highlighted,
 			}
 			if unit, ok := lk.itemPrice(g.sample); ok {
-				row.ValueText = assetISK(unit * float64(g.qty))
+				row.ValueText = humanize.ISKCompact(unit * float64(g.qty))
 			}
 			if lk.isMutated(g.typeID) && g.sample.IsSingleton && g.qty == 1 && lk.abyssalOf != nil {
 				if ab, ok := lk.abyssalOf(g.sample.ItemID); ok {
@@ -1181,7 +1183,7 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 				value, priced, _ := cd.ix.subtreeValue(it, lk.itemPrice)
 				if priced > 0 {
 					cand.value, cand.hasValue = value, true
-					cand.row.ValueText = assetISK(value)
+					cand.row.ValueText = humanize.ISKCompact(value)
 				}
 				if it.IsSingleton && it.Quantity == 1 {
 					cand.row.Assembled = true
@@ -1190,7 +1192,7 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 				if unit, ok := lk.itemPrice(it); ok {
 					cand.value = unit * float64(it.Quantity)
 					cand.hasValue = true
-					cand.row.ValueText = assetISK(cand.value)
+					cand.row.ValueText = humanize.ISKCompact(cand.value)
 				}
 				cand.row.ValueNote = lk.itemPriceNote(it)
 				cand.row.IsAbyssal = lk.isMutated(it.TypeID)
@@ -1228,7 +1230,7 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 	page = min(max(page, 1), pages)
 	stPage := st
 	stPage.page = page
-	pParam := pageParam(page)
+	pParam := module.PageParam(page)
 	start := (page - 1) * maxMatrixRows
 	end := min(start+maxMatrixRows, len(cands))
 	if start < len(cands) {
@@ -1260,8 +1262,8 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 			view.Rows = append(view.Rows, row)
 		}
 	}
-	view.Pager = buildPageNav(page, pages, len(cands), "assets-list-top", func(p int) string {
-		return stPage.href(map[string]string{"page": pageParam(p), "ship": "", "item": ""})
+	view.Pager = module.BuildPageNav(page, pages, len(cands), "assets-list-top", func(p int) string {
+		return stPage.href(map[string]string{"page": module.PageParam(p), "ship": "", "item": ""})
 	})
 
 	// Keep the search results open beside the inspector when a search hit
@@ -1302,7 +1304,7 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 		if matched != nil {
 			valText, valNote, volText, iconURL = matched.ValueText, matched.ValueNote, matched.VolumeText, matched.IconURL
 		} else if unit, ok := lk.itemPrice(itemSel); ok {
-			valText = assetISK(unit * float64(itemSel.Quantity))
+			valText = humanize.ISKCompact(unit * float64(itemSel.Quantity))
 		}
 		insp := &assetInspector{
 			Fallback:     true,
@@ -1378,7 +1380,7 @@ func initAssetMatrixSelection(st assetPageState, directory []assetDirEntry, entr
 		m.Stacks, m.Unpriced = sel.Stacks, sel.Unpriced
 		m.VolumeText = assetVolume(sel.volume)
 		if sel.HasValue {
-			m.ValueText = assetISK(sel.Value)
+			m.ValueText = humanize.ISKCompact(sel.Value)
 		}
 	} else if globalEntry != nil {
 		m.Title = "All Locations"
@@ -1387,7 +1389,7 @@ func initAssetMatrixSelection(st assetPageState, directory []assetDirEntry, entr
 		m.Stacks, m.Unpriced = globalEntry.Stacks, globalEntry.Unpriced
 		m.VolumeText = assetVolume(globalEntry.volume)
 		if globalEntry.HasValue {
-			m.ValueText = assetISK(globalEntry.Value)
+			m.ValueText = humanize.ISKCompact(globalEntry.Value)
 		}
 	}
 	return m, sel, locFilter
@@ -1477,7 +1479,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 				inside = c.InsideValueBuy
 			}
 			if inside > 0 {
-				card.ValueText = assetISK(inside)
+				card.ValueText = humanize.ISKCompact(inside)
 			}
 			cans = append(cans, card)
 			m.CansStacks += card.Stacks
@@ -1503,7 +1505,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 		m.InCan = canRow.Name
 		m.CanBack = st.href(map[string]string{"can": "", "ship": "", "item": ""})
 		m.Title = canRow.Name
-		m.Loc = placeRef{Name: canRow.Name}
+		m.Loc = module.PlaceRef{Name: canRow.Name}
 		m.Stacks = int64(total)
 		m.Unpriced = int64(canRow.InsideUnpriced)
 		insideVal := canRow.InsideEstValue
@@ -1511,7 +1513,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 			insideVal = canRow.InsideValueBuy
 		}
 		if insideVal > 0 && canRow.InsideStacks > canRow.InsideUnpriced {
-			m.ValueText = assetISK(insideVal)
+			m.ValueText = humanize.ISKCompact(insideVal)
 		} else {
 			m.ValueText = ""
 		}
@@ -1590,12 +1592,12 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 	rowHrefParam := func(r db.AssetItemValue) (itemHref, shipHref string) {
 		itemHref = stPage.href(map[string]string{
 			"item": strconv.FormatInt(r.ItemID, 10), "ship": "",
-			"loc": rowLoc, "page": pageParam(page),
+			"loc": rowLoc, "page": module.PageParam(page),
 		})
 		if r.Assembled {
 			shipHref = stPage.href(map[string]string{
 				"ship": strconv.FormatInt(r.ItemID, 10),
-				"loc":  rowLoc, "can": "", "page": pageParam(page),
+				"loc":  rowLoc, "can": "", "page": module.PageParam(page),
 			})
 		}
 		return itemHref, shipHref
@@ -1614,7 +1616,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 		}
 		valText := ""
 		if hasVal {
-			valText = assetISK(val)
+			valText = humanize.ISKCompact(val)
 		}
 		var asof time.Time
 		if r.PriceAsof.Valid {
@@ -1654,8 +1656,8 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 		}
 		m.Rows = append(m.Rows, row)
 	}
-	m.Pager = buildPageNav(page, pages, totalRows, "assets-list-top", func(p int) string {
-		return stPage.href(map[string]string{"page": pageParam(p), "ship": "", "item": ""})
+	m.Pager = module.BuildPageNav(page, pages, totalRows, "assets-list-top", func(p int) string {
+		return stPage.href(map[string]string{"page": module.PageParam(p), "ship": "", "item": ""})
 	})
 
 	// Ship inspector: load only the one owner's snapshot and price
@@ -1694,7 +1696,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 		}
 		valText := ""
 		if hasVal {
-			valText = assetISK(val)
+			valText = humanize.ISKCompact(val)
 		}
 		var asof time.Time
 		if itemRow.PriceAsof.Valid {
@@ -1707,7 +1709,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 			TypeName:     itemRow.TypeName,
 			GroupName:    gname,
 			IconURL:      assetIconFromMeta(itemRow.TypeID, itemRow.IsShip, itemRow.CategoryID),
-			CloseHref:    stPage.href(map[string]string{"item": "", "page": pageParam(page)}),
+			CloseHref:    stPage.href(map[string]string{"item": "", "page": module.PageParam(page)}),
 			QuantityText: esi.FormatInt(itemRow.Quantity),
 			VolumeText:   assetVolume(itemRow.Volume),
 			ValueText:    valText,

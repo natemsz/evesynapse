@@ -37,8 +37,6 @@ import (
 	"encoding/csv"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
-	"github.com/klauspost/compress/gzip"
 	"io"
 	"math"
 	"net/http"
@@ -47,6 +45,10 @@ import (
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/klauspost/compress/gzip"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/pricing"
@@ -152,7 +154,7 @@ func (app *Application) refreshFallbackPrices(ctx context.Context) bool {
 	}
 	if orderset > 0 && orderset == haveOrderset {
 		// Unchanged: the poll was the whole cost of this hour.
-		app.recordMarketFetch(ctx, fuzzworkFetchKind, fetchStateOK, "")
+		app.recordMarketFetch(ctx, fuzzworkFetchKind, module.FetchStateOK, "")
 		return false
 	}
 
@@ -275,7 +277,7 @@ func (app *Application) refreshFallbackPrices(ctx context.Context) bool {
 			logging.Errorf("worker: fallback prices: materialize region %d: %v", regID, err)
 		}
 	}
-	app.recordMarketFetch(ctx, fuzzworkFetchKind, fetchStateOK, "")
+	app.recordMarketFetch(ctx, fuzzworkFetchKind, module.FetchStateOK, "")
 	logging.Infof("worker: fallback prices stored (orderset %d, %d region/type rows, as of %s)",
 		fileOrderset, len(rows), asof.Format(time.RFC3339))
 	return true

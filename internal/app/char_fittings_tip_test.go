@@ -1,11 +1,11 @@
 package app
 
 import (
-	"evesynapse/internal/fitview"
 	"strings"
 	"testing"
 
 	"evesynapse/internal/fit"
+	"evesynapse/internal/fitview"
 )
 
 // TestFitTipLinesByModuleKind: each kind of module shows what it

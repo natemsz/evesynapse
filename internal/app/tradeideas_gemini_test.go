@@ -7,14 +7,14 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/tradeideas"
-	"evesynapse/internal/ideas"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/tradeideas"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/ideas"
 )
 
 const geminiReply = `{"candidates":[{"content":{"role":"model","parts":[{"text":"Weigh Jita depth first.","thought":true},{"text":"### Station Flips\n* **Tritanium** · Jita IV-4 — deep volume"}]},"finishReason":"STOP"}]}`

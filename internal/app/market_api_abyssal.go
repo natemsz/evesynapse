@@ -14,12 +14,13 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"math"
 	"net/http"
 	"strconv"
 	"sync"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -326,7 +327,7 @@ func (app *Application) ReadAbyssalItems(ctx context.Context, wants []module.Aby
 			if state, err := app.fetchAbyssalWant(lctx, w.ItemID, w.TypeID, now); err == nil && state == abyssalWantFetched {
 				// A queued want for it is done: the drain skips it.
 				if err := app.queries.SetAbyssalWantState(ctx, db.SetAbyssalWantStateParams{
-					ItemID: w.ItemID, State: abyssalWantFetched, TriedAt: timeSet(now),
+					ItemID: w.ItemID, State: abyssalWantFetched, TriedAt: module.TimeSet(now),
 				}); err != nil {
 					logging.Errorf("abyssal wants: mark %d read: %v", w.ItemID, err)
 				}
@@ -405,7 +406,7 @@ func (app *Application) refreshAbyssalWants(ctx context.Context) (stored int, li
 			}
 		}
 		if err := app.queries.SetAbyssalWantState(ctx, db.SetAbyssalWantStateParams{
-			ItemID: w.ItemID, State: state, TriedAt: timeSet(now),
+			ItemID: w.ItemID, State: state, TriedAt: module.TimeSet(now),
 		}); err != nil {
 			logging.Errorf("worker: abyssal wants: mark %d: %v", w.ItemID, err)
 		}

@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/fitview"
 	"fmt"
 	"math"
 	"sort"
@@ -10,8 +9,11 @@ import (
 	"time"
 
 	"evesynapse/internal/app/industryfac"
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/fitview"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/reactionplan"
 )
 
@@ -184,16 +186,16 @@ func buildReactionsWidget(ctx context.Context, app *Application, in *widgetInput
 					Runs:       max(int64(1), j.Runs),
 					Ready:      state == "ready",
 					EndRaw:     j.EndDate,
-					Ends:       formatFinish(j.EndDate),
+					Ends:       humanize.Finish(j.EndDate),
 					ReplanHref: fmt.Sprintf("/industry/reactions/plan/?target=%d&mode=runs&runs=%d", nameID, max(int64(1), j.Runs)),
 				}
-				row.end, _ = parseRFC3339(j.EndDate)
+				row.end, _ = module.ParseRFC3339(j.EndDate)
 				if row.Ready {
 					ready++
 				} else {
 					running++
 					if !row.end.IsZero() {
-						row.Left = humanDuration(row.end.Sub(now))
+						row.Left = humanize.Duration(row.end.Sub(now))
 					}
 				}
 				nameIDs = append(nameIDs, nameID)
@@ -303,7 +305,7 @@ func buildReactionsWidget(ctx context.Context, app *Application, in *widgetInput
 		v.Empty = wEmpty{Text: "No reaction jobs running.", Step: "Pick a formula in the Reaction Screener.", Href: "/industry/reactions/"}
 	}
 	if skillsMissing > 0 && len(v.Slots) > 0 {
-		v.Note = fmt.Sprintf("Slots leave out %d character%s whose skills have not synced.", skillsMissing, pluralSuffix(skillsMissing))
+		v.Note = fmt.Sprintf("Slots leave out %d character%s whose skills have not synced.", skillsMissing, humanize.PluralSuffix(skillsMissing))
 	}
 	return v
 }

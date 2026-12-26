@@ -2931,7 +2931,7 @@
 })();
 
 // --- Fragment pager -------------------------------------------
-// Pager links carrying data-frag-url (pageNav.withFragments) swap only
+// Pager links carrying data-frag-url (module.PageNav.WithFragments) swap only
 // the enclosing [data-frag-root] element with the same element from the
 // fragment endpoint, without reloading the page, and keep the address
 // bar on the link's plain href. Without JS (or on any failure) the link

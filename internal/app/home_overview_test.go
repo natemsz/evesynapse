@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -122,7 +123,7 @@ func TestHomeOverviewMultiChar(t *testing.T) {
 	_ = dead
 	if err := q.SetCharacterLinkState(ctx, db.SetCharacterLinkStateParams{
 		LinkState:   linkStateTokenDead,
-		LinkStateAt: timeSet(now.Add(-2 * time.Hour)),
+		LinkStateAt: module.TimeSet(now.Add(-2 * time.Hour)),
 		CharacterID: 90000003,
 	}); err != nil {
 		t.Fatalf("park charlie: %v", err)

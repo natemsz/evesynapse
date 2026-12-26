@@ -174,7 +174,7 @@ func (app *Application) AppraiseLinesWithBasis(ctx context.Context, lines []modu
 	// A trade hub with no engine price of its own never borrows The
 	// Forge's (the engine's hub fallback serves regions without a hub):
 	// the line falls through the remaining tiers or stays unpriced.
-	if _, isHub := marketHubStations[regionID]; isHub && regionID != defaultMarketRegion {
+	if _, isHub := pricing.HubStations[regionID]; isHub && regionID != defaultMarketRegion {
 		for id, ip := range itemPrices {
 			if ip.Source == pricing.SourceHubMicrostructure {
 				delete(itemPrices, id)

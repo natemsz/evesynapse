@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/tradefees"
@@ -60,7 +61,7 @@ func (app *Application) publicTypeMarket(ctx context.Context, typeID int64) (hub
 			if name, ok := marketStaticRegionName(row.RegionID); ok {
 				region = name
 			} else {
-				region = "Region #" + idString(row.RegionID)
+				region = "Region #" + module.IDString(row.RegionID)
 			}
 		}
 		if !want[region] && row.RegionID != globalMarketRegion {

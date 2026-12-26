@@ -8,12 +8,12 @@ package app
 import (
 	"context"
 	"database/sql"
-	"evesynapse/internal/balancechart"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
+	"evesynapse/internal/balancechart"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )

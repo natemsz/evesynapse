@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -19,6 +18,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -899,26 +899,26 @@ func sortFleetHulls(h []fleetHull) {
 	})
 }
 
-func fleetCompositionPath(id int64) string { return opURL(id) + "composition" }
+func fleetCompositionPath(id int64) string { return module.OpURL(id) + "composition" }
 
 // fleetTabs is the second tab row on one fleet's pages. Each tab is
 // offered only to those who can open it.
-func fleetTabs(id int64, overview, composition, srp, report bool, active string) []navLink {
+func fleetTabs(id int64, overview, composition, srp, report bool, active string) []module.NavLink {
 	if !composition && !srp && !report {
 		return nil
 	}
-	var tabs []navLink
+	var tabs []module.NavLink
 	if overview {
-		tabs = append(tabs, navLink{Href: opURL(id), Label: "Overview", Active: active == "overview"})
+		tabs = append(tabs, module.NavLink{Href: module.OpURL(id), Label: "Overview", Active: active == "overview"})
 	}
 	if composition {
-		tabs = append(tabs, navLink{Href: fleetCompositionPath(id), Label: "Composition", Active: active == "composition"})
+		tabs = append(tabs, module.NavLink{Href: fleetCompositionPath(id), Label: "Composition", Active: active == "composition"})
 	}
 	if srp {
-		tabs = append(tabs, navLink{Href: opURL(id) + "srp", Label: "Ship Replacement", Active: active == "srp"})
+		tabs = append(tabs, module.NavLink{Href: module.OpURL(id) + "srp", Label: "Ship Replacement", Active: active == "srp"})
 	}
 	if report {
-		tabs = append(tabs, navLink{Href: fleetReportPath(id), Label: "Report", Active: active == "report"})
+		tabs = append(tabs, module.NavLink{Href: fleetReportPath(id), Label: "Report", Active: active == "report"})
 	}
 	if len(tabs) < 2 {
 		return nil
@@ -1083,7 +1083,7 @@ func (app *Application) liveFleetFromURL(w http.ResponseWriter, r *http.Request,
 		case fragment:
 			http.Error(w, "Forbidden", http.StatusForbidden)
 		default:
-			http.Redirect(w, r, opURL(op.ID), http.StatusSeeOther)
+			http.Redirect(w, r, module.OpURL(op.ID), http.StatusSeeOther)
 		}
 		return db.Op{}, v, fleetAccess{}, fleetLiveRead{}, false
 	}

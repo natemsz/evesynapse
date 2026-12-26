@@ -15,7 +15,6 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -23,9 +22,11 @@ import (
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/app/sectorheat"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
 )
@@ -380,7 +381,7 @@ func (app *Application) buildMarketBrowseFresh(ctx context.Context, region int64
 			view.FloorsActive = true
 			minISK = float64(markethistory.DefaultMinISK(region))
 			minTrades = float64(markethistory.DefaultMinTrades)
-			view.MinISKLabel = iskCompact(minISK) + " ISK"
+			view.MinISKLabel = humanize.ISKCompact(minISK) + " ISK"
 			view.MinTrades = markethistory.DefaultMinTrades
 		}
 	}
@@ -549,7 +550,7 @@ func (app *Application) marketTopTraded(ctx context.Context, region int64) []mar
 		row := marketTopRow{
 			ID: r.TypeID, Name: r.Name,
 			Chg7:      newTrendFigure(r.Chg7d),
-			ISKTraded: iskCompact(r.IskTraded7d), ISKRaw: r.IskTraded7d,
+			ISKTraded: humanize.ISKCompact(r.IskTraded7d), ISKRaw: r.IskTraded7d,
 		}
 		if r.Mark > 0 {
 			row.Value = esi.FormatISK(r.Mark)

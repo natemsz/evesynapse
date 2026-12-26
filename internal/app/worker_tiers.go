@@ -2,12 +2,12 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"net/http"
 	"strconv"
 	"sync"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -136,7 +137,7 @@ func TestPlanetRenderFallbackThenName(t *testing.T) {
 	// The worker's answer lands in the durable cache...
 	if err := q.SetPlanetName(ctx, db.SetPlanetNameParams{
 		PlanetID: 40152063, Name: "Jita IV", State: esi.PlanetResolved,
-		ResolvedAt: timeSet(now.UTC()),
+		ResolvedAt: module.TimeSet(now.UTC()),
 	}); err != nil {
 		t.Fatalf("seed resolved planet: %v", err)
 	}
@@ -196,7 +197,7 @@ func TestPlanetHomeNameResolves(t *testing.T) {
 
 	if err := q.SetPlanetName(ctx, db.SetPlanetNameParams{
 		PlanetID: 40152063, Name: "Jita IV", State: esi.PlanetResolved,
-		ResolvedAt: timeSet(now.UTC()),
+		ResolvedAt: module.TimeSet(now.UTC()),
 	}); err != nil {
 		t.Fatalf("seed resolved planet: %v", err)
 	}

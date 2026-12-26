@@ -883,7 +883,7 @@ const maxOrderJumpRange = 40
 // both read the same orders. Non-hub and global regions return a zero
 // target: the whole book counts.
 func (app *Application) buyWalkTarget(ctx context.Context, regionID int64) pricing.BuyTarget {
-	stationID := marketHubStations[regionID]
+	stationID := pricing.HubStations[regionID]
 	systemID := marketHubSystems[regionID]
 	if stationID == 0 && systemID == 0 {
 		return pricing.BuyTarget{}

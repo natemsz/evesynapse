@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -241,7 +242,7 @@ func TestBriefingWindowAnchorSemantics(t *testing.T) {
 
 	// 7-day bound: an anchor 30 days old only reaches back a week.
 	if err := q.SetUserBriefingAnchor(ctx, db.SetUserBriefingAnchorParams{
-		LastBriefingAt: timeSet(now.Add(-30 * 24 * time.Hour)), ID: user.ID,
+		LastBriefingAt: module.TimeSet(now.Add(-30 * 24 * time.Hour)), ID: user.ID,
 	}); err != nil {
 		t.Fatalf("set anchor: %v", err)
 	}
@@ -461,7 +462,7 @@ func TestBriefingAnchorWriteSkippedWhenFresh(t *testing.T) {
 	// it was -- proof the render performed no write.
 	fresh := now.Add(-30 * time.Second).Truncate(time.Second)
 	if err := q.SetUserBriefingAnchor(ctx, db.SetUserBriefingAnchorParams{
-		LastBriefingAt: timeSet(fresh), ID: user.ID,
+		LastBriefingAt: module.TimeSet(fresh), ID: user.ID,
 	}); err != nil {
 		t.Fatalf("seed anchor: %v", err)
 	}
@@ -476,7 +477,7 @@ func TestBriefingAnchorWriteSkippedWhenFresh(t *testing.T) {
 	// An anchor older than the step still advances to ~now.
 	stale := now.Add(-2 * time.Hour).Truncate(time.Second)
 	if err := q.SetUserBriefingAnchor(ctx, db.SetUserBriefingAnchorParams{
-		LastBriefingAt: timeSet(stale), ID: user.ID,
+		LastBriefingAt: module.TimeSet(stale), ID: user.ID,
 	}); err != nil {
 		t.Fatalf("seed stale anchor: %v", err)
 	}

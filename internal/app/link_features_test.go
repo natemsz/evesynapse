@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/swarm"
 	"html"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"evesynapse/internal/app/swarm"
 )
 
 func inEveScopes(scope string) bool { return slices.Contains(eveScopes, scope) }

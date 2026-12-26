@@ -131,26 +131,22 @@ var sectionNav = map[string][]navEntry{
 	},
 }
 
-// navLink is one rendered nav link: the sidebar menu item and the
-// section tab are the same thing.
-type navLink = module.NavLink
-
 // navLinksFor renders every section's links for one page. A link is
 // active when the page is one of its pages and the page belongs to
 // the link's section: the killmails page under Corporation lights
 // Corporation > Killmails, not Pilot > Killmails. A page asked for one
 // character (?character=) passes it on to its own section's links, so
 // moving between a pilot's pages, or a corporation's, keeps it.
-func navLinksFor(section, page string, character int64) map[string][]navLink {
-	out := make(map[string][]navLink, len(sectionNav))
+func navLinksFor(section, page string, character int64) map[string][]module.NavLink {
+	out := make(map[string][]module.NavLink, len(sectionNav))
 	for sec, entries := range sectionNav {
-		links := make([]navLink, len(entries))
+		links := make([]module.NavLink, len(entries))
 		for i, e := range entries {
 			href := e.Href
 			if sec == section && character > 0 && !strings.Contains(href, "?") {
 				href += "?character=" + strconv.FormatInt(character, 10)
 			}
-			links[i] = navLink{Href: href, Label: e.Label, Active: sec == section && slices.Contains(e.Pages, page)}
+			links[i] = module.NavLink{Href: href, Label: e.Label, Active: sec == section && slices.Contains(e.Pages, page)}
 		}
 		out[sec] = links
 	}
@@ -161,7 +157,7 @@ func navLinksFor(section, page string, character int64) map[string][]navLink {
 // section's links, shown on the section's own pages only (a detail
 // page reached from elsewhere, like a public pilot or a station,
 // keeps its plain header) and only where there is a choice to make.
-func sectionTabsFor(links map[string][]navLink, section string) []navLink {
+func sectionTabsFor(links map[string][]module.NavLink, section string) []module.NavLink {
 	tabs := links[section]
 	if len(tabs) < 2 {
 		return nil
@@ -188,13 +184,13 @@ type navGroup struct {
 // href order. A link whose href the group does not declare (the
 // coverage pins say there are none) keeps its place after the
 // declared ones, in nav order.
-func orderGroup(links []navLink, hrefs []string) []navLink {
+func orderGroup(links []module.NavLink, hrefs []string) []module.NavLink {
 	rank := make(map[string]int, len(hrefs))
 	for i, h := range hrefs {
 		rank[h] = i
 	}
 	out := slices.Clone(links)
-	slices.SortStableFunc(out, func(a, b navLink) int {
+	slices.SortStableFunc(out, func(a, b module.NavLink) int {
 		ra, ok := rank[baseHref(a.Href)]
 		if !ok {
 			ra = len(hrefs)
@@ -290,7 +286,7 @@ var navGroupIcons = map[string]template.HTML{
 // group claims can never vanish from the nav; TestSectionGroups
 // pins the map against the registry so the fallback stays a
 // safety net, not a state anyone ships in.
-func sectionTabsGrouped(links map[string][]navLink, section string) ([]navLink, []navLink) {
+func sectionTabsGrouped(links map[string][]module.NavLink, section string) ([]module.NavLink, []module.NavLink) {
 	tabs := sectionTabsFor(links, section)
 	groups, grouped := sectionGroups[section]
 	if !grouped || tabs == nil {
@@ -302,8 +298,8 @@ func sectionTabsGrouped(links map[string][]navLink, section string) ([]navLink, 
 			member[h] = gi
 		}
 	}
-	byBase := make(map[string]navLink, len(tabs))
-	buckets := make([][]navLink, len(groups))
+	byBase := make(map[string]module.NavLink, len(tabs))
+	buckets := make([][]module.NavLink, len(groups))
 	for _, t := range tabs {
 		b := baseHref(t.Href)
 		byBase[b] = t
@@ -313,13 +309,13 @@ func sectionTabsGrouped(links map[string][]navLink, section string) ([]navLink, 
 		}
 		buckets[gi] = append(buckets[gi], t)
 	}
-	var groupTabs, sub []navLink
+	var groupTabs, sub []module.NavLink
 	for gi, g := range groups {
 		pages := orderGroup(buckets[gi], g.Hrefs)
 		if len(pages) == 0 {
 			continue
 		}
-		gt := navLink{Href: pages[0].Href, Label: g.Label}
+		gt := module.NavLink{Href: pages[0].Href, Label: g.Label}
 		for _, p := range pages {
 			if p.Active {
 				gt.Active = true
@@ -334,11 +330,11 @@ func sectionTabsGrouped(links map[string][]navLink, section string) ([]navLink, 
 	return groupTabs, sub
 }
 
-func extraSubLinks(byBase map[string]navLink, hrefs []string) []navLink {
+func extraSubLinks(byBase map[string]module.NavLink, hrefs []string) []module.NavLink {
 	if len(hrefs) == 0 {
 		return nil
 	}
-	var out []navLink
+	var out []module.NavLink
 	for _, h := range hrefs {
 		if l, ok := byBase[h]; ok {
 			l.Active = false
@@ -357,7 +353,7 @@ func extraSubLinks(byBase map[string]navLink, hrefs []string) []navLink {
 // group claims, a group with no compiled-in pages) is left
 // out, and its menu renders the flat list whole, the same
 // safety net sectionTabsGrouped keeps for the strip.
-func navGroupsFor(links map[string][]navLink) map[string][]module.NavGroup {
+func navGroupsFor(links map[string][]module.NavLink) map[string][]module.NavGroup {
 	out := make(map[string][]module.NavGroup, len(sectionGroups))
 	for section, groups := range sectionGroups {
 		flat := links[section]
@@ -370,7 +366,7 @@ func navGroupsFor(links map[string][]navLink) map[string][]module.NavGroup {
 				member[h] = gi
 			}
 		}
-		buckets := make([][]navLink, len(groups))
+		buckets := make([][]module.NavLink, len(groups))
 		claimed := 0
 		for _, l := range flat {
 			gi, ok := member[baseHref(l.Href)]
@@ -442,7 +438,7 @@ var bottomSheetSections = []struct{ section, label string }{
 // sectionLanding is a section's landing href: its first nav
 // page's path. Empty when the section has no pages (a module
 // that is not compiled in).
-func sectionLanding(links map[string][]navLink, section string) string {
+func sectionLanding(links map[string][]module.NavLink, section string) string {
 	ls := links[section]
 	if len(ls) == 0 {
 		return ""
@@ -455,7 +451,7 @@ func sectionLanding(links map[string][]navLink, section string) string {
 // first pages' labels, so a reader sees what a row opens before
 // opening it. A one-page section has nothing to summarize: its
 // row goes straight to the page.
-func sectionSummary(groups map[string][]module.NavGroup, links map[string][]navLink, section string) string {
+func sectionSummary(groups map[string][]module.NavGroup, links map[string][]module.NavLink, section string) string {
 	var parts []string
 	if gs := groups[section]; len(gs) > 0 {
 		for _, g := range gs {
@@ -480,7 +476,7 @@ func sectionSummary(groups map[string][]module.NavGroup, links map[string][]navL
 // tab. The menu marks its section; each section's own screen in
 // the menu renders from the NavGroups and NavLinks the sidebar
 // menus use.
-func bottomNavFor(links map[string][]navLink, groups map[string][]module.NavGroup, section string) ([]module.BottomNavItem, []module.BottomSection) {
+func bottomNavFor(links map[string][]module.NavLink, groups map[string][]module.NavGroup, section string) ([]module.BottomNavItem, []module.BottomSection) {
 	bar := []module.BottomNavItem{
 		{Label: "Home", Href: "/", Section: "home", Active: section == "home"},
 	}
@@ -527,7 +523,7 @@ const sheetSwitcherCells = 6
 // sheetSwitcherCap caps the sheet's switcher entries to the
 // grid: every entry when they fit, else the entries that fill
 // all but the last cell, with the count left for the tile.
-func sheetSwitcherCap(entries []switcherEntry) ([]switcherEntry, int) {
+func sheetSwitcherCap(entries []module.SwitcherEntry) ([]module.SwitcherEntry, int) {
 	if len(entries) <= sheetSwitcherCells {
 		return entries, 0
 	}

@@ -39,16 +39,16 @@ import (
 	"sync"
 	"time"
 
-	db "evesynapse/internal/db/sqlc"
-	"evesynapse/internal/logging"
-	"evesynapse/internal/memsize"
-
 	// json is goccy/go-json under the standard library's name: it
 	// decodes and encodes this package's ESI payloads faster than
 	// encoding/json with identical results (TestDecoderParity in
 	// decode_parity_test.go).
 	json "github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
+
+	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/logging"
+	"evesynapse/internal/memsize"
 )
 
 // ESI is at https://esi.evetech.net; every request carries a

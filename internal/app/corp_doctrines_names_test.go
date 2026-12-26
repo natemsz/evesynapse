@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 )
 
@@ -37,7 +38,7 @@ func TestDoctrineFitBrowserSearchesItemNames(t *testing.T) {
 	if len(made) != 1 {
 		t.Fatalf("doctrines %+v, want the one made", made)
 	}
-	f.post(director, doctrineURL(made[0].ID)+"/fits/add", url.Values{"fit": {strconv.FormatInt(fit.ID, 10)}})
+	f.post(director, module.DoctrineURL(made[0].ID)+"/fits/add", url.Values{"fit": {strconv.FormatInt(fit.ID, 10)}})
 
 	_, body := getPage(t, f.app, director, doctrineFitsPath+"?q=test+module")
 	mustContain(t, "corporate fits by module name", body, `">Named Fit</a>`)

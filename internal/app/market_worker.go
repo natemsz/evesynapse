@@ -2,9 +2,9 @@ package app
 
 import (
 	"context"
+	"database/sql"
 	stdjson "encoding/json"
 	"errors"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"maps"
 	"net/http"
@@ -15,17 +15,17 @@ import (
 	"sync"
 	"time"
 
-	db "evesynapse/internal/db/sqlc"
-	"evesynapse/internal/esi"
-	"evesynapse/internal/logging"
-
 	// json is goccy/go-json under the standard library's name for
 	// this file's ESI body and stored killmail decodes: faster
 	// than encoding/json with identical results
 	// (TestAppDecoderParity in decode_parity_test.go). stdjson is
 	// the standard library, kept for the contract detail decode.
-	"database/sql"
 	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/app/module"
+	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/esi"
+	"evesynapse/internal/logging"
 )
 
 // ---------------------------------------------------------------------------
@@ -97,9 +97,6 @@ const (
 	lifecyclePrunePerCycle = 500
 )
 
-// marketKey is one (region, type) pair to warm.
-type marketKey = module.MarketKey
-
 // refreshMarketWarm is the market pass ahead of the region
 // sweep: per-order health from the regional books, drawing on
 // the pass's allowance. History warming runs on the history lane
@@ -134,7 +131,7 @@ func (app *Application) warmMarketHistory(ctx context.Context, allowance *fetchB
 	// of them, nearly all inside their gate on any one cycle.
 	kinds := make([]string, len(candidates))
 	for i, key := range candidates {
-		kinds[i] = marketFetchKind("history", key)
+		kinds[i] = module.MarketFetchKind("history", key)
 	}
 	states, statesOK := app.marketFetchStates(ctx, kinds)
 	// The cycle's backlog reading for the Admin page: how many of
@@ -157,7 +154,7 @@ func (app *Application) warmMarketHistory(ctx context.Context, allowance *fetchB
 	// Due pairs are fetched historyFetchWindow at a time: they come
 	// due together once ESI publishes a day, and one after another
 	// the cap's worth would hold the cycle for most of a minute.
-	var window []marketKey
+	var window []module.MarketKey
 	touchedRegions := map[int64]bool{}
 	flush := func() (limited bool) {
 		landed, limited := app.fetchHistoryWindow(ctx, window)
@@ -244,7 +241,7 @@ const historyFetchWindow = 6
 // fetchHistoryWindow reads keys from ESI at once, then stores the
 // window together (storeHistoryReads), reporting the keys that landed
 // and whether ESI's error limit stopped any of them.
-func (app *Application) fetchHistoryWindow(ctx context.Context, keys []marketKey) (landed []marketKey, limited bool) {
+func (app *Application) fetchHistoryWindow(ctx context.Context, keys []module.MarketKey) (landed []module.MarketKey, limited bool) {
 	landed, rateLimited, hardLimited := app.fetchHistoryWindowDetailed(ctx, keys)
 	return landed, hardLimited || len(rateLimited) > 0
 }
@@ -254,7 +251,7 @@ func (app *Application) fetchHistoryWindow(ctx context.Context, keys []marketKey
 // (ErrRateLimited, which the walk paces past and retries) from hard
 // application-wide error limits (420 / ErrorBudgetLow, which stop the
 // pass).
-func (app *Application) fetchHistoryWindowDetailed(ctx context.Context, keys []marketKey) (landed, rateLimited []marketKey, hardLimited bool) {
+func (app *Application) fetchHistoryWindowDetailed(ctx context.Context, keys []module.MarketKey) (landed, rateLimited []module.MarketKey, hardLimited bool) {
 	reads := make([]historyRead, len(keys))
 	var wg sync.WaitGroup
 	for i, key := range keys {
@@ -290,7 +287,7 @@ var errHistoryReadStopped = errors.New("market history read stopped")
 // successful read (even an empty one, that still settles the
 // pair); limited reports ESI's stop signal. Shared by the cycle's
 // history pass and the urgent want drain.
-func (app *Application) fetchAndStoreHistory(ctx context.Context, key marketKey) (fetched, limited bool) {
+func (app *Application) fetchAndStoreHistory(ctx context.Context, key module.MarketKey) (fetched, limited bool) {
 	rows, err := app.FetchMarketHistory(ctx, key)
 	landed, limited := app.storeHistoryReads(ctx, []historyRead{{key: key, rows: rows, err: err}})
 	return len(landed) == 1, limited
@@ -299,7 +296,7 @@ func (app *Application) fetchAndStoreHistory(ctx context.Context, key marketKey)
 // historyDaysParams is one pair's history payload within the kept
 // window as the columns of one upsert. A day ESI repeats is kept once, its last answer, since
 // one statement may not write the same row twice.
-func historyDaysParams(key marketKey, rows []esi.MarketHistoryDay) db.UpsertMarketHistoryDaysParams {
+func historyDaysParams(key module.MarketKey, rows []esi.MarketHistoryDay) db.UpsertMarketHistoryDaysParams {
 	p := db.UpsertMarketHistoryDaysParams{RegionID: key.RegionID, TypeID: key.TypeID}
 	at := make(map[string]int, len(rows))
 	before := histDateString(historyCutoff(time.Now()))
@@ -416,17 +413,17 @@ func (app *Application) invalidateHistoryFetchable() {
 // killmail item, an asset, a contract line naming a type with
 // no market existence. It only reads: the swarm's demand keys call
 // it too.
-func (app *Application) HistoryCandidates(ctx context.Context) ([]marketKey, error) {
+func (app *Application) HistoryCandidates(ctx context.Context) ([]module.MarketKey, error) {
 	keys, _, err := app.collectHistoryCandidates(ctx)
 	return keys, err
 }
 
 // collectHistoryCandidates is HistoryCandidates plus the wanted rows it
 // read, for the worker's sold-per-day refresh.
-func (app *Application) collectHistoryCandidates(ctx context.Context) ([]marketKey, []db.ListMarketHistoryWantsRow, error) {
+func (app *Application) collectHistoryCandidates(ctx context.Context) ([]module.MarketKey, []db.ListMarketHistoryWantsRow, error) {
 	fetchable := app.historyFetchableTypes(ctx)
-	seen := make(map[marketKey]bool)
-	var out []marketKey
+	seen := make(map[module.MarketKey]bool)
+	var out []module.MarketKey
 	add := func(regionID, typeID int64) {
 		if regionID <= 0 || typeID <= 0 || isMadeUpMarketRegion(regionID) {
 			return
@@ -434,7 +431,7 @@ func (app *Application) collectHistoryCandidates(ctx context.Context) ([]marketK
 		if fetchable != nil && !fetchable[typeID] {
 			return
 		}
-		k := marketKey{RegionID: regionID, TypeID: typeID}
+		k := module.MarketKey{RegionID: regionID, TypeID: typeID}
 		if seen[k] {
 			return
 		}
@@ -473,14 +470,14 @@ func (app *Application) collectHistoryCandidates(ctx context.Context) ([]marketK
 	if err != nil {
 		return nil, nil, err
 	}
-	var orderKeys []marketKey
+	var orderKeys []module.MarketKey
 	for _, ch := range characters {
 		orders, ok := app.loadOrdersSnapshot(ctx, ch.CharacterID)
 		if !ok {
 			continue
 		}
 		for _, o := range orders {
-			orderKeys = append(orderKeys, marketKey{RegionID: o.RegionID, TypeID: o.TypeID})
+			orderKeys = append(orderKeys, module.MarketKey{RegionID: o.RegionID, TypeID: o.TypeID})
 		}
 	}
 	sort.Slice(orderKeys, func(i, j int) bool {
@@ -781,7 +778,7 @@ func (app *Application) orbitCharacterTypes(ctx context.Context, characterID int
 // in without waiting for a click. Bounded per cycle; every note
 // is an insert-or-ignore against rows the type-details drain
 // already settles.
-func (app *Application) noteCoverageTypeDetails(ctx context.Context, candidates []marketKey) {
+func (app *Application) noteCoverageTypeDetails(ctx context.Context, candidates []module.MarketKey) {
 	seen := make(map[int64]bool)
 	noted := 0
 	for _, key := range candidates {
@@ -793,7 +790,7 @@ func (app *Application) noteCoverageTypeDetails(ctx context.Context, candidates 
 		}
 		seen[key.TypeID] = true
 		if err := app.queries.UpsertTypeDetailWant(ctx, db.UpsertTypeDetailWantParams{
-			TypeID: key.TypeID, Priority: wantViewed, NotedAt: timeSet(time.Now().UTC()),
+			TypeID: key.TypeID, Priority: wantViewed, NotedAt: module.TimeSet(time.Now().UTC()),
 		}); err != nil {
 			logging.Errorf("worker: market history: note type detail %d: %v", key.TypeID, err)
 			continue
@@ -803,7 +800,7 @@ func (app *Application) noteCoverageTypeDetails(ctx context.Context, candidates 
 }
 
 // FetchMarketHistory downloads one pair's daily aggregates.
-func (app *Application) FetchMarketHistory(ctx context.Context, key marketKey) ([]esi.MarketHistoryDay, error) {
+func (app *Application) FetchMarketHistory(ctx context.Context, key module.MarketKey) ([]esi.MarketHistoryDay, error) {
 	if isMadeUpMarketRegion(key.RegionID) {
 		return nil, errMadeUpRegion
 	}
@@ -834,7 +831,7 @@ func (app *Application) refreshOrderHealth(ctx context.Context, characters []db.
 		char  db.Character
 		order esi.CharOrder
 	}
-	groups := make(map[marketKey][]orderRef)
+	groups := make(map[module.MarketKey][]orderRef)
 	openByChar := make(map[int64]map[int64]bool)
 	allOpenByChar := make(map[int64]map[int64]esi.CharOrder)
 	ownOrders := make(map[int64][]int64) // user -> every open order id their characters hold
@@ -871,7 +868,7 @@ func (app *Application) refreshOrderHealth(ctx context.Context, characters []db.
 			if !o.IsBuyOrder {
 				open[o.OrderID] = true
 			}
-			k := marketKey{RegionID: o.RegionID, TypeID: o.TypeID}
+			k := module.MarketKey{RegionID: o.RegionID, TypeID: o.TypeID}
 			groups[k] = append(groups[k], orderRef{char: ch, order: o})
 		}
 		openByChar[ch.CharacterID] = open
@@ -944,7 +941,7 @@ func (app *Application) refreshOrderHealth(ctx context.Context, characters []db.
 		}
 	}
 
-	keys := make([]marketKey, 0, len(groups))
+	keys := make([]module.MarketKey, 0, len(groups))
 	for k := range groups {
 		keys = append(keys, k)
 	}
@@ -974,7 +971,7 @@ func (app *Application) refreshOrderHealth(ctx context.Context, characters []db.
 		if ctx.Err() != nil {
 			break
 		}
-		kind := marketFetchKind("book", key)
+		kind := module.MarketFetchKind("book", key)
 		if !app.marketFetchDue(ctx, kind, bookRefetchGate) {
 			continue
 		}
@@ -993,7 +990,7 @@ func (app *Application) refreshOrderHealth(ctx context.Context, characters []db.
 		}
 		books++
 		stored++
-		app.recordMarketFetch(ctx, kind, fetchStateOK, "")
+		app.recordMarketFetch(ctx, kind, module.FetchStateOK, "")
 		// Book locations join the structure-name queue: best
 		// buy/sell at a player structure is exactly where the
 		// "#<id>" fallback hurts most.
@@ -1176,9 +1173,6 @@ func computeOrderHealth(o esi.CharOrder, sells []esi.MarketOrder) (status string
 	}
 }
 
-// marketFetchKind names one row of market_fetch_state.
-func marketFetchKind(prefix string, key marketKey) string { return module.MarketFetchKind(prefix, key) }
-
 // marketFetchDue reports whether a fetch kind may run again: a
 // missing record is always due; a successful or definitively
 // failed (dead) attempt waits out the caller's gate; a
@@ -1289,8 +1283,8 @@ func historyStateDeadHeld(state db.MarketFetchState, now time.Time) bool {
 
 // historyFetchDue is marketFetchDue for one history pair, under
 // historyFetchStateDue; a missing record is due.
-func (app *Application) historyFetchDue(ctx context.Context, key marketKey) bool {
-	state, err := app.queries.GetMarketFetchState(ctx, marketFetchKind("history", key))
+func (app *Application) historyFetchDue(ctx context.Context, key module.MarketKey) bool {
+	state, err := app.queries.GetMarketFetchState(ctx, module.MarketFetchKind("history", key))
 	if err != nil {
 		return true
 	}
@@ -1306,14 +1300,14 @@ func (app *Application) historyFetchDue(ctx context.Context, key marketKey) bool
 // missing record is due). It reads fetch states in bulk, historyDueChunk
 // kinds a read, and stops reading once limit keys are found; a failed
 // bulk read falls back to historyFetchDue for that chunk only.
-func (app *Application) HistoryDueAmong(ctx context.Context, candidates []marketKey, limit int) []marketKey {
+func (app *Application) HistoryDueAmong(ctx context.Context, candidates []module.MarketKey, limit int) []module.MarketKey {
 	now := time.Now()
-	var out []marketKey
+	var out []module.MarketKey
 	for start := 0; start < len(candidates) && len(out) < limit; start += historyDueChunk {
 		part := candidates[start:min(start+historyDueChunk, len(candidates))]
 		kinds := make([]string, len(part))
 		for i, k := range part {
-			kinds[i] = marketFetchKind("history", k)
+			kinds[i] = module.MarketFetchKind("history", k)
 		}
 		states, ok := app.marketFetchStates(ctx, kinds)
 		for i, k := range part {

@@ -10,8 +10,10 @@ import (
 	"strconv"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 // The My Jobs page: every industry job across the characters in
@@ -166,8 +168,8 @@ type jobInspector struct {
 	Licensed    string
 	Successful  string
 	Probability string
-	BlueprintAt placeRef
-	OutputAt    placeRef
+	BlueprintAt module.PlaceRef
+	OutputAt    module.PlaceRef
 	CloseHref   string
 	// ReplanHref opens a reaction job's formula in the Reaction
 	// Planner at the same runs; empty for other jobs or when the
@@ -318,14 +320,14 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 	view.Tiles = []jobTile{
 		{Label: "Running", Value: strconv.Itoa(running), Sub: runSub, Href: jq.href(map[string]string{"state": "active", "job": ""}), On: jq.state == "active"},
 		{Label: "Ready to deliver", Value: strconv.Itoa(ready), Sub: "finished, waiting for delivery", Href: jq.href(map[string]string{"state": "ready", "job": ""}), On: jq.state == "ready", Tone: map[bool]string{true: "warn", false: ""}[ready > 0]},
-		{Label: "Install cost, 30 days", Value: iskCompact(cost30) + " ISK", Sub: "jobs started in the last 30 days"},
+		{Label: "Install cost, 30 days", Value: humanize.ISKCompact(cost30) + " ISK", Sub: "jobs started in the last 30 days"},
 	}
 	if next != nil {
 		name := app.typeNameOrID(ctx, next.ProductTypeID)
 		if next.ProductTypeID == 0 {
 			name = app.typeNameOrID(ctx, next.BlueprintTypeID)
 		}
-		view.Tiles = append(view.Tiles, jobTile{Label: "Next to finish", Value: name, Sub: next.owner.Name + ", " + formatFinish(next.EndDate), Until: next.EndDate,
+		view.Tiles = append(view.Tiles, jobTile{Label: "Next to finish", Value: name, Sub: next.owner.Name + ", " + humanize.Finish(next.EndDate), Until: next.EndDate,
 			Href: jq.href(map[string]string{"job": strconv.FormatInt(next.JobID, 10)})})
 	}
 
@@ -371,7 +373,7 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 	})
 	for _, id := range facOrder {
 		f := byFac[id]
-		f.CostText = iskCompact(facCost[id])
+		f.CostText = humanize.ISKCompact(facCost[id])
 		f.On = id != 0 && jq.facility == id
 		view.Facilities = append(view.Facilities, *f)
 	}
@@ -491,7 +493,7 @@ func (app *Application) jobRow(ctx context.Context, j esi.IndustryJob) industryJ
 		ProductTypeID:   j.ProductTypeID,
 		Installer:       app.DisplayCharacter(ctx, j.InstallerID),
 		InstallerID:     j.InstallerID,
-		Status:          humanizeEnum(j.Status),
+		Status:          module.HumanizeEnum(j.Status),
 		Cost:            esi.FormatISK(j.Cost),
 	}
 	if j.ProductTypeID > 0 {
@@ -509,17 +511,17 @@ func (app *Application) jobRow(ctx context.Context, j esi.IndustryJob) industryJ
 	} else {
 		row.Runs = esi.FormatInt(j.Runs)
 	}
-	row.Ends = formatFinish(j.EndDate)
+	row.Ends = humanize.Finish(j.EndDate)
 	return row
 }
 
 func (app *Application) jobInspectorFor(ctx context.Context, j scopedJob, stateText, closeHref string, now time.Time) *jobInspector {
 	in := &jobInspector{
 		Row:       jobListRow{industryJobRow: app.jobRow(ctx, j.IndustryJob), JobID: j.JobID, State: j.state, StateText: stateText},
-		Start:     formatFinish(j.StartDate),
-		End:       formatFinish(j.EndDate),
+		Start:     humanize.Finish(j.StartDate),
+		End:       humanize.Finish(j.EndDate),
 		EndRaw:    j.EndDate,
-		Duration:  humanDuration(time.Duration(j.Duration) * time.Second),
+		Duration:  humanize.Duration(time.Duration(j.Duration) * time.Second),
 		CloseHref: closeHref,
 	}
 	start, end := jobTime(j.StartDate), jobTime(j.EndDate)

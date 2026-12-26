@@ -7,7 +7,9 @@ import (
 	"strconv"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 func init() {
@@ -130,7 +132,7 @@ func contractWidgetRowOf(b *charSnaps, c esi.Contract, own map[int64]bool, now t
 	}
 	switch c.Status {
 	case "outstanding":
-		expires, ok := parseRFC3339(c.DateExpired)
+		expires, ok := module.ParseRFC3339(c.DateExpired)
 		if ok && !expires.After(now) {
 			return contractWidgetRow{}, false
 		}
@@ -150,20 +152,20 @@ func contractWidgetRowOf(b *charSnaps, c esi.Contract, own map[int64]bool, now t
 	}
 	if !row.due.IsZero() {
 		row.DueRaw = row.due.UTC().Format(time.RFC3339)
-		row.DueAt = formatFinish(row.DueRaw)
+		row.DueAt = humanize.Finish(row.DueRaw)
 		if row.due.After(now) {
-			row.Left = humanDuration(row.due.Sub(now))
+			row.Left = humanize.Duration(row.due.Sub(now))
 		} else {
 			row.Overdue = true
 		}
 	}
 	switch {
 	case c.Type == "courier" && c.Reward > 0:
-		row.Money, row.MoneyFor = iskCompact(c.Reward), "reward"
+		row.Money, row.MoneyFor = humanize.ISKCompact(c.Reward), "reward"
 	case c.Type == "auction" && c.Buyout > 0:
-		row.Money, row.MoneyFor = iskCompact(c.Buyout), "buyout"
+		row.Money, row.MoneyFor = humanize.ISKCompact(c.Buyout), "buyout"
 	case c.Price > 0:
-		row.Money, row.MoneyFor = iskCompact(c.Price), "price"
+		row.Money, row.MoneyFor = humanize.ISKCompact(c.Price), "price"
 	}
 	return row, true
 }

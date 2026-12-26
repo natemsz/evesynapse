@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 func init() {
@@ -278,14 +279,14 @@ func piExpiryRows(ctx context.Context, app *Application, bundles []*charSnaps, n
 				row := piExpiryLine{
 					Char: b.ch.Name, CharID: b.ch.CharacterID, Planet: planet, Count: 1,
 					ExpiresRaw: ex.Expiry.UTC().Format(time.RFC3339),
-					Expires:    formatFinish(ex.Expiry.UTC().Format(time.RFC3339)),
+					Expires:    humanize.Finish(ex.Expiry.UTC().Format(time.RFC3339)),
 					at:         ex.Expiry,
 				}
 				if ex.Expiry.Before(now) {
 					row.Expired = true
 					row.Search = b.ch.Name + " " + planet + " expired"
 				} else {
-					row.Left = humanDuration(ex.Expiry.Sub(now))
+					row.Left = humanize.Duration(ex.Expiry.Sub(now))
 					row.Soon = ex.Expiry.Sub(now) <= piSoon
 					row.Search = b.ch.Name + " " + planet
 				}

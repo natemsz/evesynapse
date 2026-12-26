@@ -36,7 +36,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"maps"
 	"slices"
 	"strconv"
@@ -44,11 +43,13 @@ import (
 	"sync"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -419,7 +420,7 @@ func (app *Application) refreshProfitLedger(ctx context.Context, ch db.Character
 	}
 	csrc := ledgerSource{kind: ownerCorp, ownerID: corp.CorporationID,
 		assets: get(esi.SnapCorpAssets), orders: get(esi.SnapCorpOrders)}
-	for d := 1; d <= walletDivisionCount; d++ {
+	for d := 1; d <= module.WalletDivisionCount; d++ {
 		if s := get(fmt.Sprintf("%s%d", esi.SnapCorpJournalPrefix, d)); s != nil {
 			csrc.journals = append(csrc.journals, *s)
 		}

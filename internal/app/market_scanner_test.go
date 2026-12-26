@@ -7,7 +7,6 @@ package app
 import (
 	"context"
 	"database/sql"
-	"evesynapse/internal/app/scanner"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -15,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
+	"evesynapse/internal/app/scanner"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -98,7 +99,7 @@ func TestStationSweepStoresAndCleansVanished(t *testing.T) {
 		},
 	}
 	if err := q.UpsertMarketFetchState(ctx, db.UpsertMarketFetchStateParams{
-		Kind: regionSweepKind(10000002), State: fetchStateOK,
+		Kind: regionSweepKind(10000002), State: module.FetchStateOK,
 		AttemptedAt: time.Now().Add(-2 * time.Hour).UTC(),
 	}); err != nil {
 		t.Fatalf("age sweep record: %v", err)

@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/logging"
 )
 
@@ -167,7 +168,7 @@ func (app *Application) buildSitemap(ctx context.Context, origin string) ([]byte
 	for _, it := range items {
 		listed[it.TypeID] = true
 		urls = append(urls, sitemapURL{
-			Loc:        origin + "/items/type/" + idString(it.TypeID) + "/",
+			Loc:        origin + "/items/type/" + module.IDString(it.TypeID) + "/",
 			ChangeFreq: "weekly",
 			Priority:   "0.6",
 		})
@@ -181,7 +182,7 @@ func (app *Application) buildSitemap(ctx context.Context, origin string) ([]byte
 			continue
 		}
 		urls = append(urls, sitemapURL{
-			Loc:        origin + "/items/type/" + idString(sh.ShipTypeID) + "/",
+			Loc:        origin + "/items/type/" + module.IDString(sh.ShipTypeID) + "/",
 			ChangeFreq: "weekly",
 			Priority:   "0.6",
 		})

@@ -12,6 +12,7 @@ import (
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
 )
@@ -151,11 +152,11 @@ func (app *Application) handleFleetLeaders(w http.ResponseWriter, r *http.Reques
 // else can read it once it has a public board, and a community's only
 // while it is listed. An address naming any other owner opens nothing,
 // so it cannot set off a name lookup for an arbitrary id.
-func (app *Application) fleetBoardOpen(ctx context.Context, owner orgOwner, v fleetViewer) bool {
+func (app *Application) fleetBoardOpen(ctx context.Context, owner standing.Owner, v fleetViewer) bool {
 	if v.readsDoctrine(owner, module.DoctrineMembers) {
 		return true
 	}
-	if owner.Kind == ownerCommunity {
+	if owner.Kind == standing.OwnerCommunity {
 		c, err := app.queries.GetCommunity(ctx, owner.ID)
 		if err != nil {
 			if !errors.Is(err, pgx.ErrNoRows) {
@@ -185,7 +186,7 @@ func (app *Application) fleetLeaderRows(ctx context.Context, rows []db.ListFleet
 	names := app.newKillNames(ctx)
 	var communityIDs []int64
 	for _, r := range rows {
-		if r.EntityKind == ownerCommunity {
+		if r.EntityKind == standing.OwnerCommunity {
 			communityIDs = append(communityIDs, r.EntityID)
 		}
 	}
@@ -203,20 +204,20 @@ func (app *Application) fleetLeaderRows(ctx context.Context, rows []db.ListFleet
 	for _, r := range rows {
 		row := fleetLeaderRow{
 			Place: r.Place, Kind: r.EntityKind, ID: r.EntityID, Fleets: r.Fleets, Kills: r.Kills, Deaths: r.Deaths,
-			ISK: iskCompact(r.Isk), NoISK: r.Isk < 0.005, Points: r.Points,
+			ISK: humanize.ISKCompact(r.Isk), NoISK: r.Isk < 0.005, Points: r.Points,
 		}
 		switch r.EntityKind {
 		case "character":
 			row.Name, row.Yours = names.character(r.EntityID), mine[r.EntityID]
-		case ownerCorporation:
+		case standing.OwnerCorporation:
 			row.Name = names.corp(r.EntityID)
-		case ownerAlliance:
+		case standing.OwnerAlliance:
 			row.Name = names.alliance(r.EntityID)
-		case ownerCommunity:
+		case standing.OwnerCommunity:
 			row.Name = communities[r.EntityID]
 		}
 		if r.EntityKind != "character" {
-			row.Href = fleetLeadersHref(period, fleetBoardPilots, orgOwner{Kind: r.EntityKind, ID: r.EntityID}.Key())
+			row.Href = fleetLeadersHref(period, fleetBoardPilots, standing.Owner{Kind: r.EntityKind, ID: r.EntityID}.Key())
 		}
 		out = append(out, row)
 	}
@@ -242,8 +243,8 @@ func (app *Application) fleetRecord(ctx context.Context, kind string, id int64) 
 	switch kind {
 	case "character":
 		board, href = fleetBoardPilots, fleetLeadersHref(fleetRecordSpan, fleetBoardPilots, "")
-	case ownerCorporation, ownerAlliance:
-		href = module.FleetLeadersFor(orgOwner{Kind: kind, ID: id}.Key())
+	case standing.OwnerCorporation, standing.OwnerAlliance:
+		href = module.FleetLeadersFor(standing.Owner{Kind: kind, ID: id}.Key())
 	default:
 		return nil
 	}

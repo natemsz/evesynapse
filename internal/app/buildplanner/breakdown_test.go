@@ -1,8 +1,9 @@
 package buildplanner
 
 import (
-	"evesynapse/internal/app/module"
 	"testing"
+
+	"evesynapse/internal/app/module"
 )
 
 // TestPlanBreakdownCountsJobFees: the profit pop-up takes the job fees off

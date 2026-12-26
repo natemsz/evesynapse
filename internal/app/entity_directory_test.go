@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -21,11 +22,11 @@ func TestEntityDirectoryMemoryPinsServingAndLowRAM(t *testing.T) {
 	ctx := context.Background()
 
 	now := time.Now().UTC()
-	fetched := timeSet(now)
+	fetched := module.TimeSet(now)
 
 	pilotRaw, _ := json.Marshal(pilotPayload{Profile: esi.Character{Name: "Nate Hunter"}})
-	corpRaw, _ := json.Marshal(corporationRecordPayload{Corp: esi.Corporation{Name: "Hunter Corp", Ticker: "HNTR"}})
-	alliRaw, _ := json.Marshal(allianceRecordPayload{Alliance: esi.Alliance{Name: "Hunter Alliance", Ticker: "HNTA"}})
+	corpRaw, _ := json.Marshal(module.CorporationRecordPayload{Corp: esi.Corporation{Name: "Hunter Corp", Ticker: "HNTR"}})
+	alliRaw, _ := json.Marshal(module.AllianceRecordPayload{Alliance: esi.Alliance{Name: "Hunter Alliance", Ticker: "HNTA"}})
 
 	// Seed pilot, corp, alliance records, and structure names.
 	if err := q.SetPilotRecord(ctx, db.SetPilotRecordParams{
@@ -34,12 +35,12 @@ func TestEntityDirectoryMemoryPinsServingAndLowRAM(t *testing.T) {
 		t.Fatalf("set pilot: %v", err)
 	}
 	if err := q.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
-		CorporationID: 98000001, Payload: string(corpRaw), State: orgStateReady, FetchedAt: fetched,
+		CorporationID: 98000001, Payload: string(corpRaw), State: module.OrgStateReady, FetchedAt: fetched,
 	}); err != nil {
 		t.Fatalf("set corp: %v", err)
 	}
 	if err := q.SetAllianceRecord(ctx, db.SetAllianceRecordParams{
-		AllianceID: 99000001, Payload: string(alliRaw), State: orgStateReady, FetchedAt: fetched,
+		AllianceID: 99000001, Payload: string(alliRaw), State: module.OrgStateReady, FetchedAt: fetched,
 	}); err != nil {
 		t.Fatalf("set alliance: %v", err)
 	}

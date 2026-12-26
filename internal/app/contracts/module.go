@@ -5,12 +5,11 @@
 package contracts
 
 import (
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/esi"
-
 	"github.com/go-chi/chi/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/esi"
 )
 
 // Module is the Contracts module's registration.

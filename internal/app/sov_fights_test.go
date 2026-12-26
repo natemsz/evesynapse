@@ -2,11 +2,10 @@ package app
 
 import (
 	"context"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
-
-	"net/http"
 )
 
 // TestSovFightKills: a contest becomes a fight whose kills are the

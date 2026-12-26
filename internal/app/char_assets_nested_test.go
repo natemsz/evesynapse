@@ -22,6 +22,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 const (
@@ -745,8 +746,8 @@ func TestAssetsInspectorShowsLinksAndBasicStats(t *testing.T) {
 	mustContain(t, "assets search fitted inspector prices whole ship", fittedBody,
 		`matching "abyssal"`,
 		`Warp Scrambler II`,
-		assetISK(15000000),
-		assetISK(210000000),
+		humanize.ISKCompact(15000000),
+		humanize.ISKCompact(210000000),
 	)
 	if strings.Contains(fittedBody, "no price") {
 		t.Error("search ship inspector left fitted stacks unpriced")

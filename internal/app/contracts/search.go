@@ -24,10 +24,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"evesynapse/internal/eveimg"
-	"evesynapse/internal/itemsheet"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"math"
 	"net/http"
 	"net/url"
@@ -38,12 +35,15 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/eveimg"
 	"evesynapse/internal/humanize"
+	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/pricing"
 )

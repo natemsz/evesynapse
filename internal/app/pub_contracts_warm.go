@@ -33,16 +33,17 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"net/http"
 	"sync"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
-
-	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -351,7 +352,7 @@ func (app *Application) warmPublicContractBids(ctx context.Context, allowance *f
 			logging.Errorf("worker: public contracts: bids %d: store: %v", contractID, err)
 			continue
 		}
-		app.recordMarketFetch(ctx, kind, fetchStateOK, "")
+		app.recordMarketFetch(ctx, kind, module.FetchStateOK, "")
 		stored++
 	}
 	return stored, false

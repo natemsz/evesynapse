@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -58,12 +59,12 @@ func TestSearchIndexMatchesSQLPath(t *testing.T) {
 
 	// Both stored corporation shapes: the wrapped record and a
 	// bare ESI corporation, as the swarm path stores them.
-	wrapped, err := json.Marshal(corporationRecordPayload{Corp: esi.Corporation{Name: "Parity Holdings", Ticker: "PHLD"}})
+	wrapped, err := json.Marshal(module.CorporationRecordPayload{Corp: esi.Corporation{Name: "Parity Holdings", Ticker: "PHLD"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := q.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
-		CorporationID: 92000101, Payload: string(wrapped), State: orgStateReady, FetchedAt: fetched,
+		CorporationID: 92000101, Payload: string(wrapped), State: module.OrgStateReady, FetchedAt: fetched,
 	}); err != nil {
 		t.Fatalf("seed wrapped corp record: %v", err)
 	}
@@ -72,16 +73,16 @@ func TestSearchIndexMatchesSQLPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := q.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
-		CorporationID: 92000102, Payload: string(bare), State: orgStateReady, FetchedAt: fetched,
+		CorporationID: 92000102, Payload: string(bare), State: module.OrgStateReady, FetchedAt: fetched,
 	}); err != nil {
 		t.Fatalf("seed bare corp record: %v", err)
 	}
-	wrappedAl, err := json.Marshal(allianceRecordPayload{Alliance: esi.Alliance{Name: "Parity Alliance", Ticker: "PAL"}})
+	wrappedAl, err := json.Marshal(module.AllianceRecordPayload{Alliance: esi.Alliance{Name: "Parity Alliance", Ticker: "PAL"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := q.SetAllianceRecord(ctx, db.SetAllianceRecordParams{
-		AllianceID: 93000101, Payload: string(wrappedAl), State: orgStateReady, FetchedAt: fetched,
+		AllianceID: 93000101, Payload: string(wrappedAl), State: module.OrgStateReady, FetchedAt: fetched,
 	}); err != nil {
 		t.Fatalf("seed wrapped alliance record: %v", err)
 	}
@@ -90,7 +91,7 @@ func TestSearchIndexMatchesSQLPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := q.SetAllianceRecord(ctx, db.SetAllianceRecordParams{
-		AllianceID: 93000102, Payload: string(bareAl), State: orgStateReady, FetchedAt: fetched,
+		AllianceID: 93000102, Payload: string(bareAl), State: module.OrgStateReady, FetchedAt: fetched,
 	}); err != nil {
 		t.Fatalf("seed bare alliance record: %v", err)
 	}

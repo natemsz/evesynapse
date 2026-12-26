@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -115,8 +117,8 @@ func (app *Application) homeFleetRowOf(ctx context.Context, f homeFleet, now tim
 	op := f.Op
 	start := op.StartsAt.UTC()
 	row := homeFleetRow{
-		ID: op.ID, Href: opURL(op.ID), Title: op.Title, Owner: f.Owner,
-		StartsRaw: start.Format(time.RFC3339), Starts: formatFinish(start.Format(time.RFC3339)),
+		ID: op.ID, Href: module.OpURL(op.ID), Title: op.Title, Owner: f.Owner,
+		StartsRaw: start.Format(time.RFC3339), Starts: humanize.Finish(start.Format(time.RFC3339)),
 		Live: f.Live, Answer: answerLabel(f.Answer), Coming: fleetCountText(op), Run: f.Access.Manage,
 	}
 	if f.Access.SeeNames && op.FcCharacterID != 0 {
@@ -129,7 +131,7 @@ func (app *Application) homeFleetRowOf(ctx context.Context, f homeFleet, now tim
 	if f.Live {
 		row.Running = "Running for " + fleetRunningText(now.Sub(op.StartsAt))
 	} else {
-		row.Left = "in " + humanDuration(op.StartsAt.Sub(now))
+		row.Left = "in " + humanize.Duration(op.StartsAt.Sub(now))
 	}
 	return row
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 func init() {
@@ -77,12 +78,12 @@ func buildWalletFlowWidget(ctx context.Context, app *Application, in *widgetInpu
 		return v
 	}
 	net30, net7 := f.in30+f.out30, f.in7+f.out7
-	v.Lead = wLead{Label: "Net, 30 days", Value: iskCompactSigned(net30), Unit: "ISK", Full: f.Net30 + " ISK in less out over 30 days"}
-	v.Lead.Sub = iskCompactSigned(net7) + " ISK over 7 days"
-	v.InOut = "In " + iskCompactSigned(f.in30) + ", out " + iskCompactSigned(f.out30)
+	v.Lead = wLead{Label: "Net, 30 days", Value: humanize.ISKCompactSigned(net30), Unit: "ISK", Full: f.Net30 + " ISK in less out over 30 days"}
+	v.Lead.Sub = humanize.ISKCompactSigned(net7) + " ISK over 7 days"
+	v.InOut = "In " + humanize.ISKCompactSigned(f.in30) + ", out " + humanize.ISKCompactSigned(f.out30)
 
 	meter := func(name string, val, top float64) flowMeter {
-		m := flowMeter{Name: name, Text: iskCompactSigned(val), Tone: "w-s1"}
+		m := flowMeter{Name: name, Text: humanize.ISKCompactSigned(val), Tone: "w-s1"}
 		if val < 0 {
 			m.Tone = "w-s2"
 		}
@@ -103,7 +104,7 @@ func buildWalletFlowWidget(ctx context.Context, app *Application, in *widgetInpu
 	}
 	if in.Draws("medium") || in.Draws("large") {
 		fig := func(name string, week, month float64) flowFig {
-			return flowFig{Name: name, Week: iskCompactSigned(week), Month: iskCompactSigned(month),
+			return flowFig{Name: name, Week: humanize.ISKCompactSigned(week), Month: humanize.ISKCompactSigned(month),
 				WeekFull: signedISK(week) + " ISK", MonthFull: signedISK(month) + " ISK"}
 		}
 		v.Figs = []flowFig{fig("In", f.in7, f.in30), fig("Out", f.out7, f.out30), fig("Net", net7, net30)}
@@ -126,7 +127,7 @@ func buildWalletFlowWidget(ctx context.Context, app *Application, in *widgetInpu
 		for _, c := range f.Chars {
 			net := c.w30.In + c.w30.Out
 			chars = append(chars, wRankItem{Name: c.Name, Link: charLink(mine, c.ID, c.Name), Value: math.Abs(net),
-				Text: iskCompactSigned(net), Full: signedISK(net) + " ISK net over 30 days"})
+				Text: humanize.ISKCompactSigned(net), Full: signedISK(net) + " ISK net over 30 days"})
 		}
 		sort.SliceStable(chars, func(i, j int) bool { return chars[i].Value > chars[j].Value })
 		v.ByChar, _ = wRankedBars("Net over 30 days by character", chars, len(chars))
@@ -178,7 +179,7 @@ func flowSorted(totals map[string]float64) []wRankItem {
 		if a == 0 {
 			continue
 		}
-		items = append(items, wRankItem{Name: flowRefName(ref), Value: a, Text: iskCompactSigned(total), Full: signedISK(total) + " ISK"})
+		items = append(items, wRankItem{Name: flowRefName(ref), Value: a, Text: humanize.ISKCompactSigned(total), Full: signedISK(total) + " ISK"})
 	}
 	sort.SliceStable(items, func(i, j int) bool {
 		if items[i].Value != items[j].Value {
@@ -201,10 +202,10 @@ func flowSplit(totals map[string]float64) []wPart {
 			other += it.Value
 			continue
 		}
-		parts = append(parts, wPart{Name: it.Name, Slot: i + 1, Value: it.Value, Text: iskCompact(it.Value), Full: esi.FormatISK(it.Value) + " ISK"})
+		parts = append(parts, wPart{Name: it.Name, Slot: i + 1, Value: it.Value, Text: humanize.ISKCompact(it.Value), Full: esi.FormatISK(it.Value) + " ISK"})
 	}
 	if other > 0 {
-		parts = append(parts, wPart{Name: "Other", Slot: 0, Value: other, Text: iskCompact(other), Full: esi.FormatISK(other) + " ISK"})
+		parts = append(parts, wPart{Name: "Other", Slot: 0, Value: other, Text: humanize.ISKCompact(other), Full: esi.FormatISK(other) + " ISK"})
 	}
 	return parts
 }

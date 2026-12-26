@@ -26,7 +26,7 @@ func (app *Application) CorpActorFor(ctx context.Context, userID, corp int64) mo
 		if actor.CharacterID == 0 {
 			actor.CharacterID = ch.CharacterID
 		}
-		if actor.Mailer == nil && module.CharacterHasScope(ch, mailSendScope) {
+		if actor.Mailer == nil && module.CharacterHasScope(ch, module.MailSendScope) {
 			actor.Mailer = &characters[i]
 		}
 	}

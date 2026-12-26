@@ -6,6 +6,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/standing"
 )
 
 // TestDoctrineReadinessFoldsOnlyTheAccountsDoctrines: an account's fold
@@ -44,7 +45,7 @@ func TestDoctrineReadinessFoldsOnlyTheAccountsDoctrines(t *testing.T) {
 
 	now := time.Now().UTC()
 	doctrine := func(corp int64, name string) {
-		id, err := f.q.CreateDoctrine(f.ctx, db.CreateDoctrineParams{CorporationID: corp, OwnerKind: ownerCorporation, OwnerID: corp, Visibility: "members", Name: name, CreatedAt: now})
+		id, err := f.q.CreateDoctrine(f.ctx, db.CreateDoctrineParams{CorporationID: corp, OwnerKind: standing.OwnerCorporation, OwnerID: corp, Visibility: "members", Name: name, CreatedAt: now})
 		if err != nil {
 			t.Fatal(err)
 		}

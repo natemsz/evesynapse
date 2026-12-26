@@ -965,7 +965,7 @@ func (app *Application) ovInspectorSkill(ctx context.Context, view *characterVie
 			m.State = esi.FormatInt(togo) + " SP to go"
 			if attrsKnown {
 				if secs := skillplan.TrainSeconds(meta, attrs, togo); secs > 0 {
-					m.State += " · about " + humanDuration(time.Duration(secs)*time.Second)
+					m.State += " · about " + humanize.Duration(time.Duration(secs)*time.Second)
 				}
 			}
 		}
@@ -1103,9 +1103,9 @@ func (app *Application) ovStagedView(ctx context.Context, view *characterView, o
 	}
 	sv.Export = strings.TrimRight(export.String(), "\n")
 	sv.TotalSP = esi.FormatInt(outcome.TotalSP)
-	sv.TotalTime = humanDuration(time.Duration(outcome.TotalSecond) * time.Second)
+	sv.TotalTime = humanize.Duration(time.Duration(outcome.TotalSecond) * time.Second)
 	if outcome.StartsAt.After(time.Now()) {
-		sv.StartsNote = "Starts when your current queue finishes, " + formatFinish(outcome.StartsAt.UTC().Format(time.RFC3339)) + "."
+		sv.StartsNote = "Starts when your current queue finishes, " + humanize.Finish(outcome.StartsAt.UTC().Format(time.RFC3339)) + "."
 	}
 	if prereqs > 0 {
 		plural := "s"
@@ -1124,7 +1124,7 @@ func (app *Application) ovStagedView(ctx context.Context, view *characterView, o
 		}
 		if step, ok := stepsBySkill[it.SkillID]; ok && !step.Prereq {
 			item.SP = esi.FormatInt(step.SPRemaining) + " SP"
-			item.Time = humanDuration(time.Duration(step.Seconds) * time.Second)
+			item.Time = humanize.Duration(time.Duration(step.Seconds) * time.Second)
 		} else if reason, ok := dropped[it.SkillID]; ok {
 			switch reason {
 			case "already trained":
@@ -1367,7 +1367,7 @@ func (app *Application) ovCloneJump(view *characterView, ov *overviewView, catBy
 	}
 	ready := last.Add(time.Duration(24-level) * time.Hour)
 	if ready.After(now) {
-		ov.CloneJumpLeft = "in " + humanDuration(ready.Sub(now))
+		ov.CloneJumpLeft = "in " + humanize.Duration(ready.Sub(now))
 		ov.CloneJumpRaw = ready.UTC().Format(time.RFC3339)
 	} else {
 		ov.CloneJumpLeft = "ready"
@@ -1395,10 +1395,10 @@ func (app *Application) ovColonies(ctx context.Context, view *characterView, ov 
 		row := colonyDetailRow{
 			Planet:  app.planetDisplayName(ctx, colony.PlanetID),
 			System:  app.LocationTitle(ctx, colony.SolarSystemID, "solar_system"),
-			Type:    displayPlanetType(colony.PlanetType),
+			Type:    module.DisplayPlanetType(colony.PlanetType),
 			Upgrade: colony.UpgradeLevel,
 			Pins:    colony.NumPins,
-			Updated: formatFinish(colony.LastUpdate),
+			Updated: humanize.Finish(colony.LastUpdate),
 		}
 		layout, ok := app.loadPlanetLayout(ctx, view.CharacterID, colony.PlanetID)
 		if !ok {
@@ -1445,8 +1445,8 @@ func (app *Application) ovColonies(ctx context.Context, view *characterView, ov 
 			ov.ColonyPills = append(ov.ColonyPills, pill)
 		case soonestOK:
 			left := soonest.Sub(now)
-			row.Expiry = "in " + humanDuration(left)
-			pill.Label = humanDuration(left)
+			row.Expiry = "in " + humanize.Duration(left)
+			pill.Label = humanize.Duration(left)
 			if left < 24*time.Hour {
 				pill.Class = "soon"
 			}

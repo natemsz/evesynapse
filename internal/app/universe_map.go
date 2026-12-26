@@ -34,8 +34,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
-	"github.com/klauspost/compress/gzip"
 	"io"
 	"math"
 	"net/http"
@@ -43,10 +41,13 @@ import (
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+	"github.com/klauspost/compress/gzip"
+
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // universeMapVersion is the builder's version: bump it when the

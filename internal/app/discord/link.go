@@ -3,14 +3,15 @@ package discord
 import (
 	"crypto/subtle"
 	"errors"
-	"golang.org/x/oauth2"
 	"net/http"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+	"golang.org/x/oauth2"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------

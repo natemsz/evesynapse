@@ -27,6 +27,7 @@ import (
 
 	"github.com/go-webauthn/webauthn/webauthn"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 )
 
@@ -553,7 +554,7 @@ func TestSecurityManagementNeedsFreshFactor(t *testing.T) {
 
 	var jar factorJar
 	factorAuthedSession(t, app, &jar, userID, nil)
-	form := url.Values{"id": {idString(first)}}
+	form := url.Values{"id": {module.IDString(first)}}
 	if rr := serveFactor(t, app, &jar, app.handleSecurityKeysRemove, factorFormRequest("/settings/security/keys/remove", form)); rr.Code != http.StatusSeeOther || rr.Header().Get("Location") != "/auth/factor" {
 		t.Fatalf("stale remove: status %d, location %q", rr.Code, rr.Header().Get("Location"))
 	}
@@ -576,7 +577,7 @@ func TestSecurityManagementNeedsFreshFactor(t *testing.T) {
 	if _, err := app.mintRecoveryCodes(ctx, userID); err != nil {
 		t.Fatalf("mint codes: %v", err)
 	}
-	form = url.Values{"id": {idString(second)}}
+	form = url.Values{"id": {module.IDString(second)}}
 	if rr := serveFactor(t, app, &jar, app.handleSecurityKeysRemove, factorFormRequest("/settings/security/keys/remove", form)); rr.Code != http.StatusSeeOther {
 		t.Fatalf("fresh last remove: status %d", rr.Code)
 	}
@@ -606,7 +607,7 @@ func TestSecurityManagementNeedsFreshFactor(t *testing.T) {
 	factorAuthedSession(t, app, &adminJar, adminID, func(ctx context.Context) {
 		app.satisfyFactor(ctx)
 	})
-	form = url.Values{"id": {idString(adminCred.ID)}}
+	form = url.Values{"id": {module.IDString(adminCred.ID)}}
 	if rr := serveFactor(t, app, &adminJar, app.handleSecurityKeysRemove, factorFormRequest("/settings/security/keys/remove", form)); rr.Code != http.StatusForbidden {
 		t.Fatalf("admin last remove: status %d, want 403", rr.Code)
 	}

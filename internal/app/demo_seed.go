@@ -27,20 +27,22 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
-	"evesynapse/internal/app/module"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"math"
 	"sort"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/piplan"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
+	"evesynapse/internal/standing"
 )
 
 // The invented people around the demo pilots: correspondents,
@@ -2737,7 +2739,7 @@ func (s *demoSeed) writeOrgRows(ctx context.Context) error {
 	doctrineIDs := map[string]int64{}
 	for _, d := range doctrines {
 		docID, err := q.CreateDoctrine(ctx, db.CreateDoctrineParams{
-			CorporationID: demoCorpID, OwnerKind: ownerCorporation, OwnerID: demoCorpID, Visibility: module.DoctrineMembers,
+			CorporationID: demoCorpID, OwnerKind: standing.OwnerCorporation, OwnerID: demoCorpID, Visibility: module.DoctrineMembers,
 			Name: d.name, Category: d.category, Description: d.description, Tags: d.tags, CreatedBy: demoCharacterID, CreatedAt: now.Add(-d.created),
 		})
 		if err != nil {
@@ -2788,7 +2790,7 @@ func (s *demoSeed) writeOrgRows(ctx context.Context) error {
 	// The corporation's written policy is its default SRP policy's
 	// text, as its settings page stores it.
 	if err := q.SetDefaultSRPPolicyText(ctx, db.SetDefaultSRPPolicyTextParams{
-		OwnerKind: ownerCorporation, OwnerID: demoCorpID, NewName: "Standard",
+		OwnerKind: standing.OwnerCorporation, OwnerID: demoCorpID, NewName: "Standard",
 		PolicyText: "T1 frigates and destroyers flown in the Tama Frigates doctrine on a corp op are covered at hull plus fit. Claim within seven days with the killmail; a director pays out on Sundays.",
 		UpdatedBy:  demoCharacterID, UpdatedAt: now.Add(-40 * day),
 	}); err != nil {
@@ -2815,7 +2817,7 @@ func (s *demoSeed) writeOrgRows(ctx context.Context) error {
 			continue
 		}
 		reqID, err := q.CreateSRPRequest(ctx, db.CreateSRPRequestParams{
-			CorporationID: demoCorpID, OwnerKind: ownerCorporation, OwnerID: demoCorpID,
+			CorporationID: demoCorpID, OwnerKind: standing.OwnerCorporation, OwnerID: demoCorpID,
 			OpID: opIDs[c.op], KillmailID: c.killmail, KillmailHash: c.hash, SuggestedPayout: c.value,
 			CharacterID: demoCharacterID, UserID: s.userID, ShipTypeID: t(c.ship), SolarSystemID: c.system,
 			LostAt: now.Add(-c.lostAgo), LossValue: c.value, Note: c.note, CreatedAt: now.Add(-c.lostAgo + 3*hour),

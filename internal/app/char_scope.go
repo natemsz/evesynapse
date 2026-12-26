@@ -1,13 +1,13 @@
 package app
 
 import (
-	"evesynapse/internal/app/module"
 	"fmt"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/tags"
 )

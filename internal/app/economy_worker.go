@@ -3,9 +3,10 @@ package app
 import (
 	"context"
 	"errors"
-	json "github.com/goccy/go-json"
 	"sync"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"

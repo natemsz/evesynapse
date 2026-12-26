@@ -2,10 +2,10 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/leaderboard"
 	"net/url"
 	"testing"
 
+	"evesynapse/internal/app/leaderboard"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/humanize"
 )

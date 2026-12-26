@@ -2,10 +2,7 @@ package srp
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/humanize"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"math"
 	"net/http"
 	"slices"
@@ -15,9 +12,12 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
 )

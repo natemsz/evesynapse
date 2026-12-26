@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
+
 	"evesynapse/internal/app/chainmap"
 	"evesynapse/internal/app/module"
 	"evesynapse/internal/buildplan"
@@ -22,7 +24,6 @@ import (
 	"evesynapse/internal/logging"
 	"evesynapse/internal/reactionplan"
 	"evesynapse/internal/tags"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------

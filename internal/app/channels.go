@@ -27,7 +27,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"net/http"
 	"sort"
 	"strconv"
@@ -37,6 +36,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -46,6 +46,7 @@ import (
 	"evesynapse/internal/intelchat"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/scan"
+	"evesynapse/internal/standing"
 )
 
 const (
@@ -71,8 +72,8 @@ type intelIdentity struct {
 	// standing is the account's standing (internal/standing), for
 	// organisation channels' rules; managed, the organisations whose
 	// channels it manages (channels_orgs.go).
-	standing orgStanding
-	managed  []orgOwner
+	standing standing.Standing
+	managed  []standing.Owner
 	// poster is the character a report is posted as: the session
 	// character when it is one of the account's, else the first.
 	posterID   int64
@@ -330,11 +331,11 @@ func (app *Application) handleChannelCreate(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	// Personal, or an organisation's the reader manages channels for.
-	var org orgOwner
+	var org standing.Owner
 	isOrg := false
 	if raw := r.PostFormValue("owner"); raw != "" {
-		o, ok := parseOrgOwner(raw)
-		if !ok || !ownersInclude(id.managed, o) {
+		o, ok := standing.ParseOwner(raw)
+		if !ok || !standing.Includes(id.managed, o) {
 			back("You can't make channels for that corporation or alliance.")
 			return
 		}
@@ -363,7 +364,7 @@ func (app *Application) handleChannelCreate(w http.ResponseWriter, r *http.Reque
 	}
 	if isOrg {
 		// An organisation's channel starts open to its members.
-		app.addChannelRule(ctx, org, cid, ruleMember, true)
+		app.addChannelRule(ctx, org, cid, standing.RuleMember, true)
 		app.flash(ctx, "Channel created. Every member of "+app.OwnerName(ctx, org)+" can read and post; change who below.")
 	} else {
 		app.flash(ctx, "Channel created. Grant access below to share it.")
@@ -1484,7 +1485,7 @@ func (app *Application) handleGrantAdd(w http.ResponseWriter, r *http.Request) {
 			back("Only a corporation's or alliance's channel can be shared by role or rank.")
 			return
 		}
-		label, ok := app.addChannelRule(ctx, orgOwner{Kind: c.OwnerKind, ID: c.OwnerID}, c.ID, r.PostFormValue("who"), canPost)
+		label, ok := app.addChannelRule(ctx, standing.Owner{Kind: c.OwnerKind, ID: c.OwnerID}, c.ID, r.PostFormValue("who"), canPost)
 		if !ok {
 			back("Choose who in the corporation or alliance to share with.")
 			return

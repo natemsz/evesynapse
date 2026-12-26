@@ -1,15 +1,16 @@
 package app
 
 import (
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/eveimg"
-	"evesynapse/internal/itemsheet"
 	"fmt"
 	"html"
 	"html/template"
 	"math"
 	"regexp"
 	"strings"
+
+	"evesynapse/internal/app/module"
+	"evesynapse/internal/eveimg"
+	"evesynapse/internal/itemsheet"
 )
 
 // =====================================================================
@@ -237,17 +238,9 @@ func structureLink(structureID int64, name string) template.HTML {
 	return template.HTML(fmt.Sprintf(`<a href="/structure/?structure=%d">%s</a>`, structureID, html.EscapeString(name)))
 }
 
-// placeRef is one rendered location: its display title (resolved
-// with the usual fallbacks) plus the page it links to when the
-// location is a kind the link policy covers, StationID for an
-// NPC station, SystemID for a solar system, StructureID for a
-// player structure whose name or context the app holds, all 0
-// for containers and unresolved ids, which stay text.
-type placeRef = module.PlaceRef
-
-// placeLink renders a placeRef by the policy: station wins, then
+// placeLink renders a module.PlaceRef by the policy: station wins, then
 // structure, then system, otherwise the plain title.
-func placeLink(ref placeRef) template.HTML {
+func placeLink(ref module.PlaceRef) template.HTML {
 	if ref.StationID > 0 {
 		return stationLink(ref.StationID, ref.Name)
 	}
@@ -323,7 +316,7 @@ func linkFuncMap() template.FuncMap {
 		// Not links: an amount's sign as a class, and its color in a text.
 		"signClass": signClass, "signed": signed,
 		// Not a link: how a stored time is written out (core_timestamps.go).
-		"rfc3339": rfc3339,
+		"rfc3339": module.RFC3339,
 		// Not a link: a whole number with thousands separators (the
 		// fight analysis's cards).
 		"battleNum": battleNum,

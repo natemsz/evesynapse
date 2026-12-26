@@ -374,7 +374,7 @@ func (app *Application) attachItemIndustry(ctx context.Context, detail *itemType
 				rv.OutputValue = esi.FormatISK(p.UnitPrice * float64(max(1, selfBP.ProductQuantity)))
 			}
 			if moduleCompiledIn("reactions") && selfBP.ProductTypeID > 0 {
-				href := "/industry/reactions/plan/?target=" + idString(selfBP.ProductTypeID)
+				href := "/industry/reactions/plan/?target=" + module.IDString(selfBP.ProductTypeID)
 				rv.PlanHref, rv.PlanLabel = href, "Plan reaction"
 				detail.ReactionPlanURL = href
 			}
@@ -409,7 +409,7 @@ func (app *Application) attachItemIndustry(ctx context.Context, detail *itemType
 				rv.OutputValue = esi.FormatISK(p.UnitPrice * float64(max(1, selfBP.ProductQuantity)))
 			}
 			if moduleCompiledIn("buildplanner") && selfBP.ProductTypeID > 0 {
-				href := "/planner/?product=" + idString(selfBP.ProductTypeID)
+				href := "/planner/?product=" + module.IDString(selfBP.ProductTypeID)
 				rv.PlanHref, rv.PlanLabel = href, "Plan manufacturing"
 				detail.BuildPlanURL = href
 			}
@@ -429,7 +429,7 @@ func (app *Application) attachItemIndustry(ctx context.Context, detail *itemType
 				rv.OutputValue = esi.FormatISK(p.UnitPrice * float64(max(1, prodRx.ProductQuantity)))
 			}
 			if moduleCompiledIn("reactions") {
-				href := "/industry/reactions/plan/?target=" + idString(typeID)
+				href := "/industry/reactions/plan/?target=" + module.IDString(typeID)
 				rv.PlanHref, rv.PlanLabel = href, "Plan reaction"
 				detail.ReactionPlanURL = href
 			}
@@ -448,7 +448,7 @@ func (app *Application) attachItemIndustry(ctx context.Context, detail *itemType
 				rv.OutputValue = esi.FormatISK(p.UnitPrice * float64(max(1, prodBP.ProductQuantity)))
 			}
 			if moduleCompiledIn("buildplanner") {
-				href := "/planner/?product=" + idString(typeID)
+				href := "/planner/?product=" + module.IDString(typeID)
 				rv.PlanHref, rv.PlanLabel = href, "Open in Build Planner"
 				detail.BuildPlanURL = href
 			}
@@ -577,7 +577,7 @@ func (app *Application) attachItemIndustry(ctx context.Context, detail *itemType
 			}
 		}
 		if len(detail.UsedInReactions) > 0 && moduleCompiledIn("reactions") {
-			detail.UsedInReactionsURL = "/industry/reactions/?uses=" + idString(typeID)
+			detail.UsedInReactionsURL = "/industry/reactions/?uses=" + module.IDString(typeID)
 		}
 	} else {
 		logging.Errorf("items: list blueprints using %d: %v", typeID, uerr)

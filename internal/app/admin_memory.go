@@ -24,6 +24,7 @@ import (
 	"time"
 	"unsafe"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/memsize"
@@ -187,7 +188,7 @@ func (app *Application) refreshMemoryBreakdown(now time.Time) {
 		}
 		unwritten := len(m.unwritten)
 		m.mu.RUnlock()
-		size := int64(capDays)*int64(unsafe.Sizeof(histDay{})) + int64(pairs)*(int64(unsafe.Sizeof(marketKey{}))+24+16)
+		size := int64(capDays)*int64(unsafe.Sizeof(histDay{})) + int64(pairs)*(int64(unsafe.Sizeof(module.MarketKey{}))+24+16)
 		parts = append(parts, surface{"history", "Market history",
 			fmt.Sprintf("%s days for %s item and region pairs, %s not yet written", n(days), n(pairs), n(unwritten)), size})
 	}

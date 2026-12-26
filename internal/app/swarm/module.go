@@ -13,10 +13,10 @@ import (
 	"context"
 	"html/template"
 	"os"
-
-	"github.com/go-chi/chi/v5"
 	"sync"
 	"time"
+
+	"github.com/go-chi/chi/v5"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"

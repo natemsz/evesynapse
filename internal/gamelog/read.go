@@ -9,13 +9,14 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
-	"github.com/klauspost/compress/gzip"
 	"io"
 	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/klauspost/compress/gzip"
 )
 
 // MaxLine is the longest line a game log is read with. The client's

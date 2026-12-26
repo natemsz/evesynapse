@@ -17,6 +17,7 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/eveimg"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
 )
@@ -121,7 +122,7 @@ type corpBoardMarket struct {
 
 type corpBoardDoctrine struct {
 	Name, Href, Category string
-	Ships                []doctrineFitView
+	Ships                []module.DoctrineFitView
 	ShipNames            string
 }
 
@@ -142,7 +143,7 @@ type corpBoardBuild struct {
 	names  map[int64]string // the corporation's structures by id
 	// standing is what the account may do for the corporation; member is
 	// false when it could not be read.
-	standing orgStanding
+	standing standing.Standing
 	member   bool
 }
 
@@ -167,8 +168,8 @@ func (app *Application) corporationBoard(ctx context.Context, userID int64, ref 
 	return b.board
 }
 
-func (b *corpBoardBuild) owner() orgOwner {
-	return orgOwner{Kind: ownerCorporation, ID: b.ref.CorpID}
+func (b *corpBoardBuild) owner() standing.Owner {
+	return standing.Owner{Kind: standing.OwnerCorporation, ID: b.ref.CorpID}
 }
 
 // rank puts what has a deadline that hurts first.
@@ -238,16 +239,16 @@ func (b *corpBoardBuild) structures() {
 		case s.UnanchorsAt != "":
 			row.State, row.StateTone = "Unanchoring", "bad"
 		case strings.HasSuffix(s.State, "_reinforce"):
-			row.State, row.StateTone = startUpper(humanizeEnum(s.State)), "bad"
+			row.State, row.StateTone = startUpper(module.HumanizeEnum(s.State)), "bad"
 		case s.State != "" && s.State != "shield_vulnerable" && s.State != "shield_full":
-			row.State, row.StateTone = startUpper(humanizeEnum(s.State)), "warn"
+			row.State, row.StateTone = startUpper(module.HumanizeEnum(s.State)), "warn"
 		}
-		if at, ok := parseRFC3339(s.FuelExpires); ok {
+		if at, ok := module.ParseRFC3339(s.FuelExpires); ok {
 			left := at.Sub(b.now)
-			row.fuelAt, row.FuelOn = at, formatFinish(s.FuelExpires)
+			row.fuelAt, row.FuelOn = at, humanize.Finish(s.FuelExpires)
 			row.Fuel, row.FuelTone = "Out of fuel", "bad"
 			if left > 0 {
-				row.Fuel, row.FuelTone = humanDuration(left), ""
+				row.Fuel, row.FuelTone = humanize.Duration(left), ""
 				row.FuelPct = min(100, float64(left)/float64(corpFuelTank)*100)
 				if left < corpFuelBad {
 					row.FuelTone = "bad"
@@ -336,7 +337,7 @@ func dueText(at, now time.Time) string {
 	if !at.After(now) {
 		return "Now"
 	}
-	return humanDuration(at.Sub(now))
+	return humanize.Duration(at.Sub(now))
 }
 
 func (b *corpBoardBuild) wallets() {
@@ -353,10 +354,10 @@ func (b *corpBoardBuild) wallets() {
 			first = w.Balance
 		}
 		if w.Balance != 0 {
-			v.Divisions = append(v.Divisions, corpBoardDivision{Label: module.WalletDivisionLabel(w.Division), Balance: iskCompact(w.Balance)})
+			v.Divisions = append(v.Divisions, corpBoardDivision{Label: module.WalletDivisionLabel(w.Division), Balance: humanize.ISKCompact(w.Balance)})
 		}
 	}
-	v.Total = iskCompact(total)
+	v.Total = humanize.ISKCompact(total)
 	b.board.Wallets = v
 
 	var journal esi.CorpJournal
@@ -373,12 +374,12 @@ func (b *corpBoardBuild) wallets() {
 		} else {
 			out += e.Amount
 		}
-		if t, ok := parseRFC3339(e.Date); ok && t.Before(oldest) {
+		if t, ok := module.ParseRFC3339(e.Date); ok && t.Before(oldest) {
 			oldest = t
 		}
 		entries = append(entries, esi.WalletJournalEntry{Date: e.Date, Balance: e.Balance})
 	}
-	v.In, v.Out = iskCompactSigned(in), iskCompactSigned(out)
+	v.In, v.Out = humanize.ISKCompactSigned(in), humanize.ISKCompactSigned(out)
 	v.Span = "since " + module.ShortDate(oldest)
 	points := balancechart.BuildBalanceSeries(entries, nil, &balancechart.BalancePoint{At: at, Balance: first})
 	if chart, ok := balancechart.BuildBalanceChart(points); ok {
@@ -397,7 +398,7 @@ func (b *corpBoardBuild) members() {
 	sort.SliceStable(tracking, func(i, j int) bool { return tracking[i].LogonDate > tracking[j].LogonDate })
 	active := 0
 	for i, t := range tracking {
-		seen, known := parseRFC3339(t.LogonDate)
+		seen, known := module.ParseRFC3339(t.LogonDate)
 		if known && b.now.Sub(seen) < corpActive {
 			active++
 		}
@@ -406,7 +407,7 @@ func (b *corpBoardBuild) members() {
 		}
 		row := corpBoardMember{ID: t.CharacterID, Name: b.app.DisplayCharacter(b.ctx, t.CharacterID)}
 		if known {
-			row.Seen = humanDuration(b.now.Sub(seen)) + " ago"
+			row.Seen = humanize.Duration(b.now.Sub(seen)) + " ago"
 		}
 		if t.ShipTypeID > 0 {
 			row.Ship = b.app.typeNameOrID(b.ctx, t.ShipTypeID)
@@ -450,7 +451,7 @@ func (b *corpBoardBuild) orders(v *corpBoardMarket, orders esi.CorpOrders) {
 		listed += o.Price * float64(o.VolumeRemain)
 		sells[o.OrderID] = o
 	}
-	v.Listed, v.Escrow = iskCompact(listed), iskCompact(escrow)
+	v.Listed, v.Escrow = humanize.ISKCompact(listed), humanize.ISKCompact(escrow)
 	if len(sells) == 0 {
 		return
 	}
@@ -497,7 +498,7 @@ func (b *corpBoardBuild) contracts(v *corpBoardMarket, contracts esi.Contracts) 
 		ours := c.ForCorporation && c.IssuerCorporationID == b.ref.CorpID
 		switch c.Status {
 		case "outstanding":
-			at, ok := parseRFC3339(c.DateExpired)
+			at, ok := module.ParseRFC3339(c.DateExpired)
 			switch {
 			case ok && !at.After(b.now):
 				if ours {
@@ -514,7 +515,7 @@ func (b *corpBoardBuild) contracts(v *corpBoardMarket, contracts esi.Contracts) 
 			}
 		case "in_progress":
 			v.Couriers++
-			if at, ok := parseRFC3339(c.DateAccepted); ok && c.DaysToComplete > 0 {
+			if at, ok := module.ParseRFC3339(c.DateAccepted); ok && c.DaysToComplete > 0 {
 				due := at.Add(time.Duration(c.DaysToComplete) * 24 * time.Hour)
 				sooner(&delivery, due)
 				if !due.After(b.now) {
@@ -546,16 +547,16 @@ func (b *corpBoardBuild) contractTodo(list []esi.Contract, one, many, due, tone,
 	c := slices.MaxFunc(list, func(x, y esi.Contract) int { return strings.Compare(x.DateExpired, y.DateExpired) })
 	name := c.Title
 	if name == "" {
-		name = startUpper(humanizeEnum(c.Type)) + " contract"
+		name = startUpper(module.HumanizeEnum(c.Type)) + " contract"
 	}
 	amount, label := c.Price, " ISK"
 	if c.Type == "courier" {
 		amount, label = c.Reward, " ISK reward"
 	}
 	todo := corpTodo{Image: b.contractImage(c.ContractID), Title: name + " " + one, Due: due, Tone: tone, Href: href + "&contract=" + strconv.FormatInt(c.ContractID, 10), Act: "Open contract"}
-	todo.Text = startUpper(humanizeEnum(c.Type)) + ", " + esi.FormatISK(amount) + label + "."
+	todo.Text = startUpper(module.HumanizeEnum(c.Type)) + ", " + esi.FormatISK(amount) + label + "."
 	if due == "" {
-		if at, ok := parseRFC3339(c.DateExpired); ok {
+		if at, ok := module.ParseRFC3339(c.DateExpired); ok {
 			todo.Due = dueText(at, b.now)
 		}
 	}
@@ -605,13 +606,13 @@ func (b *corpBoardBuild) kills() {
 			destroyed += row.ISK
 		}
 		if row.Priced {
-			row.Value = iskCompact(row.ISK)
+			row.Value = humanize.ISKCompact(row.ISK)
 		} else {
 			row.Value = ""
 		}
 		v.Rows = append(v.Rows, row)
 	}
-	v.Destroyed, v.Lost = iskCompact(destroyed), iskCompact(lost)
+	v.Destroyed, v.Lost = humanize.ISKCompact(destroyed), humanize.ISKCompact(lost)
 	if sum := destroyed + lost; sum > 0 {
 		v.Efficiency = fmt.Sprintf("%.0f%%", destroyed/sum*100)
 	}
@@ -634,17 +635,17 @@ func (b *corpBoardBuild) claims() {
 	}
 	r := reqs[0]
 	ship := b.app.typeNameOrID(b.ctx, r.ShipTypeID)
-	todo := corpTodo{Image: eveimg.TypeRender(r.ShipTypeID, 64), Title: "A ship replacement request is waiting", Due: humanDuration(b.now.Sub(r.CreatedAt)) + " old",
+	todo := corpTodo{Image: eveimg.TypeRender(r.ShipTypeID, 64), Title: "A ship replacement request is waiting", Due: humanize.Duration(b.now.Sub(r.CreatedAt)) + " old",
 		Href: standing.Address(srpPath, owner.Key()), Act: "Review request"}
 	todo.Text = b.app.srpPilotName(b.ctx, r.CharacterID) + ", " + ship + "."
 	if r.SuggestedPayout > 0 {
-		todo.Text += " Suggested payout " + iskCompact(r.SuggestedPayout) + " ISK."
+		todo.Text += " Suggested payout " + humanize.ISKCompact(r.SuggestedPayout) + " ISK."
 	}
 	if open.Requests > 1 {
 		todo.Title = fmt.Sprintf("%d ship replacement requests are waiting", open.Requests)
 		todo.Act = "Review requests"
 		if open.Owed > 0 {
-			todo.Text = "Suggested payouts add up to " + iskCompact(open.Owed) + " ISK."
+			todo.Text = "Suggested payouts add up to " + humanize.ISKCompact(open.Owed) + " ISK."
 		}
 	}
 	b.board.Todo = append(b.board.Todo, todo)
@@ -656,11 +657,11 @@ func (b *corpBoardBuild) fleets() {
 	v := b.app.accountFleetViewer(b.ctx, b.userID)
 	ops, _, _ := b.app.visibleFleets(b.ctx, v, b.now, b.now.Add(corpBoardAhead), false)
 	for _, op := range ops {
-		if op.OwnerKind != ownerCorporation || op.OwnerID != b.ref.CorpID || op.CancelledAt.Valid || !op.StartsAt.After(b.now) || op.ComingCount > 0 {
+		if op.OwnerKind != standing.OwnerCorporation || op.OwnerID != b.ref.CorpID || op.CancelledAt.Valid || !op.StartsAt.After(b.now) || op.ComingCount > 0 {
 			continue
 		}
 		todo := corpTodo{Title: "Nobody has signed up for " + op.Title, Text: "Starts " + op.StartsAt.UTC().Format("Mon, Jan 2, 15:04") + " EVE time.",
-			Due: dueText(op.StartsAt, b.now), Href: opURL(op.ID), Act: "Open fleet"}
+			Due: dueText(op.StartsAt, b.now), Href: module.OpURL(op.ID), Act: "Open fleet"}
 		for _, fit := range b.app.DoctrineFitViews(b.ctx, []int64{op.DoctrineID})[op.DoctrineID] {
 			todo.Image = eveimg.TypeRender(fit.ShipTypeID, 64)
 			break
@@ -681,7 +682,7 @@ func (b *corpBoardBuild) doctrines() {
 	for _, d := range list {
 		if len(ids) < corpBoardDoctrines && (b.member || d.Visibility == module.DoctrinePublic) {
 			ids = append(ids, d.ID)
-			b.board.Doctrines = append(b.board.Doctrines, corpBoardDoctrine{Name: d.Name, Href: doctrineURL(d.ID), Category: d.Category})
+			b.board.Doctrines = append(b.board.Doctrines, corpBoardDoctrine{Name: d.Name, Href: module.DoctrineURL(d.ID), Category: d.Category})
 		}
 	}
 	fits := b.app.DoctrineFitViews(b.ctx, ids)

@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 )
 
@@ -315,7 +316,7 @@ func TestPairingCodePurge(t *testing.T) {
 	}
 	mint("expired-code", now.Add(-time.Minute))
 	used := mint("used-code", now.Add(pairingCodeTTL))
-	if _, err := q.UseIntelPairingCode(ctx, db.UseIntelPairingCodeParams{ID: used, At: timeSet(now)}); err != nil {
+	if _, err := q.UseIntelPairingCode(ctx, db.UseIntelPairingCodeParams{ID: used, At: module.TimeSet(now)}); err != nil {
 		t.Fatal(err)
 	}
 	mint("live-code", now.Add(pairingCodeTTL))

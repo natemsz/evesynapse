@@ -20,6 +20,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/pricing"
@@ -101,7 +102,7 @@ func (app *Application) maybeSnapshotItemPricesDaily(ctx context.Context, now ti
 		logging.Errorf("pricing: daily snapshot %s: %v", dayStr, err)
 		return
 	}
-	app.recordMarketFetch(ctx, key, fetchStateOK, "")
+	app.recordMarketFetch(ctx, key, module.FetchStateOK, "")
 	app.dailySnapshotOn.Store(dayNum)
 	if n > 0 {
 		logging.Infof("pricing: daily immutable snapshot %s wrote %d rows", dayStr, n)
@@ -144,14 +145,14 @@ func (app *Application) maybeSeedAnchorsAndBackfillDaily(ctx context.Context, no
 	}
 
 	if needAnchors {
-		app.recordMarketFetch(ctx, pricingAnchorsSeedKind, fetchStateOK, "")
+		app.recordMarketFetch(ctx, pricingAnchorsSeedKind, module.FetchStateOK, "")
 		app.noteRegionSeeded(pricingAnchorsSeedKind)
 		if app.anchorStore != nil {
 			app.anchorStore.loaded.Store(true)
 		}
 	}
 	if needDaily {
-		app.recordMarketFetch(ctx, itemPriceDailyBackfillKind, fetchStateOK, "")
+		app.recordMarketFetch(ctx, itemPriceDailyBackfillKind, module.FetchStateOK, "")
 	}
 }
 
@@ -183,7 +184,7 @@ func (app *Application) maybeSeedOutsideFallbackPrices(ctx context.Context, now 
 		}
 		n += len(items)
 	}
-	app.recordMarketFetch(ctx, outsideFallbackSeedKind, fetchStateOK, "")
+	app.recordMarketFetch(ctx, outsideFallbackSeedKind, module.FetchStateOK, "")
 	if n > 0 {
 		logging.Infof("pricing: outside fallback seed wrote %d rows", n)
 	}
@@ -239,7 +240,7 @@ func (app *Application) maybeBackfillDailyValues(ctx context.Context, now time.T
 		}
 		filled += n
 	}
-	app.recordMarketFetch(ctx, valueDailyBackfillKind, fetchStateOK, "")
+	app.recordMarketFetch(ctx, valueDailyBackfillKind, module.FetchStateOK, "")
 	app.noteRegionSeeded(valueDailyBackfillKind)
 	logging.Infof("pricing: value daily backfill filled %d daily rows in %d regions", filled, len(regions))
 }
@@ -339,7 +340,7 @@ func (app *Application) seedAndBackfillFromMem(ctx context.Context, regions []in
 	for _, r := range regions {
 		regSet[r] = true
 	}
-	byRegion := make(map[int64][]marketKey, len(regions))
+	byRegion := make(map[int64][]module.MarketKey, len(regions))
 	app.histMem.mu.RLock()
 	for k, days := range app.histMem.series {
 		if len(days) == 0 {

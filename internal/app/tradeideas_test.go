@@ -9,9 +9,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/csv"
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/app/tradeideas"
-	"evesynapse/internal/ideas"
 	"fmt"
 	"io"
 	"net/http"
@@ -19,7 +16,10 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
+	"evesynapse/internal/app/tradeideas"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/ideas"
 )
 
 // csvRows is how many scanner rows the module's own ask carries.

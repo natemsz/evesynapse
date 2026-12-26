@@ -10,8 +10,10 @@ import (
 	"strconv"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -54,7 +56,7 @@ type industryJobRow struct {
 	ProductTypeID   int64
 	Installer       string
 	InstallerID     int64
-	Facility        placeRef
+	Facility        module.PlaceRef
 	Runs            string // "5" or "3 / 5 successful" for finished invention-type runs
 	Status          string // humanized
 	Ends            string // end date + remaining time while active
@@ -69,7 +71,7 @@ type blueprintRow struct {
 	ME              string // "10%"
 	TE              string // "20%"
 	Runs            string // runs remaining; "∞" for originals
-	Location        placeRef
+	Location        module.PlaceRef
 	ProductName     string // what the blueprint produces
 	ProductTypeID   int64  // product type, when the SDE maps one (links to the build planner)
 	ProductCategory string // category of the produced item
@@ -117,7 +119,7 @@ type industryView struct {
 	CharacterName string
 	CharacterID   int64
 	All           bool // every character's blueprints, judged for the account
-	Blueprints    econSectionState
+	Blueprints    module.EconSectionState
 	BlueprintRows []blueprintRow
 	BPTiles       []jobTile
 	BPCats        []jobFilter // product categories, the directory
@@ -165,7 +167,7 @@ func (app *Application) handleIndustry(w http.ResponseWriter, r *http.Request) {
 			links[i].Active = false
 		}
 	}
-	data.IndustryChars = append([]assetCharLink{{Name: "All characters", Href: "/industry/?character=all", Active: view.All}}, links...)
+	data.IndustryChars = append([]module.CharLink{{Name: "All characters", Href: "/industry/?character=all", Active: view.All}}, links...)
 	data.Industry = view
 
 	app.fillBlueprints(ctx, r, owners, view, app.blueprintPinSet(ctx, app.userID(ctx)))
@@ -263,11 +265,11 @@ func (app *Application) fillBlueprints(ctx context.Context, r *http.Request, own
 		return app.typeNameOrID(ctx, id)
 	}
 
-	// Memoize product -> group and location -> placeRef per render so
+	// Memoize product -> group and location -> module.PlaceRef per render so
 	// thousands of copies resolve each product and hangar once.
 	groupOf := map[int64]string{}
 	productCat := map[int64]string{}
-	placeMemo := map[int64]placeRef{}
+	placeMemo := map[int64]module.PlaceRef{}
 	rows := make([]blueprintRow, 0, len(blueprints))
 	for _, bp := range blueprints {
 		row := blueprintRow{
@@ -463,8 +465,8 @@ func (app *Application) blueprintInspectorFor(ctx context.Context, row blueprint
 		}
 		if bp.ManufacturingTimeSeconds > 0 {
 			base := time.Duration(bp.ManufacturingTimeSeconds) * time.Second
-			in.BaseTime = humanDuration(base)
-			in.TimePerRun = humanDuration(time.Duration(float64(base) * (1 - float64(row.TEValue)/100)))
+			in.BaseTime = humanize.Duration(base)
+			in.TimePerRun = humanize.Duration(time.Duration(float64(base) * (1 - float64(row.TEValue)/100)))
 		}
 	}
 	if mats, err := app.queries.ListSDEBlueprintMaterials(ctx, row.TypeID); err == nil {

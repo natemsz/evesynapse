@@ -3,10 +3,7 @@ package contracts
 import (
 	"context"
 	"errors"
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/humanize"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"math"
 	"net/http"
 	"slices"
@@ -15,9 +12,13 @@ import (
 	"strings"
 	"time"
 
-	"evesynapse/internal/esi"
-	"evesynapse/internal/logging"
+	json "github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
+	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
+	"evesynapse/internal/logging"
 )
 
 // ---------------------------------------------------------------------------

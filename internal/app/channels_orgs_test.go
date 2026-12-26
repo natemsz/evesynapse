@@ -12,6 +12,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/standing"
 )
 
 // TestIntelChannelsOrgOwned: a corporation's intel channel is run like
@@ -62,7 +63,7 @@ func TestIntelChannelsOrgOwned(t *testing.T) {
 	}
 	send(member, "/intel/channels/create", url.Values{"name": {"Not allowed"}, "owner": {owner}})
 	send(director, "/intel/channels/create", url.Values{"name": {"Corp intel"}, "owner": {owner}})
-	chans, err := q.ListOrgIntelChannels(ctx, db.ListOrgIntelChannelsParams{OwnerKind: ownerCorporation, OwnerID: corp})
+	chans, err := q.ListOrgIntelChannels(ctx, db.ListOrgIntelChannelsParams{OwnerKind: standing.OwnerCorporation, OwnerID: corp})
 	if err != nil || len(chans) != 1 || chans[0].Name != "Corp intel" {
 		t.Fatalf("the corporation's channels: %+v %v", chans, err)
 	}
@@ -78,8 +79,8 @@ func TestIntelChannelsOrgOwned(t *testing.T) {
 	}
 
 	// Only the in-game role, read only, in place of members.
-	send(director, base+"grants/remove", url.Values{"kind": {"rule"}, "who": {ruleMember}})
-	send(director, base+"grants", url.Values{"kind": {"rule"}, "who": {ruleEVERole + ":Station_Manager"}})
+	send(director, base+"grants/remove", url.Values{"kind": {"rule"}, "who": {standing.RuleMember}})
+	send(director, base+"grants", url.Values{"kind": {"rule"}, "who": {standing.RuleEVERole + ":Station_Manager"}})
 	if code, _ := getPage(t, app, member, base); code != http.StatusNotFound {
 		t.Errorf("a member without the role still sees the channel: %d", code)
 	}
@@ -91,13 +92,13 @@ func TestIntelChannelsOrgOwned(t *testing.T) {
 		t.Errorf("the role's holder may manage the channel before it is handed to them")
 	}
 	// A member cannot change who sees it.
-	send(member, base+"grants", url.Values{"kind": {"rule"}, "who": {ruleMember}, "post": {"1"}})
-	if rules, _ := q.ListIntelChannelRules(ctx, cid); len(rules) != 1 || rules[0].RuleKind != ruleEVERole {
+	send(member, base+"grants", url.Values{"kind": {"rule"}, "who": {standing.RuleMember}, "post": {"1"}})
+	if rules, _ := q.ListIntelChannelRules(ctx, cid); len(rules) != 1 || rules[0].RuleKind != standing.RuleEVERole {
 		t.Errorf("a non-manager changed the channel's rules: %+v", rules)
 	}
 
 	// Handed to the role in the corporation's settings, its holder runs it.
-	send(director, "/corporations/settings/save", url.Values{"corporation": {strconv.FormatInt(corp, 10)}, "intel_who": {ruleEVERole + ":Station_Manager"}})
+	send(director, "/corporations/settings/save", url.Values{"corporation": {strconv.FormatInt(corp, 10)}, "intel_who": {standing.RuleEVERole + ":Station_Manager"}})
 	if code, body := getPage(t, app, manager, base); code != http.StatusOK || !strings.Contains(body, `id="access"`) || !strings.Contains(body, `action="`+base+`report"`) {
 		t.Errorf("the role's holder does not run the channel once it is handed to them: %d", code)
 	}

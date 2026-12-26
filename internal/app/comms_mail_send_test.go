@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"evesynapse/internal/app/module"
 )
 
 // mailSendTransport plays the two ESI endpoints a send uses: the
@@ -67,7 +69,7 @@ func TestMailSend(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}
-	grantScopes(t, q, user.ID, fixtureCharA, "Fixture Alpha", mailSendScope)
+	grantScopes(t, q, user.ID, fixtureCharA, "Fixture Alpha", module.MailSendScope)
 	stranger, err := q.CreateUser(ctx)
 	if err != nil {
 		t.Fatalf("create second user: %v", err)

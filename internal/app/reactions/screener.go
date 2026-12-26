@@ -11,6 +11,7 @@ import (
 
 	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/markethistory"
 	"evesynapse/internal/reactionplan"
 )
@@ -168,21 +169,21 @@ func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 				uses:             matIDs,
 				iskTraded7d:      d.IskTraded7d,
 			}
-			row.Input = isk(e.InputCost / runs)
+			row.Input = humanize.ISKCompact(e.InputCost / runs)
 			row.Fees = "-"
 			if e.FeesKnown {
-				row.Fees = isk(e.JobFees / runs)
+				row.Fees = humanize.ISKCompact(e.JobFees / runs)
 			}
 			row.Output = "-"
 			if pr.Output[f.ProductTypeID] > 0 {
-				row.Output = isk(e.Revenue / runs)
+				row.Output = humanize.ISKCompact(e.Revenue / runs)
 			}
 			row.Margin, row.SlotDay = "-", "-"
 			row.MarginSort, row.SlotDaySort, row.Profit = math.Inf(-1), math.Inf(-1), math.Inf(-1)
 			if row.Priced {
 				row.Margin = signedPct(e.NetMarginPct)
 				row.MarginSort = e.NetMarginPct
-				row.SlotDay = isk(e.ISKPerSlotDay)
+				row.SlotDay = humanize.ISKCompact(e.ISKPerSlotDay)
 				row.SlotDaySort = e.ISKPerSlotDay
 				row.Profit = e.NetProfit / runs
 				row.Good = e.NetProfit > 0
@@ -192,7 +193,7 @@ func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 					ce := reactionplan.Price(cplan, fac, pr)
 					if len(ce.Missing) == 0 && ce.FeesKnown {
 						row.ChainPriced = true
-						row.ChainSlotDay = isk(ce.ISKPerSlotDay)
+						row.ChainSlotDay = humanize.ISKCompact(ce.ISKPerSlotDay)
 						row.ChainSlotDaySort = ce.ISKPerSlotDay
 						row.ChainGood = ce.NetProfit > 0
 					}
@@ -202,7 +203,7 @@ func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 			}
 			row.Demand = "No trades"
 			if d.IskTraded7d > 0 {
-				row.Demand = isk(d.IskTraded7d) + "/d"
+				row.Demand = humanize.ISKCompact(d.IskTraded7d) + "/d"
 				row.DemandSort = d.IskTraded7d
 				row.Traded = true
 			}

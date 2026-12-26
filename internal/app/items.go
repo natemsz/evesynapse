@@ -3,7 +3,6 @@ package app
 import (
 	"cmp"
 	"context"
-	"evesynapse/internal/htmlsanitize"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -20,6 +19,7 @@ import (
 	"evesynapse/internal/fit"
 	"evesynapse/internal/fitview"
 	"evesynapse/internal/holo"
+	"evesynapse/internal/htmlsanitize"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
@@ -137,7 +137,7 @@ type itemsView struct {
 	Query      string // within-group name filter
 	TotalTypes int64
 	Page       int
-	Pager      *pageNav
+	Pager      *module.PageNav
 
 	// Global search state (Mode "search", also the browse
 	// tree's published-only toggle): shareable through GET
@@ -214,7 +214,7 @@ type itemTypeDetail struct {
 	// ShipFits are the hull's most-viewed public fits and
 	// ShipFitsURL the fit browser filtered to the hull; both empty
 	// unless the public fits module is compiled in.
-	ShipFits    []publicFitCard
+	ShipFits    []module.FitCard
 	ShipFitsURL string
 
 	// The worker's true value (truevalue.go), present only
@@ -304,11 +304,11 @@ func (app *Application) itemsHeadMeta(view *itemsView) template.HTML {
 	switch view.Mode {
 	case "category":
 		if view.Category != nil {
-			path = "/items/category/" + idString(view.Category.ID) + "/"
+			path = "/items/category/" + module.IDString(view.Category.ID) + "/"
 		}
 	case "group":
 		if view.Group != nil {
-			path = "/items/group/" + idString(view.Group.ID) + "/"
+			path = "/items/group/" + module.IDString(view.Group.ID) + "/"
 		}
 	case "type":
 		if d := view.TypeDetail; d != nil {
@@ -317,13 +317,13 @@ func (app *Application) itemsHeadMeta(view *itemsView) template.HTML {
 			if d.Sheet.isHull() {
 				desc = d.Name + " stats, bonuses, market prices and community fittings in EveSynapse's EVE Online fitting and market tools."
 			}
-			path = "/items/type/" + idString(d.ID) + "/"
+			path = "/items/type/" + module.IDString(d.ID) + "/"
 			crumbs = []module.Breadcrumb{{Name: "Item Database", Path: "/items/"}}
 			if d.Category != nil {
-				crumbs = append(crumbs, module.Breadcrumb{Name: d.Category.Name, Path: "/items/category/" + idString(d.Category.ID) + "/"})
+				crumbs = append(crumbs, module.Breadcrumb{Name: d.Category.Name, Path: "/items/category/" + module.IDString(d.Category.ID) + "/"})
 			}
 			if d.Group != nil {
-				crumbs = append(crumbs, module.Breadcrumb{Name: d.Group.Name, Path: "/items/group/" + idString(d.Group.ID) + "/"})
+				crumbs = append(crumbs, module.Breadcrumb{Name: d.Group.Name, Path: "/items/group/" + module.IDString(d.Group.ID) + "/"})
 			}
 			crumbs = append(crumbs, module.Breadcrumb{Name: d.Name, Path: path})
 		}
@@ -581,12 +581,12 @@ func (v *itemsView) paginate(total int64, base string) {
 	if v.Mode == "search" && v.GroupID > 0 {
 		q.Set("group", strconv.FormatInt(v.GroupID, 10))
 	}
-	v.Pager = buildPageNav(v.Page, pages, int(total), "ib-results", func(p int) string {
+	v.Pager = module.BuildPageNav(v.Page, pages, int(total), "ib-results", func(p int) string {
 		q.Set("page", strconv.Itoa(p))
 		return base + "?" + q.Encode()
 	})
 	if v.Pager == nil {
-		v.Pager = &pageNav{Page: 1, Pages: 1}
+		v.Pager = &module.PageNav{Page: 1, Pages: 1}
 	}
 	noun := "type"
 	if v.Mode == "search" {
@@ -779,7 +779,7 @@ func (app *Application) itemDescription(ctx context.Context, typeID int64) (stri
 		return "empty", ""
 	default:
 		if qerr := app.queries.UpsertTypeDetailWant(ctx, db.UpsertTypeDetailWantParams{
-			TypeID: typeID, Priority: viewedPriority(ctx), NotedAt: timeSet(time.Now().UTC()),
+			TypeID: typeID, Priority: viewedPriority(ctx), NotedAt: module.TimeSet(time.Now().UTC()),
 		}); qerr != nil {
 			logging.Errorf("items: note type detail want for %d: %v", typeID, qerr)
 		}
@@ -873,14 +873,14 @@ func (app *Application) handleItemType(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if detail.Sheet.isHull() && moduleCompiledIn("publicfits") {
-		detail.ShipFitsURL = publicFitsPath + "?hullq=" + url.QueryEscape(detail.Name)
+		detail.ShipFitsURL = module.PublicFitsPath + "?hullq=" + url.QueryEscape(detail.Name)
 		rows, err := app.queries.ListPublicFitsForShip(ctx, db.ListPublicFitsForShipParams{ShipTypeID: typeID, Limit: 12})
 		if err != nil {
 			logging.Errorf("items: public fits for %d: %v", typeID, err)
 		}
 		userID := app.userID(ctx)
 		for _, row := range rows {
-			card := publicFitCardOf(db.ListPublicFitsRow(row), userID)
+			card := module.PublicFitCardOf(db.ListPublicFitsRow(row), userID)
 			card.Ship, card.ShipTypeID, card.Hull = "", 0, "" // the page is about the hull
 			detail.ShipFits = append(detail.ShipFits, card)
 		}
@@ -966,7 +966,7 @@ func (app *Application) buildItemTypeDetail(ctx context.Context, t db.SdeType, p
 		}
 	}
 	if itemCanHaveContracts(t, catID) {
-		detail.ContractSearchURL = "/contracts/search/?item_type=" + idString(typeID)
+		detail.ContractSearchURL = "/contracts/search/?item_type=" + module.IDString(typeID)
 	}
 
 	// Art: the render for a type with a model, its category's

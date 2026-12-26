@@ -5,13 +5,13 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/gamelog"
 	"evesynapse/internal/logging"
@@ -119,7 +119,7 @@ func (app *Application) buildFleetReport(ctx context.Context, opID, seq int64, n
 	// The demo's reports are built by its seed from logs that are not
 	// stored, so a rebuild here would empty them.
 	if isDemoFleet(op) {
-		return true, app.queries.ClearFleetReportDirty(ctx, db.ClearFleetReportDirtyParams{DirtySeq: seq, ComputedAt: timeSet(now), OpID: op.ID})
+		return true, app.queries.ClearFleetReportDirty(ctx, db.ClearFleetReportDirtyParams{DirtySeq: seq, ComputedAt: module.TimeSet(now), OpID: op.ID})
 	}
 	build := &fleetReportBuild{}
 	if !op.CancelledAt.Valid {
@@ -571,7 +571,7 @@ func (app *Application) storeFleetReport(ctx context.Context, opID, seq int64, b
 			return err
 		}
 	}
-	if err := q.ClearFleetReportDirty(ctx, db.ClearFleetReportDirtyParams{DirtySeq: seq, ComputedAt: timeSet(now), OpID: opID}); err != nil {
+	if err := q.ClearFleetReportDirty(ctx, db.ClearFleetReportDirtyParams{DirtySeq: seq, ComputedAt: module.TimeSet(now), OpID: opID}); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

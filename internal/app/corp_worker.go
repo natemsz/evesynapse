@@ -11,13 +11,15 @@ import (
 	"sync/atomic"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
 	"evesynapse/internal/app/industryfac"
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/reactionplan"
-	json "github.com/goccy/go-json"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -272,7 +274,7 @@ func (app *Application) fetchCorpKind(ctx context.Context, ch db.Character, corp
 			return corpFetchFailed
 		}
 	}
-	app.recordCorpFetchState(ctx, ch.CharacterID, kind, fetchStateOK, "")
+	app.recordCorpFetchState(ctx, ch.CharacterID, kind, module.FetchStateOK, "")
 	return corpFetchOK
 }
 
@@ -293,7 +295,7 @@ func (app *Application) copySiblingCorpSnapshot(ctx context.Context, ch db.Chara
 	// role or by membership, which leaving the corporation revokes.
 	if kind != esi.SnapCorpInfo {
 		state, err := app.queries.GetSnapshotFetchState(ctx, db.GetSnapshotFetchStateParams{CharacterID: ch.CharacterID, Kind: kind})
-		if err != nil || state.State != fetchStateOK || time.Since(state.AttemptedAt) >= corpOwnFetchMaxAge {
+		if err != nil || state.State != module.FetchStateOK || time.Since(state.AttemptedAt) >= corpOwnFetchMaxAge {
 			return false
 		}
 	}
@@ -608,7 +610,7 @@ func (app *Application) warmCorpAssetNames(ctx context.Context, ch db.Character,
 		}
 		return
 	}
-	app.recordCorpFetchState(ctx, ch.CharacterID, corpAssetNamesKind, fetchStateOK, "")
+	app.recordCorpFetchState(ctx, ch.CharacterID, corpAssetNamesKind, module.FetchStateOK, "")
 }
 
 // storeCorpIndustryRigs records the reaction or manufacturing rig

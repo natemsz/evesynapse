@@ -494,9 +494,8 @@ Spread Scanner, Industry Jobs, Assets, and the LP Store use it.
 
 Reusable pagination controls live in `templates/pager.html`
 (`{{template "pager" .}}` with a `*module.PageNav` from
-`module/pager.go`, styled by `.l-pager` in `layout.css`; inside
-package app it is `pageNav`/`buildPageNav`, and module pages call
-`module.BuildPageNav`, with `module.PageWindow` for the slice bounds): first (`«`), previous (`‹`),
+`module.BuildPageNav`, and `module.PageWindow` for the slice bounds;
+styled by `.l-pager` in `layout.css`): first (`«`), previous (`‹`),
 `Page X of Y`, next (`›`), and last (`»`). Set `Count` ("61 types") and it
 reads `61 types · page X of Y`, also on a single page (the Item Browser).
 Links carrying
@@ -507,7 +506,7 @@ sticky pane bar (Assets is the worked example).
 To swap only one part of the page instead (a feed under its own
 filters), give the part an `id` and `data-frag-root`, serve the part
 from a fragment endpoint, and call `WithFragments(fragFor)` on the
-`*pageNav`: each link then carries `data-frag-url`, and `app.js`
+`*module.PageNav`: each link then carries `data-frag-url`, and `app.js`
 fetches it and replaces the `[data-frag-root]` element with the same
 `id` from the response, keeping the address bar on the plain link,
 which still loads the whole page with JS off. The Trends change feed
@@ -1153,7 +1152,7 @@ its own heading, with classes named for it (`training-*`, `fl-*`).
 
 **Options.** Declared, never drawn by the widget: `optScope()`
 (all characters, one, or a tag), `optCorp()`, `optChoice(key,
-label, default, "value:Label", ...)`, `optToggle(key, label, on)`
+label, default, "value:Label", ...)`, `optToggle(key, label)`
 and `optMulti(key, label, defaults, max, ...)`, with `withHint` for
 a sentence under the field. Customize draws the settings sheet from
 them, stores the values per layout key and checks them against the
@@ -1557,8 +1556,7 @@ decides, through two template functions:
 Zero, a dash and words stay plain. plan.js has its own `signClass(number)`. Text
 that sits on a colored bar, and a chart's scale, keep the text color.
 
-- Go: `humanize.ISKCompact` and `humanize.ISKCompactSigned`; inside
-  package app, `iskCompact` and `iskCompactSigned`.
+- Go: `humanize.ISKCompact` and `humanize.ISKCompactSigned`.
 - JS: `EveSynapseContent.iskCompact(v)` in app.js, the same rules
   (pinned by jstest/isk.test.js against the Go cases). Don't write
   a local formatter in a page script.

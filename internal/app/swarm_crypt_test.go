@@ -6,10 +6,11 @@ package app
 // addresses show plainly.
 
 import (
-	"evesynapse/internal/app/swarm"
 	"slices"
 	"strings"
 	"testing"
+
+	"evesynapse/internal/app/swarm"
 )
 
 func TestSwarmMembersSealRoundtrip(t *testing.T) {

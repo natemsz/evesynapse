@@ -23,13 +23,15 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
-	"github.com/jackc/pgx/v5"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -373,7 +375,7 @@ func (app *Application) correlateFight(ctx context.Context, id int64) error {
 		SystemID: systemID, SystemFrom: systemFrom, HullTypeID: hullID, HullFrom: hullFrom, Kills: nKills, Losses: nLosses,
 		IskDestroyed: iskDestroyed, IskLost: iskLost, Outcome: outcome, SparkOut: sparkOut, SparkIn: sparkIn,
 		MergeDigest:  fightMergeDigest(systemID, hullID, systemFrom, hullFrom, kills, matched),
-		CorrelatedAt: timeSet(time.Now().UTC()), ID: id,
+		CorrelatedAt: module.TimeSet(time.Now().UTC()), ID: id,
 	}); err != nil {
 		return err
 	}

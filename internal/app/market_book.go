@@ -10,13 +10,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"math"
 	"sort"
 	"strconv"
 	"sync"
 	"time"
 
+	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/markethistory"
@@ -41,10 +43,10 @@ type bookEntry struct {
 // bookCache holds the order books fetched lately, in memory.
 type bookCache struct {
 	mu sync.Mutex
-	m  map[marketKey]bookEntry
+	m  map[module.MarketKey]bookEntry
 }
 
-func (c *bookCache) get(key marketKey, now time.Time) (bookEntry, bool) {
+func (c *bookCache) get(key module.MarketKey, now time.Time) (bookEntry, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	e, ok := c.m[key]
@@ -53,18 +55,18 @@ func (c *bookCache) get(key marketKey, now time.Time) (bookEntry, bool) {
 
 // age reports how long ago a book was fetched and how many pages it
 // took, whether or not it is still served.
-func (c *bookCache) age(key marketKey, now time.Time) (age time.Duration, pages int, held bool) {
+func (c *bookCache) age(key module.MarketKey, now time.Time) (age time.Duration, pages int, held bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	e, ok := c.m[key]
 	return now.Sub(e.at), e.pages, ok
 }
 
-func (c *bookCache) put(key marketKey, e bookEntry) {
+func (c *bookCache) put(key module.MarketKey, e bookEntry) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.m == nil {
-		c.m = map[marketKey]bookEntry{}
+		c.m = map[module.MarketKey]bookEntry{}
 	}
 	if len(c.m) >= bookCacheMost {
 		for k, old := range c.m {
@@ -73,7 +75,7 @@ func (c *bookCache) put(key marketKey, e bookEntry) {
 			}
 		}
 		if len(c.m) >= bookCacheMost {
-			c.m = map[marketKey]bookEntry{}
+			c.m = map[module.MarketKey]bookEntry{}
 		}
 	}
 	c.m[key] = e
@@ -96,7 +98,7 @@ func (app *Application) fetchOrderBook(ctx context.Context, regionID, typeID int
 	if isMadeUpMarketRegion(regionID) {
 		return nil, nil, false, errMadeUpRegion
 	}
-	key := marketKey{RegionID: regionID, TypeID: typeID}
+	key := module.MarketKey{RegionID: regionID, TypeID: typeID}
 	if held, ok := app.books.get(key, time.Now()); ok {
 		return append([]esi.MarketOrder(nil), held.sells...), append([]esi.MarketOrder(nil), held.buys...), held.truncated, nil
 	}
@@ -109,7 +111,7 @@ func (app *Application) fetchOrderBook(ctx context.Context, regionID, typeID int
 // market_fetch_state gate already decided a re-read is due, and the
 // memory cache must not shadow that decision. What it fetches is
 // still stored, so pages keep serving it warm.
-func (app *Application) fetchOrderBookFresh(ctx context.Context, key marketKey, regionID, typeID int64) (sells, buys []esi.MarketOrder, truncated bool, err error) {
+func (app *Application) fetchOrderBookFresh(ctx context.Context, key module.MarketKey, regionID, typeID int64) (sells, buys []esi.MarketOrder, truncated bool, err error) {
 	if s, b, _, ok := app.hubOrderBook(regionID, typeID); ok {
 		return s, b, false, nil // the sweep read this book within its gate
 	}

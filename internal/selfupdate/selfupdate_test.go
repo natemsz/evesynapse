@@ -20,9 +20,6 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
-	"evesynapse/internal/pidfile"
-	"evesynapse/internal/pidfile/pidfiletest"
-	"evesynapse/internal/releasesig"
 	"fmt"
 	"io"
 	"net/http"
@@ -35,6 +32,10 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"evesynapse/internal/pidfile"
+	"evesynapse/internal/pidfile/pidfiletest"
+	"evesynapse/internal/releasesig"
 )
 
 // testVersion is the version the updater under test believes it is

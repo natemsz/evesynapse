@@ -2,9 +2,10 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"net/http"
 	"strings"
+
+	"evesynapse/internal/app/module"
 )
 
 // sessionReturnTo is the page a signed-out visitor asked for, kept

@@ -14,7 +14,6 @@ package app
 import (
 	"bytes"
 	"encoding/base64"
-	json "github.com/goccy/go-json"
 	"image"
 	"image/color"
 	"image/png"
@@ -24,6 +23,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
@@ -252,7 +252,7 @@ func ogDScanBody(img *image.NRGBA, d *dscanReading) {
 	if d.Value > 0 {
 		// The baked font carries no ≈; a tilde says the same
 		// thing in the glyphs it has.
-		value = "Hull value ~ " + iskCompact(d.Value) + " ISK"
+		value = "Hull value ~ " + humanize.ISKCompact(d.Value) + " ISK"
 	}
 	if len(d.Types) > 0 {
 		maxW := ogW - 2*ogMargin

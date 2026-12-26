@@ -10,12 +10,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/intelanalyze"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -423,9 +425,9 @@ func (app *Application) loadRegionView(ctx context.Context, id int64) *regionPag
 			}
 			line := regionHubLine{
 				OpenOrders: esi.FormatInt(h.OpenOrders),
-				SellValue:  iskCompact(h.SellValue),
-				BuyValue:   iskCompact(h.BuyValue),
-				OpenValue:  iskCompact(h.OpenValue),
+				SellValue:  humanize.ISKCompact(h.SellValue),
+				BuyValue:   humanize.ISKCompact(h.BuyValue),
+				OpenValue:  humanize.ISKCompact(h.OpenValue),
 			}
 			if isStructureID(h.LocationID) {
 				if sn, serr := app.queries.GetStructureName(ctx, h.LocationID); serr == nil && sn.Name != "" {
@@ -524,7 +526,7 @@ func (app *Application) loadSystemView(ctx context.Context, id int64) *systemPag
 		view.MarketOrders = esi.FormatInt(totalOrders)
 	}
 	if totalValue > 0 {
-		view.MarketValue = iskCompact(totalValue)
+		view.MarketValue = humanize.ISKCompact(totalValue)
 	}
 
 	if stats, aerr := app.queries.GetSystemActivityStats(ctx, id); aerr == nil {
@@ -977,7 +979,7 @@ func (app *Application) loadSystemStationLines(ctx context.Context, systemID, re
 		}
 		if lb, ok := lbByStation[st.StationID]; ok && lb.OpenOrders > 0 {
 			line.OpenOrders = esi.FormatInt(lb.OpenOrders)
-			line.OpenValue = iskCompact(lb.OpenValue)
+			line.OpenValue = humanize.ISKCompact(lb.OpenValue)
 			totalOrders += lb.OpenOrders
 			totalValue += lb.OpenValue
 			hasMarket = true
@@ -992,12 +994,12 @@ func stationMarketViewOf(lb db.MarketStationLeaderboard, now time.Time) *station
 		OpenOrders: esi.FormatInt(lb.OpenOrders),
 		SellOrders: esi.FormatInt(lb.SellOrders),
 		BuyOrders:  esi.FormatInt(lb.BuyOrders),
-		OpenValue:  iskCompact(lb.OpenValue),
-		SellValue:  iskCompact(lb.SellValue),
-		BuyValue:   iskCompact(lb.BuyValue),
+		OpenValue:  humanize.ISKCompact(lb.OpenValue),
+		SellValue:  humanize.ISKCompact(lb.SellValue),
+		BuyValue:   humanize.ISKCompact(lb.BuyValue),
 	}
 	if lb.TradeWorth > 0 {
-		v.TradeWorth = iskCompact(lb.TradeWorth)
+		v.TradeWorth = humanize.ISKCompact(lb.TradeWorth)
 	}
 	if !lb.UpdatedAt.IsZero() {
 		v.UpdatedAge = ageText(now, lb.UpdatedAt)
@@ -1011,8 +1013,8 @@ func stationMarketViewOf(lb db.MarketStationLeaderboard, now time.Time) *station
 // is a resolved name or stored context to show. Anything else stays
 // plain text, so a link never lands on a page that cannot render.
 // Cache-only.
-func (app *Application) LinkPlace(ctx context.Context, locationID int64, title string) placeRef {
-	ref := placeRef{Name: title}
+func (app *Application) LinkPlace(ctx context.Context, locationID int64, title string) module.PlaceRef {
+	ref := module.PlaceRef{Name: title}
 	if locationID <= 0 {
 		return ref
 	}
@@ -1039,7 +1041,7 @@ func (app *Application) LinkPlace(ctx context.Context, locationID int64, title s
 // loops that touch the same locations repeatedly (corp orders,
 // assets, killmails) resolve each location once instead of
 // re-querying the SDE tables per row.
-func (app *Application) LinkPlaceMemo(ctx context.Context, memo map[int64]placeRef, locationID int64, title string) placeRef {
+func (app *Application) LinkPlaceMemo(ctx context.Context, memo map[int64]module.PlaceRef, locationID int64, title string) module.PlaceRef {
 	if ref, ok := memo[locationID]; ok {
 		return ref
 	}

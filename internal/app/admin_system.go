@@ -10,11 +10,12 @@ import (
 	"runtime/debug"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -202,10 +203,6 @@ func adminTimeTicks(left, mid, right time.Time, hourly bool) [3]string {
 	return out
 }
 
-func adminTipDate(ts time.Time) string {
-	return humanize.Moment(ts)
-}
-
 func (app *Application) handleAdminSystem(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	rev, done := app.adminLivePoll(w, r)
@@ -327,7 +324,7 @@ func (app *Application) buildAdminSystem(ctx context.Context, rangeKey string) *
 
 		for i, p := range pts {
 			buckets[i] = p.ts.UTC().Format(time.RFC3339)
-			dates[i] = adminTipDate(p.ts)
+			dates[i] = humanize.Moment(p.ts)
 			cpus[i] = p.cpu
 			appCPUs[i] = p.appCPU
 			if p.cpuMax > peakCPU {

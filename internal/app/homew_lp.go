@@ -8,6 +8,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -155,16 +156,16 @@ func buildLPWidget(ctx context.Context, app *Application, in *widgetInput) any {
 		}
 		c.value = best.IskPerLp * float64(c.points)
 		c.PerLP = esi.FormatISK(best.IskPerLp)
-		c.Value = iskCompact(c.value)
+		c.Value = humanize.ISKCompact(c.value)
 		worth += c.value
 		priced++
 		if best.AsOf.After(newest) {
 			newest = best.AsOf
 		}
 	}
-	v.Lead = wLead{Label: "LP held", Value: iskCompact(float64(total)), Unit: "LP", Full: esi.FormatInt(total) + " LP", Href: "/market/lp/"}
+	v.Lead = wLead{Label: "LP held", Value: humanize.ISKCompact(float64(total)), Unit: "LP", Full: esi.FormatInt(total) + " LP", Href: "/market/lp/"}
 	if worth > 0 {
-		v.Lead.Sub = "Worth " + iskCompact(worth) + " ISK at the best offers"
+		v.Lead.Sub = "Worth " + humanize.ISKCompact(worth) + " ISK at the best offers"
 		v.Note = "Best offer per store, sold into " + regionName + ", valued " + ageText(in.Now, newest) + "."
 	} else if total > 0 {
 		v.Lead.Sub = "No store offer valued yet"

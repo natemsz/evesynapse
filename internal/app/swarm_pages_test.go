@@ -6,7 +6,6 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/swarm"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -14,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
+	"evesynapse/internal/app/swarm"
 	db "evesynapse/internal/db/sqlc"
 )
 
@@ -78,7 +79,7 @@ func TestSwarmSeedPeerShowsSeed(t *testing.T) {
 	if byID["seed"].Role != "Cache" {
 		t.Errorf("an instance named seed has role %q, want Cache", byID["seed"].Role)
 	}
-	if err := app.queries.TouchSwarmPeerServed(ctx, db.TouchSwarmPeerServedParams{InstanceID: "seed-1", LastServed: timeSet(now)}); err != nil {
+	if err := app.queries.TouchSwarmPeerServed(ctx, db.TouchSwarmPeerServedParams{InstanceID: "seed-1", LastServed: module.TimeSet(now)}); err != nil {
 		t.Fatalf("mark served: %v", err)
 	}
 	found := false
@@ -121,7 +122,7 @@ func TestSwarmAdminRoleColumn(t *testing.T) {
 			t.Fatalf("upsert %s: %v", peer.id, err)
 		}
 	}
-	if err := app.queries.TouchSwarmPeerServed(ctx, db.TouchSwarmPeerServedParams{InstanceID: "seed-1", LastServed: timeSet(now)}); err != nil {
+	if err := app.queries.TouchSwarmPeerServed(ctx, db.TouchSwarmPeerServedParams{InstanceID: "seed-1", LastServed: module.TimeSet(now)}); err != nil {
 		t.Fatalf("mark served: %v", err)
 	}
 	code, body := getPage(t, app, cookie, "/admin/esi/")
@@ -332,7 +333,7 @@ func TestSwarmAdminShowsRefusedKey(t *testing.T) {
 		t.Fatalf("/admin/ shows a refused key before one was refused")
 	}
 	if err := app.queries.FlagSwarmPeerKeyConflict(ctx, db.FlagSwarmPeerKeyConflictParams{
-		InstanceID: "peer-flagged-1", KeyConflictAt: timeSet(now),
+		InstanceID: "peer-flagged-1", KeyConflictAt: module.TimeSet(now),
 	}); err != nil {
 		t.Fatalf("flag peer: %v", err)
 	}

@@ -23,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -388,7 +389,7 @@ func TestDemoPilotsNeverSync(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !characterSyncs(demo) {
+	if !module.CharacterSyncs(demo) {
 		t.Fatal("the demo pilot's link state should read healthy; the demo gate is separate")
 	}
 	if app.characterMaySync(ctx, demo) {

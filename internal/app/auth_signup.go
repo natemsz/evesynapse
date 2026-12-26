@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 )
@@ -296,7 +297,7 @@ func (app *Application) enforceAllowedMemberships(ctx context.Context) {
 					}
 					if err := app.queries.SetCharacterLinkState(ctx, db.SetCharacterLinkStateParams{
 						LinkState:   linkStateNotAllowed,
-						LinkStateAt: timeSet(now),
+						LinkStateAt: module.TimeSet(now),
 						CharacterID: ch.CharacterID,
 					}); err != nil {
 						logging.Errorf("auth enforce: park character %d: %v", ch.CharacterID, err)

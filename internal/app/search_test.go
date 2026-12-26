@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -607,13 +608,13 @@ func TestTopbarSearchRecordNameWindow(t *testing.T) {
 
 	// Both stored corporation shapes: the wrapped record and a
 	// bare ESI corporation as a peer would share it.
-	wrapped, err := json.Marshal(corporationRecordPayload{Corp: esi.Corporation{Name: "Pro Holdings", Ticker: "PROH"}})
+	wrapped, err := json.Marshal(module.CorporationRecordPayload{Corp: esi.Corporation{Name: "Pro Holdings", Ticker: "PROH"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := q.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
 		CorporationID: 92000001, Payload: string(wrapped),
-		State: orgStateReady, FetchedAt: fetched,
+		State: module.OrgStateReady, FetchedAt: fetched,
 	}); err != nil {
 		t.Fatalf("seed wrapped corp record: %v", err)
 	}
@@ -623,7 +624,7 @@ func TestTopbarSearchRecordNameWindow(t *testing.T) {
 	}
 	if err := q.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
 		CorporationID: 92000002, Payload: string(bare),
-		State: orgStateReady, FetchedAt: fetched,
+		State: module.OrgStateReady, FetchedAt: fetched,
 	}); err != nil {
 		t.Fatalf("seed bare corp record: %v", err)
 	}

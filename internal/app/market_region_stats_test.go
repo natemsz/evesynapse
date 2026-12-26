@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/markethistory"
@@ -81,7 +82,7 @@ func (s *regionBookTransport) RoundTrip(req *http.Request) (*http.Response, erro
 func markRegionFresh(t *testing.T, q *db.Queries, regionID int64) {
 	t.Helper()
 	if err := q.UpsertMarketFetchState(context.Background(), db.UpsertMarketFetchStateParams{
-		Kind: regionSweepKind(regionID), State: fetchStateOK,
+		Kind: regionSweepKind(regionID), State: module.FetchStateOK,
 		AttemptedAt: time.Now().UTC(),
 	}); err != nil {
 		t.Fatalf("mark region %d fresh: %v", regionID, err)
@@ -193,7 +194,7 @@ func TestRegionSweepStoresStatsAndCleansVanished(t *testing.T) {
 		},
 	}
 	if err := q.UpsertMarketFetchState(ctx, db.UpsertMarketFetchStateParams{
-		Kind: regionSweepKind(10000002), State: fetchStateOK,
+		Kind: regionSweepKind(10000002), State: module.FetchStateOK,
 		AttemptedAt: time.Now().Add(-2 * time.Hour).UTC(),
 	}); err != nil {
 		t.Fatalf("age sweep record: %v", err)
@@ -474,7 +475,7 @@ func TestRegionSweepStampsUnchangedTypesAsVerified(t *testing.T) {
 		t.Fatalf("build stat pack: %v", err)
 	}
 	if err := q.UpsertMarketFetchState(ctx, db.UpsertMarketFetchStateParams{
-		Kind: regionSweepKind(10000002), State: fetchStateOK, AttemptedAt: time.Now().UTC().Add(-11 * time.Minute),
+		Kind: regionSweepKind(10000002), State: module.FetchStateOK, AttemptedAt: time.Now().UTC().Add(-11 * time.Minute),
 	}); err != nil {
 		t.Fatalf("make Forge due: %v", err)
 	}
@@ -517,7 +518,7 @@ func TestRegionSweepWaitsForTheGateAndTheWindowRollover(t *testing.T) {
 	stamp := func(at time.Time) {
 		t.Helper()
 		if err := q.UpsertMarketFetchState(ctx, db.UpsertMarketFetchStateParams{
-			Kind: regionSweepKind(10000002), State: fetchStateOK, AttemptedAt: at,
+			Kind: regionSweepKind(10000002), State: module.FetchStateOK, AttemptedAt: at,
 		}); err != nil {
 			t.Fatalf("stamp Forge sweep record: %v", err)
 		}
@@ -934,7 +935,7 @@ func TestRegionSweepStoresStationHeat(t *testing.T) {
 	resweep := func() {
 		t.Helper()
 		if err := q.UpsertMarketFetchState(ctx, db.UpsertMarketFetchStateParams{
-			Kind: regionSweepKind(10000002), State: fetchStateOK,
+			Kind: regionSweepKind(10000002), State: module.FetchStateOK,
 			AttemptedAt: time.Now().Add(-2 * time.Hour).UTC(),
 		}); err != nil {
 			t.Fatalf("age sweep record: %v", err)

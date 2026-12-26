@@ -10,7 +10,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"evesynapse/internal/app/calendar"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -21,6 +20,8 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/calendar"
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -159,7 +160,7 @@ func TestOnlyAManagerRoleCreatesOps(t *testing.T) {
 	mustContain(t, "/fleets/plan", body, `name="starts_at" value="2026-11-07T19:00"`,
 		`<option value="90000001" selected>Fixture Ceo</option>`, `<option value="90000002">Fixture Alt</option>`)
 	id := f.create(start, "Roam")
-	_, _, body = f.get(f.director, opURL(id))
+	_, _, body = f.get(f.director, module.OpURL(id))
 	mustContain(t, "op page", body, ">Roam<", start.Format("15:04"), start.Format("Mon Jan 2"), "1h 30m", "Shield Lokis", "Jita 4-4", "Bring probes.", "Fixture Ceo",
 		`href="/fleets/`+fmt.Sprint(id)+`/edit"`, "Cancel fleet")
 
@@ -187,12 +188,12 @@ func TestOnlyAManagerRoleCreatesOps(t *testing.T) {
 	edit.Set("id", fmt.Sprint(id))
 	edit.Set("owner", fmt.Sprintf("corporation:%d", opsOtherCorp))
 	if code, _ := f.post(f.member, "/fleets/save", edit); code == http.StatusSeeOther {
-		_, _, body = f.get(f.director, opURL(id))
+		_, _, body = f.get(f.director, module.OpURL(id))
 		if strings.Contains(body, "Roam, later") {
 			t.Fatal("a member without the role changed an op")
 		}
 	}
-	if code, where := f.post(f.director, "/fleets/save", edit); code != http.StatusSeeOther || where != opURL(id) {
+	if code, where := f.post(f.director, "/fleets/save", edit); code != http.StatusSeeOther || where != module.OpURL(id) {
 		t.Fatalf("director edit: %d to %q", code, where)
 	}
 	op, err := f.q.GetOp(f.ctx, id)
@@ -210,15 +211,15 @@ func TestOpsAreSeenOnlyByTheirCorporation(t *testing.T) {
 	id := f.create(start, "Members only")
 	month := start.Format(calendar.MonthLayout)
 
-	if code, _, body := f.get(f.member, opURL(id)); code != http.StatusOK || !strings.Contains(body, "Members only") {
+	if code, _, body := f.get(f.member, module.OpURL(id)); code != http.StatusOK || !strings.Contains(body, "Members only") {
 		t.Fatalf("a member cannot open their corporation's op (%d)", code)
 	}
 	_, _, body := f.get(f.member, "/calendar/?month="+month)
-	mustContain(t, "member calendar", body, `class="cal-entry cal-op" href="`+opURL(id)+`"`, "Members only")
+	mustContain(t, "member calendar", body, `class="cal-entry cal-op" href="`+module.OpURL(id)+`"`, "Members only")
 
 	// Someone in another corporation gets the same answer as for an
 	// op that does not exist, and never sees it on their calendar.
-	for _, path := range []string{opURL(id), opURL(id) + "edit", opURL(999999)} {
+	for _, path := range []string{module.OpURL(id), module.OpURL(id) + "edit", module.OpURL(999999)} {
 		if code, _, body := f.get(f.other, path); code != http.StatusNotFound || strings.Contains(body, "Members only") {
 			t.Fatalf("outsider GET %s: %d", path, code)
 		}
@@ -227,10 +228,10 @@ func TestOpsAreSeenOnlyByTheirCorporation(t *testing.T) {
 	if strings.Contains(body, "Members only") {
 		t.Fatal("an outsider's calendar shows another corporation's op")
 	}
-	if code, _ := f.post(f.other, opURL(id)+"signup", url.Values{"character": {fmt.Sprint(opsCharD)}, "response": {"yes"}}); code != http.StatusNotFound {
+	if code, _ := f.post(f.other, module.OpURL(id)+"signup", url.Values{"character": {fmt.Sprint(opsCharD)}, "response": {"yes"}}); code != http.StatusNotFound {
 		t.Fatalf("outsider sign-up = %d", code)
 	}
-	if code, _ := f.post(f.other, opURL(id)+"cancel", url.Values{}); code != http.StatusNotFound {
+	if code, _ := f.post(f.other, module.OpURL(id)+"cancel", url.Values{}); code != http.StatusNotFound {
 		t.Fatalf("outsider cancel = %d", code)
 	}
 	signups, _ := f.q.ListOpSignups(f.ctx, id)
@@ -246,7 +247,7 @@ func TestOpSignUpCancelAndReopen(t *testing.T) {
 	id := f.create(start, "Structure bash")
 	signup := func(cookie *http.Cookie, v url.Values) {
 		t.Helper()
-		if code, _ := f.post(cookie, opURL(id)+"signup", v); code != http.StatusSeeOther {
+		if code, _ := f.post(cookie, module.OpURL(id)+"signup", v); code != http.StatusSeeOther {
 			t.Fatalf("sign-up = %d", code)
 		}
 	}
@@ -255,7 +256,7 @@ func TestOpSignUpCancelAndReopen(t *testing.T) {
 	signup(f.director, url.Values{"character": {fmt.Sprint(fixtureCharA)}, "response": {"yes"}, "ship": {"Loki"}, "fleet_role": {"Command"}})
 	signup(f.director, url.Values{"character": {fmt.Sprint(fixtureCharB)}, "response": {"maybe"}, "ship": {"Sabre"}, "fleet_role": {"Tackle"}})
 
-	_, _, body := f.get(f.member, opURL(id))
+	_, _, body := f.get(f.member, module.OpURL(id))
 	mustContain(t, "op page", body,
 		`Coming <small>2</small>`, "1 Logistics, 1 Command",
 		"<td>Guardian</td><td>Logistics</td><td>20 minutes late</td>",
@@ -299,11 +300,11 @@ func TestOpSignUpCancelAndReopen(t *testing.T) {
 
 	// Cancelling is the manager's. A cancelled op closes its sign-ups
 	// and stays on the calendar, struck through.
-	if f.post(f.member, opURL(id)+"cancel", url.Values{}); func() bool { op, _ := f.q.GetOp(f.ctx, id); return op.CancelledAt.Valid }() {
+	if f.post(f.member, module.OpURL(id)+"cancel", url.Values{}); func() bool { op, _ := f.q.GetOp(f.ctx, id); return op.CancelledAt.Valid }() {
 		t.Fatal("a member without the role cancelled the op")
 	}
-	f.post(f.director, opURL(id)+"cancel", url.Values{})
-	_, _, body = f.get(f.member, opURL(id))
+	f.post(f.director, module.OpURL(id)+"cancel", url.Values{})
+	_, _, body = f.get(f.member, module.OpURL(id))
 	mustContain(t, "cancelled op", body, "This fleet was cancelled.", "Sign-ups are closed: the fleet was cancelled.")
 	before, _ := f.q.ListOpSignups(f.ctx, id)
 	signup(f.member, url.Values{"character": {fmt.Sprint(opsCharC)}, "response": {"no"}})
@@ -316,14 +317,14 @@ func TestOpSignUpCancelAndReopen(t *testing.T) {
 	_, _, body = f.get(f.member, "/calendar/?month="+start.Format(calendar.MonthLayout))
 	mustContain(t, "calendar", body, `class="cal-entry cal-op cal-cancelled"`)
 	// And the manager can bring it back.
-	f.post(f.director, opURL(id)+"cancel", url.Values{})
+	f.post(f.director, module.OpURL(id)+"cancel", url.Values{})
 	if op, _ := f.q.GetOp(f.ctx, id); op.CancelledAt.Valid {
 		t.Fatal("the op was not brought back")
 	}
 
 	// An op that is over takes no more sign-ups.
 	past := f.create(time.Now().UTC().Add(-5*time.Hour).Truncate(time.Minute), "Yesterday's news")
-	f.post(f.member, opURL(past)+"signup", url.Values{"character": {fmt.Sprint(opsCharC)}, "response": {"yes"}})
+	f.post(f.member, module.OpURL(past)+"signup", url.Values{"character": {fmt.Sprint(opsCharC)}, "response": {"yes"}})
 	if rows, _ := f.q.ListOpSignups(f.ctx, past); len(rows) != 0 {
 		t.Fatal("a sign-up to an op that is over was recorded")
 	}
@@ -356,7 +357,7 @@ func TestCalendarShowsOpsAndInGameEventsTogether(t *testing.T) {
 		"month="+month.AddDate(0, -1, 0).Format(calendar.MonthLayout), "month="+month.AddDate(0, 1, 0).Format(calendar.MonthLayout),
 		`<a class="btn cal-new" href="/fleets/plan">Plan a fleet</a>`,
 		`href="/fleets/plan?date=`+opAt.Format("2006-01-02")+`"`,
-		`<a class="cal-entry cal-op" href="`+opURL(id)+`"><span class="cal-time">19:00</span> Fleet night</a>`,
+		`<a class="cal-entry cal-op" href="`+module.OpURL(id)+`"><span class="cal-time">19:00</span> Fleet night</a>`,
 		`event=501"><span class="cal-time">21:00</span> Corp meeting <small>accepted</small></a>`,
 		// An event not answered yet carries no label.
 		`<span class="cal-time">18:00</span> Moon pull</a>`,
@@ -502,7 +503,7 @@ func TestOpAttendanceIsCapturedFromTheFleet(t *testing.T) {
 	if stored, limited := f.app.captureOpAttendance(f.ctx, now); stored != 0 || limited || len(fleet.asked) != 0 {
 		t.Fatalf("with no op running: %d recorded, ESI asked %v", stored, fleet.asked)
 	}
-	_, _, body := f.get(f.director, opURL(tomorrow))
+	_, _, body := f.get(f.director, module.OpURL(tomorrow))
 	mustContain(t, "op not started", body, "Once the fleet starts, attendance is read from Fixture Ceo&#39;s fleet in EVE.")
 	if strings.Contains(body, "Mark attendance by hand") {
 		t.Fatal("hand-marking is offered before the op has started")
@@ -521,7 +522,7 @@ func TestOpAttendanceIsCapturedFromTheFleet(t *testing.T) {
 	if len(f.attendance(tomorrow)) != 0 {
 		t.Fatal("tomorrow's op was given today's fleet")
 	}
-	_, _, body = f.get(f.director, opURL(id))
+	_, _, body = f.get(f.director, module.OpURL(id))
 	mustContain(t, "running op", body,
 		`Attendance <small>3</small>`,
 		"Reading Fixture Ceo&#39;s fleet in EVE every minute: 3 pilots seen so far.",
@@ -571,7 +572,7 @@ func TestOpAttendanceFallsBackToMarkingByHand(t *testing.T) {
 	if status() != captureNoFleet {
 		t.Fatalf("status %q, want %q", status(), captureNoFleet)
 	}
-	_, _, body := f.get(f.director, opURL(id))
+	_, _, body := f.get(f.director, module.OpURL(id))
 	mustContain(t, "no fleet", body, "Fixture Ceo was not in a fleet when last checked", "Mark attendance by hand")
 
 	// In a fleet, but not its boss: its members are not asked for.
@@ -594,7 +595,7 @@ func TestOpAttendanceFallsBackToMarkingByHand(t *testing.T) {
 	if status() != captureNoScope || len(fleet.asked) != 0 {
 		t.Fatalf("status %q after asking %v; want %q and no call", status(), fleet.asked, captureNoScope)
 	}
-	_, _, body = f.get(f.director, opURL(id))
+	_, _, body = f.get(f.director, module.OpURL(id))
 	mustContain(t, "no scope", body, "Fixture Ceo has not granted fleet access")
 	if len(f.attendance(id)) != 0 {
 		t.Fatalf("attendance recorded with no fleet readable: %v", f.attendance(id))
@@ -602,19 +603,19 @@ func TestOpAttendanceFallsBackToMarkingByHand(t *testing.T) {
 
 	// Marking by hand. Only the manager, and only pilots on the
 	// sign-up list. (An op in progress still takes sign-ups.)
-	f.post(f.member, opURL(id)+"signup", url.Values{"character": {fmt.Sprint(opsCharC)}, "response": {"yes"}, "ship": {"Guardian"}})
+	f.post(f.member, module.OpURL(id)+"signup", url.Values{"character": {fmt.Sprint(opsCharC)}, "response": {"yes"}, "ship": {"Guardian"}})
 	if rows, _ := f.q.ListOpSignups(f.ctx, id); len(rows) != 1 {
 		t.Fatalf("%d sign-up(s) on the running op, want 1", len(rows))
 	}
-	f.post(f.member, opURL(id)+"attendance", url.Values{"present": {fmt.Sprint(opsCharC)}})
+	f.post(f.member, module.OpURL(id)+"attendance", url.Values{"present": {fmt.Sprint(opsCharC)}})
 	if len(f.attendance(id)) != 0 {
 		t.Fatal("a member without the role marked attendance")
 	}
-	f.post(f.director, opURL(id)+"attendance", url.Values{"present": {fmt.Sprint(opsCharC), "95000001", "junk"}})
+	f.post(f.director, module.OpURL(id)+"attendance", url.Values{"present": {fmt.Sprint(opsCharC), "95000001", "junk"}})
 	if got := f.attendance(id); len(got) != 1 || got[opsCharC] != attendanceManual {
 		t.Fatalf("after marking: %v, want only the signed-up pilot, by hand", got)
 	}
-	_, _, body = f.get(f.director, opURL(id))
+	_, _, body = f.get(f.director, module.OpURL(id))
 	mustContain(t, "marked", body, "<td>Marked by hand</td>", `name="present" value="90000003" checked>`)
 
 	// The fleet turns up after all and reports the same pilot: the
@@ -627,17 +628,17 @@ func TestOpAttendanceFallsBackToMarkingByHand(t *testing.T) {
 	if got := f.attendance(id); got[opsCharC] != attendanceFleet {
 		t.Fatalf("after the fleet reported the pilot: %v", got)
 	}
-	f.post(f.director, opURL(id)+"attendance", url.Values{})
+	f.post(f.director, module.OpURL(id)+"attendance", url.Values{})
 	if got := f.attendance(id); got[opsCharC] != attendanceFleet {
 		t.Fatalf("an empty hand list removed what the fleet reported: %v", got)
 	}
-	_, _, body = f.get(f.director, opURL(id))
+	_, _, body = f.get(f.director, module.OpURL(id))
 	mustContain(t, "fleet after hand", body, `value="90000003" checked disabled> Fixture Member <small>from the fleet</small>`)
 
 	// Before an op starts there is nothing to mark.
 	later := f.create(now.Add(3*time.Hour).Truncate(time.Minute), "Later")
-	f.post(f.member, opURL(later)+"signup", url.Values{"character": {fmt.Sprint(opsCharC)}, "response": {"yes"}})
-	f.post(f.director, opURL(later)+"attendance", url.Values{"present": {fmt.Sprint(opsCharC)}})
+	f.post(f.member, module.OpURL(later)+"signup", url.Values{"character": {fmt.Sprint(opsCharC)}, "response": {"yes"}})
+	f.post(f.director, module.OpURL(later)+"attendance", url.Values{"present": {fmt.Sprint(opsCharC)}})
 	if len(f.attendance(later)) != 0 {
 		t.Fatal("attendance was marked on an op that has not started")
 	}
@@ -730,24 +731,24 @@ func TestLiveFleetShowsEachPilotWhatTheirRankShowsInGame(t *testing.T) {
 	sees("a pilot in the fleet from outside the owner", f.other,
 		[]string{pilot, ship(641)},
 		[]string{ship(638), ship(587), "fl-hulls-title", "fl-p-"})
-	if code, where, _ := f.get(f.other, opURL(id)); code != http.StatusSeeOther || where != path {
+	if code, where, _ := f.get(f.other, module.OpURL(id)); code != http.StatusSeeOther || where != path {
 		t.Fatalf("overview for a pilot in the fleet who cannot see it: %d to %q", code, where)
 	}
 	sees("a planner outside the fleet", planner,
 		[]string{"You are not in this fleet", "Attendance is being read from the fleet in EVE."},
 		[]string{pilot, "/items/type/", "so far", "fl-p-", "Fixture Member"})
-	if _, _, body := f.get(planner, opURL(id)); strings.Contains(body, "Seen in the fleet") || strings.Contains(body, "<small>from the fleet</small>") || strings.Contains(body, pilotLink) {
+	if _, _, body := f.get(planner, module.OpURL(id)); strings.Contains(body, "Seen in the fleet") || strings.Contains(body, "<small>from the fleet</small>") || strings.Contains(body, pilotLink) {
 		t.Fatal("the attendance panel shows a running fleet to a planner outside it")
 	}
 
 	// Someone who could sign up but is not in the fleet.
-	if code, where, _ := f.get(bystander, path); code != http.StatusSeeOther || where != opURL(id) {
+	if code, where, _ := f.get(bystander, path); code != http.StatusSeeOther || where != module.OpURL(id) {
 		t.Fatalf("composition for a bystander: %d to %q", code, where)
 	}
 	if code, _, _ := f.get(bystander, path+"/live"); code != http.StatusForbidden {
 		t.Fatalf("live fragment for a bystander answered %d", code)
 	}
-	if _, _, body := f.get(bystander, opURL(id)); strings.Contains(body, path) || strings.Contains(body, pilotLink) {
+	if _, _, body := f.get(bystander, module.OpURL(id)); strings.Contains(body, path) || strings.Contains(body, pilotLink) {
 		t.Fatal("the overview offers a running fleet to a bystander")
 	}
 	if code, _, body := f.get(&http.Cookie{Name: "none", Value: "none"}, path); code != http.StatusNotFound || strings.Contains(body, pilot) {
@@ -756,7 +757,7 @@ func TestLiveFleetShowsEachPilotWhatTheirRankShowsInGame(t *testing.T) {
 
 	// Only a commander in the fleet sets roles and tags.
 	for name, cookie := range map[string]*http.Cookie{"member": joiner, "planner outside the fleet": planner} {
-		f.post(cookie, opURL(id)+"pilot", url.Values{"character": {"95000001"}, "role": {"Logistics"}})
+		f.post(cookie, module.OpURL(id)+"pilot", url.Values{"character": {"95000001"}, "role": {"Logistics"}})
 		if tags, err := f.q.ListOpMemberTags(f.ctx, id); err != nil || len(tags) != 0 {
 			t.Fatalf("a %s assigned a role: %v, %v", name, tags, err)
 		}
@@ -781,16 +782,16 @@ func TestLiveFleetShowsEachPilotWhatTheirRankShowsInGame(t *testing.T) {
 	if _, err := f.app.db.ExecContext(f.ctx, `UPDATE ops SET starts_at = $1 WHERE id = $2`, now.Add(-48*time.Hour), id); err != nil {
 		t.Fatal(err)
 	}
-	if code, where, _ := f.get(joiner, path); code != http.StatusSeeOther || where != opURL(id) {
+	if code, where, _ := f.get(joiner, path); code != http.StatusSeeOther || where != module.OpURL(id) {
 		t.Fatalf("composition after the fleet ended: %d to %q", code, where)
 	}
-	if _, _, body := f.get(joiner, opURL(id)); !strings.Contains(body, pilotLink) || !strings.Contains(body, ship(638)) || strings.Contains(body, ship(587)) {
+	if _, _, body := f.get(joiner, module.OpURL(id)); !strings.Contains(body, pilotLink) || !strings.Contains(body, ship(638)) || strings.Contains(body, ship(587)) {
 		t.Fatal("a pilot who flew should see who was there and only their own ship")
 	}
-	if _, _, body := f.get(planner, opURL(id)); !strings.Contains(body, pilotLink) || !strings.Contains(body, ship(587)) {
+	if _, _, body := f.get(planner, module.OpURL(id)); !strings.Contains(body, pilotLink) || !strings.Contains(body, ship(587)) {
 		t.Fatal("a planner should keep the full attendance record")
 	}
-	if _, _, body := f.get(bystander, opURL(id)); strings.Contains(body, pilotLink) || strings.Contains(body, ship(587)) {
+	if _, _, body := f.get(bystander, module.OpURL(id)); strings.Contains(body, pilotLink) || strings.Contains(body, ship(587)) {
 		t.Fatal("attendance of a past fleet is shown to someone who was not in it")
 	}
 }

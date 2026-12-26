@@ -7,7 +7,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"evesynapse/internal/app/swarm"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/swarm"
 	db "evesynapse/internal/db/sqlc"
 )
 

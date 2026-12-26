@@ -7,7 +7,6 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/tradefinder"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -15,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/tradefinder"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )

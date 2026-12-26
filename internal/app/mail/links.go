@@ -2,13 +2,14 @@ package mail
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"html"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"evesynapse/internal/app/module"
 )
 
 // EVE writes links into mail bodies in its own schemes. The links

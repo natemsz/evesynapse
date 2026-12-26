@@ -9,9 +9,6 @@ import (
 	"evesynapse/internal/esi"
 )
 
-// assetCharLink is one entry of the Assets page character switcher.
-type assetCharLink = module.CharLink
-
 // assetRow is one item stack in a location table.
 type assetRow struct {
 	Name     string
@@ -28,7 +25,7 @@ type assetRow struct {
 type assetLocation struct {
 	ID         int64 // the location's id: the place's key in page links
 	Title      string
-	Loc        placeRef // Title classified for the link policy
+	Loc        module.PlaceRef // Title classified for the link policy
 	Items      []assetRow
 	MoreStacks int // stacks hidden past the per-location cap
 	Stacks     int // every stack in the place, nested ones included
@@ -93,7 +90,7 @@ func (app *Application) buildAssetLocationsWith(ctx context.Context, items []esi
 	}
 
 	locations := make([]assetLocation, 0, len(byLoc))
-	placeMemo := make(map[int64]placeRef)
+	placeMemo := make(map[int64]module.PlaceRef)
 	for locID, entries := range byLoc {
 		loc := assetLocation{ID: locID, Title: app.assetLocationTitle(ctx, locID, locType[locID], itemType, nameOf, extraTitles)}
 		loc.Loc = app.LinkPlaceMemo(ctx, placeMemo, locID, loc.Title)

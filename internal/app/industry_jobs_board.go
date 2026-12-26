@@ -11,6 +11,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 // The board of the My Jobs page: the jobs in one panel,
@@ -266,7 +267,7 @@ func (app *Application) buildJobBoard(ctx context.Context, jq jobsQuery, all, pi
 
 	bar := func(j scopedJob) jobBar {
 		out := jobBar{JobID: j.JobID, Icon: jobIcon(j.IndustryJob, 64), State: j.state, Class: jobClasses[jobSlotClass(j.ActivityID)],
-			Runs: "×" + esi.FormatInt(j.Runs), End: j.EndDate, EndText: formatFinish(j.EndDate), On: j.JobID == shown,
+			Runs: "×" + esi.FormatInt(j.Runs), End: j.EndDate, EndText: humanize.Finish(j.EndDate), On: j.JobID == shown,
 			Href: jq.href(map[string]string{"job": strconv.FormatInt(j.JobID, 10)})}
 		id := j.ProductTypeID
 		if id == 0 {
@@ -467,8 +468,8 @@ func (app *Application) openJob(ctx context.Context, j scopedJob, inView, all []
 	units := j.Runs * bp.ProductQuantity
 	out.Units = esi.FormatInt(units)
 	if p, ok := app.GetItemPrice(ctx, module.TheForgeRegionID, j.ProductTypeID); ok && p.AskBest > 0 {
-		out.Each = iskCompact(p.AskBest)
-		out.Worth = iskCompact(p.AskBest * float64(units))
+		out.Each = humanize.ISKCompact(p.AskBest)
+		out.Worth = humanize.ISKCompact(p.AskBest * float64(units))
 	}
 	return out
 }

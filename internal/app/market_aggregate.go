@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"evesynapse/internal/logging"
+	"evesynapse/internal/pricing"
 )
 
 const (
@@ -69,7 +70,7 @@ func aggregateBook(books map[int64]*hubBook, hubStationsOnly bool) *hubBook {
 	out := &hubBook{types: make(map[int64]*typeBook)}
 	owned := make(map[int64]bool)
 	for regionID, b := range books {
-		station := marketHubStations[regionID]
+		station := pricing.HubStations[regionID]
 		for typeID, tb := range b.types {
 			sells, buys := tb.sells, tb.buys
 			if hubStationsOnly {

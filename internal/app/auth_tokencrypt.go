@@ -115,20 +115,16 @@ func newTokenBox(secret string) (*tokenBox, error) {
 	if err != nil {
 		return nil, err
 	}
-	aead, err := gcmForKey(key)
+	aead, err := module.GCMForKey(key)
 	if err != nil {
 		return nil, err
 	}
 	v1 := sha256.Sum256([]byte("evesynapse/token-encryption/v1\x00" + secret))
-	legacy, err := gcmForKey(v1[:])
+	legacy, err := module.GCMForKey(v1[:])
 	if err != nil {
 		return nil, err
 	}
 	return &tokenBox{aead: aead, legacy: legacy}, nil
-}
-
-func gcmForKey(key []byte) (cipher.AEAD, error) {
-	return module.GCMForKey(key)
 }
 
 // The v2 key derivation inputs (HKDF-SHA256 from the standard

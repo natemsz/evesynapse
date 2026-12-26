@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 )
 
@@ -54,7 +55,7 @@ func TestCreatorCorpNameResolvesOnView(t *testing.T) {
 	if err := q.SetAllianceRecord(ctx, db.SetAllianceRecordParams{
 		AllianceID: 1354830081,
 		Payload:    `{"alliance":{"name":"Goonswarm Federation","ticker":"CONDI","creator_id":1,"creator_corporation_id":459299583,"executor_corporation_id":0,"date_founded":"2010-06-01T00:00:00Z"},"corporations":[]}`,
-		State:      orgStateReady, FetchedAt: mustNullTime("2026-10-01T00:00:00Z"),
+		State:      module.OrgStateReady, FetchedAt: mustNullTime("2026-10-01T00:00:00Z"),
 	}); err != nil {
 		t.Fatalf("seed alliance: %v", err)
 	}

@@ -26,11 +26,12 @@ package app
 
 import (
 	"context"
-	json "github.com/goccy/go-json"
 	"net/http"
 	"sort"
 	"sync"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"

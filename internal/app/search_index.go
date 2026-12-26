@@ -2,12 +2,14 @@ package app
 
 import (
 	"context"
-	json "github.com/goccy/go-json"
-	"github.com/jackc/pgx/v5"
 	"sort"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 )
 
@@ -330,7 +332,7 @@ func searchPilotEntry(payload string) (name, corpName string, ok bool) {
 }
 
 func searchCorpEntry(payload string) (name, ticker string, ok bool) {
-	p, ok := decodeCorpPayload(payload)
+	p, ok := module.DecodeCorpPayload(payload)
 	if !ok {
 		return "", "", false
 	}
@@ -338,7 +340,7 @@ func searchCorpEntry(payload string) (name, ticker string, ok bool) {
 }
 
 func searchAllianceEntry(payload string) (name, ticker string, ok bool) {
-	p, ok := decodeAlliancePayload(payload)
+	p, ok := module.DecodeAlliancePayload(payload)
 	if !ok {
 		return "", "", false
 	}
@@ -398,7 +400,7 @@ func (app *Application) noteSearchAllianceRecord(id int64, state, payload string
 // otherwise.
 func (app *Application) noteSearchOrgRecord(kind searchRecordKind, entityKind string, entry func(payload string) (name, ticker string, ok bool), id int64, state, payload string) {
 	delta := searchRecordDelta{drop: true}
-	if state == orgStateReady && payload != "" {
+	if state == module.OrgStateReady && payload != "" {
 		if name, ticker, ok := entry(payload); ok {
 			delta = searchRecordDelta{name: name, ticker: ticker}
 			app.noteEntity(id, entityDirectoryEntry{ID: id, Name: name, Ticker: ticker, Kind: entityKind}, false)

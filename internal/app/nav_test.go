@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"evesynapse/internal/app/module"
 )
 
 // TestSectionTabs: a section's own pages carry its tabs under the
@@ -197,7 +199,7 @@ func TestSectionGroups(t *testing.T) {
 
 	links := navLinksFor("corporation", "corp_wallets.html", 0)
 	tabs, sub := sectionTabsGrouped(links, "corporation")
-	wantTabs := []navLink{
+	wantTabs := []module.NavLink{
 		{Href: "/corporations/", Label: "People"},
 		{Href: "/corporations/wallets/", Label: "Assets & Money", Active: true},
 		{Href: "/doctrines/", Label: "Programs"},
@@ -228,7 +230,7 @@ func TestSectionGroups(t *testing.T) {
 	// flat, in section order, with no sub-row.
 	for _, tc := range []struct {
 		section, page string
-		want          []navLink
+		want          []module.NavLink
 	}{} {
 		flat, flatSub := sectionTabsGrouped(navLinksFor(tc.section, tc.page, 0), tc.section)
 		if flatSub != nil {
@@ -247,7 +249,7 @@ func TestSectionGroups(t *testing.T) {
 	// The pilot strip: three clusters, the wallet in Assets &
 	// Money's sub-row.
 	ptabs, psub := sectionTabsGrouped(navLinksFor("pilot", "wallet.html", 0), "pilot")
-	wantPTabs := []navLink{
+	wantPTabs := []module.NavLink{
 		{Href: "/character/", Label: "Character"},
 		{Href: "/assets/", Label: "Assets & Money", Active: true},
 		{Href: "/mail/", Label: "Comms"},
@@ -269,7 +271,7 @@ func TestSectionGroups(t *testing.T) {
 	// and appears as a cross-link in both Production's and
 	// Reactions' sub-rows.
 	itabs, isub := sectionTabsGrouped(navLinksFor("industry", "planets.html", 0), "industry")
-	wantITabs := []navLink{
+	wantITabs := []module.NavLink{
 		{Href: "/industry/", Label: "Production"},
 		{Href: "/industry/reactions/", Label: "Reactions"},
 		{Href: "/planets/", Label: "Planetary", Active: true},
@@ -303,7 +305,7 @@ func TestSectionGroups(t *testing.T) {
 	// trade ideas page in Tools & Analysis's
 	// sub-row.
 	mtabs, msub := sectionTabsGrouped(navLinksFor("market", "market_tradeideas.html", 0), "market")
-	wantMTabs := []navLink{
+	wantMTabs := []module.NavLink{
 		{Href: "/market/", Label: "Browse"},
 		{Href: "/market/trends/", Label: "Tools & Analysis", Active: true},
 	}

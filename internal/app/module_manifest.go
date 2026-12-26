@@ -43,9 +43,7 @@ const (
 // Scopes that features check individually (a missing one shows a
 // re-link notice rather than a dead page).
 const (
-	mailSendScope  = module.MailSendScope
-	planetScope    = "esi-planets.manage_planets.v1"
-	structureScope = module.StructureScope
+	planetScope = "esi-planets.manage_planets.v1"
 )
 
 // scopeUse is one scope a module wants. Required scopes are what the
@@ -184,7 +182,7 @@ var moduleManifest = []moduleDef{
 	{ID: "structures", Title: "Structures", Layer: layerCharacter,
 		Activities: []string{"corporation"},
 		Scopes: []scopeUse{
-			req(structureScope, "Names of player-owned structures."),
+			req(module.StructureScope, "Names of player-owned structures."),
 			opt("esi-search.search_structures.v1", "Searching structures by name."),
 		}},
 	{ID: "standings", Title: "Standings and loyalty", Layer: layerCharacter,

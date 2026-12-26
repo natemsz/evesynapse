@@ -37,15 +37,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"slices"
 	"sort"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -187,7 +189,7 @@ func (app *Application) refreshPublicStructures(ctx context.Context, allowance *
 		logging.Errorf("worker: public structures: commit: %v", err)
 		return 0, false
 	}
-	app.recordMarketFetch(ctx, publicStructuresKind, fetchStateOK, "")
+	app.recordMarketFetch(ctx, publicStructuresKind, module.FetchStateOK, "")
 	return 1, false
 }
 
@@ -256,7 +258,7 @@ func (app *Application) advancePublicContractRegion(ctx context.Context, regionI
 				logging.Errorf("worker: public contracts: complete %d: %v", regionID, err)
 				return pages, false
 			}
-			app.recordMarketFetch(ctx, kind, fetchStateOK, "")
+			app.recordMarketFetch(ctx, kind, module.FetchStateOK, "")
 			return pages, false
 		}
 		if !allowance.Take() {
@@ -281,7 +283,7 @@ func (app *Application) advancePublicContractRegion(ctx context.Context, regionI
 		}
 		pages++
 		if last {
-			app.recordMarketFetch(ctx, kind, fetchStateOK, "")
+			app.recordMarketFetch(ctx, kind, module.FetchStateOK, "")
 			return pages, false
 		}
 		state.NextPage++

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -131,8 +132,8 @@ func TestIntelChannels(t *testing.T) {
 	}
 
 	// An alliance grant reaches the stranger's corporation through its record.
-	payload, _ := json.Marshal(corporationRecordPayload{Corp: esi.Corporation{Name: "Other", AllianceID: alliance}})
-	if err := q.SetCorporationRecord(ctx, db.SetCorporationRecordParams{CorporationID: otherCorp, Payload: string(payload), State: orgStateReady, FetchedAt: timeSet(time.Now())}); err != nil {
+	payload, _ := json.Marshal(module.CorporationRecordPayload{Corp: esi.Corporation{Name: "Other", AllianceID: alliance}})
+	if err := q.SetCorporationRecord(ctx, db.SetCorporationRecordParams{CorporationID: otherCorp, Payload: string(payload), State: module.OrgStateReady, FetchedAt: module.TimeSet(time.Now())}); err != nil {
 		t.Fatal(err)
 	}
 	grant("alliance", alliance, false)

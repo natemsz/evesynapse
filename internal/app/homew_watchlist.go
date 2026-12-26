@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 )
 
@@ -80,9 +81,9 @@ func buildWatchlistHome(ctx context.Context, app *Application, in *widgetInput) 
 	}
 	base := app.watchlistRows(ctx, entries, shared.watchMove, false)
 	hover := app.vizPrefsFor(ctx, shared.userID).SparkHover
-	keys := make([]sparkKey, len(base))
+	keys := make([]module.SparkKey, len(base))
 	for i, r := range base {
-		keys[i] = sparkKey{RegionID: r.RegionID, TypeID: r.TypeID}
+		keys[i] = module.SparkKey{RegionID: r.RegionID, TypeID: r.TypeID}
 	}
 	pairs := app.priceSparkPairs(ctx, keys)
 	for i, r := range base {

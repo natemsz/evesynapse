@@ -3,9 +3,7 @@ package app
 import (
 	"context"
 	"errors"
-	"evesynapse/internal/app/module"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html/template"
 	"net/http"
 	"strconv"
@@ -14,11 +12,14 @@ import (
 	"time"
 	"unicode/utf8"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/htmlsanitize"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -539,7 +540,7 @@ func (app *Application) handleAdminNoticeSave(w http.ResponseWriter, r *http.Req
 			// An edit never sends; the toggle belongs to publishing.
 			in.Urgent = false
 		} else {
-			sent, err := app.queries.CountGlobalNoticeUrgentSince(ctx, timeSet(now.Add(-noticeUrgentWindow)))
+			sent, err := app.queries.CountGlobalNoticeUrgentSince(ctx, module.TimeSet(now.Add(-noticeUrgentWindow)))
 			if err != nil {
 				logging.Errorf("notices: count urgent: %v", err)
 				back("Nothing was saved: the app notification limit could not be checked.")
@@ -585,7 +586,7 @@ func (app *Application) handleAdminNoticeSave(w http.ResponseWriter, r *http.Req
 	}
 	if err == nil && sendUrgent {
 		audit.Action = "urgent"
-		if err = q.MarkGlobalNoticeUrgentSent(ctx, db.MarkGlobalNoticeUrgentSentParams{ID: id, Now: timeSet(now)}); err == nil {
+		if err = q.MarkGlobalNoticeUrgentSent(ctx, db.MarkGlobalNoticeUrgentSentParams{ID: id, Now: module.TimeSet(now)}); err == nil {
 			err = q.InsertGlobalNoticeAudit(ctx, audit)
 		}
 	}
@@ -643,7 +644,7 @@ func (app *Application) handleAdminNoticeRetire(w http.ResponseWriter, r *http.R
 	}
 	defer tx.Rollback(ctx)
 	q := app.queries.WithTx(tx)
-	n, err := q.RetireGlobalNotice(ctx, db.RetireGlobalNoticeParams{ID: id, Now: timeSet(now)})
+	n, err := q.RetireGlobalNotice(ctx, db.RetireGlobalNoticeParams{ID: id, Now: module.TimeSet(now)})
 	if err == nil && n == 0 {
 		back("Nothing changed: that notice was already retired.")
 		return

@@ -13,6 +13,7 @@ import (
 
 	json "github.com/goccy/go-json"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 )
@@ -719,7 +720,7 @@ func (s *homeShared) QueueEnds() map[int64]time.Time {
 			if !b.queueKnown {
 				continue
 			}
-			if t, ok := parseRFC3339(lastQueueFinish(b.queue)); ok {
+			if t, ok := module.ParseRFC3339(lastQueueFinish(b.queue)); ok {
 				s.queueEnds[b.ch.CharacterID] = t
 			}
 		}

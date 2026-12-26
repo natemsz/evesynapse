@@ -262,12 +262,6 @@ func trailingReadings(name string) []nameCandidate {
 	return out
 }
 
-// mutationBase strips one mutation prefix (fitview.MutationPrefixes:
-// "Abyssal ", "Mutated " or a mutaplasmid tier word) from a name.
-func mutationBase(name string) (string, bool) {
-	return fitview.StripMutationPrefix(name)
-}
-
 // candidates builds a line's readings in precedence order:
 // as typed, with a trailing quantity read off, and each of
 // those with a mutation prefix stripped.
@@ -277,7 +271,7 @@ func candidates(name string, qty int64, qtyExplicit bool) []nameCandidate {
 		out = append(out, trailingReadings(name)...)
 	}
 	for _, c := range append([]nameCandidate{}, out...) {
-		if base, ok := mutationBase(c.Name); ok {
+		if base, ok := fitview.StripMutationPrefix(c.Name); ok {
 			out = append(out, nameCandidate{Name: base, Qty: c.Qty, AbyssalBase: true})
 		}
 	}
@@ -291,7 +285,7 @@ func candidates(name string, qty int64, qtyExplicit bool) []nameCandidate {
 // as linked second. Quantity is 1: the link is one item,
 // whatever quantity text surrounds it.
 func linkCandidates(name string) []nameCandidate {
-	if base, ok := mutationBase(name); ok {
+	if base, ok := fitview.StripMutationPrefix(name); ok {
 		return []nameCandidate{
 			{Name: base, Qty: 1, AbyssalBase: true},
 			{Name: name, Qty: 1},

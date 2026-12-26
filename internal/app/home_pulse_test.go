@@ -16,6 +16,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/standing"
 )
 
 const pulseTestCorp = int64(98000100)
@@ -129,7 +130,7 @@ func TestRoleSetsUseESINames(t *testing.T) {
 		"upkeep":           upkeepRoles,
 	} {
 		for _, role := range set {
-			if !validEVECorpRole(role) {
+			if !standing.ValidEVECorpRole(role) {
 				t.Errorf("%s gates on %q, which is not an ESI corporation role name", name, role)
 			}
 		}

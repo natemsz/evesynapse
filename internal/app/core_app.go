@@ -11,7 +11,6 @@ import (
 	"context"
 	"database/sql"
 	"embed"
-	"evesynapse/internal/standing"
 	"fmt"
 	"html/template"
 	"io/fs"
@@ -34,7 +33,10 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/fitview"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/pricing"
+	"evesynapse/internal/standing"
 	"evesynapse/internal/store"
 	"evesynapse/internal/webpush"
 )
@@ -234,7 +236,7 @@ type Application struct {
 	// built once for ESI's latest history day, historyHeldDay
 	// (historyHeldPairs). Guarded by historyLaneMu.
 	historyHeldDay time.Time
-	historyHeld    []marketKey
+	historyHeld    []module.MarketKey
 	// intelAnalysisMu serializes the intel reports' name and
 	// affiliation lookups (intel_analysis.go).
 	intelAnalysisMu sync.Mutex
@@ -1149,9 +1151,9 @@ func (app *Application) ConstellationName(id int64) (string, bool) {
 	return app.esi.CachedConstellationName(id)
 }
 
-func (app *Application) FormatFinish(ts string) string { return formatFinish(ts) }
+func (app *Application) FormatFinish(ts string) string { return humanize.Finish(ts) }
 
-func (app *Application) HumanizeEnum(s string) string { return humanizeEnum(s) }
+func (app *Application) HumanizeEnum(s string) string { return module.HumanizeEnum(s) }
 
 func (app *Application) WarDetailWindow() int { return maxWarsShown }
 
@@ -1324,7 +1326,7 @@ func (app *Application) MarketRegions() []module.RegionOption {
 }
 
 func (app *Application) MarketHubStation(regionID int64) (int64, bool) {
-	id, ok := marketHubStations[regionID]
+	id, ok := pricing.HubStations[regionID]
 	return id, ok
 }
 

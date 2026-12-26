@@ -14,6 +14,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -277,7 +278,7 @@ func (b *analyticsBuild) nowStrip(v *esiDetailsView) {
 	if any {
 		nDates := make([]string, 60)
 		for i := range 60 {
-			nDates[i] = adminTipDate(from.Add(time.Duration(i) * time.Minute))
+			nDates[i] = humanize.Moment(from.Add(time.Duration(i) * time.Minute))
 		}
 		nTicks := adminTimeTicks(from, from.Add(30*time.Minute), to, false)
 		v.NowChart = stackedBarsChartSVG([]adminBarSeries{

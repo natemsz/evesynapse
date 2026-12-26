@@ -19,6 +19,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
 	"evesynapse/internal/pricing"
@@ -225,12 +226,12 @@ func (app *Application) attachStatPack(ctx context.Context, item *marketItem, vi
 		if orders <= 0 || units <= 0 {
 			return ""
 		}
-		return iskCompact(float64(units)) + " (" + strconv.Itoa(orders) + ")"
+		return humanize.ISKCompact(float64(units)) + " (" + strconv.Itoa(orders) + ")"
 	}
 	sell := statSideRow{Label: "Sell orders", Side: "sell", Has: own.SellOrders > 0,
-		Best: "—", Orders: esi.FormatInt(own.SellOrders), Volume: iskCompact(float64(own.SellVolume)), VolumeFull: esi.FormatInt(own.SellVolume)}
+		Best: "—", Orders: esi.FormatInt(own.SellOrders), Volume: humanize.ISKCompact(float64(own.SellVolume)), VolumeFull: esi.FormatInt(own.SellVolume)}
 	buy := statSideRow{Label: "Buy orders", Side: "buy", Has: own.BuyOrders > 0,
-		Best: "—", Orders: esi.FormatInt(own.BuyOrders), Volume: iskCompact(float64(own.BuyVolume)), VolumeFull: esi.FormatInt(own.BuyVolume)}
+		Best: "—", Orders: esi.FormatInt(own.BuyOrders), Volume: humanize.ISKCompact(float64(own.BuyVolume)), VolumeFull: esi.FormatInt(own.BuyVolume)}
 	if hasIP {
 		sell.Best, sell.Near, sell.NearFull = isk(ip.AskBest), compactNear(ip.AskNearVol, ip.AskNearOrders), nearDepthText(ip.AskNearVol, ip.AskNearOrders)
 		buy.Best, buy.Near, buy.NearFull = isk(ip.BidBest), compactNear(ip.BidNearVol, ip.BidNearOrders), nearDepthText(ip.BidNearVol, ip.BidNearOrders)
@@ -273,7 +274,7 @@ func (app *Application) attachStatPack(ctx context.Context, item *marketItem, vi
 	}
 	view.HistoryDays = own.HistoryDays
 	if own.AvgDailyVolume30d > 0 {
-		view.TradedPerDay = iskCompact(own.AvgDailyVolume30d)
+		view.TradedPerDay = humanize.ISKCompact(own.AvgDailyVolume30d)
 		view.TradedPerDayFull = esi.FormatInt(int64(math.Round(own.AvgDailyVolume30d)))
 	}
 	// The book chart's read window: with the account's book_depth
@@ -298,7 +299,7 @@ func (app *Application) attachStatPack(ctx context.Context, item *marketItem, vi
 	// broker fees and sales tax at the region hub's station, for
 	// the viewer: the same rates as the spread card above.
 	var broker, salesTax float64
-	if stationID, ok := marketHubStations[item.RegionID]; ok {
+	if stationID, ok := pricing.HubStations[item.RegionID]; ok {
 		broker, salesTax, _ = app.tradeRatesFor(ctx, viewer, stationID)
 	} else {
 		broker, salesTax = app.tradeRatesNoStation(viewer)

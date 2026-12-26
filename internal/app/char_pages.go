@@ -30,7 +30,7 @@ import (
 // character, then the first linked character), and the switcher
 // links pointing at path. A nil slice with a nil error means the
 // session carries no user or the user has no characters yet.
-func (app *Application) pickCharacter(ctx context.Context, r *http.Request) ([]db.Character, db.Character, []assetCharLink, error) {
+func (app *Application) pickCharacter(ctx context.Context, r *http.Request) ([]db.Character, db.Character, []module.CharLink, error) {
 	userID := app.userID(ctx)
 	if userID == 0 {
 		// Dev-login sessions carry no user; nothing to show.
@@ -73,9 +73,9 @@ func (app *Application) pickCharacter(ctx context.Context, r *http.Request) ([]d
 		active = characters[0]
 	}
 
-	links := make([]assetCharLink, 0, len(characters))
+	links := make([]module.CharLink, 0, len(characters))
 	for _, ch := range characters {
-		links = append(links, assetCharLink{
+		links = append(links, module.CharLink{
 			ID:     ch.CharacterID,
 			Name:   ch.Name,
 			Active: ch.CharacterID == active.CharacterID,
@@ -120,12 +120,6 @@ func (app *Application) LocationTitle(ctx context.Context, id int64, locType str
 		return fmt.Sprintf("System #%d", id)
 	}
 }
-
-// humanDuration (mirrored by plan.js dur: change both) renders a
-// duration compactly for "time remaining"
-// labels: "2d 3h", "3h 12m", "45m", "<1m". Non-positive durations
-// render "<1m"; callers that care check the sign themselves.
-func humanDuration(d time.Duration) string { return humanize.Duration(d) }
 
 // ---------------------------------------------------------------------------
 // Character page: live state (location/ship/online), jump fatigue,
@@ -190,8 +184,8 @@ type characterView struct {
 	SystemSec     string
 	RegionID      int64
 	RegionName    string
-	DockedAt      string   // station/structure title, "" when in space
-	DockedRef     placeRef // DockedAt classified for the link policy (station, structure, or plain text)
+	DockedAt      string          // station/structure title, "" when in space
+	DockedRef     module.PlaceRef // DockedAt classified for the link policy (station, structure, or plain text)
 	ShipKnown     bool
 	ShipTypeName  string
 	ShipGroupName string
@@ -370,8 +364,8 @@ func (app *Application) fillCharacterStatus(ctx context.Context, ch db.Character
 	if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapOnline, &online) {
 		view.OnlineKnown = true
 		view.Online = online.Online
-		view.LastLogin = formatFinish(online.LastLogin)
-		view.LastLogout = formatFinish(online.LastLogout)
+		view.LastLogin = humanize.Finish(online.LastLogin)
+		view.LastLogout = humanize.Finish(online.LastLogout)
 		view.Logins = esi.FormatInt(online.Logins)
 	}
 }
@@ -430,11 +424,11 @@ func (app *Application) fillCharacterFatigue(ctx context.Context, ch db.Characte
 	var fatigue esi.Fatigue
 	if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapFatigue, &fatigue) {
 		view.FatigueKnown = true
-		view.LastJump = formatFinish(fatigue.LastJumpDate)
-		view.FatigueUntil = formatFinish(fatigue.JumpFatigueExpireDate)
+		view.LastJump = humanize.Finish(fatigue.LastJumpDate)
+		view.FatigueUntil = humanize.Finish(fatigue.JumpFatigueExpireDate)
 		if t, err := time.Parse(time.RFC3339, fatigue.JumpFatigueExpireDate); err == nil {
 			if left := time.Until(t); left > 0 {
-				view.FatigueLeft = humanDuration(left) + " remaining"
+				view.FatigueLeft = humanize.Duration(left) + " remaining"
 			} else {
 				view.FatigueLeft = "ready"
 			}
@@ -482,7 +476,7 @@ func (app *Application) fillCharacterImplantsAndClones(ctx context.Context, ch d
 	if clonesLoaded {
 		view.ClonesKnown = true
 		view.HomeLocation = app.LocationTitle(ctx, clones.HomeLocation.LocationID, clones.HomeLocation.LocationType)
-		view.LastCloneJump = formatFinish(clones.LastCloneJumpDate)
+		view.LastCloneJump = humanize.Finish(clones.LastCloneJumpDate)
 		view.LastCloneJumpRaw = clones.LastCloneJumpDate
 		// Pilot-given clone names (ESI has no naming API).
 		customNames := map[int64]string{}
@@ -671,7 +665,7 @@ func (app *Application) fillCharacterQueue(ctx context.Context, ch db.Character,
 		if head := queueHead(queue, now); head != nil {
 			if t, err := time.Parse(time.RFC3339, head.FinishDate); err == nil {
 				view.TrainingFinish = t.UTC().Format(time.RFC3339)
-				view.TrainingLeft = "in " + humanDuration(t.Sub(now))
+				view.TrainingLeft = "in " + humanize.Duration(t.Sub(now))
 			}
 		}
 		if live := liveSkillqueue(queue, now); len(live) > 0 {
@@ -789,7 +783,7 @@ func agoLabel(d time.Duration) string {
 	if d < time.Minute {
 		return "just now"
 	}
-	return humanDuration(d) + " ago"
+	return humanize.Duration(d) + " ago"
 }
 
 // romanLevelNum reads a roman skill level (I..V) back to its
@@ -853,9 +847,9 @@ func (app *Application) fillCharacterPI(ctx context.Context, ch db.Character, vi
 	view.PIColonies = pi.Colonies
 	view.PIExpired = pi.Expired
 	if pi.SoonestOK {
-		view.PISoonest = formatFinish(pi.Soonest.UTC().Format(time.RFC3339))
+		view.PISoonest = humanize.Finish(pi.Soonest.UTC().Format(time.RFC3339))
 		if left := time.Until(pi.Soonest); left > 0 {
-			view.PISoonestIn = "in " + humanDuration(left)
+			view.PISoonestIn = "in " + humanize.Duration(left)
 		}
 	}
 }

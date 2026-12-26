@@ -8,6 +8,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
 )
@@ -189,7 +190,7 @@ func (app *Application) briefingWaitingLines(ctx context.Context, userID int64, 
 			n := int(c.PendingCount)
 			href := communityPath(c.Slug)
 			lines = append(lines, briefingLine{
-				html: fmt.Sprintf(`%d pilot%s ask%s to join <a href="%s">%s</a>.`, n, pluralSuffix(n), pluralVerb(n), href, template.HTMLEscapeString(c.Name)),
+				html: fmt.Sprintf(`%d pilot%s ask%s to join <a href="%s">%s</a>.`, n, humanize.PluralSuffix(n), pluralVerb(n), href, template.HTMLEscapeString(c.Name)),
 				Rank: briefingJoinRequests, key: fmt.Sprintf("join|%d", c.ID), href: href,
 			})
 		}
@@ -205,9 +206,9 @@ func (app *Application) briefingWaitingLines(ctx context.Context, userID int64, 
 func (app *Application) briefingSRPLines(ctx context.Context, userID int64, communities []db.ListCommunitiesForCharactersRow) []briefingLine {
 	var lines []briefingLine
 	for _, w := range app.srpWaitingFor(ctx, userID, communities) {
-		html := fmt.Sprintf(`%d ship replacement claim%s wait%s for review in <a href="%s">%s</a>`, w.Open, pluralSuffix(w.Open), pluralVerb(w.Open), w.Href, template.HTMLEscapeString(w.Name))
+		html := fmt.Sprintf(`%d ship replacement claim%s wait%s for review in <a href="%s">%s</a>`, w.Open, humanize.PluralSuffix(w.Open), pluralVerb(w.Open), w.Href, template.HTMLEscapeString(w.Name))
 		if w.Owed > 0 {
-			html += ", " + iskCompact(w.Owed) + " ISK suggested"
+			html += ", " + humanize.ISKCompact(w.Owed) + " ISK suggested"
 		}
 		lines = append(lines, briefingLine{html: html + ".", Rank: briefingSRPReview, key: "srp|" + w.Owner.Key(), href: w.Href})
 	}
@@ -216,7 +217,7 @@ func (app *Application) briefingSRPLines(ctx context.Context, userID int64, comm
 
 // srpWaiting is one owner's ship replacement claims waiting for review.
 type srpWaiting struct {
-	Owner orgOwner
+	Owner standing.Owner
 	Name  string
 	Href  string
 	Open  int
@@ -224,7 +225,7 @@ type srpWaiting struct {
 }
 
 // OwedText is what the waiting claims would pay, short.
-func (w srpWaiting) OwedText() string { return iskCompact(w.Owed) }
+func (w srpWaiting) OwedText() string { return humanize.ISKCompact(w.Owed) }
 
 // srpWaitingFor is, for each owner whose ship replacement claims the
 // account may answer, how many wait for review and what they would pay.
@@ -237,9 +238,9 @@ func (app *Application) srpWaitingFor(ctx context.Context, userID int64, communi
 	if err != nil {
 		logging.Errorf("home: corporations of user %d: %v", userID, err)
 	}
-	seen := map[orgOwner]bool{}
-	var owners []orgOwner
-	add := func(o orgOwner) {
+	seen := map[standing.Owner]bool{}
+	var owners []standing.Owner
+	add := func(o standing.Owner) {
 		if o.ID != 0 && !seen[o] && len(owners) < briefingOwnersCap {
 			seen[o] = true
 			owners = append(owners, o)
@@ -249,17 +250,17 @@ func (app *Application) srpWaitingFor(ctx context.Context, userID int64, communi
 		if row.CorporationID == 0 {
 			continue
 		}
-		add(orgOwner{Kind: ownerCorporation, ID: row.CorporationID})
+		add(standing.Owner{Kind: standing.OwnerCorporation, ID: row.CorporationID})
 		if alliance, _ := app.CorpAlliance(ctx, row.CorporationID); alliance != 0 {
-			add(orgOwner{Kind: ownerAlliance, ID: alliance})
+			add(standing.Owner{Kind: standing.OwnerAlliance, ID: alliance})
 		}
 	}
 	for _, c := range communities {
 		if c.State == "active" {
-			add(orgOwner{Kind: ownerCommunity, ID: c.ID})
+			add(standing.Owner{Kind: standing.OwnerCommunity, ID: c.ID})
 		}
 	}
-	var st orgStanding
+	var st standing.Standing
 	var stOK, stTried bool
 	var out []srpWaiting
 	for _, o := range owners {

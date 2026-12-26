@@ -1,9 +1,10 @@
 package module
 
 import (
+	"fmt"
+
 	"evesynapse/internal/esi"
 	"evesynapse/internal/humanize"
-	"fmt"
 )
 
 // FleetLeadersPath is the public fleet leaderboard.

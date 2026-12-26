@@ -3,16 +3,17 @@ package app
 import (
 	"context"
 	"errors"
-	"evesynapse/internal/app/module"
-	json "github.com/goccy/go-json"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------

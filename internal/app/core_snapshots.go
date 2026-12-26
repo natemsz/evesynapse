@@ -10,15 +10,15 @@ import (
 	"sync"
 	"time"
 
-	db "evesynapse/internal/db/sqlc"
-	"evesynapse/internal/esi"
-
 	// json is goccy/go-json under the standard library's name: it
 	// decodes the stored snapshot payloads faster than
 	// encoding/json with identical results (TestAppDecoderParity
 	// in decode_parity_test.go).
 	json "github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
+
+	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/esi"
 )
 
 // LoadSnapshot decodes the stored snapshot payload for

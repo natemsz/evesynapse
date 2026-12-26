@@ -8,13 +8,14 @@ package app
 import (
 	"context"
 	"errors"
-	"evesynapse/internal/app/module"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"net/http"
 	"strconv"
 	"time"
 
+	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -174,14 +175,14 @@ func (app *Application) drainCorporationRecord(ctx context.Context, id int64, al
 	var corp esi.Corporation
 	if found, settled, limited := app.fetchRecord(ctx, "corporation", "/corporations/%d/", id, &corp, func() error {
 		return app.setCorporationRecord(ctx, db.SetCorporationRecordParams{
-			CorporationID: id, Payload: "", State: orgStateMissing, FetchedAt: timeSet(now),
+			CorporationID: id, Payload: "", State: orgStateMissing, FetchedAt: module.TimeSet(now),
 		})
 	}); !found {
 		return settled, limited
 	}
 	app.esi.StoreCorpName(id, corp.Name)
 
-	payload := corporationRecordPayload{Corp: corp}
+	payload := module.CorporationRecordPayload{Corp: corp}
 	// One hop out: the alliance this corporation is in.
 	if corp.AllianceID > 0 {
 		if err := app.WantAlliance(ctx, corp.AllianceID, wantHop); err != nil {
@@ -210,7 +211,7 @@ func (app *Application) drainCorporationRecord(ctx context.Context, id int64, al
 		return false, false
 	}
 	if err := app.setCorporationRecord(ctx, db.SetCorporationRecordParams{
-		CorporationID: id, Payload: string(encoded), State: orgStateReady, FetchedAt: timeSet(now),
+		CorporationID: id, Payload: string(encoded), State: module.OrgStateReady, FetchedAt: module.TimeSet(now),
 	}); err != nil {
 		logging.Errorf("worker: corporation records: store record for %d: %v", id, err)
 		return false, false
@@ -236,14 +237,14 @@ func (app *Application) drainAllianceRecord(ctx context.Context, id int64, allow
 	var alliance esi.Alliance
 	if found, settled, limited := app.fetchRecord(ctx, "alliance", "/alliances/%d/", id, &alliance, func() error {
 		return app.setAllianceRecord(ctx, db.SetAllianceRecordParams{
-			AllianceID: id, Payload: "", State: orgStateMissing, FetchedAt: timeSet(now),
+			AllianceID: id, Payload: "", State: orgStateMissing, FetchedAt: module.TimeSet(now),
 		})
 	}); !found {
 		return settled, limited
 	}
 	app.esi.StoreAllianceName(id, alliance.Name)
 
-	payload := allianceRecordPayload{Alliance: alliance}
+	payload := module.AllianceRecordPayload{Alliance: alliance}
 
 	if allowance.take() {
 		var corpIDs []int64
@@ -265,7 +266,7 @@ func (app *Application) drainAllianceRecord(ctx context.Context, id int64, allow
 				return false, true
 			}
 			for _, corpID := range corpIDs {
-				payload.Corporations = append(payload.Corporations, allianceMemberCorp{ID: corpID, Name: names[corpID]})
+				payload.Corporations = append(payload.Corporations, module.AllianceMemberCorp{ID: corpID, Name: names[corpID]})
 			}
 			// The roster doubles as the corporation universe's
 			// index: queue a public record for every member so
@@ -284,7 +285,7 @@ func (app *Application) drainAllianceRecord(ctx context.Context, id int64, allow
 		return false, false
 	}
 	if err := app.setAllianceRecord(ctx, db.SetAllianceRecordParams{
-		AllianceID: id, Payload: string(encoded), State: orgStateReady, FetchedAt: timeSet(now),
+		AllianceID: id, Payload: string(encoded), State: module.OrgStateReady, FetchedAt: module.TimeSet(now),
 	}); err != nil {
 		logging.Errorf("worker: alliance records: store record for %d: %v", id, err)
 		return false, false

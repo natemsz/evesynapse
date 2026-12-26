@@ -2,7 +2,6 @@ package app
 
 import (
 	"errors"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"net"
 	"net/url"
@@ -11,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/dotenv"
 	"evesynapse/internal/logging"
 )

@@ -176,15 +176,15 @@ func TestFetchGatesFailOpen(t *testing.T) {
 	}
 
 	withModules(t)
-	if app.deferFetch(ctx, module.FetchKindTypeName, "1", now) || app.urgentHistory(ctx, marketKey{RegionID: 1, TypeID: 2}) {
+	if app.deferFetch(ctx, module.FetchKindTypeName, "1", now) || app.urgentHistory(ctx, module.MarketKey{RegionID: 1, TypeID: 2}) {
 		t.Error("with no gate registered a fetch was deferred")
 	}
 	withModules(t, mod("a", stubGate{panicNow: true}))
-	if app.deferFetch(ctx, module.FetchKindTypeName, "1", now) || app.urgentHistory(ctx, marketKey{RegionID: 1, TypeID: 2}) {
+	if app.deferFetch(ctx, module.FetchKindTypeName, "1", now) || app.urgentHistory(ctx, module.MarketKey{RegionID: 1, TypeID: 2}) {
 		t.Error("a panicking gate deferred a fetch; it must read as fetch normally")
 	}
 	withModules(t, mod("a", stubGate{panicNow: true}), mod("b", stubGate{defer_: true, urgent: true}))
-	if !app.deferFetch(ctx, module.FetchKindTypeName, "1", now) || !app.urgentHistory(ctx, marketKey{RegionID: 1, TypeID: 2}) {
+	if !app.deferFetch(ctx, module.FetchKindTypeName, "1", now) || !app.urgentHistory(ctx, module.MarketKey{RegionID: 1, TypeID: 2}) {
 		t.Error("a working gate after a broken one did not answer")
 	}
 }

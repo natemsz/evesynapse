@@ -3,44 +3,18 @@ package app
 import (
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"slices"
 	"strconv"
 	"strings"
 
+	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
 )
-
-// The standing model itself is the pure package internal/standing; core
-// keeps its names for it and the loader (standingFor) below.
-type (
-	orgOwner    = standing.Owner
-	orgStanding = standing.Standing
-)
-
-const (
-	ownerCorporation = standing.OwnerCorporation
-	ownerAlliance    = standing.OwnerAlliance
-	ownerCommunity   = standing.OwnerCommunity
-
-	ruleLinked  = standing.RuleLinked
-	ruleMember  = standing.RuleMember
-	ruleCorp    = standing.RuleCorp
-	ruleCEO     = standing.RuleCEO
-	ruleEVERole = standing.RuleEVERole
-	ruleGroup   = standing.RuleGroup
-)
-
-var eveCorpRoles = standing.EVECorpRoles
-
-func validEVECorpRole(name string) bool                { return standing.ValidEVECorpRole(name) }
-func holdsDirector(roles []string) bool                { return standing.HoldsDirector(roles) }
-func parseOrgOwner(raw string) (orgOwner, bool)        { return standing.ParseOwner(raw) }
-func parseAnyOwner(raw string) (orgOwner, bool)        { return standing.ParseAnyOwner(raw) }
-func ownersInclude(owners []orgOwner, o orgOwner) bool { return standing.Includes(owners, o) }
 
 // ---------------------------------------------------------------------------
 // Standing: who directs, belongs to or holds a role in an owner. An
@@ -63,11 +37,11 @@ func ownersInclude(owners []orgOwner, o orgOwner) bool { return standing.Include
 // look finds it.
 func (app *Application) CorpAlliance(ctx context.Context, corpID int64) (allianceID, executorCorpID int64) {
 	rec, err := app.queries.GetCorporationRecord(ctx, corpID)
-	if err != nil || rec.State != orgStateReady || rec.Payload == "" {
+	if err != nil || rec.State != module.OrgStateReady || rec.Payload == "" {
 		app.notePageWantFromContext(ctx, pageWantCorporation, corpID)
 		return 0, 0
 	}
-	var payload corporationRecordPayload
+	var payload module.CorporationRecordPayload
 	if json.Unmarshal([]byte(rec.Payload), &payload) != nil || payload.Corp.AllianceID == 0 {
 		return 0, 0
 	}
@@ -76,15 +50,15 @@ func (app *Application) CorpAlliance(ctx context.Context, corpID int64) (allianc
 
 // ManageableOwners lists the corporations and alliances whose servers
 // an account may manage, in the order of its characters.
-func (app *Application) ManageableOwners(ctx context.Context, userID int64) []orgOwner {
+func (app *Application) ManageableOwners(ctx context.Context, userID int64) []standing.Owner {
 	rows, err := app.queries.ListWorkingCharacterCorporationsByUser(ctx, userID)
 	if err != nil {
 		logging.Errorf("discord: characters of user %d: %v", userID, err)
 		return nil
 	}
 	seen := map[string]bool{}
-	var out []orgOwner
-	add := func(o orgOwner) {
+	var out []standing.Owner
+	add := func(o standing.Owner) {
 		if !seen[o.Key()] {
 			seen[o.Key()] = true
 			out = append(out, o)
@@ -95,26 +69,26 @@ func (app *Application) ManageableOwners(ctx context.Context, userID int64) []or
 			continue
 		}
 		var roles esi.CharacterRoles
-		if !app.LoadSnapshot(ctx, row.CharacterID, esi.SnapCorpRoles, &roles) || !holdsDirector(roles.Roles) {
+		if !app.LoadSnapshot(ctx, row.CharacterID, esi.SnapCorpRoles, &roles) || !standing.HoldsDirector(roles.Roles) {
 			continue
 		}
-		add(orgOwner{Kind: ownerCorporation, ID: row.CorporationID})
+		add(standing.Owner{Kind: standing.OwnerCorporation, ID: row.CorporationID})
 		if alliance, executor := app.CorpAlliance(ctx, row.CorporationID); alliance != 0 && executor == row.CorporationID {
-			add(orgOwner{Kind: ownerAlliance, ID: alliance})
+			add(standing.Owner{Kind: standing.OwnerAlliance, ID: alliance})
 		}
 	}
 	return out
 }
 
 // OwnerName is how an owner is shown.
-func (app *Application) OwnerName(ctx context.Context, o orgOwner) string {
+func (app *Application) OwnerName(ctx context.Context, o standing.Owner) string {
 	switch o.Kind {
-	case ownerAlliance:
+	case standing.OwnerAlliance:
 		if name, ok := app.resolvedAllianceName(ctx, o.ID); ok && name != "" {
 			return name
 		}
 		return fmt.Sprintf("Alliance #%d", o.ID)
-	case ownerCommunity:
+	case standing.OwnerCommunity:
 		if community, err := app.queries.GetCommunity(ctx, o.ID); err == nil {
 			return community.Name
 		}
@@ -132,11 +106,11 @@ type whoChoice struct {
 // OwnerCorporations lists the corporations that belong to an owner: the
 // corporation itself, or the corporations of the alliance that
 // EveSynapse has linked characters in. No other kind of owner has any.
-func (app *Application) OwnerCorporations(ctx context.Context, owner orgOwner) []int64 {
+func (app *Application) OwnerCorporations(ctx context.Context, owner standing.Owner) []int64 {
 	switch owner.Kind {
-	case ownerCorporation:
+	case standing.OwnerCorporation:
 		return []int64{owner.ID}
-	case ownerAlliance:
+	case standing.OwnerAlliance:
 	default:
 		return nil
 	}
@@ -155,22 +129,22 @@ func (app *Application) OwnerCorporations(ctx context.Context, owner orgOwner) [
 }
 
 // whoChoices lists what a rule in an owner's server can be about.
-func (app *Application) whoChoices(ctx context.Context, owner orgOwner) []whoChoice {
+func (app *Application) whoChoices(ctx context.Context, owner standing.Owner) []whoChoice {
 	var out []whoChoice
 	switch owner.Kind {
-	case ownerCommunity:
+	case standing.OwnerCommunity:
 		// A community has no in-game roles, CEO or corporations.
-		out = []whoChoice{{ruleMember, "Members of the community"}}
+		out = []whoChoice{{standing.RuleMember, "Members of the community"}}
 	default:
 		out = []whoChoice{
-			{ruleLinked, "Everyone who has connected EveSynapse"},
-			{ruleMember, "Members of the " + owner.Kind},
-			{ruleCEO, "CEO"},
+			{standing.RuleLinked, "Everyone who has connected EveSynapse"},
+			{standing.RuleMember, "Members of the " + owner.Kind},
+			{standing.RuleCEO, "CEO"},
 		}
-		if owner.Kind == ownerAlliance {
+		if owner.Kind == standing.OwnerAlliance {
 			out[2].Label = "CEOs of its corporations"
 			for _, corp := range app.OwnerCorporations(ctx, owner) {
-				out = append(out, whoChoice{ruleCorp + ":" + strconv.FormatInt(corp, 10), "Members of " + app.CorpDisplayName(ctx, corp)})
+				out = append(out, whoChoice{standing.RuleCorp + ":" + strconv.FormatInt(corp, 10), "Members of " + app.CorpDisplayName(ctx, corp)})
 			}
 		}
 	}
@@ -180,9 +154,9 @@ func (app *Application) whoChoices(ctx context.Context, owner orgOwner) []whoCho
 		logging.Errorf("discord: groups of %s: %v", owner.Key(), err)
 	}
 	for _, group := range groups {
-		out = append(out, whoChoice{ruleGroup + ":" + strconv.FormatInt(group.ID, 10), "Group: " + group.Name})
+		out = append(out, whoChoice{standing.RuleGroup + ":" + strconv.FormatInt(group.ID, 10), "Group: " + group.Name})
 	}
-	if owner.Kind != ownerCommunity {
+	if owner.Kind != standing.OwnerCommunity {
 		out = append(out, eveRoleChoices()...)
 	}
 	return out
@@ -190,31 +164,31 @@ func (app *Application) whoChoices(ctx context.Context, owner orgOwner) []whoCho
 
 // eveRoleChoices is every in-game corporation role a rule can name.
 func eveRoleChoices() []whoChoice {
-	out := make([]whoChoice, 0, len(eveCorpRoles))
-	for _, role := range eveCorpRoles {
-		out = append(out, whoChoice{ruleEVERole + ":" + role, "In-game role: " + strings.ReplaceAll(role, "_", " ")})
+	out := make([]whoChoice, 0, len(standing.EVECorpRoles))
+	for _, role := range standing.EVECorpRoles {
+		out = append(out, whoChoice{standing.RuleEVERole + ":" + role, "In-game role: " + strings.ReplaceAll(role, "_", " ")})
 	}
 	return out
 }
 
 // ruleWho says in words who a stored rule is about.
-func (app *Application) ruleWho(ctx context.Context, owner orgOwner, rule db.DiscordRoleRule) string {
+func (app *Application) ruleWho(ctx context.Context, owner standing.Owner, rule db.DiscordRoleRule) string {
 	switch rule.Kind {
-	case ruleLinked:
+	case standing.RuleLinked:
 		return "Everyone who has connected EveSynapse"
-	case ruleMember:
+	case standing.RuleMember:
 		return "Members of the " + owner.Kind
-	case ruleCEO:
-		if owner.Kind == ownerAlliance {
+	case standing.RuleCEO:
+		if owner.Kind == standing.OwnerAlliance {
 			return "CEOs of its corporations"
 		}
 		return "CEO"
-	case ruleCorp:
+	case standing.RuleCorp:
 		corp, _ := strconv.ParseInt(rule.Ref, 10, 64)
 		return "Members of " + app.CorpDisplayName(ctx, corp)
-	case ruleEVERole:
+	case standing.RuleEVERole:
 		return "In-game role: " + strings.ReplaceAll(rule.Ref, "_", " ")
-	case ruleGroup:
+	case standing.RuleGroup:
 		id, _ := strconv.ParseInt(rule.Ref, 10, 64)
 		if group, err := app.queries.GetOrgGroup(ctx, id); err == nil {
 			return "Group: " + group.Name
@@ -228,17 +202,17 @@ func (app *Application) ruleWho(ctx context.Context, owner orgOwner, rule db.Dis
 // it is something a rule in this owner's server may be about: a
 // corporation has to belong to the owner, a group has to be the
 // owner's own, an in-game role has to be one that exists.
-func (app *Application) ParseRuleWho(ctx context.Context, owner orgOwner, raw string) (kind, ref string, ok bool) {
+func (app *Application) ParseRuleWho(ctx context.Context, owner standing.Owner, raw string) (kind, ref string, ok bool) {
 	kind, ref, _ = strings.Cut(raw, ":")
-	if owner.Kind == ownerCommunity && kind != ruleMember && kind != ruleGroup {
+	if owner.Kind == standing.OwnerCommunity && kind != standing.RuleMember && kind != standing.RuleGroup {
 		return "", "", false
 	}
 	switch kind {
-	case ruleLinked, ruleMember, ruleCEO:
+	case standing.RuleLinked, standing.RuleMember, standing.RuleCEO:
 		return kind, "", ref == ""
-	case ruleEVERole:
-		return kind, ref, validEVECorpRole(ref)
-	case ruleCorp:
+	case standing.RuleEVERole:
+		return kind, ref, standing.ValidEVECorpRole(ref)
+	case standing.RuleCorp:
 		corp, err := strconv.ParseInt(ref, 10, 64)
 		if err != nil || corp <= 0 {
 			return "", "", false
@@ -246,7 +220,7 @@ func (app *Application) ParseRuleWho(ctx context.Context, owner orgOwner, raw st
 		if slices.Contains(app.OwnerCorporations(ctx, owner), corp) {
 			return kind, strconv.FormatInt(corp, 10), true
 		}
-	case ruleGroup:
+	case standing.RuleGroup:
 		id, err := strconv.ParseInt(ref, 10, 64)
 		if err != nil {
 			return "", "", false
@@ -263,10 +237,10 @@ func (app *Application) ParseRuleWho(ctx context.Context, owner orgOwner, raw st
 // the record has not been fetched.
 func (app *Application) corpCEO(ctx context.Context, corpID int64) int64 {
 	rec, err := app.queries.GetCorporationRecord(ctx, corpID)
-	if err != nil || rec.State != orgStateReady || rec.Payload == "" {
+	if err != nil || rec.State != module.OrgStateReady || rec.Payload == "" {
 		return 0
 	}
-	var payload corporationRecordPayload
+	var payload module.CorporationRecordPayload
 	if json.Unmarshal([]byte(rec.Payload), &payload) != nil {
 		return 0
 	}
@@ -276,14 +250,14 @@ func (app *Application) corpCEO(ctx context.Context, corpID int64) int64 {
 // StandingFor works out an account's standing from stored data: what
 // its working characters hold between them. A corporation whose
 // alliance is not known yet counts for itself only.
-func (app *Application) StandingFor(ctx context.Context, userID int64) (orgStanding, error) {
+func (app *Application) StandingFor(ctx context.Context, userID int64) (standing.Standing, error) {
 	st, _, err := app.standingWithCharacters(ctx, userID)
 	return st, err
 }
 
 // standingWithCharacters is an account's standing and the characters it
 // is made of, from one read of them.
-func (app *Application) standingWithCharacters(ctx context.Context, userID int64) (orgStanding, []accountCharacter, error) {
+func (app *Application) standingWithCharacters(ctx context.Context, userID int64) (standing.Standing, []accountCharacter, error) {
 	st := standing.New()
 	n, err := app.queries.CountLinkedCharactersByUser(ctx, userID)
 	if err != nil || n == 0 {
@@ -306,7 +280,7 @@ type accountCharacter struct {
 	CharacterID   int64
 	CorporationID int64
 	Name          string
-	Standing      orgStanding
+	Standing      standing.Standing
 }
 
 // accountCharacters lists an account's working characters, each with
@@ -384,13 +358,13 @@ func (app *Application) accountCharacters(ctx context.Context, userID int64) ([]
 		// an active member of that community, and for any other group
 		// only while it is in the corporation or alliance the group
 		// belongs to.
-		if m.OwnerKind == ownerCommunity {
+		if m.OwnerKind == standing.OwnerCommunity {
 			if inCommunity[[2]int64{m.CharacterID, m.OwnerID}] {
 				c.Standing.Groups[m.GroupID] = true
 			}
 			continue
 		}
-		if c.CorporationID != 0 && c.Standing.Within(orgOwner{Kind: m.OwnerKind, ID: m.OwnerID}, c.CorporationID) {
+		if c.CorporationID != 0 && c.Standing.Within(standing.Owner{Kind: m.OwnerKind, ID: m.OwnerID}, c.CorporationID) {
 			c.Standing.Groups[m.GroupID] = true
 		}
 	}

@@ -1,10 +1,10 @@
 package buildplanner
 
 import (
-	"evesynapse/internal/app/module"
 	"fmt"
 
 	"evesynapse/internal/app/chainmap"
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )

@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/fitview"
 	"evesynapse/internal/pricing"
-
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------

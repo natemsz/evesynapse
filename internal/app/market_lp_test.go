@@ -2,13 +2,13 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/esi"
 	"math"
 	"strings"
 	"testing"
 	"time"
 
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/esi"
 	"evesynapse/internal/tradefees"
 )
 

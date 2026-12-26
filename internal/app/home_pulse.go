@@ -27,6 +27,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -62,7 +63,7 @@ const (
 
 // holdsAnyRole reports whether roles include any of the wanted
 // in-game corporation roles (case-insensitive, like
-// holdsDirector).
+// standing.HoldsDirector).
 func holdsAnyRole(roles []string, wanted ...string) bool {
 	for _, role := range roles {
 		for _, w := range wanted {
@@ -473,7 +474,7 @@ func (app *Application) pulseJoined(ctx context.Context, ref pulseCorpRef, now t
 			// else the stand-in with a want left for the worker.
 			name = app.DisplayCharacter(ctx, t.CharacterID)
 		}
-		out = append(out, pulseJoin{Name: name, Joined: formatFinish(t.StartDate), At: start})
+		out = append(out, pulseJoin{Name: name, Joined: humanize.Finish(t.StartDate), At: start})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	if len(out) > 5 {
@@ -505,7 +506,7 @@ func (app *Application) pulseChanges(ctx context.Context, corpID int64, kind str
 				text = app.DisplayCharacter(ctx, id)
 			}
 		}
-		out = append(out, pulseChange{Text: text, When: formatFinish(r.At.UTC().Format(time.RFC3339)), At: r.At})
+		out = append(out, pulseChange{Text: text, When: humanize.Finish(r.At.UTC().Format(time.RFC3339)), At: r.At})
 		if len(out) >= 5 {
 			break
 		}
@@ -554,7 +555,7 @@ func (app *Application) pulseMoves(ctx context.Context, ref pulseCorpRef, now ti
 				move: pulseMove{
 					Division: div.Division,
 					Text:     text + " (" + esi.FormatISK(e.Amount) + " ISK)",
-					When:     formatFinish(e.Date),
+					When:     humanize.Finish(e.Date),
 					At:       at,
 				},
 				abs: abs,

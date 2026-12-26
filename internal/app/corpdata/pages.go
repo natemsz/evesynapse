@@ -2,10 +2,6 @@ package corpdata
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/balancechart"
-	"evesynapse/internal/humanize"
-	"evesynapse/internal/standing"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -14,9 +10,13 @@ import (
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
+	"evesynapse/internal/balancechart"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/standing"
 )
 
 // ---------------------------------------------------------------------------

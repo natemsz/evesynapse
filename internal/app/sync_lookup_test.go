@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -175,7 +176,7 @@ func TestAdminShowsOneAccount(t *testing.T) {
 	}
 	// A parked character says why.
 	if err := f.q.SetCharacterLinkState(context.Background(), db.SetCharacterLinkStateParams{
-		CharacterID: fixtureCharB, LinkState: linkStateTokenDead, LinkStateAt: timeSet(time.Now()),
+		CharacterID: fixtureCharB, LinkState: linkStateTokenDead, LinkStateAt: module.TimeSet(time.Now()),
 	}); err != nil {
 		t.Fatal(err)
 	}

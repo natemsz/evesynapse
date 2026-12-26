@@ -18,9 +18,9 @@ import (
 	"strconv"
 	"strings"
 
-	db "evesynapse/internal/db/sqlc"
-
 	"github.com/jackc/pgx/v5"
+
+	db "evesynapse/internal/db/sqlc"
 )
 
 // Querier is the part of the generated queries a sheet reads.

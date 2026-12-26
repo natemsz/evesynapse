@@ -25,7 +25,6 @@ package app
 import (
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"math"
 	"net/http"
 	"sort"
@@ -33,6 +32,9 @@ import (
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/humanize"
@@ -191,7 +193,7 @@ func (app *Application) inferLPPurchase(ctx context.Context, ch db.Character, co
 		q.Tier = "inferred"
 		if assets != nil {
 			q.AssetsBefore = heldOfType(assets.Payload, q.ProductTypeID)
-			q.AssetsAsOf = timeSet(assets.FetchedAt)
+			q.AssetsAsOf = module.TimeSet(assets.FetchedAt)
 		}
 		return q
 	}

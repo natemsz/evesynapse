@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"strings"
+
+	"evesynapse/internal/app/module"
 )
 
 // scannerStationRef resolves one order location to its display
@@ -13,7 +15,7 @@ import (
 // -- never a bare number. Cache-only. The per-render memo keeps
 // row-building loops (scanner, tradefinder, leaderboard) to one
 // resolution per location per render.
-func (app *Application) scannerStationRef(ctx context.Context, memo map[int64]placeRef, locationID int64) placeRef {
+func (app *Application) scannerStationRef(ctx context.Context, memo map[int64]module.PlaceRef, locationID int64) module.PlaceRef {
 	if ref, ok := memo[locationID]; ok {
 		return ref
 	}
@@ -22,22 +24,22 @@ func (app *Application) scannerStationRef(ctx context.Context, memo map[int64]pl
 	return ref
 }
 
-func (app *Application) resolveScannerStationRef(ctx context.Context, locationID int64) placeRef {
+func (app *Application) resolveScannerStationRef(ctx context.Context, locationID int64) module.PlaceRef {
 	if locationID <= 0 {
-		return placeRef{Name: "Player structure"}
+		return module.PlaceRef{Name: "Player structure"}
 	}
 	if isStructureID(locationID) {
 		if name := app.ResolvedStructureTitle(ctx, locationID); name != "" {
 			return app.LinkPlace(ctx, locationID, name)
 		}
-		return placeRef{Name: "Player structure"}
+		return module.PlaceRef{Name: "Player structure"}
 	}
 	title := app.EconLocationTitle(ctx, locationID)
 	if strings.HasPrefix(title, "Station #") || strings.HasPrefix(title, "Structure #") {
 		// The SDE has no name for this place; keep the promise
 		// that the scanner never shows a bare number.
 		title = "Player structure"
-		return placeRef{Name: title}
+		return module.PlaceRef{Name: title}
 	}
 	return app.LinkPlace(ctx, locationID, title)
 }

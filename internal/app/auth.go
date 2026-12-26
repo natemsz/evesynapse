@@ -8,7 +8,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"math/big"
 	"net/http"
 	"net/url"
@@ -19,6 +18,7 @@ import (
 	"time"
 
 	"github.com/alexedwards/scs/v2"
+	json "github.com/goccy/go-json"
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/oauth2"
 

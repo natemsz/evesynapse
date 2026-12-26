@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"evesynapse/internal/esi"
+	"evesynapse/internal/pricing"
 )
 
 // bookOrder is one order as the hub book holds it.
@@ -227,7 +228,7 @@ func (app *Application) holdHubBook(regionID int64, b *hubBook) {
 	if app.cfg.lowRAMMode {
 		return
 	}
-	b.noteTotals(marketHubStations[regionID])
+	b.noteTotals(pricing.HubStations[regionID])
 	app.hubBooksMu.Lock()
 	defer app.hubBooksMu.Unlock()
 	if app.hubBooks == nil {

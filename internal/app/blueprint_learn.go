@@ -5,11 +5,11 @@ import (
 	"sort"
 	"time"
 
+	"github.com/natemsz/xgoboost"
+
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/pricing"
-
-	"github.com/natemsz/xgoboost"
 )
 
 // ---------------------------------------------------------------------------

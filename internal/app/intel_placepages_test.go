@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
 )
 
@@ -38,15 +39,15 @@ func TestPlaceLinkHelpers(t *testing.T) {
 		{"station no id", stationLink(0, "Jita 4 - Moon 4"), `Jita 4 - Moon 4`},
 		{"station no name", stationLink(60003760, ""), ``},
 		{"system name escaped", systemLink(30000142, `<b>"x"</b>`), `<a href="/system/?system=30000142">&lt;b&gt;&#34;x&#34;&lt;/b&gt;</a>`},
-		{"ref station wins", placeLink(placeRef{Name: "Jita 4 - Moon 4", StationID: 60003760, SystemID: 30000142}), `<a href="/station/?station=60003760">Jita 4 - Moon 4</a>`},
-		{"ref system", placeLink(placeRef{Name: "Jita", SystemID: 30000142}), `<a href="/system/?system=30000142">Jita</a>`},
-		{"ref structure stays text", placeLink(placeRef{Name: "Some Citadel"}), `Some Citadel`},
+		{"ref station wins", placeLink(module.PlaceRef{Name: "Jita 4 - Moon 4", StationID: 60003760, SystemID: 30000142}), `<a href="/station/?station=60003760">Jita 4 - Moon 4</a>`},
+		{"ref system", placeLink(module.PlaceRef{Name: "Jita", SystemID: 30000142}), `<a href="/system/?system=30000142">Jita</a>`},
+		{"ref structure stays text", placeLink(module.PlaceRef{Name: "Some Citadel"}), `Some Citadel`},
 		{"region", regionLink(10000002, "The Forge"), `<a href="/region/?region=10000002">The Forge</a>`},
 		{"region no id", regionLink(0, "The Forge"), `The Forge`},
 		{"sec high", secStatus(0.946), `<span class="sec sec-9">0.9</span>`},
 		{"sec barely low", secStatus(0.04), `<span class="sec sec-1">0.1</span>`},
 		{"sec null", secStatus(-0.32), `<span class="sec sec-0">-0.3</span>`},
-		{"ref fallback stays text", placeLink(placeRef{Name: "Station #60003760"}), `Station #60003760`},
+		{"ref fallback stays text", placeLink(module.PlaceRef{Name: "Station #60003760"}), `Station #60003760`},
 	}
 	for _, c := range cases {
 		if string(c.got) != c.want {

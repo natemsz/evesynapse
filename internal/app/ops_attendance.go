@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"net/http"
 	"slices"
@@ -12,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/humanize"
@@ -119,7 +119,7 @@ func (app *Application) captureOpAttendance(ctx context.Context, now time.Time) 
 			detail = nil
 		}
 		if err := app.queries.SetOpCaptureStatus(ctx, db.SetOpCaptureStatusParams{
-			CaptureStatus: out.Status, CheckedAt: timeSet(now.UTC()),
+			CaptureStatus: out.Status, CheckedAt: module.TimeSet(now.UTC()),
 			BossID: out.BossID, Detail: string(detail), ID: op.ID,
 		}); err != nil {
 			logging.Errorf("worker: record capture status for op %d: %v", op.ID, err)
@@ -506,5 +506,5 @@ func (app *Application) handleOpAttendance(w http.ResponseWriter, r *http.Reques
 		}
 		app.flash(ctx, "Attendance saved.")
 	}
-	http.Redirect(w, r, opURL(op.ID), http.StatusSeeOther)
+	http.Redirect(w, r, module.OpURL(op.ID), http.StatusSeeOther)
 }

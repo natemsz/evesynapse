@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 )
 
@@ -61,7 +62,7 @@ func TestFetchReason(t *testing.T) {
 			}
 		}
 		if err := q.MarkForesightWarmed(ctx, db.MarkForesightWarmedParams{
-			ID: id, WarmedAt: timeSet(warmed), Calls: 2,
+			ID: id, WarmedAt: module.TimeSet(warmed), Calls: 2,
 		}); err != nil {
 			t.Fatalf("mark warmed: %v", err)
 		}
@@ -143,7 +144,7 @@ func TestCorporationPageShowsFreshness(t *testing.T) {
 	if err := q.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
 		CorporationID: 98000001,
 		Payload:       `{"corp":{"name":"Fresh Corp","ticker":"FR","member_count":5,"tax_rate":0.1},"alliance":{}}`,
-		State:         orgStateReady, FetchedAt: timeSet(now.Add(-40 * time.Second)),
+		State:         module.OrgStateReady, FetchedAt: module.TimeSet(now.Add(-40 * time.Second)),
 	}); err != nil {
 		t.Fatalf("seed corporation record: %v", err)
 	}
@@ -159,7 +160,7 @@ func TestCorporationPageShowsFreshness(t *testing.T) {
 		t.Fatalf("read pending: %v (%d rows)", err, len(pending))
 	}
 	if err := q.MarkForesightWarmed(ctx, db.MarkForesightWarmedParams{
-		ID: pending[0].ID, WarmedAt: timeSet(now.Add(-50 * time.Second)), Calls: 1,
+		ID: pending[0].ID, WarmedAt: module.TimeSet(now.Add(-50 * time.Second)), Calls: 1,
 	}); err != nil {
 		t.Fatalf("mark warmed: %v", err)
 	}

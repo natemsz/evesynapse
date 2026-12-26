@@ -12,8 +12,10 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/standing"
 )
 
 // srpFixture is a corporation with a director who can send EVE mail,
@@ -38,7 +40,7 @@ func newSRPFixture(t *testing.T) *srpFixture {
 	app, _, q := buildCorpTestApp(t, mail)
 	ctx := context.Background()
 	user, _ := q.CreateUser(ctx)
-	grantScopes(t, q, user.ID, fixtureCharA, "Fixture Ceo", mailSendScope)
+	grantScopes(t, q, user.ID, fixtureCharA, "Fixture Ceo", module.MailSendScope)
 	ch, _ := q.GetCharacter(ctx, fixtureCharA)
 	f := &srpFixture{notifyFixture: &notifyFixture{t: t, app: app, q: q, ctx: ctx, userID: user.ID, ch: ch}, mail: mail}
 	f.joinCorp(fixtureCharA, discordCorp, "Director")
@@ -126,7 +128,7 @@ func TestSRPRequest(t *testing.T) {
 	f.post(f.acct, "/srp/request", url.Values{"loss": {f.claim(srpLossOnOp)}})
 	f.post(f.pilot, "/srp/request", url.Values{"loss": {f.claim(srpLossLater)}})
 	f.post(f.pilot, "/srp/request", url.Values{"loss": {f.claim(srpKill)}})
-	if rows, _ := f.q.ListOpenSRPRequests(f.ctx, db.ListOpenSRPRequestsParams{OwnerKind: ownerCorporation, OwnerID: discordCorp, RowLimit: 100}); len(rows) != 0 {
+	if rows, _ := f.q.ListOpenSRPRequests(f.ctx, db.ListOpenSRPRequestsParams{OwnerKind: standing.OwnerCorporation, OwnerID: discordCorp, RowLimit: 100}); len(rows) != 0 {
 		t.Fatalf("%d request(s) made from somebody else's loss, a loss outside the op, or a kill", len(rows))
 	}
 
@@ -151,7 +153,7 @@ func TestSRPRequest(t *testing.T) {
 	f.post(f.acct, "/srp/"+strconv.FormatInt(req.ID, 10)+"/withdraw", url.Values{})
 	f.request()
 	f.post(f.pilot, "/srp/"+strconv.FormatInt(req.ID, 10)+"/withdraw", url.Values{})
-	if rows, _ := f.q.ListOpenSRPRequests(f.ctx, db.ListOpenSRPRequestsParams{OwnerKind: ownerCorporation, OwnerID: discordCorp, RowLimit: 100}); len(rows) != 0 {
+	if rows, _ := f.q.ListOpenSRPRequests(f.ctx, db.ListOpenSRPRequestsParams{OwnerKind: standing.OwnerCorporation, OwnerID: discordCorp, RowLimit: 100}); len(rows) != 0 {
 		t.Fatal("the pilot could not withdraw their own request")
 	}
 }
@@ -250,7 +252,7 @@ func TestSRPClaimNeedsTheFleetAndPaysALossOnce(t *testing.T) {
 	const walkOn, walkOnLoss, community = int64(93300500), int64(5101), int64(7)
 	start := time.Now().UTC().Add(-3 * time.Hour).Truncate(time.Second)
 	id, err := f.q.CreateFleet(f.ctx, db.CreateFleetParams{
-		OwnerKind: ownerCommunity, OwnerID: community, FleetType: fleetTypeCommunity, Visibility: fleetPublic, JoinGate: joinAnyone,
+		OwnerKind: standing.OwnerCommunity, OwnerID: community, FleetType: fleetTypeCommunity, Visibility: fleetPublic, JoinGate: joinAnyone,
 		Title: "Open roam", StartsAt: start, DurationMinutes: 60, DoctrineMode: doctrineNone,
 		FcCharacterID: fixtureCharA, CreatedByCharacter: fixtureCharA, CreatedAt: start,
 	})
@@ -275,7 +277,7 @@ func TestSRPClaimNeedsTheFleetAndPaysALossOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	pilot := &http.Cookie{Name: "evesynapse_session", Value: token, Path: "/"}
-	path := opURL(id) + "srp"
+	path := module.OpURL(id) + "srp"
 	requests := func() []db.SrpRequest {
 		t.Helper()
 		rows, err := f.q.ListSRPRequestsOnOp(f.ctx, id)
@@ -345,7 +347,7 @@ func TestSRPClaimNeedsTheFleetAndPaysALossOnce(t *testing.T) {
 	}
 	f.post(pilot, path+"/claim", url.Values{"killmail": {strconv.FormatInt(walkOnLoss, 10)}})
 	rows := requests()
-	if len(rows) != 1 || rows[0].CharacterID != walkOn || rows[0].UserID.Valid || rows[0].OwnerKind != ownerCommunity ||
+	if len(rows) != 1 || rows[0].CharacterID != walkOn || rows[0].UserID.Valid || rows[0].OwnerKind != standing.OwnerCommunity ||
 		rows[0].OwnerID != community || rows[0].CorporationID != 0 || rows[0].LossValue != 50000000 {
 		t.Fatalf("request %+v", rows)
 	}

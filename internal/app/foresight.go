@@ -2,9 +2,7 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"sort"
 	"strconv"
 	"strings"
@@ -12,6 +10,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -447,7 +448,7 @@ func (app *Application) foresightOpened(ctx context.Context, userID int64, viewK
 		return
 	}
 	now := time.Now().UTC()
-	n, err := app.queries.MarkForesightOpened(ctx, db.MarkForesightOpenedParams{UserID: userID, ViewKey: viewKey, OpenedAt: timeSet(now)})
+	n, err := app.queries.MarkForesightOpened(ctx, db.MarkForesightOpenedParams{UserID: userID, ViewKey: viewKey, OpenedAt: module.TimeSet(now)})
 	if err != nil {
 		logging.Errorf("foresight: note %s opened by user %d: %v", viewKey, userID, err)
 		return

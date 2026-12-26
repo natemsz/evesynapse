@@ -7,8 +7,10 @@ import (
 	"strconv"
 	"strings"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -202,7 +204,7 @@ func glanceMonth(nw *netWorthWidget, pick func(netWorthDay) float64) []wDay {
 
 // glanceISK fills a tile's figure as ISK, shown short.
 func glanceISK(t *glanceTile, v float64, full string) {
-	t.Value, t.Unit, t.Full, t.Hero = iskCompact(v), "ISK", full+" ISK", full
+	t.Value, t.Unit, t.Full, t.Hero = humanize.ISKCompact(v), "ISK", full+" ISK", full
 }
 
 // glanceBar is a share the net worth widget wrote as a data-w width
@@ -367,14 +369,14 @@ func glanceProfit(ctx context.Context, g *glanceBuild) glanceTile {
 	if !ok {
 		return t
 	}
-	t.Value, t.Unit, t.Full = iskCompact(kept), "ISK", signedISK(kept)+" ISK kept over 30 days"
+	t.Value, t.Unit, t.Full = humanize.ISKCompact(kept), "ISK", signedISK(kept)+" ISK kept over 30 days"
 	if kept > 0 {
 		t.Value = "+" + t.Value
 		t.Tone = "ok"
 	} else if kept < 0 {
 		t.Tone = "hot"
 	}
-	t.Sub = "Gross in " + iskCompact(gross) + " ISK"
+	t.Sub = "Gross in " + humanize.ISKCompact(gross) + " ISK"
 	return t
 }
 
@@ -447,7 +449,7 @@ func glanceJobs(_ context.Context, g *glanceBuild) glanceTile {
 			case "active", "paused":
 				// A job whose end has passed is ready to deliver,
 				// whatever the snapshot last said.
-				if end, ok := parseRFC3339(j.EndDate); ok && !end.After(g.in.Now) {
+				if end, ok := module.ParseRFC3339(j.EndDate); ok && !end.After(g.in.Now) {
 					ready++
 				} else {
 					running++

@@ -1,10 +1,10 @@
 package app
 
 import (
-	"evesynapse/internal/app/module"
 	"strings"
 	"testing"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
 )
 
@@ -17,7 +17,7 @@ func TestModuleLocked(t *testing.T) {
 	}{
 		{"none", "", true},
 		{"send missing", "esi-mail.read_mail.v1 " + module.MailOrganizeScope, true},
-		{"all", "esi-mail.read_mail.v1 " + mailSendScope + " " + module.MailOrganizeScope, false},
+		{"all", "esi-mail.read_mail.v1 " + module.MailSendScope + " " + module.MailOrganizeScope, false},
 	} {
 		if got := mail.locked(scopeSet(c.granted)); got != c.want {
 			t.Errorf("%s: locked = %v, want %v", c.name, got, c.want)
@@ -32,7 +32,7 @@ func TestModuleLocked(t *testing.T) {
 func TestRelinkScopesKeepsExistingGrants(t *testing.T) {
 	mail, _ := moduleByID("mail")
 	got := relinkScopes("esi-skills.read_skills.v1 esi-mail.read_mail.v1", mail)
-	want := []string{"esi-skills.read_skills.v1", "esi-mail.read_mail.v1", module.MailOrganizeScope, mailSendScope}
+	want := []string{"esi-skills.read_skills.v1", "esi-mail.read_mail.v1", module.MailOrganizeScope, module.MailSendScope}
 	if strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Errorf("relinkScopes = %v, want %v", got, want)
 	}

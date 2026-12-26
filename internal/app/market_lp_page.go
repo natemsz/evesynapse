@@ -12,7 +12,6 @@ import (
 	"database/sql"
 	"encoding/csv"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html/template"
 	"maps"
 	"math"
@@ -23,10 +22,13 @@ import (
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+
 	"evesynapse/internal/app/contracts"
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -144,7 +146,7 @@ func (app *Application) handleMarketLP(w http.ResponseWriter, r *http.Request) {
 	view.finishConsole(r.URL.Query())
 	if cards := app.PriceSparks(ctx, lpSparkKeys(view)); len(cards) > 0 {
 		for i := range view.Rows {
-			view.Rows[i].Spark = cards[sparkKey{RegionID: view.RegionID, TypeID: view.Rows[i].TypeID}]
+			view.Rows[i].Spark = cards[module.SparkKey{RegionID: view.RegionID, TypeID: view.Rows[i].TypeID}]
 		}
 	}
 	data.MarketLP = view
@@ -366,8 +368,8 @@ func (app *Application) buildMarketLPViewFresh(ctx context.Context, q map[string
 			ISKCost:      esi.FormatISK(r.IskCost),
 			Requirements: reqs[offerKey{r.CorporationID, r.OfferID}],
 			Value:        esi.FormatISK(unit * float64(r.Quantity)),
-			ValueShort:   iskCompact(unit * float64(r.Quantity)),
-			ISKCostShort: iskCompact(r.IskCost),
+			ValueShort:   humanize.ISKCompact(unit * float64(r.Quantity)),
+			ISKCostShort: humanize.ISKCompact(r.IskCost),
 			ISKPerLP:     esi.FormatISK(perLP.Float64),
 			TradedDay:    esi.FormatInt(int64(math.Round(r.DailyVolume))),
 			VolumeWarn:   volWarn,
@@ -774,10 +776,10 @@ func (app *Application) handleMarketLPExportJSON(w http.ResponseWriter, r *http.
 
 // lpSparkKeys names each listed offer's product in the view's region
 // for its price hover card.
-func lpSparkKeys(v *marketLPView) []sparkKey {
-	keys := make([]sparkKey, len(v.Rows))
+func lpSparkKeys(v *marketLPView) []module.SparkKey {
+	keys := make([]module.SparkKey, len(v.Rows))
 	for i, r := range v.Rows {
-		keys[i] = sparkKey{RegionID: v.RegionID, TypeID: r.TypeID}
+		keys[i] = module.SparkKey{RegionID: v.RegionID, TypeID: r.TypeID}
 	}
 	return keys
 }

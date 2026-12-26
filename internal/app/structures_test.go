@@ -19,6 +19,7 @@ import (
 	"github.com/alexedwards/scs/pgxstore"
 	scs "github.com/alexedwards/scs/v2"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/pgtest"
@@ -336,7 +337,7 @@ func TestStructureProvenancePrecedence(t *testing.T) {
 		t.Helper()
 		if err := q.SetStructureName(ctx, db.SetStructureNameParams{
 			StructureID: structureID, Name: name, State: esi.StructureResolved,
-			ResolvedAt: timeSet(stamp), Source: source,
+			ResolvedAt: module.TimeSet(stamp), Source: source,
 		}); err != nil {
 			t.Fatalf("seed %s: %v", source, err)
 		}

@@ -17,20 +17,20 @@ type pageData struct {
 	module.ShellData
 	WebAuthnQR         *webauthnQRDeviceView
 	Home               *homeView
-	CharChars          []assetCharLink
+	CharChars          []module.CharLink
 	CharacterPage      *characterView
 	Killmails          *killmailsView
-	KillmailChars      []assetCharLink
+	KillmailChars      []module.CharLink
 	Industry           *industryView
-	IndustryChars      []assetCharLink
+	IndustryChars      []module.CharLink
 	JobsPage           *jobsView               // My Jobs: every job across the characters in scope
 	MiningPage         *miningView             // Mining Ledger: the ledgers of the characters in scope
 	IndustryStructures *industryStructuresView // My Structures: engineering complexes and refineries
 	ServerStatus       *serverStatusView
 	ESIHealth          *esiHealthView // Overview bar: ESI health and Tranquility players (signed-in Home only)
 	Corps              []corpView
-	CorpOptions        []corpOption // the corporations the Corporation page can show
-	CorpChars          []assetCharLink
+	CorpOptions        []module.OwnerOption // the corporations the Corporation page can show
+	CorpChars          []module.CharLink
 	Assets             *assetsPageView
 	Planets            *planetsView
 	Market             *marketView
@@ -41,7 +41,7 @@ type pageData struct {
 	ProfitBlueprint    *profitBlueprintView
 	Items              *itemsView
 	Search             *searchPageView
-	SkillsChars        []assetCharLink
+	SkillsChars        []module.CharLink
 	Sync               *syncView
 	Admin              *adminView
 	// NoticeAdmin is the Admin page's Notices tab (notices.go).
@@ -170,9 +170,6 @@ type pageData struct {
 func (p *pageData) Shell() *module.ShellData {
 	return &p.ShellData
 }
-
-// switcherEntry is one linked character in the header switcher.
-type switcherEntry = module.SwitcherEntry
 
 // skillRow is one line of the home-page skills table.
 type skillRow struct {

@@ -6,7 +6,9 @@ import (
 	"strings"
 
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/markethistory"
 )
 
 func init() {
@@ -44,7 +46,7 @@ func init() {
 				"Trend strength (σ) ranks confirmed trends by volatility-adjusted move. Raw % move skips volume checks and shows warning signs."),
 			withHint(optChoice("min_isk", "Minimum ISK traded/day", "auto", iskChoices...),
 				"7-day average daily ISK traded from regional history."),
-			withHint(optChoice("min_trades", "Minimum trades/day", strconv.FormatInt(defaultMoversMinTrades, 10), tradeChoices...),
+			withHint(optChoice("min_trades", "Minimum trades/day", strconv.FormatInt(markethistory.DefaultMinTrades, 10), tradeChoices...),
 				"7-day average daily trade count from regional history."),
 		},
 		Build: buildMoversWidget,
@@ -116,7 +118,7 @@ func buildMoversWidget(ctx context.Context, app *Application, in *widgetInput) a
 	}
 	sortBy := normalizeMoversSort(in.Opts.Get("sort"))
 	minISK, minISKParam := resolveMoversMinISK(in.Opts.Get("min_isk"), regionID)
-	minTrades := int64(defaultMoversMinTrades)
+	minTrades := int64(markethistory.DefaultMinTrades)
 	if raw := in.Opts.Get("min_trades"); raw != "" {
 		if n, err := strconv.ParseInt(raw, 10, 64); err == nil && n >= 0 {
 			minTrades = n
@@ -168,7 +170,7 @@ func buildMoversWidget(ctx context.Context, app *Application, in *widgetInput) a
 				TypeID:   r.TypeID,
 				Name:     app.typeNameOrID(ctx, r.TypeID),
 				Href:     "/market/?type=" + strconv.FormatInt(r.TypeID, 10) + "&region=" + strconv.FormatInt(regionID, 10),
-				Price:    iskCompact(moverDisplayValue(r.Value, r.MarkUnconstrained)),
+				Price:    humanize.ISKCompact(moverDisplayValue(r.Value, r.MarkUnconstrained)),
 				Change:   chgFig,
 				ChgName:  chgName,
 				Line:     line,
@@ -181,19 +183,19 @@ func buildMoversWidget(ctx context.Context, app *Application, in *widgetInput) a
 			switch modeSort {
 			case moversSortConfirmed:
 				if mode != "volatile" && r.Score > 0 {
-					row.Meta = strconv.FormatFloat(r.Score, 'f', 1, 64) + "σ · " + iskCompact(r.IskTraded7d) + "/d"
+					row.Meta = strconv.FormatFloat(r.Score, 'f', 1, 64) + "σ · " + humanize.ISKCompact(r.IskTraded7d) + "/d"
 				} else {
-					row.Meta = iskCompact(r.IskTraded7d) + "/d"
+					row.Meta = humanize.ISKCompact(r.IskTraded7d) + "/d"
 				}
 			case moversSortISKMove:
 				if mode == "volatile" {
-					row.Meta = "swing " + iskCompact(r.Score) + "/d"
+					row.Meta = "swing " + humanize.ISKCompact(r.Score) + "/d"
 				} else {
-					row.Meta = "move " + iskCompact(r.IskMove7d) + " (7d)"
+					row.Meta = "move " + humanize.ISKCompact(r.IskMove7d) + " (7d)"
 				}
 			default:
 				var flags []string
-				if r.AvgOrders7d < float64(defaultMoversMinTrades) {
+				if r.AvgOrders7d < float64(markethistory.DefaultMinTrades) {
 					flags = append(flags, formatTradesPerDay(r.AvgOrders7d)+" trades/d")
 				}
 				if r.SpreadWidened {
@@ -205,7 +207,7 @@ func buildMoversWidget(ctx context.Context, app *Application, in *widgetInput) a
 				if len(flags) > 0 {
 					row.Warn = strings.Join(flags, ", ")
 				} else {
-					row.Meta = iskCompact(r.IskTraded7d) + "/d"
+					row.Meta = humanize.ISKCompact(r.IskTraded7d) + "/d"
 				}
 			}
 			if mode == "volatile" && row.Swing != "" {
@@ -238,18 +240,18 @@ func buildMoversWidget(ctx context.Context, app *Application, in *widgetInput) a
 	switch sortBy {
 	case moversSortConfirmed:
 		if show == "volatile" {
-			v.Note = "Trusted two-sided markets ranked by 30-day volatility in " + region + " (at least " + iskCompact(float64(minISK)) + " ISK/d, " + strconv.FormatInt(minTrades, 10) + " trades/d)."
+			v.Note = "Trusted two-sided markets ranked by 30-day volatility in " + region + " (at least " + humanize.ISKCompact(float64(minISK)) + " ISK/d, " + strconv.FormatInt(minTrades, 10) + " trades/d)."
 		} else {
-			v.Note = "Confirmed 7-day trends ranked by Move (σ) in " + region + " (at least " + iskCompact(float64(minISK)) + " ISK/d, " + strconv.FormatInt(minTrades, 10) + " trades/d)."
+			v.Note = "Confirmed 7-day trends ranked by Move (σ) in " + region + " (at least " + humanize.ISKCompact(float64(minISK)) + " ISK/d, " + strconv.FormatInt(minTrades, 10) + " trades/d)."
 		}
 	case moversSortISKMove:
 		if show == "volatile" {
-			v.Note = "Ranked by daily ISK swing of the estimated value in " + region + " (at least " + iskCompact(float64(minISK)) + " ISK/d, " + strconv.FormatInt(minTrades, 10) + " trades/d)."
+			v.Note = "Ranked by daily ISK swing of the estimated value in " + region + " (at least " + humanize.ISKCompact(float64(minISK)) + " ISK/d, " + strconv.FormatInt(minTrades, 10) + " trades/d)."
 		} else {
-			v.Note = "Ranked by 7-day ISK shift of the estimated value in " + region + " (at least " + iskCompact(float64(minISK)) + " ISK/d, " + strconv.FormatInt(minTrades, 10) + " trades/d)."
+			v.Note = "Ranked by 7-day ISK shift of the estimated value in " + region + " (at least " + humanize.ISKCompact(float64(minISK)) + " ISK/d, " + strconv.FormatInt(minTrades, 10) + " trades/d)."
 		}
 	default:
-		v.Note = "Estimated value change over 7 days in " + region + " (at least " + iskCompact(float64(minISK)) + " ISK/d, " + strconv.FormatInt(minTrades, 10) + " trades/d; warning signs shown)."
+		v.Note = "Estimated value change over 7 days in " + region + " (at least " + humanize.ISKCompact(float64(minISK)) + " ISK/d, " + strconv.FormatInt(minTrades, 10) + " trades/d; warning signs shown)."
 	}
 	return v
 }

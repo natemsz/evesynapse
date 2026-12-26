@@ -11,6 +11,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -419,7 +420,7 @@ func (app *Application) buildAdminUsage(ctx context.Context, rangeKey, rawAudien
 			dates := make([]string, buckets)
 			for i := range buckets {
 				ts := b.from.Add(time.Duration(i) * time.Duration(b.rng.Step) * time.Second)
-				dates[i] = adminTipDate(ts)
+				dates[i] = humanize.Moment(ts)
 			}
 			xTicks := adminTimeTicks(b.from, b.from.Add(b.to.Sub(b.from)/2), b.to, b.rng.Hourly)
 			var barSeries []adminBarSeries
@@ -689,7 +690,7 @@ func (app *Application) buildAdminUsage(ctx context.Context, rangeKey, rawAudien
 		rDates := make([]string, raw.buckets)
 		for i := 0; i < raw.buckets; i++ {
 			ts := b.from.Add(time.Duration(i) * time.Duration(b.rng.Step) * time.Second)
-			rDates[i] = adminTipDate(ts)
+			rDates[i] = humanize.Moment(ts)
 		}
 		rTicks := adminTimeTicks(b.from, b.from.Add(b.to.Sub(b.from)/2), b.to, b.rng.Hourly)
 		mix := fmt.Sprintf("Total %s · 2xx %s · 3xx %s · 4xx %s · 5xx %s",

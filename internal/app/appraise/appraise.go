@@ -15,7 +15,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html/template"
 	"math"
 	"net/http"
@@ -25,6 +24,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -576,7 +576,7 @@ func (app *page) resolveList(ctx context.Context, parsed pasteResult, queueWants
 		if hit == nil {
 			u := snapUnresolved{Text: pl.Candidates[0].Name, Qty: pl.Candidates[0].Qty,
 				Reason: "That name is not in the item database."}
-			if _, isMutated := mutationBase(pl.Candidates[0].Name); isMutated {
+			if _, isMutated := fitview.StripMutationPrefix(pl.Candidates[0].Name); isMutated {
 				u.Reason = "This mutated item's base item could not be named."
 			}
 			unresolved = append(unresolved, u)
@@ -928,7 +928,7 @@ func lineNote(ln resolvedLine) string {
 	case ln.AbyssalBase:
 		parts = append(parts, "Base item price: this mutated item was pasted without its link, so its own rolls were not priced")
 	default:
-		if _, mutated := mutationBase(ln.Name); mutated {
+		if _, mutated := fitview.StripMutationPrefix(ln.Name); mutated {
 			parts = append(parts, "Base item price: this mutated item was pasted without its link, so its own rolls were not priced")
 		}
 	}

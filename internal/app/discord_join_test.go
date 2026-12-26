@@ -1,11 +1,12 @@
 package app
 
 import (
-	discordmod "evesynapse/internal/app/discord"
 	"net/url"
 	"strings"
 	"testing"
 	"time"
+
+	discordmod "evesynapse/internal/app/discord"
 )
 
 // TestDiscordAddsMembersToTheirServer: someone with a character in the

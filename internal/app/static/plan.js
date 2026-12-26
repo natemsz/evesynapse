@@ -40,7 +40,7 @@ var section = null;
 
 function $(id) { return document.getElementById(id); }
 
-// --- formatting (mirrors Go: iskCompactCents, humanDuration) ---
+// --- formatting (mirrors Go: iskCompactCents, humanize.Duration) ---
 function iskC(cents) {
   return window.EveSynapseContent.iskCompact(cents / 100) + " ISK";
 }

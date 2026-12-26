@@ -40,6 +40,7 @@ import (
 	"evesynapse/internal/card"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -84,7 +85,7 @@ type brSide struct {
 
 	Rows  []brRow
 	Found int
-	Nav   *pageNav
+	Nav   *module.PageNav
 	Ships []brCount
 	Rest  int // kinds of ship not in Ships
 
@@ -268,7 +269,7 @@ type battleReportView struct {
 	Chart  *brChart
 	Order  []brTab
 	Losses []brLoss
-	Nav    *pageNav
+	Nav    *module.PageNav
 
 	By     []brTab
 	Only   []brTab
@@ -422,13 +423,13 @@ func percent(part, whole float64) float64 {
 func newBattleView(n battleNames, b db.GetBattleRow, r *battle.Report) *battleReportView {
 	v := &battleReportView{ID: b.ID, Path: battlePath(b.ID), At: r.Start, Day: r.Start.UTC().Format("2 Jan 2006"),
 		From: r.Start.UTC().Format("15:04"), To: r.End.UTC().Format("15:04"), Length: battleTook(r.End.Sub(r.Start)),
-		Settled: b.Settled, BuiltAt: b.BuiltAt.UTC().Format("15:04"), Pilots: int64(b.Pilots), Lost: int64(len(r.Losses)), Value: iskCompact(b.Value)}
+		Settled: b.Settled, BuiltAt: b.BuiltAt.UTC().Format("15:04"), Pilots: int64(b.Pilots), Lost: int64(len(r.Losses)), Value: humanize.ISKCompact(b.Value)}
 	sys := n.system(b.SystemID)
 	v.System.ID, v.System.Name = b.SystemID, sys.Name
 	v.System.SecText, v.System.SecTier = secRound(sys.Security)
 	v.System.RegID, v.System.Region = b.RegionID, n.region(b.RegionID)
 	for i, s := range r.Sides {
-		side := &brSide{N: i + 1, Pilots: int64(s.Pilots), Lost: int64(s.Lost), Value: iskCompact(s.Value), Destroyed: iskCompact(s.Destroyed),
+		side := &brSide{N: i + 1, Pilots: int64(s.Pilots), Lost: int64(s.Lost), Value: humanize.ISKCompact(s.Value), Destroyed: humanize.ISKCompact(s.Destroyed),
 			Damage: battleDamage(s.Damage), Share: percent(s.Value, b.Value), Efficiency: int(math.Round(percent(s.Destroyed, s.Destroyed+s.Value)))}
 		lead := n.group(s.Groups[0].Group, 64)
 		side.Name, side.Href, side.Logo, side.More = lead.Name, lead.Href, lead.Img, len(s.Groups)-1
@@ -525,17 +526,17 @@ func (x *battlePage) page(key string) int {
 }
 
 // window is the part of total rows on this page of a list, with its pager.
-func (x *battlePage) window(key, land string, total int) (lo, hi int, nav *pageNav) {
+func (x *battlePage) window(key, land string, total int) (lo, hi int, nav *module.PageNav) {
 	p := x.page(key)
 	lo, hi, pages := module.PageWindow(p, total, battleRows)
-	return lo, hi, buildPageNav(p, pages, total, land, func(p int) string { return x.href(key, module.PageParam(p)) })
+	return lo, hi, module.BuildPageNav(p, pages, total, land, func(p int) string { return x.href(key, module.PageParam(p)) })
 }
 
 func (x *battlePage) loss(l battle.Loss) brLoss {
 	p := x.report.Pilots[l.Pilot]
 	out := brLoss{ID: l.ID, At: x.report.Start.Add(time.Duration(l.At) * time.Second).UTC().Format("15:04:05"),
 		Ship: l.Ship, ShipName: x.names.typeName(l.Ship), Side: p.Side + 1, By: l.By + 1, ByName: x.view.Sides[l.By].Name,
-		Value: iskCompact(l.Value), Attackers: l.Attackers, Pilot: x.who(p)}
+		Value: humanize.ISKCompact(l.Value), Attackers: l.Attackers, Pilot: x.who(p)}
 	g := battle.Party{Character: p.Character, Corporation: p.Corporation, Alliance: p.Alliance}.Group()
 	if g.Kind != battle.Pilot {
 		out.Group = x.names.group(g, 32).Name
@@ -642,7 +643,7 @@ func (x *battlePage) pilots() {
 		groups := r.Sides[i].Groups
 		s.AllGroups, s.MoreGroups = int64(len(groups)), max(0, len(groups)-battleGroups)
 		for _, g := range groups[:len(groups)-s.MoreGroups] {
-			s.Groups = append(s.Groups, brGroup{x.names.group(g.Group, 32), g.Pilots, g.Lost, iskCompact(g.Value)})
+			s.Groups = append(s.Groups, brGroup{x.names.group(g.Group, 32), g.Pilots, g.Lost, humanize.ISKCompact(g.Value)})
 		}
 		var on []battle.Entry
 		for _, p := range r.Pilots {
@@ -679,7 +680,7 @@ func (x *battlePage) row(p battle.Entry, sideDamage int64, value map[int64]float
 		row.Pilot = x.names.pilot(p.Character, 64)
 	}
 	if p.Value > 0 {
-		row.Value = iskCompact(p.Value)
+		row.Value = humanize.ISKCompact(p.Value)
 	}
 	if ship.Loss > 0 {
 		row.Kill = ship.Loss
@@ -762,7 +763,7 @@ func (x *battlePage) summary() {
 		slices.SortFunc(ships, func(a, b int64) int { return cmp.Or(cmp.Compare(cost[b], cost[a]), cmp.Compare(a, b)) })
 		for _, id := range ships[:min(len(ships), 8)] {
 			s.TopShips = append(s.TopShips, brBar{brParty: brParty{Name: x.names.typeName(id)}, Ship: id, Side: s.N,
-				Sub: strconv.Itoa(lost[id]) + " lost", Value: iskCompact(cost[id]), Pct: percent(cost[id], cost[ships[0]])})
+				Sub: strconv.Itoa(lost[id]) + " lost", Value: humanize.ISKCompact(cost[id]), Pct: percent(cost[id], cost[ships[0]])})
 		}
 
 		var dealers []battle.Entry
@@ -825,7 +826,7 @@ func (x *battlePage) turns() []brTurn {
 			l := x.loss(x.report.Losses[m.Loss])
 			t.What, t.Text, t.Href = "First capital lost", fmt.Sprintf("%s, %s, %s ISK", l.ShipName, l.Pilot.Name, l.Value), fmt.Sprintf("/intel/kill/%d/", l.ID)
 		case battle.Heaviest:
-			t.Side, t.What, t.Text = 0, "The ten heaviest minutes start", fmt.Sprintf("%s ISK in %s ships", iskCompact(m.Value), battleNum(int64(m.Ships)))
+			t.Side, t.What, t.Text = 0, "The ten heaviest minutes start", fmt.Sprintf("%s ISK in %s ships", humanize.ISKCompact(m.Value), battleNum(int64(m.Ships)))
 		case battle.Pause:
 			t.Side, t.What, t.Text = 0, "The longest pause starts", battleTook(time.Duration(m.Long)*time.Second)+" without a loss"
 		case battle.LastLoss:
@@ -925,7 +926,7 @@ func (x *battlePage) chart() *brChart {
 		size := 1 + int(math.Round(3*math.Sqrt(percent(l.Value, heavy[0].Value)/100)))
 		c.Lanes[side].Dots = append(c.Lanes[side].Dots, brDot{ID: l.ID, Size: size,
 			Pct:   (r.Start.Sub(first).Seconds() + float64(l.At)) / span * 100,
-			Title: fmt.Sprintf("%s, %s ISK", x.names.typeName(l.Ship), iskCompact(l.Value))})
+			Title: fmt.Sprintf("%s, %s ISK", x.names.typeName(l.Ship), humanize.ISKCompact(l.Value))})
 	}
 	every := max(1, int(math.Ceil(float64(n)/6)))
 	for i := 0; i < n; i += every {
@@ -1193,7 +1194,7 @@ func (n battleNames) line(id, system, region int64, start, end time.Time, kills,
 	sec, tier := secRound(sys.Security)
 	l := battleLine{Href: battlePath(id), SystemID: system, System: sys.Name, SecText: sec, SecTier: tier, RegionID: region, Region: n.region(region),
 		At: start, When: start.UTC().Format("2006-01-02 15:04"), Ago: ageText(time.Now(), end), Length: battleTook(end.Sub(start)),
-		Kills: int64(kills), Pilots: int64(pilots), Value: iskCompact(value), Worth: value, Settled: settled}
+		Kills: int64(kills), Pilots: int64(pilots), Value: humanize.ISKCompact(value), Worth: value, Settled: settled}
 	var brief []battleSideBrief
 	_ = json.Unmarshal(sides, &brief)
 	for i, s := range brief {

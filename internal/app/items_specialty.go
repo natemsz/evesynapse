@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/fitview"
@@ -72,10 +73,10 @@ func parsePositivePage(raw string) int {
 	return 1
 }
 
-// itemSectionPager builds a shared pageNav wired to both a plain-href
+// itemSectionPager builds a shared module.PageNav wired to both a plain-href
 // fallback (for JS off) and an in-place fragment URL (for app.js's
 // [data-frag-root] swapper).
-func itemSectionPager(typeID int64, section, param, domID string, page, pageSize, total int) *pageNav {
+func itemSectionPager(typeID int64, section, param, domID string, page, pageSize, total int) *module.PageNav {
 	if total <= pageSize {
 		return nil
 	}
@@ -89,7 +90,7 @@ func itemSectionPager(typeID int64, section, param, domID string, page, pageSize
 	fragHref := func(p int) string {
 		return base + "/section/" + section + "?page=" + strconv.Itoa(p)
 	}
-	return buildPageNav(page, pages, total, domID, pageHref).WithFragments(fragHref)
+	return module.BuildPageNav(page, pages, total, domID, pageHref).WithFragments(fragHref)
 }
 
 func clampSectionPage(page, pageSize, total int) int {
@@ -164,7 +165,7 @@ type itemSkillProfileView struct {
 type itemSkillUnlocksView struct {
 	Rows  []itemSkillUnlockRow
 	Total int
-	Pager *pageNav
+	Pager *module.PageNav
 }
 
 type itemSkillLevelRow struct {
@@ -202,13 +203,13 @@ type itemAbyssalCompatView struct {
 	ResultItem *itemsheet.ItemRef
 	Rows       []itemsheet.ItemRef
 	Total      int
-	Pager      *pageNav
+	Pager      *module.PageNav
 }
 
 type itemAbyssalSourcesView struct {
 	Rows  []itemsheet.ItemRef
 	Total int
-	Pager *pageNav
+	Pager *module.PageNav
 }
 
 type itemAbyssalRangeRow struct {
@@ -229,7 +230,7 @@ type itemLPOffersView struct {
 	HasAK      bool
 	HasReqs    bool
 	Total      int
-	Pager      *pageNav
+	Pager      *module.PageNav
 	Rows       []itemLPOfferRow
 }
 
@@ -260,7 +261,7 @@ type itemUsedInView struct {
 	Rows      []itemUsedInRow
 	Total     int
 	TotalText string // Total with thousands separators
-	Pager     *pageNav
+	Pager     *module.PageNav
 }
 
 // structureManageURL returns the My Structures link for engineering

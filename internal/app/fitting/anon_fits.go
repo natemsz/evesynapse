@@ -15,11 +15,11 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
-	json "github.com/goccy/go-json"
 	"net/http"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"

@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -40,9 +41,9 @@ func TestStructureLinkHelpers(t *testing.T) {
 		{"structure no id", structureLink(0, "Corp Home"), `Corp Home`},
 		{"structure no name", structureLink(fixtureStructureID, ""), ``},
 		{"structure name escaped", structureLink(fixtureStructureID, `<b>Home</b>`), `<a href="/structure/?structure=1044752365771">&lt;b&gt;Home&lt;/b&gt;</a>`},
-		{"ref structure", placeLink(placeRef{Name: "Corp Home", StructureID: fixtureStructureID}), `<a href="/structure/?structure=1044752365771">Corp Home</a>`},
-		{"ref unnamed structure stays text", placeLink(placeRef{Name: "Structure #1044752365771"}), `Structure #1044752365771`},
-		{"ref station still wins", placeLink(placeRef{Name: "Jita 4 - Moon 4", StationID: 60003760, StructureID: fixtureStructureID}), `<a href="/station/?station=60003760">Jita 4 - Moon 4</a>`},
+		{"ref structure", placeLink(module.PlaceRef{Name: "Corp Home", StructureID: fixtureStructureID}), `<a href="/structure/?structure=1044752365771">Corp Home</a>`},
+		{"ref unnamed structure stays text", placeLink(module.PlaceRef{Name: "Structure #1044752365771"}), `Structure #1044752365771`},
+		{"ref station still wins", placeLink(module.PlaceRef{Name: "Jita 4 - Moon 4", StationID: 60003760, StructureID: fixtureStructureID}), `<a href="/station/?station=60003760">Jita 4 - Moon 4</a>`},
 	}
 	for _, c := range cases {
 		if string(c.got) != c.want {
@@ -119,7 +120,7 @@ func TestStructurePageStates(t *testing.T) {
 	// still linked, poller disarmed.
 	if err := q.SetStructureName(ctx, db.SetStructureNameParams{
 		StructureID: fixtureStructureID, Name: "Corp Home", State: esi.StructureResolved,
-		ResolvedAt: timeSet(time.Now().UTC()), Source: esi.StructureSourceCorp,
+		ResolvedAt: module.TimeSet(time.Now().UTC()), Source: esi.StructureSourceCorp,
 	}); err != nil {
 		t.Fatalf("seed resolved name: %v", err)
 	}
@@ -183,7 +184,7 @@ func TestStructurePageNamedWithoutContextAndMissing(t *testing.T) {
 	const namedID = int64(1044752366001)
 	if err := q.SetStructureName(ctx, db.SetStructureNameParams{
 		StructureID: namedID, Name: "Lonely Rock", State: esi.StructureResolved,
-		ResolvedAt: timeSet(time.Now().UTC()), Source: esi.StructureSourceESI,
+		ResolvedAt: module.TimeSet(time.Now().UTC()), Source: esi.StructureSourceESI,
 	}); err != nil {
 		t.Fatalf("seed resolved name: %v", err)
 	}
@@ -201,7 +202,7 @@ func TestStructurePageNamedWithoutContextAndMissing(t *testing.T) {
 	const missingID = int64(1044752366002)
 	if err := q.SetStructureName(ctx, db.SetStructureNameParams{
 		StructureID: missingID, Name: "", State: esi.StructureMissing,
-		ResolvedAt: timeSet(time.Now().UTC()), Source: esi.StructureSourceESI,
+		ResolvedAt: module.TimeSet(time.Now().UTC()), Source: esi.StructureSourceESI,
 	}); err != nil {
 		t.Fatalf("seed missing name: %v", err)
 	}
@@ -265,7 +266,7 @@ func TestPersistStructureContexts(t *testing.T) {
 	stamp := time.Now().UTC()
 	if err := q.SetStructureName(ctx, db.SetStructureNameParams{
 		StructureID: fixtureStructureID, Name: "ESI Truth", State: esi.StructureResolved,
-		ResolvedAt: timeSet(stamp), Source: esi.StructureSourceESI,
+		ResolvedAt: module.TimeSet(stamp), Source: esi.StructureSourceESI,
 	}); err != nil {
 		t.Fatalf("seed esi name: %v", err)
 	}
@@ -326,7 +327,7 @@ func TestStructureLinksOnAssetsAndCharacter(t *testing.T) {
 	// Resolved: both surfaces link the name to the structure page.
 	if err := q.SetStructureName(ctx, db.SetStructureNameParams{
 		StructureID: fixtureStructureID, Name: "Corp Home", State: esi.StructureResolved,
-		ResolvedAt: timeSet(time.Now().UTC()), Source: esi.StructureSourceCorp,
+		ResolvedAt: module.TimeSet(time.Now().UTC()), Source: esi.StructureSourceCorp,
 	}); err != nil {
 		t.Fatalf("seed resolved name: %v", err)
 	}

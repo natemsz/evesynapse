@@ -13,7 +13,9 @@ import (
 	"sort"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 // trainingEvent is one upcoming finish anywhere in a queue.
@@ -90,7 +92,7 @@ func (app *Application) buildTrainingWithin(ctx context.Context, bundles []*char
 		for _, entry := range live {
 			// The horizon is dated: an entry without a finish date
 			// (a paused queue) has no place on it.
-			finish, ok := parseRFC3339(entry.FinishDate)
+			finish, ok := module.ParseRFC3339(entry.FinishDate)
 			if !ok || (within > 0 && finish.After(now.Add(within))) {
 				continue
 			}
@@ -126,9 +128,9 @@ func (app *Application) trainingEventFor(ctx context.Context, b *charSnaps, entr
 		SkillID:  entry.SkillID,
 		Level:    esi.RomanLevel(entry.FinishedLevel),
 		LevelNum: entry.FinishedLevel,
-		Finish:   formatFinish(entry.FinishDate),
+		Finish:   humanize.Finish(entry.FinishDate),
 		FinishAt: finish.UTC().Format(time.RFC3339),
-		Left:     humanDuration(finish.Sub(now)),
+		Left:     humanize.Duration(finish.Sub(now)),
 		finish:   finish,
 	}
 }

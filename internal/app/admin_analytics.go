@@ -9,11 +9,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"evesynapse/internal/app/swarm"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -410,7 +412,7 @@ func (b *analyticsBuild) cycleSection(v *analyticsView, sum cycleSummaryData) {
 		buckets := make([]string, len(times))
 		extraTips := make([][][3]string, len(times))
 		for i, ts := range times {
-			dates[i] = adminTipDate(ts)
+			dates[i] = humanize.Moment(ts)
 			buckets[i] = ts.UTC().Format(time.RFC3339)
 			extraTips[i] = phasesByBucket[ts.UTC().Unix()]
 		}

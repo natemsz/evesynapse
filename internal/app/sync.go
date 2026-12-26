@@ -2,15 +2,16 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html/template"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -196,7 +197,7 @@ func (app *Application) handleSyncMoved(w http.ResponseWriter, r *http.Request) 
 // known. Stored data only; nothing is fetched.
 func (app *Application) syncCharacterDetail(ctx context.Context, ch db.Character) *syncCharacterView {
 	cv := &syncCharacterView{ID: ch.CharacterID, Name: ch.Name, UserID: ch.UserID, Tier: app.tierOf(ch, time.Now()).String()}
-	if !characterSyncs(ch) {
+	if !module.CharacterSyncs(ch) {
 		cv.Parked, cv.Tier = linkStateWords(ch.LinkState), ""
 	}
 
@@ -224,7 +225,7 @@ func (app *Application) syncCharacterDetail(ctx context.Context, ch db.Character
 	for _, kind := range syncDisplayKinds() {
 		row := syncSnapshotRow{Kind: kind, State: "Missing", FetchedAt: "—", CachedUntil: "—"}
 		if snap, ok := byKind[kind]; ok {
-			row.FetchedAt = rfc3339(snap.FetchedAt)
+			row.FetchedAt = module.RFC3339(snap.FetchedAt)
 			row.CachedUntil = rfc3339Or(snap.CachedUntil, "—")
 			if esi.SnapshotFresh(snap) {
 				row.State = "Fresh"
@@ -310,8 +311,8 @@ func (app *Application) loadGlobalView(ctx context.Context) []syncSnapshotRow {
 	for _, kind := range globalKindOrder {
 		row := syncSnapshotRow{Kind: kind, State: "Missing", FetchedAt: "—", CachedUntil: "—"}
 		if snap, ok := byKind[kind]; ok {
-			row.FetchedAt = rfc3339(snap.FetchedAt)
-			row.CachedUntil = rfc3339(snap.CachedUntil)
+			row.FetchedAt = module.RFC3339(snap.FetchedAt)
+			row.CachedUntil = module.RFC3339(snap.CachedUntil)
 			if esi.GlobalSnapshotFresh(snap) {
 				row.State = "Fresh"
 			} else {

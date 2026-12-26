@@ -1,8 +1,9 @@
 package app
 
-// Unified pricing store (schema 205): resident in-memory indexes for Layer 2
+// Unified pricing store: resident in-memory indexes for Layer 2
 // HistoryAnchor and Layer 3 ItemPrice snapshots when LOW_RAM_MODE=0, with
-// bounded primary-key Postgres lookups when LOW_RAM_MODE=1 or before boot load.
+// bounded primary-key Postgres lookups when LOW_RAM_MODE=1 or before boot
+// load.
 //
 // Page handlers never compute medians, anchors, or fallback chains on request
 // paths: every ItemPrice is precomputed at ingest (history upsert, 5-minute
@@ -15,6 +16,8 @@ package app
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -477,21 +480,14 @@ func (app *Application) GetItemPrices(ctx context.Context, regionID int64, typeI
 	// An id with no row in market_item_prices, as before the first sweep
 	// lands, is priced from its stored estimate, read by primary key for
 	// those ids only.
-	if len(out) < len(ids) {
-		var stillMissing []int64
-		for _, id := range ids {
-			if _, ok := out[id]; !ok {
-				stillMissing = append(stillMissing, id)
-			}
+	var missing []int64
+	for _, id := range ids {
+		if _, ok := out[id]; !ok {
+			missing = append(missing, id)
 		}
-		if len(stillMissing) > 0 {
-			boot, berr := app.bootstrapMissingItemPrices(ctx, regionID, stillMissing, now)
-			if berr == nil {
-				for id, p := range boot {
-					out[id] = p
-				}
-			}
-		}
+	}
+	if boot, err := app.bootstrapMissingItemPrices(ctx, regionID, missing, now); err == nil {
+		maps.Copy(out, boot)
 	}
 	app.enrichContractHistoryEvidence(ctx, out)
 	return out, nil
@@ -520,12 +516,11 @@ func (app *Application) enrichContractHistoryEvidence(ctx context.Context, out m
 	}
 }
 
-// bootstrapMissingItemPrices resolves bounded fallback ItemPrices strictly for
-// IDs absent from market_item_prices in the region and The Forge (never
-// whole-table scans, never CCP guide average): the stored true value, build
-// cost, then the labeled outside fallback, in the engine's own order. Once
-// sweeps and fallback workers materialize market_item_prices, this path is
-// never entered.
+// bootstrapMissingItemPrices resolves bounded fallback ItemPrices
+// strictly for IDs absent from market_item_prices in the region and The
+// Forge (never whole-table scans, never CCP guide average): the stored
+// true value, build cost, then the labeled outside fallback, in the
+// engine's own order.
 func (app *Application) bootstrapMissingItemPrices(ctx context.Context, regionID int64, typeIDs []int64, now time.Time) (map[int64]pricing.ItemPrice, error) {
 	out := make(map[int64]pricing.ItemPrice)
 	if len(typeIDs) == 0 {
@@ -613,38 +608,27 @@ func (app *Application) GetAllForgeItemPrices(ctx context.Context) map[int64]pri
 	}
 	// Before the first sweep market_item_prices is empty: price what is
 	// known from the stored estimates.
-	var ids []int64
-	seen := map[int64]bool{}
 	for _, regID := range []int64{defaultMarketRegion, globalMarketRegion} {
 		if rows, err := regionStats(app.queries.ListMarketRegionStatsByRegion(ctx, regID)); err == nil {
 			for _, r := range rows {
-				if !seen[r.TypeID] {
-					seen[r.TypeID] = true
-					ids = append(ids, r.TypeID)
-				}
+				typeSet[r.TypeID] = true
 			}
 		}
 	}
-	if tvRows, err := app.queries.ListTrueValues(ctx); err == nil {
-		for _, r := range tvRows {
-			if !seen[r.TypeID] {
-				seen[r.TypeID] = true
-				ids = append(ids, r.TypeID)
+	if rows, err := app.queries.ListTrueValues(ctx); err == nil {
+		for _, r := range rows {
+			typeSet[r.TypeID] = true
+		}
+	}
+	if rows, err := app.queries.ListStatPackFallbackStats(ctx); err == nil {
+		for _, r := range rows {
+			if r.RegionID == defaultMarketRegion {
+				typeSet[r.TypeID] = true
 			}
 		}
 	}
-	if fbRows, err := app.queries.ListStatPackFallbackStats(ctx); err == nil {
-		for _, r := range fbRows {
-			if r.RegionID == defaultMarketRegion && !seen[r.TypeID] {
-				seen[r.TypeID] = true
-				ids = append(ids, r.TypeID)
-			}
-		}
-	}
-	if len(ids) > 0 {
-		if boot, err := app.bootstrapMissingItemPrices(ctx, defaultMarketRegion, ids, now); err == nil {
-			return boot
-		}
+	if boot, err := app.bootstrapMissingItemPrices(ctx, defaultMarketRegion, slices.Collect(maps.Keys(typeSet)), now); err == nil {
+		return boot
 	}
 	return out
 }

@@ -1278,6 +1278,37 @@ func (q *Queries) RefreshTrueValueAsks(ctx context.Context) error {
 	return err
 }
 
+const seedTrueValuesDaily = `-- name: SeedTrueValuesDaily :execrows
+INSERT INTO true_values_daily (type_id, day, est_sell, sell_source, sell_samples, seeded)
+SELECT unnest($1::bigint[]), unnest($2::date[]), unnest($3::float8[]),
+       unnest($4::text[]), unnest($5::bigint[]), true
+ON CONFLICT (type_id, day) DO NOTHING
+`
+
+type SeedTrueValuesDailyParams struct {
+	TypeIds     []int64     `json:"type_ids"`
+	Days        []time.Time `json:"days"`
+	EstSells    []float64   `json:"est_sells"`
+	SellSources []string    `json:"sell_sources"`
+	SellSamples []int64     `json:"sell_samples"`
+}
+
+// Days rebuilt from the stored contract observations (seeded); a day
+// the pass already wrote is never replaced.
+func (q *Queries) SeedTrueValuesDaily(ctx context.Context, arg SeedTrueValuesDailyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, seedTrueValuesDaily,
+		arg.TypeIds,
+		arg.Days,
+		arg.EstSells,
+		arg.SellSources,
+		arg.SellSamples,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const snapshotTrueValuesDaily = `-- name: SnapshotTrueValuesDaily :execrows
 INSERT INTO true_values_daily AS d (type_id, day, est_sell, sell_source, sell_samples, seeded)
 SELECT tv.type_id, $1::date, tv.est_sell, tv.sell_source, tv.sell_samples, false

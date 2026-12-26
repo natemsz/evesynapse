@@ -373,7 +373,7 @@ type Application struct {
 	lpFullRefreshedMu sync.Mutex
 	lpFullRefreshed   map[int64]bool
 	// regionSeededMu guards regionSeeded, the fetch-state records of
-	// the one-time jobs known done (regionSeedDue, anchorsSeeded).
+	// the one-time full region rewrites known done (regionSeedDue).
 	regionSeededMu sync.Mutex
 	regionSeeded   map[string]bool
 
@@ -472,6 +472,13 @@ type Application struct {
 	pilotWants pilotWantBudget
 	// Where the abyssal probe pass reads from (pub_contracts_warm.go).
 	abyssalProbeScan abyssalProbeScan
+	// When kill involvement became permanent (schema step
+	// 127's applied_at), read once and cached: profiles
+	// backfilled before it are offered one restoration walk
+	// (pilot_activity.go).
+	involvementCutoffMu   sync.Mutex
+	involvementCutoff     time.Time
+	involvementCutoffRead bool
 	// Corporation killboard coverage (corp_backfill.go): the
 	// corp backfill queue.
 	corpBackfill backfillQueue

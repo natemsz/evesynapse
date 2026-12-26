@@ -625,10 +625,45 @@ func regionStats[T regionStatRow](rows []T, err error) ([]db.MarketRegionStat, e
 	return out, nil
 }
 
+// storeRegionBook writes a swept book into the stored stats. With
+// the region's previous book (ob) in hand and the same UTC day, it
+// writes only the items whose orders or stored sold-per-day figure
+// changed and removes the items that left the book; otherwise it
+// rewrites the region whole. Every derived set the sweep feeds
+// (daily rows, trends, price lines, change feed, LP values, basket
+// values, station rows and heat, the stored top orders, the station
+// leaderboard) is written in the same transaction, so a reader never
+// sees one figure beside another from a different sweep. Per-item
+// figures reuse summarizeSide over the book's own prices -- the exact
+// median / 9-in-10 math the item page quotes.
+// pointTrendSeedKind prefixes the fetch-state record of a region's one
+// full rewrite for its trends: the 7-day changes became point
+// changes and the stats rows gained traded averages, so every item of
+// the region is rewritten once (trends, traded figures, ranked movers,
+// in the sweep's own transaction) rather than only the items whose
+// book moved. Absent, the region's next store is a full write.
+const pointTrendSeedKind = "point_trend_seed"
+
+// typicalTrimSeedKind prefixes the record of a region's one full
+// rewrite for its typicals: every typical became the trimmed median
+// (trimSide) and the rows gained far flags and expected ranges.
+const typicalTrimSeedKind = "typical_trim_seed"
+
+// pricingSeedKind prefixes the record of a region's one full rewrite
+// so market_item_prices holds every active type with its executable
+// prices.
+const pricingSeedKind = "unified_pricing_seed_v3"
+
 // pricingAnchorRewriteKind prefixes the record of a region's one full
 // rewrite after the Layer 2 anchor seed, so every item's ItemPrice is
 // recomputed with its anchor (the first rewrite can run before the seed).
 const pricingAnchorRewriteKind = "unified_pricing_anchor_rewrite_v1"
+
+// valueMovesSeedKind prefixes the record of a region's one full rewrite
+// after the value daily backfill, so
+// market_value_moves holds every priced type's value moves before Trends,
+// the watchlist and its alerts read them.
+const valueMovesSeedKind = "value_moves_seed_v3"
 
 // anchorsSeeded reports whether the one-time Layer 2 anchor seed has
 // run, remembered once seen.
@@ -688,17 +723,6 @@ func (app *Application) noteRegionSeeded(key string) {
 	app.regionSeeded[key] = true
 }
 
-// storeRegionBook writes a swept book into the stored stats. With
-// the region's previous book (ob) in hand and the same UTC day, it
-// writes only the items whose orders or stored sold-per-day figure
-// changed and removes the items that left the book; otherwise it
-// rewrites the region whole. Every derived set the sweep feeds
-// (daily rows, trends, price lines, change feed, LP values, basket
-// values, station rows and heat, the stored top orders, the station
-// leaderboard) is written in the same transaction, so a reader never
-// sees one figure beside another from a different sweep. Per-item
-// figures reuse summarizeSide over the book's own prices -- the exact
-// median / 9-in-10 math the item page quotes.
 func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb, ob *hubBook) (regionStoreResult, error) {
 	var res regionStoreResult
 	now := time.Now().UTC()
@@ -715,7 +739,11 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 		return res, err
 	}
 
+	pointSeed := app.regionSeedDue(ctx, pointTrendSeedKind, regionID)
+	trimSeed := app.regionSeedDue(ctx, typicalTrimSeedKind, regionID)
+	pricingSeed := app.regionSeedDue(ctx, pricingSeedKind, regionID)
 	anchorRewrite := app.anchorsSeeded(ctx) && app.regionSeedDue(ctx, pricingAnchorRewriteKind, regionID)
+	valueMovesSeed := app.valueDailyBackfilled(ctx) && app.regionSeedDue(ctx, valueMovesSeedKind, regionID)
 	anchorDirtySet := app.anchorStore.takeDirty(regionID)
 	if len(anchorDirtySet) > 0 {
 		defer func() {
@@ -724,7 +752,7 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 			}
 		}()
 	}
-	res.full = ob == nil || ob.day != day || anchorRewrite
+	res.full = ob == nil || ob.day != day || pointSeed || trimSeed || pricingSeed || anchorRewrite || valueMovesSeed
 	if res.full {
 		for typeID := range nb.types {
 			res.changed = append(res.changed, typeID)
@@ -978,7 +1006,7 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 	// pages hear about it once the sweep commits.
 	heatWritten := false
 	if len(res.changed) > 0 {
-		// The stat pack's trend and mover figures (schemas 101, 188, 189),
+		// The stat pack's trend and mover figures,
 		// so a reader never sees today's prices beside yesterday's trends.
 		if _, err := qtx.RefreshMarketStatPackTrends(ctx, db.RefreshMarketStatPackTrendsParams{
 			RegionID: regionID, Today: now, TypeIds: scope,
@@ -1264,8 +1292,20 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 	if !moversAt.IsZero() {
 		app.noteMoversBuilt(regionID, moversAt)
 	}
+	if pointSeed {
+		app.markRegionSeeded(ctx, pointTrendSeedKind, regionID)
+	}
+	if trimSeed {
+		app.markRegionSeeded(ctx, typicalTrimSeedKind, regionID)
+	}
+	if pricingSeed {
+		app.markRegionSeeded(ctx, pricingSeedKind, regionID)
+	}
 	if anchorRewrite {
 		app.markRegionSeeded(ctx, pricingAnchorRewriteKind, regionID)
+	}
+	if valueMovesSeed {
+		app.markRegionSeeded(ctx, valueMovesSeedKind, regionID)
 	}
 	if needFullLP && lpRefreshedOK {
 		app.markLPRegionRefreshed(regionID)

@@ -606,6 +606,14 @@ ON CONFLICT (type_id, day) DO UPDATE SET
     sell_samples = EXCLUDED.sell_samples,
     seeded       = false;
 
+-- name: SeedTrueValuesDaily :execrows
+-- Days rebuilt from the stored contract observations (seeded); a day
+-- the pass already wrote is never replaced.
+INSERT INTO true_values_daily (type_id, day, est_sell, sell_source, sell_samples, seeded)
+SELECT unnest(sqlc.arg(type_ids)::bigint[]), unnest(sqlc.arg(days)::date[]), unnest(sqlc.arg(est_sells)::float8[]),
+       unnest(sqlc.arg(sell_sources)::text[]), unnest(sqlc.arg(sell_samples)::bigint[]), true
+ON CONFLICT (type_id, day) DO NOTHING;
+
 -- name: PruneTrueValuesDaily :exec
 DELETE FROM true_values_daily WHERE day < sqlc.arg(before)::date;
 

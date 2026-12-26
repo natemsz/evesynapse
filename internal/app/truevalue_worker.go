@@ -917,9 +917,13 @@ func carryVerifiedEstimates(rows []db.TrueValue, existing map[int64]db.TrueValue
 // kept, the same window as the market's daily stats.
 const trueValuesDailyKeepDays = 400
 
+// trueValuesDailySeedKind records the one rebuild of past days from the
+// stored contract observations.
+const trueValuesDailySeedKind = "true_values_daily_seed_v1"
+
 // snapshotTrueValuesDaily writes today's estimate of every type that has
-// one into true_values_daily (unchanged days are not written again) and
-// prunes days past the keep window.
+// one into true_values_daily (unchanged days are not written again),
+// prunes days past the keep window, and seeds past days once.
 func (app *Application) snapshotTrueValuesDaily(ctx context.Context, now time.Time) {
 	day := now.UTC().Truncate(24 * time.Hour)
 	if _, err := app.queries.SnapshotTrueValuesDaily(ctx, day); err != nil {
@@ -929,6 +933,104 @@ func (app *Application) snapshotTrueValuesDaily(ctx context.Context, now time.Ti
 	if err := app.queries.PruneTrueValuesDaily(ctx, day.AddDate(0, 0, -trueValuesDailyKeepDays)); err != nil {
 		logging.Errorf("true values: prune daily: %v", err)
 	}
+	if app.regionSeedDue(ctx, trueValuesDailySeedKind, defaultMarketRegion) {
+		if err := app.seedTrueValuesDaily(ctx, day); err != nil {
+			logging.Errorf("true values: seed daily history: %v", err)
+			return
+		}
+		app.markRegionSeeded(ctx, trueValuesDailySeedKind, defaultMarketRegion)
+	}
+}
+
+// seedTrueValuesDaily rebuilds the days before today, back to the
+// evidence retention, for every type priced from contract evidence: each
+// day's estimate is the same tiered, age-weighted ranking the pass uses,
+// over the exits (recorded and likely sales) stored by that day's end.
+// Live asks are not rebuilt (their history is not stored). Thin built
+// types keep the pass's band around their stored build cost. A day the
+// pass wrote is never replaced; rebuilt days are marked seeded.
+func (app *Application) seedTrueValuesDaily(ctx context.Context, today time.Time) error {
+	stored, err := app.queries.ListTrueValues(ctx)
+	if err != nil {
+		return err
+	}
+	subjects := make(map[int64]db.TrueValue)
+	for _, tv := range stored {
+		if tv.EstSell.Valid && tv.EstSell.Float64 > 0 && tv.SellSource != "" {
+			subjects[tv.TypeID] = tv
+		}
+	}
+	if len(subjects) == 0 {
+		return nil
+	}
+	rows, err := app.queries.ListTVObservationSamples(ctx, db.ListTVObservationSamplesParams{
+		Blueprints: false, VanishedSince: time.Time{}, IncludeLive: false, AsOf: today,
+	})
+	if err != nil {
+		return err
+	}
+	byType := make(map[int64][]tvContractSample)
+	for _, row := range rows {
+		tv, ok := subjects[row.TypeID]
+		if !ok {
+			continue
+		}
+		smp, ok := tvObservationSample(row)
+		if !ok {
+			continue
+		}
+		if tv.BuildCost > 0 && (smp.price < tvContractBandLow*tv.BuildCost || smp.price > tvContractBandHigh*tv.BuildCost) {
+			continue
+		}
+		byType[row.TypeID] = append(byType[row.TypeID], smp)
+	}
+	first := today.AddDate(0, 0, -int(tvEvidenceRetention/(24*time.Hour)))
+	var p db.SeedTrueValuesDailyParams
+	flush := func() error {
+		if len(p.TypeIds) == 0 {
+			return nil
+		}
+		_, err := app.queries.SeedTrueValuesDaily(ctx, p)
+		p = db.SeedTrueValuesDailyParams{}
+		return err
+	}
+	for typeID, samples := range byType {
+		samples = dedupeSamplesByContract(samples)
+		rule := tvRuleContractOnly
+		if subjects[typeID].BuildCost > 0 {
+			rule = tvRuleBuilt
+		}
+		for day := first; day.Before(today); day = day.AddDate(0, 0, 1) {
+			end := day.Add(24 * time.Hour)
+			var seen []tvContractSample
+			for _, smp := range samples {
+				if smp.at.Before(end) {
+					seen = append(seen, smp)
+				}
+			}
+			if len(seen) == 0 {
+				continue
+			}
+			est, source, count, ok := rankContractEvidence(seen, rule, end)
+			if !ok {
+				est, source, count, ok = rankContractEvidence(seen, tvRuleAnySale, end)
+			}
+			if !ok || est <= 0 {
+				continue
+			}
+			p.TypeIds = append(p.TypeIds, typeID)
+			p.Days = append(p.Days, day)
+			p.EstSells = append(p.EstSells, est)
+			p.SellSources = append(p.SellSources, source)
+			p.SellSamples = append(p.SellSamples, int64(count))
+			if len(p.TypeIds) >= 5000 {
+				if err := flush(); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return flush()
 }
 
 // tvObservationSame reports whether two observations of a

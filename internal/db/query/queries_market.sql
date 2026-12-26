@@ -1637,6 +1637,12 @@ SELECT *
 FROM order_lifecycle
 WHERE character_id = $1 AND closed_at IS NULL
 ORDER BY order_id;
+-- name: ListOrderLifecycleByUser :many
+SELECT ol.*
+FROM order_lifecycle ol
+JOIN characters c ON c.character_id = ol.character_id
+WHERE c.user_id = $1
+ORDER BY ol.closed_at DESC NULLS LAST, ol.first_seen_at DESC, ol.order_id DESC;
 -- name: GetOrderLifecycleSummary :one
 -- One character's lifecycle summary strip in one aggregate: orders
 -- tracked, outbid events, closed orders filled and ended, and the
@@ -2048,6 +2054,33 @@ ON CONFLICT (region_id, type_id) DO UPDATE SET
     bid_chg_1d = EXCLUDED.bid_chg_1d, bid_chg_7d = EXCLUDED.bid_chg_7d, bid_chg_30d = EXCLUDED.bid_chg_30d,
     signal = EXCLUDED.signal, vs_value_pct = EXCLUDED.vs_value_pct, value_band = EXCLUDED.value_band;
 
+-- name: BackfillStatsDailyMarksFromItemDaily :execrows
+-- The one value daily backfill for a region with daily
+-- value snapshots (the hubs and the global market): each stored daily
+-- row without a value takes that day's snapshot Mark.
+UPDATE market_region_stats_daily d
+SET mark = CASE WHEN d.mark = 0 THEN pd.mark ELSE d.mark END,
+    mark_unconstrained = CASE WHEN d.mark_unconstrained = 0 THEN pd.mark ELSE d.mark_unconstrained END
+FROM market_item_price_daily pd
+WHERE d.region_id = sqlc.arg(region_id) AND (d.mark = 0 OR d.mark_unconstrained = 0)
+  AND pd.region_id = d.region_id AND pd.type_id = d.type_id
+  AND pd.price_date = d.day::date AND pd.mark > 0;
+
+-- name: SetStatsDailyMarksBatch :execrows
+-- The one value daily backfill from market history for the
+-- rows the snapshots did not fill: each (type, day) value the history
+-- series gives lands on a stored daily row that has none.
+UPDATE market_region_stats_daily d
+SET mark = CASE WHEN d.mark = 0 THEN u.m ELSE d.mark END,
+    mark_unconstrained = CASE WHEN d.mark_unconstrained = 0 THEN u.m ELSE d.mark_unconstrained END
+FROM (SELECT unnest(sqlc.arg(type_ids)::bigint[]) AS t, unnest(sqlc.arg(days)::text[]) AS dy, unnest(sqlc.arg(marks)::float8[]) AS m) u
+WHERE d.region_id = sqlc.arg(region_id) AND d.type_id = u.t AND d.day = u.dy
+  AND (d.mark = 0 OR d.mark_unconstrained = 0) AND u.m > 0;
+
+-- name: ListStatsDailyRegions :many
+-- The regions keeping daily stat rows: the value daily backfill walks them.
+SELECT DISTINCT region_id FROM market_region_stats ORDER BY region_id;
+
 -- name: MergeMarketMoversRankedForRegion :execrows
 -- Precomputes ranked mover rows for one region across all sort modes,
 -- directions (including combined 'both' for the tall Market Movers
@@ -2060,7 +2093,7 @@ ON CONFLICT (region_id, type_id) DO UPDATE SET
 -- paid against the 30-day one moving the same way (with 4
 -- of 7 days held for 7 days). Every mode needs 5
 -- or more sell orders and a sell side not flagged far (sell_far bit 1):
--- a thin or far book is no market move.
+--  a thin or far book is no market move.
 WITH base AS MATERIALIZED (
     SELECT s.type_id, s.isk_traded_7d, s.avg_orders_7d, s.avg_vol_7d, s.avg_vol_30d,
            s.mover_hold_days,
@@ -2381,7 +2414,7 @@ LIMIT 100;
 --   * price_up / price_down compare the 7-day moving average against
 --     the 30-day one (traded_avg_7d vs traded_avg_30d: unit-weighted ESI
 --     traded averages over windows ending at the last published day),
---     gated by hub-scaled min_move and 3x the item's daily
+--      gated by hub-scaled min_move and 3x the item's daily
 --     volatility (market_value_moves swing_30d, the one volatility figure).
 --   * supply_down and spread_wide compare current book supply and
 --     spread against the trailing 7-day daily sweep median baseline.

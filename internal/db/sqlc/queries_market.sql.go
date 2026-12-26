@@ -13,6 +13,27 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const backfillStatsDailyMarksFromItemDaily = `-- name: BackfillStatsDailyMarksFromItemDaily :execrows
+UPDATE market_region_stats_daily d
+SET mark = CASE WHEN d.mark = 0 THEN pd.mark ELSE d.mark END,
+    mark_unconstrained = CASE WHEN d.mark_unconstrained = 0 THEN pd.mark ELSE d.mark_unconstrained END
+FROM market_item_price_daily pd
+WHERE d.region_id = $1 AND (d.mark = 0 OR d.mark_unconstrained = 0)
+  AND pd.region_id = d.region_id AND pd.type_id = d.type_id
+  AND pd.price_date = d.day::date AND pd.mark > 0
+`
+
+// The one value daily backfill for a region with daily
+// value snapshots (the hubs and the global market): each stored daily
+// row without a value takes that day's snapshot Mark.
+func (q *Queries) BackfillStatsDailyMarksFromItemDaily(ctx context.Context, regionID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, backfillStatsDailyMarksFromItemDaily, regionID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const clearGuidePriceWant = `-- name: ClearGuidePriceWant :exec
 DELETE FROM guide_price_wants
 WHERE id = 1
@@ -3883,6 +3904,59 @@ func (q *Queries) ListOrderHealthByUser(ctx context.Context, userID int64) ([]Or
 	return items, nil
 }
 
+const listOrderLifecycleByUser = `-- name: ListOrderLifecycleByUser :many
+SELECT ol.id, ol.character_id, ol.order_id, ol.type_id, ol.location_id, ol.region_id, ol.is_buy_order, ol.listed_price, ol.volume_total, ol.volume_remain_last, ol.first_seen_at, ol.last_seen_at, ol.closed_at, ol.close_kind, ol.outbid_events, ol.beaten_now, ol.beaten_at, ol.beating_price, ol.beating_volume, ol.suggested_price, ol.unit_cost, ol.margin_pct, ol.tax_rate, ol.beaten_checked
+FROM order_lifecycle ol
+JOIN characters c ON c.character_id = ol.character_id
+WHERE c.user_id = $1
+ORDER BY ol.closed_at DESC NULLS LAST, ol.first_seen_at DESC, ol.order_id DESC
+`
+
+func (q *Queries) ListOrderLifecycleByUser(ctx context.Context, userID int64) ([]OrderLifecycle, error) {
+	rows, err := q.db.Query(ctx, listOrderLifecycleByUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OrderLifecycle
+	for rows.Next() {
+		var i OrderLifecycle
+		if err := rows.Scan(
+			&i.ID,
+			&i.CharacterID,
+			&i.OrderID,
+			&i.TypeID,
+			&i.LocationID,
+			&i.RegionID,
+			&i.IsBuyOrder,
+			&i.ListedPrice,
+			&i.VolumeTotal,
+			&i.VolumeRemainLast,
+			&i.FirstSeenAt,
+			&i.LastSeenAt,
+			&i.ClosedAt,
+			&i.CloseKind,
+			&i.OutbidEvents,
+			&i.BeatenNow,
+			&i.BeatenAt,
+			&i.BeatingPrice,
+			&i.BeatingVolume,
+			&i.SuggestedPrice,
+			&i.UnitCost,
+			&i.MarginPct,
+			&i.TaxRate,
+			&i.BeatenChecked,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOrderLifecycleStates = `-- name: ListOrderLifecycleStates :many
 SELECT l.character_id, l.order_id, l.closed_at, l.outbid_events, l.beaten_now,
        l.beating_price, l.beating_volume, l.suggested_price, l.unit_cost, l.margin_pct, l.tax_rate
@@ -4751,6 +4825,31 @@ func (q *Queries) ListStatPackRegionStats(ctx context.Context, dollar_1 []int64)
 	return items, nil
 }
 
+const listStatsDailyRegions = `-- name: ListStatsDailyRegions :many
+SELECT DISTINCT region_id FROM market_region_stats ORDER BY region_id
+`
+
+// The regions keeping daily stat rows: the value daily backfill walks them.
+func (q *Queries) ListStatsDailyRegions(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listStatsDailyRegions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var region_id int64
+		if err := rows.Scan(&region_id); err != nil {
+			return nil, err
+		}
+		items = append(items, region_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listStructureProbes = `-- name: ListStructureProbes :many
 SELECT character_id
 FROM structure_probes
@@ -5559,7 +5658,9 @@ type MergeMarketMoversRankedForRegionParams struct {
 // paid against the 30-day one moving the same way (with 4
 // of 7 days held for 7 days). Every mode needs 5
 // or more sell orders and a sell side not flagged far (sell_far bit 1):
-// a thin or far book is no market move.
+//
+//	a thin or far book is no market move.
+//
 // The merge: a rank whose row did not change is not
 // touched at all, and only ranks that left the set are deleted, so
 // the table ends exactly as a full rebuild would leave it while an
@@ -6686,6 +6787,38 @@ func (q *Queries) SetPlanetName(ctx context.Context, arg SetPlanetNameParams) er
 		arg.ResolvedAt,
 	)
 	return err
+}
+
+const setStatsDailyMarksBatch = `-- name: SetStatsDailyMarksBatch :execrows
+UPDATE market_region_stats_daily d
+SET mark = CASE WHEN d.mark = 0 THEN u.m ELSE d.mark END,
+    mark_unconstrained = CASE WHEN d.mark_unconstrained = 0 THEN u.m ELSE d.mark_unconstrained END
+FROM (SELECT unnest($2::bigint[]) AS t, unnest($3::text[]) AS dy, unnest($4::float8[]) AS m) u
+WHERE d.region_id = $1 AND d.type_id = u.t AND d.day = u.dy
+  AND (d.mark = 0 OR d.mark_unconstrained = 0) AND u.m > 0
+`
+
+type SetStatsDailyMarksBatchParams struct {
+	RegionID int64     `json:"region_id"`
+	TypeIds  []int64   `json:"type_ids"`
+	Days     []string  `json:"days"`
+	Marks    []float64 `json:"marks"`
+}
+
+// The one value daily backfill from market history for the
+// rows the snapshots did not fill: each (type, day) value the history
+// series gives lands on a stored daily row that has none.
+func (q *Queries) SetStatsDailyMarksBatch(ctx context.Context, arg SetStatsDailyMarksBatchParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setStatsDailyMarksBatch,
+		arg.RegionID,
+		arg.TypeIds,
+		arg.Days,
+		arg.Marks,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setStructureContext = `-- name: SetStructureContext :exec

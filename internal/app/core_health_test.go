@@ -41,12 +41,12 @@ func TestHealthzReportsDatabaseAndWorker(t *testing.T) {
 	// not started a cycle for too long is not.
 	app.workerDone = make(chan struct{})
 	app.startedAt = time.Now()
-	app.updateWorkerStatus(func(s *workerStatus) { s.LastRunAt = time.Now().Add(-30 * time.Second) })
+	seedWorkerRun(app, time.Now().Add(-30*time.Second))
 	bustHealthCache(app)
 	if code, body := healthz(app); code != http.StatusOK {
 		t.Fatalf("worker ran 30s ago: status %d, body %q; want 200", code, body)
 	}
-	app.updateWorkerStatus(func(s *workerStatus) { s.LastRunAt = time.Now().Add(-workerStallAfter - time.Minute) })
+	seedWorkerRun(app, time.Now().Add(-workerStallAfter-time.Minute))
 	bustHealthCache(app)
 	code, body := healthz(app)
 	if code != http.StatusServiceUnavailable || !strings.Contains(body, "worker: stalled") {
@@ -55,7 +55,7 @@ func TestHealthzReportsDatabaseAndWorker(t *testing.T) {
 
 	// A worker that has never run is measured from startup: fine
 	// just after boot, stalled if it still has not run much later.
-	app.updateWorkerStatus(func(s *workerStatus) { s.LastRunAt = time.Time{} })
+	seedWorkerRun(app, time.Time{})
 	bustHealthCache(app)
 	if code, _ := healthz(app); code != http.StatusOK {
 		t.Fatalf("just started, no cycle yet: status %d, want 200", code)

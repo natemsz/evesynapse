@@ -216,52 +216,34 @@ func (app *Application) statusDatabase(ctx context.Context) bool {
 	return app.pool.Ping(pingCtx) == nil
 }
 
-// statusWorker is the worker's last cycle start, under the same
-// stall limit /healthz uses. A worker that has not run yet is
-// measured from startup, without an age of its own.
+// statusWorker is the worse of the two 60s workers (characters, main)
+// and the older of their last cycle starts, under the same stall limit
+// /healthz uses. One that has not run yet is measured from startup,
+// without an age of its own.
 func (app *Application) statusWorker(now time.Time) (string, time.Time) {
 	st := app.snapshotWorkerStatus()
-	if st.hasSubWorkerActivity() {
-		worst := statusOK
-		var oldest time.Time
-		zeroDown := false
-		for _, last := range []time.Time{st.Characters.LastRunAt, st.Main.LastRunAt} {
-			from := last
-			if from.IsZero() {
-				from = app.startedAt
-			}
-			state := statusOK
-			switch idle := now.Sub(from); {
-			case idle > workerStallAfter:
-				state = statusDown
-				if last.IsZero() {
-					zeroDown = true
-				}
-			case idle > workerLagAfter:
-				state = statusDegraded
-			}
-			worst = worseStatus(worst, state)
-			if !last.IsZero() && (oldest.IsZero() || last.Before(oldest)) {
-				oldest = last
-			}
+	worst := statusOK
+	var oldest time.Time
+	for _, last := range []time.Time{st.Characters.LastRunAt, st.Main.LastRunAt} {
+		from := last
+		if from.IsZero() {
+			from = app.startedAt
 		}
-		if zeroDown {
+		idle := now.Sub(from)
+		if last.IsZero() && idle > workerStallAfter {
 			return statusDown, time.Time{}
 		}
-		return worst, oldest
+		switch {
+		case idle > workerStallAfter:
+			worst = statusDown
+		case idle > workerLagAfter:
+			worst = worseStatus(worst, statusDegraded)
+		}
+		if !last.IsZero() && (oldest.IsZero() || last.Before(oldest)) {
+			oldest = last
+		}
 	}
-	last := st.LastRunAt
-	from := last
-	if from.IsZero() {
-		from = app.startedAt
-	}
-	switch idle := now.Sub(from); {
-	case idle > workerStallAfter:
-		return statusDown, last
-	case idle > workerLagAfter:
-		return statusDegraded, last
-	}
-	return statusOK, last
+	return worst, oldest
 }
 
 // statusNotifications is the notifications pass: the last finished

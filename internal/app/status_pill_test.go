@@ -40,8 +40,11 @@ func seedPillMarket(t *testing.T, q *db.Queries, attemptedAt time.Time) {
 	}
 }
 
-func seedPillWorker(app *Application, lastRun time.Time) {
-	app.updateWorkerStatus(func(s *workerStatus) { s.LastRunAt = lastRun })
+// seedWorkerRun says both workers last started a cycle at lastRun.
+func seedWorkerRun(app *Application, lastRun time.Time) {
+	app.updateWorkerStatus(func(s *workerStatus) {
+		s.LastRunAt, s.Characters.LastRunAt, s.Main.LastRunAt = lastRun, lastRun, lastRun
+	})
 }
 
 // (a) ESI down plus market down shows ESI down: our lag is ESI's
@@ -52,7 +55,7 @@ func TestPillESIDownBeatsMarketDown(t *testing.T) {
 	now := time.Now()
 	seedPillSnapshot(t, q, now.Add(-20*time.Minute))
 	seedPillMarket(t, q, now.Add(-7*time.Hour))
-	seedPillWorker(app, now)
+	seedWorkerRun(app, now)
 
 	view := app.esiHealth(ctx)
 	if view.State != "down" || view.Label != "ESI down" {
@@ -72,7 +75,7 @@ func TestPillMarketLaggingShowsSyncBehind(t *testing.T) {
 	now := time.Now()
 	seedPillSnapshot(t, q, now)
 	seedPillMarket(t, q, now.Add(-(marketLagAfter+marketDownAfter)/2))
-	seedPillWorker(app, now)
+	seedWorkerRun(app, now)
 
 	view := app.esiHealth(ctx)
 	if view.State != "ours-lagging" || view.Label != "Sync behind" {
@@ -96,7 +99,7 @@ func TestPillWorkerStalledShowsSyncStalled(t *testing.T) {
 	now := time.Now()
 	seedPillSnapshot(t, q, now)
 	seedPillMarket(t, q, now)
-	seedPillWorker(app, now.Add(-20*time.Minute))
+	seedWorkerRun(app, now.Add(-20*time.Minute))
 
 	view := app.esiHealth(ctx)
 	if view.State != "ours-down" || view.Label != "Sync stalled" {
@@ -129,7 +132,7 @@ func TestPillLimitedPlusLaggingNamesBoth(t *testing.T) {
 	now := time.Now()
 	seedPillSnapshot(t, q, now)
 	seedPillMarket(t, q, now.Add(-(marketLagAfter+marketDownAfter)/2))
-	seedPillWorker(app, now)
+	seedWorkerRun(app, now)
 	if _, _, err := app.esi.FetchRaw(ctx, "", "/status/"); err != nil {
 		t.Fatalf("prime error budget: %v", err)
 	}
@@ -153,7 +156,7 @@ func TestStatusRefreshStoresFreshSnapshotWithoutWorker(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now()
 	seedPillMarket(t, q, now)
-	seedPillWorker(app, now)
+	seedWorkerRun(app, now)
 
 	if _, err := q.GetGlobalSnapshot(ctx, esi.GlobalStatus); err == nil {
 		t.Fatal("status snapshot exists before the refresh, want none")
@@ -222,7 +225,7 @@ func TestStoredRouteStatusDegradesESIReads(t *testing.T) {
 	now := time.Now()
 	seedPillSnapshot(t, q, now)
 	seedPillMarket(t, q, now)
-	seedPillWorker(app, now)
+	seedWorkerRun(app, now)
 
 	if state, _ := app.statusESI(ctx, now, true); state != statusOK {
 		t.Fatalf("statusESI with no route report = %q, want ok", state)
@@ -291,7 +294,7 @@ func TestPillHealthyUnchanged(t *testing.T) {
 	now := time.Now()
 	seedPillSnapshot(t, q, now)
 	seedPillMarket(t, q, now)
-	seedPillWorker(app, now)
+	seedWorkerRun(app, now)
 
 	view := app.esiHealth(ctx)
 	if view.State != "ok" || view.Label != "ESI healthy" {

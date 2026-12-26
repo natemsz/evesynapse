@@ -98,13 +98,6 @@ type workerStatus struct {
 	charsHasPending       bool
 }
 
-// hasSubWorkerActivity reports whether either of the two 60s split
-// workers (Characters or Main) has recorded a cycle start (false for
-// legacy tests that set LastRunAt directly on workerStatus).
-func (s workerStatus) hasSubWorkerActivity() bool {
-	return !s.Characters.LastRunAt.IsZero() || !s.Main.LastRunAt.IsZero()
-}
-
 // guardedSubWorkerCycle runs one independent worker pass under a panic
 // guard, clearing that sub-worker's Warming flag on panic so Sync and
 // healthz stay truthful.
@@ -1137,10 +1130,9 @@ func (c *cycleState) refreshCoreSnapshots(ctx context.Context, ch db.Character, 
 		if fresh[kind] {
 			continue // inside ESI's cache window, or fetched recently enough for its tier
 		}
-		// A kind whose required scope the character never granted
-		// is not planned at all (kind_scopes.go): ESI could only
-		// refuse it. A row with no recorded scopes is unknown, not
-		// locked, and fetches as before.
+		// A kind whose required scope the character never granted is not planned
+		// at all (kind_scopes.go): ESI could only refuse it. A row with no
+		// recorded scopes is unknown, not locked, and fetches.
 		if kindExcludedByGrants(granted, kind) {
 			continue
 		}

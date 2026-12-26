@@ -113,12 +113,12 @@ func buildClonesWidget(ctx context.Context, app *Application, in *widgetInput) a
 		}
 		if large && b.implantsKnown {
 			names := app.esi.CachedTypeNames(ctx, b.implants)
-			for i, id := range b.implants {
+			for _, id := range b.implants {
 				name, ok := names[id]
 				if !ok {
 					name = fmt.Sprintf("Type #%d", id)
 				}
-				row.Implants = append(row.Implants, implantRow{Slot: i + 1, Name: name, TypeID: id})
+				row.Implants = append(row.Implants, implantRow{Name: name, TypeID: id})
 			}
 		}
 		if (in.Draws("medium") || large) && b.clones != nil {

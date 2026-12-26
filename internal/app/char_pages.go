@@ -1,11 +1,13 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
 	"html/template"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -141,12 +143,12 @@ type jumpCloneView struct {
 	Implants    []implantRow // implants in slot order; empty = no implants
 }
 
-// implantRow is one active-implant line; Slot is 1-based (EVE
-// implant slots run 1..10, the ESI array is in slot order).
+// implantRow is one implant of a clone.
 type implantRow struct {
-	Slot   int
+	Slot   int // 1 to 10
 	Name   string
 	TypeID int64
+	Bonus  string // "+3 Perception", "" for a hardwiring
 }
 
 // characterView is the Character page body for one character. Each
@@ -460,18 +462,25 @@ func (app *Application) fillCharacterImplantsAndClones(ctx context.Context, ch d
 		}
 	}
 	implantNames := app.esi.CachedTypeNames(ctx, implantIDs)
-	implantName := func(id int64) string {
-		if name, ok := implantNames[id]; ok {
-			return name
+	facts := app.implantFacts(ctx, implantIDs)
+	// ESI names only the types a clone carries, not their slots. An
+	// implant the static data doesn't know keeps its place in the list.
+	implantRows := func(ids []int64) []implantRow {
+		rows := make([]implantRow, 0, len(ids))
+		for i, id := range ids {
+			row := implantRow{Slot: cmp.Or(facts[id].Slot, i+1), Name: implantNames[id], TypeID: id, Bonus: facts[id].Bonus}
+			if row.Name == "" {
+				row.Name = fmt.Sprintf("Type #%d", id)
+			}
+			rows = append(rows, row)
 		}
-		return fmt.Sprintf("Type #%d", id)
+		slices.SortStableFunc(rows, func(a, b implantRow) int { return cmp.Compare(a.Slot, b.Slot) })
+		return rows
 	}
 
 	if implantsLoaded {
 		view.ImplantsKnown = true
-		for i, id := range implants {
-			view.Implants = append(view.Implants, implantRow{Slot: i + 1, Name: implantName(id), TypeID: id})
-		}
+		view.Implants = implantRows(implants)
 	}
 	if clonesLoaded {
 		view.ClonesKnown = true
@@ -509,9 +518,7 @@ func (app *Application) fillCharacterImplantsAndClones(ctx context.Context, ch d
 			default:
 				jcv.DisplayName = fmt.Sprintf("Jump Clone %d", jcv.Num)
 			}
-			for i, id := range jc.Implants {
-				jcv.Implants = append(jcv.Implants, implantRow{Slot: i + 1, Name: implantName(id), TypeID: id})
-			}
+			jcv.Implants = implantRows(jc.Implants)
 			view.JumpClones = append(view.JumpClones, jcv)
 		}
 	}

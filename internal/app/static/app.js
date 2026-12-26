@@ -1430,6 +1430,20 @@
     }
     return null;
   }
+  // carryPick writes a link list's pick into the links of the page's
+  // other link lists, so a tab opened there keeps it.
+  function carryPick(list, picked) {
+    var param = list.getAttribute("data-tabs-param"), value = picked.searchParams.get(param);
+    tabLists.forEach(function (l) {
+      if (l.list === list || !l.list.hasAttribute("data-tabs-param")) return;
+      l.tabs.forEach(function (t) {
+        var to = new URL(t.getAttribute("href"), window.location.href);
+        if (value) to.searchParams.set(param, value);
+        else to.searchParams.delete(param);
+        t.setAttribute("href", to.pathname + to.search);
+      });
+    });
+  }
   function setupTabs(list) {
     if (list.getAttribute("data-tabs-ready")) return;
     list.setAttribute("data-tabs-ready", "1");
@@ -1456,6 +1470,7 @@
       if (linked && share && window.history && window.history.replaceState) {
         var u = new URL(tab.getAttribute("href"), window.location.href);
         window.history.replaceState(window.history.state, "", u.pathname + u.search);
+        carryPick(list, u);
       }
     }
     tabLists = tabLists.filter(function (l) { return l.list.isConnected; });

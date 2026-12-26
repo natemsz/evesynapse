@@ -1083,6 +1083,7 @@ function onRecalc(ev) {
     section = document.getElementById("plan");
     if (!section) throw new Error("recalc unavailable");
     wireStatic();
+    watchSize();
     // The shell's widgets (the tabs, the dialogs' fields) arm on the
     // fresh plan the way they do after a swap.
     document.dispatchEvent(new CustomEvent("evesynapse:content-ready", { detail: { root: host } }));
@@ -1224,19 +1225,19 @@ function wirePlace(inputID, listID, kind, pinned, onPick) {
 }
 
 // Re-lay the tree when the plan's box crosses the list threshold.
-// One observer per plan section; a swap brings a new section.
-var sizeWatched = null;
+// The one observer follows the plan section each time it is replaced.
 var lastListMode = null;
+var sizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(function () {
+  var now = listMode();
+  if (now === lastListMode) return;
+  lastListMode = now;
+  if (P) renderMap(currentTotals());
+});
 function watchSize() {
-  if (sizeWatched === section || typeof ResizeObserver === "undefined") return;
-  sizeWatched = section;
+  if (!sizeObserver) return;
+  sizeObserver.disconnect();
   lastListMode = listMode();
-  new ResizeObserver(function () {
-    var now = listMode();
-    if (now === lastListMode) return;
-    lastListMode = now;
-    if (P) renderMap(currentTotals());
-  }).observe(section);
+  sizeObserver.observe(section);
 }
 function init() {
   section = document.getElementById("plan");

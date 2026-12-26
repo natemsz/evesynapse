@@ -31,6 +31,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/fitview"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/skillplan"
@@ -1136,13 +1137,18 @@ var implantBonusAttrs = map[int64]int64{
 	179: skillplan.AttrWillpower,
 }
 
-// ovImplantBonuses reads the stored SDE dogma attributes of the
-// given implant types and renders the attribute bonus lines
-// ("+3 Perception"). Hardwiring percentage bonuses ride dozens
-// of different attributes; only the five attribute bonuses get
-// a line, the rest stay names, so nothing is mislabeled.
-func (app *Application) ovImplantBonuses(ctx context.Context, ids []int64) map[int64]string {
-	out := map[int64]string{}
+// implantFact is what the static data says of an implant.
+type implantFact struct {
+	Slot  int    // 1 to 10
+	Bonus string // "+3 Perception", "" for a hardwiring
+}
+
+// implantFacts reads the slot and the attribute bonus of the given
+// implants. Hardwiring percentage bonuses ride dozens of different
+// attributes; only the five attribute bonuses get a line, the rest
+// stay names, so nothing is mislabeled.
+func (app *Application) implantFacts(ctx context.Context, ids []int64) map[int64]implantFact {
+	out := map[int64]implantFact{}
 	if len(ids) == 0 {
 		return out
 	}
@@ -1152,15 +1158,16 @@ func (app *Application) ovImplantBonuses(ctx context.Context, ids []int64) map[i
 		return out
 	}
 	for _, row := range rows {
-		attrID, ok := implantBonusAttrs[row.AttributeID]
-		if !ok || row.Value == 0 {
-			continue
+		fact := out[row.TypeID]
+		if row.AttributeID == fitview.FitAttrImplantness {
+			fact.Slot = int(row.Value)
+		} else if attrID, ok := implantBonusAttrs[row.AttributeID]; ok && row.Value != 0 {
+			if fact.Bonus != "" {
+				fact.Bonus += " · "
+			}
+			fact.Bonus += fmt.Sprintf("+%s %s", fmtRate(row.Value), skillplan.AttributeName(attrID))
 		}
-		line := fmt.Sprintf("+%s %s", fmtRate(row.Value), skillplan.AttributeName(attrID))
-		if out[row.TypeID] != "" {
-			out[row.TypeID] += " · "
-		}
-		out[row.TypeID] += line
+		out[row.TypeID] = fact
 	}
 	return out
 }
@@ -1193,18 +1200,6 @@ func (app *Application) ovClones(ctx context.Context, view *characterView, ov *o
 	}
 	charID := view.CharacterID
 
-	// One dogma read for every implant on the page.
-	var allIDs []int64
-	for _, im := range view.Implants {
-		allIDs = append(allIDs, im.TypeID)
-	}
-	for _, jc := range view.JumpClones {
-		for _, im := range jc.Implants {
-			allIDs = append(allIDs, im.TypeID)
-		}
-	}
-	bonuses := app.ovImplantBonuses(ctx, allIDs)
-
 	activeLoc := view.DockedAt
 	if activeLoc == "" {
 		activeLoc = view.SystemName
@@ -1226,7 +1221,7 @@ func (app *Application) ovClones(ctx context.Context, view *characterView, ov *o
 		}).href(charID),
 	}
 	for slot := 1; slot <= 10; slot++ {
-		active.SlotBadges = append(active.SlotBadges, ovSlotBadge{Num: slot, Filled: slot <= len(view.Implants)})
+		active.SlotBadges = append(active.SlotBadges, ovSlotBadge{Num: slot, Filled: slices.ContainsFunc(view.Implants, func(im implantRow) bool { return im.Slot == slot })})
 	}
 	ov.DirClones = append(ov.DirClones, active)
 
@@ -1260,7 +1255,7 @@ func (app *Application) ovClones(ctx context.Context, view *characterView, ov *o
 		rows := make([]implantSlotRow, 0, hi-lo+1)
 		for slot := lo; slot <= hi; slot++ {
 			if im, ok := bySlot[slot]; ok {
-				rows = append(rows, implantSlotRow{Slot: slot, Name: im.Name, TypeID: im.TypeID, Bonus: bonuses[im.TypeID]})
+				rows = append(rows, implantSlotRow{Slot: slot, Name: im.Name, TypeID: im.TypeID, Bonus: im.Bonus})
 			} else {
 				rows = append(rows, implantSlotRow{Slot: slot, Name: "Empty slot", Empty: true})
 			}

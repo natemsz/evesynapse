@@ -69,6 +69,9 @@
 .rx-screen-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
 .rx-sub { display: block; color: var(--muted); }
 .rx-table td.num .rx-sub { white-space: normal; }
+/* The note wraps on a laptop: it asks for this much and no more when
+   the table is measured (layoutTableCards). */
+.rx-table.is-natural td.num .rx-sub { max-width: 12rem; }
 .rx-gap { color: var(--muted); }
 .rx-plan { white-space: nowrap; }
 .rx-foot { margin: 0; }

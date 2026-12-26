@@ -3,7 +3,7 @@
 // page's own figures. Every card kind shares one template: the
 // minmatar-v3 field, the logo mark and wordmark with the kind tag,
 // a picture panel (portrait or ship render), a name, a secondary
-// line, a row of labelled figures and the site address.
+// line, a row of labeled figures and the site address.
 //
 // The package draws only what it is handed; reading stored data,
 // fetching pictures and caching the PNGs are the caller's work.
@@ -39,10 +39,10 @@ type Card struct {
 	Subtitle string
 	// Stats is the figure row; empty draws no row.
 	Stats []Stat
-	// Detail is an optional labelled line under the figures, for a
+	// Detail is an optional labeled line under the figures, for a
 	// value too long to read as a figure (a pilot's name).
 	Detail *Detail
-	// Spark is an optional labelled value line in the band under
+	// Spark is an optional labeled value line in the band under
 	// the figures (a market card's price history). It shares the
 	// Detail line's band, so a card carries one or the other.
 	Spark *Spark
@@ -54,20 +54,20 @@ type Card struct {
 	Theme string
 }
 
-// Tile is one glance tile: a label in its kind's colour over a
+// Tile is one glance tile: a label in its kind's color over a
 // figure and a short second line.
 type Tile struct {
 	Label string
 	Value string
 	Sub   string
-	// Color is the tile's kind colour (its edge and wash).
+	// Color is the tile's kind color (its edge and wash).
 	Color color.NRGBA
-	// Warn draws the figure in the warning colour (a capacitor
+	// Warn draws the figure in the warning color (a capacitor
 	// that runs out).
 	Warn bool
 }
 
-// Kind colours for glance tiles: the fitting tool's --k-* tokens.
+// Kind colors for glance tiles: the fitting tool's --k-* tokens.
 var (
 	KindWeapon     = hex(0xff8a5c)
 	KindArmor      = hex(0xe0a060)
@@ -77,11 +77,11 @@ var (
 	KindTargeting  = hex(0xc79bff)
 )
 
-// Sides are the colours of a battle's sides, the last for whoever was on
+// Sides are the colors of a battle's sides, the last for whoever was on
 // neither: the pages' --side-1 to --side-3 (layout.css).
 var Sides = [3]color.NRGBA{hex(0x338ced), hex(0xe76624), hex(0x00a888)}
 
-// Badge is one large figure centred in the panel with a caption
+// Badge is one large figure centered in the panel with a caption
 // under it (a system's security status).
 type Badge struct {
 	Text    string
@@ -90,7 +90,7 @@ type Badge struct {
 }
 
 // Bar is one row of a proportion chart in the panel: a label and
-// count over a bar filled to Frac (0 to 1) in its colour.
+// count over a bar filled to Frac (0 to 1) in its color.
 type Bar struct {
 	Label string
 	Count string
@@ -98,33 +98,33 @@ type Bar struct {
 	Color color.NRGBA
 }
 
-// Detail is a labelled line of secondary text.
+// Detail is a labeled line of secondary text.
 type Detail struct {
 	Label string
 	Text  string
 }
 
-// Spark is a labelled line of values, oldest first, drawn scaled
+// Spark is a labeled line of values, oldest first, drawn scaled
 // to its band (a price history: one value per day).
 type Spark struct {
 	Label  string
 	Values []float64
 }
 
-// Stat is one labelled figure.
+// Stat is one labeled figure.
 type Stat struct {
 	Label string
 	Value []Seg
 }
 
-// Seg is a run of a figure in its own colour; the zero colour is
-// the figure colour (hi).
+// Seg is a run of a figure in its own color; the zero color is
+// the figure color (hi).
 type Seg struct {
 	Text  string
 	Color color.NRGBA
 }
 
-// Figure is a one-run figure in the figure colour.
+// Figure is a one-run figure in the figure color.
 func Figure(s string) []Seg { return []Seg{{Text: s}} }
 
 // The minmatar-v3 scheme tokens.
@@ -301,9 +301,14 @@ func (e *encoderPool) Put(b *png.EncoderBuffer) { e.p.Put(b) }
 
 // PNG draws a card on a pooled canvas and encodes it.
 func PNG(c Card) ([]byte, error) {
+	return drawPNG(func(img *image.RGBA) { renderInto(img, c) })
+}
+
+// drawPNG draws on a pooled canvas and encodes what draw left there.
+func drawPNG(draw func(*image.RGBA)) ([]byte, error) {
 	img := canvasPool.Get().(*image.RGBA)
 	defer canvasPool.Put(img)
-	renderInto(img, c)
+	draw(img)
 	var buf bytes.Buffer
 	enc := png.Encoder{CompressionLevel: png.BestSpeed, BufferPool: pngBuffers}
 	if err := enc.Encode(&buf, img); err != nil {
@@ -367,7 +372,7 @@ func drawPanel(img *image.RGBA, c Card, pal Palette) {
 	}
 }
 
-// drawBadge sets a large figure centred on (cx, cy) with its caption
+// drawBadge sets a large figure centered on (cx, cy) with its caption
 // under it.
 func drawBadge(img *image.RGBA, b Badge, cx, cy float64, pal Palette) {
 	const figPx, gap = 96.0, 34.0
@@ -385,7 +390,7 @@ func drawBadge(img *image.RGBA, b Badge, cx, cy float64, pal Palette) {
 	}
 }
 
-// drawBars draws a proportion chart between x0 and x1, centred on
+// drawBars draws a proportion chart between x0 and x1, centered on
 // cy: per row a label with its count at the right, over a track
 // filled to the row's fraction. title, when there is one, heads them.
 func drawBars(img *image.RGBA, title string, bars []Bar, x0, x1, cy float64, pal Palette) {
@@ -413,7 +418,7 @@ func drawBars(img *image.RGBA, title string, bars []Bar, x0, x1, cy float64, pal
 }
 
 // drawSpark draws a value line across the band x0..x1, y0..y1: a
-// soft fill under the line, the line itself in the figure colour
+// soft fill under the line, the line itself in the figure color
 // and a dot on the newest value. Values scale to the band with a
 // margin at both ends, so a flat series sits mid-band and a nearly
 // flat one still shows its movement.
@@ -552,13 +557,13 @@ func alpha(c color.NRGBA, a float64) color.NRGBA {
 }
 
 // secColors are the killboard's security tiers (the .sec-N classes'
-// fallback colours), tier 10 for 1.0 down to tier 0 for null.
+// fallback colors), tier 10 for 1.0 down to tier 0 for null.
 var secColors = [11]color.NRGBA{
 	hex(0xc0508a), hex(0xb33a3a), hex(0xd0262c), hex(0xce440f), hex(0xdc6d07),
 	hex(0xf3fd82), hex(0x71e554), hex(0x60dba3), hex(0x4ecef8), hex(0x3a9aeb), hex(0x2c74e0),
 }
 
-// SecColor is a security tier's colour (the tier secRound gives).
+// SecColor is a security tier's color (the tier secRound gives).
 func SecColor(tier int) color.NRGBA {
 	if tier < 0 || tier > 10 {
 		return textC

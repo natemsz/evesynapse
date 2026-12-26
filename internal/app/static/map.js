@@ -7,7 +7,7 @@
  *     names label the picture; system names appear as you zoom in.
  *   - Tactical: one region alone, on its own decluttered layout
  *     (computed at import, never here), every system named, gates to
- *     neighbouring regions drawn as labelled stubs that lead there.
+ *     neighbouring regions drawn as labeled stubs that lead there.
  *
  * Clicking a region name enters its tactical view; zooming back
  * out of one returns to New Eden at the same place. Zooming deep
@@ -2255,7 +2255,7 @@
         syncURL();
         // Opened with a jump route: the view closes in on it. Opened
         // on the whole of New Eden: the turned galaxy, which has its
-        // own shape, is framed and centred.
+        // own shape, is framed and centered.
         if (focus3()) fitRoute();
         else if (v3.wide) flyFit();
       } else finish2D();
@@ -3766,7 +3766,7 @@
         }
       }
       if (HEAT[layer]) {
-        // The scale: a slider, ends labelled by what they do.
+        // The scale: a slider, ends labeled by what they do.
         var sc = root.createElement("label");
         sc.className = "map-layer-ctl map-scale";
         var lo = root.createElement("span");
@@ -4096,7 +4096,7 @@
       stopMotion();
       mode = "universe";
       region = -1;
-      // Out to just below the entry threshold, centred where we
+      // Out to just below the entry threshold, centered where we
       // were, gliding back from a little closer in. The start
       // stays below that threshold too (0.95 x 1.15 < 1.25), so
       // the next zoom step cannot re-enter the region at once.

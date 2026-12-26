@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"net/http"
 	"slices"
 	"strconv"
@@ -630,8 +631,8 @@ type netWorthWidget struct {
 	AsOf            string
 	HistoryBuilding bool // history recording, not yet chartable
 	// WalletPct is the wallets' share of the total, "48.1%", and
-	// WalletBar the same share for a data-w bar; both empty when
-	// the total is not positive.
+	// WalletBar the same share as a bar's width, "48.1"; both empty
+	// when the total is not positive.
 	WalletPct string
 	WalletBar string
 	// AssetsPct/AssetsBar are the priced share for the Hangar KPI's
@@ -830,15 +831,6 @@ func (app *Application) buildFleet(ctx context.Context, userID int64, bundles []
 		app.storeFleetRollup(userID, now, w)
 	}
 	return w
-}
-
-// absFloat is |x| for the watchlist threshold comparison (keeps
-// home_overview.go free of a math import it otherwise doesn't need).
-func absFloat(x float64) float64 {
-	if x < 0 {
-		return -x
-	}
-	return x
 }
 
 // buildNetWorth adds up what the account holds. charIDs narrows the
@@ -1080,7 +1072,7 @@ func (app *Application) marketHealthLine(ctx context.Context, shared *homeMarket
 	}
 	moving := 0
 	for _, e := range entries {
-		if m := shared.watchMove(ctx, e); m.Has7 && absFloat(m.Chg7) >= e.ThresholdPct {
+		if m := shared.watchMove(ctx, e); m.Has7 && math.Abs(m.Chg7) >= e.ThresholdPct {
 			moving++
 		}
 	}

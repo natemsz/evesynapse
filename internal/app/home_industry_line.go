@@ -196,7 +196,7 @@ func (app *Application) buildProdLine(ctx context.Context, userID int64, bundles
 		// measured on the job that set the state, from its
 		// stored start and end. A due line's bar carries its
 		// note as the timing label; a healthy line's bar is
-		// labelled with the time left on its next job.
+		// labeled with the time left on its next job.
 		switch row.State {
 		case prodLineDue:
 			row.Chip = "Due"

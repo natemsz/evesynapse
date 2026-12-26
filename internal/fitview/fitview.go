@@ -42,7 +42,7 @@ import (
 // cargo: listed, never simulated.
 // ---------------------------------------------------------------------------
 
-// fitSlotFamily names, in editor display order.
+// The slot families, in editor display order.
 const (
 	FitFamilyHigh      = "high"
 	FitFamilyMedium    = "medium"
@@ -783,9 +783,8 @@ type FitVisualSlot struct {
 	// offers one on an unloaded slot too.
 	TakesCharge bool
 	// State is the module's resolved state ("" for stateless
-	// kinds); ValidStates the states the tooltip may offer;
-	// StatesCSV the comma-joined valid list for the data
-	// attribute; TipKey ("typeID:ordinal") identifies the
+	// kinds); StatesCSV the states the tooltip may offer, joined
+	// by commas; TipKey ("typeID:ordinal") identifies the
 	// instance for state changes.
 	State     string
 	StatesCSV string
@@ -957,7 +956,7 @@ type FitTipLine struct {
 	Label string
 	Value string
 	Class string
-	Kind  string // the glyph and colour the figure wears (itemsheet.KindForLabel)
+	Kind  string // the glyph and color the figure wears (itemsheet.KindForLabel)
 }
 
 // FitChipSub is a module row's one-line summary: its first two
@@ -1781,7 +1780,7 @@ func (r FitResistRow) ResistRow() itemsheet.ResistRow {
 }
 
 // FitResistCell is one resist chip: its damage type (the chip's
-// colour), its text, its fill (0..100) and its FitFigure key.
+// color), its text, its fill (0..100) and its FitFigure key.
 type FitResistCell struct {
 	Kind string // "em", "th", "kin", "exp"
 	Text string
@@ -1930,7 +1929,7 @@ type FitStatsView struct {
 }
 
 // FitDamageSource is one source of the fit's damage, drawn as its
-// glyph with the figures: Kind names the glyph and colour, Label is
+// glyph with the figures: Kind names the glyph and color, Label is
 // its name for the tooltip and screen readers, DPS and Volley are
 // formatted figures, Volley "" when the source has none.
 type FitDamageSource struct {
@@ -4274,12 +4273,11 @@ type FitCostLine struct {
 	Build bool    // the part's value includes build-cost-tier money
 }
 
-// HouseValue is one type's price in the house order (the
-// application's houseValues: The Forge's own swept price while fresh,
-// then the stored estimate, then the labeled outside fallback inside
-// its expiry, then the own price however old, then the build cost),
-// with which tier spoke and how old it is. Build and Estimate are the
-// tiers a fit view marks.
+// HouseValue is one type's price in the house order (The Forge's own
+// swept price while fresh, then the stored estimate, then the labeled
+// outside fallback inside its expiry, then the own price however old,
+// then the build cost), with which tier spoke and how old it is. Build
+// and Estimate are the tiers a fit view marks.
 type HouseValue struct {
 	Unit     float64
 	Tier     string // the appraisal tier name (module.AppraisalTier*)

@@ -1,10 +1,8 @@
 package card
 
 import (
-	"bytes"
 	"image"
 	"image/color"
-	"image/png"
 	"strings"
 )
 
@@ -63,15 +61,7 @@ const (
 
 // HeatmapPNG draws a Sector HMAP card on a pooled canvas and encodes it.
 func HeatmapPNG(h Heatmap) ([]byte, error) {
-	img := canvasPool.Get().(*image.RGBA)
-	defer canvasPool.Put(img)
-	renderHeatmap(img, h)
-	var buf bytes.Buffer
-	enc := png.Encoder{CompressionLevel: png.BestSpeed, BufferPool: pngBuffers}
-	if err := enc.Encode(&buf, img); err != nil {
-		return nil, err
-	}
-	return buf.Bytes(), nil
+	return drawPNG(func(img *image.RGBA) { renderHeatmap(img, h) })
 }
 
 func renderHeatmap(img *image.RGBA, h Heatmap) {

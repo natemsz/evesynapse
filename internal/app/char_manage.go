@@ -315,7 +315,7 @@ func (app *Application) handleCharacterSwitch(w http.ResponseWriter, r *http.Req
 }
 
 // mapAfterSwitch is where the map reopens after a character switch:
-// the same layers, data and route, but centred on the newly active
+// the same layers, data and route, but centered on the newly active
 // character's last known system rather than the old place and view.
 func mapAfterSwitch(ctx context.Context, app *Application, q url.Values, characterID int64) string {
 	q.Del("region")

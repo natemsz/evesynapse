@@ -307,21 +307,20 @@ func (app *Application) satisfyFactor(ctx context.Context) {
 // the last factorFreshFor. Sensitive management actions need
 // it; anything older re-asserts first.
 func (app *Application) factorFresh(ctx context.Context) bool {
-	at := app.sessions.GetInt64(ctx, session2FASatisfiedAt)
-	if at == 0 {
-		return false
-	}
-	return time.Since(time.Unix(at, 0)) < factorFreshFor
+	return app.stampedWithin(ctx, session2FASatisfiedAt, factorFreshFor)
+}
+
+// stampedWithin reports whether the session's time under key is set and
+// less than window ago.
+func (app *Application) stampedWithin(ctx context.Context, key string, window time.Duration) bool {
+	at := app.sessions.GetInt64(ctx, key)
+	return at != 0 && time.Since(time.Unix(at, 0)) < window
 }
 
 // pendingAlive reports whether the pending state is still
 // within its lifetime.
 func (app *Application) pendingAlive(ctx context.Context) bool {
-	at := app.sessions.GetInt64(ctx, session2FAPendingAt)
-	if at == 0 {
-		return false
-	}
-	return time.Since(time.Unix(at, 0)) < pendingLifetime
+	return app.stampedWithin(ctx, session2FAPendingAt, pendingLifetime)
 }
 
 // noteFactorFailure counts one failed attempt. It returns false

@@ -130,6 +130,14 @@ func PercentOf(part, whole int64) string {
 	return fmt.Sprintf("%d%%", (part*100+whole/2)/whole)
 }
 
+// SplitList reads a stored comma-separated list, nil when it is empty.
+func SplitList(stored string) []string {
+	if stored == "" {
+		return nil
+	}
+	return strings.Split(stored, ",")
+}
+
 // JoinIDs writes ids comma-separated, as a page address carries them.
 func JoinIDs(ids []int64) string {
 	parts := make([]string, len(ids))

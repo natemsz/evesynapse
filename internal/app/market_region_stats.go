@@ -664,19 +664,19 @@ const pricingAnchorRewriteKind = "unified_pricing_anchor_rewrite_v1"
 // the watchlist and its alerts read them.
 const valueMovesSeedKind = "value_moves_seed_v3"
 
-// anchorsSeeded reports whether the one-time Layer 2 anchor seed has
-// run, remembered once seen.
-func (app *Application) anchorsSeeded(ctx context.Context) bool {
+// ranOnce reports whether a one-time job (pricingAnchorsSeedKind,
+// valueDailyBackfillKind) has run, remembered once seen.
+func (app *Application) ranOnce(ctx context.Context, kind string) bool {
 	app.regionSeededMu.Lock()
-	done := app.regionSeeded[pricingAnchorsSeedKind]
+	done := app.regionSeeded[kind]
 	app.regionSeededMu.Unlock()
 	if done {
 		return true
 	}
-	if _, err := app.queries.GetMarketFetchState(ctx, pricingAnchorsSeedKind); err != nil {
+	if _, err := app.queries.GetMarketFetchState(ctx, kind); err != nil {
 		return false
 	}
-	app.noteRegionSeeded(pricingAnchorsSeedKind)
+	app.noteRegionSeeded(kind)
 	return true
 }
 
@@ -741,8 +741,8 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 	pointSeed := app.regionSeedDue(ctx, pointTrendSeedKind, regionID)
 	trimSeed := app.regionSeedDue(ctx, typicalTrimSeedKind, regionID)
 	pricingSeed := app.regionSeedDue(ctx, pricingSeedKind, regionID)
-	anchorRewrite := app.anchorsSeeded(ctx) && app.regionSeedDue(ctx, pricingAnchorRewriteKind, regionID)
-	valueMovesSeed := app.valueDailyBackfilled(ctx) && app.regionSeedDue(ctx, valueMovesSeedKind, regionID)
+	anchorRewrite := app.ranOnce(ctx, pricingAnchorsSeedKind) && app.regionSeedDue(ctx, pricingAnchorRewriteKind, regionID)
+	valueMovesSeed := app.ranOnce(ctx, valueDailyBackfillKind) && app.regionSeedDue(ctx, valueMovesSeedKind, regionID)
 	anchorDirtySet := app.anchorStore.takeDirty(regionID)
 	if len(anchorDirtySet) > 0 {
 		defer func() {

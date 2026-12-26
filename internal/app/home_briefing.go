@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"html/template"
+	"math"
 	"net/http"
 	"sort"
 	"strings"
@@ -1052,7 +1053,7 @@ func (app *Application) briefingCampLines(ctx context.Context, prefs notifyPrefs
 	online := false
 	for _, b := range bundles {
 		var on esi.Online
-		if at, ok := app.snapAt(ctx, b.ch.CharacterID, esi.SnapOnline, &on); ok && on.Online && now.Sub(at) <= campOnlineFresh {
+		if at, ok := app.loadSnapshotAt(ctx, b.ch.CharacterID, esi.SnapOnline, &on); ok && on.Online && now.Sub(at) <= campOnlineFresh {
 			online = true
 			break
 		}
@@ -1258,7 +1259,7 @@ func (app *Application) briefingMarketLines(ctx context.Context, bundles []*char
 	for _, e := range shared.watchlist(ctx) {
 		m := shared.watchMove(ctx, e)
 		pct := m.Chg7
-		if !m.Has7 || absFloat(pct) < e.ThresholdPct {
+		if !m.Has7 || math.Abs(pct) < e.ThresholdPct {
 			continue
 		}
 		regionID := marketRegionForType(e.TypeID, e.RegionID)

@@ -12,7 +12,7 @@ import (
 // covered in swarm_api_test.go.)
 
 // TestSwarmTrustPrior: a new signer starts at 0.9, one failure moves
-// it little, and only sustained behaviour moves it a lot.
+// it little, and only sustained behavior moves it a lot.
 func TestSwarmTrustPrior(t *testing.T) {
 	near := func(a, b float64) bool { return math.Abs(a-b) < 1e-12 }
 	for _, tc := range []struct {

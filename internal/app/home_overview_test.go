@@ -846,7 +846,7 @@ func TestHomePresetLayoutsTile(t *testing.T) {
 		}
 		check(strings.Join(choice, "+"), layout)
 	}
-	check("demo", presetWithHead(demoHomeBody))
+	check("demo", presetWithHead(homePresetHead, demoHomeBody))
 
 	for activity, pw := range playstyleWidgetsByActivity {
 		layout, ok := presetForActivities([]string{activity})

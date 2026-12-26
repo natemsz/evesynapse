@@ -71,13 +71,6 @@ func doctrineTags(raw string) string {
 	return strings.Join(tags, ",")
 }
 
-func doctrineTagList(stored string) []string {
-	if stored == "" {
-		return nil
-	}
-	return strings.Split(stored, ",")
-}
-
 // hasTag reports whether tags hold one, whatever its case.
 func hasTag(tags []string, want string) bool {
 	for _, tag := range tags {
@@ -183,7 +176,7 @@ func (app *mod) handleDoctrines(w http.ResponseWriter, r *http.Request) {
 	}
 	fits := app.deps.DoctrineFitViews(ctx, ids)
 	for _, d := range doctrines {
-		cv.Doctrines = append(cv.Doctrines, doctrineCard{ID: d.ID, Name: d.Name, Category: d.Category, Description: d.Description, Tags: doctrineTagList(d.Tags), Fits: fits[d.ID]})
+		cv.Doctrines = append(cv.Doctrines, doctrineCard{ID: d.ID, Name: d.Name, Category: d.Category, Description: d.Description, Tags: module.SplitList(d.Tags), Fits: fits[d.ID]})
 	}
 	app.deps.Render(ctx, w, http.StatusOK, "doctrines.html", data)
 }
@@ -276,7 +269,7 @@ func (app *mod) handleDoctrineSuggest(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, d := range doctrines {
 		add(d.Category, "Category", list+"&category="+url.QueryEscape(d.Category))
-		for _, tag := range doctrineTagList(d.Tags) {
+		for _, tag := range module.SplitList(d.Tags) {
 			add(tag, "Tag", list+"&tag="+url.QueryEscape(tag))
 		}
 	}
@@ -444,8 +437,8 @@ func (app *mod) handleDoctrine(w http.ResponseWriter, r *http.Request) {
 	owner := doctrineOwnerOf(d)
 	data := &PageData{ShellData: app.deps.PublicShell(ctx)}
 	view := &doctrineView{
-		ID: d.ID, Name: d.Name, Category: d.Category, Description: d.Description, Tags: doctrineTagList(d.Tags),
-		TagsText: strings.Join(doctrineTagList(d.Tags), ", "),
+		ID: d.ID, Name: d.Name, Category: d.Category, Description: d.Description, Tags: module.SplitList(d.Tags),
+		TagsText: strings.Join(module.SplitList(d.Tags), ", "),
 		Owner:    app.deps.OwnerName(ctx, owner), OwnerKey: owner.Key(), Keeps: keeps, Roles: app.deps.FleetRoles(),
 		Member: userID != 0 && standing.Includes(app.deps.DoctrineOwners(ctx, userID), owner),
 		Public: d.Visibility == module.DoctrinePublic,
@@ -885,7 +878,7 @@ func (app *mod) corpFitBrowser(ctx context.Context, owner standing.Owner, chosen
 			}
 			card := doctrineFitCard(fit)
 			card.DoctrineID, card.Doctrine, card.DoctrineURL, card.Category = d.ID, d.Name, module.DoctrineURL(d.ID), d.Category
-			card.Tags, card.Modules = doctrineTagList(d.Tags), search
+			card.Tags, card.Modules = module.SplitList(d.Tags), search
 			for _, tag := range splitLines(fitTags) {
 				if !hasTag(card.Tags, tag) {
 					card.Tags = append(card.Tags, tag)

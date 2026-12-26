@@ -176,7 +176,7 @@ func (app *page) serveScannerCSV(w http.ResponseWriter, view *scannerView) {
 // schema 035) -- ESI's recorded daily trades, averaged at
 // sweep time over the newest seven recorded days (the same
 // window the item page's trading snapshot uses). It is a
-// liquidity proxy: the column is labelled "sold per day in
+// liquidity proxy: the column is labeled "sold per day in
 // <region>" and the profit estimate is capped by what
 // actually trades, what sellers hold, and what buyers want,
 // whichever is smallest. Rows are priced typical against

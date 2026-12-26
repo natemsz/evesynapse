@@ -1,7 +1,7 @@
 package app
 
 // The Profit page's charts: server-rendered SVG geometry the
-// template only places. Colours come from classes on theme
+// template only places. Colors come from classes on theme
 // tokens (--recycled, --good, --bad and --unverified
 // among them), words from HTML around the marks.
 // The hero puts the running totals in one panel: earned
@@ -54,7 +54,7 @@ type pfChart struct {
 	ShowZeroLine     bool
 	Hits             []pfHit    // one hover column per bucket, for the site's chart tip
 	YTicks           []pfTick   // value gridlines and their labels
-	YTicksR          []pfTick   // a second value scale, labelled on the right
+	YTicksR          []pfTick   // a second value scale, labeled on the right
 	XTicks           []pfTick   // date labels under the plot
 	Strip            []coverSeg // the coverage strip under the x-axis
 }
@@ -105,8 +105,8 @@ type pfCharts struct {
 	Bucket     string // "day" or "week"
 }
 
-// pfActivityClass names each activity's colour class; the same
-// activity takes the same colour on every chart.
+// pfActivityClass names each activity's color class; the same
+// activity takes the same color on every chart.
 var pfActivityClass = map[string]string{
 	actTrading: "pf-a-trading", actIndustry: "pf-a-industry", actBounties: "pf-a-bounties",
 	actPI: "pf-a-pi", actContracts: "pf-a-contracts", actSales: "pf-a-sales", actLP: "pf-a-lp",
@@ -880,7 +880,7 @@ func buildProfitHero(view *profitView, buckets []string, band float64, unit stri
 			hero.Sub = fmt.Sprintf("%s brought the most: %s ISK net. ", top, signedISK(topNet)) + hero.Sub
 		}
 		if modes.Activity != "" {
-			hero.Sub += " Showing " + actLabel(modes.Activity) + " in full colour."
+			hero.Sub += " Showing " + actLabel(modes.Activity) + " in full color."
 		}
 		if len(hero.Gaps) > 0 {
 			hero.Legend = append(hero.Legend, pfLegend{Class: "pf-gap", Label: "Partly covered"})

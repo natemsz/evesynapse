@@ -2,7 +2,7 @@ package card
 
 import "image/color"
 
-// Palette carries every colour a rendered card or profile sheet uses.
+// Palette carries every color a rendered card or profile sheet uses.
 // Each named palette mirrors its theme tokens in static/bg.css and
 // static/style.css; the zero Theme selects the default ember look.
 type Palette struct {
@@ -294,8 +294,8 @@ var blueyellowSecColors = [11]color.NRGBA{
 	hex(0xfff0b0), hex(0xb5ecd8), hex(0x7fe0d0), hex(0x4ecef8), hex(0x3a9aeb), hex(0x2c74e0),
 }
 
-// SecColorFor returns the security-status colour tuned for a card theme
-// and optional colour-vision mode ("redgreen" or "blueyellow").
+// SecColorFor returns the security-status color tuned for a card theme
+// and optional color-vision mode ("redgreen" or "blueyellow").
 func SecColorFor(tier int, theme, vision string) color.NRGBA {
 	if tier < 0 || tier > 10 {
 		return PaletteFor(theme).Text

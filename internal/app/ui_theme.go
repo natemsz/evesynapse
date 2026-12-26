@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"time"
 
 	json "github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
@@ -20,7 +19,7 @@ import (
 const themeConfigID = "theme"
 
 // themePrefs is an account's theme (Settings, Interface tab): the
-// colour scheme (empty is the default ember look), the scheme's
+// color scheme (empty is the default ember look), the scheme's
 // tier, and the backdrop strength the default look was left at
 // (empty is full). The backdrop rides along under a scheme, unused,
 // so returning to the default brings back the strength it had,
@@ -29,9 +28,9 @@ type themePrefs struct {
 	Scheme   string `json:"scheme,omitempty"`
 	Tier     string `json:"tier,omitempty"`
 	Backdrop string `json:"backdrop,omitempty"`
-	// Vision is the colour-blind mode: "" (off), "redgreen"
+	// Vision is the color-blind mode: "" (off), "redgreen"
 	// (protanopia and deuteranopia) or "blueyellow" (tritanopia).
-	// It retunes the status colours of whichever scheme is on
+	// It retunes the status colors of whichever scheme is on
 	// (bg.css), so it is independent of the scheme and the tier.
 	Vision string `json:"vision,omitempty"`
 	// StarsOnly swaps every interior page backdrop to a pure black
@@ -57,7 +56,7 @@ func schemeTierFullOK(scheme string) bool {
 	return fullWallpapers() && validThemeScheme(scheme)
 }
 
-// validThemeVision is whether s is a colour-blind mode the picker
+// validThemeVision is whether s is a color-blind mode the picker
 // can produce; "" is off.
 func validThemeVision(s string) bool {
 	return s == "" || s == "redgreen" || s == "blueyellow"
@@ -77,7 +76,7 @@ func isMinimalisticTheme(prefs themePrefs) bool {
 // minimalistic) into the stored account theme. The default look's
 // types are its backdrop strengths, the Settings mapping. Without the
 // asset CDN, full applies at muted, the same degrade parseThemePrefs
-// applies to a tier it cannot honour.
+// applies to a tier it cannot honor.
 // ok is false when either answer is one the step cannot produce.
 func signupThemePrefs(scheme, tierType string) (themePrefs, bool) {
 	if !validThemeScheme(scheme) {
@@ -156,13 +155,7 @@ func (app *Application) themePrefsFor(ctx context.Context, userID int64) (prefs 
 
 // storeThemePrefs saves an account's theme.
 func (app *Application) storeThemePrefs(ctx context.Context, userID int64, prefs themePrefs) error {
-	blob, err := json.Marshal(prefs)
-	if err != nil {
-		return err
-	}
-	return app.queries.UpsertWidgetConfig(ctx, db.UpsertWidgetConfigParams{
-		UserID: userID, WidgetID: themeConfigID, Config: string(blob), UpdatedAt: time.Now().UTC(),
-	})
+	return app.storeConfig(ctx, userID, themeConfigID, prefs)
 }
 
 // handleSettingsThemeSave stores the account theme (POST

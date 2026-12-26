@@ -28,7 +28,7 @@ type Profile struct {
 	// Lines are the secondary lines under the name (corporation,
 	// alliance), one each.
 	Lines []string
-	// Chips are short labelled facts under the lines (security
+	// Chips are short labeled facts under the lines (security
 	// status, birthday).
 	Chips []Stat
 	// Figures is the large tile row; Minor the smaller row under
@@ -44,7 +44,7 @@ type Profile struct {
 	HoursLabel string
 	Hours      []float64
 	HoursNote  string
-	// Facts are short labelled values in one row under the
+	// Facts are short labeled values in one row under the
 	// histogram, a column each.
 	Facts []Detail
 	// Foot is the address at the bottom left; Note the line at
@@ -233,7 +233,7 @@ func drawPicture(img *image.RGBA, pic image.Image, x0, y0, side, r float64, pal 
 	})
 }
 
-// drawChips sets labelled facts in rows of framed pills, wrapping
+// drawChips sets labeled facts in rows of framed pills, wrapping
 // to a new row at the right edge; a pill with no row left above
 // bottom is not drawn.
 func drawChips(img *image.RGBA, chips []Stat, x, y, right, bottom float64, pal Palette) {
@@ -303,7 +303,7 @@ func drawTiles(img *image.RGBA, stats []Stat, y0, h, figCap, right float64, pal 
 }
 
 // drawTile is one tile: a hairline frame on a faint fill, with a
-// wash of its colour from the top left and a solid left edge.
+// wash of its color from the top left and a solid left edge.
 func drawTile(img *image.RGBA, x0, y0, x1, y1 float64, k color.NRGBA, pal Palette) {
 	const r = 10.0
 	fill(img, roundRect(x0, y0, x1, y1, r), solid(alpha(pal.Text, .10)))
@@ -340,7 +340,7 @@ func drawShipPanel(img *image.RGBA, title string, rows []ProfileRow, x0, y0, x1,
 }
 
 // drawHoursPanel draws the 24-hour histogram, its axis and note,
-// then the labelled facts under it.
+// then the labeled facts under it.
 func drawHoursPanel(img *image.RGBA, p Profile, x0, y0, x1, y1 float64, pal Palette) {
 	drawPanelFrame(img, x0, y0, x1, y1, pal)
 	label := newText(display, 15, 3.5)

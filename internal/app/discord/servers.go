@@ -161,7 +161,7 @@ func (app *mod) handleDiscordServers(w http.ResponseWriter, r *http.Request) {
 				}
 				sv.Kick = guild.KickEnabled
 				exempt := roleSet{}
-				exempt.add(splitRoles(guild.KickExemptRoles)...)
+				exempt.add(module.SplitList(guild.KickExemptRoles)...)
 				for _, role := range roles {
 					if role.Managed {
 						continue // a bot's own role: bots are never removed anyway

@@ -4,7 +4,7 @@
 // a clear, a question, chatter), and whether the pilots are friendly.
 // It is pure: names are looked up through the caller's dictionaries
 // (Dict), and nothing is fetched. A name it cannot place is returned
-// in Unknown, for the caller to look up and analyse again.
+// in Unknown, for the caller to look up and analyze again.
 //
 // Input is a report as internal/intelchat reads it: the system already
 // found, the count, clear and "no visual" taken out, and the rest as
@@ -110,7 +110,7 @@ type Analysis struct {
 	Flags   []string        `json:"flags,omitempty"`
 	Count   int             `json:"count,omitempty"`
 	Counts  *StandingCounts `json:"counts,omitempty"` // the standing split, when it counts anyone
-	Unknown []string        `json:"-"`                // names to look up, then analyse again
+	Unknown []string        `json:"-"`                // names to look up, then analyze again
 	// Residue is the text the analysis did not consume: word
 	// runs that matched no ship, gate, keyword or pilot and are
 	// not waiting on a lookup (those stand in Unknown). It is
@@ -134,7 +134,7 @@ type Analysis struct {
 	Suspect []string `json:"suspect,omitempty"`
 }
 
-// Input is one report to analyse.
+// Input is one report to analyze.
 type Input struct {
 	System   int64
 	Text     string

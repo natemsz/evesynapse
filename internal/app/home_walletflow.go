@@ -300,7 +300,7 @@ func buildFlowPie(totals map[string]float64) *flowPie {
 
 // ringSlicePath draws the ring between fractions a and b of a full
 // turn, clockwise from twelve o'clock: outer radius 46, inner 28,
-// centred on (50,50). A whole ring is drawn as two halves, since a
+// centered on (50,50). A whole ring is drawn as two halves, since a
 // single arc cannot close on itself.
 func ringSlicePath(a, b float64) string {
 	if b-a >= 0.9999 {

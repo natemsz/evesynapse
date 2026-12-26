@@ -48,7 +48,6 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
-	"evesynapse/internal/memsize"
 )
 
 // ESI is at https://esi.evetech.net; every request carries a
@@ -368,26 +367,23 @@ type Client struct {
 
 	// In-process cache of EVE type ID → name (backed by the
 	// type_names table).
-	typeNamesMu sync.RWMutex
-	typeNames   map[int64]string
+	typeNames idCache[string]
 	// IDs asked for and found unnamed anywhere local
-	// (type_name_misses.go); guarded by typeNamesMu.
+	// (type_name_misses.go).
+	typeNameMissMu sync.RWMutex
 	typeNameMisses map[int64]struct{}
 
 	// In-process cache of EVE type ID → group ID, populated as a
 	// side effect of type fetches; feeds skill-sheet grouping.
-	typeGroupsMu sync.RWMutex
-	typeGroups   map[int64]int64
+	typeGroups idCache[int64]
 
 	// In-process cache of EVE group ID → name for skill-sheet
 	// section headers; group names are stable public data.
-	groupNamesMu sync.Mutex
-	groupNames   map[int64]string
+	groupNames idCache[string]
 
 	// In-process cache of station/system ID → name for asset
 	// location titles; both are stable public data.
-	placeMu    sync.Mutex
-	placeNames map[int64]string
+	placeNames idCache[string]
 
 	// IDs ESI has definitively said have no station/system
 	// payload (400/404 from GET /universe/stations/{id}/ or
@@ -395,13 +391,12 @@ type Client struct {
 	// re-deriving the want from the same stored rows, so without
 	// this memory the warm-up pass would re-ask every cycle and
 	// spend the shared error budget on a settled answer.
-	placeNameMisses map[int64]bool
+	placeNameMisses idCache[bool]
 
 	// In-process cache of character ID → name, warmed by the
 	// worker from killmail details so the killmail list can label
 	// victims and final-blow attackers. Public data.
-	charNamesMu sync.RWMutex
-	charNames   map[int64]string
+	charNames idCache[string]
 
 	// IDs ESI has definitively said are not characters (404/422
 	// from GET /characters/{id}/): corporation and alliance IDs
@@ -410,12 +405,11 @@ type Client struct {
 	// re-ask about them every cycle. Stored durably too, and loaded
 	// once per process (name_misses.go), so a restart does not
 	// re-prove them.
-	charNameMisses map[int64]bool
+	charNameMisses idCache[bool]
 
 	// Type ids ESI has definitively refused to name, the same way
 	// (name_misses.go). nameMissOnce loads both from the table.
-	typeIDMissMu sync.Mutex
-	typeIDMisses map[int64]bool
+	typeIDMisses idCache[bool]
 	nameMissOnce sync.Once
 
 	// In-process caches of corporation and alliance ID → name,
@@ -424,11 +418,8 @@ type Client struct {
 	// and alliance IDs share EVE's numeric space, and the app
 	// never compares them cross-wise (see the corp cluster's
 	// keying rule). Public data.
-	corpNamesMu sync.RWMutex
-	corpNames   map[int64]string
-
-	allianceNamesMu sync.RWMutex
-	allianceNames   map[int64]string
+	corpNames     idCache[string]
+	allianceNames idCache[string]
 
 	// IDs the character, corporation and alliance caches were
 	// asked for and did not hold, noted by the Cached* accessors
@@ -449,8 +440,7 @@ type Client struct {
 	// In-process cache of constellation ID → name for the
 	// incursions page (constellations aren't in the SDE tables;
 	// the IDs sit in their own range, clear of stations/systems).
-	constellationNamesMu sync.RWMutex
-	constellationNames   map[int64]string
+	constellationNames idCache[string]
 
 	// In-process cache of PI schematic ID → schematic (name +
 	// cycle time) for the planetary-industry pages. Schematics
@@ -458,16 +448,14 @@ type Client struct {
 	// factory pins in colony layouts, and renders read it
 	// cache-only. In-process only, the full schematic universe
 	// is ~90 entries, so a restart re-warms in a cycle or two.
-	schematicsMu sync.RWMutex
-	schematics   map[int64]Schematic
+	schematics idCache[Schematic]
 
 	// In-process cache of player structure ID → name. Unlike the
 	// public caches above, structure names live behind an
 	// authenticated endpoint, so the durable copy sits in the
 	// structure_names table (schema 014) and this map is only a
 	// warm tier over it; the worker resolves, pages only read.
-	structNamesMu sync.RWMutex
-	structNames   map[int64]string
+	structNames idCache[string]
 
 	// ESI error budget: X-Esi-Error-Limit-Remain and
 	// X-Esi-Error-Limit-Reset from every response. Updated
@@ -496,23 +484,7 @@ type Client struct {
 // handle for the snapshot and type-name tables; tokens supplies
 // access tokens for authenticated character endpoints.
 func New(httpClient *http.Client, queries *db.Queries, tokens TokenFunc) *Client {
-	return &Client{
-		http:               httpClient,
-		queries:            queries,
-		tokens:             tokens,
-		typeNames:          make(map[int64]string),
-		typeGroups:         make(map[int64]int64),
-		groupNames:         make(map[int64]string),
-		placeNames:         make(map[int64]string),
-		placeNameMisses:    make(map[int64]bool),
-		charNames:          make(map[int64]string),
-		charNameMisses:     make(map[int64]bool),
-		corpNames:          make(map[int64]string),
-		allianceNames:      make(map[int64]string),
-		constellationNames: make(map[int64]string),
-		schematics:         make(map[int64]Schematic),
-		structNames:        make(map[int64]string),
-	}
+	return &Client{http: httpClient, queries: queries, tokens: tokens}
 }
 
 // ---------------------------------------------------------------------------
@@ -3212,61 +3184,16 @@ func dedupePositiveIDs(ids []int64) []int64 {
 	return todo
 }
 
-// lookupCached splits deduplicated positive IDs into cache hits and misses
-// while holding mu.
-func lookupCached[V any](mu sync.Locker, cache map[int64]V, ids []int64) (map[int64]V, []int64) {
-	todo := dedupePositiveIDs(ids)
-	out := make(map[int64]V, len(todo))
-	var missing []int64
-	mu.Lock()
-	for _, id := range todo {
-		if v, ok := cache[id]; ok {
-			out[id] = v
-		} else {
-			missing = append(missing, id)
-		}
-	}
-	mu.Unlock()
-	return out, missing
-}
-
 // ResolveTypeNames resolves a batch of type IDs. Cached names
 // (memory, then the SDE tables, then the type_names table) are
 // returned for everything requested; uncached IDs are fetched from
 // ESI, at most maxTypeNameLookups per call, and persisted. Names
 // that can't be resolved are simply absent from the result.
 func (c *Client) ResolveTypeNames(ctx context.Context, ids []int64) map[int64]string {
-	out, missing := lookupCached(c.typeNamesMu.RLocker(), c.typeNames, ids)
+	out, missing := c.typeNames.split(ids)
 
-	// The SDE tables are the primary source; the type_names
-	// drip-feed table is only a fallback overlay now.
-	var unstored []int64
-	for _, id := range missing {
-		if row, ok := c.sdeType(ctx, id); ok && row.Name != "" {
-			out[id] = row.Name
-		} else {
-			unstored = append(unstored, id)
-		}
-	}
-
-	var fetch []int64
-	for _, id := range unstored {
-		if name, err := c.queries.GetTypeName(ctx, id); err == nil && name != "" {
-			out[id] = name
-			c.typeNamesMu.Lock()
-			c.typeNames[id] = name
-			c.typeNamesMu.Unlock()
-		} else {
-			fetch = append(fetch, id)
-		}
-	}
-
-	lookups := 0
-	for _, id := range fetch {
-		if lookups >= maxTypeNameLookups {
-			break
-		}
-		lookups++
+	fetch := c.storedTypeNames(ctx, missing, out)
+	for _, id := range fetch[:min(len(fetch), maxTypeNameLookups)] {
 		var t Type
 		if err := c.Get(ctx, "", fmt.Sprintf("/universe/types/%d/", id), &t); err != nil {
 			logging.Errorf("esi: type name lookup %d: %v", id, err)
@@ -3286,23 +3213,34 @@ func (c *Client) ResolveTypeNames(ctx context.Context, ids []int64) map[int64]st
 	return out
 }
 
+// storedTypeNames adds to out the names our own tables hold, the static
+// data's before type_names, and returns the IDs neither names.
+func (c *Client) storedTypeNames(ctx context.Context, ids []int64, out map[int64]string) (unnamed []int64) {
+	for _, id := range ids {
+		if row, ok := c.sdeType(ctx, id); ok && row.Name != "" {
+			out[id] = row.Name
+		} else if name, err := c.queries.GetTypeName(ctx, id); err == nil && name != "" {
+			out[id] = name
+			c.LearnTypeName(id, name)
+		} else {
+			unnamed = append(unnamed, id)
+		}
+	}
+	return unnamed
+}
+
 // StoreTypeName records a fetched type in the in-process caches and
 // the type_names table. The group ID rides along on the same
 // /universe/types payload, so name and group are stored together.
 func (c *Client) StoreTypeName(ctx context.Context, id int64, t Type) {
 	if t.Name != "" {
-		c.typeNamesMu.Lock()
-		c.typeNames[id] = t.Name
-		delete(c.typeNameMisses, id)
-		c.typeNamesMu.Unlock()
+		c.LearnTypeName(id, t.Name)
 		if err := c.queries.UpsertTypeName(ctx, db.UpsertTypeNameParams{TypeID: id, Name: t.Name}); err != nil {
 			logging.Errorf("esi: persist type name %d: %v", id, err)
 		}
 	}
 	if t.GroupID > 0 {
-		c.typeGroupsMu.Lock()
-		c.typeGroups[id] = t.GroupID
-		c.typeGroupsMu.Unlock()
+		c.typeGroups.put(id, t.GroupID)
 	}
 }
 
@@ -3311,15 +3249,9 @@ func (c *Client) StoreTypeName(ctx context.Context, id int64, t Type) {
 // the type_names table, SDE-derived names already live in
 // sde_types.
 func (c *Client) cacheType(id int64, name string, groupID int64) {
-	if name != "" {
-		c.typeNamesMu.Lock()
-		c.typeNames[id] = name
-		c.typeNamesMu.Unlock()
-	}
+	c.LearnTypeName(id, name)
 	if groupID > 0 {
-		c.typeGroupsMu.Lock()
-		c.typeGroups[id] = groupID
-		c.typeGroupsMu.Unlock()
+		c.typeGroups.put(id, groupID)
 	}
 }
 
@@ -3378,7 +3310,7 @@ const maxTypeGroupLookups = 60
 // ESI, bounded per call. Types whose group can't be resolved are
 // absent from the result.
 func (c *Client) ResolveTypeGroups(ctx context.Context, ids []int64) map[int64]int64 {
-	out, missing := lookupCached(c.typeGroupsMu.RLocker(), c.typeGroups, ids)
+	out, missing := c.typeGroups.split(ids)
 
 	var fetch []int64
 	for _, id := range missing {
@@ -3389,12 +3321,7 @@ func (c *Client) ResolveTypeGroups(ctx context.Context, ids []int64) map[int64]i
 		}
 	}
 
-	lookups := 0
-	for _, id := range fetch {
-		if lookups >= maxTypeGroupLookups {
-			break
-		}
-		lookups++
+	for _, id := range fetch[:min(len(fetch), maxTypeGroupLookups)] {
 		var t Type
 		if err := c.Get(ctx, "", fmt.Sprintf("/universe/types/%d/", id), &t); err != nil {
 			logging.Errorf("esi: type group lookup %d: %v", id, err)
@@ -3404,9 +3331,7 @@ func (c *Client) ResolveTypeGroups(ctx context.Context, ids []int64) map[int64]i
 			continue
 		}
 		out[id] = t.GroupID
-		c.typeGroupsMu.Lock()
-		c.typeGroups[id] = t.GroupID
-		c.typeGroupsMu.Unlock()
+		c.typeGroups.put(id, t.GroupID)
 	}
 	return out
 }
@@ -3422,7 +3347,7 @@ const maxGroupNameLookups = 40
 // unresolved groups are absent from the result and the caller
 // falls back to "Group #<id>".
 func (c *Client) ResolveGroupNames(ctx context.Context, ids []int64) map[int64]string {
-	out, missing := lookupCached(&c.groupNamesMu, c.groupNames, ids)
+	out, missing := c.groupNames.split(ids)
 
 	var fetch []int64
 	for _, id := range missing {
@@ -3433,12 +3358,7 @@ func (c *Client) ResolveGroupNames(ctx context.Context, ids []int64) map[int64]s
 		}
 	}
 
-	lookups := 0
-	for _, id := range fetch {
-		if lookups >= maxGroupNameLookups {
-			break
-		}
-		lookups++
+	for _, id := range fetch[:min(len(fetch), maxGroupNameLookups)] {
 		var g Group
 		if err := c.Get(ctx, "", fmt.Sprintf("/universe/groups/%d/", id), &g); err != nil {
 			logging.Errorf("skills: group name lookup %d: %v", id, err)
@@ -3448,9 +3368,7 @@ func (c *Client) ResolveGroupNames(ctx context.Context, ids []int64) map[int64]s
 			continue
 		}
 		out[id] = g.Name
-		c.groupNamesMu.Lock()
-		c.groupNames[id] = g.Name
-		c.groupNamesMu.Unlock()
+		c.groupNames.put(id, g.Name)
 	}
 	return out
 }
@@ -3461,10 +3379,7 @@ func (c *Client) ResolveGroupNames(ctx context.Context, ids []int64) map[int64]s
 // This is the network tier: renders use CachedPlaceName instead;
 // the market page's interactive order lookups still come here.
 func (c *Client) PlaceName(ctx context.Context, path string, id int64, fallback string) string {
-	c.placeMu.Lock()
-	name, ok := c.placeNames[id]
-	c.placeMu.Unlock()
-	if ok {
+	if name, ok := c.placeNames.get(id); ok {
 		return name
 	}
 
@@ -3490,9 +3405,7 @@ func (c *Client) PlaceName(ctx context.Context, path string, id int64, fallback 
 		return fallback
 	}
 
-	c.placeMu.Lock()
-	c.placeNames[id] = place.Name
-	c.placeMu.Unlock()
+	c.placeNames.put(id, place.Name)
 	return place.Name
 }
 
@@ -3506,48 +3419,9 @@ func (c *Client) PlaceName(ctx context.Context, path string, id int64, fallback 
 // the SDE tables, then the type_names table. Zero network.
 // Unresolved IDs are absent.
 func (c *Client) CachedTypeNames(ctx context.Context, ids []int64) map[int64]string {
-	out := make(map[int64]string, len(ids))
-
-	seen := make(map[int64]bool, len(ids))
-	var todo []int64
-	for _, id := range ids {
-		if id <= 0 || seen[id] {
-			continue
-		}
-		seen[id] = true
-		todo = append(todo, id)
-	}
-
-	c.typeNamesMu.RLock()
-	var missing []int64
-	for _, id := range todo {
-		if name, ok := c.typeNames[id]; ok {
-			out[id] = name
-		} else if _, missed := c.typeNameMisses[id]; !missed {
-			missing = append(missing, id)
-		}
-	}
-	c.typeNamesMu.RUnlock()
-
-	var unstored []int64
-	for _, id := range missing {
-		if row, ok := c.sdeType(ctx, id); ok && row.Name != "" {
-			out[id] = row.Name
-		} else {
-			unstored = append(unstored, id)
-		}
-	}
-
-	for _, id := range unstored {
-		if name, err := c.queries.GetTypeName(ctx, id); err == nil && name != "" {
-			out[id] = name
-			c.typeNamesMu.Lock()
-			c.typeNames[id] = name
-			delete(c.typeNameMisses, id)
-			c.typeNamesMu.Unlock()
-		} else {
-			c.noteTypeNameMiss(id)
-		}
+	out, missing := c.typeNames.split(ids)
+	for _, id := range c.storedTypeNames(ctx, c.withoutTypeNameMisses(missing), out) {
+		c.noteTypeNameMiss(id)
 	}
 	return out
 }
@@ -3565,17 +3439,7 @@ func (c *Client) CachedTypeName(ctx context.Context, id int64) string {
 // cache, then the SDE tables (populated by network fetches the
 // worker performs, for anything the SDE lacks).
 func (c *Client) CachedTypeGroups(ctx context.Context, ids []int64) map[int64]int64 {
-	out := make(map[int64]int64, len(ids))
-	c.typeGroupsMu.RLock()
-	var missing []int64
-	for _, id := range ids {
-		if gid, ok := c.typeGroups[id]; ok {
-			out[id] = gid
-		} else {
-			missing = append(missing, id)
-		}
-	}
-	c.typeGroupsMu.RUnlock()
+	out, missing := c.typeGroups.split(ids)
 	for _, id := range missing {
 		if row, ok := c.sdeType(ctx, id); ok && row.GroupID > 0 {
 			out[id] = row.GroupID
@@ -3587,17 +3451,7 @@ func (c *Client) CachedTypeGroups(ctx context.Context, ids []int64) map[int64]in
 // CachedGroupNames resolves group ID → name from the in-process
 // cache, then the SDE tables.
 func (c *Client) CachedGroupNames(ctx context.Context, ids []int64) map[int64]string {
-	out := make(map[int64]string, len(ids))
-	c.groupNamesMu.Lock()
-	var missing []int64
-	for _, id := range ids {
-		if name, ok := c.groupNames[id]; ok {
-			out[id] = name
-		} else {
-			missing = append(missing, id)
-		}
-	}
-	c.groupNamesMu.Unlock()
+	out, missing := c.groupNames.split(ids)
 	for _, id := range missing {
 		if name, ok := c.sdeGroupName(ctx, id); ok {
 			out[id] = name
@@ -3609,10 +3463,7 @@ func (c *Client) CachedGroupNames(ctx context.Context, ids []int64) map[int64]st
 // CachedPlaceName resolves a station/system ID from the in-process
 // place-name cache, then the SDE tables.
 func (c *Client) CachedPlaceName(ctx context.Context, id int64) (string, bool) {
-	c.placeMu.Lock()
-	name, ok := c.placeNames[id]
-	c.placeMu.Unlock()
-	if ok {
+	if name, ok := c.placeNames.get(id); ok {
 		return name, true
 	}
 	return c.sdePlaceName(ctx, id)
@@ -3620,37 +3471,24 @@ func (c *Client) CachedPlaceName(ctx context.Context, id int64) (string, bool) {
 
 // StoreGroupName records a group name in the in-process cache (the
 // worker's warm-up pass stores fetched group names this way).
-func (c *Client) StoreGroupName(id int64, name string) {
-	c.groupNamesMu.Lock()
-	c.groupNames[id] = name
-	c.groupNamesMu.Unlock()
-}
+func (c *Client) StoreGroupName(id int64, name string) { c.groupNames.put(id, name) }
 
 // StorePlaceName records a station/system name in the in-process
 // cache (the worker's warm-up pass stores fetched place names this
 // way).
-func (c *Client) StorePlaceName(id int64, name string) {
-	c.placeMu.Lock()
-	c.placeNames[id] = name
-	c.placeMu.Unlock()
-}
+func (c *Client) StorePlaceName(id int64, name string) { c.placeNames.put(id, name) }
 
 // PlaceNameMissed reports whether ESI has already definitively
 // answered that this ID has no station/system payload (see
 // placeNameMisses).
 func (c *Client) PlaceNameMissed(id int64) bool {
-	c.placeMu.Lock()
-	defer c.placeMu.Unlock()
-	return c.placeNameMisses[id]
+	missed, _ := c.placeNameMisses.get(id)
+	return missed
 }
 
 // StorePlaceNameMiss records a definitive "no such place" answer
 // for an ID so the warm-up pass skips it from now on.
-func (c *Client) StorePlaceNameMiss(id int64) {
-	c.placeMu.Lock()
-	c.placeNameMisses[id] = true
-	c.placeMu.Unlock()
-}
+func (c *Client) StorePlaceNameMiss(id int64) { c.placeNameMisses.put(id, true) }
 
 // ---------------------------------------------------------------------------
 // Player structure names. GET /universe/structures/{id}/ is
@@ -3711,10 +3549,7 @@ func (c *Client) FetchStructure(ctx context.Context, ch db.Character, structureI
 // CachedStructureName answers from the in-process cache, then the
 // durable structure_names table. Render tier: never fetches.
 func (c *Client) CachedStructureName(ctx context.Context, structureID int64) (string, bool) {
-	c.structNamesMu.RLock()
-	name, ok := c.structNames[structureID]
-	c.structNamesMu.RUnlock()
-	if ok {
+	if name, ok := c.structNames.get(structureID); ok {
 		return name, true
 	}
 	row, err := c.queries.GetStructureName(ctx, structureID)
@@ -3728,9 +3563,7 @@ func (c *Client) CachedStructureName(ctx context.Context, structureID int64) (st
 // StoreStructureName records a resolved name in the in-process
 // cache (the app layer persists it in structure_names).
 func (c *Client) StoreStructureName(structureID int64, name string) {
-	c.structNamesMu.Lock()
-	c.structNames[structureID] = name
-	c.structNamesMu.Unlock()
+	c.structNames.put(structureID, name)
 }
 
 // ---------------------------------------------------------------------------
@@ -3777,10 +3610,7 @@ func (c *Client) FetchPlanet(ctx context.Context, planetID int64) (UniversePlane
 // worker's warm passes store planet names there), then the
 // durable planet_names table. Render tier: never fetches.
 func (c *Client) CachedPlanetName(ctx context.Context, planetID int64) (string, bool) {
-	c.placeMu.Lock()
-	name, ok := c.placeNames[planetID]
-	c.placeMu.Unlock()
-	if ok {
+	if name, ok := c.placeNames.get(planetID); ok {
 		return name, true
 	}
 	row, err := c.queries.GetPlanetName(ctx, planetID)
@@ -3789,13 +3619,6 @@ func (c *Client) CachedPlanetName(ctx context.Context, planetID int64) (string, 
 	}
 	c.StorePlaceName(planetID, row.Name)
 	return row.Name, true
-}
-
-// StorePlanetName records a resolved planet name in the
-// in-process place cache (the app layer persists it in
-// planet_names).
-func (c *Client) StorePlanetName(planetID int64, name string) {
-	c.StorePlaceName(planetID, name)
 }
 
 // ---------------------------------------------------------------------------
@@ -3837,32 +3660,21 @@ func (c *Client) CharacterName(ctx context.Context, id int64) (string, error) {
 // cache only. Zero network. A miss is noted for the app's
 // resolution pass (see DrainNameMisses).
 func (c *Client) CachedCharacterName(id int64) (string, bool) {
-	c.charNamesMu.RLock()
-	name, ok := c.charNames[id]
-	c.charNamesMu.RUnlock()
-	if !ok {
-		c.noteNameMiss(id)
-	}
-	return name, ok
+	return c.cachedName(&c.charNames, id)
 }
 
 // StoreCharacterName records a character name in the in-process
 // cache (the worker's warm-up pass stores fetched names this way).
 func (c *Client) StoreCharacterName(id int64, name string) {
-	c.charNamesMu.Lock()
-	changed := c.charNames[id] != name
-	c.charNames[id] = name
-	c.charNamesMu.Unlock()
-	c.heardName(NameCharacter, id, name, changed)
+	c.storeName(&c.charNames, NameCharacter, id, name)
 }
 
 // CharacterNameMissed reports whether ESI has already definitively
 // answered that this ID is not a character (see charNameMisses).
 func (c *Client) CharacterNameMissed(id int64) bool {
 	c.loadNameMisses()
-	c.charNamesMu.RLock()
-	defer c.charNamesMu.RUnlock()
-	return c.charNameMisses[id]
+	missed, _ := c.charNameMisses.get(id)
+	return missed
 }
 
 // StoreCharacterNameMiss records a definitive "not a character"
@@ -3870,11 +3682,7 @@ func (c *Client) CharacterNameMissed(id int64) bool {
 // process and in the durable table (name_misses.go).
 func (c *Client) StoreCharacterNameMiss(id int64) {
 	c.loadNameMisses()
-	c.charNamesMu.Lock()
-	known := c.charNameMisses[id]
-	c.charNameMisses[id] = true
-	c.charNamesMu.Unlock()
-	if !known {
+	if c.charNameMisses.put(id, true) {
 		c.storeNameMiss(nameMissCharacter, id)
 	}
 }
@@ -3890,46 +3698,26 @@ func (c *Client) StoreCharacterNameMiss(id int64) {
 // cache only. Zero network. A miss is noted for the app's
 // resolution pass (see DrainNameMisses).
 func (c *Client) CachedCorpName(id int64) (string, bool) {
-	c.corpNamesMu.RLock()
-	name, ok := c.corpNames[id]
-	c.corpNamesMu.RUnlock()
-	if !ok {
-		c.noteNameMiss(id)
-	}
-	return name, ok
+	return c.cachedName(&c.corpNames, id)
 }
 
 // StoreCorpName records a corporation name in the in-process
 // cache (the worker's warm-up pass stores fetched names this way).
 func (c *Client) StoreCorpName(id int64, name string) {
-	c.corpNamesMu.Lock()
-	changed := c.corpNames[id] != name
-	c.corpNames[id] = name
-	c.corpNamesMu.Unlock()
-	c.heardName(NameCorporation, id, name, changed)
+	c.storeName(&c.corpNames, NameCorporation, id, name)
 }
 
 // CachedAllianceName resolves an alliance ID from the in-process
 // cache only. Zero network. A miss is noted for the app's
 // resolution pass (see DrainNameMisses).
 func (c *Client) CachedAllianceName(id int64) (string, bool) {
-	c.allianceNamesMu.RLock()
-	name, ok := c.allianceNames[id]
-	c.allianceNamesMu.RUnlock()
-	if !ok {
-		c.noteNameMiss(id)
-	}
-	return name, ok
+	return c.cachedName(&c.allianceNames, id)
 }
 
 // StoreAllianceName records an alliance name in the in-process
 // cache.
 func (c *Client) StoreAllianceName(id int64, name string) {
-	c.allianceNamesMu.Lock()
-	changed := c.allianceNames[id] != name
-	c.allianceNames[id] = name
-	c.allianceNamesMu.Unlock()
-	c.heardName(NameAlliance, id, name, changed)
+	c.storeName(&c.allianceNames, NameAlliance, id, name)
 }
 
 // nameMissRegistryCap bounds the miss registry: past it, new
@@ -3993,42 +3781,32 @@ func (c *Client) SetNameSink(sink func(kind string, id int64, name string)) {
 	c.nameSink = sink
 }
 
-// heardName passes a new or changed name to the sink.
-func (c *Client) heardName(kind string, id int64, name string, changed bool) {
-	if changed && name != "" && c.nameSink != nil {
+// cachedName reads a name cache, noting a miss for the app's resolution
+// pass (see DrainNameMisses).
+func (c *Client) cachedName(names *idCache[string], id int64) (string, bool) {
+	name, ok := names.get(id)
+	if !ok {
+		c.noteNameMiss(id)
+	}
+	return name, ok
+}
+
+// storeName puts a name into its cache and passes a new or changed one
+// to the sink.
+func (c *Client) storeName(names *idCache[string], kind string, id int64, name string) {
+	if names.put(id, name) && name != "" && c.nameSink != nil {
 		c.nameSink(kind, id, name)
 	}
 }
 
-// NameCacheCounts reports how many character, corporation and
-// alliance names the client holds in memory.
-func (c *Client) NameCacheCounts() (characters, corporations, alliances int) {
-	c.charNamesMu.RLock()
-	characters = len(c.charNames)
-	c.charNamesMu.RUnlock()
-	c.corpNamesMu.RLock()
-	corporations = len(c.corpNames)
-	c.corpNamesMu.RUnlock()
-	c.allianceNamesMu.RLock()
-	alliances = len(c.allianceNames)
-	c.allianceNamesMu.RUnlock()
-	return characters, corporations, alliances
-}
-
-// NameCacheBytes is the estimated memory the three name caches hold
-// (memsize's sampled estimate), for the admin memory breakdown.
-func (c *Client) NameCacheBytes() int64 {
-	var n int64
-	c.charNamesMu.RLock()
-	n += memsize.Of(c.charNames)
-	c.charNamesMu.RUnlock()
-	c.corpNamesMu.RLock()
-	n += memsize.Of(c.corpNames)
-	c.corpNamesMu.RUnlock()
-	c.allianceNamesMu.RLock()
-	n += memsize.Of(c.allianceNames)
-	c.allianceNamesMu.RUnlock()
-	return n
+// NameCacheSizes reports how many character, corporation and alliance
+// names the client holds, and the memory they take together (memsize's
+// sampled estimate), for the admin memory breakdown.
+func (c *Client) NameCacheSizes() (characters, corporations, alliances int, bytes int64) {
+	characters, a := c.charNames.size()
+	corporations, b := c.corpNames.size()
+	alliances, d := c.allianceNames.size()
+	return characters, corporations, alliances, a + b + d
 }
 
 // PrimeName puts a stored name into its cache without telling the
@@ -4036,35 +3814,24 @@ func (c *Client) NameCacheBytes() int64 {
 func (c *Client) PrimeName(kind string, id int64, name string) {
 	switch kind {
 	case NameCharacter:
-		c.charNamesMu.Lock()
-		c.charNames[id] = name
-		c.charNamesMu.Unlock()
+		c.charNames.put(id, name)
 	case NameCorporation:
-		c.corpNamesMu.Lock()
-		c.corpNames[id] = name
-		c.corpNamesMu.Unlock()
+		c.corpNames.put(id, name)
 	case NameAlliance:
-		c.allianceNamesMu.Lock()
-		c.allianceNames[id] = name
-		c.allianceNamesMu.Unlock()
+		c.allianceNames.put(id, name)
 	}
 }
 
 // CachedConstellationName resolves a constellation ID from the
 // in-process cache only. Zero network.
 func (c *Client) CachedConstellationName(id int64) (string, bool) {
-	c.constellationNamesMu.RLock()
-	defer c.constellationNamesMu.RUnlock()
-	name, ok := c.constellationNames[id]
-	return name, ok
+	return c.constellationNames.get(id)
 }
 
 // StoreConstellationName records a constellation name in the
 // in-process cache.
 func (c *Client) StoreConstellationName(id int64, name string) {
-	c.constellationNamesMu.Lock()
-	c.constellationNames[id] = name
-	c.constellationNamesMu.Unlock()
+	c.constellationNames.put(id, name)
 }
 
 // ---------------------------------------------------------------------------
@@ -4092,18 +3859,13 @@ func (c *Client) FetchSchematic(ctx context.Context, id int64) (Schematic, error
 // CachedSchematic resolves a schematic ID from the in-process
 // cache only. Zero network.
 func (c *Client) CachedSchematic(id int64) (Schematic, bool) {
-	c.schematicsMu.RLock()
-	defer c.schematicsMu.RUnlock()
-	s, ok := c.schematics[id]
-	return s, ok
+	return c.schematics.get(id)
 }
 
 // StoreSchematic records a fetched schematic in the in-process
 // cache (the worker's warm-up pass stores schematics this way).
 func (c *Client) StoreSchematic(id int64, s Schematic) {
-	c.schematicsMu.Lock()
-	c.schematics[id] = s
-	c.schematicsMu.Unlock()
+	c.schematics.put(id, s)
 }
 
 // ---------------------------------------------------------------------------

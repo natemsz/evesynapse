@@ -749,7 +749,7 @@
 })();
 
 // Gallery: a film reel of short muted clips and stills. The focused
-// slide is centred in the stage at full size, its neighbours
+// slide is centered in the stage at full size, its neighbours
 // smaller and dimmed on either side. The arrows step the reel,
 // and so does a horizontal swipe on the stage or on the open
 // modal's media; a click on a side slide focuses it, and a click on the

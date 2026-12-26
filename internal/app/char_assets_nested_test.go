@@ -141,7 +141,7 @@ func TestAssetsMatrixFilesShipsAndCans(t *testing.T) {
 		// The strip's grid and the name each card carries.
 		`id="assets-cangrid"`,
 		`data-name="Small Secure Container`,
-		// The strip's expander control, labelled with the count;
+		// The strip's expander control, labeled with the count;
 		// the script only reveals it when the cans overflow the
 		// compact strip.
 		`id="assets-cantoggle"`,

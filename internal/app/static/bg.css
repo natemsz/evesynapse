@@ -471,12 +471,11 @@ html[data-vision="blueyellow"][data-scheme="triglavian"] { --bad: #ff6fa8; }
 html[data-vision="blueyellow"][data-scheme="soe"] { --good: #3dd6c8; --bad: #ff5ca8; --sch-hi: #a8e6ec; --sch-core: #d63838; --sch-nav-head: #7ce4f0; }
 
 /* Sheets that set their own series on an element: the planners'
-   maps, the pilot page's losses, the damage-at-range chart and
-   the map's canvas layers (map.js reads these tokens). */
+   maps, the damage-at-range chart and the map's canvas layers
+   (map.js reads these tokens). */
 html[data-vision] :is(.cmap, #plan, .cmap-legend) { --cmap-build: var(--good); --cmap-risk: var(--bad); }
 html[data-vision="redgreen"] :is(.cmap, #plan, .cmap-legend) { --cmap-buy: #d9c7ff; --plan-fee: #fff2a8; }
 html[data-vision="blueyellow"] :is(.cmap, #plan, .cmap-legend) { --cmap-buy: #c9a2ff; }
-html[data-vision] .pi { --pi-loss: var(--bad); }
 html[data-vision="redgreen"] .fit-stats,
 html[data-vision="redgreen"] .fit-range { --fr-1: #e0682f; --fr-2: #3f8fe0; --fr-3: #e8a8e0; --fr-4: #f0e05a; }
 html[data-vision="blueyellow"] .fit-stats,

@@ -397,7 +397,7 @@ type corpOrderRow struct {
 	Spark    template.HTML
 	// Line is the same stored line drawn in the trend column.
 	Line template.HTML
-	// Tone colours Status: bad, warn or good (module.OrderHealthTone).
+	// Tone colors Status: bad, warn or good (module.OrderHealthTone).
 	Tone string
 	// Heat: how competitive the item is at the order's station (the
 	// pilot page's words, module.HeatWord), from the stored counts.

@@ -593,7 +593,7 @@ td.mt-reqs { max-width: 12rem; }
 .mb-minvol { display: inline-flex; align-items: center; gap: 0.45rem; }
 .mb-minvol > span { white-space: nowrap; }
 .mb-minvol input { width: 6rem; }
-/* On a phone the trades filter is one row: the labelled field, then
+/* On a phone the trades filter is one row: the labeled field, then
    Apply beside it rather than under it. */
 #main-content form.mb-filters { flex-wrap: nowrap !important; align-items: flex-end; margin-left: 0; }
 #main-content form.mb-filters > .btn[type="submit"] { flex: none !important; }

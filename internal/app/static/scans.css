@@ -1,10 +1,9 @@
 /* scans.css -- the scan tool on the layout framework: the paste box
  * (scans.html), a reading (scan.html) and a comparison
  * (scan_compare.html). Panels, figures and headings are the
- * framework's. Tallies are bars behind their rows (widths from
- * data-w, set by scans.js); on grid, kills and unscanned signatures
- * wear the accent, red for danger. Width decisions measure the page
- * (@container page), never the window. */
+ * framework's. Tallies are bars behind their rows; on grid, kills and
+ * unscanned signatures wear the accent, red for danger. Width decisions
+ * measure the page (@container page), never the window. */
 
 .sc {
   --sc-hot: var(--bad);

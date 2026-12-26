@@ -254,9 +254,9 @@ func pilotSheetVersion(data, portrait string, icons []string, s card.Profile) st
 	return cardVersion("sheet|"+data+"|"+strings.Join(icons, ","), portrait, card.Card{Kind: s.Kind, Title: s.Title, Theme: s.Theme, Stats: stats})
 }
 
-// pilotSecColor colours a pilot's security status the way the game
+// pilotSecColor colors a pilot's security status the way the game
 // reads it (deep negative red, mild negative orange, high-sec blue),
-// adjusted for the active theme and colour-blind palette.
+// adjusted for the active theme and color-blind palette.
 func pilotSecColor(sec float64, theme, vision string) (c color.NRGBA) {
 	switch {
 	case sec <= -5:

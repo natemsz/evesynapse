@@ -2,7 +2,7 @@ package app
 
 // ---------------------------------------------------------------------------
 // Intel channels owned by a corporation or alliance, shared by the same
-// rules as everything else an organisation runs here (schema 082).
+// rules as everything else an organization runs here (schema 082).
 //
 // A personal channel is managed by the account that made it, as
 // before. A corporation's channel is managed like its other programmes
@@ -12,11 +12,11 @@ package app
 // its Discord server is.
 //
 // Besides naming a pilot, corporation, alliance or group (channels.go),
-// an organisation's channel is shared by rule: members, one corporation
+// an organization's channel is shared by rule: members, one corporation
 // of the alliance, CEOs, an in-game role, a group, or everyone who has
 // connected EveSynapse -- the rules Discord roles are given by,
 // judged against the reader's standing the same way (internal/standing).
-// A new organisation channel starts shared with its members.
+// A new organization channel starts shared with its members.
 // ---------------------------------------------------------------------------
 
 import (
@@ -43,7 +43,7 @@ type accessChannel struct {
 	Manage bool
 }
 
-// Org is the channel's owner organisation; ok is false for a personal
+// Org is the channel's owner organization; ok is false for a personal
 // channel.
 func (c accessChannel) Org() (standing.Owner, bool) {
 	if c.OwnerKind == "" {
@@ -90,8 +90,8 @@ func (id intelIdentity) managesChannel(ownerKind string, ownerID, ownerUserID in
 
 // accessibleChannels lists the channels an account can read: its own,
 // those granted to its characters, corporations, alliances and groups,
-// the organisation channels whose rules it meets, and every channel of
-// the organisations it manages. Sorted by name.
+// the organization channels whose rules it meets, and every channel of
+// the organizations it manages. Sorted by name.
 func (app *Application) accessibleChannels(ctx context.Context, id intelIdentity) []accessChannel {
 	if id.userID == 0 {
 		return nil
@@ -177,7 +177,7 @@ type channelOwnerOption struct {
 	Value, Label string
 }
 
-// channelOwnerOptions: just me, then the organisations the account
+// channelOwnerOptions: just me, then the organizations the account
 // manages channels for.
 func (app *Application) channelOwnerOptions(ctx context.Context, id intelIdentity) []channelOwnerOption {
 	out := []channelOwnerOption{{Value: "", Label: "Just me"}}
@@ -187,7 +187,7 @@ func (app *Application) channelOwnerOptions(ctx context.Context, id intelIdentit
 	return out
 }
 
-// channelRuleGrants lists an organisation channel's rule grants as the
+// channelRuleGrants lists an organization channel's rule grants as the
 // access list shows them.
 func (app *Application) channelRuleGrants(ctx context.Context, owner standing.Owner, channelID int64) []grantView {
 	rows, err := app.queries.ListIntelChannelRules(ctx, channelID)
@@ -206,7 +206,7 @@ func (app *Application) channelRuleGrants(ctx context.Context, owner standing.Ow
 	return out
 }
 
-// addChannelRule shares an organisation channel with everyone who
+// addChannelRule shares an organization channel with everyone who
 // meets a rule. raw is a "Who" choice ("kind" or "kind:ref").
 func (app *Application) addChannelRule(ctx context.Context, owner standing.Owner, channelID int64, raw string, canPost bool) (label string, ok bool) {
 	kind, ref, valid := app.ParseRuleWho(ctx, owner, raw)

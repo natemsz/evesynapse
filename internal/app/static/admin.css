@@ -228,7 +228,7 @@ a.an-mini-main:hover { color: var(--accent); }
 @container page (max-width: 45rem) {
   .gn-editor { grid-template-columns: 1fr; }
 }
-/* The phone sheet's shared form rule (phone.css) flows labelled
+/* The phone sheet's shared form rule (phone.css) flows labeled
    fields into wrapping rows; this form keeps its own grid. */
 #main-content #notice-form .gn-form { display: grid; }
 

@@ -47,7 +47,7 @@ var ErrRateLimited = errors.New("ESI rate limit")
 const (
 	// rateLimitDefaultWait is how long a character is left alone
 	// after a 429 that named no Retry-After, and rateLimitMaxWait the
-	// longest any Retry-After is honoured for (the window is 15
+	// longest any Retry-After is honored for (the window is 15
 	// minutes; anything longer is a mistake somewhere).
 	rateLimitDefaultWait = time.Minute
 	rateLimitMaxWait     = 15 * time.Minute

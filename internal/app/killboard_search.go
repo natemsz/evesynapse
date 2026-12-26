@@ -147,7 +147,7 @@ func (app *Application) killScopeSearch(ctx context.Context, q string, userID in
 		}
 	}
 
-	// People and organisations ride the banner search's tiers: the
+	// People and organizations ride the banner search's tiers: the
 	// in-memory index where it is built, the warmed records otherwise,
 	// each already ranked and capped.
 	pilots, _ := app.searchPilotTier(ctx, q, nil, kbSearchLimit)
@@ -248,7 +248,7 @@ func (app *Application) suggestKillScopes(w http.ResponseWriter, r *http.Request
 
 // kbItemsFromHits turns one search tier's hits into killboard
 // suggestions of kind: the hit's label (a pilot's corporation, an
-// organisation's ticker) is the sub line, and the tier's plain
+// organization's ticker) is the sub line, and the tier's plain
 // fallback label (fallback) is no sub line at all.
 func kbItemsFromHits(kind string, hits []searchHit, fallback string) []kbSearchItem {
 	items := make([]kbSearchItem, 0, len(hits))

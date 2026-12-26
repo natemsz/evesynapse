@@ -5,8 +5,9 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
-	"ranvia.io/go"
 	"strings"
+
+	"ranvia.io/go"
 
 	"evesynapse/internal/app/module"
 	"evesynapse/internal/logging"

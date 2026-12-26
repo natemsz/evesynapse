@@ -563,7 +563,7 @@ func (app *Application) notifyCampEvents(ctx context.Context, c *notifyCollector
 	online := false
 	for _, b := range bundles {
 		var on esi.Online
-		if at, ok := app.snapAt(ctx, b.ch.CharacterID, esi.SnapOnline, &on); ok && on.Online && now.Sub(at) <= campOnlineFresh {
+		if at, ok := app.loadSnapshotAt(ctx, b.ch.CharacterID, esi.SnapOnline, &on); ok && on.Online && now.Sub(at) <= campOnlineFresh {
 			online = true
 			break
 		}
@@ -636,7 +636,7 @@ func (app *Application) notifyWatchEvents(ctx context.Context, c *notifyCollecto
 		pct := m.Chg7
 		// Stale or missing sweep data says nothing: no alert, and the
 		// last alert stands as it was.
-		if !m.Has7 || absFloat(pct) < e.ThresholdPct {
+		if !m.Has7 || math.Abs(pct) < e.ThresholdPct {
 			continue
 		}
 		dir, way := int16(1), "up"
@@ -989,13 +989,7 @@ func (app *Application) notifyPrefsFor(ctx context.Context, userID int64) notify
 
 // storeNotifyPrefs saves an account's settings.
 func (app *Application) storeNotifyPrefs(ctx context.Context, userID int64, prefs notifyPrefs) error {
-	blob, err := json.Marshal(prefs)
-	if err != nil {
-		return err
-	}
-	return app.queries.UpsertWidgetConfig(ctx, db.UpsertWidgetConfigParams{
-		UserID: userID, WidgetID: notifyConfigID, Config: string(blob), UpdatedAt: time.Now().UTC(),
-	})
+	return app.storeConfig(ctx, userID, notifyConfigID, prefs)
 }
 
 // ---------------------------------------------------------------------------

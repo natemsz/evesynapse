@@ -190,22 +190,6 @@ func (app *Application) maybeSeedOutsideFallbackPrices(ctx context.Context, now 
 	}
 }
 
-// valueDailyBackfilled reports whether the one value daily backfill has
-// run; a done answer is kept in memory.
-func (app *Application) valueDailyBackfilled(ctx context.Context) bool {
-	app.regionSeededMu.Lock()
-	done := app.regionSeeded[valueDailyBackfillKind]
-	app.regionSeededMu.Unlock()
-	if done {
-		return true
-	}
-	if _, err := app.queries.GetMarketFetchState(ctx, valueDailyBackfillKind); err != nil {
-		return false
-	}
-	app.noteRegionSeeded(valueDailyBackfillKind)
-	return true
-}
-
 // maybeBackfillDailyValues fills the estimated value's daily close
 // (schema 215) on the daily stat rows stored before the sweep began
 // writing it, once, region by region under each region's sweep lock: a
@@ -215,7 +199,7 @@ func (app *Application) valueDailyBackfilled(ctx context.Context) bool {
 // the hubs' cold-start snapshots came from. History is read in bounded
 // type chunks from the table, so it runs the same in LOW_RAM_MODE.
 func (app *Application) maybeBackfillDailyValues(ctx context.Context, now time.Time) {
-	if app.valueDailyBackfilled(ctx) {
+	if app.ranOnce(ctx, valueDailyBackfillKind) {
 		return
 	}
 	regions, err := app.queries.ListStatsDailyRegions(ctx)

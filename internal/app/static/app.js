@@ -148,7 +148,7 @@
   // meta tag in the head says whether this signed-in load carried
   // one ("stored") or the account has none yet ("none"). Stored:
   // mirror the rendered values into localStorage, which stays
-  // boot.js's pre-paint cache and the signed-out behaviour. None:
+  // boot.js's pre-paint cache and the signed-out behavior. None:
   // adopt this browser's local choice into the account, unless the
   // local copy is itself a mirror of another account's theme
   // (evesynapse-theme-src), which must never bleed across accounts.

@@ -572,7 +572,7 @@ var FitTipUI = (function () {
       var ux = dx / len, uy = dy / len;
       tw = tipEl.offsetWidth || 190;
       th = tipEl.offsetHeight || 110;
-      // Outward on each axis that points outward; centred on the
+      // Outward on each axis that points outward; centered on the
       // slot along an axis that barely does.
       var lean = 0.38;
       var left, top;

@@ -21,7 +21,7 @@
 .bk-table td:first-child { white-space: normal; }
 tr.bk-own { --row-edge: var(--accent); --row-edge-w: 2px; }
 .bk-worth > span { color: var(--text-bright); font-weight: 600; }
-/* The trend column: the 30-day worth line on its own, centred in a
+/* The trend column: the 30-day worth line on its own, centered in a
    column sized to it. It sorts by the 30-day change (data-sort). */
 .bk-trend { width: 1%; padding-inline: 0.9rem; white-space: nowrap; }
 .bk-line { display: block; width: 4.5rem; height: 1.2rem; }

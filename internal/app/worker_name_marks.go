@@ -1,6 +1,7 @@
 package app
 
 import (
+	"maps"
 	"sync"
 	"time"
 )
@@ -58,15 +59,16 @@ func (n *nameHarvestMarks) record(characterID int64, present map[string]time.Tim
 
 // prune drops characters no longer linked.
 func (n *nameHarvestMarks) prune(ids []int64) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	keepOnly(n.m, ids)
+}
+
+// keepOnly drops every entry whose ID is not in ids.
+func keepOnly[V any](m map[int64]V, ids []int64) {
 	keep := make(map[int64]bool, len(ids))
 	for _, id := range ids {
 		keep[id] = true
 	}
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	for id := range n.m {
-		if !keep[id] {
-			delete(n.m, id)
-		}
-	}
+	maps.DeleteFunc(m, func(id int64, _ V) bool { return !keep[id] })
 }

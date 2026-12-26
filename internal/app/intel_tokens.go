@@ -276,63 +276,8 @@ func (app *Application) handleIntelTokenRevoke(w http.ResponseWriter, r *http.Re
 
 type intelTokenCtxKey struct{}
 
-// intelLimiter holds each token to intelAPIPerMinute requests a minute.
-type intelLimiter struct {
-	mu        sync.Mutex
-	seen      map[int64][]time.Time
-	lastSweep time.Time
-}
-
-var intelAPILimit = &intelLimiter{seen: map[int64][]time.Time{}}
-
-func (l *intelLimiter) allow(id int64, now time.Time) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.sweep(now)
-	cut := now.Add(-time.Minute)
-	keep := l.seen[id][:0]
-	for _, t := range l.seen[id] {
-		if t.After(cut) {
-			keep = append(keep, t)
-		}
-	}
-	if len(keep) == 0 {
-		// Nothing in the window: forget the token entirely, so
-		// a revoked or abandoned one leaves no entry behind.
-		delete(l.seen, id)
-		keep = nil
-	}
-	if len(keep) >= intelAPIPerMinute {
-		l.seen[id] = keep
-		return false
-	}
-	l.seen[id] = append(keep, now)
-	return true
-}
-
-// sweep prunes every token's window, at most once a minute, and
-// deletes the ones it empties (the same shape as the anonymous
-// page throttle's sweep in core_throttle.go).
-func (l *intelLimiter) sweep(now time.Time) {
-	if now.Sub(l.lastSweep) < time.Minute {
-		return
-	}
-	l.lastSweep = now
-	cut := now.Add(-time.Minute)
-	for id, list := range l.seen {
-		keep := list[:0]
-		for _, t := range list {
-			if t.After(cut) {
-				keep = append(keep, t)
-			}
-		}
-		if len(keep) == 0 {
-			delete(l.seen, id)
-		} else {
-			l.seen[id] = keep
-		}
-	}
-}
+// intelAPIRate holds each token to intelAPIPerMinute requests a minute.
+var intelAPIRate = module.NewThrottle(intelAPIPerMinute, intelAPIPerMinute)
 
 // axonReplayMaxEntries bounds the seen-signature cache. At the
 // API's per-token rate limit a full cache still covers hours of
@@ -495,8 +440,8 @@ func (app *Application) intelTokenCheck(next http.Handler, limit int64, gate int
 			intelAPIError(w, http.StatusUnauthorized, "this request was already received: sign a fresh one")
 			return
 		}
-		if !intelAPILimit.allow(tok.ID, now) {
-			module.RetryAfter(w, 30*time.Second)
+		if ok, wait := intelAPIRate.Allow(strconv.FormatInt(tok.ID, 10)); !ok {
+			module.RetryAfter(w, wait)
 			intelAPIError(w, http.StatusTooManyRequests, "too many requests: slow down")
 			return
 		}

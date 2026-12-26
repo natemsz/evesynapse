@@ -19,7 +19,7 @@ import (
 // scope (each character's stored ledger snapshot, the last 30 days
 // ESI keeps), with per-pilot totals, the volume mined (units times
 // the unit volume from the static data) and an estimated
-// value through the house price order (AppraiseLines), labelled
+// value through the house price order (AppraiseLines), labeled
 // when a price comes from the outside fallback.
 
 type miningPilot struct {

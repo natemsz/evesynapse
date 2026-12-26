@@ -84,7 +84,7 @@
 }
 .bt-add[open] > .bt-add-sum { margin-bottom: var(--space-3); }
 .bt-add-form { display: flex; flex-direction: column; gap: var(--space-2); }
-/* The drop target sits in its own box so the phone sheet's labelled
+/* The drop target sits in its own box so the phone sheet's labeled
    form rows (phone.css) leave this form's column alone. */
 .bt-drop {
   position: relative;

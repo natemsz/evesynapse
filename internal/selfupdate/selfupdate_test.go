@@ -1596,7 +1596,7 @@ func trustPidfiles(t *testing.T) {
 // TestRunUpdateNeverSignalsAForeignProcess: the pidfile is written
 // by the service account and read by an update running as root, so
 // a pidfile naming some other program must not get that program
-// signalled. The update itself still lands.
+// signaled. The update itself still lands.
 func TestRunUpdateNeverSignalsAForeignProcess(t *testing.T) {
 	if _, err := os.Stat("/proc/self/exe"); err != nil {
 		t.Skip("no /proc here: a process's program can't be checked on this system")

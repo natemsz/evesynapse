@@ -70,7 +70,7 @@ type intelIdentity struct {
 	alliances    []int64
 	groups       []int64
 	// standing is the account's standing (internal/standing), for
-	// organisation channels' rules; managed, the organisations whose
+	// organization channels' rules; managed, the organizations whose
 	// channels it manages (channels_orgs.go).
 	standing standing.Standing
 	managed  []standing.Owner
@@ -184,7 +184,7 @@ type channelListView struct {
 	Channels []channelRow
 	Error    string
 	// Owners are who a new channel can belong to: just the reader,
-	// or an organisation whose channels they manage.
+	// or an organization whose channels they manage.
 	Owners []channelOwnerOption
 	// EveSynapse Axon (intel_tokens.go): the account's paired
 	// devices, the downloads, and a pairing code just made.
@@ -202,7 +202,7 @@ type channelRow struct {
 	Description string
 	Owner       bool // the reader manages it
 	CanPost     bool
-	Org         string // the owner organisation's name, "" for a personal channel
+	Org         string // the owner organization's name, "" for a personal channel
 }
 
 type grantView struct {
@@ -270,7 +270,7 @@ type reportView struct {
 
 // reportSeg is one segment of a report's standing-split bar:
 // its name, its count, its share of the whole in percent, and
-// its class, which names its colour in channels.css.
+// its class, which names its color in channels.css.
 type reportSeg struct {
 	Name  string `json:"name"`
 	N     int    `json:"n"`
@@ -293,7 +293,7 @@ type channelView struct {
 	LastID      int64
 	Grants      []grantView
 	Groups      []groupChoice
-	// Org is the owner organisation's name ("" for a personal
+	// Org is the owner organization's name ("" for a personal
 	// channel); RuleChoices, who in it the channel can be shared with.
 	Org         string
 	RuleChoices []whoChoice
@@ -330,7 +330,7 @@ func (app *Application) handleChannelCreate(w http.ResponseWriter, r *http.Reque
 		back("A channel needs a name of up to 60 characters (and a description of up to 200).")
 		return
 	}
-	// Personal, or an organisation's the reader manages channels for.
+	// Personal, or an organization's the reader manages channels for.
 	var org standing.Owner
 	isOrg := false
 	if raw := r.PostFormValue("owner"); raw != "" {
@@ -363,7 +363,7 @@ func (app *Application) handleChannelCreate(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if isOrg {
-		// An organisation's channel starts open to its members.
+		// An organization's channel starts open to its members.
 		app.addChannelRule(ctx, org, cid, standing.RuleMember, true)
 		app.flash(ctx, "Channel created. Every member of "+app.OwnerName(ctx, org)+" can read and post; change who below.")
 	} else {
@@ -537,7 +537,7 @@ type feedSystem struct {
 	Ago      string
 }
 
-// feedSystems summarises the reports a feed page already holds
+// feedSystems summarizes the reports a feed page already holds
 // by system: no extra read, the page's own sixty at most.
 func feedSystems(reports []reportView) []feedSystem {
 	byID := map[int64]*feedSystem{}
@@ -1221,7 +1221,7 @@ const (
 // failing that the poster's, and the sentence says so, as it
 // does for a scan paste. A rescued report is stored as the re-read is stored
 // (insertIntelReport): the reading as its scan with the line
-// kept as the paste, the sentence for a headline, recognised
+// kept as the paste, the sentence for a headline, recognized
 // again by its pilot set. A roster the re-read cannot make --
 // its names are pilots the site has not verified yet, so the
 // segmentation cannot clear the bar however real they are --
@@ -1412,7 +1412,7 @@ func (app *Application) handleReportDelete(w http.ResponseWriter, r *http.Reques
 // --- Managing (the owner only) ---
 
 // ownedChannel finds a channel the account manages: its own, or one
-// of an organisation it manages channels for.
+// of an organization it manages channels for.
 func (app *Application) ownedChannel(ctx context.Context, r *http.Request) (db.IntelChannel, intelIdentity, bool) {
 	id := app.intelIdentity(ctx)
 	c, err := app.queries.GetIntelChannel(ctx, channelIDParam(r))
@@ -1479,7 +1479,7 @@ func (app *Application) handleGrantAdd(w http.ResponseWriter, r *http.Request) {
 		back(fmt.Sprintf("A channel holds up to %d grants.", intelMaxGrants))
 		return
 	}
-	// An organisation's channel shared by rule (channels_orgs.go).
+	// An organization's channel shared by rule (channels_orgs.go).
 	if kind == "rule" {
 		if c.OwnerKind == "" {
 			back("Only a corporation's or alliance's channel can be shared by role or rank.")

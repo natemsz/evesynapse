@@ -283,7 +283,7 @@ func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 	return v
 }
 
-// trendKey is the value read label's colour class.
+// trendKey is the value read label's color class.
 func trendKey(label string) string {
 	switch label {
 	case "Supported", "Rebound":

@@ -135,7 +135,7 @@ func staticAssetVersion() string { return loadStaticIndex().version }
 func staticHandler() (http.Handler, error) {
 	// The wallpaper tiers ship JPEG XL twins. Not every host's
 	// mime database knows .jxl yet and the content sniffer does
-	// not recognise the format, so register the type explicitly:
+	// not recognize the format, so register the type explicitly:
 	// without it the file server falls back to octet-stream and
 	// browsers will not paint the image.
 	_ = mime.AddExtensionType(".jxl", "image/jxl")

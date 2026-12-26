@@ -20,8 +20,8 @@ import (
 // A chart is drawn in data units on an SVG with
 // preserveAspectRatio="none", so it fills whatever box its card gives
 // it; lines keep their width through vector-effect. Tick labels are
-// HTML spans placed by percent (data-left, data-top), so text never
-// stretches with the plot. Each chart carries hit columns for the
+// HTML spans placed by percent (geo), so text never stretches with
+// the plot. Each chart carries hit columns for the
 // shared chart tooltip (app.js reads data-date and data-tip-rows) and
 // the rows of the visually hidden table every chart has as its twin.
 // The partials in templates/widgets/_kit.html draw what these return.
@@ -44,7 +44,7 @@ type wTick struct {
 	Anchor string // dates only: "start", "middle" or "end"
 }
 
-// wSeries is one drawn series. Slot is its categorical colour, 1 to 4
+// wSeries is one drawn series. Slot is its categorical color, 1 to 4
 // (home.css --w-s1 to --w-s4); Area is the band under its line, down
 // to the series below it or the baseline.
 type wSeries struct {
@@ -329,7 +329,7 @@ func wDateTicks(days []wDay, long bool) []wTick {
 	return append(ticks, wTick{Label: wDateLabel(days[n-1].At, long), Pos: 100, Anchor: "end"})
 }
 
-// wPart is one part of a whole: its name, colour slot, value, the
+// wPart is one part of a whole: its name, color slot, value, the
 // figure shown for it and the whole figure for its title.
 type wPart struct {
 	Name  string

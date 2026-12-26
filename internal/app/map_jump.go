@@ -166,7 +166,7 @@ type mineBridge struct {
 func (app *Application) mineJumper(ctx context.Context, id int64, name string) mineJumper {
 	j := mineJumper{ID: id, Name: name}
 	var skills esi.Skills
-	if _, ok := app.snapAt(ctx, id, esi.SnapSkills, &skills); ok {
+	if _, ok := app.loadSnapshotAt(ctx, id, esi.SnapSkills, &skills); ok {
 		j.Known = true
 		for _, s := range skills.Skills {
 			switch s.SkillID {
@@ -176,7 +176,7 @@ func (app *Application) mineJumper(ctx context.Context, id int64, name string) m
 		}
 	}
 	var fat esi.Fatigue
-	if _, ok := app.snapAt(ctx, id, esi.SnapFatigue, &fat); ok {
+	if _, ok := app.loadSnapshotAt(ctx, id, esi.SnapFatigue, &fat); ok {
 		j.Fatigue = unixOf(fat.JumpFatigueExpireDate)
 	}
 	return j

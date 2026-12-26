@@ -1,7 +1,7 @@
 package app
 
 // The order book: reading a region's open orders for one type and
-// summarising their prices (best, typical, and the band most of them
+// summarizing their prices (best, typical, and the band most of them
 // sit in). The Market page reads a book live for the item being
 // looked at; the worker's order-health pass and the region sweep use
 // the same code.

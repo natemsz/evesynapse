@@ -4,14 +4,14 @@ package app
 // What intel reports say (internal/intelanalyze), worked out as each
 // report is stored and stored with it (schema 083).
 //
-// A report is analysed against the site's own knowledge: ship names
+// A report is analyzed against the site's own knowledge: ship names
 // and classes from the SDE, gates from the system's neighbours, pilot
 // names already looked up (intel_pilot_names), and each pilot's
 // corporation and alliance (intel_pilot_affiliations, or the stored
 // corporation of a linked character). A pilot is friendly by default
 // when they are in a corporation or alliance of the channel's own
 // side: its owner's characters, its recent reporters, and for a
-// corporation's or alliance's channel that organisation.
+// corporation's or alliance's channel that organization.
 //
 // Names nobody has looked up yet, and pilots whose affiliation is not
 // known, leave the report pending. The worker's short loop (every few
@@ -871,7 +871,7 @@ func (app *Application) insertIntelReport(ctx context.Context, p db.InsertIntelR
 		p.Analysis = string(raw)
 	}
 	p.AnalysisPending = pending
-	// A roster is recognised by its pilot set, not its text:
+	// A roster is recognized by its pilot set, not its text:
 	// the same snapshot arriving fused, spaced and plain within
 	// the window is one report, however it was written.
 	if set := app.rosterSetOf(ctx, p.Text, p.Analysis, p.ScanID); set != nil {
@@ -879,7 +879,7 @@ func (app *Application) insertIntelReport(ctx context.Context, p db.InsertIntelR
 			return dup, errIntelDuplicate
 		}
 	}
-	// A d-scan is recognised by its resolved reading, not its
+	// A d-scan is recognized by its resolved reading, not its
 	// text: the same scan arriving again -- a client resend, a
 	// copy truncated a little differently -- resolves to the
 	// same tallies and is one report.
@@ -960,7 +960,7 @@ func (app *Application) drainIntelAnalysis(ctx context.Context) (limited bool) {
 			return true
 		}
 	}
-	// Analyse again with what was found. A report is settled now
+	// Analyze again with what was found. A report is settled now
 	// either way: what EVE does not know is not asked again.
 	for _, r := range rows {
 		a, roster, _ := app.analyzeIntel(ctx, r.ChannelID, input(r), r.AuthorCharacterID, r.ScanID != "")
@@ -974,7 +974,7 @@ func (app *Application) drainIntelAnalysis(ctx context.Context) (limited bool) {
 		}
 		// A report re-read as a roster is settled as one: its
 		// reading stored as a scan, its headline the sentence.
-		// Settled as a roster it is recognised by its set like
+		// Settled as a roster it is recognized by its set like
 		// any roster at insert: if the roster already stands in
 		// the channel -- it arrived spaced while this one waited
 		// on its names -- this report goes away instead of

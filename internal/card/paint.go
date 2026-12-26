@@ -16,7 +16,7 @@ type shape [][]pt
 
 type pt struct{ x, y float64 }
 
-// paint returns a fill colour (with its alpha) for a pixel centre.
+// paint returns a fill color (with its alpha) for a pixel centre.
 type paint func(x, y float64) color.NRGBA
 
 func solid(c color.NRGBA) paint { return func(float64, float64) color.NRGBA { return c } }
@@ -115,7 +115,7 @@ func linear(x0, y0, x1, y1 float64, c0, c1 color.NRGBA) paint {
 	}
 }
 
-// mix interpolates two colours (alpha included) at t, clamped.
+// mix interpolates two colors (alpha included) at t, clamped.
 func mix(a, b color.NRGBA, t float64) color.NRGBA {
 	t = math.Max(0, math.Min(1, t))
 	m := func(p, q uint8) uint8 { return uint8(float64(p) + (float64(q)-float64(p))*t + .5) }

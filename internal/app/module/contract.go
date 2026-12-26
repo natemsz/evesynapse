@@ -1082,7 +1082,7 @@ type NavLink struct {
 	Active bool
 }
 
-// NavGroup is one labelled cluster of a grouped section's links:
+// NavGroup is one labeled cluster of a grouped section's links:
 // the sidebar menu renders a grouped section as clusters under
 // their headings, mirroring the section's tab strip.
 type NavGroup struct {
@@ -1212,7 +1212,7 @@ type ShellData struct {
 	// base.html so a signed-in load paints it on any device.
 	// ThemeAccount says the render is a signed-in one; ThemeStored
 	// says the account has a saved theme, carried by ThemeScheme,
-	// ThemeTier, ThemeBackdrop and ThemeVision (the colour-blind
+	// ThemeTier, ThemeBackdrop and ThemeVision (the color-blind
 	// mode). All unset is the anonymous
 	// render, where the browser's local choice rules.
 	ThemeScheme    string

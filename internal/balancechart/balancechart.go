@@ -127,14 +127,14 @@ type BalanceChart struct {
 // BalanceBand is one filled polygon of a stacked chart.
 type BalanceBand struct {
 	Label   string
-	Class   string // stylesheet hook, so a colour scheme can repaint the band
-	Fill    string // colour
+	Class   string // stylesheet hook, so a color scheme can repaint the band
+	Fill    string // color
 	Opacity string
 	Points  string // polygon points
 }
 
 // ChartLegendItem is one swatch and its name (Class picks the swatch
-// colour in the stylesheet).
+// color in the stylesheet).
 type ChartLegendItem struct {
 	Class string
 	Label string

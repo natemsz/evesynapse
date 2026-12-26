@@ -278,7 +278,7 @@ var navGroupIcons = map[string]template.HTML{
 
 // sectionTabsGrouped is a page's tab strip data: for an ungrouped
 // section, its pages and no sub-row. For a grouped one, the strip
-// shows the groups, labelled by cluster, linking at the cluster's
+// shows the groups, labeled by cluster, linking at the cluster's
 // first page in the group's declared order, active when one of its pages is, and
 // the sub-row shows the active group's pages. A group with no
 // compiled-in pages is skipped. A strip the group map does not

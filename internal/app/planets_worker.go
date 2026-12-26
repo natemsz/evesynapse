@@ -255,7 +255,7 @@ func (app *Application) resolvePlanetNames(ctx context.Context, allowance *fetch
 			logging.Errorf("worker: planets: store name for %d: %v", id, serr)
 			continue
 		}
-		app.esi.StorePlanetName(id, planet.Name)
+		app.esi.StorePlaceName(id, planet.Name)
 		resolved++
 	}
 	return resolved, false

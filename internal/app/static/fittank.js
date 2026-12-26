@@ -38,7 +38,7 @@ var FitTank = (function () {
     fields[name] = l;
     return l;
   }
-  // search is a labelled search box for the editor's suggester.
+  // search is a labeled search box for the editor's suggester.
   function search(name, label, placeholder) {
     var l = el("label", "fit-range-field fit-tank-search");
     l.appendChild(el("span", null, label));

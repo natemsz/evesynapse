@@ -523,7 +523,7 @@ func (app *Application) buildAdminUsage(ctx context.Context, rangeKey, rawAudien
 				Public:    esi.FormatInt(r.pub),
 				Total:     esi.FormatInt(r.total),
 				PublicPct: pctText(r.pub, r.signed+r.pub),
-				Bar:       barSVG(barPct(r.total, maxN)),
+				Bar:       barSVG(sharePct(r.total, maxN)),
 				SignedRaw: r.signed,
 				PublicRaw: r.pub,
 				TotalRaw:  r.total,
@@ -558,9 +558,9 @@ func (app *Application) buildAdminUsage(ctx context.Context, rangeKey, rawAudien
 		for _, r := range signRows {
 			v.SignInBars = append(v.SignInBars, analyticsBar{
 				Name:  usageAreaLabel(r.route),
-				Pct:   barPct(r.n, maxN),
+				Pct:   sharePct(r.n, maxN),
 				Value: esi.FormatInt(r.n),
-				Bar:   barSVG(barPct(r.n, maxN)),
+				Bar:   barSVG(sharePct(r.n, maxN)),
 			})
 		}
 		v.SignInNote = "Pages visitors were on when they clicked Sign in with EVE (from next or Referer)."

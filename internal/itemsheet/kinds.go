@@ -3,7 +3,7 @@ package itemsheet
 import "strings"
 
 // The one registry of how an attribute or figure is drawn: its kind
-// names the glyph (the fg-<kind> symbols in base.html) and the colour
+// names the glyph (the fg-<kind> symbols in base.html) and the color
 // (the k-<kind> classes) it wears on every surface: the fitting
 // workbench, its tooltips, the item sheet, the inspectors. The
 // fitting views (internal/fitview) and the item sheet (internal/app)

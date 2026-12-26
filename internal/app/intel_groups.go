@@ -942,7 +942,7 @@ func wbRail(now time.Time, comp *intelComposite, viewedID int64) ([]wbRailItem, 
 	return shown, more
 }
 
-// wbRailKinds summarises a group's members by kind for the
+// wbRailKinds summarizes a group's members by kind for the
 // rail's header: "D-Scan x2, Local x1" in the order the kinds
 // first appear, newest first.
 func wbRailKinds(comp *intelComposite) string {

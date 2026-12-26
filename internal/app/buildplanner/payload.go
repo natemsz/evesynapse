@@ -1043,7 +1043,7 @@ type planPayloadArgs struct {
 
 // buildPlanPayloadView shapes the interactive blob around a
 // built plan: slots, the trees and the canonical preset totals,
-// labelled with the market and build system the caller built it with.
+// labeled with the market and build system the caller built it with.
 func (app *planner) buildPlanPayloadView(ctx context.Context, a planPayloadArgs) (template.JS, *planPayload) {
 	q, stock, scoped, chars := a.Query, a.Stock, a.Scoped, a.Chars
 	productID, systemID, systemName := a.ProductID, a.SystemID, a.SystemName

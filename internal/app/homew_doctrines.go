@@ -97,7 +97,7 @@ func (d readyDoctrineView) ReadyText() string {
 	return fmt.Sprintf("%d of %s ready", d.Ready, pluralCount(int64(d.Pilots), "pilot", "pilots"))
 }
 
-// Tone is the meter's colour: bad when no pilot can fly it.
+// Tone is the meter's color: bad when no pilot can fly it.
 func (d readyDoctrineView) Tone() string {
 	if d.Ready == 0 {
 		return "bad"

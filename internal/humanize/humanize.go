@@ -76,7 +76,7 @@ func Clip(s string, max int) string {
 	return string(r[:max]) + "…"
 }
 
-// Plural is "1 order", "2 orders": the count and the word, pluralised.
+// Plural is "1 order", "2 orders": the count and the word, pluralized.
 func Plural(n int, word string) string {
 	if n == 1 {
 		return fmt.Sprintf("%d %s", n, word)

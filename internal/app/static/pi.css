@@ -33,7 +33,7 @@
 .pi-fact, .pi-margin { --l-meter: 3.5rem; }
 .pi-margin { --l-meter-fill: var(--good); }
 
-/* Settings: labelled fields on a two-up grid that folds to one. */
+/* Settings: labeled fields on a two-up grid that folds to one. */
 .pi-field { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
 .pi-field :is(select, input) { width: 100%; min-width: 0; }
 .pi-field :is(select, input):focus { border-color: var(--accent); }

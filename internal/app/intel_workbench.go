@@ -290,7 +290,7 @@ type workbenchView struct {
 
 	// The group picture: set when the report's group has more
 	// than one member and the page renders the stored
-	// composite. Rail lists the members; RailKinds summarises
+	// composite. Rail lists the members; RailKinds summarizes
 	// them by kind for the rail's header.
 	Grouped   bool
 	GroupID   int64

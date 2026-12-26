@@ -657,7 +657,7 @@ div:has(> .l-seg + .l-seg) { column-gap: var(--space-4); }
 .tabs-on > [role="tabpanel"] > .l-tab-h, .tabs-on ~ [role="tabpanel"] > .l-tab-h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .tabs-on > [role="tabpanel"][hidden], .tabs-on ~ [role="tabpanel"][hidden] { display: none; }
 
-/* Stat tile: a labelled figure with a line under it. A tile that
+/* Stat tile: a labeled figure with a line under it. A tile that
    links filters the page; .on marks the filter in force. Rows of
    them sit in .l-tiles. */
 .l-stat { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: var(--lit), var(--lift); color: var(--text); text-decoration: none; container-type: inline-size; }

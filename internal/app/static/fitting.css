@@ -877,7 +877,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
 .l-page .l-panel h2 {
   margin: 0 0 var(--space-3);
 }
-/* A fit's numbers (rating, views, price) as small labelled
+/* A fit's numbers (rating, views, price) as small labeled
    figures, at the head of its page. */
 .pb-nums { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: var(--space-2) 0 0; }
 .pb-nums > div { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
@@ -1207,7 +1207,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
 }
 
 /* --- the bay windows: cargo, charges, implants, fleet boosts ---
-   Opened from the corner buttons, beside them (fit.js), centred
+   Opened from the corner buttons, beside them (fit.js), centered
    without JS. Cargo and charges stay open while the page is used, so
    items can be dragged in; implants and boosts close on a click
    outside. */
@@ -1337,7 +1337,7 @@ html.js .fit-win-drone:not(:popover-open) { visibility: visible; }
    script the stats stay in the page's flow. */
 .fit-vstats-btn { display: none; }
 /* The Stats button is the only way to the stats at this width, so it
-   reads as a labelled button, not one more round glyph: a pill with
+   reads as a labeled button, not one more round glyph: a pill with
    the accent fill, its icon and the word. */
 .fit-vstats-btn {
   width: auto; height: 1.9rem; gap: 0.35rem; padding: 0 0.85rem 0 0.65rem; border-radius: 999px;
@@ -1717,7 +1717,7 @@ html.fit-dragging, html.fit-dragging * { -webkit-user-select: none; user-select:
 
 /* --- damage at range ---
    The sparkline under the DPS headline opens the chart (fitrange.js):
-   a manual popover in the top layer, centred, the whole screen on a
+   a manual popover in the top layer, centered, the whole screen on a
    phone. Series colors are a fixed order validated for color-blind
    separation on the panel surface; the total wears the text color. */
 .fit-stats {

@@ -51,7 +51,7 @@ var mapLayerTitles = map[string]string{
 	"threat":   "Threat now",
 }
 
-// The security bands' colours on a region card: tiers from the
+// The security bands' colors on a region card: tiers from the
 // killboard's scale, one per band.
 const (
 	bandHighTier = 8

@@ -215,7 +215,7 @@ func (app *Application) handleMarketBasketEditAPI(w http.ResponseWriter, r *http
 
 // handleMarketBasketSuggest serves GET /market/baskets/suggest:
 // the basket editor's search. Item rows come from the shared
-// market feed; market group rows ride on top of them, labelled
+// market feed; market group rows ride on top of them, labeled
 // with the size of the group's whole subtree. Picking a group
 // row bulk-adds its types (handleMarketBasketGroupTypes).
 func (app *Application) handleMarketBasketSuggest(w http.ResponseWriter, r *http.Request) {

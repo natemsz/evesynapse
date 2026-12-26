@@ -180,9 +180,9 @@ func (app *Application) buildAdminOverview(ctx context.Context, rangeKey string,
 		for _, r := range tops {
 			v.TopFeatures = append(v.TopFeatures, analyticsBar{
 				Name:  usageAreaLabel(r.route),
-				Pct:   barPct(r.total, maxN),
+				Pct:   sharePct(r.total, maxN),
 				Value: esi.FormatInt(r.total),
-				Bar:   barSVG(barPct(r.total, maxN)),
+				Bar:   barSVG(sharePct(r.total, maxN)),
 			})
 		}
 	} else {

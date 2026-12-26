@@ -213,7 +213,7 @@ func TestNotifyTargetStaysOnTheSite(t *testing.T) {
 }
 
 // TestNotificationSettings: one switch per kind, saved with the
-// other per-user settings, and honoured by the worker's next pass.
+// other per-user settings, and honored by the worker's next pass.
 // Beside each kind the page lists the account's characters, each with
 // a switch of its own.
 func TestNotificationSettings(t *testing.T) {
@@ -428,7 +428,7 @@ func TestNotificationSettingsDigestAndCamp(t *testing.T) {
 // TestNotificationSettingsPerCharacter: under each kind every
 // character has its own switch. A kind switched off for one character
 // stays on for the others; a character that could not be ticked (no
-// access) is left as it was; the worker honours it; and a character
+// access) is left as it was; the worker honors it; and a character
 // linked later starts with everything on.
 func TestNotificationSettingsPerCharacter(t *testing.T) {
 	f := newNotifyFixture(t)

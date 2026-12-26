@@ -1090,7 +1090,7 @@ func (app *Application) refreshOrderHealth(ctx context.Context, characters []db.
 
 	// Lifecycle: close rows whose order has left the snapshot.
 	// We only observe fills -- an order that vanishes with stock
-	// left is 'ended', never labelled cancelled vs expired.
+	// left is 'ended', never labeled cancelled vs expired.
 	for characterID, allOpen := range allOpenByChar {
 		openRows, err := app.queries.ListOpenOrderLifecycleByCharacter(ctx, characterID)
 		if err != nil {

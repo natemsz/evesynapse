@@ -14,7 +14,7 @@ import (
 
 // The one way a mutated (abyssal) item's rolls are read and shown:
 // the stored rolls and percentiles parsed once, each roll drawn as an
-// AttrRow with its kind's glyph and colour, the source module's value
+// AttrRow with its kind's glyph and color, the source module's value
 // as its base, the change and whether it is good, and where it landed
 // in the mutaplasmid's band. The contracts pages, the Assets inspector
 // and appraisals all read it; the ui-rolls partial draws it compact

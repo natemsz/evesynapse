@@ -320,7 +320,7 @@ func linkFuncMap() template.FuncMap {
 		// Not a link: a whole number with thousands separators (the
 		// fight analysis's cards).
 		"battleNum": battleNum,
-		// Not a link: the colour class of a part in a fleet (DPS,
+		// Not a link: the color class of a part in a fleet (DPS,
 		// Logistics...), shared by fleets and doctrines.
 		"roleClass": fleetRoleClass,
 		// The view switch (framework_parts.html): the other view's name,

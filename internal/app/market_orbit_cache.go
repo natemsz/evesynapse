@@ -43,15 +43,7 @@ func (c *orbitTypeCache) put(characterID int64, stamp string, types []int64) {
 
 // prune drops characters no longer in ids.
 func (c *orbitTypeCache) prune(ids []int64) {
-	keep := make(map[int64]bool, len(ids))
-	for _, id := range ids {
-		keep[id] = true
-	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	for id := range c.entries {
-		if !keep[id] {
-			delete(c.entries, id)
-		}
-	}
+	keepOnly(c.entries, ids)
 }

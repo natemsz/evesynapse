@@ -194,11 +194,12 @@ func pctText(part, total int64) string {
 	return strings.TrimSuffix(s, ".0") + "%"
 }
 
-func barPct(part, max int64) float64 {
-	if max <= 0 {
+// sharePct is part of whole in percent, 0 without a whole.
+func sharePct[N int | int64](part, whole N) float64 {
+	if whole <= 0 {
 		return 0
 	}
-	return float64(part) * 100 / float64(max)
+	return float64(part) * 100 / float64(whole)
 }
 
 func msText(ms float64) string {
@@ -639,7 +640,7 @@ func (b *analyticsBuild) esiWindow() esiWindowData {
 		if name != "" {
 			name = strings.ToUpper(name[:1]) + name[1:]
 		}
-		out.bars = append(out.bars, analyticsBar{Name: name, Pct: barPct(r.Calls, most), Value: val})
+		out.bars = append(out.bars, analyticsBar{Name: name, Pct: sharePct(r.Calls, most), Value: val})
 	}
 	return out
 }
@@ -725,7 +726,7 @@ func (b *analyticsBuild) activitySection(v *analyticsView) {
 		most = max(most, a.n)
 	}
 	for _, a := range acts {
-		v.ActivityBars = append(v.ActivityBars, analyticsBar{Name: a.name, Pct: barPct(a.n, most), Value: esi.FormatInt(a.n)})
+		v.ActivityBars = append(v.ActivityBars, analyticsBar{Name: a.name, Pct: sharePct(a.n, most), Value: esi.FormatInt(a.n)})
 	}
 }
 
@@ -912,7 +913,7 @@ func (b *analyticsBuild) inventory(v *analyticsView) {
 		v.InvBars = append(v.InvBars, analyticsBar{
 			Name:  r.Name,
 			Mono:  true,
-			Pct:   barPct(r.SizeBytes, most),
+			Pct:   sharePct(r.SizeBytes, most),
 			Value: fmt.Sprintf("%s rows · %s", esi.FormatInt(r.RowsEst), humanBytes(r.SizeBytes)),
 		})
 	}

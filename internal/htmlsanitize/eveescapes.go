@@ -61,9 +61,9 @@ func escapeAt(s string, i int) (rune, int) {
 
 // FontColor reads a <font color> value as EVE writes it and returns
 // it as #rrggbb. EVE puts alpha first (#AARRGGBB); #RRGGBB and #RGB
-// are read too. A colour that is fully transparent or too dark to
+// are read too. A color that is fully transparent or too dark to
 // read on the site's dark surfaces is refused, so the text keeps
-// the page's own colour; so is anything that is not a colour code.
+// the page's own color; so is anything that is not a color code.
 func FontColor(v string) (string, bool) {
 	v = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(v), "#"))
 	var r, g, b, a uint64 = 0, 0, 0, 255

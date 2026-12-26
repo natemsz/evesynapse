@@ -349,16 +349,21 @@ func (app *Application) saveWidgetOptions(ctx context.Context, userID int64, def
 	if !ok {
 		return false
 	}
-	blob, err := json.Marshal(opts)
-	if err != nil {
-		logging.Errorf("home: encode widget settings for user %d: %v", userID, err)
-		return false
-	}
-	if err := app.queries.UpsertWidgetConfig(ctx, db.UpsertWidgetConfigParams{
-		UserID: userID, WidgetID: key, Config: string(blob), UpdatedAt: time.Now().UTC(),
-	}); err != nil {
+	if err := app.storeConfig(ctx, userID, key, opts); err != nil {
 		logging.Errorf("home: save widget settings for user %d: %v", userID, err)
 		return false
 	}
 	return true
+}
+
+// storeConfig saves one of an account's settings as JSON: a home widget's,
+// or one kept beside them (the theme, notifications, saved asset filters).
+func (app *Application) storeConfig(ctx context.Context, userID int64, id string, config any) error {
+	blob, err := json.Marshal(config)
+	if err != nil {
+		return err
+	}
+	return app.queries.UpsertWidgetConfig(ctx, db.UpsertWidgetConfigParams{
+		UserID: userID, WidgetID: id, Config: string(blob), UpdatedAt: time.Now().UTC(),
+	})
 }

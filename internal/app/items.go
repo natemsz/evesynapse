@@ -85,7 +85,7 @@ type itemSearchRow struct {
 
 // itemSearchSection is one Category › Group heading with the matching
 // items under it, so search and filter results keep the browse tree's
-// organisation instead of reading as one flat list.
+// organization instead of reading as one flat list.
 type itemSearchSection struct {
 	CategoryID   int64
 	CategoryName string

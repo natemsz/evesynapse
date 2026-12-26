@@ -5,7 +5,7 @@
 // account (POST /settings/theme, ui_theme.go), which renders it
 // onto <html> on every signed-in load, on every device. The
 // localStorage copy stays as this browser's pre-paint cache and
-// the signed-out behaviour, and boot.js applies it before first
+// the signed-out behavior, and boot.js applies it before first
 // paint. Picking a scheme leaves the saved backdrop alone, so
 // returning to the default brings back the backdrop strength
 // the default was left at.

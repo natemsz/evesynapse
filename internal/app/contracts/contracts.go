@@ -73,7 +73,7 @@ type contractRow struct {
 	ID   int64
 	Href string // this contract in the inspector
 	On   bool
-	// Tone colours the status pill: good while outstanding, info
+	// Tone colors the status pill: good while outstanding, info
 	// while a courier is in progress, bad once expired or failed,
 	// "" when finished.
 	Tone string

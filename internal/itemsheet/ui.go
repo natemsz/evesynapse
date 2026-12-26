@@ -152,7 +152,7 @@ func (r ItemRef) WithSub(sub string) ItemRef { r.Sub = sub; return r }
 // Tier sets the tier pip by its key (MetaTier(group).Key).
 func (r ItemRef) Tier(key string) ItemRef { r.MetaTier = key; return r }
 
-// AttrRow is one attribute or figure row: the kind's glyph and colour,
+// AttrRow is one attribute or figure row: the kind's glyph and color,
 // the label, the value, and for a value changed from its base (an
 // abyssal roll, a fitted bonus) the base and the change, good or bad.
 // A resist row instead carries its Layer and four cells.
@@ -232,7 +232,7 @@ type ItemStatsView struct {
 	Lines   []AttrRow
 }
 
-// Kind is the layer's kind for its glyph and colour: shield, armor or
+// Kind is the layer's kind for its glyph and color: shield, armor or
 // structure.
 func (r ResistRow) Kind() string {
 	switch r.Layer {

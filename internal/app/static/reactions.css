@@ -14,7 +14,7 @@
 .rx-slot-sum { color: var(--muted); font-variant-numeric: tabular-nums; }
 .rx-slot-sum b { color: var(--text-bright); }
 
-/* The labelled controls. */
+/* The labeled controls. */
 .rx-f { display: flex; flex-direction: column; gap: 0.25rem; flex: 0 1 auto; min-width: 0; }
 .rx-f > select, .rx-f > input { min-width: 0; max-width: 100%; }
 .rx-f-fac { flex: 1 1 18rem; }

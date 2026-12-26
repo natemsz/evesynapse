@@ -258,14 +258,14 @@ func (v *View) finish() *View {
 	return v
 }
 
-// ViewBox is the still's viewBox: the ship centred in a square with a
+// ViewBox is the still's viewBox: the ship centered in a square with a
 // margin, the frame the renderer's rest pose matches.
 func (v *View) ViewBox() string {
 	cx, cy, side := v.frame()
 	return fmt.Sprintf("%.1f %.1f %.1f %.1f", cx-side/2, cy-side/2, side, side)
 }
 
-// frame is the square the ship is drawn in, in still units: centred on
+// frame is the square the ship is drawn in, in still units: centered on
 // the projected centre of its box, as wide as its bounding sphere, so it
 // stays inside the round frame at any angle the hologram turns to. The
 // renderer frames the same way.

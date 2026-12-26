@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/url"
@@ -297,18 +298,17 @@ func (c Config) EveRevokeURL() string {
 	return defaultEveRevokeURL
 }
 
+// baseURL is a configured address, or the default when none is set,
+// always with a trailing slash.
+func baseURL(set, fallback string) string {
+	return strings.TrimSuffix(cmp.Or(set, fallback), "/") + "/"
+}
+
 // FuzzworkBaseURL returns the base URL the fallback price
 // mirror polls and downloads from, always with a trailing
 // slash.
 func (c Config) FuzzworkBaseURL() string {
-	base := c.fuzzworkBaseURL
-	if base == "" {
-		base = defaultFuzzworkBaseURL
-	}
-	if !strings.HasSuffix(base, "/") {
-		base += "/"
-	}
-	return base
+	return baseURL(c.fuzzworkBaseURL, defaultFuzzworkBaseURL)
 }
 
 // defaultKillfeedBaseURL is zKillboard's R2Z2 killmail stream: one
@@ -318,14 +318,7 @@ const defaultKillfeedBaseURL = "https://r2z2.zkillboard.com/ephemeral/"
 // KillfeedBaseURL returns the killmail stream's base URL, always
 // with a trailing slash.
 func (c Config) KillfeedBaseURL() string {
-	base := c.killfeedBaseURL
-	if base == "" {
-		base = defaultKillfeedBaseURL
-	}
-	if !strings.HasSuffix(base, "/") {
-		base += "/"
-	}
-	return base
+	return baseURL(c.killfeedBaseURL, defaultKillfeedBaseURL)
 }
 
 // KillfeedEnabled reports whether the public killmail stream runs:
@@ -340,14 +333,7 @@ const defaultZKillAPIBaseURL = "https://zkillboard.com/api/"
 // ZKillAPIBaseURL returns the history API's base URL, always with
 // a trailing slash.
 func (c Config) ZKillAPIBaseURL() string {
-	base := c.zkillAPIBaseURL
-	if base == "" {
-		base = defaultZKillAPIBaseURL
-	}
-	if !strings.HasSuffix(base, "/") {
-		base += "/"
-	}
-	return base
+	return baseURL(c.zkillAPIBaseURL, defaultZKillAPIBaseURL)
 }
 
 // PilotBackfillEnabled reports whether pilot activity backfills
@@ -363,14 +349,7 @@ func (c Config) ResidueModelEnabled() bool { return !c.residueOff && !c.intelTag
 // SDEAPIURL returns the SDE API base URL the importer reads
 // releases from, always with a trailing slash.
 func (c Config) SDEAPIURL() string {
-	base := c.sdeAPIURL
-	if base == "" {
-		base = defaultSDEAPIURL
-	}
-	if !strings.HasSuffix(base, "/") {
-		base += "/"
-	}
-	return base
+	return baseURL(c.sdeAPIURL, defaultSDEAPIURL)
 }
 
 // LoadConfig loads the .env file (if present) and then reads the

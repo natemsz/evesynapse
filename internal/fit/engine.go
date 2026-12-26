@@ -438,7 +438,7 @@ const (
 )
 
 // AttrMeta is one dgmAttributeTypes row reduced to what the
-// engine needs: stacking behaviour and the default value an
+// engine needs: stacking behavior and the default value an
 // attribute carries when no type row sets it.
 type AttrMeta struct {
 	Stackable bool

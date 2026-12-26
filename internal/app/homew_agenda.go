@@ -41,7 +41,7 @@ func init() {
 }
 
 // agendaKinds are what Coming Up lists, in its settings' order. Group
-// picks the timeline colour: four groups, one categorical colour each.
+// picks the timeline color: four groups, one categorical color each.
 var agendaKinds = []struct{ ID, Label, Group string }{
 	{"fleet", "Fleets", "event"},
 	{"calendar", "Calendar events", "event"},
@@ -52,7 +52,7 @@ var agendaKinds = []struct{ ID, Label, Group string }{
 	{"structure", "Structure fuel and timers", "due"},
 }
 
-// agendaGroups are the timeline's colours and their legend words.
+// agendaGroups are the timeline's colors and their legend words.
 var agendaGroups = []struct{ ID, Label, Slot string }{
 	{"event", "Fleets and events", "1"},
 	{"skill", "Skills", "2"},
@@ -95,7 +95,7 @@ const agendaMax = 40
 type agendaItem struct {
 	Kind   string
 	Group  string
-	Slot   string // the group's colour
+	Slot   string // the group's color
 	What   template.HTML
 	Who    template.HTML // the pilot or owner it belongs to; empty when the whole account
 	Href   string

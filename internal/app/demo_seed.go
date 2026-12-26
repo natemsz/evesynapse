@@ -1134,7 +1134,7 @@ func (s *demoSeed) writePilotOneMarkets(ctx context.Context) error {
 		if err := q.UpsertOrderLifecycle(ctx, db.UpsertOrderLifecycleParams{
 			CharacterID: id, OrderID: hRow.order.OrderID, TypeID: hRow.order.TypeID,
 			LocationID: hRow.order.LocationID, RegionID: hRow.order.RegionID,
-			IsBuyOrder: boolToInt(hRow.order.IsBuyOrder), ListedPrice: hRow.order.Price,
+			IsBuyOrder: boolInt(hRow.order.IsBuyOrder), ListedPrice: hRow.order.Price,
 			VolumeTotal: hRow.order.VolumeTotal, VolumeRemainLast: hRow.order.VolumeRemain,
 			FirstSeenAt: now.Add(-3 * day), LastSeenAt: now,
 		}); err != nil {
@@ -1183,7 +1183,7 @@ func (s *demoSeed) writePilotOneMarkets(ctx context.Context) error {
 		if err := q.UpsertOrderLifecycle(ctx, db.UpsertOrderLifecycleParams{
 			CharacterID: id, OrderID: hRow.OrderID, TypeID: hRow.TypeID,
 			LocationID: hRow.LocationID, RegionID: hRow.RegionID,
-			IsBuyOrder: boolToInt(hRow.IsBuyOrder), ListedPrice: hRow.Price,
+			IsBuyOrder: boolInt(hRow.IsBuyOrder), ListedPrice: hRow.Price,
 			VolumeTotal: hRow.VolumeTotal, VolumeRemainLast: hRow.VolumeRemain,
 			FirstSeenAt: now.Add(-8 * day), LastSeenAt: now.Add(-2 * day),
 		}); err != nil {
@@ -1233,13 +1233,6 @@ func (s *demoSeed) writePilotOneMarkets(ctx context.Context) error {
 		}
 	}
 	return nil
-}
-
-func boolToInt(b bool) int64 {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // writePilotOneIndustry seeds Sable's jobs, blueprints and

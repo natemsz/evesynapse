@@ -1,6 +1,9 @@
 package esi
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 // Type names nobody here could supply: IDs a reader asked for
 // that were in neither the in-process cache, the SDE tables nor
@@ -23,8 +26,8 @@ func (c *Client) noteTypeNameMiss(id int64) {
 	if id <= 0 {
 		return
 	}
-	c.typeNamesMu.Lock()
-	defer c.typeNamesMu.Unlock()
+	c.typeNameMissMu.Lock()
+	defer c.typeNameMissMu.Unlock()
 	if c.typeNameMisses == nil {
 		c.typeNameMisses = make(map[int64]struct{})
 	}
@@ -34,17 +37,23 @@ func (c *Client) noteTypeNameMiss(id int64) {
 	c.typeNameMisses[id] = struct{}{}
 }
 
+// withoutTypeNameMisses drops the IDs already on the miss list.
+func (c *Client) withoutTypeNameMisses(ids []int64) []int64 {
+	c.typeNameMissMu.RLock()
+	defer c.typeNameMissMu.RUnlock()
+	return slices.DeleteFunc(ids, func(id int64) bool {
+		_, missed := c.typeNameMisses[id]
+		return missed
+	})
+}
+
 // MissingTypeNames lists up to limit type IDs readers have asked
 // for and found unnamed, lowest ID first so the answer is stable
 // from one call to the next.
 func (c *Client) MissingTypeNames(limit int) []int64 {
-	c.typeNamesMu.RLock()
-	ids := make([]int64, 0, len(c.typeNameMisses))
-	for id := range c.typeNameMisses {
-		ids = append(ids, id)
-	}
-	c.typeNamesMu.RUnlock()
-	slices.Sort(ids)
+	c.typeNameMissMu.RLock()
+	ids := slices.Sorted(maps.Keys(c.typeNameMisses))
+	c.typeNameMissMu.RUnlock()
 	if limit >= 0 && len(ids) > limit {
 		ids = ids[:limit]
 	}
@@ -58,17 +67,15 @@ func (c *Client) LearnTypeName(id int64, name string) {
 	if id <= 0 || name == "" {
 		return
 	}
-	c.typeNamesMu.Lock()
-	c.typeNames[id] = name
+	c.typeNames.put(id, name)
+	c.typeNameMissMu.Lock()
+	defer c.typeNameMissMu.Unlock()
 	delete(c.typeNameMisses, id)
-	c.typeNamesMu.Unlock()
 }
 
 // ForgetTypeName drops a name from the in-process cache, for a
 // caller that has just removed it from the table: without this
 // the removed name would keep being served until a restart.
 func (c *Client) ForgetTypeName(id int64) {
-	c.typeNamesMu.Lock()
-	delete(c.typeNames, id)
-	c.typeNamesMu.Unlock()
+	c.typeNames.drop(id)
 }

@@ -207,8 +207,8 @@ func glanceISK(t *glanceTile, v float64, full string) {
 	t.Value, t.Unit, t.Full, t.Hero = humanize.ISKCompact(v), "ISK", full+" ISK", full
 }
 
-// glanceBar is a share the net worth widget wrote as a data-w width
-// ("94.4"), as a tile's bar.
+// glanceBar is a tile's bar from the width the net worth widget wrote
+// for its own ("94.4").
 func glanceBar(w, label string) *glanceMeter {
 	pct, err := strconv.ParseFloat(w, 64)
 	if err != nil || w == "" {

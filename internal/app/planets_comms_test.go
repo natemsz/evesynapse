@@ -611,7 +611,7 @@ func TestSanitizeMailHTML(t *testing.T) {
 			want: `5 &lt; 6 &amp; 7 &gt; 2`,
 		},
 		{
-			name: "font keeps a readable colour and loses its size",
+			name: "font keeps a readable color and loses its size",
 			in:   `<font color="#ff0000" size="14">red</font>`,
 			want: `<font color="#ff0000">red</font>`,
 		},

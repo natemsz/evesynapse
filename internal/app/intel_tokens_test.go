@@ -368,31 +368,3 @@ func TestPairEndpointThrottled(t *testing.T) {
 		t.Error("90 pairing attempts from one address were never throttled")
 	}
 }
-
-// TestIntelLimiterForgetsIdleTokens pins the limiter's memory:
-// a token whose window has fully lapsed leaves the map, by the
-// sweep or by its own next call.
-func TestIntelLimiterForgetsIdleTokens(t *testing.T) {
-	l := &intelLimiter{seen: map[int64][]time.Time{}}
-	t0 := time.Now()
-	l.allow(1, t0)
-	l.allow(2, t0)
-	if len(l.seen) != 2 {
-		t.Fatalf("two active tokens tracked, got %v", l.seen)
-	}
-	// A minute on, both windows have lapsed; another token's
-	// call sweeps the idle pair out of the map entirely.
-	l.allow(3, t0.Add(61*time.Second))
-	if len(l.seen) != 1 {
-		t.Fatalf("idle tokens kept in the map: %v", l.seen)
-	}
-	if _, ok := l.seen[3]; !ok {
-		t.Fatalf("the calling token is not tracked: %v", l.seen)
-	}
-	// And a token returning after its own window lapsed starts
-	// with just the new request counted.
-	l.allow(3, t0.Add(2*time.Minute+2*time.Second))
-	if got := len(l.seen[3]); got != 1 {
-		t.Errorf("a returned token carries %d stamps, want 1", got)
-	}
-}

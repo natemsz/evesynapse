@@ -253,7 +253,7 @@ func (app *Application) homeKillSystem(ctx context.Context, id int64) string {
 	return app.LocationTitle(ctx, id, "solar_system")
 }
 
-// Tone is the efficiency meter's colour: good from half up.
+// Tone is the efficiency meter's color: good from half up.
 func (t homeKillsTotals) Tone() string {
 	if t.Efficiency == "" || t.Pct >= 50 {
 		return ""

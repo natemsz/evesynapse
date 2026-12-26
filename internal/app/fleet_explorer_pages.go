@@ -384,7 +384,7 @@ type fleetCard struct {
 	Foot        string
 }
 
-// fleetCardRow is one figure on a card. Tone colours its swatch and its
+// fleetCardRow is one figure on a card. Tone colors its swatch and its
 // value: out, in, rep, cap or kill; a plain count has none.
 type fleetCardRow struct {
 	Label, Value, Tone string

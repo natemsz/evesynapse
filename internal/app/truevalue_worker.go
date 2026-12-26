@@ -1556,7 +1556,7 @@ func tvStoredPricerFrom(market tvMarketSell, stored map[int64]db.TrueValue) tvSt
 //   vanished -- public listings the corpus accepted and that
 //     left before expiry: likely sold. An
 //     issuer can delete a listing instead, so this tier is
-//     probable, never certain, and is labelled that way.
+//     probable, never certain, and is labeled that way.
 //   listing -- live public listings: asks.
 // ---------------------------------------------------------------------------
 

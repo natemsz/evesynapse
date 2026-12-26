@@ -414,7 +414,7 @@ func CoverageFor(target string, planets []string) Coverage {
 	return cov
 }
 
-// TitlePlanet normalises a planet type string ("barren" -> "Barren").
+// TitlePlanet normalizes a planet type string ("barren" -> "Barren").
 func TitlePlanet(s string) string {
 	s = strings.TrimSpace(s)
 	if s == "" {

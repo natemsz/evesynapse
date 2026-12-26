@@ -44,7 +44,7 @@ const maxAssetRowsPerLocation = 25
 //   - extraTitles names locations from outside the place cache,
 //     the corp's own structures, which the corp assets endpoint
 //     reports as location_type "item"/"other" with no structure
-//     label, so the structure IDs must be recognised explicitly;
+//     label, so the structure IDs must be recognized explicitly;
 //   - nameOverrides replaces type names with player-given item
 //     names for singletons (named ships, renamed containers).
 func (app *Application) buildAssetLocationsWith(ctx context.Context, items []esi.Asset, extraTitles map[int64]string, nameOverrides map[int64]string) []assetLocation {
@@ -142,7 +142,7 @@ func (app *Application) buildAssetLocationsWith(ctx context.Context, items []esi
 // display title. Stations and systems come from the local caches; a
 // player structure shows its worker-resolved name, else "Structure
 // #<id>" unless extraTitles names it; an item inside another owned item
-// is labelled with the parent's type name.
+// is labeled with the parent's type name.
 func (app *Application) assetLocationTitle(ctx context.Context, locID int64, locType string, itemType map[int64]int64, nameOf func(int64) string, extraTitles map[int64]string) string {
 	if title, ok := extraTitles[locID]; ok {
 		return title

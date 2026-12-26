@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -248,7 +249,7 @@ func (app *Application) notifyMarketEvents(ctx context.Context, c *notifyCollect
 				break
 			}
 		}
-		if prev <= 0 || absFloat((last.ValueSell-prev)/prev*100) < basketMoveAlertPct {
+		if prev <= 0 || math.Abs((last.ValueSell-prev)/prev*100) < basketMoveAlertPct {
 			continue
 		}
 		c.add(notifyEvent{

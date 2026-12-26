@@ -39,7 +39,7 @@ func TestRenderSparkDrawsTheLine(t *testing.T) {
 	if bytes.Equal(plain, drawn) {
 		t.Fatal("a card with a sparkline rendered identically to one without")
 	}
-	// The line itself is drawn in the figure colour somewhere in
+	// The line itself is drawn in the figure color somewhere in
 	// the band under the figures.
 	found := false
 	for y := int(sparkTop); y < int(sparkBot) && !found; y++ {
@@ -52,7 +52,7 @@ func TestRenderSparkDrawsTheLine(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatal("no figure-colour line pixel in the sparkline band")
+		t.Fatal("no figure-color line pixel in the sparkline band")
 	}
 	// A flat series still renders (it sits mid-band).
 	_ = render(sparkCard([]float64{5, 5, 5, 5}))

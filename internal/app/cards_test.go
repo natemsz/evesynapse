@@ -267,7 +267,7 @@ func TestCardBrandMatchesWordmark(t *testing.T) {
 }
 
 // TestPilotShareCardThemes: the pilot share card mirrors the chosen
-// theme and colour-blind palette, caches per theme, ignores unknown
+// theme and color-blind palette, caches per theme, ignores unknown
 // theme names, and receives the account's saved theme on /character/.
 func TestPilotShareCardThemes(t *testing.T) {
 	app, conn, q := buildCorpTestApp(t, &countingTransport{})
@@ -324,7 +324,7 @@ func TestPilotShareCardThemes(t *testing.T) {
 		t.Error("caldari card bytes matched default card")
 	}
 	if bytes.Equal(cal, rg) {
-		t.Error("redgreen colour-blind card bytes matched standard caldari card")
+		t.Error("redgreen color-blind card bytes matched standard caldari card")
 	}
 	if !bytes.Equal(def, bogus) {
 		t.Error("unknown theme/vision should fall back to default card bytes")

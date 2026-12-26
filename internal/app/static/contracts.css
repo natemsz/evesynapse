@@ -47,7 +47,7 @@
   white-space: nowrap;
 }
 .cs-field input, .cs-field select { width: 100%; margin-top: auto; text-transform: none; letter-spacing: normal; }
-/* The exclusion checkboxes read as plain labelled rows
+/* The exclusion checkboxes read as plain labeled rows
    in the field column; the checkbox itself takes the
    form's accent like every other control here. */
 .cs-checkrow {

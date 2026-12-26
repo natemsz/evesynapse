@@ -347,7 +347,7 @@ func TestChooserPages(t *testing.T) {
 	if !strings.Contains(body, "This is what will be turned on") || !strings.Contains(body, "Spread Scanner") || strings.Contains(body, "Update the list") || !strings.Contains(body, "Go back") || !strings.Contains(body, "Jump to bottom") {
 		t.Errorf("the reveal for the market is missing its parts:\n%s", body)
 	}
-	// Nothing on the summary is labelled an extra. Signed out, the
+	// Nothing on the summary is labeled an extra. Signed out, the
 	// summary is a plain submit that runs on to the theme step.
 	if strings.Contains(body, "Extra: ") || strings.Contains(body, "formaction") || !strings.Contains(body, `<form method="get" action="/auth/link" data-lk-form>`) || !strings.Contains(body, `<input type="hidden" name="step" value="theme">`) {
 		t.Error("the reveal still marks extras, or its form does not run on to the theme step")

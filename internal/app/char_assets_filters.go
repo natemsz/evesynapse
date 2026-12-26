@@ -95,16 +95,9 @@ func (app *Application) assetFiltersFor(ctx context.Context, userID int64) []ass
 	return out
 }
 
-// storeAssetFilters writes the account's saved filters back,
-// following the notifyPrefs write: one upsert of the whole blob.
+// storeAssetFilters writes the account's saved filters back.
 func (app *Application) storeAssetFilters(ctx context.Context, userID int64, filters []assetSavedFilter) error {
-	raw, err := json.Marshal(assetFiltersBlob{Filters: filters})
-	if err != nil {
-		return err
-	}
-	return app.queries.UpsertWidgetConfig(ctx, db.UpsertWidgetConfigParams{
-		UserID: userID, WidgetID: assetsFiltersConfigID, Config: string(raw),
-	})
+	return app.storeConfig(ctx, userID, assetsFiltersConfigID, assetFiltersBlob{Filters: filters})
 }
 
 // validFilterScope keeps a posted scope honest: all characters,

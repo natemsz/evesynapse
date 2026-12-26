@@ -525,7 +525,7 @@ type itemSheetJSON struct {
 type itemSheetTopRow struct {
 	Label     string   `json:"k"`
 	Value     string   `json:"v"`
-	Section   string   `json:"s,omitempty"` // the sheet section, for the row's glyph and colour
+	Section   string   `json:"s,omitempty"` // the sheet section, for the row's glyph and color
 	Layer     string   `json:"l,omitempty"` // a folded resist line: structure, armor, shield or bonus
 	Res       []string `json:"r,omitempty"` // its EM, thermal, kinetic, explosive figures
 	BaseRes   []string `json:"-"`           // base resist figures when an overlay changed any cell
@@ -767,7 +767,7 @@ type itemSheetSection struct {
 }
 
 // itemSheetRow is one attribute row and its kind: the glyph and
-// colour (fg-*, k-*) it wears in the sheet, its tooltip rows and the
+// color (fg-*, k-*) it wears in the sheet, its tooltip rows and the
 // inspectors (itemsheet.RowKind).
 type itemSheetRow struct {
 	itemsheet.Row

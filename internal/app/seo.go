@@ -26,8 +26,8 @@ var robotsTXT string
 // fit, item and ship lists underneath are all LIMIT-capped reads.
 const sitemapTTL = time.Hour
 
-// sitemapCache is the last rendered sitemap and when it was built,
-// guarded by sitemapMu. Every public fit, item and ship URL in it
+// The last rendered sitemap and when it was built, guarded by
+// sitemapMu. Every public fit, item and ship URL in it
 // is anonymous-safe by construction: the routes below serve them
 // with no session.
 var (

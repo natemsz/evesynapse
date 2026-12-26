@@ -39,7 +39,7 @@ type orderRow struct {
 	// closed history carry none, by design).
 	Status string
 	Bad    bool // Status is a needs-attention verdict (undercut)
-	// Tone colours the status: bad (beaten here), warn (beaten
+	// Tone colors the status: bad (beaten here), warn (beaten
 	// elsewhere in the region), good (best price here).
 	Tone  string
 	State string // history rows: humanized state
@@ -69,7 +69,7 @@ type orderRow struct {
 	Line template.HTML
 	// IssuedOn is Issued's date alone.
 	IssuedOn string
-	// StateTone colours a history row's state: good when filled.
+	// StateTone colors a history row's state: good when filled.
 	StateTone string
 }
 

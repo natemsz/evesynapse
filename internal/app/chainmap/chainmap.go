@@ -38,7 +38,7 @@ type Card struct {
 	LinkTitle  string
 	FeedsIDs   string // comma-separated parent type IDs
 	UsesIDs    string // comma-separated input type IDs
-	W          string // bar width percent (applied via data-w)
+	W          string // bar width percent
 	BarTone    string // "" (build) | buy | risk
 	HideBar    bool
 }

@@ -4214,7 +4214,7 @@ html:not(.js) .asset-scope::after { display: none; }
 .selector-nojs a { display: block; flex: 1; padding: 0.3rem 0.5rem; }
 .selector-nojs a.selector-nojs-only { flex: none; }
 .selector-nojs a[aria-current] { background: var(--sel-bg); border-radius: var(--r-sm); }
-/* A labelled region picker, a field among the page's filters. */
+/* A labeled region picker, a field among the page's filters. */
 .region-pick { display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 14rem; min-width: 0; }
 :is(.region-pick, .field) .charselector { margin: 0; max-width: none; }
 button.charselector-option { background: none; border: none; width: 100%; text-align: left; font: inherit; cursor: pointer; }

@@ -139,9 +139,9 @@ func (app *Application) refreshMemoryBreakdown(now time.Time) {
 	app.statPackIdx.mu.RUnlock()
 
 	if app.esi != nil {
-		chars, corps, alliances := app.esi.NameCacheCounts()
+		chars, corps, alliances, bytes := app.esi.NameCacheSizes()
 		parts = append(parts, surface{"names", "Name cache",
-			fmt.Sprintf("%s characters, %s corporations, %s alliances", n(chars), n(corps), n(alliances)), app.esi.NameCacheBytes()})
+			fmt.Sprintf("%s characters, %s corporations, %s alliances", n(chars), n(corps), n(alliances)), bytes})
 	}
 
 	app.searchIdx.mu.RLock()

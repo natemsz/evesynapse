@@ -66,7 +66,7 @@ type piLineRow struct {
 	Name      string
 	TypeID    int64 // 0 when the SDE has no row for the name
 	Tier      string
-	TierKey   string // r0, p1 ... p4: the tier badge's colour
+	TierKey   string // r0, p1 ... p4: the tier badge's color
 	Target    bool
 	FactPct   int // factories against the plan's largest count, for the meter
 	Needed    string
@@ -205,7 +205,7 @@ func HandlePIPlanner(deps module.Deps) http.HandlerFunc {
 		if target == "" {
 			target = "Broadcast Node"
 		}
-		// Validate against the catalogue; unknown falls back.
+		// Validate against the catalog; unknown falls back.
 		if _, ok := piplan.AllCommodities[target]; !ok || piplan.TierOf(target) == piplan.TierRaw {
 			target = "Broadcast Node"
 		}

@@ -15,6 +15,7 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/humanize"
+	"evesynapse/internal/markethistory"
 )
 
 // The map's own units: a 16 by 9 box the layout runs in, and the height
@@ -280,7 +281,7 @@ func NewTile(in Input, m Metric, size string) Tile {
 		t.Volatility = fmt.Sprintf("%.1f%%", in.Volatility.Float64)
 	}
 	if in.Sigma.Valid {
-		t.Sigma, t.DirSigma = sigmaText(in.Sigma.Float64), dir(in.Sigma.Float64)
+		t.Sigma, t.DirSigma = sigmaText(in.Sigma.Float64), markethistory.ChangeDir(in.Sigma.Float64)
 		t.SortSigma = in.Sigma.Float64
 	}
 	t.ISKTraded = humanize.ISKCompact(in.ISKTraded)
@@ -398,7 +399,7 @@ func layoutBox(tiles []Tile, order []SectorDef, perSector int, sectorHref func(k
 			out.Href = sectorHref(sc.Key)
 		}
 		if wsum > 0 {
-			out.Change, out.Dir = signed(wmove/wsum, "%"), dir(wmove/wsum)
+			out.Change, out.Dir = signed(wmove/wsum, "%"), markethistory.ChangeDir(wmove/wsum)
 		}
 		shown = append(shown, out)
 		weights = append(weights, sum)
@@ -467,21 +468,11 @@ func pctText(v sql.NullFloat64) string {
 	return signed(v.Float64, "%")
 }
 
-func dir(v float64) string {
-	switch {
-	case v >= 0.05:
-		return "up"
-	case v <= -0.05:
-		return "down"
-	}
-	return ""
-}
-
 func dirNull(v sql.NullFloat64) string {
 	if !v.Valid {
 		return ""
 	}
-	return dir(v.Float64)
+	return markethistory.ChangeDir(v.Float64)
 }
 
 func iskOrBlank(v float64) string {

@@ -123,7 +123,7 @@ type fleetMemberRow struct {
 	Plain bool `json:"-"`
 }
 
-// RoleClass is the colour class of the pilot's part in the fleet.
+// RoleClass is the color class of the pilot's part in the fleet.
 func (m fleetMemberRow) RoleClass() string { return fleetRoleClass(m.Role()) }
 
 // Commands says the pilot leads a unit: the fleet, a wing or a squad.

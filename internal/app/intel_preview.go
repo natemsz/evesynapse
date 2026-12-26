@@ -18,7 +18,7 @@ package app
 // A send may then carry overrides on the lines API ("kind",
 // "system"). The site still reads the paste itself, under them
 // (postChatLinesWith); a send carrying one is also logged beside
-// what was detected (schema 094), a labelled example for the
+// what was detected (schema 094), a labeled example for the
 // classifier the residue corpus is building toward.
 // ---------------------------------------------------------------------------
 

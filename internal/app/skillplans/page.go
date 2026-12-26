@@ -132,7 +132,7 @@ type skillPlanRow struct {
 // segment per row, its length the row's share of the plan's total
 // time, and tick marks at a step that keeps them readable. Segment
 // geometry is in a 1000-unit wide SVG viewBox; tick positions are
-// percentages for the data-left geometry attribute.
+// percentages of it.
 type planTimeline struct {
 	Segments []planSegment
 	Ticks    []planTick

@@ -407,7 +407,7 @@
 }
 
 /* The kill rail: each death's ship over the moment it died. A pin sits
-   centred on its second, so one at either end of the battle shows whole
+   centered on its second, so one at either end of the battle shows whole
    past the track's edge; the zoom hides the ones outside its window. */
 .fl-x-rail { display: grid; grid-template-columns: var(--bt-gut) minmax(0, 1fr); align-items: center; margin-bottom: var(--space-2); }
 .fl-x-rail-track { position: relative; height: 2rem; }

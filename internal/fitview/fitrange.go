@@ -63,13 +63,13 @@ type FitRangeData struct {
 // reaches.
 type FitRangeGroup struct {
 	Label string           `json:"label"`
-	Kind  string           `json:"kind,omitempty"` // the glyph and colour (itemsheet kinds)
+	Kind  string           `json:"kind,omitempty"` // the glyph and color (itemsheet kinds)
 	Reach string           `json:"reach"`
 	Mix   []FitDamageShare `json:"mix,omitempty"`
 }
 
 // FitDamageShare is one damage type's part of a mix as shown: Kind
-// names its glyph (fg-<kind>), Class its colour, Pct its share of the
+// names its glyph (fg-<kind>), Class its color, Pct its share of the
 // typed damage and DPS its damage per second.
 type FitDamageShare struct {
 	Kind  string `json:"kind"`

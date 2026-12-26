@@ -2,7 +2,7 @@
 // for this browser, and send a test. Loaded on that page only.
 //
 // The page works without this file; it only adds the three buttons'
-// behaviour. Subscribing is always the visitor's own click: the
+// behavior. Subscribing is always the visitor's own click: the
 // browser's permission prompt is never raised on page load. The
 // panel is wired on load and again on every page swap (swap.js does
 // not re-run scripts), once per panel.

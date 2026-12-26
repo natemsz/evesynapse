@@ -43,23 +43,14 @@ func (c *Client) loadNameMisses() {
 			logging.Errorf("esi: load name misses: %v", err)
 			return
 		}
-		c.charNamesMu.Lock()
 		for _, r := range rows {
-			if r.Kind == nameMissCharacter {
-				c.charNameMisses[r.EntityID] = true
+			switch r.Kind {
+			case nameMissCharacter:
+				c.charNameMisses.put(r.EntityID, true)
+			case nameMissType:
+				c.typeIDMisses.put(r.EntityID, true)
 			}
 		}
-		c.charNamesMu.Unlock()
-		c.typeIDMissMu.Lock()
-		if c.typeIDMisses == nil {
-			c.typeIDMisses = make(map[int64]bool)
-		}
-		for _, r := range rows {
-			if r.Kind == nameMissType {
-				c.typeIDMisses[r.EntityID] = true
-			}
-		}
-		c.typeIDMissMu.Unlock()
 	})
 }
 
@@ -81,23 +72,15 @@ func (c *Client) storeNameMiss(kind string, id int64) {
 // this type id (a 400, 404 or 422 from /universe/types/{id}/).
 func (c *Client) TypeIDMissed(id int64) bool {
 	c.loadNameMisses()
-	c.typeIDMissMu.Lock()
-	defer c.typeIDMissMu.Unlock()
-	return c.typeIDMisses[id]
+	missed, _ := c.typeIDMisses.get(id)
+	return missed
 }
 
 // StoreTypeIDMiss records a definitive refusal for a type id, in
 // process and in the durable table, so no pass asks about it again.
 func (c *Client) StoreTypeIDMiss(id int64) {
 	c.loadNameMisses()
-	c.typeIDMissMu.Lock()
-	if c.typeIDMisses == nil {
-		c.typeIDMisses = make(map[int64]bool)
-	}
-	known := c.typeIDMisses[id]
-	c.typeIDMisses[id] = true
-	c.typeIDMissMu.Unlock()
-	if !known {
+	if c.typeIDMisses.put(id, true) {
 		c.storeNameMiss(nameMissType, id)
 	}
 }

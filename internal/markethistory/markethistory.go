@@ -140,7 +140,7 @@ func ChangeDirection(pct float64) string {
 // The chart. Hand-rolled SVG: the daily-average polyline sits in
 // the top band, daily volume bars rise from the baseline band
 // below it (a twin axis sharing the x scale), and the price axis
-// is labelled with the window's min/max. Everything scales from
+// is labeled with the window's min/max. Everything scales from
 // the rows, so flat data renders a midline, one day renders one
 // dot, and zero-volume days simply have no bar.
 // ---------------------------------------------------------------------------
@@ -206,7 +206,7 @@ type ChartOptions struct {
 	Values map[string]float64
 }
 
-// AxisTick is one labelled gridline on a price or volume
+// AxisTick is one labeled gridline on a price or volume
 // axis. Class carries the responsive tick role (the middle tick
 // is dropped first on narrow screens).
 type AxisTick struct {
@@ -797,9 +797,9 @@ type TraderStats struct {
 	WeekDir, MarginDir string
 }
 
-// changeDir is a signed percent's direction for the page's up/down
+// ChangeDir is a signed percent's direction for the page's up/down
 // colors, "" when it rounds to 0.0%.
-func changeDir(pct float64) string {
+func ChangeDir(pct float64) string {
 	switch {
 	case pct >= 0.05:
 		return "up"
@@ -854,7 +854,7 @@ func BuildTraderStats(rows []db.MarketHistory, paid PaidAverages, regionID int64
 			stats.WeekThin = true
 		} else if paid.PrevAvg7 > 0 {
 			pct := (paid.Avg7 - paid.PrevAvg7) / paid.PrevAvg7 * 100
-			stats.WeekChange, stats.WeekDir = FormatChangePct(pct), changeDir(pct)
+			stats.WeekChange, stats.WeekDir = FormatChangePct(pct), ChangeDir(pct)
 		}
 	}
 	if paid.Avg30 > 0 {
@@ -862,14 +862,14 @@ func BuildTraderStats(rows []db.MarketHistory, paid PaidAverages, regionID int64
 	}
 	if paid.Avg7 > 0 && paid.Avg30 > 0 {
 		pct := (paid.Avg7 - paid.Avg30) / paid.Avg30 * 100
-		stats.MATrend, stats.MATrendDir = FormatChangePct(pct), changeDir(pct)
+		stats.MATrend, stats.MATrendDir = FormatChangePct(pct), ChangeDir(pct)
 	}
 	if _, vol, ok := Window(rows, 7); ok {
 		stats.AvgVol7 = esi.FormatInt(int64(math.Round(vol)))
 	}
 	if bestSell > 0 && bestBuy > 0 {
 		m := tradefees.NetMarginPct(bestBuy, bestSell, broker, salesTax)
-		stats.MarginPct, stats.MarginDir = fmt.Sprintf("%.1f%%", m), changeDir(m)
+		stats.MarginPct, stats.MarginDir = fmt.Sprintf("%.1f%%", m), ChangeDir(m)
 	}
 	return stats
 }

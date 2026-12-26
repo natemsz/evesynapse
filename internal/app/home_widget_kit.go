@@ -544,7 +544,7 @@ func (d *homeWidgetDef) narrowSize(s wSize) (wSize, bool) {
 		if c.W != 1 {
 			continue
 		}
-		if !found || absInt(c.H-s.H) < absInt(best.H-s.H) {
+		if !found || abs(c.H-s.H) < abs(best.H-s.H) {
 			best, found = c, true
 		}
 	}
@@ -565,7 +565,7 @@ func (d *homeWidgetDef) Snap(s wSize) wSize {
 		if c.W != s.W {
 			continue
 		}
-		if !found || absInt(c.H-s.H) < absInt(best.H-s.H) {
+		if !found || abs(c.H-s.H) < abs(best.H-s.H) {
 			best, found = c, true
 		}
 	}
@@ -583,7 +583,7 @@ func (d *homeWidgetDef) Snap(s wSize) wSize {
 	if found {
 		return best
 	}
-	dist := func(c wSize) int { return absInt(c.W-s.W) + absInt(c.H-s.H) }
+	dist := func(c wSize) int { return abs(c.W-s.W) + abs(c.H-s.H) }
 	best = d.sizes[0]
 	for _, c := range d.sizes[1:] {
 		if dist(c) < dist(best) || (dist(c) == dist(best) && c.W*c.H < best.W*best.H) {
@@ -591,13 +591,6 @@ func (d *homeWidgetDef) Snap(s wSize) wSize {
 		}
 	}
 	return best
-}
-
-func absInt(n int) int {
-	if n < 0 {
-		return -n
-	}
-	return n
 }
 
 // wLead is the hero figure a widget leads with, for the w-lead

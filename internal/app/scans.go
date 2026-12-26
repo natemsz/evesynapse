@@ -1787,11 +1787,7 @@ func validScanID(id string) bool {
 // --- The reader's own scans ---
 
 func (app *Application) sessionScanIDs(ctx context.Context) []string {
-	s := app.sessions.GetString(ctx, scanSessionKey)
-	if s == "" {
-		return nil
-	}
-	return strings.Split(s, ",")
+	return module.SplitList(app.sessions.GetString(ctx, scanSessionKey))
 }
 
 func (app *Application) rememberScan(ctx context.Context, id string) {
@@ -2191,14 +2187,6 @@ type scanStripSeg struct {
 	Tone int
 }
 
-// stripShare is n's share of total, in percent, for a strip's width.
-func stripShare(n, total int) float64 {
-	if total <= 0 {
-		return 0
-	}
-	return float64(n) * 100 / float64(total)
-}
-
 // scanRailEntry is one scan in a group timeline or the
 // related-scans rail: its headline, and how it differs from
 // the scan it is listed beside.
@@ -2282,18 +2270,18 @@ func prepScanView(v *scanPageView) {
 						other += rest.N
 					}
 					v.StripComp = append(v.StripComp, scanStripSeg{Name: "Other", N: other,
-						Pct: other * 100 / d.Ships, W: stripShare(other, d.Ships), Tone: 7})
+						Pct: other * 100 / d.Ships, W: sharePct(other, d.Ships), Tone: 7})
 					break
 				}
 				if i >= 6 {
 					break
 				}
 				v.StripComp = append(v.StripComp, scanStripSeg{Name: c.Name, N: c.N,
-					Pct: c.N * 100 / d.Ships, W: stripShare(c.N, d.Ships), Tone: i})
+					Pct: c.N * 100 / d.Ships, W: sharePct(c.N, d.Ships), Tone: i})
 			}
 			v.StripGrid = []scanStripSeg{
-				{Name: "On grid", N: d.ShipsGrid, Pct: d.ShipsGrid * 100 / d.Ships, W: stripShare(d.ShipsGrid, d.Ships), Tone: 0},
-				{Name: "Off grid", N: d.ShipsOff, Pct: d.ShipsOff * 100 / d.Ships, W: stripShare(d.ShipsOff, d.Ships), Tone: 6},
+				{Name: "On grid", N: d.ShipsGrid, Pct: d.ShipsGrid * 100 / d.Ships, W: sharePct(d.ShipsGrid, d.Ships), Tone: 0},
+				{Name: "Off grid", N: d.ShipsOff, Pct: d.ShipsOff * 100 / d.Ships, W: sharePct(d.ShipsOff, d.Ships), Tone: 6},
 			}
 		}
 		for _, c := range d.Types {

@@ -37,7 +37,7 @@ type lpRow struct {
 	rhs   float64
 }
 
-// lpModel minimises Obj·x subject to Rows, Lo <= x <= Hi; columns
+// lpModel minimizes Obj·x subject to Rows, Lo <= x <= Hi; columns
 // flagged in Int must take whole values. Hi < 0 means unbounded.
 // Pri orders branching (higher first). Probe marks whole columns
 // whose range is worth tightening at the root.

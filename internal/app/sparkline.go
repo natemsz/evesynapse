@@ -37,7 +37,7 @@ func basketSparkCard(points string, lo, hi, mean float64) template.HTML {
 }
 
 // basketLineSVG draws a basket's stored 30-day worth line (schema
-// 123) for the list's trend column, coloured by its direction.
+// 123) for the list's trend column, colored by its direction.
 func basketLineSVG(points, dir string) template.HTML {
 	if points == "" {
 		return ""

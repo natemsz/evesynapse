@@ -95,7 +95,7 @@ func (app *mod) discordKickPlan(ctx context.Context, guild db.DiscordGuild, now 
 		return kickPlan{}, err
 	}
 	exempt := roleSet{}
-	exempt.add(splitRoles(guild.KickExemptRoles)...)
+	exempt.add(module.SplitList(guild.KickExemptRoles)...)
 
 	// The connected accounts are read once for the whole list,
 	// and standings remembered per account, instead of a lookup

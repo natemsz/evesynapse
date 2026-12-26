@@ -59,7 +59,7 @@ type flowFig struct {
 }
 
 // flowMeter is one income or spend row: its bar against the largest
-// figure beside it, in the income or the spend colour (Tone).
+// figure beside it, in the income or the spend color (Tone).
 type flowMeter struct {
 	Name string
 	Pct  float64
@@ -191,7 +191,7 @@ func flowSorted(totals map[string]float64) []wRankItem {
 }
 
 // flowSplit is one side's ref types as parts of its whole: the
-// largest flowSplitParts in the categorical colours, the rest as
+// largest flowSplitParts in the categorical colors, the rest as
 // Other in the neutral one.
 func flowSplit(totals map[string]float64) []wPart {
 	items := flowSorted(totals)

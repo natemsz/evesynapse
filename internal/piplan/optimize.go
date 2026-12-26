@@ -165,7 +165,7 @@ type planetClass struct {
 	cols     []column
 }
 
-// basicRaw is a basic factory's raw use and P1 output per hour.
+// A basic factory's raw use and P1 output per hour.
 const (
 	basicRawPerHour = 6000.0
 	basicP1PerHour  = 40.0
@@ -682,7 +682,7 @@ func (pm *planMILP) addColonyVars(req Request, classes []*planetClass, pool plan
 		}
 	}
 	// In target mode the colony count (with a twentieth of a colony
-	// per structure edited) is minimised first, on its own, and ISK
+	// per structure edited) is minimized first, on its own, and ISK
 	// second among the plans that reach that count. primary holds
 	// the first objective.
 	for ci, cl := range classes {

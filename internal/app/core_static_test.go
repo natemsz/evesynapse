@@ -431,7 +431,7 @@ func TestStaticWallpaperVersionTokens(t *testing.T) {
 }
 
 // The wallpaper's JPEG XL tiers only paint if the file server
-// labels them image/jxl: the content sniffer does not recognise
+// labels them image/jxl: the content sniffer does not recognize
 // the format, so without the explicit registration in
 // staticHandler the response degrades to octet-stream.
 func TestStaticServesJXLContentType(t *testing.T) {

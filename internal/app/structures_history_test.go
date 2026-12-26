@@ -169,12 +169,7 @@ func TestStructureContextlessResolvedIsDue(t *testing.T) {
 		return ids
 	}
 	contains := func(ids []int64, id int64) bool {
-		for _, got := range ids {
-			if got == id {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(ids, id)
 	}
 
 	// A freshly resolved name with no context row is due: the
@@ -620,7 +615,7 @@ func TestHistoryChartRowWindow(t *testing.T) {
 	app, _, q := buildCorpTestApp(t, transport)
 	ctx := context.Background()
 	now := time.Now().UTC()
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		day := now.AddDate(0, 0, -i).Format(markethistory.DateLayout)
 		if err := q.UpsertMarketHistory(ctx, db.UpsertMarketHistoryParams{
 			RegionID: 10000002, TypeID: 34, Date: day, Average: 10,

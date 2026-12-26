@@ -147,7 +147,7 @@ func TestTVShipModelGate(t *testing.T) {
 	// sampler's band), interleaved in time so the holdout
 	// spans every hull.
 	ratio := func(ladder float64) float64 { return 1 + (ladder/100-1)*0.55 }
-	for i := 0; i < 6; i++ {
+	for i := range 6 {
 		for _, id := range []int64{1, 2, 3, 4} {
 			at := now.Add(-time.Duration(24-i*4-int(id)) * time.Hour)
 			samples[id] = append(samples[id], tvLearnSample(ladders[id]*ratio(ladders[id]), tvSampleListing, at))

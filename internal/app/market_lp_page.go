@@ -14,6 +14,7 @@ import (
 	"fmt"
 	json "github.com/goccy/go-json"
 	"html/template"
+	"maps"
 	"math"
 	"net/http"
 	"net/url"
@@ -521,9 +522,7 @@ func (v *marketLPView) finishConsole(q url.Values) {
 	}
 	with := func(k, val string) string {
 		vals := url.Values{}
-		for key, vs := range base {
-			vals[key] = vs
-		}
+		maps.Copy(vals, base)
 		if val == "" {
 			vals.Del(k)
 		} else {

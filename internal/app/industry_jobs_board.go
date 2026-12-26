@@ -42,7 +42,7 @@ func (q *jobsQuery) readBoard(v url.Values) {
 		q.pilots = p
 	default:
 		var ids []string
-		for _, id := range strings.Split(p, ",") {
+		for id := range strings.SplitSeq(p, ",") {
 			if _, err := strconv.ParseInt(id, 10, 64); err == nil {
 				ids = append(ids, id)
 			}
@@ -299,7 +299,7 @@ func (app *Application) buildJobBoard(ctx context.Context, jq jobsQuery, all, pi
 	b.Ticks = jobTicks(now, total, span.tick)
 	b.Pilots = jobPilots(jq, all, open, scoped, slotMax, slotKnown, bar)
 	asked := map[string]bool{}
-	for _, id := range strings.Split(jq.pilots, ",") {
+	for id := range strings.SplitSeq(jq.pilots, ",") {
 		asked[id] = true
 	}
 	// Unfolded are the pilots asked for, or all of them while they fit, and

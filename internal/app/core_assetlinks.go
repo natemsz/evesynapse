@@ -36,7 +36,7 @@ var (
 // fingerprint is left out, with a warning.
 func parseAndroidFingerprints(raw string) []string {
 	var out []string
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue

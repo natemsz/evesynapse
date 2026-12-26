@@ -126,7 +126,7 @@ func loadPublicToolsPolicy(getenv func(string) string) publicToolsPolicy {
 		return p
 	}
 	p.disabled = map[string]bool{}
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		tok := strings.ToLower(strings.TrimSpace(part))
 		if tok == "" {
 			continue

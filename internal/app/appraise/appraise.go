@@ -1398,10 +1398,7 @@ func snapshotHasItemLines(snap *snapshot) bool {
 // pricing basis: region, mode, percent, multiplier and exclusions), so
 // dated versions of one appraisal can be grouped later.
 func appraisalKeyHash(input string, snap *snapshot) string {
-	mult := snap.Multiplier
-	if mult < 1 {
-		mult = 1
-	}
+	mult := max(snap.Multiplier, 1)
 	h := sha256.New()
 	fmt.Fprintf(h, "v2\x00%d\x00%s\x00%.4f\x00%d\x00%s\x00%s",
 		snap.Basis.RegionID, snap.Basis.Mode, snap.Basis.Percent,

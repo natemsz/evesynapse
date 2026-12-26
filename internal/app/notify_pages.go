@@ -552,7 +552,7 @@ func (app *Application) campSystemsText(ctx context.Context, systems []int64) st
 // are kept.
 func (app *Application) parseCampSystems(ctx context.Context, raw string) (systems []int64, unknown []string) {
 	seen := map[string]bool{}
-	for _, line := range strings.Split(raw, "\n") {
+	for line := range strings.SplitSeq(raw, "\n") {
 		name := strings.TrimSpace(line)
 		if name == "" {
 			continue

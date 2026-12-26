@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 	"errors"
-	"sort"
+	"slices"
 	"time"
 
 	db "evesynapse/internal/db/sqlc"
@@ -79,7 +79,7 @@ func (app *Application) nameableAssets(ctx context.Context, items []esi.Asset) [
 			out = append(out, it.ItemID)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	slices.Sort(out)
 	return out
 }
 

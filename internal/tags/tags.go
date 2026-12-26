@@ -3,7 +3,8 @@
 package tags
 
 import (
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 
 	db "evesynapse/internal/db/sqlc"
@@ -24,10 +25,5 @@ func InUse(chars []db.Character) []string {
 			seen[tag] = true
 		}
 	}
-	out := make([]string, 0, len(seen))
-	for tag := range seen {
-		out = append(out, tag)
-	}
-	sort.Strings(out)
-	return out
+	return slices.Sorted(maps.Keys(seen))
 }

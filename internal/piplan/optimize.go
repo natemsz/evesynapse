@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -195,7 +196,7 @@ func (r *Request) extractionColumn(cl *planetClass, raws []string, p2 string) (c
 			rawRate[raw] += ECUOutputPerHour(pk, heads, r.ProgramHours)
 		}
 		out := map[string]float64{}
-		names := sortedKeys(rawRate)
+		names := slices.Sorted(maps.Keys(rawRate))
 		for _, raw := range names {
 			p1, ok := p1ForRaw[raw]
 			if !ok {
@@ -346,7 +347,7 @@ func (r *Request) keepColumn(cl *planetClass, inChain map[string]bool) column {
 			}
 		}
 	}
-	for _, raw := range sortedKeys(rawRate) {
+	for _, raw := range slices.Sorted(maps.Keys(rawRate)) {
 		p1, ok := p1ForRaw[raw]
 		if !ok || !inChain[p1] {
 			continue
@@ -376,7 +377,7 @@ func specOf(c *Colony) ColonySpec {
 			count[p.Product]++
 		}
 	}
-	for _, k := range sortedKeys(count) {
+	for _, k := range slices.Sorted(maps.Keys(count)) {
 		spec.Factories = append(spec.Factories, FactorySpec{Product: k, Count: count[k]})
 	}
 	return spec
@@ -781,7 +782,7 @@ func (pm *planMILP) addFactoryVars(req Request, classes []*planetClass, chain []
 	// Keep columns' pinned factories run at most their count.
 	for _, z := range pm.zs {
 		col := classes[z.class].cols[z.col]
-		for _, prod := range sortedKeys(col.fixed) {
+		for _, prod := range slices.Sorted(maps.Keys(col.fixed)) {
 			n := col.fixed[prod]
 			if _, ok := Schematics[prod]; !ok || !inChain[prod] {
 				continue
@@ -1280,15 +1281,6 @@ type keepRun struct {
 	v, z    int
 	product string
 	n       int // factories the kept colony has on product
-}
-
-func sortedKeys[V any](m map[string]V) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }
 
 func dedupe(s []string) []string {

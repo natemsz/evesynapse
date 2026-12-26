@@ -14,7 +14,7 @@ func TestAbyssalSoldCalibrationBias(t *testing.T) {
 
 	// 15 sales at -0.8 -> shrink = 15/30 = 0.5 -> -0.4.
 	var diffs []weightedValue
-	for i := 0; i < 15; i++ {
+	for range 15 {
 		diffs = append(diffs, weightedValue{v: -0.8, w: 1})
 	}
 	if got := abyssalSoldCalibrationBias(diffs); math.Abs(got-(-0.4)) > 1e-9 {
@@ -23,7 +23,7 @@ func TestAbyssalSoldCalibrationBias(t *testing.T) {
 
 	// Extreme residuals are clamped to [-1, +1].
 	var extreme []weightedValue
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		extreme = append(extreme, weightedValue{v: -5.0, w: 1})
 	}
 	if got := abyssalSoldCalibrationBias(extreme); got != -1.0 {

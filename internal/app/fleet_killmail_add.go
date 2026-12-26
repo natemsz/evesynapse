@@ -52,7 +52,7 @@ var (
 // fleetAddMailsMax are read. bad counts the pieces that named none.
 func parseKillmailLinks(text string) (refs []killmailRef, bad int) {
 	seen := map[int64]bool{}
-	for _, piece := range strings.Fields(text) {
+	for piece := range strings.FieldsSeq(text) {
 		piece = strings.Trim(piece, ",;<>\"'")
 		var ref killmailRef
 		if m := esiKillLink.FindStringSubmatch(piece); m != nil {

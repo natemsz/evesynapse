@@ -48,7 +48,9 @@ import (
 	"context"
 	"fmt"
 	json "github.com/goccy/go-json"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -179,10 +181,7 @@ func gangConfidenceAt(g *trackedGang, now time.Time, jumps int, jumpOK bool) flo
 	if g == nil || g.Closed {
 		return 0
 	}
-	age := now.Sub(g.LastSeen)
-	if age < 0 {
-		age = 0
-	}
+	age := max(now.Sub(g.LastSeen), 0)
 	c := g.Strength * math.Pow(0.5, float64(age)/float64(gangConfidenceHalfLife))
 	d := jumps
 	if !jumpOK {
@@ -313,9 +312,7 @@ func gangAggregateOf(comps []*intelComposite) gangAggregate {
 		for id := range compPilotSet(comp) {
 			agg.roster[id] = true
 		}
-		for id, n := range compPilotNames(comp) {
-			names[id] = n
-		}
+		maps.Copy(names, compPilotNames(comp))
 		if t, ok := sysLatest[comp.SystemID]; !ok || comp.LatestAt.After(t) {
 			sysLatest[comp.SystemID] = comp.LatestAt
 		}
@@ -382,10 +379,7 @@ func gangMatchOf(roster map[int64]bool, comp *intelComposite, cand *trackedGang,
 			m.shared++
 		}
 	}
-	smaller := len(roster)
-	if len(candAgg.roster) < smaller {
-		smaller = len(candAgg.roster)
-	}
+	smaller := min(len(candAgg.roster), len(roster))
 	if smaller > 0 {
 		m.overlap = float64(m.shared) / float64(smaller)
 	}
@@ -413,10 +407,7 @@ func gangMatchOf(roster map[int64]bool, comp *intelComposite, cand *trackedGang,
 	for _, n := range gh {
 		totG += n
 	}
-	denom := totC
-	if totG < denom {
-		denom = totG
-	}
+	denom := min(totG, totC)
 	if denom > 0 {
 		m.hullOverlap = float64(sharedHulls) / float64(denom)
 	}
@@ -658,11 +649,7 @@ func (app *Application) memberComposites(ctx context.Context, groupIDs []int64) 
 	}
 	byID := app.groupCompositesFor(ctx, groupIDs)
 	out := make([]*intelComposite, 0, len(byID))
-	ids := make([]int64, 0, len(byID))
-	for id := range byID {
-		ids = append(ids, id)
-	}
-	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	ids := slices.Sorted(maps.Keys(byID))
 	for _, id := range ids {
 		out = append(out, byID[id])
 	}

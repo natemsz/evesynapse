@@ -39,11 +39,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -662,12 +663,7 @@ func (s *drainStub) bump(path string) {
 func (s *drainStub) unhandledPaths() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var out []string
-	for path := range s.unhandled {
-		out = append(out, path)
-	}
-	sort.Strings(out)
-	return out
+	return slices.Sorted(maps.Keys(s.unhandled))
 }
 
 func drainJSON(status int, body string) *http.Response {

@@ -189,7 +189,7 @@ func TestTypingSliceCapInDrain(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 
-	for i := int64(0); i < 20; i++ {
+	for i := range int64(20) {
 		if err := q.UpsertPilotWant(ctx, db.UpsertPilotWantParams{
 			CharacterID: 93400001 + i, Priority: wantTyping, NotedAt: timeSet(now),
 		}); err != nil {
@@ -552,7 +552,7 @@ func TestTypingConcurrentKeystrokesDoNotMix(t *testing.T) {
 	app, conn, _ := buildCorpTestApp(t, &countingTransport{})
 	ctx := context.Background()
 	box := "7|market"
-	for round := 0; round < 40; round++ {
+	for round := range 40 {
 		a, b := int64(1000+round*2), int64(1001+round*2)
 		var wg sync.WaitGroup
 		wg.Add(2)

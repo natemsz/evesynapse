@@ -31,7 +31,7 @@ func seedForgeBook(t *testing.T, app *Application, q *db.Queries, transport *reg
 		}
 	}
 	page := []esi.MarketOrder{}
-	for i := int64(0); i < 7; i++ {
+	for i := range int64(7) {
 		page = append(page, esi.MarketOrder{
 			OrderID: 100 + i, TypeID: 34, IsBuyOrder: false,
 			Price: float64(5 + i), VolumeRemain: 100 * (i + 1),
@@ -94,7 +94,7 @@ func TestRegionSweepStoresBookSnapshot(t *testing.T) {
 		t.Fatalf("age stored book: %v", err)
 	}
 	var page2 []esi.MarketOrder
-	for i := int64(0); i < 7; i++ {
+	for i := range int64(7) {
 		vol := 100 * (i + 1)
 		if i == 0 {
 			vol = 999

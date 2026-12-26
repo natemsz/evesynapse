@@ -32,7 +32,7 @@ func tradeRow(date string, avg, high, low float64, vol int64) db.MarketHistory {
 func TestTraderStatsWindowsAndMargin(t *testing.T) {
 	var rows []db.MarketHistory
 	base := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
-	for i := 0; i < 40; i++ {
+	for i := range 40 {
 		avg := float64(100 + i)
 		rows = append(rows, tradeRow(base.AddDate(0, 0, i).Format(markethistory.DateLayout), avg, avg+1, avg-1, 2000))
 	}
@@ -93,7 +93,7 @@ func TestMarketItemChartMarkupAndSnapshot(t *testing.T) {
 	cookie := seedItemPage(t, app, q)
 
 	today := time.Now().UTC()
-	for i := 0; i < 20; i++ {
+	for i := range 20 {
 		avg := float64(100 + i)
 		day := today.AddDate(0, 0, i-19).Format(markethistory.DateLayout)
 		if err := q.UpsertMarketHistory(ctx, db.UpsertMarketHistoryParams{
@@ -446,17 +446,17 @@ func seedCapSDE(t *testing.T, app *Application) {
 	}
 	bps = append(bps, "(20001, 10001, 1, 0, 3600)")
 	var rootMats []string
-	for i := 0; i < 40; i++ {
+	for i := range 40 {
 		compID := 11000 + i
 		bps = append(bps, fmt.Sprintf("(%d, %d, 1, 0, 600)", 21000+i, compID))
 		rootMats = append(rootMats, fmt.Sprintf("(20001, %d, 1)", compID))
 		skills = append(skills, fmt.Sprintf("(%d, 3380, 1)", 21000+i))
-		for j := 0; j < 15; j++ {
+		for j := range 15 {
 			subID := 12000 + i*15 + j
 			bps = append(bps, fmt.Sprintf("(%d, %d, 1, 0, 60)", 22000+i*15+j, subID))
 			mats = append(mats, fmt.Sprintf("(%d, %d, 1)", 21000+i, subID))
 			skills = append(skills, fmt.Sprintf("(%d, 3380, 1)", 22000+i*15+j))
-			for k := 0; k < 8; k++ {
+			for k := range 8 {
 				mats = append(mats, fmt.Sprintf("(%d, %d, 10)", 22000+i*15+j, 9034+k))
 			}
 		}
@@ -464,10 +464,7 @@ func seedCapSDE(t *testing.T, app *Application) {
 	mats = append(mats, rootMats...)
 	chunk := func(rows []string, stmt string) {
 		for i := 0; i < len(rows); i += 400 {
-			end := i + 400
-			if end > len(rows) {
-				end = len(rows)
-			}
+			end := min(i+400, len(rows))
 			if _, err := app.db.ExecContext(ctx, stmt+strings.Join(rows[i:end], ",")); err != nil {
 				t.Fatalf("seed cap sde: %v", err)
 			}

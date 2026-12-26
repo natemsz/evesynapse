@@ -14,7 +14,8 @@ package app
 import (
 	"context"
 	"errors"
-	"sort"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -350,11 +351,7 @@ func (app *Application) seedAndBackfillFromMem(ctx context.Context, regions []in
 	}
 	app.histMem.mu.RUnlock()
 
-	regIDs := make([]int64, 0, len(byRegion))
-	for r := range byRegion {
-		regIDs = append(regIDs, r)
-	}
-	sort.Slice(regIDs, func(i, j int) bool { return regIDs[i] < regIDs[j] })
+	regIDs := slices.Sorted(maps.Keys(byRegion))
 
 	for _, regionID := range regIDs {
 		if ctx.Err() != nil {

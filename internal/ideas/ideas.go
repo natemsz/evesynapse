@@ -111,7 +111,7 @@ func ModelLabel(model string) string {
 	if rest, ok := strings.CutPrefix(model, "gemini-"); ok {
 		// Named from the ID: gemini-4-neon is "Gemini 4 Neon".
 		label := "Gemini"
-		for _, word := range strings.Split(rest, "-") {
+		for word := range strings.SplitSeq(rest, "-") {
 			if word != "" {
 				label += " " + strings.ToUpper(word[:1]) + word[1:]
 			}

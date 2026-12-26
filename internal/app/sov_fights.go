@@ -15,6 +15,7 @@ package app
 
 import (
 	"context"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -112,10 +113,8 @@ func sovFightSide(defender, victimAlliance int64, attackerAlliances []int64) int
 	if victimAlliance == defender {
 		return 1
 	}
-	for _, a := range attackerAlliances {
-		if a == defender {
-			return 2
-		}
+	if slices.Contains(attackerAlliances, defender) {
+		return 2
 	}
 	return 0
 }

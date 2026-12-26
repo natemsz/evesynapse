@@ -243,12 +243,7 @@ func MaterialForRuns(baseQty, runs int64, me int) int64 {
 	if baseQty <= 0 || runs <= 0 {
 		return 0
 	}
-	if me < 0 {
-		me = 0
-	}
-	if me > 10 {
-		me = 10
-	}
+	me = min(max(me, 0), 10)
 	need := (baseQty*runs*int64(100-me) + 99) / 100
 	if baseQty == 1 && need < runs {
 		need = runs
@@ -268,12 +263,7 @@ func MaterialForRunsFactored(baseQty, runs int64, me int, factor float64) int64 
 	if baseQty <= 0 || runs <= 0 {
 		return 0
 	}
-	if me < 0 {
-		me = 0
-	}
-	if me > 10 {
-		me = 10
-	}
+	me = min(max(me, 0), 10)
 	need := int64(math.Ceil(float64(baseQty) * float64(runs) * float64(100-me) / 100 * factor))
 	if baseQty == 1 && need < runs {
 		need = runs
@@ -286,12 +276,7 @@ func JobSeconds(baseSeconds, runs int64, te int) int64 {
 	if baseSeconds <= 0 || runs <= 0 {
 		return 0
 	}
-	if te < 0 {
-		te = 0
-	}
-	if te > 20 {
-		te = 20
-	}
+	te = min(max(te, 0), 20)
 	return (baseSeconds*runs*int64(100-te) + 99) / 100
 }
 

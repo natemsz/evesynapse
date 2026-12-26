@@ -252,13 +252,7 @@ func SanitizeFitDoc(doc *FitDoc, snap ...*fit.Snapshot) {
 			it.Qty = 10000
 		}
 		if it.Active != nil {
-			a := *it.Active
-			if a < 0 {
-				a = 0
-			}
-			if a > it.Qty {
-				a = it.Qty
-			}
+			a := min(max(*it.Active, 0), it.Qty)
 			it.Active = &a
 		}
 		var bpVal FitBlueprintFacts
@@ -3129,7 +3123,7 @@ func (app *Builder) fitBuildChargeSetsAbyssal(ctx context.Context, doc *FitDoc, 
 		set := FitChargeSet{WeaponID: it.TypeID, WeaponName: nameOf(it.TypeID)}
 		selected := doc.Charges[it.TypeID]
 		if n := min(it.Qty, maxFittedPerLine); n > 1 {
-			for i := 0; i < n; i++ {
+			for i := range n {
 				id := doc.ChargeAt(&it, i)
 				own := i < len(it.Charges) && it.Charges[i] > 0
 				inst := FitChargeInstance{Index: i, Num: i + 1, ID: id, Own: own}
@@ -3320,12 +3314,7 @@ func FitSeconds(secs float64) string {
 // FitResist renders a resonance as a resist percentage.
 func FitResist(resonance float64) string {
 	pct := (1 - resonance) * 100
-	if pct < 0 {
-		pct = 0
-	}
-	if pct > 100 {
-		pct = 100
-	}
+	pct = min(max(pct, 0), 100)
 	return FitFmt1(pct) + "%"
 }
 

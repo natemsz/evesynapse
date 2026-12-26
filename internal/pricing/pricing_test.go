@@ -8,7 +8,7 @@ import (
 
 func makeDailyBars(days int, start time.Time, fn func(i int) HistoryBar) []HistoryBar {
 	out := make([]HistoryBar, days)
-	for i := 0; i < days; i++ {
+	for i := range days {
 		b := fn(i)
 		b.Date = start.AddDate(0, 0, i)
 		out[i] = b
@@ -656,7 +656,7 @@ func TestBookPriceTracksBreakoutLeanAndResistsBuyout(t *testing.T) {
 		LastHistoryDate: now.AddDate(0, 0, -1),
 	}
 	var sells, buys []Order
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		sells = append(sells, Order{Price: 136 + float64(i)*0.2, VolumeRemain: 200, LocationID: HubStations[10000002], SystemID: 30000142, Duration: 90})
 		buys = append(buys, Order{Price: 132 - float64(i)*0.2, VolumeRemain: 200, LocationID: HubStations[10000002], SystemID: 30000142, Duration: 90, IsBuy: true, Range: "station"})
 	}
@@ -677,7 +677,7 @@ func TestBookPriceTracksBreakoutLeanAndResistsBuyout(t *testing.T) {
 		LastHistoryDate: now.AddDate(0, 0, -1),
 	}
 	var wSells, wBuys []Order
-	for i := 0; i < 6; i++ {
+	for range 6 {
 		wSells = append(wSells, Order{Price: 155, VolumeRemain: 50, LocationID: HubStations[10000002], SystemID: 30000142, Duration: 90})
 		wBuys = append(wBuys, Order{Price: 130, VolumeRemain: 50, LocationID: HubStations[10000002], SystemID: 30000142, Duration: 90, IsBuy: true, Range: "station"})
 	}

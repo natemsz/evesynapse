@@ -214,7 +214,7 @@ func TestMarketSummaryCards(t *testing.T) {
 	// The market card's price line reads the region's stored daily
 	// averages: ten days in Domain draw the line, oldest first;
 	// three days in The Forge are too few and draw none.
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		day := now.AddDate(0, 0, -i).Format("2006-01-02")
 		avg := 4.0 + 0.1*float64(9-i)
 		if _, err := conn.ExecContext(ctx, `INSERT INTO market_history (region_id, type_id, date, average, highest, lowest, volume, order_count) VALUES (10000043, 34, $1, $2, $2, $2, 1000, 10)`, day, avg); err != nil {
@@ -282,8 +282,8 @@ func TestPilotShareCardThemes(t *testing.T) {
 
 	var pic bytes.Buffer
 	src := image.NewRGBA(image.Rect(0, 0, 64, 64))
-	for y := 0; y < 64; y++ {
-		for x := 0; x < 64; x++ {
+	for y := range 64 {
+		for x := range 64 {
 			src.SetRGBA(x, y, color.RGBA{R: 40, G: 90, B: 140, A: 255})
 		}
 	}

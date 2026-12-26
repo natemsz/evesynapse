@@ -42,8 +42,10 @@ package app
 // ---------------------------------------------------------------------
 
 import (
+	"maps"
 	"math"
 	"runtime"
+	"slices"
 	"sort"
 	"time"
 
@@ -149,11 +151,7 @@ func buildAbyssalFeatureSpec(family string, weights []db.AbyssalFamilyWeight, hi
 			attrSet[id] = true
 		}
 	}
-	ids := make([]int64, 0, len(attrSet))
-	for id := range attrSet {
-		ids = append(ids, id)
-	}
-	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	ids := slices.Sorted(maps.Keys(attrSet))
 
 	dirs := make([]float64, len(ids))
 	mono := make([]int, 0, len(ids)+8)
@@ -279,19 +277,13 @@ func abyssalSelectPriorOnInnerVal(standaloneIn, priorIn []abyssalLearnRow, stand
 		return sorted[i].ItemID < sorted[j].ItemID
 	})
 	n := len(sorted)
-	holdN := int(math.Ceil(float64(n) * abyssalLearnHoldout))
-	if holdN < abyssalLearnMinHoldout {
-		holdN = abyssalLearnMinHoldout
-	}
+	holdN := max(int(math.Ceil(float64(n)*abyssalLearnHoldout)), abyssalLearnMinHoldout)
 	if holdN >= n/2 {
 		return false
 	}
 	// Strict training prefix: outer holdout [n-holdN:] is never touched here.
 	devS := sorted[:n-holdN]
-	valN := int(math.Ceil(float64(len(devS)) * abyssalLearnValShare))
-	if valN < 8 {
-		valN = 8
-	}
+	valN := max(int(math.Ceil(float64(len(devS))*abyssalLearnValShare)), 8)
 	if valN >= len(devS)/2 {
 		return false
 	}
@@ -311,10 +303,7 @@ func abyssalSelectPriorOnInnerVal(standaloneIn, priorIn []abyssalLearnRow, stand
 	if len(devS) < abyssalLearnMinComps || len(devP) < abyssalLearnMinComps {
 		return false
 	}
-	valN = int(math.Ceil(float64(len(devS)) * abyssalLearnValShare))
-	if valN < 8 {
-		valN = 8
-	}
+	valN = max(int(math.Ceil(float64(len(devS))*abyssalLearnValShare)), 8)
 	if valN >= len(devS)/2 || valN >= len(devP)/2 {
 		return false
 	}
@@ -337,7 +326,7 @@ func abyssalSelectPriorOnInnerVal(standaloneIn, priorIn []abyssalLearnRow, stand
 
 	evalInner := func(train, val []abyssalLearnRow, spec abyssalFeatureSpec) (float64, bool) {
 		var models []*xgoboost.Model
-		for s := 0; s < 3; s++ {
+		for s := range 3 {
 			if m := fitAbyssalTobitXGOBoost(train, spec.Monotone, spec.HasFamilyPrior, 150, uint64(42+s), nil); m != nil {
 				models = append(models, m)
 			}
@@ -1244,10 +1233,7 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 	})
 
 	n := len(sorted)
-	holdN := int(math.Ceil(float64(n) * abyssalLearnHoldout))
-	if holdN < abyssalLearnMinHoldout {
-		holdN = abyssalLearnMinHoldout
-	}
+	holdN := max(int(math.Ceil(float64(n)*abyssalLearnHoldout)), abyssalLearnMinHoldout)
 	if holdN >= n/2 {
 		return l
 	}
@@ -1260,10 +1246,7 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 	var train []abyssalLearnRow
 	var valSet *xgoboost.ValidationSet
 	if len(dev) >= 60 {
-		valN := int(math.Ceil(float64(len(dev)) * abyssalLearnValShare))
-		if valN < 8 {
-			valN = 8
-		}
+		valN := max(int(math.Ceil(float64(len(dev))*abyssalLearnValShare)), 8)
 		train = dev[:len(dev)-valN]
 		valRows := dev[len(dev)-valN:]
 		var vX [][]float64
@@ -1303,7 +1286,7 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 	// backtest evaluates the same bagged variance-reduced predictor we serve.
 	var btModels []*xgoboost.Model
 	bestIterSum, bestIterN := 0, 0
-	for s := 0; s < 3; s++ {
+	for s := range 3 {
 		m := fitAbyssalTobitXGOBoost(train, spec.Monotone, spec.HasFamilyPrior, 150, uint64(42+s), valSet)
 		if m == nil {
 			continue
@@ -1359,13 +1342,7 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 	if devSoldN >= 5 {
 		btRounds := 120
 		if bestIterN > 0 {
-			btRounds = int(math.Round(float64(bestIterSum) / float64(bestIterN) * 1.1))
-			if btRounds < 30 {
-				btRounds = 30
-			}
-			if btRounds > 150 {
-				btRounds = 150
-			}
+			btRounds = min(max(int(math.Round(float64(bestIterSum)/float64(bestIterN)*1.1)), 30), 150)
 		}
 		devFoldOf := make([]int, len(dev))
 		for i, r := range dev {
@@ -1376,7 +1353,7 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 			devFoldOf[i] = int(uint64(key) % abyssalLearnFolds)
 		}
 		var btSoldDiffs []weightedValue
-		for k := 0; k < abyssalLearnFolds; k++ {
+		for k := range abyssalLearnFolds {
 			var rest []abyssalLearnRow
 			hasFoldSold := false
 			for i, r := range dev {
@@ -1467,13 +1444,7 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 	prodRounds := 120
 	if bestIterN > 0 {
 		avgBest := float64(bestIterSum) / float64(bestIterN)
-		prodRounds = int(math.Round(avgBest * 1.1))
-		if prodRounds < 30 {
-			prodRounds = 30
-		}
-		if prodRounds > 150 {
-			prodRounds = 150
-		}
+		prodRounds = min(max(int(math.Round(avgBest*1.1)), 30), 150)
 	}
 
 	// The production fit trains on every eligible sighting, with relist
@@ -1519,7 +1490,7 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 	}
 	oofByIdx := make([]float64, len(rows))
 	hasOOFIdx := make([]bool, len(rows))
-	for k := 0; k < abyssalLearnFolds; k++ {
+	for k := range abyssalLearnFolds {
 		var rest []abyssalLearnRow
 		for i, r := range rows {
 			if foldOf[i] != k {
@@ -1547,7 +1518,7 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 	}
 	if len(l.models) < 3 {
 		l.models = l.models[:0]
-		for s := 0; s < abyssalLearnFolds; s++ {
+		for s := range abyssalLearnFolds {
 			if m := fitAbyssalTobitXGOBoost(rows, spec.Monotone, spec.HasFamilyPrior, prodRounds, uint64(42+s), nil); m != nil {
 				l.models = append(l.models, m)
 			}

@@ -417,7 +417,7 @@ func (app *Application) buildAdminUsage(ctx context.Context, rangeKey, rawAudien
 		}
 		if anySeries {
 			dates := make([]string, buckets)
-			for i := 0; i < buckets; i++ {
+			for i := range buckets {
 				ts := b.from.Add(time.Duration(i) * time.Duration(b.rng.Step) * time.Second)
 				dates[i] = adminTipDate(ts)
 			}
@@ -466,7 +466,7 @@ func (app *Application) buildAdminUsage(ctx context.Context, rangeKey, rawAudien
 	}
 	if anyHour {
 		hDates := make([]string, 24)
-		for h := 0; h < 24; h++ {
+		for h := range 24 {
 			hDates[h] = fmt.Sprintf("%02d:00 UTC (EVE time)", h)
 		}
 		var hSeries []adminBarSeries
@@ -478,7 +478,7 @@ func (app *Application) buildAdminUsage(ctx context.Context, rangeKey, rawAudien
 		}
 		v.HourChart = stackedBarsChartSVG(hSeries, 560, 155, hDates, [3]string{"00:00", "12:00 UTC", "23:00"}, "by hour of day", esi.FormatInt)
 		peakH, peakN := 0, int64(0)
-		for h := 0; h < 24; h++ {
+		for h := range 24 {
 			if n := hourSeries[0][h] + hourSeries[1][h]; n > peakN {
 				peakH, peakN = h, n
 			}

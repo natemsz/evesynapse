@@ -51,12 +51,7 @@ func (app *Application) pickCorporation(ctx context.Context, r *http.Request, of
 		return 0, nil
 	}
 	has := func(id int64) bool {
-		for _, corp := range offered {
-			if corp == id {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(offered, id)
 	}
 	active := offered[0]
 	if row, err := app.queries.GetCharacterCorporation(ctx, sessionCharID(app.sessions, ctx)); err == nil && has(row.CorporationID) {

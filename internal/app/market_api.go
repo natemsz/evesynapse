@@ -151,7 +151,7 @@ func (app *Application) apiRegion(ctx context.Context, raw string) (int64, bool)
 func apiTypeList(raw string) ([]int64, bool) {
 	var out []int64
 	seen := map[int64]bool{}
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue

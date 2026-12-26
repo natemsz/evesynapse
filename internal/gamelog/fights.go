@@ -11,6 +11,7 @@ package gamelog
 // smartbombs landing on each other while it does.
 
 import (
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -319,11 +320,7 @@ func (b *fightBuilder) fight(listener string, charID int64, session string) Figh
 	for i, key := range b.order {
 		index[key] = int64(i)
 	}
-	steps := make([]int64, 0, len(b.slices))
-	for st := range b.slices {
-		steps = append(steps, st)
-	}
-	slices.Sort(steps)
+	steps := slices.Sorted(maps.Keys(b.slices))
 	for _, st := range steps {
 		if st < 0 {
 			continue
@@ -335,11 +332,7 @@ func (b *fightBuilder) fight(listener string, charID int64, session string) Figh
 		sort.Slice(sl.Rows, func(i, j int) bool { return sl.Rows[i][0] < sl.Rows[j][0] })
 		f.Slices = append(f.Slices, sl)
 	}
-	clock := make([]int64, 0, len(b.aligned))
-	for st := range b.aligned {
-		clock = append(clock, st)
-	}
-	slices.Sort(clock)
+	clock := slices.Sorted(maps.Keys(b.aligned))
 	f.Aligned = make([]AlignedSlice, 0, len(clock))
 	for _, st := range clock {
 		sl := AlignedSlice{At: st}

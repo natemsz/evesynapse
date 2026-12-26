@@ -189,16 +189,16 @@ func (v fleetViewer) owners() []orgOwner {
 	if p := v.Pilot; p != nil {
 		add(&corps, orgOwner{Kind: ownerCorporation, ID: p.CorporationID})
 		add(&alliances, orgOwner{Kind: ownerAlliance, ID: p.AllianceID})
-		for _, id := range sortedKeys(p.Communities) {
+		for _, id := range slices.Sorted(maps.Keys(p.Communities)) {
 			add(&communities, orgOwner{Kind: ownerCommunity, ID: id})
 		}
 	}
 	for _, c := range v.Characters {
-		for _, corp := range sortedKeys(c.Standing.Corps) {
+		for _, corp := range slices.Sorted(maps.Keys(c.Standing.Corps)) {
 			add(&corps, orgOwner{Kind: ownerCorporation, ID: corp})
 			add(&alliances, orgOwner{Kind: ownerAlliance, ID: c.Standing.Alliance[corp]})
 		}
-		for _, id := range sortedKeys(c.Standing.Communities) {
+		for _, id := range slices.Sorted(maps.Keys(c.Standing.Communities)) {
 			add(&communities, orgOwner{Kind: ownerCommunity, ID: id})
 		}
 	}
@@ -267,10 +267,8 @@ func (v fleetViewer) commands(op db.Op, commanders []int64) bool {
 		if c.CharacterID == op.FcCharacterID {
 			return true
 		}
-		for _, id := range commanders {
-			if id == c.CharacterID {
-				return true
-			}
+		if slices.Contains(commanders, c.CharacterID) {
+			return true
 		}
 	}
 	return false
@@ -499,7 +497,7 @@ func (app *Application) fleetFactsFor(ctx context.Context, v fleetViewer, ops []
 func (app *Application) fleetRuleChoices(ctx context.Context, v fleetViewer, owner orgOwner, keep ...string) []whoChoice {
 	out := []whoChoice{{ruleMember, "Members of the " + owner.Kind}}
 	if owner.Kind == ownerAlliance {
-		for _, corp := range sortedKeys(v.Standing.Corps) {
+		for _, corp := range slices.Sorted(maps.Keys(v.Standing.Corps)) {
 			if v.Standing.Alliance[corp] == owner.ID {
 				out = append(out, whoChoice{ruleCorp + ":" + strconv.FormatInt(corp, 10), "Members of " + app.CorpDisplayName(ctx, corp)})
 			}
@@ -530,9 +528,6 @@ func splitRuleValue(value string) (kind, ref string) {
 	kind, ref, _ = strings.Cut(value, ":")
 	return kind, ref
 }
-
-// sortedKeys lists a set of ids in order.
-func sortedKeys[V any](m map[int64]V) []int64 { return slices.Sorted(maps.Keys(m)) }
 
 // ruleValue is a stored rule as a form value.
 func ruleValue(kind, ref string) string {

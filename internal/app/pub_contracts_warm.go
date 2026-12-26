@@ -185,13 +185,11 @@ func (app *Application) fetchPublicWindows(ctx context.Context, paths []string, 
 		window := make([]publicAnswer, n)
 		var wg sync.WaitGroup
 		for i := range window {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				defer recoverWorkerPanic("public contract read")
 				window[i].err = errPublicReadLost
 				window[i].body, _, window[i].err = app.esi.FetchRaw(ctx, "", paths[start+i])
-			}()
+			})
 		}
 		wg.Wait()
 		answers = append(answers, window...)

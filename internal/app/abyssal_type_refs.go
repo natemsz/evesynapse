@@ -2,7 +2,9 @@ package app
 
 import (
 	"context"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"time"
 
@@ -103,10 +105,8 @@ func (r *abyssalBatchRefs) mutatorsFor(typeID, own int64) []int64 {
 		}
 		r.mutatorsByType[typeID] = ms
 	}
-	for _, m := range ms {
-		if m == own {
-			return ms
-		}
+	if slices.Contains(ms, own) {
+		return ms
 	}
 	return append([]int64{own}, ms...)
 }
@@ -338,11 +338,7 @@ func (r *abyssalBatchRefs) typeRefFor(typeID int64, family string) *abyssalTypeR
 	}
 
 	// Canonical base: median attribute value across all applicable bases.
-	baseIDs := make([]int64, 0, len(baseSet))
-	for id := range baseSet {
-		baseIDs = append(baseIDs, id)
-	}
-	sort.Slice(baseIDs, func(i, j int) bool { return baseIDs[i] < baseIDs[j] })
+	baseIDs := slices.Sorted(maps.Keys(baseSet))
 	valsByAttr := map[int64][]float64{}
 	for _, sid := range baseIDs {
 		for attr, v := range r.baseFor(sid) {
@@ -355,11 +351,7 @@ func (r *abyssalBatchRefs) typeRefFor(typeID int64, family string) *abyssalTypeR
 	}
 
 	// Canonical range: union [min(MinMult), max(MaxMult)] across applicable mutators.
-	mutIDs := make([]int64, 0, len(mutSet))
-	for id := range mutSet {
-		mutIDs = append(mutIDs, id)
-	}
-	sort.Slice(mutIDs, func(i, j int) bool { return mutIDs[i] < mutIDs[j] })
+	mutIDs := slices.Sorted(maps.Keys(mutSet))
 	for _, mid := range mutIDs {
 		for attr, rng := range r.rangesFor(mid) {
 			if cur, ok := ref.canonRange[attr]; ok {
@@ -415,11 +407,7 @@ func (r *abyssalBatchRefs) typeRefFor(typeID int64, family string) *abyssalTypeR
 			rungCandidates[t] = true
 		}
 	}
-	rungIDs := make([]int64, 0, len(rungCandidates))
-	for id := range rungCandidates {
-		rungIDs = append(rungIDs, id)
-	}
-	sort.Slice(rungIDs, func(i, j int) bool { return rungIDs[i] < rungIDs[j] })
+	rungIDs := slices.Sorted(maps.Keys(rungCandidates))
 	for _, t := range rungIDs {
 		vals := r.baseFor(t)
 		if !baseSet[t] && !abyssalSameSize(ref.canonIn, vals) {
@@ -586,12 +574,8 @@ func (r *abyssalBatchRefs) scoreDue() ([]abyssalScoredItem, map[int64]float64) {
 // leak source provenance while rolled attributes dominate.
 func (ref *abyssalTypeRef) effectiveRolls(rolls map[int64]float64) map[int64]float64 {
 	eff := make(map[int64]float64, len(ref.canonBase)+len(rolls))
-	for k, v := range ref.canonBase {
-		eff[k] = v
-	}
-	for k, v := range rolls {
-		eff[k] = v
-	}
+	maps.Copy(eff, ref.canonBase)
+	maps.Copy(eff, rolls)
 	return eff
 }
 

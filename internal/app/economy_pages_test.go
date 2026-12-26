@@ -244,7 +244,7 @@ func (s *econStubTransport) respond(status int, body string) (*http.Response, er
 func journalPage(highID, count int) string {
 	var b strings.Builder
 	b.WriteString("[")
-	for i := 0; i < count; i++ {
+	for i := range count {
 		if i > 0 {
 			b.WriteString(",")
 		}

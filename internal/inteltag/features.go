@@ -103,13 +103,7 @@ func damerauDist(a, b string) int {
 			if ra[i-1] == rb[j-1] {
 				cost = 0
 			}
-			v := prev[j] + 1
-			if cur[j-1]+1 < v {
-				v = cur[j-1] + 1
-			}
-			if prev[j-1]+cost < v {
-				v = prev[j-1] + cost
-			}
+			v := min(prev[j-1]+cost, min(cur[j-1]+1, prev[j]+1))
 			if i > 1 && j > 1 && ra[i-1] == rb[j-2] && ra[i-2] == rb[j-1] {
 				if prev2[j-2]+1 < v {
 					v = prev2[j-2] + 1

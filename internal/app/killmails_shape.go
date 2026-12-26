@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"net/http"
 	"net/url"
@@ -137,9 +138,7 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 	// href keeps the current choices and changes the ones given.
 	href := func(set map[string]string) string {
 		v := url.Values{}
-		for k, vals := range base {
-			v[k] = vals
-		}
+		maps.Copy(v, base)
 		cur := map[string]string{"when": when, "f": filter, "scope": scope}
 		if systemID > 0 {
 			cur["system"] = strconv.FormatInt(systemID, 10)
@@ -147,9 +146,7 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 		if hullID > 0 {
 			cur["hull"] = strconv.FormatInt(hullID, 10)
 		}
-		for k, val := range set {
-			cur[k] = val
-		}
+		maps.Copy(cur, set)
 		for k, val := range cur {
 			v.Set(k, val)
 		}
@@ -478,9 +475,7 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 	// Clearing the list's filters keeps the tile scope: the two
 	// are independent, and clearing one must not move the other.
 	clearVals := url.Values{}
-	for k, vals := range base {
-		clearVals[k] = vals
-	}
+	maps.Copy(clearVals, base)
 	if scope != "" {
 		clearVals.Set("scope", scope)
 	}

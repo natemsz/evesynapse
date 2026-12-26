@@ -469,10 +469,7 @@ func (app *Application) blueprintInspectorFor(ctx context.Context, row blueprint
 	}
 	if mats, err := app.queries.ListSDEBlueprintMaterials(ctx, row.TypeID); err == nil {
 		for _, m := range mats {
-			per := int64(math.Ceil(float64(m.Quantity) * (1 - float64(row.MEValue)/100)))
-			if per < 1 {
-				per = 1
-			}
+			per := max(int64(math.Ceil(float64(m.Quantity)*(1-float64(row.MEValue)/100))), 1)
 			in.Materials = append(in.Materials, blueprintMaterial{TypeID: m.MaterialTypeID, Name: app.typeNameOrID(ctx, m.MaterialTypeID), Base: esi.FormatInt(m.Quantity), PerRun: esi.FormatInt(per)})
 		}
 	}

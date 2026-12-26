@@ -19,6 +19,7 @@ package app
 
 import (
 	"context"
+	"maps"
 	"sort"
 	"strconv"
 	"strings"
@@ -262,9 +263,7 @@ func (app *Application) diffPulseMembers(ctx context.Context, ref pulseCorpRef, 
 	}
 	if len(unknown) > 0 {
 		names, _ := app.resolveUniverseNamesLimited(ctx, allowance, unknown)
-		for id, name := range names {
-			known[id] = name
-		}
+		maps.Copy(known, names)
 	}
 	for _, id := range members {
 		key := strconv.FormatInt(id, 10)

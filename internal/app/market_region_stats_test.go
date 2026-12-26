@@ -591,7 +591,7 @@ func TestRegionSweepStoresStationLeaderboard(t *testing.T) {
 		{OrderID: 101, TypeID: 36, LocationID: 60003761, IsBuyOrder: false, Price: 1.0, VolumeRemain: 50},
 		{OrderID: 112, TypeID: 36, LocationID: 60003761, IsBuyOrder: false, Price: 1_000_000_000.0, VolumeRemain: 100},
 	}
-	for i := int64(0); i < 10; i++ {
+	for i := range int64(10) {
 		orders = append(orders, esi.MarketOrder{
 			OrderID: 102 + i, TypeID: 36, LocationID: 60003760, IsBuyOrder: false, Price: 100.0, VolumeRemain: 1,
 		})
@@ -757,7 +757,7 @@ func TestRegionSweepRereadsAfterAMissingPage(t *testing.T) {
 		}
 	}
 	var book [][]esi.MarketOrder
-	for i := int64(0); i < 10; i++ {
+	for i := range int64(10) {
 		book = append(book, []esi.MarketOrder{{OrderID: 1 + i, TypeID: 1000 + i, Price: 5, VolumeRemain: 1, LocationID: 60003760, SystemID: 30000142}})
 	}
 	transport.books[10000002] = book
@@ -836,7 +836,7 @@ func TestRegionSweepDetectsMarketChanges(t *testing.T) {
 		seedHist(domain, 38, d, p38, 300_000, 15)
 	}
 	var forgeBook, domainBook []esi.MarketOrder
-	for i := int64(0); i < 6; i++ {
+	for i := range int64(6) {
 		forgeBook = append(forgeBook,
 			esi.MarketOrder{OrderID: 100 + i, TypeID: 34, Price: 150, VolumeRemain: 1000},
 			esi.MarketOrder{OrderID: 200 + i, TypeID: 35, Price: 103, VolumeRemain: 1000},

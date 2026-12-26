@@ -7,6 +7,7 @@ import (
 	"fmt"
 	json "github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
+	"maps"
 	"math"
 	"slices"
 	"sort"
@@ -1071,9 +1072,7 @@ func (app *Application) storeTVObservations(ctx context.Context, observed map[in
 	if st.observed == nil {
 		st.observed = make(map[int64]db.TrueValueContractObservation)
 	}
-	for id, o := range observed {
-		st.observed[id] = o
-	}
+	maps.Copy(st.observed, observed)
 }
 
 // isThinType reports whether a type lacks a real market: The
@@ -1405,7 +1404,7 @@ func (app *Application) priceThinShips(ctx context.Context, pending []int64, evi
 	if len(shipSubjects) == 0 {
 		return nil, nil
 	}
-	sort.Slice(subjectIDs, func(i, j int) bool { return subjectIDs[i] < subjectIDs[j] })
+	slices.Sort(subjectIDs)
 
 	samplesByType := make(map[int64][]tvContractSample, len(subjectIDs))
 	for _, typeID := range subjectIDs {

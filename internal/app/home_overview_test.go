@@ -773,7 +773,7 @@ func layoutTilesGrid(items []homeLayoutItem) bool {
 		}
 	}
 	for r := 0; r < maxRow; r++ {
-		for c := 0; c < homeGridCols; c++ {
+		for c := range homeGridCols {
 			if !occ[cell{r, c}] {
 				return false
 			}

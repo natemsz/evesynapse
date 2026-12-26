@@ -2,6 +2,7 @@ package fit
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"sort"
@@ -324,9 +325,7 @@ func (f *fitting) addItems(items []ItemInput) {
 			if baseAttrs == nil {
 				baseAttrs = make(map[int64]float64, len(it.Attrs))
 			}
-			for attrID, val := range it.Attrs {
-				baseAttrs[attrID] = val
-			}
+			maps.Copy(baseAttrs, it.Attrs)
 		}
 		key := fmt.Sprintf("fit:%d:%s:%s:%d", it.TypeID, state, abilityKey, chargeType)
 		if it.ItemID != 0 {
@@ -709,11 +708,7 @@ func (f *fitting) bindModifiers() {
 	// fitted items, charges) so PreAssign outcomes are stable.
 	sources := make([]*entity, 0, len(f.entities))
 	sources = append(sources, f.ship)
-	skillIDs := make([]int64, 0, len(f.skills))
-	for id := range f.skills {
-		skillIDs = append(skillIDs, id)
-	}
-	slices.Sort(skillIDs)
+	skillIDs := slices.Sorted(maps.Keys(f.skills))
 	for _, id := range skillIDs {
 		sources = append(sources, f.skills[id])
 	}
@@ -1397,10 +1392,7 @@ func (f *fitting) droneStats() {
 		perBW[i] = ent.get(snap, AttrDroneBandwidthUsed)
 	}
 	allocate := func(i int, want int) {
-		fly := want
-		if fly > f.drones[i].instances {
-			fly = f.drones[i].instances
-		}
+		fly := min(want, f.drones[i].instances)
 		if perBW[i] > 0 && res.DroneBandwidth > 0 {
 			maxByBW := int((bwBudget + 1e-9) / perBW[i])
 			if fly > maxByBW {

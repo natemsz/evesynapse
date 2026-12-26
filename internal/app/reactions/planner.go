@@ -3,8 +3,10 @@ package reactions
 import (
 	"context"
 	"errors"
+	"maps"
 	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -430,12 +432,12 @@ func (r *planRun) readSettings(ctx context.Context) {
 func (r *planRun) readChoices(ctx context.Context) {
 	g, q := r.g, r.p.q
 	r.choices = reactionplan.Choices{BuyCategory: map[reactionplan.Category]bool{}, Override: map[int64]bool{}}
-	for _, c := range strings.Split(q.Get("buy"), ",") {
+	for c := range strings.SplitSeq(q.Get("buy"), ",") {
 		if cat := reactionplan.Category(strings.TrimSpace(c)); cat.Label() != "" {
 			r.choices.BuyCategory[cat] = true
 		}
 	}
-	for _, o := range strings.Split(q.Get("o"), ",") {
+	for o := range strings.SplitSeq(q.Get("o"), ",") {
 		id, side, ok := strings.Cut(strings.TrimSpace(o), ":")
 		n, err := strconv.ParseInt(id, 10, 64)
 		if !ok || err != nil || g.book[n] == nil {
@@ -1162,7 +1164,7 @@ func optimize(g *graph, target int64, opt reactionplan.Options, pr reactionplan.
 func parseStock(g *graph, text string) (map[int64]int64, int) {
 	out := map[int64]int64{}
 	unknown := 0
-	for _, line := range strings.Split(text, "\n") {
+	for line := range strings.SplitSeq(text, "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue
@@ -1206,9 +1208,7 @@ func (p *pageCtx) planHref(v *plannerView, set map[string]string) string {
 		"maxjob": p.q.Get("maxjob"), "minsplit": p.q.Get("minsplit"), "stages": p.q.Get("stages"), "sub": p.q.Get("sub"), "hangar": p.q.Get("hangar"),
 		"buy": v.BuyCats, "o": v.Overrides, "sched": p.q.Get("sched"), "tab": p.q.Get("tab"),
 	}
-	for k, val := range set {
-		m[k] = val
-	}
+	maps.Copy(m, set)
 	return p.href(plannerPath, m)
 }
 
@@ -1454,10 +1454,7 @@ func (r *planRun) buildTimeline() {
 		}
 	}
 	if len(tracks) < r.slots {
-		extra := r.slots - len(tracks)
-		if extra > 24 {
-			extra = 24
-		}
+		extra := min(r.slots-len(tracks), 24)
 		li := len(lanes)
 		name := "Refinery slots"
 		if len(lanes) > 0 {
@@ -1560,7 +1557,7 @@ func (r *planRun) buildTimeline() {
 
 func encodeOverrides(m map[int64]bool) string {
 	var parts []string
-	for _, id := range sortedIDs(m) {
+	for _, id := range slices.Sorted(maps.Keys(m)) {
 		side := "b"
 		if m[id] {
 			side = "r"
@@ -1582,17 +1579,13 @@ func encodeCats(m map[reactionplan.Category]bool) string {
 
 func cloneCats(m map[reactionplan.Category]bool) map[reactionplan.Category]bool {
 	out := make(map[reactionplan.Category]bool, len(m))
-	for k, v := range m {
-		out[k] = v
-	}
+	maps.Copy(out, m)
 	return out
 }
 
 func cloneOverrides(m map[int64]bool) map[int64]bool {
 	out := make(map[int64]bool, len(m))
-	for k, v := range m {
-		out[k] = v
-	}
+	maps.Copy(out, m)
 	return out
 }
 

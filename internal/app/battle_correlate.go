@@ -505,7 +505,7 @@ func buildChartHover(s battleSeries, slices []battleSlice, parties []db.BattleFi
 	}
 	buckets := min(n, battleChartPoints)
 	out := make([]battleHoverPt, 0, buckets)
-	for i := 0; i < buckets; i++ {
+	for i := range buckets {
 		lo, hi := i*n/buckets, max((i+1)*n/buckets, i*n/buckets+1)
 		var pt battleHoverPt
 		for j := lo; j < hi && j < n; j++ {
@@ -682,7 +682,7 @@ func indexSpark(v []int64, top float64) string {
 	const w, hgt, pts = 80.0, 20.0, 60
 	buckets := min(n, pts)
 	var b strings.Builder
-	for i := 0; i < buckets; i++ {
+	for i := range buckets {
 		lo, hi := i*n/buckets, max((i+1)*n/buckets, i*n/buckets+1)
 		val := 0.0
 		for j := lo; j < hi && j < n; j++ {
@@ -789,7 +789,7 @@ func buildBattleChart(s battleSeries, kills []db.BattleFightKill) battleChart {
 	for _, l := range lines {
 		var b strings.Builder
 		peak := 0.0
-		for i := 0; i < buckets; i++ {
+		for i := range buckets {
 			lo, hi := i*n/buckets, (i+1)*n/buckets
 			v := 0.0
 			for j := lo; j < max(hi, lo+1) && j < n; j++ {

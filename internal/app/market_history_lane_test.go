@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"strings"
 	"sync"
@@ -57,9 +58,7 @@ func TestHistoryLaneFetchesEachPairOncePerDay(t *testing.T) {
 	app.historyLanePass(ctx, time.Now())
 	transport.mu.Lock()
 	first := map[[2]int64]int{}
-	for k, v := range transport.calls {
-		first[k] = v
-	}
+	maps.Copy(first, transport.calls)
 	transport.mu.Unlock()
 	if first[[2]int64{10000002, 34}] != 1 || first[[2]int64{10000060, 35}] != 1 {
 		t.Fatalf("first pass reads = %v, want The Forge 34 and Delve 35 once each", first)

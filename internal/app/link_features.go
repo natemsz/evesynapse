@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -210,7 +211,7 @@ func resolveLinkWith(c linkChoice, extras []linkEnhancement) (linkResolved, erro
 			return linkResolved{}, fmt.Errorf("unknown activity %q", id)
 		}
 		for _, f := range all {
-			if id == activityEverything || contains(f.Activities, id) {
+			if id == activityEverything || slices.Contains(f.Activities, id) {
 				pinned[f.ID] = true
 			}
 		}
@@ -347,7 +348,7 @@ func resolveLinkWith(c linkChoice, extras []linkEnhancement) (linkResolved, erro
 func fullLinkChoiceWith(extras []linkEnhancement) linkChoice {
 	c := linkChoice{Activities: []string{activityEverything}}
 	add := func(scope string) {
-		if !contains(c.Enhance, scope) {
+		if !slices.Contains(c.Enhance, scope) {
 			c.Enhance = append(c.Enhance, scope)
 		}
 	}
@@ -397,15 +398,6 @@ func portalSubset(want map[string]bool) []string {
 	}
 	sort.Strings(out)
 	return out
-}
-
-func contains(list []string, want string) bool {
-	for _, s := range list {
-		if s == want {
-			return true
-		}
-	}
-	return false
 }
 
 // titleList says feature titles in a sentence: "A", "A and B", "A, B and C".

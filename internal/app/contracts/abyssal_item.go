@@ -3,6 +3,7 @@ package contracts
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math"
 	"net/http"
 	"net/url"
@@ -96,11 +97,7 @@ func buildSimilarAbyssalHref(ab db.AbyssalItem, name string) string {
 	}
 	pcts := itemsheet.ParsePercentiles(ab.Percentiles)
 	if len(pcts) > 0 {
-		ids := make([]int64, 0, len(pcts))
-		for id := range pcts {
-			ids = append(ids, id)
-		}
-		slices.Sort(ids)
+		ids := slices.Sorted(maps.Keys(pcts))
 		for _, id := range ids {
 			pct := math.Round(pcts[id] * 100)
 			lo := int(math.Max(0, pct-similarRollBandPct))

@@ -779,13 +779,7 @@ func (app *Application) attachHistory(ctx context.Context, item *marketItem, typ
 	if item != nil {
 		rangeKey, displayDays = vizRangeDays(item.ChartRange)
 	}
-	read := markethistory.ChartRows
-	if displayDays+vizWarmupRows > read {
-		read = displayDays + vizWarmupRows
-	}
-	if read > 395 {
-		read = 395
-	}
+	read := min(max(displayDays+vizWarmupRows, markethistory.ChartRows), 395)
 	rows := app.recentHistoryRows(ctx, regionID, typeID, read)
 	win := rows
 	if len(win) > markethistory.ChartRows {
@@ -1975,12 +1969,7 @@ func (app *Application) applyWatchBasketChange(ctx context.Context, userID, bask
 		if v, err := strconv.ParseFloat(thresholdText, 64); err == nil && !math.IsNaN(v) {
 			threshold = v
 		}
-		if threshold < 1 {
-			threshold = 1
-		}
-		if threshold > 50 {
-			threshold = 50
-		}
+		threshold = min(max(threshold, 1), 50)
 		if err := app.queries.UpsertWatchlistBasket(ctx, db.UpsertWatchlistBasketParams{
 			UserID: userID, BasketID: basketID, ThresholdPct: threshold,
 		}); err != nil {
@@ -2114,12 +2103,7 @@ func (app *Application) handleMarketWatch(w http.ResponseWriter, r *http.Request
 				if v, err := strconv.ParseFloat(r.Form.Get("threshold"), 64); err == nil && !math.IsNaN(v) {
 					threshold = v
 				}
-				if threshold < 1 {
-					threshold = 1
-				}
-				if threshold > 50 {
-					threshold = 50
-				}
+				threshold = min(max(threshold, 1), 50)
 				if typeID > 0 {
 					if err := app.queries.UpsertWatchlistEntry(ctx, db.UpsertWatchlistEntryParams{
 						UserID: userID, TypeID: typeID, RegionID: regionID,

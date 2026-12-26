@@ -7,6 +7,7 @@ import (
 	"evesynapse/internal/app/module"
 	"fmt"
 	json "github.com/goccy/go-json"
+	"maps"
 	"math"
 	"net/url"
 	"slices"
@@ -676,11 +677,7 @@ func abyssalWatchSearchURL(w db.AbyssalWatch) string {
 	if len(w.RollBands) > 0 {
 		var bands map[string][2]float64
 		if err := json.Unmarshal(w.RollBands, &bands); err == nil && len(bands) > 0 {
-			keys := make([]string, 0, len(bands))
-			for k := range bands {
-				keys = append(keys, k)
-			}
-			slices.Sort(keys)
+			keys := slices.Sorted(maps.Keys(bands))
 			for _, k := range keys {
 				b := bands[k]
 				lo := int(math.Round(b[0] * 100))
@@ -922,12 +919,7 @@ func briefingCardKindFor(kind string) (string, bool) {
 
 // cardOff reports whether a kind's briefing card is switched off.
 func (p notifyPrefs) cardOff(kind string) bool {
-	for _, id := range p.CardsOff {
-		if id == kind {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(p.CardsOff, kind)
 }
 
 // campSystemsMax bounds how many systems the gate camp alerts watch:
@@ -936,12 +928,7 @@ const campSystemsMax = 10
 
 // watchesCampSystem reports whether a system is already watched.
 func (p notifyPrefs) watchesCampSystem(id int64) bool {
-	for _, watched := range p.CampSystems {
-		if watched == id {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(p.CampSystems, id)
 }
 
 // undercutDigestHours are the frequencies the undercut digest can
@@ -949,22 +936,12 @@ func (p notifyPrefs) watchesCampSystem(id int64) bool {
 var undercutDigestHours = []int{0, 1, 6, 24}
 
 func validUndercutDigestHours(n int) bool {
-	for _, allowed := range undercutDigestHours {
-		if n == allowed {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(undercutDigestHours, n)
 }
 
 // channelOff reports whether a delivery channel is switched off.
 func (p notifyPrefs) channelOff(id string) bool {
-	for _, off := range p.OffChannels {
-		if off == id {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(p.OffChannels, id)
 }
 
 // offChannels builds the stored channel list from two switches, in a
@@ -981,22 +958,12 @@ func offChannels(inAppOn, desktopOn bool) []string {
 }
 
 func (p notifyPrefs) off(kind string) bool {
-	for _, id := range p.Off {
-		if id == kind {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(p.Off, kind)
 }
 
 // offFor reports whether kind is switched off for one character.
 func (p notifyPrefs) offFor(kind string, characterID int64) bool {
-	for _, id := range p.OffFor[kind] {
-		if id == characterID {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(p.OffFor[kind], characterID)
 }
 
 // silent reports whether an event is one the user asked not to hear
@@ -1232,12 +1199,7 @@ var notifyReminderMinutes = []int{10, 15, 30, 60, 120}
 const defaultReminderMinutes = 30
 
 func validReminderMinutes(n int) bool {
-	for _, allowed := range notifyReminderMinutes {
-		if n == allowed {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(notifyReminderMinutes, n)
 }
 
 // reminderLead is how long before an op starts the account is

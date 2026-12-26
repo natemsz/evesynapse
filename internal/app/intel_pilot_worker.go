@@ -12,6 +12,7 @@ import (
 	"fmt"
 	json "github.com/goccy/go-json"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -397,7 +398,7 @@ func (app *Application) notePilotOrbit(ctx context.Context) {
 		}
 		ids = append(ids, id)
 	}
-	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	slices.Sort(ids)
 	noted := 0
 	for _, id := range ids {
 		if noted >= maxOrbitPilotsPerCycle {

@@ -21,6 +21,8 @@ package app
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -56,11 +58,7 @@ func (app *Application) intelManagedOrgs(ctx context.Context, st orgStanding) []
 	if !st.Working {
 		return nil
 	}
-	corps := make([]int64, 0, len(st.Corps))
-	for corp := range st.Corps {
-		corps = append(corps, corp)
-	}
-	sort.Slice(corps, func(i, j int) bool { return corps[i] < corps[j] })
+	corps := slices.Sorted(maps.Keys(st.Corps))
 	var out []orgOwner
 	checked := make(map[int64]bool, len(corps))
 	for _, corp := range corps {

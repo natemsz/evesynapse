@@ -163,7 +163,7 @@ func TestPrefetchIsNotAView(t *testing.T) {
 		handler.ServeHTTP(rec, r)
 		return rec
 	}
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		if rec := get(true); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Hover Fixture") {
 			t.Fatalf("prefetch %d: status %d", i+1, rec.Code)
 		}

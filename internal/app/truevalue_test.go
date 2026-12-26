@@ -1162,12 +1162,12 @@ func TestTrueValueContractOnlyPrices(t *testing.T) {
 
 	// Type 28261: four live asks and no sales: with no build cost to
 	// band against, asks alone need tvEvidenceOnlyMinListings.
-	for i := int64(0); i < 4; i++ {
+	for i := range int64(4) {
 		seedContract(10100+i, 4_000_000, nil, futureExp, []tvPublicContractItem{{TypeID: 28261, Quantity: 1, IsIncluded: true}})
 	}
 
 	// Type 28262 has a Forge market price: not contract-only.
-	for i := int64(0); i < 5; i++ {
+	for i := range int64(5) {
 		seedContract(10200+i, 10_000_000, nil, futureExp, []tvPublicContractItem{{TypeID: 28262, Quantity: 1, IsIncluded: true}})
 	}
 
@@ -1520,7 +1520,7 @@ func TestBlueprintObservationCorpusIngest(t *testing.T) {
 	if err := conn.QueryRowContext(ctx, `SELECT type_id FROM true_value_contract_observations WHERE contract_id = 20003`).Scan(&bpType); err != nil {
 		t.Fatalf("blueprint type: %v", err)
 	}
-	for i := int64(0); i < 15; i++ {
+	for i := range int64(15) {
 		for j, typeID := range []int64{5001, bpType} {
 			if _, err := conn.ExecContext(ctx,
 				`INSERT INTO true_value_contract_observations (contract_id, region_id, type_id, shape, listed_price, sample_price, first_seen_at, last_seen_at, expires_at)

@@ -44,10 +44,7 @@ func applyMemoryLimit() {
 	if total <= 0 {
 		return
 	}
-	limit := total / 4
-	if limit < 1<<30 {
-		limit = 1 << 30
-	}
+	limit := max(total/4, 1<<30)
 	debug.SetMemoryLimit(limit)
 	logging.Infof("memory: limit %s (a quarter of %s)", humanBytes(limit), humanBytes(total))
 }
@@ -58,7 +55,7 @@ func hostMemTotal() int64 {
 	if err != nil {
 		return 0
 	}
-	for _, line := range strings.Split(string(mem), "\n") {
+	for line := range strings.SplitSeq(string(mem), "\n") {
 		f := strings.Fields(line)
 		if len(f) >= 2 && f[0] == "MemTotal:" {
 			kb, _ := strconv.ParseInt(f[1], 10, 64)

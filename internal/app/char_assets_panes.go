@@ -462,10 +462,7 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 	sortAssetRows(filtered, st.sort, st.dir)
 
 	totalRows := len(filtered)
-	pages := (totalRows + maxMatrixRows - 1) / maxMatrixRows
-	if pages < 1 {
-		pages = 1
-	}
+	pages := max((totalRows+maxMatrixRows-1)/maxMatrixRows, 1)
 	page := st.page
 	// When opening a specific stack or ship without an explicit ?page=
 	// (e.g. clicking through from search), jump to the page holding it.
@@ -481,12 +478,7 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 			}
 		}
 	}
-	if page < 1 {
-		page = 1
-	}
-	if page > pages {
-		page = pages
-	}
+	page = min(max(page, 1), pages)
 	stPage := st
 	stPage.page = page
 	start := (page - 1) * maxMatrixRows
@@ -1219,10 +1211,7 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 	view.TotalStacks = len(cands)
 	view.Characters = len(hitChars)
 	sortAssetRows(cands, st.sort, st.dir)
-	pages := (len(cands) + maxMatrixRows - 1) / maxMatrixRows
-	if pages < 1 {
-		pages = 1
-	}
+	pages := max((len(cands)+maxMatrixRows-1)/maxMatrixRows, 1)
 	page := st.page
 	if !st.hasPage && pages > 1 && (st.item != 0 || st.ship != 0) {
 		targetID := st.item
@@ -1236,12 +1225,7 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 			}
 		}
 	}
-	if page < 1 {
-		page = 1
-	}
-	if page > pages {
-		page = pages
-	}
+	page = min(max(page, 1), pages)
 	stPage := st
 	stPage.page = page
 	pParam := pageParam(page)
@@ -1554,10 +1538,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 	if st.tab != "all" {
 		totalRows = divCounts[st.tab]
 	}
-	pages := (totalRows + maxMatrixRows - 1) / maxMatrixRows
-	if pages < 1 {
-		pages = 1
-	}
+	pages := max((totalRows+maxMatrixRows-1)/maxMatrixRows, 1)
 	page := st.page
 	sortAsc := st.dir == "asc"
 	if !st.hasPage && pages > 1 && (shipRow != nil || itemRow != nil) {
@@ -1573,12 +1554,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 			page = int((rn-1)/maxMatrixRows) + 1
 		}
 	}
-	if page < 1 {
-		page = 1
-	}
-	if page > pages {
-		page = pages
-	}
+	page = min(max(page, 1), pages)
 	stPage := st
 	stPage.page = page
 

@@ -210,7 +210,7 @@ func buildMoments(x momentInput) []battleMoment {
 	}
 
 	// First contact.
-	for i := 0; i < n; i++ {
+	for i := range n {
 		if x.Series.DamageOut[i] > 0 || x.Series.DamageIn[i] > 0 || x.Series.CapIn[i] > 0 {
 			add(momentContact, i, i+battleDPSWindow, "First shots")
 			break
@@ -381,7 +381,7 @@ func momentDetail(x momentInput, bySeq map[int64]db.BattleFightParty, m battleMo
 				v = &[5]int64{}
 				sum[r[0]] = v
 			}
-			for i := 0; i < 5; i++ {
+			for i := range 5 {
 				v[i] += r[i+1]
 			}
 		}

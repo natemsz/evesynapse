@@ -2,7 +2,9 @@ package piplan
 
 import (
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -227,7 +229,7 @@ func realize(sol *Solution, req Request, classes []*planetClass, zs []zref, keep
 			pc.Summary = "Keep as it stands."
 		case in.col.adv+in.col.ht > 0:
 			spec.Factories = nil
-			for _, p := range sortedKeys(assign[i]) {
+			for _, p := range slices.Sorted(maps.Keys(assign[i])) {
 				spec.Factories = append(spec.Factories, FactorySpec{Product: p, Count: assign[i][p]})
 				s := Schematics[p]
 				// The share of the built factories that runs.
@@ -372,7 +374,7 @@ func matchFlows(cols []PlannedColony, buyVar, sellVar map[string]int, x []float6
 		}
 		flows = append(flows, Flow{From: from, To: to, Item: it, PerDay: perHour * 24, M3Day: perHour * 24 * AllCommodities[it].Volume})
 	}
-	for _, it := range sortedKeys(supply) {
+	for _, it := range slices.Sorted(maps.Keys(supply)) {
 		sup := supply[it]
 		dem := demand[it]
 		di := 0
@@ -418,7 +420,7 @@ func extractionSummary(spec ColonySpec, out map[string]float64) string {
 		byRaw[e.Raw] = append(byRaw[e.Raw], e.Heads)
 	}
 	var parts []string
-	for _, raw := range sortedKeys(byRaw) {
+	for _, raw := range slices.Sorted(maps.Keys(byRaw)) {
 		h := byRaw[raw]
 		total := 0
 		for _, v := range h {

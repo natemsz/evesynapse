@@ -100,10 +100,8 @@ func (app *Application) populateNames(ctx context.Context, out io.Writer) error 
 		wg    sync.WaitGroup
 		done  int
 	)
-	for i := 0; i < populateCorpFetchers; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range populateCorpFetchers {
+		wg.Go(func() {
 			for id := range next {
 				var ids []int64
 				if err := app.esi.Get(ctx, "", fmt.Sprintf("/alliances/%d/corporations/", id), &ids); err != nil {
@@ -125,7 +123,7 @@ func (app *Application) populateNames(ctx context.Context, out io.Writer) error 
 				}
 				mu.Unlock()
 			}
-		}()
+		})
 	}
 	for _, id := range alliances {
 		if ctx.Err() != nil {

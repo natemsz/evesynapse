@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"html"
 	"html/template"
+	"maps"
 	"math"
 	"regexp"
 	"strconv"
@@ -132,12 +133,8 @@ func (s *Sheet) WithValues(vals map[int64]float64) *Sheet {
 	}
 	out := *s
 	out.values = make(map[int64]float64, len(s.values)+len(vals))
-	for k, v := range s.values {
-		out.values[k] = v
-	}
-	for k, v := range vals {
-		out.values[k] = v
-	}
+	maps.Copy(out.values, s.values)
+	maps.Copy(out.values, vals)
 	out.Sections = make([]Section, len(s.Sections))
 	for si, sec := range s.Sections {
 		rows := make([]Row, len(sec.Rows))

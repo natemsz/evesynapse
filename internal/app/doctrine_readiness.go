@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -95,7 +96,7 @@ func fitTypes(shipTypeID int64, doc fitview.FitDoc) []int64 {
 	for _, id := range doc.Implants {
 		add(id)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	slices.Sort(out)
 	return out
 }
 
@@ -139,10 +140,7 @@ func pilotGap(p readinessPilot, need map[int64]int64, rank map[int64]float64, sk
 		if r <= 0 {
 			r = 1
 		}
-		left := spAtLevel(r, lvl) - p.SP[skill]
-		if left < 0 {
-			left = 0
-		}
+		left := max(spAtLevel(r, lvl)-p.SP[skill], 0)
 		g.SP += left
 		misses = append(misses, miss{name: skillName(skill) + " " + esi.RomanLevel(int(lvl)), sp: left})
 	}
@@ -259,7 +257,7 @@ func (app *Application) refreshDoctrineReadiness(ctx context.Context, userID int
 	for i, c := range chars {
 		charIDs[i] = c.CharacterID
 	}
-	sort.Slice(charIDs, func(i, j int) bool { return charIDs[i] < charIDs[j] })
+	slices.Sort(charIDs)
 	owners := app.DoctrineOwners(ctx, userID)
 	keys := make([]string, 0, len(owners))
 	for _, o := range owners {

@@ -231,10 +231,7 @@ func learnBlueprintBucket(name string, in []bpLearnRow, mono []int) *bpBucketFit
 		return sorted[i].TypeID < sorted[j].TypeID
 	})
 	n := len(sorted)
-	holdN := int(math.Ceil(float64(n) * bpLearnHoldout))
-	if holdN < bpLearnMinHoldout {
-		holdN = bpLearnMinHoldout
-	}
+	holdN := max(int(math.Ceil(float64(n)*bpLearnHoldout)), bpLearnMinHoldout)
 	if holdN >= n/2 {
 		return fit
 	}
@@ -243,10 +240,7 @@ func learnBlueprintBucket(name string, in []bpLearnRow, mono []int) *bpBucketFit
 	var train []bpLearnRow
 	var valSet *xgoboost.ValidationSet
 	if len(dev) >= 60 {
-		valN := int(math.Ceil(float64(len(dev)) * bpLearnValShare))
-		if valN < 8 {
-			valN = 8
-		}
+		valN := max(int(math.Ceil(float64(len(dev))*bpLearnValShare)), 8)
 		train = dev[:len(dev)-valN]
 		valRows := dev[len(dev)-valN:]
 		vX := make([][]float64, len(valRows))
@@ -284,13 +278,7 @@ func learnBlueprintBucket(name string, in []bpLearnRow, mono []int) *bpBucketFit
 
 	prodRounds := 80
 	if bt.BestIteration > 0 {
-		prodRounds = int(math.Round(float64(bt.BestIteration+1) * 1.1))
-		if prodRounds < 25 {
-			prodRounds = 25
-		}
-		if prodRounds > 100 {
-			prodRounds = 100
-		}
+		prodRounds = min(max(int(math.Round(float64(bt.BestIteration+1)*1.1)), 25), 100)
 	}
 	full := fitBlueprintXGOBoost(rows, mono, prodRounds, nil)
 	if full == nil {
@@ -413,12 +401,7 @@ func (s *blueprintLearnedSet) Predict(key pricing.BlueprintKey, inp pricing.Blue
 	est := math.Exp(predLog)
 	lo := form.Mark * bpLearnMinMult
 	hi := form.Mark * bpLearnMaxMult
-	if est < lo {
-		est = lo
-	}
-	if est > hi {
-		est = hi
-	}
+	est = min(max(est, lo), hi)
 	if !key.IsCopy && inp.BPOPrice > 0 && est < inp.BPOPrice {
 		est = inp.BPOPrice
 	}

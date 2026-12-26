@@ -12,6 +12,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -838,10 +839,5 @@ func audContains(aud jwt.ClaimStrings, want string) bool {
 	if want == "" {
 		return false
 	}
-	for _, a := range aud {
-		if a == want {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(aud, want)
 }

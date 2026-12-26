@@ -190,10 +190,7 @@ func fitFighterChip(res *fit.Result, snap *fit.Snapshot, typeID int64) *FitFight
 	if line == nil {
 		return nil
 	}
-	reserve := line.Carried - line.Launched
-	if reserve < 0 {
-		reserve = 0
-	}
+	reserve := max(line.Carried-line.Launched, 0)
 	chip := &FitFighterChip{
 		Class:      line.Class,
 		ClassLabel: fitFighterClassLabels[line.Class],

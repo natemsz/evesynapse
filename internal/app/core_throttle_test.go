@@ -15,7 +15,7 @@ func TestAnonThrottleBucket(t *testing.T) {
 	th := newAnonThrottle(60, 3) // one a second, burst three
 	th.now = func() time.Time { return now }
 
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		if ok, _ := th.allow("198.51.100.7"); !ok {
 			t.Fatalf("request %d inside the burst refused", i+1)
 		}
@@ -123,7 +123,7 @@ func TestAnonThrottleRoutes(t *testing.T) {
 		return rec
 	}
 
-	for i := 0; i < anonPagesBurst; i++ {
+	for i := range anonPagesBurst {
 		if rec := get("/fittings/public/", "198.51.100.7", nil); rec.Code == http.StatusTooManyRequests {
 			t.Fatalf("request %d of the burst throttled", i+1)
 		}
@@ -154,7 +154,7 @@ func TestAnonThrottleRoutes(t *testing.T) {
 		handler.ServeHTTP(rec, r)
 		return rec.Code
 	}
-	for i := 0; i < anonSimBurst; i++ {
+	for i := range anonSimBurst {
 		if code := post("192.0.2.33"); code == http.StatusTooManyRequests {
 			t.Fatalf("simulate %d of the burst throttled", i+1)
 		}

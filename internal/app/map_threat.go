@@ -37,7 +37,9 @@ package app
 
 import (
 	"context"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"time"
 
@@ -133,10 +135,7 @@ func buildThreat(now time.Time, kills []threatKill, attackers []threatAttacker, 
 	by := map[int64]*acc{}
 	recent := map[int64][]threatKill{} // public kills in the camp window, per system
 	for _, k := range kills {
-		age := now.Sub(k.Time)
-		if age < 0 {
-			age = 0
-		}
+		age := max(now.Sub(k.Time), 0)
 		if age > threatWindow {
 			continue
 		}
@@ -156,11 +155,7 @@ func buildThreat(now time.Time, kills []threatKill, attackers []threatAttacker, 
 			recent[k.System] = append(recent[k.System], k)
 		}
 	}
-	ids := make([]int64, 0, len(by))
-	for id := range by {
-		ids = append(ids, id)
-	}
-	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	ids := slices.Sorted(maps.Keys(by))
 	for _, id := range ids {
 		a := by[id]
 		t.ID = append(t.ID, id)
@@ -181,7 +176,7 @@ func buildThreat(now time.Time, kills []threatKill, attackers []threatAttacker, 
 			systems = append(systems, s)
 		}
 	}
-	sort.Slice(systems, func(i, j int) bool { return systems[i] < systems[j] })
+	slices.Sort(systems)
 	for _, s := range systems {
 		ks := recent[s]
 		locOf := map[int64]int64{}

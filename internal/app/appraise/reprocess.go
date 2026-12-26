@@ -14,6 +14,7 @@ import (
 	"context"
 	"fmt"
 	json "github.com/goccy/go-json"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -225,11 +226,7 @@ func (app *page) computeReprocess(ctx context.Context, snap *snapshot, s refineS
 		lineYield[i] = ly
 		_ = pruned
 	}
-	var outIDs []int64
-	for id := range yieldQty {
-		outIDs = append(outIDs, id)
-	}
-	slices.Sort(outIDs)
+	outIDs := slices.Sorted(maps.Keys(yieldQty))
 	unitPrice := map[int64]float64{}
 	if len(outIDs) > 0 {
 		lines := make([]module.AppraisalLine, 0, len(outIDs))
@@ -267,11 +264,7 @@ func (app *page) computeReprocess(ctx context.Context, snap *snapshot, s refineS
 		var parts []string
 		var val float64
 		ly := lineYield[i]
-		ids := make([]int64, 0, len(ly))
-		for id := range ly {
-			ids = append(ids, id)
-		}
-		slices.Sort(ids)
+		ids := slices.Sorted(maps.Keys(ly))
 		for _, id := range ids {
 			name := names[id]
 			if name == "" {

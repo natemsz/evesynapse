@@ -324,15 +324,13 @@ func TestConcurrentRendersShareTemplates(t *testing.T) {
 	codes := make([]int, requests)
 	bodies := make([]string, requests)
 	var wg sync.WaitGroup
-	for i := 0; i < requests; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for i := range requests {
+		wg.Go(func() {
 			req := httptest.NewRequest(http.MethodGet, "/", nil)
 			rec := httptest.NewRecorder()
 			handler.ServeHTTP(rec, req)
 			codes[i], bodies[i] = rec.Code, rec.Body.String()
-		}()
+		})
 	}
 	wg.Wait()
 	for i := range codes {

@@ -26,6 +26,7 @@ import (
 	"errors"
 	"fmt"
 	json "github.com/goccy/go-json"
+	"maps"
 	"math/big"
 	"net/http"
 	"regexp"
@@ -308,7 +309,7 @@ type dscanReading struct {
 type scanTypePrice struct {
 	Unit float64   `json:"unit"`
 	Tier string    `json:"tier"`
-	AsOf time.Time `json:"as_of,omitempty"`
+	AsOf time.Time `json:"as_of"`
 }
 
 type localPilot struct {
@@ -317,7 +318,7 @@ type localPilot struct {
 	CorpID     int64     `json:"corp"`
 	AllianceID int64     `json:"alliance,omitempty"`
 	Kills      int64     `json:"kills,omitempty"`
-	LastKill   time.Time `json:"last_kill,omitempty"`
+	LastKill   time.Time `json:"last_kill"`
 	LastSystem int64     `json:"last_system,omitempty"`
 }
 
@@ -944,9 +945,7 @@ func (app *Application) readLocal(ctx context.Context, names []string) *localRea
 	}
 	if len(missing) > 0 {
 		got, _ := app.resolveUniverseNamesLimited(ctx, budget, missing)
-		for id, n := range got {
-			orgName[id] = n
-		}
+		maps.Copy(orgName, got)
 	}
 	l.Alliances = groupLocal(l.Pilots, orgName)
 	return l

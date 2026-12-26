@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -956,7 +957,7 @@ func (app *Application) wbDossiers(ctx context.Context, ids []int64) map[int64]*
 	// The page of records is sorted and bounded in SQL
 	// (ORDER BY + LIMIT): the handler reads about a page of
 	// rows, not the full matching set truncated in Go.
-	sort.Slice(ids, func(a, b int) bool { return ids[a] < ids[b] })
+	slices.Sort(ids)
 	rows, err := app.queries.ListPilotRecordsByIDs(ctx, db.ListPilotRecordsByIDsParams{
 		CharacterIds: ids, MaxRows: wbDossierCap,
 	})

@@ -354,13 +354,7 @@ func (c *Client) RoutePaceWait(method, path string, tokens int, now time.Time) t
 			avail := b.estimate(now) - b.reserve()
 			if avail < tokens {
 				need := tokens - avail
-				bucketWait = time.Duration(float64(b.window) * float64(need) / float64(b.limit))
-				if bucketWait < 250*time.Millisecond {
-					bucketWait = 250 * time.Millisecond
-				}
-				if bucketWait > 30*time.Second {
-					bucketWait = 30 * time.Second
-				}
+				bucketWait = min(max(time.Duration(float64(b.window)*float64(need)/float64(b.limit)), 250*time.Millisecond), 30*time.Second)
 			}
 		}
 	}

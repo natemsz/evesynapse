@@ -5,7 +5,9 @@ import (
 	"evesynapse/internal/app/module"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -324,11 +326,7 @@ func (app *Application) loadCharSnaps(ctx context.Context, userID int64, chars [
 		}
 		kindSet[kind] = true
 	}
-	kinds := make([]string, 0, len(kindSet))
-	for kind := range kindSet {
-		kinds = append(kinds, kind)
-	}
-	sort.Strings(kinds)
+	kinds := slices.Sorted(maps.Keys(kindSet))
 
 	bundles := make(map[int64]*charSnaps, len(chars))
 	out := make([]*charSnaps, 0, len(chars))
@@ -827,11 +825,7 @@ func (app *Application) buildFleet(ctx context.Context, userID int64, bundles []
 		}, " "))
 		rows = append(rows, row)
 	}
-	tags := make([]string, 0, len(tagSeen))
-	for tag := range tagSeen {
-		tags = append(tags, tag)
-	}
-	sort.Strings(tags)
+	tags := slices.Sorted(maps.Keys(tagSeen))
 	w := &fleetWidget{Rows: rows, Tags: tags}
 	var isk float64
 	anyISK := false
@@ -1547,7 +1541,7 @@ func (app *Application) handleHomeLayout(w http.ResponseWriter, r *http.Request)
 			}
 			next := make([]homeLayoutItem, 0, len(layout))
 			seen := make(map[string]bool, len(layout))
-			for _, k := range strings.Split(r.FormValue("ids"), ",") {
+			for k := range strings.SplitSeq(r.FormValue("ids"), ",") {
 				k = strings.TrimSpace(k)
 				d, ok := widgetDefForKey(k)
 				if !ok || seen[k] {
@@ -1591,7 +1585,7 @@ func (app *Application) handleHomeLayout(w http.ResponseWriter, r *http.Request)
 			// a remove does.
 			next := make([]homeLayoutItem, 0, len(layout))
 			seen := make(map[string]bool, len(layout))
-			for _, pair := range strings.Split(r.FormValue("layout"), ",") {
+			for pair := range strings.SplitSeq(r.FormValue("layout"), ",") {
 				k, raw, _ := strings.Cut(strings.TrimSpace(pair), ":")
 				d, ok := widgetDefForKey(k)
 				if !ok || seen[k] {
@@ -1613,7 +1607,7 @@ func (app *Application) handleHomeLayout(w http.ResponseWriter, r *http.Request)
 			// when the card is on the home and the widget declares
 			// the size; the rest are skipped.
 			changed := false
-			for _, pair := range strings.Split(r.FormValue("sizes"), ",") {
+			for pair := range strings.SplitSeq(r.FormValue("sizes"), ",") {
 				k, raw, ok := strings.Cut(strings.TrimSpace(pair), ":")
 				sz, sok := parseWSize(raw)
 				d, dok := widgetDefForKey(k)

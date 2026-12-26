@@ -118,7 +118,7 @@ func validFilterScope(ctx context.Context, app *Application, userID int64, raw s
 		return nil
 	}
 	picked := make(map[int64]bool)
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		if id, err := strconv.ParseInt(strings.TrimSpace(part), 10, 64); err == nil {
 			picked[id] = true
 		}

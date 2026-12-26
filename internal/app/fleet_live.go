@@ -1371,7 +1371,7 @@ func (app *Application) handleFleetLive(w http.ResponseWriter, r *http.Request) 
 // parseFleetTags reads the tag box: comma separated, short, no repeats.
 func parseFleetTags(raw string) []string {
 	var out []string
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		tag := strings.Join(strings.Fields(strings.Map(func(c rune) rune {
 			if unicode.IsControl(c) {
 				return ' '

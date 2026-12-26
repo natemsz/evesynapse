@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	json "github.com/goccy/go-json"
+	"maps"
+	"slices"
 	"time"
 
 	db "evesynapse/internal/db/sqlc"
@@ -276,7 +278,7 @@ func (app *Application) warmIntelNames(ctx context.Context, budget *warmBudget) 
 	resolved := 0
 
 	var missingCorps []int64
-	for _, id := range sortedInt64Keys(corpIDs) {
+	for _, id := range slices.Sorted(maps.Keys(corpIDs)) {
 		if _, ok := app.esi.CachedCorpName(id); !ok {
 			missingCorps = append(missingCorps, id)
 		}
@@ -289,7 +291,7 @@ func (app *Application) warmIntelNames(ctx context.Context, budget *warmBudget) 
 	}
 
 	var missingAlliances []int64
-	for _, id := range sortedInt64Keys(allianceIDs) {
+	for _, id := range slices.Sorted(maps.Keys(allianceIDs)) {
 		if _, ok := app.esi.CachedAllianceName(id); !ok {
 			missingAlliances = append(missingAlliances, id)
 		}
@@ -302,7 +304,7 @@ func (app *Application) warmIntelNames(ctx context.Context, budget *warmBudget) 
 	}
 
 	var missingConstellations []int64
-	for _, id := range sortedInt64Keys(constellationIDs) {
+	for _, id := range slices.Sorted(maps.Keys(constellationIDs)) {
 		if _, ok := app.esi.CachedConstellationName(id); !ok {
 			missingConstellations = append(missingConstellations, id)
 		}

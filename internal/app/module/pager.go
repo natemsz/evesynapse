@@ -44,12 +44,7 @@ func BuildPageNav(page, pages, total int, landTarget string, hrefFor func(int) s
 	if pages <= 1 {
 		return nil
 	}
-	if page < 1 {
-		page = 1
-	}
-	if page > pages {
-		page = pages
-	}
+	page = min(max(page, 1), pages)
 	nav := &PageNav{
 		Page:       page,
 		Pages:      pages,
@@ -79,16 +74,8 @@ func PageParam(page int) string {
 // PageWindow is the slice bounds of page (1-based, clamped) over total
 // rows shown per rows to a page, and the page count (at least 1).
 func PageWindow(page, total, per int) (lo, hi, pages int) {
-	pages = (total + per - 1) / per
-	if pages < 1 {
-		pages = 1
-	}
-	if page < 1 {
-		page = 1
-	}
-	if page > pages {
-		page = pages
-	}
+	pages = max((total+per-1)/per, 1)
+	page = min(max(page, 1), pages)
 	lo = (page - 1) * per
 	hi = min(lo+per, total)
 	return lo, hi, pages

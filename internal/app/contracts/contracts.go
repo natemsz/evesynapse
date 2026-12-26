@@ -173,10 +173,6 @@ func contractShows(row contractRow) []string {
 	return keys
 }
 
-func containsShow(keys []string, show string) bool {
-	return slices.Contains(keys, show)
-}
-
 // contractFilters builds the chips: All plus every type, then every
 // whose-filter, each with its count. A chip with nothing behind it
 // stays off the bar unless it is the one in force.
@@ -448,7 +444,7 @@ func (app *mod) fillContracts(ctx context.Context, view *contractsView, contract
 		for _, key := range contractShows(row) {
 			counts[key]++
 		}
-		if show != "" && !containsShow(contractShows(row), show) {
+		if show != "" && !slices.Contains(contractShows(row), show) {
 			continue
 		}
 		row.Href = view.ListHref + "&contract=" + strconv.FormatInt(c.ContractID, 10)

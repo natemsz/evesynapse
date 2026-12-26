@@ -255,7 +255,7 @@ func foldAssetLocationValues(items []esi.Asset, isShip func(typeID int64) bool, 
 	placeOf := func(it esi.Asset) (int64, string, bool) {
 		cur := it
 		top := true
-		for depth := 0; depth < assetNestMax; depth++ {
+		for range assetNestMax {
 			parent, inside := byID[cur.LocationID]
 			if !inside || parent.ItemID == cur.ItemID {
 				break
@@ -338,7 +338,7 @@ func foldAssetItemValues(items []esi.Asset, m assetFoldMeta) []assetItemFold {
 	placeOf := func(it esi.Asset) (int64, string, []esi.Asset) {
 		cur := it
 		var containers []esi.Asset
-		for depth := 0; depth < assetNestMax; depth++ {
+		for range assetNestMax {
 			parent, inside := byID[cur.LocationID]
 			if !inside || parent.ItemID == cur.ItemID {
 				break

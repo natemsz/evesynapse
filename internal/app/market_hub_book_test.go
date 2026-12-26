@@ -25,15 +25,15 @@ func heldViewBook() *hubBook {
 	}
 	page := make([]esi.MarketOrder, 0, 65_000)
 	id := int64(1)
-	for i := 0; i < 10_000; i++ {
+	for i := range 10_000 {
 		page = append(page, order(id, 34, 5+float64(i)*0.01, false))
 		id++
 	}
-	for i := 0; i < 5_000; i++ {
+	for i := range 5_000 {
 		page = append(page, order(id, 34, 4.9-float64(i)*0.0005, true))
 		id++
 	}
-	for i := 0; i < 50_000; i++ {
+	for i := range 50_000 {
 		page = append(page, order(id, 35+int64(i%500), 100+float64(i%97), i%3 == 0))
 		id++
 	}

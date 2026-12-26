@@ -64,7 +64,7 @@ func TestHomeWidgetDeclarationsHoldTheirContract(t *testing.T) {
 			if f.Says == "" {
 				t.Errorf("widget %q form %q says nothing for the size picker", id, f.Name)
 			}
-			for _, raw := range strings.Fields(f.Sizes) {
+			for raw := range strings.FieldsSeq(f.Sizes) {
 				s, _ := parseWSize(raw)
 				if other, dup := seen[s]; dup {
 					t.Errorf("widget %q draws %s in both %q and %q", id, s, other, f.Name)

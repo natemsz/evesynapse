@@ -383,12 +383,7 @@ func parseRollBands(q url.Values) (mins, maxs map[int64]float64) {
 		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
 			continue
 		}
-		if v < 0 {
-			v = 0
-		}
-		if v > 100 {
-			v = 100
-		}
+		v = min(max(v, 0), 100)
 		dst[id] = v / 100
 	}
 	return mins, maxs

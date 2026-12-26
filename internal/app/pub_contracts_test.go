@@ -13,8 +13,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -92,10 +93,7 @@ func (f *pubFixture) RoundTrip(req *http.Request) (*http.Response, error) {
 		start := (page - 1) * f.pageSize
 		var slice []esi.PublicContract
 		if start < len(all) {
-			end := start + f.pageSize
-			if end > len(all) {
-				end = len(all)
-			}
+			end := min(start+f.pageSize, len(all))
 			slice = all[start:end]
 		}
 		if slice == nil {
@@ -152,9 +150,7 @@ func (f *pubFixture) calls() (list, items, bids, dogma map[int64]int) {
 	defer f.mu.Unlock()
 	cp := func(m map[int64]int) map[int64]int {
 		out := make(map[int64]int, len(m))
-		for k, v := range m {
-			out[k] = v
-		}
+		maps.Copy(out, m)
 		return out
 	}
 	return cp(f.listCalls), cp(f.itemsCalls), cp(f.bidsCalls), cp(f.dogmaCalls)
@@ -566,7 +562,7 @@ func TestPubContractRegionOrderHubsFirst(t *testing.T) {
 	}
 	ids := make([]int64, 0, len(got))
 	ids = append(ids, got...)
-	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	slices.Sort(ids)
 	if fmt.Sprint(ids) != fmt.Sprint([]int64{10000001, 10000002, 10000030, 10000042, 10000047}) {
 		t.Fatal("region order lost or duplicated a region")
 	}

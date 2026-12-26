@@ -282,10 +282,7 @@ func BuildCSVRows(ctx context.Context, deps module.Deps, limit int) ([]ideas.Row
 		capN = tradeIdeasPageCSVRows
 	}
 	minIsk := float64(markethistory.DefaultMinISK(forgeRegionID))
-	primaryCap := int64(max(capN*2, rowLimit))
-	if primaryCap > 400 {
-		primaryCap = 400
-	}
+	primaryCap := min(int64(max(capN*2, rowLimit)), 400)
 	opp, err := q.ListScannerOpportunities(ctx, db.ListScannerOpportunitiesParams{
 		RegionID:  forgeRegionID,
 		Cutoff:    time.Now().UTC().Add(-3 * 24 * time.Hour),

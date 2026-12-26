@@ -70,7 +70,7 @@ func TestLiveFeedHubPinsNonBlockingPublishAndScope(t *testing.T) {
 	if !ok {
 		t.Fatal("slow subscribe refused")
 	}
-	for i := 0; i < liveFeedChanCap; i++ {
+	for range liveFeedChanCap {
 		slow.ch <- []byte("x")
 	}
 	done := make(chan error, 1)

@@ -35,7 +35,7 @@ func TestViewCacheSingleflight(t *testing.T) {
 	const callers = 8
 	var wg sync.WaitGroup
 	wg.Add(callers)
-	for i := 0; i < callers; i++ {
+	for range callers {
 		go func() {
 			defer wg.Done()
 			got := c.GetOrBuild("same", func() (*int, bool) {

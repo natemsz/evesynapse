@@ -10,7 +10,9 @@ package piplan
 
 import (
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -329,12 +331,7 @@ func RequiredRaws(target string) []string {
 		}
 	}
 	walk(target)
-	out := make([]string, 0, len(seen))
-	for k := range seen {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
+	return slices.Sorted(maps.Keys(seen))
 }
 
 // ChainNodes returns the full dependency closure of target
@@ -504,12 +501,7 @@ type Settings struct {
 }
 
 func (s Settings) normalized() Settings {
-	if s.CCLevel < 0 {
-		s.CCLevel = 0
-	}
-	if s.CCLevel > 5 {
-		s.CCLevel = 5
-	}
+	s.CCLevel = min(max(s.CCLevel, 0), 5)
 	if s.HeadsPerECU < 1 {
 		s.HeadsPerECU = 10
 	}
@@ -759,11 +751,7 @@ func suggestColonies(target string, plan *Plan, s Settings, cc CommandCenter) []
 			}
 		}
 	}
-	p1Names := make([]string, 0, len(p1Raw))
-	for p1 := range p1Raw {
-		p1Names = append(p1Names, p1)
-	}
-	sort.Strings(p1Names)
+	p1Names := slices.Sorted(maps.Keys(p1Raw))
 
 	var out []ColonyPlan
 	ecu := Facilities["Extractor Control Unit"]

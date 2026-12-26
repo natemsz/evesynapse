@@ -91,12 +91,7 @@ const demoItemBase = int64(900000000000)
 var skillSP = []int64{0, 250, 1414, 8000, 45255, 256000}
 
 func spAtLevel(rank float64, level int64) int64 {
-	if level < 0 {
-		level = 0
-	}
-	if level > 5 {
-		level = 5
-	}
+	level = min(max(level, 0), 5)
 	return int64(math.Round(float64(skillSP[level]) * rank))
 }
 

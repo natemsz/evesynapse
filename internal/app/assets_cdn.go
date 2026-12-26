@@ -106,8 +106,8 @@ func scopeSelector(selectors string) string {
 	parts := strings.Split(selectors, ",")
 	for i, s := range parts {
 		s = strings.TrimSpace(s)
-		if strings.HasPrefix(s, "html") {
-			parts[i] = assetsOnScope + strings.TrimPrefix(s, "html")
+		if after, ok := strings.CutPrefix(s, "html"); ok {
+			parts[i] = assetsOnScope + after
 		} else {
 			parts[i] = assetsOnScope + " " + s
 		}
@@ -157,7 +157,7 @@ func wallpaperRules(src, base string, every bool) string {
 		case strings.HasPrefix(prelude, "@"):
 		case strings.Contains(body, "/static/bg"):
 			var kept []string
-			for _, decl := range strings.Split(body, ";") {
+			for decl := range strings.SplitSeq(body, ";") {
 				decl = strings.TrimSpace(decl)
 				if decl != "" && (every || strings.HasPrefix(decl, "background-image")) {
 					kept = append(kept, strings.ReplaceAll(decl, `"/static/`, `"`+base+`/static/`))

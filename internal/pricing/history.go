@@ -72,10 +72,7 @@ func ComputeRollingDailySeries(regionID, typeID int32, bars []HistoryBar) []Dail
 	}
 	out := make([]DailyPricePoint, 0, len(active))
 	for i := range active {
-		start := i + 1 - HistoryWindowActiveDays
-		if start < 0 {
-			start = 0
-		}
+		start := max(i+1-HistoryWindowActiveDays, 0)
 		window := active[start : i+1]
 		barDate := truncateUTC(active[i].Date)
 		a := computeAnchorFromWindow(regionID, typeID, window, barDate.Add(12*time.Hour))

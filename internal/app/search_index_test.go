@@ -124,7 +124,7 @@ func TestSearchIndexMatchesSQLPath(t *testing.T) {
 
 	// Past the SQL window: 150 more matching pilots, ids rising
 	// as names fall, so the first 100 by id hold the worst names.
-	for i := 0; i < 150; i++ {
+	for i := range 150 {
 		seedPilot(94000000+int64(i), pilotPayload{
 			Profile: esi.Character{Name: fmt.Sprintf("Parity Pilot %03d", 150-i)},
 		})

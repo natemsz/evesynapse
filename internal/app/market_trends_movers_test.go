@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"maps"
 	"math"
 	"net/http"
 	"strings"
@@ -198,7 +199,7 @@ func TestTrendsIngestRankingAndWhatChangedFilter(t *testing.T) {
 	makeOrdersIn := func(regionID, baseID, typeID int64, sell, buy float64, vol int64) []esi.MarketOrder {
 		h := hubs[regionID]
 		var out []esi.MarketOrder
-		for i := int64(0); i < 6; i++ {
+		for i := range int64(6) {
 			out = append(out,
 				esi.MarketOrder{OrderID: baseID + i, TypeID: typeID, Price: sell, VolumeRemain: vol, LocationID: h[0], SystemID: h[1], Range: "station"},
 				esi.MarketOrder{OrderID: baseID + 50 + i, TypeID: typeID, IsBuyOrder: true, Price: buy, VolumeRemain: vol, LocationID: h[0], SystemID: h[1], Range: "station"},
@@ -353,9 +354,7 @@ func TestTrendsIngestRankingAndWhatChangedFilter(t *testing.T) {
 	}
 	runWidget := func(opts map[string]string) *moversWidgetView {
 		o := def.defaultOptions()
-		for k, v := range opts {
-			o[k] = v
-		}
+		maps.Copy(o, opts)
 		in := &widgetInput{
 			Opts:  o,
 			Forms: []string{"small", "tall", "medium", "large"},

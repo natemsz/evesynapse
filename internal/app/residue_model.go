@@ -291,7 +291,7 @@ func (app *Application) residueEngine(_ context.Context) residueEngine {
 // field that is the word itself, trimmed of the punctuation
 // a paste drags with it.
 func mentionsGate(text string) bool {
-	for _, f := range strings.Fields(strings.ToLower(text)) {
+	for f := range strings.FieldsSeq(strings.ToLower(text)) {
 		if strings.Trim(f, ",.;:*!()[]?\"'") == "gate" {
 			return true
 		}
@@ -514,12 +514,7 @@ func residueTextHash(text string) string {
 
 // residueBackoff is the wait after the nth failed pass.
 func residueBackoff(attempts int32) time.Duration {
-	if attempts < 1 {
-		attempts = 1
-	}
-	if attempts > 5 {
-		attempts = 5
-	}
+	attempts = min(max(attempts, 1), 5)
 	return residueBackoffBase << (attempts - 1)
 }
 

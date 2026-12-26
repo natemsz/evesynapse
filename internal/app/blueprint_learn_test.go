@@ -24,7 +24,7 @@ func TestBlueprintXGOBoostMonotoneAndGate(t *testing.T) {
 	// Build a synthetic researched BPO corpus where market prices sit ~1.8x
 	// above the static formula at high ME/TE and ~1.1x at low ME/TE.
 	var bpoRows []bpLearnRow
-	for i := 0; i < 160; i++ {
+	for i := range 160 {
 		me := int16(1 + (i % 10))
 		te := int16(2 * (1 + ((i / 3) % 10)))
 		k := pricing.BlueprintKey{TypeID: int32(1000 + (i % 20)), IsCopy: false, ME: me, TE: te}
@@ -78,7 +78,7 @@ func TestBlueprintXGOBoostMonotoneAndGate(t *testing.T) {
 
 	// Copy monotonicity check: runs 1..10 at fixed ME/TE must never decrease.
 	var copyRows []bpLearnRow
-	for i := 0; i < 160; i++ {
+	for i := range 160 {
 		runs := int32(1 + (i % 10))
 		me := int16(i % 11)
 		te := int16(2 * ((i / 2) % 11))

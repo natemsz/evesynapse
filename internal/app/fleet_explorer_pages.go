@@ -635,13 +635,13 @@ func (app *Application) fleetExplorerFor(ctx context.Context, view *fleetReportV
 		series, per = [3][]int64{d.IskKill, d.IskLoss, make([]int64, n)}, 1
 	}
 	var top int64
-	for i := 0; i < n; i++ {
+	for i := range n {
 		top = max(top, series[0][i]/per, series[1][i]/per, series[2][i]/per)
 	}
 	ceil := niceCeil(float64(max(top, 1)))
 	line := func(v []int64) string {
 		var b strings.Builder
-		for i := 0; i < n; i++ {
+		for i := range n {
 			xp := 0.0
 			if n > 1 {
 				xp = float64(i) * fleetChartW / float64(n-1)
@@ -774,7 +774,7 @@ func (app *Application) fleetExplorerFor(ctx context.Context, view *fleetReportV
 		ISK    bool    `json:"isk,omitempty"`
 	}
 	z := zoomData{Start: d.Start, Length: length, Out: make([]int64, n), In: make([]int64, n), Reps: make([]int64, n), ISK: x.Chart.ISK}
-	for i := 0; i < n; i++ {
+	for i := range n {
 		z.Out[i], z.In[i], z.Reps[i] = series[0][i]/per, series[1][i]/per, series[2][i]/per
 	}
 	if raw, err := json.Marshal(z); err == nil {

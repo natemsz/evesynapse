@@ -196,10 +196,7 @@ func (app *Application) refreshFallbackPrices(ctx context.Context) bool {
 		return keys[i].TypeID < keys[j].TypeID
 	})
 	for start := 0; start < len(keys); start += sweepBatchSize {
-		end := start + sweepBatchSize
-		if end > len(keys) {
-			end = len(keys)
-		}
+		end := min(start+sweepBatchSize, len(keys))
 		chunk := keys[start:end]
 		n := len(chunk)
 		regIDs := make([]int64, n)

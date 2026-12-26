@@ -230,7 +230,7 @@ func parseChangelog(src string) *changelogIndex {
 	curCat := ""
 	var revisions []*changelogRevision
 
-	for _, rawLine := range strings.Split(src, "\n") {
+	for rawLine := range strings.SplitSeq(src, "\n") {
 		line := strings.TrimSpace(rawLine)
 		if m := reChangelogVersion.FindStringSubmatch(line); m != nil {
 			rel, _ := strconv.Atoi(m[1])
@@ -258,8 +258,8 @@ func parseChangelog(src string) *changelogIndex {
 			curCat = ""
 			continue
 		}
-		if strings.HasPrefix(line, "### ") {
-			curCat = strings.TrimSpace(strings.TrimPrefix(line, "### "))
+		if after, ok := strings.CutPrefix(line, "### "); ok {
+			curCat = strings.TrimSpace(after)
 			continue
 		}
 		if strings.HasPrefix(line, "* ") || strings.HasPrefix(line, "- ") {

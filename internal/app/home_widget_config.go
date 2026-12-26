@@ -5,7 +5,9 @@ import (
 	"errors"
 	"evesynapse/internal/app/module"
 	"io"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -86,10 +88,8 @@ func scopeOnAccount(v string, chars []db.Character) bool {
 		}
 	case strings.HasPrefix(v, scopeTagPfx):
 		tag := strings.TrimPrefix(v, scopeTagPfx)
-		for _, t := range userTags(chars) {
-			if t == tag {
-				return true
-			}
+		if slices.Contains(userTags(chars), tag) {
+			return true
 		}
 	}
 	return false
@@ -107,12 +107,7 @@ func applyScope(v string, chars []db.Character, bundles []*charSnaps) ([]db.Char
 	case strings.HasPrefix(v, scopeTagPfx):
 		tag := strings.TrimPrefix(v, scopeTagPfx)
 		keep = func(c db.Character) bool {
-			for _, t := range splitTags(c.Tags) {
-				if t == tag {
-					return true
-				}
-			}
-			return false
+			return slices.Contains(splitTags(c.Tags), tag)
 		}
 		scope = widgetScope{Value: v, Tag: tag}
 	default:
@@ -244,7 +239,7 @@ func (d *homeWidgetDef) settingsView(key string, opts widgetOptions, chars []db.
 			picked := map[string]bool{cur: true}
 			if o.Kind == optKindMulti {
 				picked = map[string]bool{}
-				for _, p := range strings.Split(cur, ",") {
+				for p := range strings.SplitSeq(cur, ",") {
 					picked[p] = true
 				}
 			}
@@ -270,9 +265,7 @@ func (d *homeWidgetDef) settingsView(key string, opts widgetOptions, chars []db.
 // one value per pick behind an empty marker.
 func (d *homeWidgetDef) formOptions(form map[string][]string, stored widgetOptions, chars []db.Character) (opts widgetOptions, ok bool) {
 	out := make(widgetOptions, len(stored))
-	for k, v := range stored {
-		out[k] = v
-	}
+	maps.Copy(out, stored)
 	for _, o := range d.Options {
 		vals, ok := form[o.Key]
 		if !ok || len(vals) == 0 {

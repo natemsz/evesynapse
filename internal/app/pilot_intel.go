@@ -337,7 +337,7 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 // window (wrapping midnight) with the most kills.
 func peakHours(hours []pilotHour) string {
 	best, at := int64(0), 0
-	for h := 0; h < 24; h++ {
+	for h := range 24 {
 		s := hours[h].N + hours[(h+1)%24].N + hours[(h+2)%24].N
 		if s > best {
 			best, at = s, h

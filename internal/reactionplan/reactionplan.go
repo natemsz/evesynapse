@@ -279,10 +279,7 @@ func Quantity(base, runs int64, materialFactor float64) int64 {
 	if base <= 0 || runs <= 0 {
 		return 0
 	}
-	q := int64(math.Ceil(round2(float64(base) * float64(runs) * materialFactor)))
-	if q < runs {
-		q = runs
-	}
+	q := max(int64(math.Ceil(round2(float64(base)*float64(runs)*materialFactor))), runs)
 	return q
 }
 

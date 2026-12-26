@@ -2,6 +2,7 @@ package fit
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -251,11 +252,7 @@ func (f *fitting) applyBuffs(fleet []BuffValue) {
 	if len(byID) == 0 {
 		return
 	}
-	ids := make([]int64, 0, len(byID))
-	for id := range byID {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
+	ids := slices.Sorted(maps.Keys(byID))
 
 	atShip := make([]*entity, 0, len(f.fitted)+len(f.charges))
 	atShip = append(atShip, f.fitted...)

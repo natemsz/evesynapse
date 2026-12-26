@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"html/template"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -132,12 +133,7 @@ type widgetInput struct {
 // Draws reports whether this render draws the named form, so a builder
 // can skip data no drawn form shows.
 func (in *widgetInput) Draws(form string) bool {
-	for _, f := range in.Forms {
-		if f == form {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(in.Forms, form)
 }
 
 // widgetQuiet is implemented by widget data that can have nothing to
@@ -307,7 +303,7 @@ func registerHomeWidget(def homeWidgetDef) {
 		if f.GrowRows < 0 || (f.GrowRows > 0 && !f.Grow) {
 			panic(fmt.Sprintf("home widget %s: form %s caps rows without growing", def.ID, f.Name))
 		}
-		for _, raw := range strings.Fields(f.Sizes) {
+		for raw := range strings.FieldsSeq(f.Sizes) {
 			s, ok := parseWSize(raw)
 			if !ok {
 				panic(fmt.Sprintf("home widget %s: form %s lists malformed size %q", def.ID, f.Name, raw))
@@ -540,7 +536,7 @@ func (d *homeWidgetDef) narrowSize(s wSize) (wSize, bool) {
 	if !ok {
 		return wSize{}, false
 	}
-	for _, raw := range strings.Fields(d.Forms[i].Sizes) {
+	for raw := range strings.FieldsSeq(d.Forms[i].Sizes) {
 		if fs, _ := parseWSize(raw); fs.W < 2 {
 			return wSize{}, false
 		}

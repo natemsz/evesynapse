@@ -813,12 +813,7 @@ func (app *plans) handleSkillPlanItemAdd(w http.ResponseWriter, r *http.Request)
 		skillPlansRedirect(w, r, characterID, 0)
 		return
 	}
-	if level < 1 {
-		level = 1
-	}
-	if level > 5 {
-		level = 5
-	}
+	level = min(max(level, 1), 5)
 	// Only real skills can enter a plan (the browser/editor search
 	// only offers them; a crafted POST gets the same answer).
 	addGraph := module.NewSDESkillGraph(ctx, app.queries, "skill plans")

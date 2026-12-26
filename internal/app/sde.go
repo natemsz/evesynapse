@@ -985,13 +985,7 @@ func (parsed *parsedSDE) buildSkillRows() {
 			if skillID <= 0 {
 				continue
 			}
-			level := int64(attrs[pair[1]])
-			if level < 1 {
-				level = 1
-			}
-			if level > 5 {
-				level = 5
-			}
+			level := min(max(int64(attrs[pair[1]]), 1), 5)
 			key := [2]int64{typeID, skillID}
 			if level > levels[key] {
 				levels[key] = level
@@ -1035,12 +1029,12 @@ func (app *Application) storeSDE(ctx context.Context, base string, parsed *parse
 
 	insert := func(query string, n int, fill func(i int) []any) error {
 		batch := &pgx.Batch{}
-		for i := 0; i < n; i++ {
+		for i := range n {
 			batch.Queue(query, fill(i)...)
 		}
 		br := tx.SendBatch(ctx, batch)
 		defer br.Close()
-		for i := 0; i < n; i++ {
+		for i := range n {
 			if _, err := br.Exec(); err != nil {
 				return fmt.Errorf("insert row %d of %s: %w", i, query, err)
 			}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	json "github.com/goccy/go-json"
 	"html/template"
+	"maps"
 	"math"
 	"net/http"
 	"slices"
@@ -382,11 +383,7 @@ func piOwnedPlanetTypes(ctx context.Context, deps module.Deps, ch db.Character) 
 // SDE does not carry (or before the SDE is imported), so a
 // failed or empty read just returns less.
 func VolumesByName(ctx context.Context, deps module.Deps) map[string]float64 {
-	names := make([]string, 0, len(piplan.AllCommodities))
-	for n := range piplan.AllCommodities {
-		names = append(names, n)
-	}
-	sort.Strings(names)
+	names := slices.Sorted(maps.Keys(piplan.AllCommodities))
 	out := map[string]float64{}
 	types, err := deps.DB().ListSDETypesByNames(ctx, names)
 	if err != nil {
@@ -427,11 +424,7 @@ func piPricesByName(ctx context.Context, deps module.Deps, now time.Time) (map[s
 // and clamped Buy (instant cash-out) prices for every PI commodity in one
 // bounded GetItemPrices lookup.
 func piPricesByNameSides(ctx context.Context, deps module.Deps, now time.Time) (map[string]float64, map[string]float64, map[string]int64, string, string) {
-	names := make([]string, 0, len(piplan.AllCommodities))
-	for n := range piplan.AllCommodities {
-		names = append(names, n)
-	}
-	sort.Strings(names)
+	names := slices.Sorted(maps.Keys(piplan.AllCommodities))
 	sellOut := map[string]float64{}
 	buyOut := map[string]float64{}
 	idByName := map[string]int64{}

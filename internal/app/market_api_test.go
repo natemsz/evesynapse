@@ -95,7 +95,7 @@ func TestMarketAPIAccessAndPricing(t *testing.T) {
 	}
 
 	// Quota of 3: one spent above, two more pass, the fourth is refused.
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		if rec := do("GET", "api.example.test", "/api/market/v1/key", key, "", ""); rec.Code != http.StatusOK {
 			t.Fatalf("request %d: status %d", i+2, rec.Code)
 		}

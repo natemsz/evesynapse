@@ -272,12 +272,7 @@ func SwarmCheckDraw(trust float64, total int64, r float64) bool {
 		return true
 	}
 	p := 1 - trust
-	if p < SwarmSampleMin {
-		p = SwarmSampleMin
-	}
-	if p > SwarmSampleMax {
-		p = SwarmSampleMax
-	}
+	p = min(max(p, SwarmSampleMin), SwarmSampleMax)
 	return r < p
 }
 

@@ -766,7 +766,7 @@ func TestSwarmPullRestsFailingPeer(t *testing.T) {
 		t.Fatalf("approve peer: %v", err)
 	}
 	mod := swarm.StateFor(app)
-	for i := 0; i < 6; i++ {
+	for range 6 {
 		pctx, cancel := context.WithTimeout(ctx, 150*time.Millisecond)
 		mod.SwarmPullOne(pctx, swarm.SwarmKindCorporation, "98000001")
 		cancel()
@@ -808,7 +808,7 @@ func TestSwarmGossipTimeDrawnOnce(t *testing.T) {
 	}
 	// Anywhere inside the window the answer is settled by the one
 	// draw: before it never, from it always, however often asked.
-	for i := 0; i < 500; i++ {
+	for i := range 500 {
 		if swarm.StateFor(app).SwarmGossipDue(ctx, next.Add(-time.Second)) {
 			t.Fatalf("check %d: due a second before the drawn time", i)
 		}
@@ -1374,7 +1374,7 @@ func TestSwarmWaitingIsNotDeferring(t *testing.T) {
 	if err := swarm.StateFor(app).StageSwarmEntry(ctx, entry, peer.ID, now); err != nil {
 		t.Fatalf("stage: %v", err)
 	}
-	for pass := 0; pass < swarm.MaxSwarmDeferrals+2; pass++ {
+	for range swarm.MaxSwarmDeferrals + 2 {
 		swarm.StateFor(app).SwarmSpotCheck(ctx, &fetchBudget{left: 0}, nil, now)
 	}
 	if staged := stagedKeys(t, app); len(staged) != 1 {
@@ -1707,7 +1707,7 @@ func TestSwarmPullTakesPeersInTurn(t *testing.T) {
 	hits := map[string]int{}
 	var hitsMu sync.Mutex
 	total := swarm.MaxSwarmPullPeersPerCycle + 1
-	for i := 0; i < total; i++ {
+	for i := range total {
 		id := fmt.Sprintf("peer-%d", i)
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			hitsMu.Lock()
@@ -1741,7 +1741,7 @@ func TestSwarmPullTakesPeersInTurn(t *testing.T) {
 	for c := 1; c < total; c++ {
 		swarm.StateFor(app).SwarmPull(ctx, now.Add(time.Duration(c)*time.Minute))
 	}
-	for i := 0; i < total; i++ {
+	for i := range total {
 		if hits[fmt.Sprintf("peer-%d", i)] != 1 {
 			t.Fatalf("after %d cycles peer-%d has been asked %d times, want its one probe: %v", total, i, hits[fmt.Sprintf("peer-%d", i)], hits)
 		}
@@ -1810,7 +1810,7 @@ func TestSwarmDirectoryLeavesTheDataRotation(t *testing.T) {
 		t.Fatalf("queue a want: %v", err)
 	}
 
-	for cycle := 0; cycle < 4; cycle++ {
+	for cycle := range 4 {
 		swarm.StateFor(app).SwarmPull(ctx, now.Add(time.Duration(cycle)*time.Minute))
 	}
 	if hits["peer-directory"] != 1 {
@@ -1851,14 +1851,14 @@ func TestSwarmUncheckableEntriesTakeNoCheckSlot(t *testing.T) {
 	p.pinA(t)
 	now := time.Now().UTC()
 	// Older, so they head the queue.
-	for i := 0; i < swarm.MaxSwarmSpotPerCycle; i++ {
+	for i := range swarm.MaxSwarmSpotPerCycle {
 		id := fmt.Sprintf("%d", 1035000000001+i)
 		entry := signedBy(t, swarm.StateFor(p.a).SwarmID, swarm.SwarmKindStructure, id, `{"structure_id":`+id+`,"name":"Structure `+id+`"}`, now.Add(-2*time.Hour))
 		if err := swarm.StateFor(p.b).StageSwarmEntry(ctx, entry, p.idA, now.Add(-time.Hour)); err != nil {
 			t.Fatalf("stage structure: %v", err)
 		}
 	}
-	for i := 0; i < swarm.MaxSwarmSpotPerCycle; i++ {
+	for i := range swarm.MaxSwarmSpotPerCycle {
 		typeID := int64(987000 + i)
 		id := fmt.Sprintf("%d", typeID)
 		seedStaticTypeName(t, p.b, typeID, "Type "+id)

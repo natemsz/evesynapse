@@ -395,7 +395,7 @@ func TestSwarmPairSustainedPoisonExcludes(t *testing.T) {
 
 	// Ten poisoned rounds: every one discarded, the eleventh
 	// never pulled (A leaves the pull set on exclusion).
-	for i := 0; i < swarm.SwarmTrustMinChecks; i++ {
+	for i := range swarm.SwarmTrustMinChecks {
 		p.pullStages(t, []swarm.SwarmPullKey{{Kind: swarm.SwarmKindHistory, Key: "10000002/34"}})
 		if got := p.spotRuns(t); got != 0 {
 			t.Fatalf("round %d: applied poison", i)

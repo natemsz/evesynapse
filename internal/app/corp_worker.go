@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"sort"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -554,7 +553,7 @@ func (app *Application) warmCorpAssetNames(ctx context.Context, ch db.Character,
 	if len(missing) == 0 {
 		return
 	}
-	sort.Slice(missing, func(i, j int) bool { return missing[i] < missing[j] })
+	slices.Sort(missing)
 	if len(missing) > maxCorpAssetNameItemsPerCycle {
 		missing = missing[:maxCorpAssetNameItemsPerCycle]
 	}

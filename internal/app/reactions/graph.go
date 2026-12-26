@@ -3,6 +3,8 @@ package reactions
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -153,12 +155,7 @@ func readGraph(ctx context.Context, deps module.Deps) (*graph, error) {
 
 // typeIDs is every type the formulas touch: products and inputs.
 func (g *graph) typeIDs() []int64 {
-	out := make([]int64, 0, len(g.names))
-	for id := range g.names {
-		out = append(out, id)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
-	return out
+	return slices.Sorted(maps.Keys(g.names))
 }
 
 // name is a type's name, or its ID when the SDE has none.

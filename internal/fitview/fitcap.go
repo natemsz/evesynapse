@@ -150,7 +150,7 @@ func fitCapRunFrom(key, label string, res *fit.Result, cycles []fit.CapCycle, en
 		run.Hi[slot] = math.Max(run.Hi[slot], level/capMax*100)
 		// Boosters first: a module starting in the same instant sees
 		// the injected capacitor.
-		for pass := 0; pass < 2; pass++ {
+		for pass := range 2 {
 			for i, c := range cycles {
 				if (pass == 0) != (c.Inject > 0) || t+1e-9 < next[i] {
 					continue

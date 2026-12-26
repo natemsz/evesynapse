@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"maps"
 	"math"
 	"net/http"
 	"slices"
@@ -87,10 +88,7 @@ func (app *Application) resolveUniverseNamesLimited(ctx context.Context, allowan
 	ids = slices.DeleteFunc(slices.Clone(ids), func(id int64) bool { return id <= 0 || id > math.MaxInt32 })
 	ids = app.dropUnnamedIDs(ctx, ids)
 	for start := 0; start < len(ids); start += universeNamesChunk {
-		end := start + universeNamesChunk
-		if end > len(ids) {
-			end = len(ids)
-		}
+		end := min(start+universeNamesChunk, len(ids))
 		switch app.resolveNameBatch(ctx, allowance, ids[start:end], out) {
 		case nameBatchLimited:
 			return out, true
@@ -167,9 +165,7 @@ func (app *Application) resolveCorpNames(ctx context.Context, allowance *fetchBu
 		}
 	}
 	resolved, limited := app.resolveUniverseNamesLimited(ctx, allowance, missing)
-	for id, name := range resolved {
-		out[id] = name
-	}
+	maps.Copy(out, resolved)
 	if len(missing) > 0 {
 		logging.Debugf("names: bulk-resolved %d of %d uncached corporation names", len(resolved), len(missing))
 	}

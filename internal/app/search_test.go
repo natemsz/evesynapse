@@ -578,7 +578,7 @@ func TestTopbarSearchRecordNameWindow(t *testing.T) {
 
 	// 105 noise pilots whose payloads mention "pro" outside the
 	// name field (their corporation), with IDs below the target.
-	for i := 0; i < 105; i++ {
+	for i := range 105 {
 		payload, err := json.Marshal(pilotPayload{
 			Profile: esi.Character{Name: "Noise Pilot"},
 			Corp:    esi.Corporation{Name: "Pro Noise Corp"},

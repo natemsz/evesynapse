@@ -244,7 +244,7 @@ func TestIntelPairCapAtRedemption(t *testing.T) {
 	ctx := context.Background()
 	u, _ := q.CreateUser(ctx)
 
-	for i := 0; i < intelMaxTokens; i++ {
+	for i := range intelMaxTokens {
 		full, err := newIntelToken()
 		if err != nil {
 			t.Fatal(err)

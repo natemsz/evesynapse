@@ -593,7 +593,7 @@ func loadSignUpPolicy(getenv func(string) string) signUpPolicy {
 // here is an error for the caller to act on.
 func parseIDList(raw string) (map[int64]bool, error) {
 	out := map[int64]bool{}
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue
@@ -612,7 +612,7 @@ func parseIDList(raw string) (map[int64]bool, error) {
 // list means nobody is admin.
 func parseAdminCharIDs(raw string) map[int64]bool {
 	out := map[int64]bool{}
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue
@@ -662,7 +662,7 @@ const defaultOpsManagerRole = "Director"
 // role names ("Director,Personnel_Manager"); empty means the default.
 func parseRoleList(raw string) []string {
 	var out []string
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		if role := strings.TrimSpace(part); role != "" {
 			out = append(out, role)
 		}

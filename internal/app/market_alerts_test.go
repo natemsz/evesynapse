@@ -319,7 +319,7 @@ func seedMarketSignals(t *testing.T, q *db.Queries, userID int64, undercutOrders
 		t.Fatalf("seed type name: %v", err)
 	}
 	now := time.Now().UTC()
-	for i := 0; i < undercutOrders; i++ {
+	for i := range undercutOrders {
 		if err := q.UpsertOrderHealth(ctx, db.UpsertOrderHealthParams{
 			CharacterID: fixtureCharA, OrderID: int64(700 + i), TypeID: 34,
 			RegionID: 10000002, LocationID: 60003760, MyPrice: 10,

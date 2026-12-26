@@ -143,7 +143,7 @@ func buildAgendaWidget(ctx context.Context, app *Application, in *widgetInput) a
 	v := &agendaView{Window: map[time.Duration]string{24 * time.Hour: "24 hours", 72 * time.Hour: "3 days", 7 * 24 * time.Hour: "7 days"}[span]}
 	v.Empty = wEmpty{Text: "Nothing coming up in the next " + v.Window + "."}
 	wants := map[string]bool{}
-	for _, k := range strings.Split(in.Opts.Get("kinds"), ",") {
+	for k := range strings.SplitSeq(in.Opts.Get("kinds"), ",") {
 		wants[k] = true
 	}
 	viewer := viewerChars(in.Chars)
@@ -346,10 +346,7 @@ func agendaByDay(items []agendaItem, now time.Time, span time.Duration) []agenda
 		}
 	}
 	for _, it := range items {
-		i := int(it.at.UTC().Truncate(24*time.Hour).Sub(today) / (24 * time.Hour))
-		if i < 0 {
-			i = 0
-		}
+		i := max(int(it.at.UTC().Truncate(24*time.Hour).Sub(today)/(24*time.Hour)), 0)
 		if i < n {
 			days[i].Items = append(days[i].Items, it)
 		}

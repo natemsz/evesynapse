@@ -140,7 +140,7 @@ func TestAbyssalTobitAndBaitResistance(t *testing.T) {
 	// Add 50 delusional expired listings asking 10x truth (log +2.3).
 	withExpired := append([]abyssalLearnRow(nil), clean...)
 	t0 := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
-	for i := 0; i < 50; i++ {
+	for i := range 50 {
 		withExpired = append(withExpired, abyssalLearnRow{
 			ItemID:   int64(9000 + i),
 			IssuerID: int64(8000 + i),
@@ -163,7 +163,7 @@ func TestAbyssalTobitAndBaitResistance(t *testing.T) {
 
 	// Add a 15-listing bait wall from a single seller at 10x price.
 	withBait := append([]abyssalLearnRow(nil), clean...)
-	for i := 0; i < 15; i++ {
+	for i := range 15 {
 		withBait = append(withBait, abyssalLearnRow{
 			ItemID:   int64(9500 + i),
 			IssuerID: 777777,
@@ -296,7 +296,7 @@ func TestAbyssalModelCacheParity(t *testing.T) {
 	// so the learned correction earns UseModel = true on holdout backtest.
 	const liveCount = 80
 	rng := rand.New(rand.NewSource(42))
-	for i := 0; i < liveCount; i++ {
+	for i := range liveCount {
 		p64 := rng.Float64()
 		p6 := rng.Float64()
 		p50 := 0.3 + 0.6*rng.Float64()
@@ -335,7 +335,7 @@ func TestAbyssalModelCacheParity(t *testing.T) {
 	readSnaps := func() []itemSnap {
 		t.Helper()
 		out := make([]itemSnap, liveCount)
-		for i := 0; i < liveCount; i++ {
+		for i := range liveCount {
 			id := int64(910000 + i)
 			ab, err := q.GetAbyssalItem(ctx, id)
 			if err != nil {
@@ -445,7 +445,7 @@ func TestAbyssalTailNoDoubleCountOrRecreationOvershoot(t *testing.T) {
 	}
 	var rows []abyssalLearnRow
 	// 200 rolls spanning T2 -> Faction -> Deadspace (zL in [-0.4, 1.2], zRec in [0, 2.2]).
-	for i := 0; i < 200; i++ {
+	for i := range 200 {
 		x0, x1 := rng.Float64()*0.85, rng.Float64()*0.85
 		zL := 1.4*x0 + 0.3*x1 - 0.3
 		zRec := 1.8*x0 + 0.6*x1 + 0.1
@@ -462,7 +462,7 @@ func TestAbyssalTailNoDoubleCountOrRecreationOvershoot(t *testing.T) {
 		})
 	}
 	// 12 top-tier Officer rolls (top ~5%): zL = 1.6, zRec in [3.2, 3.8], market price ~ 3.0 in log (20x M_type).
-	for i := 0; i < 12; i++ {
+	for i := range 12 {
 		x0 := 0.90 + 0.08*rng.Float64()
 		x1 := 0.85 + 0.10*rng.Float64()
 		zL := 1.6

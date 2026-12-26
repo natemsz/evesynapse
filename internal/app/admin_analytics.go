@@ -750,7 +750,7 @@ func (b *analyticsBuild) growth(v *analyticsView) {
 	values := make([]int64, 14)
 	dates := make([]string, 14)
 	var some bool
-	for i := 0; i < 14; i++ {
+	for i := range 14 {
 		day := from.Add(time.Duration(i) * 24 * time.Hour)
 		values[i] = byDay[day.Format("2006-01-02")]
 		dates[i] = day.UTC().Format("Mon Jan 2") + " UTC"
@@ -784,10 +784,7 @@ func (b *analyticsBuild) freshness(v *analyticsView) {
 		case r.never:
 			age = "never fetched"
 		case r.ok:
-			d := now.Sub(r.at)
-			if d < 0 {
-				d = 0
-			}
+			d := max(now.Sub(r.at), 0)
 			age = shortDuration(d)
 		}
 		v.Fresh = append(v.Fresh, analyticsFresh{Name: r.name, Age: age, Class: class[r.state(now)]})
@@ -813,7 +810,7 @@ func (b *analyticsBuild) freshness(v *analyticsView) {
 
 // floatOf unwraps the interface{} sqlc gives a coalesced
 // aggregate: a float64, or 0 when the value is null.
-func floatOf(v interface{}) float64 {
+func floatOf(v any) float64 {
 	if f, ok := v.(float64); ok {
 		return f
 	}
@@ -822,7 +819,7 @@ func floatOf(v interface{}) float64 {
 
 // latestOf unwraps the interface{} a max(timestamptz) read
 // returns through sqlc: a time.Time, or nil when no row exists.
-func latestOf(v interface{}, err error) (time.Time, bool) {
+func latestOf(v any, err error) (time.Time, bool) {
 	if err != nil {
 		return time.Time{}, false
 	}

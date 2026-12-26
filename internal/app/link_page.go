@@ -5,6 +5,7 @@ import (
 	json "github.com/goccy/go-json"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -231,7 +232,7 @@ func (app *Application) handleLinkChoose(w http.ResponseWriter, r *http.Request)
 			picked = linkEssentials
 		}
 		for _, a := range linkActivities {
-			view.Activities = append(view.Activities, linkActivityCard{linkActivity: a, Selected: view.AllPicked || contains(picked, a.ID)})
+			view.Activities = append(view.Activities, linkActivityCard{linkActivity: a, Selected: view.AllPicked || slices.Contains(picked, a.ID)})
 		}
 		app.render(ctx, w, http.StatusOK, "link.html", data)
 		return
@@ -306,7 +307,7 @@ func (app *Application) handleLinkChoose(w http.ResponseWriter, r *http.Request)
 func allEnhancements(named []string, res linkResolved) []string {
 	out := append([]string(nil), named...)
 	add := func(scope string) {
-		if scope != "" && !contains(out, scope) {
+		if scope != "" && !slices.Contains(out, scope) {
 			out = append(out, scope)
 		}
 	}

@@ -11,9 +11,11 @@ import (
 	"context"
 	"fmt"
 	"html/template"
+	"maps"
 	"math"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -466,11 +468,7 @@ func (app *Application) buildProfitView(ctx context.Context, userID int64, owner
 		o := strconv.FormatInt(ch.CharacterID, 10)
 		view.Owners = append(view.Owners, assetCharLink{ID: ch.CharacterID, Href: href(o, view.Days), Name: ch.Name, Active: ownerParam == o, Image: portraitURL(ch.CharacterID, 64)})
 	}
-	corpIDs := make([]int64, 0, len(corps))
-	for id := range corps {
-		corpIDs = append(corpIDs, id)
-	}
-	sort.Slice(corpIDs, func(i, j int) bool { return corpIDs[i] < corpIDs[j] })
+	corpIDs := slices.Sorted(maps.Keys(corps))
 	for _, id := range corpIDs {
 		o := "corp-" + strconv.FormatInt(id, 10)
 		view.Owners = append(view.Owners, assetCharLink{ID: id, Href: href(o, view.Days), Name: app.CorpDisplayName(ctx, id), Active: ownerParam == o, Image: fmt.Sprintf("https://images.evetech.net/corporations/%d/logo?size=64", id)})

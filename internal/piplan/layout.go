@@ -1,7 +1,9 @@
 package piplan
 
 import (
+	"maps"
 	"math"
+	"slices"
 	"sort"
 )
 
@@ -339,11 +341,7 @@ func linkAndRoute(c *Colony) {
 			}
 			cycH := float64(sch.CycleSec) / 3600
 			in := pathTo(i)
-			names := make([]string, 0, len(sch.Inputs))
-			for n := range sch.Inputs {
-				names = append(names, n)
-			}
-			sort.Strings(names)
+			names := slices.Sorted(maps.Keys(sch.Inputs))
 			for _, n := range names {
 				q := sch.Inputs[n]
 				c.Routes = append(c.Routes, Route{Path: in, Item: n, Qty: q})

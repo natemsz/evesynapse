@@ -549,7 +549,7 @@ func (app *Application) verifyRosterNames(ctx context.Context, channelID int64, 
 		add(c)
 	}
 	spaced := strings.NewReplacer(",", "  ", ";", "  ").Replace(text)
-	for _, seg := range strings.Split(spaced, "  ") {
+	for seg := range strings.SplitSeq(spaced, "  ") {
 		add(seg)
 	}
 	if len(cand) == 0 {

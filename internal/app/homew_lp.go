@@ -123,7 +123,7 @@ func buildLPWidget(ctx context.Context, app *Application, in *widgetInput) any {
 	bestByCorp := make(map[int64]db.ListBestLPOfferValuesByCorpsRow, topN)
 	if topN > 0 {
 		corpIDs := make([]int64, topN)
-		for i := 0; i < topN; i++ {
+		for i := range topN {
 			corpIDs[i] = v.Corps[i].CorpID
 		}
 		bestRows, err := app.queries.ListBestLPOfferValuesByCorps(ctx, db.ListBestLPOfferValuesByCorpsParams{

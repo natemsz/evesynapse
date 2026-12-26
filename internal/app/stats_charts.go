@@ -135,12 +135,7 @@ func multiAreaChartSVGWithTips(
 		return float64(i) * width / float64(n-1)
 	}
 	yAt := func(v float64) float64 {
-		if v < 0 {
-			v = 0
-		}
-		if v > maxVal {
-			v = maxVal
-		}
+		v = min(max(v, 0), maxVal)
 		return topPad + plotH*(1-v/maxVal)
 	}
 
@@ -404,7 +399,7 @@ func stackedBarsChartSVG(
 		}
 	}
 
-	for b := 0; b < buckets; b++ {
+	for b := range buckets {
 		x := float64(b)*slot + (slot-barW)/2
 		y := topPad + plotH
 		for _, s := range series {
@@ -434,7 +429,7 @@ func stackedBarsChartSVG(
 	}
 
 	// Interactive hover columns per bucket.
-	for b := 0; b < buckets; b++ {
+	for b := range buckets {
 		dateLbl := ""
 		if b < len(dates) {
 			dateLbl = dates[b]
@@ -470,12 +465,7 @@ var barGradientSeq atomic.Int64
 // accent via CSS stop classes, exactly the fill the meter has
 // always had.
 func barSVG(pct float64) template.HTML {
-	if pct < 0 {
-		pct = 0
-	}
-	if pct > 100 {
-		pct = 100
-	}
+	pct = min(max(pct, 0), 100)
 	id := fmt.Sprintf("anbg%d", barGradientSeq.Add(1))
 	return template.HTML(fmt.Sprintf(
 		`<svg viewBox="0 0 100 10" preserveAspectRatio="none" class="an-bar-svg" role="img"><defs><linearGradient id="%s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="an-grad-a"/><stop offset="1" class="an-grad-b"/></linearGradient></defs><rect x="0" y="0" width="100" height="10" class="an-bar-bg"/><rect x="0" y="0" width="%s" height="10" fill="url(#%s)"/></svg>`,

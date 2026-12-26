@@ -356,7 +356,7 @@ func (app *Application) factorDisplayName(ctx context.Context, userID int64) str
 // transports: a platform authenticator is a passkey, anything
 // else a security key. Display only.
 func credentialKind(transports string) string {
-	for _, t := range strings.Split(transports, ",") {
+	for t := range strings.SplitSeq(transports, ",") {
 		if strings.TrimSpace(t) == "internal" {
 			return "passkey"
 		}

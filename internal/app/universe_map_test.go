@@ -151,7 +151,7 @@ func TestBuildUniverseMapProjectedFrame(t *testing.T) {
 		byID[id] = i
 	}
 	scale := 0.0
-	for a := 0; a < 4; a++ {
+	for a := range 4 {
 		for b := a + 1; b < 4; b++ {
 			sa, sb := systems[a], systems[b]
 			// The payload's PY axis is the authored Y flipped.

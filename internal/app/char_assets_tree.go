@@ -107,7 +107,7 @@ func (ix *assetIndex) label(it esi.Asset) (name, typeName string) {
 // first (empty for a top-level asset).
 func (ix *assetIndex) place(it esi.Asset) (locID int64, locType string, containers []esi.Asset) {
 	cur := it
-	for depth := 0; depth < assetNestMax; depth++ {
+	for range assetNestMax {
 		parent, inside := ix.byID[cur.LocationID]
 		if !inside || parent.ItemID == cur.ItemID {
 			break

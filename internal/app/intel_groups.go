@@ -30,6 +30,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	json "github.com/goccy/go-json"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -475,7 +476,7 @@ func (app *Application) buildGroupComposite(ctx context.Context, members []db.In
 				cm.PilotIDs = append(cm.PilotIDs, id)
 			}
 		}
-		sort.Slice(cm.PilotIDs, func(a, b int) bool { return cm.PilotIDs[a] < cm.PilotIDs[b] })
+		slices.Sort(cm.PilotIDs)
 		comp.Members = append(comp.Members, cm)
 	}
 
@@ -799,10 +800,7 @@ func groupLikelyLinks(comp *intelComposite) []compLikely {
 	}
 	left, shipName, typeID := 0, "", int64(0)
 	for _, c := range comp.DScan.Types {
-		rest := c.N - claimed[c.Name]
-		if rest < 0 {
-			rest = 0
-		}
+		rest := max(c.N-claimed[c.Name], 0)
 		left += rest
 		if rest == 1 {
 			shipName, typeID = c.Name, c.ID
@@ -1039,10 +1037,8 @@ func compMemberDelta(comp *intelComposite, m compMember) string {
 
 // appendUniqueID adds id to ids once.
 func appendUniqueID(ids []int64, id int64) []int64 {
-	for _, v := range ids {
-		if v == id {
-			return ids
-		}
+	if slices.Contains(ids, id) {
+		return ids
 	}
 	return append(ids, id)
 }

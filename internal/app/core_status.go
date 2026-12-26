@@ -164,10 +164,7 @@ func (app *Application) buildStatus(ctx context.Context, now time.Time) statusSu
 	add := func(id, state string, since time.Time) {
 		svc := statusService{ID: id, State: state}
 		if !since.IsZero() {
-			age := int64(now.Sub(since) / time.Second)
-			if age < 0 {
-				age = 0
-			}
+			age := max(int64(now.Sub(since)/time.Second), 0)
 			svc.Age = &age
 		}
 		s.Services = append(s.Services, svc)

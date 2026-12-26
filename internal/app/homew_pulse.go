@@ -99,7 +99,7 @@ func buildPulseWidget(ctx context.Context, app *Application, in *widgetInput) an
 		return v
 	}
 	kinds := map[string]bool{}
-	for _, k := range strings.Split(in.Opts.Get("kinds"), ",") {
+	for k := range strings.SplitSeq(in.Opts.Get("kinds"), ",") {
 		kinds[k] = true
 	}
 	total := map[string]int{}

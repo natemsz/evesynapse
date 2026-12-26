@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -136,11 +138,7 @@ func (d *fakeDiscord) RoundTrip(req *http.Request) (*http.Response, error) {
 		if d.noList {
 			return respond(403, `{"message":"Missing Access"}`)
 		}
-		var ids []string
-		for id := range d.members[parts[1]] {
-			ids = append(ids, id)
-		}
-		sort.Strings(ids)
+		ids := slices.Sorted(maps.Keys(d.members[parts[1]]))
 		var out []string
 		for _, id := range ids {
 			joined, known := d.joined[parts[1]+" "+id]

@@ -32,7 +32,7 @@ func TestHistoryFiguresFromMemoryMatchTheQuery(t *testing.T) {
 
 	shapes := map[string][]memHistoryDay{}
 	var dense, falling, flat []memHistoryDay
-	for i := 0; i < 40; i++ {
+	for i := range 40 {
 		dense = append(dense, memHistoryDay{ago: i, avg: 100 + float64(40-i)*1.7, volume: int64(1000 + 37*i), orders: int64(20 + i%9)})
 		falling = append(falling, memHistoryDay{ago: i, avg: 50 - float64(40-i)*0.6, volume: int64(500 + 11*(i%5)), orders: 7})
 		flat = append(flat, memHistoryDay{ago: i, avg: 12.5, volume: 300, orders: 4})

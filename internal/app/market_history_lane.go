@@ -291,10 +291,7 @@ func (app *Application) walkHistoryPairs(ctx context.Context, now time.Time) (co
 			}
 			var batchCap int
 			for {
-				batchCap = app.esi.RouteBurstCap(http.MethodGet, historyRouteSample, win, time.Now())
-				if batchCap < 1 {
-					batchCap = 1
-				}
+				batchCap = max(app.esi.RouteBurstCap(http.MethodGet, historyRouteSample, win, time.Now()), 1)
 				wait := app.esi.RoutePaceWait(http.MethodGet, historyRouteSample, batchCap*2, time.Now())
 				if wait <= 0 {
 					break

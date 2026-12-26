@@ -290,7 +290,6 @@ func (app *Application) buildMine(ctx context.Context, userID int64) minePayload
 				out.Clones = append(out.Clones, mineClone{Sys: sys, Home: true, Char: name})
 			})
 			for _, jc := range clones.JumpClones {
-				jc := jc
 				want(jc.LocationID, func(sys int64) {
 					out.Clones = append(out.Clones, mineClone{Sys: sys, Char: name, Name: jc.Name, Implants: len(jc.Implants)})
 				})
@@ -419,7 +418,6 @@ func (app *Application) buildMine(ctx context.Context, userID int64) minePayload
 				roots[top.LocationID] += v
 			}
 			for loc, v := range roots {
-				v := v
 				want(loc, func(sys int64) { assetsISK[sys] += v; assetsN[sys]++ })
 			}
 		}

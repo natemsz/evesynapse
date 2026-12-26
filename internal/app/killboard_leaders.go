@@ -90,14 +90,7 @@ func killLeadersFail(key string, every time.Duration, now time.Time) {
 		s.delay = 5 * time.Minute
 	}
 	s.next = now.Add(s.delay)
-	cap := every
-	if cap > 6*time.Hour {
-		cap = 6 * time.Hour
-	}
-	s.delay *= 2
-	if s.delay > cap {
-		s.delay = cap
-	}
+	s.delay = min(s.delay*2, every, 6*time.Hour)
 	killLeadersRetry[key] = s
 }
 

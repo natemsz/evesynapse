@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -71,12 +72,7 @@ func TestPulseDiffRecordsChanges(t *testing.T) {
 		seen[e.Kind] = append(seen[e.Kind], e.Name)
 	}
 	contains := func(kind, name string) bool {
-		for _, n := range seen[kind] {
-			if n == name {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(seen[kind], name)
 	}
 	if !contains(pulseMemberLeft, "Character #93300005") || !contains(pulseStructureGone, "Keepstar One") || !contains(pulseStructureAdded, "Fortizar Two") {
 		t.Fatalf("events missing: %v", seen)
@@ -334,7 +330,7 @@ func TestPulseQuietCycleWritesNothing(t *testing.T) {
 	if len(before) != 2 {
 		t.Fatalf("seen set has %d members, want 2", len(before))
 	}
-	for cycle := 0; cycle < 3; cycle++ {
+	for range 3 {
 		app.refreshPulseEvents(ctx, chars, &fetchBudget{left: 5})
 	}
 	after := versions()

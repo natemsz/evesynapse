@@ -38,10 +38,7 @@ func IsValidBuyOrder(o Order, qBuyTarget int64) bool {
 	if o.MinVolume <= 1 {
 		return true
 	}
-	effMin := o.MinVolume
-	if o.VolumeRemain < effMin {
-		effMin = o.VolumeRemain
-	}
+	effMin := min(o.VolumeRemain, o.MinVolume)
 	return effMin <= qBuyTarget
 }
 
@@ -71,10 +68,7 @@ func DepthMedian(sortedBestFirst []Order, targetQty int64, filterBuy bool) (medi
 	if totalVol == 0 {
 		return 0, 0, 0
 	}
-	q := targetQty
-	if q > totalVol {
-		q = totalVol
-	}
+	q := min(targetQty, totalVol)
 	// Median unit positions (1-indexed):
 	// odd q:  unit (q+1)/2
 	// even q: average of unit q/2 and unit q/2 + 1
@@ -251,19 +245,13 @@ func WalkBook(sortedBestFirst []Order, side string, qty int64, targets ...BuyTar
 				continue
 			}
 			if o.MinVolume > 1 {
-				effMin := o.MinVolume
-				if o.VolumeRemain < effMin {
-					effMin = o.VolumeRemain
-				}
+				effMin := min(o.VolumeRemain, o.MinVolume)
 				if rem < effMin {
 					continue
 				}
 			}
 		}
-		take := rem
-		if o.VolumeRemain < take {
-			take = o.VolumeRemain
-		}
+		take := min(o.VolumeRemain, rem)
 		if res.FilledQty == 0 {
 			res.BestUnitPrice = o.Price
 		}

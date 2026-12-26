@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"database/sql"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -326,11 +327,7 @@ func clusterFleetBattles(mails []*fleetMail, reads []*fleetLogRead, on map[int64
 			}
 		}
 	}
-	systems := make([]int64, 0, len(bySystem))
-	for sys := range bySystem {
-		systems = append(systems, sys)
-	}
-	slices.Sort(systems)
+	systems := slices.Sorted(maps.Keys(bySystem))
 	for _, sys := range systems {
 		cut(sys, bySystem[sys])
 	}

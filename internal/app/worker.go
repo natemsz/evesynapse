@@ -7,8 +7,10 @@ import (
 	"evesynapse/internal/app/module"
 	"fmt"
 	json "github.com/goccy/go-json"
+	"maps"
 	"net/http"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -196,7 +198,7 @@ func (app *Application) takePriorityCharacters() []int64 {
 		ids = append(ids, id)
 	}
 	app.priorityChars = make(map[int64]bool)
-	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	slices.Sort(ids)
 	return ids
 }
 
@@ -1627,14 +1629,9 @@ func (app *Application) runWarmPool(ctx context.Context, ids []int64, budget *wa
 	jobs := make(chan int64)
 	var resolved atomic.Int64
 	var wg sync.WaitGroup
-	workers := warmPoolSize
-	if len(ids) < workers {
-		workers = len(ids)
-	}
-	for i := 0; i < workers; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	workers := min(len(ids), warmPoolSize)
+	for range workers {
+		wg.Go(func() {
 			for id := range jobs {
 				if ctx.Err() != nil || budget.stopped() {
 					continue // drain without spending lookups
@@ -1646,7 +1643,7 @@ func (app *Application) runWarmPool(ctx context.Context, ids []int64, budget *wa
 					resolved.Add(1)
 				}
 			}
-		}()
+		})
 	}
 feed:
 	for _, id := range ids {
@@ -1730,7 +1727,7 @@ func (app *Application) warmCharacterNames(ctx context.Context, ch db.Character,
 	// With no skills/assets yet, the type/group/place passes
 	// simply no-op on empty ID sets; the character-name pass at
 	// the end may still have work to do.
-	typeIDs := sortedInt64Keys(wants.types)
+	typeIDs := slices.Sorted(maps.Keys(wants.types))
 
 	// One pass per kind of name, each resolving what the local
 	// caches still lack. They run in this order and stop as soon
@@ -1829,7 +1826,7 @@ func (app *Application) warmMissingGroupNames(ctx context.Context, typeIDs []int
 			groupIDs[gid] = true
 		}
 	}
-	gids := sortedInt64Keys(groupIDs)
+	gids := slices.Sorted(maps.Keys(groupIDs))
 	have := app.esi.CachedGroupNames(ctx, gids)
 	var missing []int64
 	for _, gid := range gids {
@@ -1892,7 +1889,7 @@ func (app *Application) warmMissingPlaceNames(ctx context.Context, places map[in
 		pathByID[id] = fmt.Sprintf("/universe/%s/%d/", dir, id)
 		missing = append(missing, id)
 	}
-	sort.Slice(missing, func(i, j int) bool { return missing[i] < missing[j] })
+	slices.Sort(missing)
 	return app.runWarmPool(ctx, missing, budget, func(ctx context.Context, id int64) bool {
 		return app.warmPlaceName(ctx, budget, pathByID[id], id)
 	})
@@ -1916,7 +1913,7 @@ func (app *Application) planetMissSettled(ctx context.Context, id int64) bool {
 // the static data).
 func (app *Application) warmMissingPlanetNames(ctx context.Context, planetIDs map[int64]bool, budget *warmBudget) int {
 	var missing []int64
-	for _, id := range sortedInt64Keys(planetIDs) {
+	for _, id := range slices.Sorted(maps.Keys(planetIDs)) {
 		if id <= 0 {
 			continue
 		}
@@ -1940,7 +1937,7 @@ func (app *Application) warmMissingPlanetNames(ctx context.Context, planetIDs ma
 // colony layouts' factory pins.
 func (app *Application) warmMissingSchematics(ctx context.Context, schematicIDs map[int64]bool, budget *warmBudget) int {
 	var missing []int64
-	for _, id := range sortedInt64Keys(schematicIDs) {
+	for _, id := range slices.Sorted(maps.Keys(schematicIDs)) {
 		if _, ok := app.esi.CachedSchematic(id); ok {
 			continue
 		}
@@ -1955,7 +1952,7 @@ func (app *Application) warmMissingSchematics(ctx context.Context, schematicIDs 
 // snapshots and killmails mention.
 func (app *Application) warmMissingCharacterNames(ctx context.Context, characterIDs map[int64]bool, budget *warmBudget) int {
 	var missing []int64
-	for _, id := range sortedInt64Keys(characterIDs) {
+	for _, id := range slices.Sorted(maps.Keys(characterIDs)) {
 		if _, ok := app.esi.CachedCharacterName(id); ok {
 			continue
 		}
@@ -2196,15 +2193,6 @@ func (app *Application) warmKillmailDetailsFor(ctx context.Context, ch db.Charac
 		fetched++
 	}
 	return fetched, false
-}
-
-func sortedInt64Keys(set map[int64]bool) []int64 {
-	keys := make([]int64, 0, len(set))
-	for k := range set {
-		keys = append(keys, k)
-	}
-	sort.Slice(keys, func(i, j int) bool { return keys[i] < keys[j] })
-	return keys
 }
 
 // runModuleJobs runs every registered module's worker jobs that follow

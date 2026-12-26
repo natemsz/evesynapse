@@ -37,7 +37,8 @@ import (
 	"errors"
 	"fmt"
 	json "github.com/goccy/go-json"
-	"sort"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -352,7 +353,7 @@ func (app *Application) profitPoolFor(ctx context.Context, ch db.Character) ledg
 	for _, c := range chars {
 		p.members = append(p.members, c.CharacterID)
 	}
-	sort.Slice(p.members, func(i, j int) bool { return p.members[i] < p.members[j] })
+	slices.Sort(p.members)
 	return p
 }
 
@@ -584,11 +585,7 @@ func (app *Application) foldLedger(ctx context.Context, src ledgerSource, pool l
 	if len(touchedTypes) > 0 {
 		held := app.poolHoldings(ctx, src, pool)
 		gaps := app.poolGapContext(ctx, pool)
-		types := make([]int64, 0, len(touchedTypes))
-		for id := range touchedTypes {
-			types = append(types, id)
-		}
-		sort.Slice(types, func(i, j int) bool { return types[i] < types[j] })
+		types := slices.Sorted(maps.Keys(touchedTypes))
 		for _, typeID := range types {
 			if err := app.refoldType(ctx, pool, typeID, held[typeID], gaps, now); err != nil {
 				return fmt.Errorf("type %d: %w", typeID, err)
@@ -605,10 +602,7 @@ func (app *Application) foldLedger(ctx context.Context, src ledgerSource, pool l
 			rollFrom = t
 		}
 	}
-	fromDay := rollFrom.UTC().Format("2006-01-02")
-	if fromDay > today {
-		fromDay = today
-	}
+	fromDay := min(rollFrom.UTC().Format("2006-01-02"), today)
 	dayAt, _ := time.Parse("2006-01-02", fromDay)
 	tx, err := app.pool.Begin(ctx)
 	if err != nil {

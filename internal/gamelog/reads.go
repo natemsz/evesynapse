@@ -1,6 +1,7 @@
 package gamelog
 
 import (
+	"maps"
 	"slices"
 	"time"
 )
@@ -52,11 +53,7 @@ func CountedSteps(reads []FightRead) []StepRange {
 			}
 		}
 	}
-	steps := make([]int64, 0, len(best))
-	for st := range best {
-		steps = append(steps, st)
-	}
-	slices.Sort(steps)
+	steps := slices.Sorted(maps.Keys(best))
 	var out []StepRange
 	for _, st := range steps {
 		id := best[st].read.ID

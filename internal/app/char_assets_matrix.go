@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -319,12 +320,7 @@ func (st assetPageState) inScope(id int64) bool {
 	if st.scopeAll {
 		return true
 	}
-	for _, s := range st.scopeIDs {
-		if s == id {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(st.scopeIDs, id)
 }
 
 // scopeParam is the scope parameter's value for the current
@@ -367,7 +363,7 @@ func parseAssetPageState(q url.Values, characters []db.Character, active db.Char
 		// a lone ID is the one-character case. Unknown IDs drop out, and a set covering the
 		// whole account (or nothing valid) reads as all.
 		picked := make(map[int64]bool)
-		for _, part := range strings.Split(s, ",") {
+		for part := range strings.SplitSeq(s, ",") {
 			if id, err := strconv.ParseInt(strings.TrimSpace(part), 10, 64); err == nil {
 				picked[id] = true
 			}

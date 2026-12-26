@@ -42,7 +42,7 @@ func TestAbyssalAttributedAsk(t *testing.T) {
 func TestAbyssalMarketCalibration(t *testing.T) {
 	comps := func(n int, ratio float64) []abyssalComp {
 		out := make([]abyssalComp, 0, n)
-		for i := 0; i < n; i++ {
+		for i := range n {
 			out = append(out, abyssalComp{ItemID: int64(i + 1), Ask: 100e6 * ratio, LadderValue: 100e6, DynamicsWeight: 1})
 		}
 		return out

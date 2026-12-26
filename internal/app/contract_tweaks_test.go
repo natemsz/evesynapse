@@ -103,7 +103,7 @@ func seedContractTweaks(t *testing.T, app *Application, conn *sql.DB) {
 
 	// The 144-line haul: the Epithal rides at line 101.
 	contract(9009, "item_exchange", "Big Haul", 500000, 0, 60003760)
-	for i := int64(0); i < 144; i++ {
+	for i := range int64(144) {
 		typeID := int64(34)
 		if i == 100 {
 			typeID = 9998

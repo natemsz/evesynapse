@@ -41,7 +41,7 @@ func TestKillLeaders(t *testing.T) {
 	kill(5, now.Add(-4*time.Hour), 92000005, corp, 3e8, [2]int64{pilot, corp})                                   // padding: inside one corporation
 
 	week, day := killLeaderPeriods[1], killLeaderPeriods[0]
-	for d := 0; d < 7; d++ {
+	for d := range 7 {
 		from := today.AddDate(0, 0, -d)
 		until := from.Add(24 * time.Hour)
 		if d == 0 {
@@ -91,7 +91,7 @@ func TestKillLeaders(t *testing.T) {
 	// a rebuild from empty.
 	rerun := func(at time.Time) {
 		t.Helper()
-		for d := 0; d < 7; d++ {
+		for d := range 7 {
 			from := today.AddDate(0, 0, -d)
 			until := from.Add(24 * time.Hour)
 			if d == 0 {

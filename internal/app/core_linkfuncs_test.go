@@ -17,7 +17,7 @@ func boxClasses(t *testing.T, trained, next int, state string) []string {
 		t.Fatalf("expected 5 boxes, got %d in %q", len(parts)-1, html)
 	}
 	out := make([]string, 5)
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		p := parts[i+1]
 		if strings.HasPrefix(p, ` class="`) {
 			end := strings.Index(p[8:], `"`)

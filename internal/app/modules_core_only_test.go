@@ -5,6 +5,7 @@ package app
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -108,12 +109,12 @@ func TestCoreOnlyHasNoBriefingTopics(t *testing.T) {
 func TestCoreOnlyChooserOffersOnlyCoreFeatures(t *testing.T) {
 	full := requestableScopes()
 	for _, s := range full {
-		if !contains(eveScopes, s) {
+		if !slices.Contains(eveScopes, s) {
 			t.Errorf("the full link asks for %q, outside the portal list", s)
 		}
 	}
 	for _, moduleScope := range []string{"esi-mail.send_mail.v1", "esi-calendar.read_calendar_events.v1", "esi-characters.read_contacts.v1", "esi-contracts.read_character_contracts.v1"} {
-		if contains(full, moduleScope) {
+		if slices.Contains(full, moduleScope) {
 			t.Errorf("the core-only link still asks for %q", moduleScope)
 		}
 	}

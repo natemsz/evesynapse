@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"time"
 
@@ -32,9 +34,7 @@ func (app *Application) loadRegionBookVolumes(ctx context.Context, regionID int6
 		}
 	}
 	if len(gained) > 0 && app.historyMemOn() {
-		for typeID, v := range app.histMem.avgDailyVolumes(regionID, gained) {
-			nb.avgVolume[typeID] = v
-		}
+		maps.Copy(nb.avgVolume, app.histMem.avgDailyVolumes(regionID, gained))
 	} else if len(gained) > 0 {
 		newRows, err := app.queries.ListMarketAvgDailyVolumesForTypes(ctx, db.ListMarketAvgDailyVolumesForTypesParams{RegionID: regionID, TypeIds: gained})
 		if err != nil {
@@ -322,10 +322,6 @@ func (app *Application) prepareStationLeaderboard(ctx context.Context, regionID 
 			}
 		}
 	}
-	leaderKeys := make([]int64, 0, len(leaderAcc))
-	for loc := range leaderAcc {
-		leaderKeys = append(leaderKeys, loc)
-	}
-	sort.Slice(leaderKeys, func(i, j int) bool { return leaderKeys[i] < leaderKeys[j] })
+	leaderKeys := slices.Sorted(maps.Keys(leaderAcc))
 	return leaderAcc, leaderKeys
 }

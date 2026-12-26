@@ -47,7 +47,7 @@ func TestPageSheetsDoNotRestylePieces(t *testing.T) {
 			if !setsProperty(rule[2]) {
 				continue
 			}
-			for _, sel := range strings.Split(rule[1], ",") {
+			for sel := range strings.SplitSeq(rule[1], ",") {
 				if restylesPiece(strings.TrimSpace(sel), shared) {
 					found = append(found, strings.Join(strings.Fields(rule[1]), " "))
 					break
@@ -63,7 +63,7 @@ func TestPageSheetsDoNotRestylePieces(t *testing.T) {
 
 // setsProperty reports whether a rule sets anything but custom properties.
 func setsProperty(body string) bool {
-	for _, decl := range strings.Split(body, ";") {
+	for decl := range strings.SplitSeq(body, ";") {
 		if decl = strings.TrimSpace(decl); decl != "" && !strings.HasPrefix(decl, "--") {
 			return true
 		}

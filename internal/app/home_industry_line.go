@@ -69,13 +69,7 @@ func prodLineBar(row *prodLineRow, startRaw, endRaw string, now time.Time) {
 	if !okS || !okE || !end.After(start) {
 		return
 	}
-	pct := int(now.Sub(start) * 100 / end.Sub(start))
-	if pct < 0 {
-		pct = 0
-	}
-	if pct > 100 {
-		pct = 100
-	}
+	pct := min(max(int(now.Sub(start)*100/end.Sub(start)), 0), 100)
 	row.HasBar, row.BarPct = true, pct
 }
 

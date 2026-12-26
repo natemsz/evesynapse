@@ -23,7 +23,7 @@ func TestFaviconICOHoldsThreeSizes(t *testing.T) {
 		t.Fatalf("favicon.ico holds %d images, want 3", n)
 	}
 	wantSize := []int{16, 32, 48}
-	for i := 0; i < n; i++ {
+	for i := range n {
 		entry := raw[6+16*i : 6+16*(i+1)]
 		length := int(binary.LittleEndian.Uint32(entry[8:12]))
 		offset := int(binary.LittleEndian.Uint32(entry[12:16]))

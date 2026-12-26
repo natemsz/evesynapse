@@ -112,7 +112,7 @@ func TestWorkerUser107HeavyAltsFairnessAndBudgetPreserved(t *testing.T) {
 	}
 	// Round 0 must contain 1 alt of user 107 + all 4 normal users.
 	seenNormalInFirst5 := 0
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		if ordered[i].UserID != 107 {
 			seenNormalInFirst5++
 		}
@@ -247,25 +247,21 @@ func TestWorkerUser107HeavyAltsFairnessAndBudgetPreserved(t *testing.T) {
 			}
 		}
 
-		for g := 0; g < 8; g++ {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				for i := 0; i < stressTotal; i++ {
+		for range 8 {
+			wg.Go(func() {
+				for range stressTotal {
 					cHandle.take()
 					checkInvariant()
 				}
-			}()
+			})
 		}
-		for g := 0; g < 4; g++ {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				for i := 0; i < stressTotal; i++ {
+		for range 4 {
+			wg.Go(func() {
+				for range stressTotal {
 					mHandle.take()
 					checkInvariant()
 				}
-			}()
+			})
 		}
 		wg.Wait()
 

@@ -189,7 +189,7 @@ func TestTradeIdeasCSVRowCap(t *testing.T) {
 	if _, err := conn.ExecContext(ctx, `INSERT INTO sde_regions (region_id, name) VALUES (10000002, 'The Forge')`); err != nil {
 		t.Fatalf("seed region: %v", err)
 	}
-	for i := int64(0); i < csvRows+5; i++ {
+	for i := range int64(csvRows + 5) {
 		typeID := int64(2000 + i)
 		if _, err := conn.ExecContext(ctx, `INSERT INTO sde_types (type_id, name, group_id) VALUES ($1, $2, 18)`, typeID, fmt.Sprintf("Cap Item %d", i)); err != nil {
 			t.Fatalf("seed type: %v", err)
@@ -501,7 +501,7 @@ func TestTradeIdeasFailureBacksOff(t *testing.T) {
 	seedTradeIdeasScanner(t, conn, q)
 	stub := &cloudflareStub{code: http.StatusBadGateway, reply: `bad gateway`}
 	app.tradeIdeasHTTP = &http.Client{Transport: stub}
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		tradeideas.Refresh(ctx, app)
 	}
 	if stub.calls != 1 {

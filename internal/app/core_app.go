@@ -17,6 +17,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -781,11 +782,9 @@ func New(cfg Config) (*Application, error) {
 		}()
 		// A database that has never been filled with names fills
 		// itself once, in the background (entity_names_populate.go).
-		app.namesWG.Add(1)
-		go func() {
-			defer app.namesWG.Done()
+		app.namesWG.Go(func() {
 			app.populateNamesIfEmpty(workerCtx)
-		}()
+		})
 	}
 
 	// The shared demo account (demo.go): created and seeded here
@@ -1018,12 +1017,7 @@ func (app *Application) isAdmin(ctx context.Context) bool {
 // adminAmong reports whether any of an account's characters is an
 // administrator (auth_admin.go).
 func (app *Application) adminAmong(characters []db.Character) bool {
-	for _, ch := range characters {
-		if app.adminHolds(ch) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(characters, app.adminHolds)
 }
 
 // requireAdmin gates debugging/dev pages (Admin, Sync) on an admin

@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -439,20 +439,11 @@ type hiddenField struct{ Name, Value string }
 func (p *pageCtx) Carried(skip ...string) []hiddenField {
 	var out []hiddenField
 	for _, k := range carriedParams {
-		if val := p.q.Get(k); val != "" && !contains(skip, k) {
+		if val := p.q.Get(k); val != "" && !slices.Contains(skip, k) {
 			out = append(out, hiddenField{k, val})
 		}
 	}
 	return out
-}
-
-func contains(xs []string, s string) bool {
-	for _, x := range xs {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
@@ -483,14 +474,4 @@ func dur(seconds int64) string {
 		return fmt.Sprintf("%dh %dm", h, m)
 	}
 	return fmt.Sprintf("%dm", max(1, m))
-}
-
-// sortedIDs returns a map's keys in order.
-func sortedIDs[V any](m map[int64]V) []int64 {
-	out := make([]int64, 0, len(m))
-	for id := range m {
-		out = append(out, id)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
-	return out
 }

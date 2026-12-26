@@ -429,7 +429,7 @@ func TestAssetNamesBackOffAfterAFailure(t *testing.T) {
 	f := &assetsFixture{app: app, q: q, userID: user.ID, ch: seedCharacter(t, q, user.ID, fixtureCharA, "Fixture Ceo")}
 	seedNestedAssets(t, f)
 
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		if stored, _ := app.warmCharacterAssetNames(ctx, f.ch); stored != 0 {
 			t.Fatalf("stored %d name(s) from a refused call", stored)
 		}

@@ -322,10 +322,7 @@ func demoDeal(seed, total int64, from, to, step time.Duration) []demoShot {
 	var shots []demoShot
 	left := total
 	for i := 0; i < n-1; i++ {
-		amt := int64(avg * (0.55 + 0.9*demoJitter(seed+int64(i))))
-		if amt < 1 {
-			amt = 1
-		}
+		amt := max(int64(avg*(0.55+0.9*demoJitter(seed+int64(i)))), 1)
 		if left-amt < reserve {
 			amt = left - reserve
 		}

@@ -29,7 +29,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sort"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -767,8 +767,8 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 			}
 		}
 	}
-	sort.Slice(res.changed, func(i, j int) bool { return res.changed[i] < res.changed[j] })
-	sort.Slice(res.gone, func(i, j int) bool { return res.gone[i] < res.gone[j] })
+	slices.Sort(res.changed)
+	slices.Sort(res.gone)
 	res.written = len(res.changed)
 	if !res.full && len(res.changed) == 0 && len(res.gone) == 0 {
 		// Nothing moved, so no stats rewrite: the sweep still
@@ -1467,7 +1467,7 @@ func (app *Application) rebuildDirtyMovers(ctx context.Context, now time.Time) {
 		}
 	}
 	m.mu.Unlock()
-	sort.Slice(due, func(i, j int) bool { return due[i] < due[j] })
+	slices.Sort(due)
 	for _, regionID := range due {
 		if ctx.Err() != nil {
 			return

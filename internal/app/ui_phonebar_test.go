@@ -267,7 +267,7 @@ func TestPhoneSheetSwitcherGrid(t *testing.T) {
 		if err != nil {
 			t.Fatalf("create user: %v", err)
 		}
-		for i := 0; i < pilots; i++ {
+		for i := range pilots {
 			seedCharacter(t, q, user.ID, baseID+int64(i), "Grid Pilot")
 		}
 		cookie := sessionCookie(t, app, user.ID, baseID, "Grid Pilot")

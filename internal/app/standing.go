@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	json "github.com/goccy/go-json"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -242,10 +243,8 @@ func (app *Application) ParseRuleWho(ctx context.Context, owner orgOwner, raw st
 		if err != nil || corp <= 0 {
 			return "", "", false
 		}
-		for _, mine := range app.OwnerCorporations(ctx, owner) {
-			if mine == corp {
-				return kind, strconv.FormatInt(corp, 10), true
-			}
+		if slices.Contains(app.OwnerCorporations(ctx, owner), corp) {
+			return kind, strconv.FormatInt(corp, 10), true
 		}
 	case ruleGroup:
 		id, err := strconv.ParseInt(ref, 10, 64)

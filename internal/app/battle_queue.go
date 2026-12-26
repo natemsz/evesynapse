@@ -245,9 +245,7 @@ func (q *battleQueue) done(j *battleJob, res battleResult) {
 func (q *battleQueue) run(ctx context.Context, n int, read func(context.Context, *battleJob) battleResult) {
 	var wg sync.WaitGroup
 	for range n {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for {
 				if j := q.next(); j != nil {
 					q.read(ctx, j, read)
@@ -260,7 +258,7 @@ func (q *battleQueue) run(ctx context.Context, n int, read func(context.Context,
 				case <-time.After(5 * time.Second):
 				}
 			}
-		}()
+		})
 	}
 	wg.Wait()
 }

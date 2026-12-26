@@ -3,8 +3,10 @@ package app
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -189,7 +191,7 @@ func (app *Application) fleetReportsOfFights(ctx context.Context, fights []int64
 	if len(fights) == 0 || len(viewer) == 0 {
 		return nil
 	}
-	rows, err := app.queries.ListFleetBattlesOfFights(ctx, db.ListFleetBattlesOfFightsParams{FightIds: fights, CharacterIds: sortedKeys(viewer)})
+	rows, err := app.queries.ListFleetBattlesOfFights(ctx, db.ListFleetBattlesOfFightsParams{FightIds: fights, CharacterIds: slices.Sorted(maps.Keys(viewer))})
 	if err != nil {
 		logging.Errorf("fleets: reports of an account's fights: %v", err)
 		return nil

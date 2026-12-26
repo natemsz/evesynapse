@@ -311,7 +311,7 @@ func TestBriefingCapAndDedupe(t *testing.T) {
 	// per character+rule), and fifteen calendar events flood the
 	// rest past the cap.
 	var contracts []esi.Contract
-	for i := 0; i < 15; i++ {
+	for i := range 15 {
 		contracts = append(contracts, esi.Contract{
 			ContractID: int64(100 + i), Status: "outstanding", Type: "item_exchange",
 			Title: fmt.Sprintf("Deal %d", i), AssigneeID: fixtureCharA, AcceptorID: 0,
@@ -320,7 +320,7 @@ func TestBriefingCapAndDedupe(t *testing.T) {
 	}
 	seedSnapshot(t, q, fixtureCharA, esi.SnapContracts, contracts)
 	var events esi.CalendarEventSummaries
-	for i := 0; i < 15; i++ {
+	for i := range 15 {
 		events = append(events, esi.CalendarEventSummary{
 			EventID: int64(200 + i), EventDate: rfc(now.Add(time.Duration(i+1) * time.Hour)), Title: fmt.Sprintf("Op %d", i),
 		})

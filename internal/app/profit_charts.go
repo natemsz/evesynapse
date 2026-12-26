@@ -1196,7 +1196,7 @@ func buildWaterfall(view *profitView, gross, ind, earned, covCost, uncovRev floa
 		wf.Hits = append(wf.Hits, pfHit{X: stepX[i] - 25, W: 114, Date: s.name, Label: s.name, Rows: string(js)})
 	}
 	// Dashed connectors at each level between neighbouring bars.
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		lvl := levels[i]
 		if i == 3 {
 			lvl = earned
@@ -1434,7 +1434,7 @@ func (app *Application) buildEfficiencyChart(ctx context.Context, view *profitVi
 		}
 		var units, covUnits int64
 		var rev, cost float64
-		for k := 0; k < 30; k++ {
+		for k := range 30 {
 			r, ok := byDay[end.AddDate(0, 0, -k).Format("2006-01-02")]
 			if !ok {
 				continue

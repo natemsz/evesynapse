@@ -948,26 +948,26 @@ func TestKillmailTilesScope(t *testing.T) {
 	id := int64(910000)
 	// 48 kills two hours ago and 7 more twenty days ago, 10M
 	// each: the 55 inside the 30-day line.
-	for i := 0; i < 48; i++ {
+	for range 48 {
 		id++
 		seedKill(id, now.Add(-2*time.Hour), 93000001, 10_000_000, false)
 		seedInvolvement(id)
 	}
-	for i := 0; i < 7; i++ {
+	for range 7 {
 		id++
 		seedKill(id, now.Add(-20*24*time.Hour), 93000001, 10_000_000, false)
 		seedInvolvement(id)
 	}
 	// 10 solo kills 400 days ago at 40M each: outside the
 	// window and outside the 30-day line.
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		id++
 		seedKill(id, now.Add(-400*24*time.Hour), 93000001, 40_000_000, true)
 		seedInvolvement(id)
 	}
 	// Two losses an hour ago at 5M each: the newest mails, so
 	// they sit in the window beside the 48 recent kills.
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		id++
 		seedKill(id, now.Add(-time.Hour), 90000001, 5_000_000, false)
 	}

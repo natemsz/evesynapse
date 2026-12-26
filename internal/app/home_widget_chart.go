@@ -142,7 +142,7 @@ func tickRange(from, to, step float64) []float64 {
 		return nil
 	}
 	var out []float64
-	for i := 0; i < maxAxisTicks; i++ {
+	for i := range maxAxisTicks {
 		v := from + float64(i)*step
 		if v > to {
 			break

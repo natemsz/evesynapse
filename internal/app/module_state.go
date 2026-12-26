@@ -10,7 +10,7 @@ import (
 // scopeSet parses a space-joined granted-scope string.
 func scopeSet(granted string) map[string]bool {
 	set := map[string]bool{}
-	for _, s := range strings.Fields(granted) {
+	for s := range strings.FieldsSeq(granted) {
 		set[s] = true
 	}
 	return set
@@ -53,10 +53,8 @@ func relinkScopes(granted string, m moduleDef) []string {
 // if any. Kinds no module lists (the profile, say) return false.
 func snapshotModule(kind string) (moduleDef, bool) {
 	for _, m := range moduleDefs() {
-		for _, k := range m.Snapshots {
-			if k == kind {
-				return m, true
-			}
+		if slices.Contains(m.Snapshots, kind) {
+			return m, true
 		}
 	}
 	return moduleDef{}, false

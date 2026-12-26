@@ -1096,7 +1096,7 @@ func (app *Application) postChatLinesWith(ctx context.Context, base db.InsertInt
 	if ov.scanKind() != "" {
 		// The player said which scan this is, and it does not
 		// read as one: it is not read as chat behind their back.
-		for _, l := range strings.Split(lines, "\n") {
+		for l := range strings.SplitSeq(lines, "\n") {
 			if strings.TrimSpace(l) != "" {
 				res.Skipped++
 			}

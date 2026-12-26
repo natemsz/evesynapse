@@ -246,7 +246,7 @@ func parseTradeFeeSelection(raw string, activeID int64, characters []db.Characte
 		}
 		seen := make(map[int64]bool)
 		var matched []int64
-		for _, part := range strings.Split(raw, ",") {
+		for part := range strings.SplitSeq(raw, ",") {
 			id, err := strconv.ParseInt(strings.TrimSpace(part), 10, 64)
 			if err != nil || id <= 0 || seen[id] {
 				continue

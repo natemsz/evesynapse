@@ -105,7 +105,7 @@ func (app *Application) handleMarketBasketPrices(w http.ResponseWriter, r *http.
 	ctx := r.Context()
 	regionID := app.basketRegion(ctx, r.URL.Query().Get("region"))
 	var ids []int64
-	for _, raw := range strings.Split(r.URL.Query().Get("types"), ",") {
+	for raw := range strings.SplitSeq(r.URL.Query().Get("types"), ",") {
 		if id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64); err == nil && id > 0 {
 			ids = append(ids, id)
 		}

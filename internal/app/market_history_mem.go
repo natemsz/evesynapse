@@ -17,7 +17,9 @@ package app
 import (
 	"context"
 	"errors"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -766,11 +768,7 @@ func (app *Application) writeHistoryMem(ctx context.Context) (pairs int, err err
 	for k := range taken {
 		byRegion[k.RegionID] = append(byRegion[k.RegionID], k)
 	}
-	regions := make([]int64, 0, len(byRegion))
-	for r := range byRegion {
-		regions = append(regions, r)
-	}
-	sort.Slice(regions, func(i, j int) bool { return regions[i] < regions[j] })
+	regions := slices.Sorted(maps.Keys(byRegion))
 	cutoff := historyCutoff(time.Now())
 	written := 0
 	for ri, region := range regions {
@@ -1194,7 +1192,7 @@ func (app *Application) pruneMarketHistory(ctx context.Context, now time.Time) {
 func (app *Application) aggregateHistoryMem(id int64, members, types []int64, since int32, now time.Time) {
 	m := app.histMem
 	members = append([]int64(nil), members...)
-	sort.Slice(members, func(i, j int) bool { return members[i] < members[j] })
+	slices.Sort(members)
 	today := histToday(now)
 	type acc struct {
 		volume, orders int64

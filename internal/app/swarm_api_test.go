@@ -305,7 +305,7 @@ func TestSwarmAutoExclude(t *testing.T) {
 	app := swarmTestApp(t)
 	ctx := context.Background()
 	swarmTestPeer(t, app, "peer-liar")
-	for i := 0; i < swarm.SwarmTrustMinChecks; i++ {
+	for range swarm.SwarmTrustMinChecks {
 		swarm.StateFor(app).CountSwarmCheck(ctx, "peer-liar", false)
 	}
 	got, err := app.queries.GetSwarmPeer(ctx, "peer-liar")
@@ -338,7 +338,7 @@ func TestSwarmTrustFloorExcludes(t *testing.T) {
 	app := swarmTestApp(t)
 	ctx := context.Background()
 	swarmTestPeer(t, app, "peer-broken")
-	for i := 0; i < swarm.SwarmTrustMinChecks-1; i++ {
+	for range swarm.SwarmTrustMinChecks - 1 {
 		swarm.StateFor(app).CountSwarmShapeReject(ctx, "peer-broken")
 	}
 	got, err := app.queries.GetSwarmPeer(ctx, "peer-broken")
@@ -362,7 +362,7 @@ func TestSwarmGoodRecordNeverExcludes(t *testing.T) {
 	app := swarmTestApp(t)
 	ctx := context.Background()
 	swarmTestPeer(t, app, "peer-good")
-	for i := 0; i < 3*swarm.SwarmTrustMinChecks; i++ {
+	for range 3 * swarm.SwarmTrustMinChecks {
 		swarm.StateFor(app).CountSwarmCheck(ctx, "peer-good", true)
 	}
 	got, err := app.queries.GetSwarmPeer(ctx, "peer-good")
@@ -480,7 +480,7 @@ func TestSwarmTrustStreakDecaySuppress(t *testing.T) {
 	now := time.Now().UTC()
 
 	swarmTestPeer(t, app, "peer-s1")
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		swarm.StateFor(app).CountSwarmCheck(ctx, "peer-s1", false)
 	}
 	got, err := app.queries.GetSwarmPeer(ctx, "peer-s1")
@@ -502,10 +502,10 @@ func TestSwarmTrustStreakDecaySuppress(t *testing.T) {
 	}
 
 	swarmTestPeer(t, app, "peer-s2")
-	for i := 0; i < 30; i++ {
+	for range 30 {
 		swarm.StateFor(app).CountSwarmCheck(ctx, "peer-s2", true)
 	}
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		swarm.StateFor(app).CountSwarmCheck(ctx, "peer-s2", false)
 	}
 	got, err = app.queries.GetSwarmPeer(ctx, "peer-s2")
@@ -574,7 +574,7 @@ func TestSwarmTrustEarnedAppliesUnledgered(t *testing.T) {
 	swarm.StateFor(app).SwarmCli = swarm.NewSwarmClient(swarmTestSecret)
 
 	kx := swarmTestPeer(t, app, "peer-earned")
-	for i := 0; i < 50; i++ {
+	for range 50 {
 		swarm.StateFor(app).CountSwarmCheck(ctx, "peer-earned", true)
 	}
 	swarm.StateFor(app).CountSwarmCheck(ctx, "peer-earned", false)

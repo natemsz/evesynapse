@@ -119,10 +119,7 @@ func tvSampleWeight(s tvContractSample, now time.Time) float64 {
 	case tvSampleVanished:
 		w, halfLife, floor = tvVanishedWeight, tvVanishedHalfLife, tvVanishedFloor
 	}
-	age := now.Sub(s.at)
-	if age < 0 {
-		age = 0
-	}
+	age := max(now.Sub(s.at), 0)
 	decay := math.Pow(0.5, float64(age)/float64(halfLife))
 	if decay < floor {
 		decay = floor
@@ -220,10 +217,7 @@ func tvLearnFamily(in []tvLearnRow) *tvShipFamilyFit {
 
 	sorted := append([]tvLearnRow(nil), rows...)
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].Seen.Before(sorted[j].Seen) })
-	hold := int(math.Ceil(float64(len(sorted)) * tvLearnHoldout))
-	if hold < tvLearnMinHoldout {
-		hold = tvLearnMinHoldout
-	}
+	hold := max(int(math.Ceil(float64(len(sorted))*tvLearnHoldout)), tvLearnMinHoldout)
 	if len(sorted)-hold < 2 {
 		return f
 	}

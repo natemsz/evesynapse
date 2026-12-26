@@ -376,12 +376,7 @@ func (c *cycleState) refreshCharactersWithLanes(ctx context.Context, characters 
 	if len(characters) == 0 {
 		return
 	}
-	if lanes < 1 {
-		lanes = 1
-	}
-	if lanes > len(characters) {
-		lanes = len(characters)
-	}
+	lanes = min(max(lanes, 1), len(characters))
 
 	pending := append([]db.Character(nil), characters...)
 	inFlight := make(map[int64]int)
@@ -456,9 +451,7 @@ func (c *cycleState) refreshCharactersWithLanes(ctx context.Context, characters 
 
 	var wg sync.WaitGroup
 	for i := 0; i < lanes; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for {
 				ch, ok := nextJob()
 				if !ok {
@@ -468,7 +461,7 @@ func (c *cycleState) refreshCharactersWithLanes(ctx context.Context, characters 
 				one.refreshCharacterGuarded(ctx, ch)
 				doneJob(ch.UserID, one)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 }

@@ -71,7 +71,7 @@ func newAPIKey() (string, error) {
 	const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 	var b strings.Builder
 	b.WriteString(apiKeyPrefix)
-	for i := 0; i < apiKeyBodyLen; i++ {
+	for range apiKeyBodyLen {
 		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(alphabet))))
 		if err != nil {
 			return "", err

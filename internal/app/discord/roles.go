@@ -2,8 +2,9 @@ package discord
 
 import (
 	"context"
+	"maps"
 	"net/http"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -70,12 +71,7 @@ func (s roleSet) add(roles ...string) {
 }
 
 func (s roleSet) list() []string {
-	out := make([]string, 0, len(s))
-	for role := range s {
-		out = append(out, role)
-	}
-	sort.Strings(out)
-	return out
+	return slices.Sorted(maps.Keys(s))
 }
 
 func splitRoles(joined string) []string {

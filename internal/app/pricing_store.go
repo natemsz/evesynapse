@@ -816,9 +816,7 @@ func (app *Application) GetDailyPricesAtDate(ctx context.Context, regionID int64
 		if err != nil {
 			return nil, err
 		}
-		for id, p := range live {
-			out[id] = p
-		}
+		maps.Copy(out, live)
 	}
 	return out, nil
 }
@@ -1082,7 +1080,7 @@ func bookOrdersToPricing(tb *typeBook, isBuy bool) []pricing.Order {
 		return nil
 	}
 	out := make([]pricing.Order, n)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		o := tb.buys[n-1-i]
 		minVol := o.MinVolume
 		if minVol <= 0 {

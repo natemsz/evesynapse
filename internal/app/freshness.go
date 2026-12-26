@@ -74,7 +74,7 @@ func (r freshReading) state(now time.Time) string {
 func (app *Application) freshnessReadings(ctx context.Context, now time.Time, withIntel bool) ([]freshReading, workerTiming, int) {
 	var out []freshReading
 	queries := 0
-	latest := func(name string, cad datasetCadence, v interface{}, err error) {
+	latest := func(name string, cad datasetCadence, v any, err error) {
 		queries++
 		at, ok := latestOf(v, err)
 		out = append(out, freshReading{name: name, cad: cad, at: at, ok: ok})
@@ -179,10 +179,7 @@ func stalestReading(readings []freshReading, now time.Time) (time.Duration, bool
 		if !r.ok {
 			continue
 		}
-		age := now.Sub(r.at)
-		if age < 0 {
-			age = 0
-		}
+		age := max(now.Sub(r.at), 0)
 		if !have || age > stalest {
 			stalest, have = age, true
 		}

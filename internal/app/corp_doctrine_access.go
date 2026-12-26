@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	json "github.com/goccy/go-json"
+	"slices"
 	"strconv"
 	"time"
 
@@ -62,12 +63,7 @@ func (app *Application) readsDoctrine(ctx context.Context, userID int64, owner o
 		logging.Errorf("doctrines: communities of pilot %d: %v", pilot.CharacterID, err)
 		return false
 	}
-	for _, id := range communities {
-		if id == owner.ID {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(communities, owner.ID)
 }
 
 // readsDoctrine is the same answer for a viewer already loaded.

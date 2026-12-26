@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"net/http"
 	"net/url"
@@ -436,11 +437,7 @@ func populateAbyssalMarketNav(v *abyssalMarketView, rc abyssalRollControls, q ur
 		for id := range pq.rollMax {
 			idSet[id] = true
 		}
-		ids := make([]int64, 0, len(idSet))
-		for id := range idSet {
-			ids = append(ids, id)
-		}
-		slices.Sort(ids)
+		ids := slices.Sorted(maps.Keys(idSet))
 		for _, id := range ids {
 			name := rc.RollAttrNames[id]
 			if name == "" {
@@ -571,10 +568,7 @@ func (app *mod) queryAbyssalMarketplace(ctx context.Context, v *abyssalMarketVie
 	v.Total = total
 	v.TotalLabel = esi.FormatInt(total)
 
-	pages := int((total + abyssalMarketPerPage - 1) / abyssalMarketPerPage)
-	if pages > abyssalMarketMaxPage {
-		pages = abyssalMarketMaxPage
-	}
+	pages := min(int((total+abyssalMarketPerPage-1)/abyssalMarketPerPage), abyssalMarketMaxPage)
 	page := pq.page
 	if pages > 0 && page > pages {
 		page = pages

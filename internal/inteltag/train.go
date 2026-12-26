@@ -175,7 +175,7 @@ func (g *grads) addFrom(o *grads) {
 			dst = make([]float32, embDim)
 			g.Emb[id] = dst
 		}
-		for d := 0; d < embDim; d++ {
+		for d := range embDim {
 			dst[d] += v[d]
 		}
 	}
@@ -239,7 +239,7 @@ func (a *adamState) stepUpdate(m *Model, g *grads, scale, lr, wd float32) {
 	mE, vE := a.M[0], a.V[0]
 	for id, gv := range g.Emb {
 		base := id * embDim
-		for d := 0; d < embDim; d++ {
+		for d := range embDim {
 			gi := max(-5, min(5, gv[d]*scale))
 			idx := base + d
 			mE[idx] = b1*mE[idx] + (1-b1)*gi
@@ -282,22 +282,22 @@ func backpropEncoder(m *Model, c *encCache, dH2 [][]float32, dPool []float32, g 
 		return
 	}
 	invT := float32(1.0 / float64(T))
-	for d := 0; d < hidDim; d++ {
+	for d := range hidDim {
 		dH2[c.MaxIdx[d]][d] += dPool[d]
 		dm := dPool[hidDim+d] * invT
-		for t := 0; t < T; t++ {
+		for t := range T {
 			dH2[t][d] += dm
 		}
 	}
 	dH1 := make([][]float32, T)
-	for t := 0; t < T; t++ {
+	for t := range T {
 		dH1[t] = make([]float32, hidDim)
 		copy(dH1[t], dH2[t])
 	}
 	dz := make([]float32, hidDim)
 	dcin := make([]float32, 3*hidDim)
-	for t := 0; t < T; t++ {
-		for d := 0; d < hidDim; d++ {
+	for t := range T {
+		for d := range hidDim {
 			dz[d] = dH2[t][d] * dsilu(c.Z2[t][d])
 		}
 		clear(dcin)
@@ -311,12 +311,12 @@ func backpropEncoder(m *Model, c *encCache, dH2 [][]float32, dPool []float32, g 
 		}
 	}
 	dH0 := make([][]float32, T)
-	for t := 0; t < T; t++ {
+	for t := range T {
 		dH0[t] = make([]float32, hidDim)
 		copy(dH0[t], dH1[t])
 	}
-	for t := 0; t < T; t++ {
-		for d := 0; d < hidDim; d++ {
+	for t := range T {
+		for d := range hidDim {
 			dz[d] = dH1[t][d] * dsilu(c.Z1[t][d])
 		}
 		clear(dcin)
@@ -330,8 +330,8 @@ func backpropEncoder(m *Model, c *encCache, dH2 [][]float32, dPool []float32, g 
 		}
 	}
 	dx := make([]float32, inDim)
-	for t := 0; t < T; t++ {
-		for d := 0; d < hidDim; d++ {
+	for t := range T {
+		for d := range hidDim {
 			dz[d] = dH0[t][d] * dsilu(c.Z0[t][d])
 		}
 		clear(dx)
@@ -344,7 +344,7 @@ func backpropEncoder(m *Model, c *encCache, dH2 [][]float32, dPool []float32, g 
 				ge = make([]float32, embDim)
 				g.Emb[id] = ge
 			}
-			for d := 0; d < embDim; d++ {
+			for d := range embDim {
 				ge[d] += dx[d] * inv
 			}
 		}
@@ -366,7 +366,7 @@ func alignBIOES(toks []Token, claims []Claim) []int {
 		}
 		for i := 0; i+m <= T; i++ {
 			ok := true
-			for k := 0; k < m; k++ {
+			for k := range m {
 				if words[i+k] != pw[k].Clean {
 					ok = false
 					break
@@ -376,7 +376,7 @@ func alignBIOES(toks []Token, claims []Claim) []int {
 				continue
 			}
 			busy := false
-			for k := 0; k < m; k++ {
+			for k := range m {
 				if y[i+k] != 0 {
 					busy = true
 					break
@@ -492,7 +492,7 @@ func trainCard(m *Model, row Row, g *grads) float64 {
 		}
 		enc := m.encode(span, toks, inp)
 		dH2 := make([][]float32, T)
-		for t := 0; t < T; t++ {
+		for t := range T {
 			dH2[t] = make([]float32, hidDim)
 		}
 		dPool := make([]float32, poolDim)
@@ -503,7 +503,7 @@ func trainCard(m *Model, row Row, g *grads) float64 {
 		// Head A: BIOES
 		goldBIO := alignBIOES(toks, tClaims)
 		emit := make([][]float32, T)
-		for t := 0; t < T; t++ {
+		for t := range T {
 			logits := make([]float32, numBIOES)
 			m.BIO.forward(enc.H2[t], logits)
 			emit[t] = logits
@@ -515,12 +515,12 @@ func trainCard(m *Model, row Row, g *grads) float64 {
 			}
 			var sumExp float64
 			probs := make([]float32, numBIOES)
-			for l := 0; l < numBIOES; l++ {
+			for l := range numBIOES {
 				e := math.Exp(float64(logits[l] - mx))
 				probs[l] = float32(e)
 				sumExp += e
 			}
-			for l := 0; l < numBIOES; l++ {
+			for l := range numBIOES {
 				probs[l] /= float32(sumExp)
 			}
 			gl := goldBIO[t]
@@ -532,7 +532,7 @@ func trainCard(m *Model, row Row, g *grads) float64 {
 			}
 			totalLoss += -float64(wt) * math.Log(math.Max(1e-7, float64(probs[gl])))
 			dlog := make([]float32, numBIOES)
-			for l := 0; l < numBIOES; l++ {
+			for l := range numBIOES {
 				target := float32(0)
 				if l == gl {
 					target = 1
@@ -542,7 +542,7 @@ func trainCard(m *Model, row Row, g *grads) float64 {
 			m.BIO.backward(enc.H2[t], dlog, dH2[t], g.BIOW, g.BIOB)
 		}
 		predPath := m.viterbiBIOES(emit)
-		for t := 0; t < T; t++ {
+		for t := range T {
 			if predPath[t] != goldBIO[t] {
 				gp, pp := numBIOES, numBIOES
 				if t > 0 {
@@ -574,7 +574,7 @@ func trainCard(m *Model, row Row, g *grads) float64 {
 		alog := make([]float32, actionClasses)
 		m.Act2.forward(aa1, alog)
 		dalog := make([]float32, actionClasses)
-		for a := 0; a < actionClasses; a++ {
+		for a := range actionClasses {
 			p := sigmoid(alog[a])
 			wt := float32(1.0)
 			if goldAct[a] == 0 {
@@ -606,7 +606,7 @@ func trainCard(m *Model, row Row, g *grads) float64 {
 				goldCount[claimNum(c)] = cls
 			}
 		}
-		for t := 0; t < T; t++ {
+		for t := range T {
 			num, ok := parseCountToken(toks[t].Text)
 			if !ok {
 				continue
@@ -628,18 +628,18 @@ func trainCard(m *Model, row Row, g *grads) float64 {
 			mx := max(clog[0], max(clog[1], clog[2]))
 			var se float64
 			var pr [countClasses]float32
-			for k := 0; k < countClasses; k++ {
+			for k := range countClasses {
 				e := math.Exp(float64(clog[k] - mx))
 				pr[k] = float32(e)
 				se += e
 			}
-			for k := 0; k < countClasses; k++ {
+			for k := range countClasses {
 				pr[k] /= float32(se)
 			}
 			wt := float32(1.5)
 			totalLoss += -float64(wt) * math.Log(math.Max(1e-7, float64(pr[gl])))
 			dcl := make([]float32, countClasses)
-			for k := 0; k < countClasses; k++ {
+			for k := range countClasses {
 				tgt := float32(0)
 				if k == gl {
 					tgt = 1
@@ -764,8 +764,8 @@ func calibrateOnDev(m *Model, dev []Row, logw io.Writer) EvalMetrics {
 	grid := []float32{0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70}
 	bioGrid := []float32{-0.25, 0.0, 0.25, 0.5, 0.75, 1.0}
 
-	for pass := 0; pass < 2; pass++ {
-		for a := 0; a < actionClasses; a++ {
+	for range 2 {
+		for a := range actionClasses {
 			bestV := m.ThreshAct[a]
 			for _, v := range grid {
 				m.ThreshAct[a] = v
@@ -775,7 +775,7 @@ func calibrateOnDev(m *Model, dev []Row, logw io.Writer) EvalMetrics {
 			}
 			m.ThreshAct[a] = bestV
 		}
-		for k := 0; k < 4; k++ {
+		for k := range 4 {
 			bestV := m.ThreshLink[k]
 			for _, v := range grid {
 				m.ThreshLink[k] = v
@@ -877,7 +877,7 @@ func Train(rows []Row, cfg TrainConfig) (*Model, EvalMetrics) {
 			losses := make([]float64, wN)
 			var wg sync.WaitGroup
 			chunk := (len(batch) + wN - 1) / wN
-			for wi := 0; wi < wN; wi++ {
+			for wi := range wN {
 				s := wi * chunk
 				if s >= len(batch) {
 					continue
@@ -898,7 +898,7 @@ func Train(rows []Row, cfg TrainConfig) (*Model, EvalMetrics) {
 			}
 			wg.Wait()
 			agg := newGrads(net)
-			for wi := 0; wi < wN; wi++ {
+			for wi := range wN {
 				if partials[wi] != nil {
 					agg.addFrom(partials[wi])
 					epLoss += losses[wi]

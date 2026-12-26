@@ -6,6 +6,7 @@ import (
 	"errors"
 	"evesynapse/internal/app/module"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"sort"
@@ -259,13 +260,11 @@ func (app *Application) fetchHistoryWindowDetailed(ctx context.Context, keys []m
 	for i, key := range keys {
 		// A read that panics keeps this, and counts as a failed read.
 		reads[i] = historyRead{key: key, err: errHistoryReadStopped}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			defer recoverWorkerPanic("market history")
 			rows, err := app.FetchMarketHistory(ctx, key)
 			reads[i] = historyRead{key: key, rows: rows, err: err}
-		}()
+		})
 	}
 	wg.Wait()
 	for _, r := range reads {
@@ -504,11 +503,7 @@ func (app *Application) collectHistoryCandidates(ctx context.Context) ([]marketK
 	// kept warm in The Forge (assets span every region of space;
 	// history per-region for every asset location is unbounded).
 	orbit := app.orbitForgeTypeIDs(ctx)
-	orbitIDs := make([]int64, 0, len(orbit))
-	for typeID := range orbit {
-		orbitIDs = append(orbitIDs, typeID)
-	}
-	sort.Slice(orbitIDs, func(i, j int) bool { return orbitIDs[i] < orbitIDs[j] })
+	orbitIDs := slices.Sorted(maps.Keys(orbit))
 	for _, typeID := range orbitIDs {
 		add(defaultMarketRegion, typeID)
 	}
@@ -778,12 +773,7 @@ func (app *Application) orbitCharacterTypes(ctx context.Context, characterID int
 			}
 		}
 	}
-	out := make([]int64, 0, len(seen))
-	for t := range seen {
-		out = append(out, t)
-	}
-	slices.Sort(out)
-	return out
+	return slices.Sorted(maps.Keys(seen))
 }
 
 // noteCoverageTypeDetails records description wants for the types
@@ -1463,10 +1453,7 @@ func (app *Application) refreshGuidePrices(ctx context.Context) (stored bool, li
 		prices[row.TypeID] = row
 	}
 	for start := 0; start < len(validRows); start += sweepBatchSize {
-		end := start + sweepBatchSize
-		if end > len(validRows) {
-			end = len(validRows)
-		}
+		end := min(start+sweepBatchSize, len(validRows))
 		chunk := validRows[start:end]
 		n := len(chunk)
 		typeIDs := make([]int64, n)

@@ -185,7 +185,7 @@ func withHiddenNotices(ctx context.Context, r *http.Request) context.Context {
 		return ctx
 	}
 	hidden := map[int64]bool{}
-	for _, part := range strings.Split(c.Value, ".") {
+	for part := range strings.SplitSeq(c.Value, ".") {
 		if len(hidden) >= noticeHiddenMax {
 			break
 		}

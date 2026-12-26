@@ -70,8 +70,10 @@ import (
 	"encoding/hex"
 	"fmt"
 	json "github.com/goccy/go-json"
+	"maps"
 	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -257,11 +259,7 @@ func scoreAbyssal(in abyssalScoringInputs) abyssalScoring {
 			highGood[id] = hg
 		}
 	}
-	ids := make([]int64, 0, len(in.Rolls))
-	for id := range in.Rolls {
-		ids = append(ids, id)
-	}
-	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	ids := slices.Sorted(maps.Keys(in.Rolls))
 
 	// Percentiles for every roll the mutaplasmid can move.
 	for _, id := range ids {
@@ -1635,9 +1633,7 @@ func abyssalRecreationCost(sc abyssalScoring, in abyssalScoringInputs, target ma
 // the grade moves at the centre of its band on that base.
 func abyssalTypicalRoll(p abyssalRecreationPath) map[int64]float64 {
 	vals := make(map[int64]float64, len(p.Base))
-	for id, v := range p.Base {
-		vals[id] = v
-	}
+	maps.Copy(vals, p.Base)
 	for id, r := range p.Ranges {
 		if b, ok := p.Base[id]; ok {
 			vals[id] = b * (r.MinMult + r.MaxMult) / 2
@@ -1807,10 +1803,7 @@ func abyssalAgeWeight(departed sql.NullTime, firstSeen, lastSeen, now time.Time)
 	if departed.Valid {
 		ref = departed.Time
 	}
-	age := now.Sub(ref)
-	if age < 0 {
-		age = 0
-	}
+	age := max(now.Sub(ref), 0)
 	w := math.Max(0.1, math.Pow(0.5, float64(age)/float64(abyssalAgeHalfLife)))
 	if !departed.Valid {
 		sat := lastSeen.Sub(firstSeen).Hours() / 24

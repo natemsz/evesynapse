@@ -3,8 +3,10 @@ package app
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -440,11 +442,7 @@ func (app *Application) colonyLayoutRows(ctx context.Context, layout esi.PlanetL
 
 	var others []string
 	if len(tally) > 0 {
-		names := make([]string, 0, len(tally))
-		for name := range tally {
-			names = append(names, name)
-		}
-		sort.Strings(names)
+		names := slices.Sorted(maps.Keys(tally))
 		for _, name := range names {
 			if tally[name] > 1 {
 				others = append(others, fmt.Sprintf("%s ×%d", name, tally[name]))

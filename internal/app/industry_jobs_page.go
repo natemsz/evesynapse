@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -388,10 +389,8 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 	}
 	activityOf := func(id int64) string {
 		for _, t := range jobActivityTabs {
-			for _, a := range t.ids {
-				if a == id {
-					return t.key
-				}
+			if slices.Contains(t.ids, id) {
+				return t.key
 			}
 		}
 		return ""
@@ -530,12 +529,7 @@ func (app *Application) jobInspectorFor(ctx context.Context, j scopedJob, stateT
 			done = span
 		}
 		pct := float64(done) / float64(span) * 100
-		if pct < 0 {
-			pct = 0
-		}
-		if pct > 100 {
-			pct = 100
-		}
+		pct = min(max(pct, 0), 100)
 		in.ProgressPct = strconv.FormatFloat(pct, 'f', 1, 64)
 		in.Progress = strconv.Itoa(int(pct)) + "%"
 	}

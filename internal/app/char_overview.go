@@ -19,6 +19,7 @@ import (
 	"context"
 	"fmt"
 	"html/template"
+	"maps"
 	"net/http"
 	"net/url"
 	"sort"
@@ -81,7 +82,7 @@ func parseOverviewState(r *http.Request) overviewState {
 		st.Level = q.Get("lvl")
 	}
 	st.PlanID, _ = strconv.ParseInt(q.Get("plan"), 10, 64)
-	for _, part := range strings.Split(q.Get("stage"), ",") {
+	for part := range strings.SplitSeq(q.Get("stage"), ",") {
 		idText, levelText, ok := strings.Cut(part, ":")
 		if !ok {
 			continue
@@ -534,9 +535,7 @@ func ovCharTraining(view *characterView) skillplan.CharTraining {
 		SP:       make(map[int64]int64, len(view.SkillSP)),
 		QueuedTo: make(map[int64]int),
 	}
-	for id, sp := range view.SkillSP {
-		ct.SP[id] = sp
-	}
+	maps.Copy(ct.SP, view.SkillSP)
 	ct.Unallocated = view.UnallocatedRaw
 	for _, row := range view.Queue {
 		if row.LevelNum > ct.QueuedTo[row.SkillID] {
@@ -707,10 +706,7 @@ func (app *Application) ovDirectory(view *characterView, ov *overviewView, catBy
 		if view.TotalSPRaw > 0 {
 			share = int(float64(a.sp)/float64(view.TotalSPRaw)*100 + 0.5)
 		}
-		total := a.total
-		if total < a.trained {
-			total = a.trained
-		}
+		total := max(a.total, a.trained)
 		g := dirGroup{
 			Name:       name,
 			SPCompact:  compactSP(a.sp, 1),

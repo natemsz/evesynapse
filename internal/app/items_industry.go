@@ -3,8 +3,10 @@ package app
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -502,11 +504,7 @@ func (app *Application) attachItemIndustry(ctx context.Context, detail *itemType
 			pv.Facility = string(sc.Facility) + " Industry Facility"
 			pv.CycleTime = humanize.Duration(time.Duration(sc.CycleSec) * time.Second)
 			pv.OutputQty = esi.FormatInt(sc.OutputQty)
-			var inNames []string
-			for inName := range sc.Inputs {
-				inNames = append(inNames, inName)
-			}
-			sort.Strings(inNames)
+			inNames := slices.Sorted(maps.Keys(sc.Inputs))
 			total := 0.0
 			allPriced := len(inNames) > 0
 			for _, inName := range inNames {

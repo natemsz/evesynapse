@@ -29,14 +29,14 @@ func TestNoUnknownButtonClassesInTemplates(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read %s: %v", name, err)
 		}
-		for _, line := range strings.Split(string(src), "\n") {
+		for line := range strings.SplitSeq(string(src), "\n") {
 			at := strings.Index(line, `<button class="`)
 			if at < 0 {
 				continue
 			}
 			class := line[at+len(`<button class="`):]
 			class = class[:strings.Index(class, `"`)]
-			for _, c := range strings.Fields(class) {
+			for c := range strings.FieldsSeq(class) {
 				if strings.Contains(c, "{{") {
 					continue
 				}

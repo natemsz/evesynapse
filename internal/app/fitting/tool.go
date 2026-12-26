@@ -791,7 +791,7 @@ func (app *tool) handleFitBrowseJSON(w http.ResponseWriter, r *http.Request) {
 // stores them (prefix is a structure's). Unknown names are dropped.
 func browseKinds(raw, prefix string) []string {
 	var out []string
-	for _, k := range strings.Split(raw, ",") {
+	for k := range strings.SplitSeq(raw, ",") {
 		if fitview.IsSlotFamily(k) || k == fitview.FitFamilyDrone || k == fitview.FitFamilyFighter {
 			out = append(out, prefix+k)
 		}

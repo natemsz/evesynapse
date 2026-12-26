@@ -244,7 +244,7 @@ func ParseHide(q map[string][]string) (plex, injectors bool, keys []string) {
 		return true, true, []string{"plex", "injectors"}
 	}
 	for _, raw := range raws {
-		for _, key := range strings.Split(raw, ",") {
+		for key := range strings.SplitSeq(raw, ",") {
 			switch strings.TrimSpace(key) {
 			case "plex":
 				plex = true

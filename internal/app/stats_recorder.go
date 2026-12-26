@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -170,9 +171,7 @@ func (r *statsRecorder) backlogSnapshot() map[string]int64 {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	out := make(map[string]int64, len(r.backlogs))
-	for k, v := range r.backlogs {
-		out[k] = v
-	}
+	maps.Copy(out, r.backlogs)
 	return out
 }
 
@@ -197,10 +196,7 @@ func (r *statsRecorder) countRequest(group string, status int, d time.Duration) 
 	if status < 100 || status > 599 {
 		status = 200
 	}
-	class := int16(status / 100)
-	if class < 2 {
-		class = 2
-	}
+	class := max(int16(status/100), 2)
 	minute := time.Now().Unix() / 60
 	r.mu.Lock()
 	r.reqs[statsReqKey{minute, group, class}]++
@@ -501,7 +497,7 @@ func readProcCPUTimes() (total, idle uint64, ok bool) {
 	if err != nil {
 		return 0, 0, false
 	}
-	for _, line := range strings.Split(string(raw), "\n") {
+	for line := range strings.SplitSeq(string(raw), "\n") {
 		if !strings.HasPrefix(line, "cpu ") {
 			continue
 		}
@@ -545,7 +541,7 @@ func readProcNetDev() (rx, tx uint64, ok bool) {
 	if err != nil {
 		return 0, 0, false
 	}
-	for _, line := range strings.Split(string(raw), "\n") {
+	for line := range strings.SplitSeq(string(raw), "\n") {
 		iface, rest, found := strings.Cut(line, ":")
 		if !found {
 			continue
@@ -583,7 +579,7 @@ func readProcDiskStats() (rdSectors, wrSectors uint64, ok bool) {
 	if err != nil {
 		return 0, 0, false
 	}
-	for _, line := range strings.Split(string(raw), "\n") {
+	for line := range strings.SplitSeq(string(raw), "\n") {
 		fields := strings.Fields(line)
 		if len(fields) < 10 {
 			continue
@@ -619,7 +615,7 @@ func sampleHost() (statsHostSample, bool) {
 	}
 	if mem, err := os.ReadFile("/proc/meminfo"); err == nil {
 		var total, available, buffers, cached, sreclaim, swapTotal, swapFree int64
-		for _, line := range strings.Split(string(mem), "\n") {
+		for line := range strings.SplitSeq(string(mem), "\n") {
 			f := strings.Fields(line)
 			if len(f) < 2 {
 				continue

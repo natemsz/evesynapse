@@ -36,7 +36,7 @@ func TestMarketItemSpreadThinBookStored(t *testing.T) {
 	}
 	page := []esi.MarketOrder{}
 	orderID := int64(1)
-	for i := 0; i < 213; i++ {
+	for range 213 {
 		page = append(page, esi.MarketOrder{
 			OrderID: orderID, TypeID: 34, IsBuyOrder: true,
 			Price: 86.20, VolumeRemain: 100,
@@ -116,7 +116,7 @@ func TestMarketItemSpreadFromBestPrices(t *testing.T) {
 	orders := []esi.MarketOrder{}
 	orderID := int64(1)
 	add := func(isBuy bool, price float64, n int) {
-		for i := 0; i < n; i++ {
+		for range n {
 			orders = append(orders, esi.MarketOrder{
 				OrderID: orderID, TypeID: 34, LocationID: 60003760, SystemID: 30000142,
 				IsBuyOrder: isBuy, Price: price, VolumeTotal: 100, VolumeRemain: 100,

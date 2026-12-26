@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -91,7 +92,7 @@ func buildSovWidget(ctx context.Context, app *Application, in *widgetInput) any 
 		seen[b.profile.AllianceID] = true
 		ids = append(ids, b.profile.AllianceID)
 	}
-	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	slices.Sort(ids)
 	weekAgo := now.Add(-7 * 24 * time.Hour)
 	changes := in.Draws("medium") || in.Draws("large")
 	for _, id := range ids {

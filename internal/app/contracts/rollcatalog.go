@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"net/http"
 	"reflect"
@@ -937,11 +938,7 @@ func (s *rollCatalogSummary) applyMetaFilters(out *abyssalRollControls, family, 
 }
 
 func (s *rollCatalogSummary) buildCatalogGroups(byFamily map[string][]int64) []rollFamilyGroup {
-	famSlugs := make([]string, 0, len(byFamily))
-	for slug := range byFamily {
-		famSlugs = append(famSlugs, slug)
-	}
-	sort.Strings(famSlugs)
+	famSlugs := slices.Sorted(maps.Keys(byFamily))
 	catalog := make([]rollFamilyGroup, 0, len(famSlugs))
 	for _, slug := range famSlugs {
 		var metas []rollAttrMeta

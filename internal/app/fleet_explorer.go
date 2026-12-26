@@ -943,7 +943,7 @@ func fleetHover(d fleetDetail, tops []fleetStepTop, enemies map[string]*fleetEne
 		return &hoverParty{Name: e.Name, Hull: e.Hull, Ship: e.HullTypeID, Amt: best}
 	}
 	out := make([]battleHoverPt, 0, n)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		pt := battleHoverPt{
 			T: fleetClock(first + int64(i)*step), Out: d.Out[i] / step, In: d.In[i] / step, RepIn: d.Reps[i] / step, Cap: d.CapIn[i] / step,
 		}
@@ -1181,7 +1181,7 @@ func fleetMoments(x fleetDetailInput, d fleetDetail, enemies map[string]*fleetEn
 		}
 		return "an enemy"
 	}
-	for i := 0; i < n; i++ {
+	for i := range n {
 		if d.Out[i]+d.In[i] > 0 {
 			add(momentContact, i*step, i*step, i*step+3*step, "First shots")
 			break

@@ -61,7 +61,7 @@ func TestWorkerTimingView(t *testing.T) {
 	// An hour of full allowances and characters put off.
 	busy := workerTiming{At: at, Took: 48 * time.Second, Characters: 900, Fetches: 120, Budget: 120, Deferred: 700, Overdue: 3 * time.Hour}
 	recent := []workerTiming{easy}
-	for i := 0; i < 9; i++ {
+	for range 9 {
 		recent = append(recent, busy)
 	}
 	v = workerTimingViewFor(workerStatus{Timing: busy, Recent: recent})
@@ -156,7 +156,7 @@ func TestWorkerCycleIsTimed(t *testing.T) {
 	mustContain(t, "/sync/ after a cycle", body, "<h3>Last cycle</h3>", "<tr><td>Took</td><td>", "<tr><td>Characters</td><td>1: 1 active, 0 watched, 0 recent, 0 dormant</td></tr>", fmt.Sprintf(" of %d allowed</td>", maxFetchesPerCycle))
 
 	// Only the recent cycles are kept.
-	for i := 0; i < workerRecentCycles+5; i++ {
+	for range workerRecentCycles + 5 {
 		f.app.updateWorkerStatus(func(s *workerStatus) { s.keepTiming(workerTiming{Took: time.Second}) })
 	}
 	if n := len(f.app.snapshotWorkerStatus().Recent); n != workerRecentCycles {

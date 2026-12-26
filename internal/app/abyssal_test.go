@@ -13,6 +13,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"math"
 	"math/rand"
 	"net/http"
@@ -97,9 +98,7 @@ func TestAbyssalMonotonicity(t *testing.T) {
 	attrs := []int64{64, 204, 6, 50}
 	improve := func(pcts map[int64]float64, attr int64, delta float64) map[int64]float64 {
 		out := map[int64]float64{}
-		for k, v := range pcts {
-			out[k] = v
-		}
+		maps.Copy(out, pcts)
 		out[attr] += delta
 		if out[attr] > 1 {
 			out[attr] = 1
@@ -133,7 +132,7 @@ func TestAbyssalMonotonicity(t *testing.T) {
 			}
 		}
 	}
-	for i := 0; i < 400; i++ {
+	for range 400 {
 		pcts := map[int64]float64{}
 		for _, attr := range attrs {
 			pcts[attr] = rng.Float64()

@@ -11,6 +11,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -44,12 +45,7 @@ func (s *journalPartyTransport) RoundTrip(req *http.Request) (*http.Response, er
 func (s *journalPartyTransport) asked(path string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, p := range s.paths {
-		if p == path {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(s.paths, path)
 }
 
 const (

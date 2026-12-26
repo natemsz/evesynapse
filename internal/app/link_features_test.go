@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-func inEveScopes(scope string) bool { return contains(eveScopes, scope) }
+func inEveScopes(scope string) bool { return slices.Contains(eveScopes, scope) }
 
 // TestFullLinkIsTodaysLink: with every module built in, the sign-up link
 // plus any re-link-only modules equals the scope list the developer portal
@@ -26,10 +26,10 @@ func TestFullLinkIsTodaysLink(t *testing.T) {
 			continue
 		}
 		for _, sc := range def.Scopes {
-			if contains(signup, sc.Scope) {
+			if slices.Contains(signup, sc.Scope) {
 				t.Errorf("re-link-only scope %q must stay out of the sign-up link", sc.Scope)
 			}
-			if !contains(got, sc.Scope) {
+			if !slices.Contains(got, sc.Scope) {
 				got = append(got, sc.Scope)
 			}
 		}
@@ -106,7 +106,7 @@ func TestExtrasBelongToChosenFeatures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(with.Scopes) != len(base.Scopes)+1 || !contains(with.Scopes, "esi-alliances.read_contacts.v1") {
+	if len(with.Scopes) != len(base.Scopes)+1 || !slices.Contains(with.Scopes, "esi-alliances.read_contacts.v1") {
 		t.Errorf("opting in to alliance contacts gave %v from %v", with.Scopes, base.Scopes)
 	}
 	if _, err := resolveLink(linkChoice{Features: []string{"wallet"}, Enhance: []string{"esi-alliances.read_contacts.v1"}}); err == nil {
@@ -233,12 +233,12 @@ func TestLinkToEVEIsBuiltFromTheChoice(t *testing.T) {
 	}
 
 	plus := eveScopeParam(t, get(app, nil, "/auth/eve?feature=contacts&enhance=esi-alliances.read_contacts.v1"))
-	if !contains(plus, "esi-alliances.read_contacts.v1") || !contains(plus, "esi-characters.read_contacts.v1") {
+	if !slices.Contains(plus, "esi-alliances.read_contacts.v1") || !slices.Contains(plus, "esi-characters.read_contacts.v1") {
 		t.Errorf("contacts with the alliance extra asks for %v", plus)
 	}
 	// An extra of a feature that is not chosen is dropped, not requested.
 	dropped := eveScopeParam(t, get(app, nil, "/auth/eve?feature=skills&enhance=esi-alliances.read_contacts.v1"))
-	if contains(dropped, "esi-alliances.read_contacts.v1") {
+	if slices.Contains(dropped, "esi-alliances.read_contacts.v1") {
 		t.Errorf("an extra of an unchosen feature was requested: %v", dropped)
 	}
 
@@ -440,12 +440,12 @@ func TestRevealStartsWithEveryPermissionTicked(t *testing.T) {
 
 	got := eveScopeParam(t, get(app, nil, "/auth/eve?"+formControls(t, body).Encode()))
 	for _, s := range res.Required {
-		if !contains(got, s) {
+		if !slices.Contains(got, s) {
 			t.Errorf("Complete sign up did not ask EVE for the required %q", s)
 		}
 	}
 	for _, e := range res.Enhancements {
-		if !contains(got, e.Scope) {
+		if !slices.Contains(got, e.Scope) {
 			t.Errorf("Complete sign up did not ask EVE for %q, formerly an extra", e.Scope)
 		}
 	}
@@ -483,7 +483,7 @@ func TestCorporationScopesAreRoleOptIns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if contains(res.Scopes, wallets) || contains(res.Required, wallets) {
+	if slices.Contains(res.Scopes, wallets) || slices.Contains(res.Required, wallets) {
 		t.Errorf("the corporation playstyle asks for %q without being told the role", wallets)
 	}
 	var offered *linkRoleOptIn
@@ -496,7 +496,7 @@ func TestCorporationScopesAreRoleOptIns(t *testing.T) {
 		t.Fatalf("the wallet opt-in = %+v, want an unticked one framed by the Accountant role", offered)
 	}
 	with, err := resolveLink(linkChoice{Activities: []string{"corporation"}, Enhance: []string{wallets}})
-	if err != nil || !contains(with.Scopes, wallets) || len(with.Scopes) != len(res.Scopes)+1 {
+	if err != nil || !slices.Contains(with.Scopes, wallets) || len(with.Scopes) != len(res.Scopes)+1 {
 		t.Errorf("opting in to the wallets gave %v from %v (%v)", with.Scopes, res.Scopes, err)
 	}
 	// Not offered without a corporation feature to go with it.
@@ -504,7 +504,7 @@ func TestCorporationScopesAreRoleOptIns(t *testing.T) {
 		t.Error("a corporation permission was accepted without a corporation feature")
 	}
 	// The full link still carries it.
-	if !contains(requestableScopes(), wallets) {
+	if !slices.Contains(requestableScopes(), wallets) {
 		t.Error("the full link lost the corporation wallets permission")
 	}
 }
@@ -537,10 +537,10 @@ func TestSharedCacheIsNotAFeature(t *testing.T) {
 	if strings.Contains(on, "Shared Cache") || strings.Contains(on, ">swarm<") {
 		t.Error("the page offers the shared cache itself")
 	}
-	if got := eveScopeParam(t, get(app, nil, "/auth/eve?feature=skills&enhance="+structures)); !contains(got, structures) {
+	if got := eveScopeParam(t, get(app, nil, "/auth/eve?feature=skills&enhance="+structures)); !slices.Contains(got, structures) {
 		t.Errorf("opting in asked for %v", got)
 	}
-	if got := eveScopeParam(t, get(app, nil, "/auth/eve?feature=skills")); contains(got, structures) {
+	if got := eveScopeParam(t, get(app, nil, "/auth/eve?feature=skills")); slices.Contains(got, structures) {
 		t.Error("the structures extra is ticked by default")
 	}
 }

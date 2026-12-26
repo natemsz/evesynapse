@@ -112,9 +112,9 @@ var (
 // renderScanOG draws one reading's preview card.
 func renderScanOG(res scanResult, meta ogMeta) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, ogW, ogH))
-	for y := 0; y < ogH; y++ {
+	for y := range ogH {
 		c := ogLerp(ogBGTop, ogBGBot, float64(y)/float64(ogH))
-		for x := 0; x < ogW; x++ {
+		for x := range ogW {
 			img.SetNRGBA(x, y, c)
 		}
 	}
@@ -393,10 +393,10 @@ func ogText(img *image.NRGBA, x, y int, text string, px int, col color.NRGBA, tr
 			dy := y + int(float64(g.y)*scale+0.5)
 			dw := int(float64(g.w)*scale + 0.5)
 			dh := int(float64(g.h)*scale + 0.5)
-			for j := 0; j < dh; j++ {
+			for j := range dh {
 				sy0 := float64(j) / scale
 				sy1 := float64(j+1) / scale
-				for i := 0; i < dw; i++ {
+				for i := range dw {
 					sx0 := float64(i) / scale
 					sx1 := float64(i+1) / scale
 					a := ogBoxAlpha(pix, g.w, g.h, sx0, sy0, sx1, sy1)

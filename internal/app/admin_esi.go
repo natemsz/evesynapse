@@ -275,7 +275,7 @@ func (b *analyticsBuild) nowStrip(v *esiDetailsView) {
 	}
 	if any {
 		nDates := make([]string, 60)
-		for i := 0; i < 60; i++ {
+		for i := range 60 {
 			nDates[i] = adminTipDate(from.Add(time.Duration(i) * time.Minute))
 		}
 		nTicks := adminTimeTicks(from, from.Add(30*time.Minute), to, false)

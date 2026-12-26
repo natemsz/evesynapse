@@ -4,6 +4,7 @@ import (
 	"evesynapse/internal/app/module"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -32,7 +33,7 @@ func parseCharScope(raw string, characters []db.Character) charScope {
 		return charScope{ids: []int64{}}
 	}
 	picked := make(map[int64]bool)
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		if id, err := strconv.ParseInt(strings.TrimSpace(part), 10, 64); err == nil {
 			picked[id] = true
 		}
@@ -53,12 +54,7 @@ func (s charScope) has(id int64) bool {
 	if s.all {
 		return true
 	}
-	for _, x := range s.ids {
-		if x == id {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(s.ids, id)
 }
 
 // param is the scope's query value; "" for all characters.

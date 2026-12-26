@@ -183,7 +183,7 @@ func TestOrdersWidgetScopeAndMerge(t *testing.T) {
 	postWidgetConfig(t, app, cookie, url.Values{
 		"key": {widgetMarket}, "scope": {"tag:Trader"}, "show": {mergePerCharacter}, "next": {"/"},
 	})
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		code, _, _ := doReq(t, app, http.MethodPost, "/home/layout",
 			url.Values{"action": {"toggle"}, "widget": {widgetMarket}}, cookie)
 		if code != http.StatusSeeOther {

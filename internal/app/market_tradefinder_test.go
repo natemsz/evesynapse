@@ -227,7 +227,7 @@ func TestTradefinderCap(t *testing.T) {
 	seedTradefinderFixture(t, app)
 	now := time.Now().UTC()
 	conn := app.db
-	for i := int64(0); i < 105; i++ {
+	for i := range int64(105) {
 		typeID := int64(1000 + i)
 		if _, err := conn.ExecContext(ctx, `INSERT INTO sde_types (type_id, name, group_id) VALUES ($1, $2, 18)`, typeID, fmt.Sprintf("Cap Item %d", i)); err != nil {
 			t.Fatalf("seed cap type: %v", err)
@@ -450,7 +450,7 @@ func TestTradefinderMarginRankingAndCapInSQL(t *testing.T) {
 	// units/day = min(10, 1000) = 10, so profit grows
 	// strictly with the type id: the single bounded query must
 	// return exactly the top 100 in margin-descending order.
-	for i := int64(0); i < 105; i++ {
+	for i := range int64(105) {
 		typeID := int64(2000 + i)
 		if _, err := conn.ExecContext(ctx, `INSERT INTO sde_types (type_id, name, group_id) VALUES ($1, $2, 18)`, typeID, fmt.Sprintf("Rank Item %d", i)); err != nil {
 			t.Fatalf("seed rank type: %v", err)

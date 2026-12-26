@@ -520,16 +520,16 @@ func TestContractSearchContentsCap(t *testing.T) {
 
 	// Eight different items offered: four show, four do not.
 	contract(7010, "Bulk Haul")
-	for i := int64(0); i < 8; i++ {
+	for i := range int64(8) {
 		item(100+i, 7010, 34+i, 11+i, true)
 	}
 	// Three stacks of one item read as one line; of the four
 	// items wanted, two are named.
 	contract(7011, "Mixed Swap")
-	for i := int64(0); i < 3; i++ {
+	for i := range int64(3) {
 		item(120+i, 7011, 34, 21+i, true)
 	}
-	for i := int64(0); i < 4; i++ {
+	for i := range int64(4) {
 		item(130+i, 7011, 35+i, 31+i, false)
 	}
 

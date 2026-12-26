@@ -170,7 +170,7 @@ func TestUndercutDigestEveryTime(t *testing.T) {
 	seedMarketSignals(t, q, user.ID, 1)
 	cookie := sessionCookie(t, app, user.ID, fixtureCharA, "Fixture Alpha")
 
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		if section := briefingHome(t, app, cookie); !strings.Contains(section, "undercut right now") {
 			t.Fatalf("render %d missing the every-time digest:\n%s", i+1, section)
 		}

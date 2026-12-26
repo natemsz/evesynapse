@@ -8,6 +8,7 @@ import (
 	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -265,12 +266,7 @@ func TestModuleOnlyFeaturesHaveNoManifestEntry(t *testing.T) {
 // module reads only where the module is built in.
 func TestKindsOfAbsentModulesAreNotFetched(t *testing.T) {
 	has := func(kinds []string, want string) bool {
-		for _, k := range kinds {
-			if k == want {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(kinds, want)
 	}
 	withModules(t)
 	if has(commsSnapshotKinds(), esi.SnapMail) || has(commsSnapshotKinds(), esi.SnapContacts) || has(economySnapshotKinds(), esi.SnapContracts) {

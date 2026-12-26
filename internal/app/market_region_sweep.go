@@ -183,12 +183,10 @@ func (app *Application) sweepRegionStats(ctx context.Context, allowance *fetchBu
 		if !app.sweepResumable(region.ID, now) && !app.regionSweepDue(ctx, region.ID, now) {
 			continue
 		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			defer recoverWorkerPanic("region sweep")
 			outcomes[i] = app.sweepRegion(ctx, region.ID, allowance, &limitHit, &claims)
-		}()
+		})
 	}
 	wg.Wait()
 	for _, outcome := range outcomes {
@@ -297,7 +295,7 @@ func (app *Application) sweepRegion(ctx context.Context, regionID int64, allowan
 		header http.Header
 		err    error
 	)
-	for attempt := 0; attempt < sweepPageAttempts; attempt++ {
+	for range sweepPageAttempts {
 		first, total, header, err = app.fetchRegionBookPage(ctx, regionID, 1)
 		if !sweepPageRetryable(ctx, err) {
 			break
@@ -377,9 +375,7 @@ func (app *Application) sweepRegion(ctx context.Context, regionID int64, allowan
 			return out
 		}
 		sem <- struct{}{}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			defer func() { <-sem }()
 			defer recoverWorkerPanic("region sweep page")
 			orders, err := app.fetchSweepPage(ctx, regionID, page, win)
@@ -395,7 +391,7 @@ func (app *Application) sweepRegion(ctx context.Context, regionID int64, allowan
 			if errors.Is(err, esi.ErrErrorLimit) {
 				limitHit.Store(true)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	releaseRest()
@@ -469,7 +465,7 @@ func (app *Application) fetchSweepPage(ctx context.Context, regionID int64, page
 		h      http.Header
 		err    error
 	)
-	for attempt := 0; attempt < sweepPageAttempts; attempt++ {
+	for range sweepPageAttempts {
 		orders, _, h, err = app.fetchRegionBookPage(ctx, regionID, page)
 		if !sweepPageRetryable(ctx, err) {
 			break

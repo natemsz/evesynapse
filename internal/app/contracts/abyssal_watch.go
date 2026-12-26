@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html/template"
+	"maps"
 	"math"
 	"net/http"
 	"net/url"
@@ -64,11 +65,7 @@ func AbyssalWatchSearchHref(typeID int64, family string, rollBands []byte) strin
 	if len(rollBands) > 0 {
 		var bands map[string][2]float64
 		if err := json.Unmarshal(rollBands, &bands); err == nil && len(bands) > 0 {
-			keys := make([]string, 0, len(bands))
-			for k := range bands {
-				keys = append(keys, k)
-			}
-			slices.Sort(keys)
+			keys := slices.Sorted(maps.Keys(bands))
 			for _, k := range keys {
 				b := bands[k]
 				lo := int(math.Round(b[0] * 100))

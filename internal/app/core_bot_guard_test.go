@@ -293,13 +293,13 @@ func TestBotGuardVerifiedCrawler(t *testing.T) {
 		h.ServeHTTP(rec, req)
 		return rec.Code
 	}
-	for i := 0; i < botAssetFreePages+10; i++ {
+	for i := range botAssetFreePages + 10 {
 		if code := crawl("66.249.66.1:4000"); code != http.StatusOK {
 			t.Fatalf("verified Googlebot page %d: status %d, want 200", i, code)
 		}
 	}
 	code := 0
-	for i := 0; i < botAssetFreePages+1; i++ {
+	for range botAssetFreePages + 1 {
 		code = crawl("203.0.113.7:4000")
 	}
 	if code != http.StatusTooManyRequests {
@@ -402,7 +402,7 @@ func TestBotWatchHTMLOnlyFingerprint(t *testing.T) {
 	if assetCookie == nil {
 		t.Fatal("asset response set no asset cookie")
 	}
-	for i := 0; i < botAssetFreePages+5; i++ {
+	for i := range botAssetFreePages + 5 {
 		if code := htmlPage(h2, attackChromeUA, "/market/", "203.0.113.1:1000", assetCookie); code != http.StatusOK {
 			t.Fatalf("browser page %d: status %d, want 200", i, code)
 		}
@@ -435,7 +435,7 @@ func TestEnumFloodValve(t *testing.T) {
 	_, h := botGuardTestApp()
 	cookie := issuedAssetCookie(t, h)
 	code := 0
-	for i := 0; i < enumMinSamples+10; i++ {
+	for i := range enumMinSamples + 10 {
 		code = htmlPage(h, attackChromeUA, "/intel/kill/"+strconv.Itoa(139000000+i)+"/", "203.0.113.1:1000", cookie)
 		if code == http.StatusTooManyRequests {
 			break
@@ -447,7 +447,7 @@ func TestEnumFloodValve(t *testing.T) {
 
 	_, h2 := botGuardTestApp()
 	cookie2 := issuedAssetCookie(t, h2)
-	for i := 0; i < enumMinSamples+10; i++ {
+	for i := range enumMinSamples + 10 {
 		id := 139000000 + (i*7919)%500000 // deterministic scatter
 		if code := htmlPage(h2, attackChromeUA, "/intel/kill/"+strconv.Itoa(id)+"/", "203.0.113.1:1000", cookie2); code != http.StatusOK {
 			t.Fatalf("random reads %d: status %d, want 200", i, code)
@@ -459,7 +459,7 @@ func TestEnumFloodValve(t *testing.T) {
 	_, h3 := botGuardTestApp()
 	cookie3 := issuedAssetCookie(t, h3)
 	code = 0
-	for i := 0; i < enumMinSamples+10; i++ {
+	for i := range enumMinSamples + 10 {
 		code = htmlPage(h3, attackChromeUA, "/intel/kills/?character="+strconv.Itoa(2120000000+i), "203.0.113.1:1000", cookie3)
 		if code == http.StatusTooManyRequests {
 			break
@@ -497,7 +497,7 @@ func TestBotWatchSpoofedCookies(t *testing.T) {
 	}
 	_, h := botGuardTestApp()
 	code := 0
-	for i := 0; i < botAssetFreePages+5; i++ {
+	for range botAssetFreePages + 5 {
 		code = htmlPage(h, attackChromeUA, "/intel/kills/?character=2121821954", "203.0.113.1:1000", fake...)
 		if code == http.StatusTooManyRequests {
 			break
@@ -511,7 +511,7 @@ func TestBotWatchSpoofedCookies(t *testing.T) {
 	store := &memSessionStore{data: map[string][]byte{}}
 	sm := newSessionManager(store, Config{})
 	deadline := time.Now().Add(time.Hour)
-	raw, err := sm.Codec.Encode(deadline, map[string]interface{}{sessionAuthenticated: true})
+	raw, err := sm.Codec.Encode(deadline, map[string]any{sessionAuthenticated: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -523,13 +523,13 @@ func TestBotWatchSpoofedCookies(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	sessionCookie := &http.Cookie{Name: "evesynapse_session", Value: "real-token"}
-	for i := 0; i < enumMinSamples+10; i++ {
+	for i := range enumMinSamples + 10 {
 		if code := htmlPage(authed, attackChromeUA, "/intel/kill/"+strconv.Itoa(139000000+i)+"/", "203.0.113.1:1000", sessionCookie); code != http.StatusOK {
 			t.Fatalf("signed-in read %d: status %d, want 200", i, code)
 		}
 	}
 	// The same token without the signed-in mark is not exempt.
-	raw, err = sm.Codec.Encode(deadline, map[string]interface{}{"seen": true})
+	raw, err = sm.Codec.Encode(deadline, map[string]any{"seen": true})
 	if err != nil {
 		t.Fatal(err)
 	}

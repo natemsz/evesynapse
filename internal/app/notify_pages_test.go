@@ -156,9 +156,9 @@ func TestNotificationsPageAndMarkRead(t *testing.T) {
 
 	_, body = getPage(t, f.app, cookie, "/notifications/")
 	mustContain(t, "/notifications/", body,
-		`<a href="/character/?character=90000001&amp;view=1">Fixture Ceo finished training Mechanics V</a> <small>new</small>`,
+		`<a href="/character/?character=90000001&amp;view=1">Fixture Ceo finished training Mechanics V</a>&nbsp;<small>new</small>`,
 		`<td>Skill complete</td>`, `<td>New killmail</td>`, humanize.Moment(notifyT0),
-		`<small>2 unread</small>`, `<button type="submit">Mark all read</button>`)
+		`<small>2 unread</small>`, `Mark all read</button>`)
 	if strings.Contains(body, "Somebody else") {
 		t.Fatal("another account's notification is shown")
 	}
@@ -251,7 +251,7 @@ func TestNotificationSettings(t *testing.T) {
 		`<td class="notify-card"><small>No card</small></td>`,
 		`name="undercut_digest_hours"`,
 		`name="camp_systems"`,
-		`data-open-camp-modal`,
+		`data-open-modal="camp-modal"`,
 		`id="camp-modal"`,
 		`name="kinds_shown"`,
 		`name="cards_shown"`)

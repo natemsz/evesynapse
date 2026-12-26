@@ -910,9 +910,9 @@ func (app *mod) corpFitBrowser(ctx context.Context, owner standing.Owner, chosen
 		},
 		Filters: []module.FitFilter{
 			{Key: "part", Title: "Part", Value: query.Get("part"), Of: func(c *module.FitCard) []string { return []string{c.Role} }},
-			{Key: "doctrine", Title: "Doctrine", Value: query.Get("doctrine"), Most: 12,
+			{Key: "doctrine", Title: "Doctrine", Value: query.Get("doctrine"), Most: 8,
 				Of: func(c *module.FitCard) []string { return []string{module.IDString(c.DoctrineID)} }, Label: func(id string) string { return names[id] }},
-			{Key: "category", Title: "Category", Value: strings.TrimSpace(query.Get("category")), Most: 12, Of: func(c *module.FitCard) []string { return []string{c.Category} }},
+			{Key: "category", Title: "Category", Value: strings.TrimSpace(query.Get("category")), Most: 8, Of: func(c *module.FitCard) []string { return []string{c.Category} }},
 			module.FilterFitKind(query.Get("kind")),
 			module.FilterFitHull(query.Get("hull")),
 			module.FilterFitTag(query.Get("tag")),
@@ -953,6 +953,7 @@ func (app *mod) handleCorpFits(w http.ResponseWriter, r *http.Request) {
 	view.Browser.AddTo(chosen, app.deps.FleetRoles())
 	module.ListFitContents(ctx, app.deps.FitBuilder(), view.Browser.Cards)
 	view.Browser.Placeholder = "Fit, ship, module or doctrine…"
+	view.Browser.Where = "in " + view.OwnerName + "'s doctrines"
 	view.Browser.SuggestURL = "/doctrines/suggest?scope=fits&" + browser.Fixed.Encode()
 	view.Browser.Empty = "No fits yet. A fit shows here once it is in one of " + view.OwnerName + "'s doctrines."
 	app.deps.Render(ctx, w, http.StatusOK, "corp_fits.html", data)

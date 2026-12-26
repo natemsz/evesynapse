@@ -9,8 +9,8 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// The fit browser: a search box, filters offered as chips and the fits as
-// cards. The "fitbrowser" partial draws a FitBrowserView (FRONTEND.md,
+// The fit browser: a search box, filters in a column beside the fits, and
+// the fits as cards. The "fitbrowser" partial draws a FitBrowserView (FRONTEND.md,
 // "Fit lists"). Corporate Loadouts and My Loadouts hand their fits to Run,
 // which works the filters out from them; the Public Loadouts Browser
 // filters in SQL and fills the view itself.
@@ -68,7 +68,7 @@ type FitFilter struct {
 	Value string                  // what the address chose; "" for any
 	Of    func(*FitCard) []string // the values a fit has
 	Label func(string) string     // how a value is shown; nil for as it is
-	Most  int                     // how many chips to show before the "more" button; 0 for all
+	Most  int                     // how many values to show before the "more" button; 0 for all
 	// Always lists values offered even when no fit has them.
 	Always []string
 }
@@ -112,15 +112,16 @@ type FitBrowserView struct {
 	SuggestURL  string
 	Placeholder string
 	Fields      []FilterField // typed filters beyond the module pair
-	Rows        []FilterRow   // offered as chips
+	Rows        []FilterRow   // offered with every value in sight
 	Selects     []FilterRow   // offered as pick lists
-	Side        bool          // the filters stand beside the fits, not over them
 	Active      []NavLink     // the filters in force, each a link that takes it off
 	ClearURL    string
 	Sorts       []FilterChoice
 	Cards       []FitCard
-	Found       int // fits that match
-	Total       int // fits before the search and filters; 0 while unknown
+	Found       int    // fits that match
+	Total       int    // fits before the search and filters; 0 while unknown
+	Where       string // follows the count: "in …'s doctrines"
+	NewURL      string // starts a new fit; "" for no button
 	Pager       *PageNav
 	Note        string
 	// For is the doctrine a keeper is choosing fits for, when the page
@@ -200,11 +201,12 @@ func (b *FitBrowser) View() *FitBrowserView {
 	for _, key := range slices.Sorted(maps.Keys(b.Fixed)) {
 		view.Hidden = append(view.Hidden, FormField{key, b.Fixed.Get(key)})
 	}
-	if len(b.Sorts) > 0 && b.Sort != b.Sorts[0].Key {
-		view.Hidden = append(view.Hidden, FormField{"sort", b.Sort})
-	}
-	for _, s := range b.Sorts {
-		view.Sorts = append(view.Sorts, FilterChoice{Label: s.Label, Value: s.Key, On: s.Key == b.Sort, URL: b.Address(map[string]string{"sort": s.Key})})
+	for i, s := range b.Sorts {
+		choice := FilterChoice{Label: s.Label, Value: s.Key, On: s.Key == b.Sort}
+		if i == 0 {
+			choice.Value = "" // the default stays out of the address
+		}
+		view.Sorts = append(view.Sorts, choice)
 	}
 	off := func(key, label string) {
 		view.Active = append(view.Active, NavLink{Href: b.Address(map[string]string{key: ""}), Label: label})
@@ -449,12 +451,12 @@ func FilterFitKind(value string) FitFilter {
 
 // FilterFitHull narrows by the hull's class.
 func FilterFitHull(value string) FitFilter {
-	return FitFilter{Key: "hull", Title: "Hull class", Value: strings.TrimSpace(value), Most: 12, Of: func(c *FitCard) []string { return []string{c.Hull} }}
+	return FitFilter{Key: "hull", Title: "Hull class", Value: strings.TrimSpace(value), Most: 8, Of: func(c *FitCard) []string { return []string{c.Hull} }}
 }
 
 // FilterFitTag narrows by one of the fit's tags.
 func FilterFitTag(value string) FitFilter {
-	return FitFilter{Key: "tag", Title: "Tag", Value: strings.TrimSpace(value), Most: 12, Of: func(c *FitCard) []string { return c.Tags }}
+	return FitFilter{Key: "tag", Title: "Tag", Value: strings.TrimSpace(value), Most: 8, Of: func(c *FitCard) []string { return c.Tags }}
 }
 
 const (

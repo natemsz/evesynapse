@@ -153,7 +153,6 @@
      edge with the page glass, its right edge fading. Chips do this
      by themselves; data-narrow="wrap" keeps them wrapping. */
   [data-narrow="swipe"],
-  .browse-sorts,
   .fchips:is(.l-chips, .market-chips):not([data-narrow="wrap"]) {
     display: flex;
     flex-wrap: nowrap;
@@ -170,7 +169,6 @@
     align-items: center; gap: 0.4rem; white-space: nowrap;
   }
   [data-narrow="swipe"]::-webkit-scrollbar,
-  .browse-sorts::-webkit-scrollbar,
   .fchips:is(.l-chips, .market-chips)::-webkit-scrollbar { display: none; }
   [data-narrow="swipe"] > *,
   .fchips:is(.l-chips, .market-chips):not([data-narrow="wrap"]) > * { flex: none; scroll-snap-align: start; }

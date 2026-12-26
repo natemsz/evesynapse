@@ -7176,9 +7176,10 @@
     var t = e.target;
     if (!t || !t.matches) return;
     if (!t.matches("select, input[type='checkbox'], input[type='radio']")) return;
-    var form = t.closest("form[data-auto-submit]");
+    var form = t.form; // its own, or the one its form attribute names
+    if (!form || !form.hasAttribute("data-auto-submit")) return;
     // Phone sheets apply all changes together from their footer.
-    if (!form || t.closest(".filter-fields.as-sheet")) return;
+    if (t.closest(".filter-fields.as-sheet")) return;
     // Arrow keys move through a radio group one choice at a time; the
     // reader stops on one with Enter or Space.
     if (t.type === "radio" && arrowed === t.name) return;

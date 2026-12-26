@@ -247,10 +247,9 @@ const (
 // updatedLabel words an Updated choice.
 func updatedLabel(days string) string { return "Last " + days + " days" }
 
-// filters are the ones the browser offers: pick lists, and the tags as
-// chips. Hull classes and tags are those public fits have, with how many
-// have them.
-func (app *page) filters(ctx context.Context, f publicFitFilters) (selects, chips []module.FilterRow) {
+// filters are the ones the browser offers: rows of what public fits have,
+// with how many have it, and pick lists for the rest.
+func (app *page) filters(ctx context.Context, f publicFitFilters) (rows, selects []module.FilterRow) {
 	choice := func(value, label, chosen string) module.FilterChoice {
 		return module.FilterChoice{Value: value, Label: label, On: strings.EqualFold(value, chosen)}
 	}
@@ -310,20 +309,18 @@ func (app *page) filters(ctx context.Context, f publicFitFilters) (selects, chip
 			tags.Choices = append(tags.Choices, c)
 		}
 	}
-	for _, row := range []module.FilterRow{kinds, parts, classes, rating, updated, only} {
+	for _, row := range []module.FilterRow{kinds, classes, tags} {
 		if len(row.Choices) > 0 {
-			selects = append(selects, row)
+			row.Fold(publicFitValues)
+			rows = append(rows, row)
 		}
 	}
-	if len(tags.Choices) > 0 {
-		tags.Fold(publicFitTagChips)
-		chips = append(chips, tags)
-	}
-	return selects, chips
+	return rows, []module.FilterRow{parts, rating, updated, only}
 }
 
-// publicFitTagChips is how many tags show before the "more" button.
-const publicFitTagChips = 12
+// publicFitValues is how many values of a filter show before the "more"
+// button.
+const publicFitValues = 8
 
 // handlePublicFits renders the anonymous fit browser: one bounded
 // SQL page of stored rows, facet chips from bounded aggregate
@@ -403,8 +400,7 @@ func (app *page) handlePublicFits(w http.ResponseWriter, r *http.Request) {
 	view.Pager = module.BuildPageNav(filters.Page, pages, int(total), "fit-list", func(p int) string {
 		return browser.Address(map[string]string{"page": module.PageParam(p)})
 	})
-	view.Side = true
-	view.Selects, view.Rows = app.filters(ctx, filters)
+	view.Rows, view.Selects = app.filters(ctx, filters)
 	view.Fields = []module.FilterField{
 		{Name: "hullq", Label: "Hull", Value: filters.HullQ, Placeholder: "Ship name"},
 		{Name: "maxprice", Label: "Max price", Value: browser.Value("maxprice"), Placeholder: "ISK", Numeric: true},

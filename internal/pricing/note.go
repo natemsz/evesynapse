@@ -138,7 +138,7 @@ func OutputWarning(name string, unit float64, bid bool, market ItemPrice, units 
 		return ""
 	}
 	price := "lowest sell order"
-	if unit != market.AskBest {
+	if market.NoMarket {
 		price = "local estimate"
 	}
 	isk := humanize.ISKCompact

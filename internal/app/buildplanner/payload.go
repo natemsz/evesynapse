@@ -351,6 +351,8 @@ type planPayload struct {
 	PricesNote string  `json:"pricesNote"`
 	InputBuy   bool    `json:"-"`
 	OutputBuy  bool    `json:"-"`
+	// ValueBasis says what kind of price the product's is.
+	ValueBasis string `json:"-"`
 	// Slots and RxSlots are the manufacturing and reaction slots the
 	// jobs go to; Split is set when long ones are split over them.
 	Slots        int    `json:"slots"`
@@ -1097,6 +1099,14 @@ func (app *planner) buildPlanPayloadView(ctx context.Context, a planPayloadArgs)
 	p := buildPlanPayload(a.Trees, productID, a.Pricing.Prices, a.Crew, nameOf, planOriginClassifier(a.Groups))
 	p.Market, p.MarketName, p.PricesNote = a.Pricing.Market, a.Pricing.MarketName, a.Pricing.Note
 	p.InputBuy, p.OutputBuy = a.Pricing.InputBuy, a.Pricing.OutputBuy
+	switch {
+	case a.Pricing.Rows[productID].NoMarket:
+		p.ValueBasis = "local estimate"
+	case p.OutputBuy:
+		p.ValueBasis = "reference buy price"
+	default:
+		p.ValueBasis = "reference sell price"
+	}
 	p.SystemID, p.SystemName = systemID, systemName
 	if a.Index != nil {
 		p.IndexKnown, p.IndexPct = true, *a.Index*100

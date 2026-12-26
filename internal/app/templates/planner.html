@@ -127,7 +127,7 @@
 <div class="l-stack bpl-plan" id="plan" data-plan="1">
 <div class="l-tiles l-tiles--money">
   <div class="l-stat"><span class="l-stat-label">Landed cost</span><span class="l-stat-value" id="plan-landed">{{.HdrLanded}}</span><span class="l-stat-sub" id="plan-landed-sub">{{.HdrLandedSub}}</span></div>
-  <div class="l-stat"><span class="l-stat-label">Market value</span><span class="l-stat-value" id="plan-value">{{.HdrValue}}</span><span class="l-stat-sub">reference {{if .Meta.OutputBuy}}buy{{else}}sell{{end}} price</span></div>
+  <div class="l-stat"><span class="l-stat-label">Market value</span><span class="l-stat-value" id="plan-value">{{.HdrValue}}</span><span class="l-stat-sub">{{.Meta.ValueBasis}}</span></div>
   {{$tone := signClass .HdrMargin}}{{if and .Meta.ValueWarning (gt .Meta.Optimized.Profit 0)}}{{$tone = "warn"}}{{end}}
   <a class="l-stat bd-tile{{if eq $tone "warn"}} warn{{end}}" id="plan-margin-tile" href="#profit-lines" data-open-modal="profit-breakdown"><span class="l-stat-label">Projected margin <span class="bd-cue">Breakdown</span></span><span class="l-stat-value {{$tone}}" id="plan-margin">{{.HdrMargin}}</span><span class="l-stat-sub {{$tone}}" id="plan-margin-sub">{{.HdrMarginSub}}</span></a>
   <div class="l-stat"><span class="l-stat-label">Elapsed time</span><span class="l-stat-value" id="plan-elapsed">{{.HdrElapsed}}</span><span class="l-stat-sub" id="plan-elapsed-sub">{{.HdrElapsedSub}}</span></div>

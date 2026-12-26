@@ -817,7 +817,7 @@ func TestSellOrderWarning(t *testing.T) {
 	}{
 		{"listed at a false price", 160, false, ItemPrice{Mark: 100, AskBest: 160, BidBest: 180}, "The lowest sell order for X, 160 ISK"},
 		{"sold to a buy order over it", 180, true, ItemPrice{Mark: 100, AskBest: 160, BidBest: 180}, ""},
-		{"valued where nobody trades", 100_000, true, ItemPrice{Mark: 11_000, AskBest: 140_000, NoMarket: true}, "The local estimate for X, 100"},
+		{"valued where nobody trades", 140_000, true, ItemPrice{Mark: 11_000, AskBest: 140_000, NoMarket: true}, "The local estimate for X, 140"},
 	} {
 		if got := OutputWarning("X", c.unit, c.bid, c.market, 1); !strings.HasPrefix(got, c.want) || (got == "") != (c.want == "") {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)

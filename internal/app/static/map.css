@@ -1025,8 +1025,7 @@
   border: 0;
   background: none;
   color: var(--muted-2);
-  font: inherit;
-  font-size: var(--fs-sm);
+  font: var(--fs-3xl)/1 var(--font-prose);
   cursor: pointer;
 }
 .map-kill-close:hover { color: var(--text-bright); }

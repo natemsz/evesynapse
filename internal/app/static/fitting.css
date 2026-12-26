@@ -2442,11 +2442,9 @@ html:not(.js) .fit-panel-more { display: none; }
    first: a 1.75rem floor with the glyph centered and readable. The
    phone racks raise it further (fit.css). */
 .fw .fit-chip-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 1.75rem; min-height: 1.75rem; font-size: var(--fs-md); }
-/* The × that empties a slot or closes a window: the glyph sits small
+/* The × that empties a slot or closes the search: the glyph sits small
    in the display face, so it draws larger in its target. */
-.fw :is([data-fit-imp-clear], [data-fit-ammo-clear]),
-.fit-win .modal-close, .fit-range .modal-close, .fw .fit-modsearch-close { font-family: var(--font-prose); font-size: var(--fs-xl); line-height: 1; }
-.fit-win .modal-close, .fit-range .modal-close { display: inline-flex; align-items: center; justify-content: center; min-width: 1.75rem; min-height: 1.75rem; }
+.fw :is([data-fit-imp-clear], [data-fit-ammo-clear], .fit-modsearch-close) { font-family: var(--font-prose); font-size: var(--fs-xl); line-height: 1; }
 /* A weapon group's damage by type sits on its own line in the range
    chart's legend. */
 .fit-range-legend .fit-dmg-mix { font-size: var(--fs-xs); color: var(--muted-2); }

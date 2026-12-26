@@ -453,12 +453,12 @@ func ovTraining(view *characterView, now time.Time) ovTrainingView {
 	head, end := view.Queue[0], ovQueueEnd(view)
 	tr.Name = head.Name()
 	tr.Boxes = levelBoxes(view, head.SkillID, view.SkillLevels[head.SkillID], 0)
-	paused := head.Finish.IsZero()
+	paused, last := head.Finish.IsZero(), ""
 	if !paused {
 		tr.Until, tr.Left = head.Finish.Format(time.RFC3339), humanize.Duration(head.Finish.Sub(now))
 		tr.Ends = "Queue ends " + humanize.Moment(end)
 		if undated := ovUndated(view); undated > 0 {
-			tr.Ends = humanize.Plural(undated, "queued level") + " without a finish date"
+			tr.Ends, last = humanize.Plural(undated, "queued level")+" without a finish date", "after "
 		}
 		tr.Bar = &module.TrainingBar{}
 		tr.Bar.Tick(0, "Now", "start")
@@ -499,7 +499,7 @@ func ovTraining(view *characterView, now time.Time) ovTrainingView {
 		tr.Queue = append(tr.Queue, q)
 	}
 	if !paused {
-		tr.Bar.Tick(module.TrainingBarWidth, day(end), "end")
+		tr.Bar.Tick(module.TrainingBarWidth, last+day(end), "end")
 	}
 	return tr
 }
@@ -698,7 +698,7 @@ func ovRow(view *characterView, sk ovSkill) ovSkillRow {
 			top = max(top, q.Level)
 		}
 	}
-	if top < 5 && sk.Rank > 0 {
+	if top < 5 && sk.Rank > 0 && (staged > 0 || len(st.Stage) < ovStageMax) {
 		row.Add = esi.RomanLevel(top + 1)
 		row.StageHref = st.with(func(c *overviewState) { c.stageSet(sk.TypeID, top+1) }).href(id)
 	}
@@ -830,7 +830,7 @@ func (app *Application) ovStaged(ctx context.Context, view *characterView, now t
 		sv.TotalTime = humanize.Duration(time.Duration(out.TotalSecond) * time.Second)
 		switch {
 		case len(view.Queue) == 0:
-		case ovUndated(view) > 0:
+		case out.QueueOpen:
 			sv.StartsNote = "Starts when your current queue finishes. Some of its levels have no finish date."
 		default:
 			sv.StartsNote = "Starts when your current queue finishes, " + humanize.Moment(out.StartsAt) + "."

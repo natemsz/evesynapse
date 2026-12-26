@@ -237,6 +237,7 @@ type Outcome struct {
 	TotalSP     int64
 	TotalSecond float64
 	StartsAt    time.Time // when plan training can begin (queue end, or now)
+	QueueOpen   bool      // the queue ends later than its dates say, so StartsAt and every finish are the earliest
 }
 
 // Compute expands targets against the graph and times the
@@ -255,7 +256,7 @@ func Compute(g Graph, targets []Target, char CharTraining, attrs AttrSet, now ti
 	if char.QueueEnd.After(now) {
 		startsAt = char.QueueEnd
 	}
-	out := Outcome{StartsAt: startsAt}
+	out := Outcome{StartsAt: startsAt, QueueOpen: char.QueueOpen}
 
 	// Desired levels with expansion. want maps skill → (level,
 	// intent of the earliest target that needs it).

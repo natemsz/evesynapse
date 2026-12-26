@@ -171,13 +171,17 @@ func buildTimeline(out skillplan.Outcome, now time.Time, rows []skillPlanRow, to
 	if out.TotalSecond <= 0 || len(rows) != len(out.Steps) {
 		return nil
 	}
+	ends := ""
+	if out.QueueOpen {
+		ends = "after "
+	}
 	bar := &module.TrainingBar{}
 	at := 0.0
 	bar.Tick(0, "Now", "start")
 	if queue := out.StartsAt.Sub(now); queue > 0 {
 		share := queue.Seconds() / (queue.Seconds() + out.TotalSecond) * module.TrainingBarWidth
 		at = min(max(share, queueWidthMin), queueWidthMax)
-		key, title := "Current queue, "+humanize.Duration(queue), "Current queue, "+humanize.Duration(queue)+", ends "+humanize.Moment(out.StartsAt)
+		key, title := "Current queue, "+humanize.Duration(queue), "Current queue, "+humanize.Duration(queue)+", ends "+ends+humanize.Moment(out.StartsAt)
 		if share > queueWidthMax {
 			bar.CutAt(at / 2)
 			key, title = key+" (drawn shorter)", title+". Drawn shorter than it is"
@@ -188,7 +192,7 @@ func buildTimeline(out skillplan.Outcome, now time.Time, rows []skillPlanRow, to
 	bar.Key(module.TrainingPlanned, "This plan, "+total)
 	start, width := at, module.TrainingBarWidth-at
 	if start >= module.TrainingTickRoom {
-		bar.Tick(start, module.TrainingDay(now, out.StartsAt), "")
+		bar.Tick(start, ends+module.TrainingDay(now, out.StartsAt), "")
 	}
 	prereqs := false
 	for i, st := range out.Steps {
@@ -211,7 +215,7 @@ func buildTimeline(out skillplan.Outcome, now time.Time, rows []skillPlanRow, to
 		}
 		bar.Tick(x, tickLabel(t), "")
 	}
-	bar.Tick(module.TrainingBarWidth, module.TrainingDay(now, out.StartsAt.Add(span)), "end")
+	bar.Tick(module.TrainingBarWidth, ends+module.TrainingDay(now, out.StartsAt.Add(span)), "end")
 	return bar
 }
 
@@ -737,7 +741,8 @@ func (app *plans) buildPlanDetailEnv(ctx context.Context, env *planBuildEnv, ch 
 		detail.EVEText = eveImportText(outcome.Steps, names)
 		queue := outcome.StartsAt.Sub(now)
 		switch {
-		case ct.QueueOpen:
+		case outcome.QueueOpen:
+			detail.Finish = "after " + detail.Finish
 			detail.StartsNote = "Your current queue trains first. Some of its levels have no finish date, so the plan can start and finish later than shown."
 		case queue > 0:
 			detail.StartsNote = fmt.Sprintf("Your current queue trains first. It takes %s and ends %s, and the plan starts then.",

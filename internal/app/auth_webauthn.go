@@ -159,7 +159,7 @@ func (app *Application) webauthnUserFor(ctx context.Context, userID int64, name 
 
 const webauthnMaxBodyBytes = 64 << 10
 
-var factorRecoverRate = newAnonThrottle(10, 5)
+var factorRecoverRate = module.NewThrottle(10, 5)
 
 // webauthnFor builds the relying party for this request's host.
 // RP ID and origins derive from the deployment's own hostname,
@@ -727,8 +727,8 @@ func (app *Application) handleFactorRecover(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	if allowed, wait := factorRecoverRate.allow(clientAddr(r)); !allowed {
-		w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
+	if allowed, wait := factorRecoverRate.Allow(module.ClientAddr(r)); !allowed {
+		module.RetryAfter(w, wait)
 		http.Error(w, "Too many recovery attempts. Try again shortly.", http.StatusTooManyRequests)
 		return
 	}

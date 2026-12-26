@@ -162,9 +162,9 @@ func (app *Application) abyssalErrorRoom() bool {
 
 // abyssalLookups is each requester's allowance of new ESI lookups,
 // held in memory only (an address is never stored).
-func (app *Application) abyssalLookups() *anonThrottle {
+func (app *Application) abyssalLookups() *module.Throttle {
 	app.abyssalLookupOnce.Do(func() {
-		app.abyssalLookupThrottle = newAnonThrottle(abyssalLookupPerMinute, abyssalLookupBurst)
+		app.abyssalLookupThrottle = module.NewThrottle(abyssalLookupPerMinute, abyssalLookupBurst)
 	})
 	return app.abyssalLookupThrottle
 }
@@ -241,7 +241,7 @@ func (app *Application) AbyssalRequester(r *http.Request) string {
 	if id := app.userID(ctx); id > 0 && !app.sessionIsDemo(ctx) {
 		return "u:" + strconv.FormatInt(id, 10)
 	}
-	return "ip:" + clientAddr(r)
+	return "ip:" + module.ClientAddr(r)
 }
 
 // claimAbyssalRead marks an item as being read from ESI now, so the
@@ -296,7 +296,7 @@ func (app *Application) ReadAbyssalItems(ctx context.Context, wants []module.Aby
 		if !app.claimAbyssalRead(w.ItemID) {
 			continue // another request or the drain is reading it now
 		}
-		if ok, _ := app.abyssalLookups().allow(requester); !ok {
+		if ok, _ := app.abyssalLookups().Allow(requester); !ok {
 			app.releaseAbyssalRead(w.ItemID)
 			break
 		}

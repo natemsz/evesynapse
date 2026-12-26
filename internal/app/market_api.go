@@ -92,7 +92,7 @@ var (
 	marketAPIHealthMu   sync.Mutex
 	marketAPIHealthAt   time.Time
 	marketAPIHealthBody map[string]string
-	marketAPIHealthRate = newAnonThrottle(30, 10)
+	marketAPIHealthRate = module.NewThrottle(30, 10)
 )
 
 func (app *Application) handleMarketAPIHealth(w http.ResponseWriter, r *http.Request) {
@@ -100,8 +100,8 @@ func (app *Application) handleMarketAPIHealth(w http.ResponseWriter, r *http.Req
 		w.Header().Set("Access-Control-Allow-Origin", origin)
 	}
 	w.Header().Add("Vary", "Origin")
-	if ok, wait := marketAPIHealthRate.allow(clientAddr(r)); !ok {
-		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+	if ok, wait := marketAPIHealthRate.Allow(module.ClientAddr(r)); !ok {
+		module.RetryAfter(w, wait)
 		writeMarketAPIError(w, http.StatusTooManyRequests, "slow_down", "Too many health checks from this address.")
 		return
 	}

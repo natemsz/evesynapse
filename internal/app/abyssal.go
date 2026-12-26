@@ -80,6 +80,7 @@ import (
 	json "github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 )
@@ -1974,10 +1975,10 @@ func (app *Application) RequestAbyssalRescore(ctx context.Context, r *http.Reque
 		return false
 	}
 	// Logged-in non-demo users are not rate limited; anonymous visitors
-	// spend from an isolated view-trigger bucket keyed by clientAddr(r).
+	// spend from an isolated view-trigger bucket keyed by module.ClientAddr(r).
 	loggedIn := app.sessions != nil && app.sessions.GetBool(ctx, sessionAuthenticated) && !app.sessionIsDemo(ctx)
 	if !loggedIn {
-		if ok, _ := app.abyssalViewThrottle().allow(clientAddr(r)); !ok {
+		if ok, _ := app.abyssalViewThrottle().Allow(module.ClientAddr(r)); !ok {
 			return false
 		}
 	}

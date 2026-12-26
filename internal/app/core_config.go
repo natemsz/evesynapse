@@ -3,7 +3,6 @@ package app
 import (
 	"errors"
 	"fmt"
-	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -102,7 +101,7 @@ type Config struct {
 	eveCallbackURL           string         // OAuth2 redirect URI registered with CCP
 	eveRevokeURL             string         // EVE SSO token revocation endpoint (EVE_SSO_REVOKE_URL)
 	devLogin                 bool           // DEV_LOGIN=1: register the /dev-login route
-	ignoreCFConnectingIP     bool           // TRUST_CF_CONNECTING_IP=off: CF-Connecting-IP no longer names a loopback request's visitor (core_throttle.go)
+	ignoreCFConnectingIP     bool           // TRUST_CF_CONNECTING_IP=off: CF-Connecting-IP no longer names a loopback request's visitor (module.IgnoreCloudflare)
 	botGuardASNHeader        string         // BOT_GUARD_ASN_HEADER: request header the edge fills with the visitor's ASN; the visitor's network for the bot guard (core_bot_guard_engine.go)
 	botGuardSettingsPath     string         // BOT_GUARD_SETTINGS: Ranvia's rule overrides file, kept on the server (core_bot_guard_engine.go)
 	ranviaKey                string         // RANVIA_KEY: the site key from the Ranvia dashboard; unset runs the built-in guard
@@ -273,12 +272,7 @@ func (c Config) publicHostIsLocal() bool {
 	if err != nil {
 		return false
 	}
-	host := strings.ToLower(u.Hostname())
-	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
+	return module.HostIsLocal(u.Hostname())
 }
 
 // defaultSDEAPIURL is CCP's SDE API for Tranquility: latest/ names

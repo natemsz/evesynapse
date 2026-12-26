@@ -4,12 +4,11 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"net"
 	"net/http"
+	"ranvia.io/go"
 	"strings"
 
-	"ranvia.io/go"
-
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/logging"
 )
 
@@ -38,7 +37,7 @@ func (app *Application) botGuardMiddleware() func(http.Handler) http.Handler {
 		Network:         app.networkOf,
 		SignedIn:        app.hasVerifiedSession,
 		VerifiedCrawler: app.verifiedCrawler,
-		ClientIP:        clientAddr,
+		ClientIP:        module.ClientAddr,
 		RulesFile:       app.cfg.botGuardSettingsPath,
 		LogRefusals:     app.cfg.ranviaLogRefusals,
 		Logf:            logging.Infof,
@@ -60,7 +59,7 @@ func (app *Application) botGuardMiddleware() func(http.Handler) http.Handler {
 func (app *Application) verifiedCrawler(r *http.Request) bool {
 	app.crawlerCheckOnce.Do(func() {
 		if app.crawlerCheck == nil {
-			app.crawlerCheck = ranvia.CrawlerCheck(clientAddr)
+			app.crawlerCheck = ranvia.CrawlerCheck(module.ClientAddr)
 		}
 	})
 	return app.crawlerCheck(r)
@@ -110,16 +109,10 @@ func (app *Application) loadBotGuardSecret(ctx context.Context) {
 // networkOf names the visitor's network as the edge reports it:
 // the ASN header an admin configures (BOT_GUARD_ASN_HEADER, filled
 // by a Cloudflare request header rule from ip.src.asnum), else
-// Cloudflare's CF-IPCountry. Both are read under the trust
-// clientAddr gives CF-Connecting-IP: a loopback peer while
-// TRUST_CF_CONNECTING_IP holds. A value of the wrong shape counts
+// Cloudflare's CF-IPCountry. Both are read only where Cloudflare's headers can be believed (module.FromCloudflare). A value of the wrong shape counts
 // as no network. Empty when nothing names one.
 func (app *Application) networkOf(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		host = r.RemoteAddr
-	}
-	if peer := net.ParseIP(host); peer == nil || !peer.IsLoopback() || !trustCFConnectingIP.Load() {
+	if !module.FromCloudflare(r) {
 		return ""
 	}
 	if name := app.cfg.botGuardASNHeader; name != "" {

@@ -32,6 +32,7 @@ import (
 	"syscall"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/netguard"
 )
 
@@ -105,7 +106,7 @@ type SwarmTransport struct {
 }
 
 func (t SwarmTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if SwarmHostIsLoopback(req.URL.Hostname()) {
+	if module.HostIsLocal(req.URL.Hostname()) {
 		req = req.WithContext(context.WithValue(req.Context(), SwarmLoopbackKey{}, true))
 	}
 	return t.Base.RoundTrip(req)

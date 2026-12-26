@@ -35,39 +35,6 @@ func TestLiveFeedPerIPCap(t *testing.T) {
 	}
 }
 
-func TestAnonThrottleMapCapAndPeek(t *testing.T) {
-	now := time.Unix(1_700_000_000, 0)
-	tr := newAnonThrottle(60, 2)
-	tr.now = func() time.Time { return now }
-
-	// Peek must not consume tokens or create entries.
-	if ok, _ := tr.peek("198.51.100.1"); !ok {
-		t.Fatal("peek on fresh IP should be allowed")
-	}
-	if len(tr.clients) != 0 {
-		t.Fatalf("peek created map entry, len=%d", len(tr.clients))
-	}
-	// Exhaust burst (2).
-	if ok, _ := tr.allow("198.51.100.1"); !ok {
-		t.Fatal("first allow should succeed")
-	}
-	if ok, _ := tr.allow("198.51.100.1"); !ok {
-		t.Fatal("second allow should succeed")
-	}
-	if ok, _ := tr.peek("198.51.100.1"); ok {
-		t.Fatal("peek after burst exhausted should be false")
-	}
-
-	// Flood unique IPs past anonThrottleMaxClients; map must remain bounded.
-	for i := range anonThrottleMaxClients + 500 {
-		now = now.Add(time.Millisecond)
-		tr.allow("ip-" + strconv.Itoa(i))
-	}
-	if got := len(tr.clients); got > anonThrottleMaxClients {
-		t.Fatalf("clients map grew to %d, want <= %d", got, anonThrottleMaxClients)
-	}
-}
-
 func TestWebAuthnForwardedProtoLoopbackOnly(t *testing.T) {
 	reqRemote := httptest.NewRequest(http.MethodPost, "http://example.com/auth/factor/finish", nil)
 	reqRemote.RemoteAddr = "198.51.100.99:5555"

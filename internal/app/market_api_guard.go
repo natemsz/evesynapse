@@ -153,8 +153,8 @@ func (u *apiUsage) take() (day string, pending map[int64][2]int64, touched map[i
 var (
 	marketAPIUsage    = &apiUsage{}
 	marketAPIInFlight = make(chan struct{}, marketAPIMaxInFlight)
-	marketAPIKeyRate  = newAnonThrottle(marketAPIPerMinute, marketAPIBurst)
-	marketAPIBadRate  = newAnonThrottle(marketAPIBadPerMin, marketAPIBadBurst)
+	marketAPIKeyRate  = module.NewThrottle(marketAPIPerMinute, marketAPIBurst)
+	marketAPIBadRate  = module.NewThrottle(marketAPIBadPerMin, marketAPIBadBurst)
 )
 
 // flushMarketAPIUsage stores the counted usage; the worker calls it
@@ -202,22 +202,22 @@ func (app *Application) marketAPIGuard(next http.Handler) http.Handler {
 		case marketAPIInFlight <- struct{}{}:
 			defer func() { <-marketAPIInFlight }()
 		default:
-			w.Header().Set("Retry-After", "5")
+			module.RetryAfter(w, 5*time.Second)
 			writeMarketAPIError(w, http.StatusServiceUnavailable, "busy", "The API is busy. Try again in a few seconds.")
 			return
 		}
 		now := time.Now()
-		ip := clientAddr(r)
-		if ok, wait := marketAPIBadRate.peek(ip); !ok {
-			w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+		ip := module.ClientAddr(r)
+		if ok, wait := marketAPIBadRate.Peek(ip); !ok {
+			module.RetryAfter(w, wait)
 			writeMarketAPIError(w, http.StatusTooManyRequests, "slow_down", "Too many requests without a valid key from this address.")
 			return
 		}
 		bearer, hasBearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		bearer = strings.TrimSpace(bearer)
 		badRequest := func(status int, code, msg string) {
-			if ok, wait := marketAPIBadRate.allow(ip); !ok {
-				w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+			if ok, wait := marketAPIBadRate.Allow(ip); !ok {
+				module.RetryAfter(w, wait)
 				writeMarketAPIError(w, http.StatusTooManyRequests, "slow_down", "Too many requests without a valid key from this address.")
 				return
 			}
@@ -238,8 +238,8 @@ func (app *Application) marketAPIGuard(next http.Handler) http.Handler {
 			return
 		}
 		key := apiKeyRef{ID: row.ID, UserID: row.UserID, Quota: row.DailyQuota}
-		if ok, wait := marketAPIKeyRate.allow(strconv.FormatInt(key.ID, 10)); !ok {
-			w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+		if ok, wait := marketAPIKeyRate.Allow(strconv.FormatInt(key.ID, 10)); !ok {
+			module.RetryAfter(w, wait)
 			writeMarketAPIError(w, http.StatusTooManyRequests, "rate_limited", "Slow down: this key is over its per-minute pace.")
 			return
 		}
@@ -251,7 +251,7 @@ func (app *Application) marketAPIGuard(next http.Handler) http.Handler {
 			return n
 		}) {
 			tomorrow := now.UTC().Truncate(24 * time.Hour).Add(24 * time.Hour)
-			w.Header().Set("Retry-After", strconv.Itoa(int(tomorrow.Sub(now).Seconds())+1))
+			module.RetryAfter(w, tomorrow.Sub(now))
 			writeMarketAPIError(w, http.StatusTooManyRequests, "quota_spent", "This key has used its requests for today (UTC).")
 			return
 		}

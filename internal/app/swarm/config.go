@@ -17,7 +17,6 @@ package swarm
 
 import (
 	"fmt"
-	"net"
 	"net/url"
 	"strings"
 
@@ -131,7 +130,7 @@ func ParseSwarmSeeds(raw string) ([]string, error) {
 		switch strings.ToLower(u.Scheme) {
 		case "https":
 		case "http":
-			if !SwarmHostIsLoopback(u.Hostname()) {
+			if !module.HostIsLocal(u.Hostname()) {
 				return nil, fmt.Errorf("SHARED_CACHE_SEEDS: %q must be https (http is only allowed on loopback)", part)
 			}
 		default:
@@ -140,17 +139,6 @@ func ParseSwarmSeeds(raw string) ([]string, error) {
 		out = append(out, strings.TrimSuffix(part, "/"))
 	}
 	return out, nil
-}
-
-// SwarmHostIsLoopback reports whether a hostname is this machine
-// itself: localhost names or a loopback IP.
-func SwarmHostIsLoopback(host string) bool {
-	host = strings.ToLower(strings.TrimSpace(host))
-	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
 }
 
 // ParseSwarmGossipHours reads SHARED_CACHE_GOSSIP_HOURS: unset or

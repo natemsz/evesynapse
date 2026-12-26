@@ -434,7 +434,7 @@ func ValidSwarmBaseURL(raw string) bool {
 	case "https":
 		return true
 	case "http":
-		return SwarmHostIsLoopback(u.Host)
+		return module.HostIsLocal(u.Host)
 	default:
 		return false
 	}

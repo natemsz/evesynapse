@@ -425,19 +425,19 @@ func (app *Application) intelTokenAuthGate(limit int64, gate intelTokenGate) fun
 	}
 }
 
-var intelTokenBadRate = newAnonThrottle(marketAPIBadPerMin, marketAPIBadBurst)
+var intelTokenBadRate = module.NewThrottle(marketAPIBadPerMin, marketAPIBadBurst)
 
 func (app *Application) intelTokenCheck(next http.Handler, limit int64, gate intelTokenGate) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ip := clientAddr(r)
-		if ok, wait := intelTokenBadRate.peek(ip); !ok {
-			w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+		ip := module.ClientAddr(r)
+		if ok, wait := intelTokenBadRate.Peek(ip); !ok {
+			module.RetryAfter(w, wait)
 			intelAPIError(w, http.StatusTooManyRequests, "too many invalid token requests")
 			return
 		}
 		badToken := func(msg string) {
-			if ok, wait := intelTokenBadRate.allow(ip); !ok {
-				w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+			if ok, wait := intelTokenBadRate.Allow(ip); !ok {
+				module.RetryAfter(w, wait)
 				intelAPIError(w, http.StatusTooManyRequests, "too many invalid token requests")
 				return
 			}
@@ -496,7 +496,7 @@ func (app *Application) intelTokenCheck(next http.Handler, limit int64, gate int
 			return
 		}
 		if !intelAPILimit.allow(tok.ID, now) {
-			w.Header().Set("Retry-After", "30")
+			module.RetryAfter(w, 30*time.Second)
 			intelAPIError(w, http.StatusTooManyRequests, "too many requests: slow down")
 			return
 		}

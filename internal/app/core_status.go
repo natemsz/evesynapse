@@ -9,7 +9,6 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -91,15 +90,15 @@ type statusCache struct {
 	mu       sync.Mutex
 	at       time.Time
 	body     []byte
-	throttle *anonThrottle
+	throttle *module.Throttle
 	once     sync.Once
 }
 
 // statusThrottle is the summary's per-address throttle, made on
 // first use (the test rig builds an Application without New).
-func (app *Application) statusThrottle() *anonThrottle {
+func (app *Application) statusThrottle() *module.Throttle {
 	app.status.once.Do(func() {
-		app.status.throttle = newAnonThrottle(statusPerMinute, statusBurst)
+		app.status.throttle = module.NewThrottle(statusPerMinute, statusBurst)
 	})
 	return app.status.throttle
 }
@@ -113,8 +112,8 @@ func (app *Application) handleStatus(w http.ResponseWriter, r *http.Request) {
 		h.Set("Access-Control-Allow-Origin", origin)
 		h.Set("Vary", "Origin")
 	}
-	if ok, wait := app.statusThrottle().allow(clientAddr(r)); !ok {
-		h.Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
+	if ok, wait := app.statusThrottle().Allow(module.ClientAddr(r)); !ok {
+		module.RetryAfter(w, wait)
 		http.Error(w, "Too many requests.", http.StatusTooManyRequests)
 		return
 	}

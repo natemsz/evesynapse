@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"evesynapse/internal/app/module"
 )
 
 // blockedScraperSignatures names tokens in User-Agent or Sec-Ch-Ua headers
@@ -481,7 +483,7 @@ func enumTargetID(r *http.Request) (int64, bool) {
 }
 
 func tooManyBotRequests(w http.ResponseWriter) {
-	w.Header().Set("Retry-After", "60")
+	module.RetryAfter(w, time.Minute)
 	http.Error(w, "Too many requests. Try again in a minute, or sign in.", http.StatusTooManyRequests)
 }
 

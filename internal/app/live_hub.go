@@ -3,6 +3,8 @@ package app
 import (
 	"net/http"
 	"sync"
+
+	"evesynapse/internal/app/module"
 )
 
 const (
@@ -119,7 +121,7 @@ func (h *liveHub[K]) serve(w http.ResponseWriter, r *http.Request, most int, wat
 	if refuseStreamNavigation(w, r) {
 		return
 	}
-	sub, ok := h.subscribe(clientAddr(r), most, watch)
+	sub, ok := h.subscribe(module.ClientAddr(r), most, watch)
 	if !ok {
 		http.Error(w, "Too many live feeds are open right now. Try again shortly.", http.StatusServiceUnavailable)
 		return

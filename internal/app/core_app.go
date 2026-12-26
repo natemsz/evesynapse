@@ -540,9 +540,9 @@ type Application struct {
 	// Per-address throttles on the expensive anonymous routes
 	// (core_throttle.go), made on first use.
 	anonThrottleOnce        sync.Once
-	anonPageThrottle        *anonThrottle
-	anonSimThrottle         *anonThrottle
-	anonAbyssalViewThrottle *anonThrottle
+	anonPageThrottle        *module.Throttle
+	anonSimThrottle         *module.Throttle
+	anonAbyssalViewThrottle *module.Throttle
 	// anonThrottleOff is set only by the dev entrypoint
 	// (DisableAnonThrottle), before Handler builds the routes.
 	anonThrottleOff bool
@@ -551,7 +551,7 @@ type Application struct {
 	// allowance of new ESI lookups, and the newest stored mutated
 	// item ID that bounds what a pasted ID can be.
 	abyssalLookupOnce     sync.Once
-	abyssalLookupThrottle *anonThrottle
+	abyssalLookupThrottle *module.Throttle
 	abyssalNewestMu       sync.Mutex
 	abyssalNewestID       int64
 	abyssalNewestAt       time.Time
@@ -657,7 +657,7 @@ type Application struct {
 // Call Close to stop the worker and release the database.
 func New(cfg Config) (*Application, error) {
 	applyMemoryLimit()
-	trustCFConnectingIP.Store(!cfg.ignoreCFConnectingIP)
+	module.IgnoreCloudflare.Store(cfg.ignoreCFConnectingIP)
 	tokens, tokenKeyProvider, err := tokenBoxForConfig(cfg)
 	if err != nil {
 		return nil, err
@@ -877,7 +877,7 @@ func (app *Application) Handler(hooks ...RouteHook) http.Handler {
 	// throttled per address (core_throttle.go).
 	pageThrottle, _ := app.anonThrottles()
 	anonPages := app.throttleAnon(pageThrottle)
-	authStart := app.throttleAnon(newAnonThrottle(20, 10))
+	authStart := app.throttleAnon(module.NewThrottle(20, 10))
 	r.Use(requestLogger)
 	r.Use(app.countRequests)
 	r.Use(middleware.Recoverer)

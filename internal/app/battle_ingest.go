@@ -410,7 +410,7 @@ func battleIngestText(t battleIngest) string {
 // body is read.
 func (app *Application) battleAPIGate(w http.ResponseWriter, r *http.Request, userID int64) (func(), bool) {
 	if why, wait := app.battleQueue().admit(userID, true, r.ContentLength, time.Now()); why != "" {
-		retryAfter(w, wait)
+		module.RetryAfter(w, wait)
 		intelAPIError(w, http.StatusTooManyRequests, why)
 		return nil, false
 	}
@@ -450,7 +450,7 @@ func (app *Application) handleAPIGameLog(w http.ResponseWriter, r *http.Request)
 	j.charID, j.listener = id, name
 	ahead, why, wait := app.battleQueue().enqueue(j, time.Now())
 	if why != "" {
-		retryAfter(w, wait)
+		module.RetryAfter(w, wait)
 		intelAPIError(w, http.StatusServiceUnavailable, why)
 		return
 	}
@@ -460,11 +460,6 @@ func (app *Application) handleAPIGameLog(w http.ResponseWriter, r *http.Request)
 		Queued bool `json:"queued"`
 		Ahead  int  `json:"ahead"`
 	}{true, ahead})
-}
-
-// retryAfter sets Retry-After in whole seconds, at least one.
-func retryAfter(w http.ResponseWriter, d time.Duration) {
-	w.Header().Set("Retry-After", strconv.Itoa(max(1, int(d.Seconds()+0.999))))
 }
 
 // accountCharacterFor resolves a log's listener to one of the

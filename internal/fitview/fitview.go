@@ -2026,8 +2026,6 @@ type FitMissingSkill struct {
 	Need int
 }
 
-// FitSimView is the workbench fragment (and its server-rendered
-// first paint inside the Fittings page).
 // FitCloneOption is one entry in the editor's Clone dropdown:
 // the active clone (ID 0) or one of the pilot's jump clones.
 type FitCloneOption struct {
@@ -2048,6 +2046,8 @@ type FitImplantSlot struct {
 	Missing    bool
 }
 
+// FitSimView is the workbench fragment (and its server-rendered
+// first paint inside the Fittings page).
 type FitSimView struct {
 	// ReadOnly renders the workbench as a mirror (public fit pages):
 	// same look, no editing affordances (fit_workbench.html).
@@ -2138,7 +2138,7 @@ func (v *FitSimView) WithStaticHologram() *FitSimView {
 	return &out
 }
 
-// fitTypeIDs collects every type a fit document touches.
+// FitDocTypeIDs collects every type a fit document touches.
 func FitDocTypeIDs(doc *FitDoc) []int64 {
 	ids := []int64{doc.ShipTypeID}
 	for _, it := range doc.Items {
@@ -2250,8 +2250,6 @@ func (app *Builder) FitPilotImplants(ctx context.Context, pilotID, cloneID int64
 	return ids, effectiveClone, clones, ""
 }
 
-// BuildFitSimView runs the engine for one document and pilot and
-// shapes the result for the workbench template. pilotID 0 = All V.
 // ShipSupportsSubsystems reports whether the hull can fit
 // subsystems. The four subsystem slots are a class rule, not a
 // hull attribute, so the data-driven signal is the ship's SDE
@@ -2265,6 +2263,8 @@ func (app *Builder) ShipSupportsSubsystems(ctx context.Context, snap *fit.Snapsh
 	return names[gid] == "Strategic Cruiser"
 }
 
+// BuildFitSimView runs the engine for one document and pilot and
+// shapes the result for the workbench template. pilotID 0 = All V.
 func (app *Builder) BuildFitSimView(ctx context.Context, doc *FitDoc, pilotID int64, pilotLabel string, cloneID int64) *FitSimView {
 	view := &FitSimView{PilotID: pilotID, FitName: doc.Name}
 	state, _ := json.Marshal(doc)

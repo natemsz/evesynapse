@@ -306,11 +306,6 @@ func (app *Application) attachStatPack(ctx context.Context, item *marketItem, vi
 	view.Chart = buildBookChart(bookDaysFromStats(rows), extended, broker, salesTax)
 }
 
-// bestMoves is a hub best price now against its stored daily best 1,
-// 7 and 30 days back: the day itself, else up to 2 days earlier, so a
-// day the sweep missed does not blank the figure. skip leaves out days
-// whose figure is no price (a joke bid). Empty until the history holds
-// the day (hub bests are stored from schema 221 on).
 // marketRead words a short read of where the item stands, from rules
 // over stored figures (no model): the trend (VWAP (7d) against VWAP
 // (30d)), the estimated value as the anchor (recent trades against

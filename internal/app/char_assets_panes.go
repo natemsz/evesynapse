@@ -1073,11 +1073,6 @@ func assetFitDoc(cd *assetCharData, ship esi.Asset, lk assetLookups) *fitview.Fi
 	return doc
 }
 
-// buildAssetSearch assembles the search pane: every stack in
-// scope whose type name or given name matches, flat, each saying
-// which place it is in, what it is inside, and whose it is. The
-// old page grouped these by character and place; the matrix
-// carries the same facts on the row.
 // assetSearchHit reports whether an asset matches a search: its type
 // name or its given name contains needle (lower case).
 func assetSearchHit(cd *assetCharData, it esi.Asset, needle string) bool {
@@ -1112,6 +1107,11 @@ func assetSearchPricedItems(datas []*assetCharData, query string) []esi.Asset {
 	return out
 }
 
+// buildAssetSearch assembles the search pane: every stack in
+// scope whose type name or given name matches, flat, each saying
+// which place it is in, what it is inside, and whose it is. The
+// old page grouped these by character and place; the matrix
+// carries the same facts on the row.
 func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetCharData, st assetPageState, directory []assetDirEntry, lk assetLookups) *assetSearch {
 	needle := strings.ToLower(st.query)
 	titles := make(map[int64]string)
@@ -1343,11 +1343,6 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 	return view
 }
 
-// buildAssetMatrixFromStore builds the Assets matrix pane directly from
-// stored asset_item_values rows (schema 208) using SQL ORDER BY and
-// LIMIT, without unmarshaling snapshots or pricing items on render.
-// Only opening a ship inspector loads that one ship owner's snapshot
-// and prices the items inside that ship.
 func initAssetMatrixSelection(st assetPageState, directory []assetDirEntry, entries map[int64]*assetDirEntry, globalEntry *assetDirEntry, hasCan bool, canPlace int64, hasShip bool, shipPlace int64, hasItem bool, itemPlace int64) (*assetMatrix, *assetDirEntry, int64) {
 	global := false
 	var sel *assetDirEntry
@@ -1414,6 +1409,11 @@ func initAssetMatrixSelection(st assetPageState, directory []assetDirEntry, entr
 	return m, sel, locFilter
 }
 
+// buildAssetMatrixFromStore builds the Assets matrix pane directly from
+// stored asset_item_values rows (schema 208) using SQL ORDER BY and
+// LIMIT, without unmarshaling snapshots or pricing items on render.
+// Only opening a ship inspector loads that one ship owner's snapshot
+// and prices the items inside that ship.
 func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID int64, chars []db.Character, st assetPageState, directory []assetDirEntry) *assetMatrix {
 	charIDs := make([]int64, 0, len(chars))
 	charByID := make(map[int64]db.Character, len(chars))

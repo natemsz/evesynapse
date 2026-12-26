@@ -1,12 +1,10 @@
 package tests
 
-// Hermetic tests for the fold-granularity change: folding lives
-// on the SECTION headings of multi-section pages (each
-// <section class="foldable"> in the markup), not on the page
-// window itself. Sections that start folded do so via
-// data-fold="closed", which the served app.js applies on load,
-// the raw markup never hides content, so no-JS readers see
-// everything. The foldable sections themselves are pinned on
+// Hermetic tests for folding: it lives on the section headings of
+// multi-section pages (each <section class="foldable"> in the
+// markup). Sections that start folded do so via data-fold="closed",
+// which app.js applies on load; the raw markup never hides content,
+// so a reader without JavaScript sees everything. The foldable sections themselves are pinned on
 // the pages that use them (the assets and PI tests); the two
 // tests here pin the Overview sheet, which is built from panes
 // and cards: its training and skill content renders in full in

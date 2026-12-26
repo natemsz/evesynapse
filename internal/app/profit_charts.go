@@ -274,7 +274,7 @@ func pfBand(n int) (band, width float64) {
 	return band, math.Max(band*0.7, 1)
 }
 
-// pfBar spans a value from base to base+v on a scale.
+// bar spans a value from base to base+v on a scale.
 func (s pfScale) bar(x, w, base, v float64, class, tip string) pfBar {
 	y0, y1 := s.y(base), s.y(base+v)
 	return pfBar{X: x, Y: math.Min(y0, y1), W: w, H: math.Max(math.Abs(y1-y0), 0.5), Class: class, Tip: tip}

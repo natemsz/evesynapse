@@ -240,11 +240,9 @@ type marketItem struct {
 	BookSweptAt   time.Time // when that sweep ran; the page ticks BookStoredAt from it
 	BookStoredTop int       // orders per side the stored rows keep; 0 unless the book came from them
 	bookPath      string    // the book this view read (held, live, recent, stored, fetched, pending), for the slow-view log
-	// The engine's figures for the selected region (The Forge's when the
-	// region has none, labeled): Value is Mark; BuyPrice (Ask) is what
-	// buying the fill target costs now and SellsNow (Bid) what selling
-	// it fetches now, both at HubScope.
-	EstimatedSell     string // Value: esi.FormatISK of Mark, "" when unpriced
+	// The engine's figure for the selected region (The Forge's when the
+	// region has none, labeled).
+	EstimatedSell     string // esi.FormatISK of Mark, "" when unpriced
 	EstimatedSellNote string
 	// EstimatedSellFig is EstimatedSell with the engine's value note
 	// (pricing.ValueNote, the hub's orders for a no-market item) behind
@@ -727,23 +725,6 @@ func (app *Application) vizSetup(ctx context.Context, item *marketItem, rangeKey
 	item.ShowVizGear = !app.isDemoUser(ctx, userID)
 }
 
-// attachHistory fills an item view's history section from stored
-// rows (never the network) and sets HistoryState, which the
-// template turns into a deliberate body:
-//
-//   - pending: no rows and the worker hasn't settled the fetch,
-//     the section says history is on its way, and the view leaves
-//     a want for the worker.
-//   - empty: the worker fetched and ESI returned no trades at
-//     all, the section says so and the want settles (the 20h
-//     refetch gate, keyed on the fetch-state record, is what
-//     re-checks later; repeat views do not re-arm the want).
-//   - few: some trades but not enough to draw, the section shows
-//     the summary numbers instead of a chart.
-//   - chart: enough rows, the chart plus stats; when the newest
-//     row is stale, HistoryLastDay captions when trading stopped.
-//
-// A nil item (the live item view failed) still records the want,
 // noteSearchHistoryWants records history wants for every type a
 // search just rendered, so whichever result the user taps has its
 // fetch already queued at top priority. Bounded by the number of
@@ -774,6 +755,23 @@ func (app *Application) noteSearchHistoryWants(ctx context.Context, regionID int
 	}
 }
 
+// attachHistory fills an item view's history section from stored
+// rows (never the network) and sets HistoryState, which the
+// template turns into a deliberate body:
+//
+//   - pending: no rows and the worker hasn't settled the fetch,
+//     the section says history is on its way, and the view leaves
+//     a want for the worker.
+//   - empty: the worker fetched and ESI returned no trades at
+//     all, the section says so and the want settles (the 20h
+//     refetch gate, keyed on the fetch-state record, is what
+//     re-checks later; repeat views do not re-arm the want).
+//   - few: some trades but not enough to draw, the section shows
+//     the summary numbers instead of a chart.
+//   - chart: enough rows, the chart plus stats; when the newest
+//     row is stale, HistoryLastDay captions when trading stopped.
+//
+// A nil item (the live item view failed) still records the want,
 // the user asked about this type either way.
 func (app *Application) attachHistory(ctx context.Context, item *marketItem, typeID, regionID, userID int64, viewer *tradeViewer) {
 	// The chart's own read: the displayed days plus warmup, so
@@ -1650,9 +1648,6 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 	return item, nil
 }
 
-// marketTypeBreadcrumbs walks an item's SDE market-group chain up
-// to the root category so the item header can render clickable
-// category breadcrumbs.
 // marketReactions is the market page's line into the Reactions tools.
 type marketReactions struct {
 	PlanHref string // set when a reaction formula makes the item
@@ -1681,6 +1676,9 @@ func (app *Application) marketReactionsFor(ctx context.Context, typeID int64) *m
 	return r
 }
 
+// marketTypeBreadcrumbs walks an item's SDE market-group chain up
+// to the root category so the item header can render clickable
+// category breadcrumbs.
 func (app *Application) marketTypeBreadcrumbs(ctx context.Context, marketGroupID int64) []marketBrowseCrumb {
 	if marketGroupID <= 0 {
 		return nil

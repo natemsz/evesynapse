@@ -1846,11 +1846,9 @@ func (c *Client) requestLong(ctx context.Context, method, accessToken, path stri
 
 // requestDirect is request without the singleflight collapse and
 // the ETag cache: straight to send, with the same retry,
-// error-budget and rate-limit handling. The snapshot pipeline's
-// paginated and windowed fetches ride it, because a per-page ETag
-// does not stand for the merged whole and those datasets are
-// always downloaded in full (see
-// TestPaginatedSnapshotsAreNeverConditional).
+// error-budget and rate-limit handling. The snapshot pipeline reads
+// a page this way when it needs the whole page whatever its ETag
+// says; its conditional reads go through fetchIfChanged.
 func (c *Client) requestDirect(ctx context.Context, method, accessToken, path string, payload any, want ...int) ([]byte, http.Header, error) {
 	body, header, _, err := c.send(ctx, c.http, method, accessToken, path, payload, "", want...)
 	return body, header, err
@@ -2135,9 +2133,8 @@ func (c *Client) FetchRawOnce(ctx context.Context, path string) ([]byte, http.He
 
 // fetchRawDirect is FetchRaw without the singleflight collapse
 // and the ETag cache: one plain GET, always downloaded in full.
-// Only the snapshot pipeline's paginated and windowed fetches
-// use it (fetchAllPages, fetchJournalWindow, fetchTxnsWindow);
-// every other reader wants the cache.
+// Only FetchRawOnce and the snapshot pipeline's paginated and
+// windowed fetches use it; every other reader wants the cache.
 func (c *Client) fetchRawDirect(ctx context.Context, accessToken, path string) ([]byte, http.Header, error) {
 	return c.requestDirect(ctx, http.MethodGet, accessToken, path, nil, http.StatusOK)
 }
@@ -2676,9 +2673,9 @@ func decodePagedETags(stored string) []string {
 // fetchAllPagesIfChanged GETs every page of a paginated ESI endpoint
 // (page count from the X-Pages header of the first response),
 // offering ESI each page's stored ETag; with none stored it is a
-// plain read of every page. When every page answers 304 and the page count is the
-// one stored, the dataset is unchanged: notModified is true and no
-// body is returned. Once a page has changed, the rest are asked in
+// plain read of every page. When every page answers 304 and the page
+// count is the one stored, the dataset is unchanged: notModified is
+// true and no body is returned. Once a page has changed, the rest are asked in
 // full, and pages that answered 304 are read again for the merge.
 // It returns the merged array, page 1's headers and the per-page
 // ETags to store.
@@ -3202,11 +3199,6 @@ func (c *Client) TypeName(ctx context.Context, id int64) string {
 	return fmt.Sprintf("Type #%d", id)
 }
 
-// ResolveTypeNames resolves a batch of type IDs. Cached names
-// (memory, then the SDE tables, then the type_names table) are
-// returned for everything requested; uncached IDs are fetched from
-// ESI, at most maxTypeNameLookups per call, and persisted. Names
-// that can't be resolved are simply absent from the result.
 // dedupePositiveIDs returns positive IDs in first-seen order.
 func dedupePositiveIDs(ids []int64) []int64 {
 	seen := make(map[int64]bool, len(ids))
@@ -3239,6 +3231,11 @@ func lookupCached[V any](mu sync.Locker, cache map[int64]V, ids []int64) (map[in
 	return out, missing
 }
 
+// ResolveTypeNames resolves a batch of type IDs. Cached names
+// (memory, then the SDE tables, then the type_names table) are
+// returned for everything requested; uncached IDs are fetched from
+// ESI, at most maxTypeNameLookups per call, and persisted. Names
+// that can't be resolved are simply absent from the result.
 func (c *Client) ResolveTypeNames(ctx context.Context, ids []int64) map[int64]string {
 	out, missing := lookupCached(c.typeNamesMu.RLocker(), c.typeNames, ids)
 

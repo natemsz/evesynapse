@@ -62,9 +62,6 @@ type syncCharacterView struct {
 	NamesPercent  int // 0-100, for the coverage bar
 }
 
-// syncView is the Sync page body: the worker, the data everyone
-// shares, and one character's data found through the search box. It
-// is about data and nothing else; accounts are the Admin page's.
 // syncWorkerRow is one worker's live state on /admin/sync/.
 type syncWorkerRow struct {
 	Name     string
@@ -75,6 +72,9 @@ type syncWorkerRow struct {
 	Phases   string
 }
 
+// syncView is the Sync page body: the worker, the data everyone
+// shares, and one character's data found through the search box. It
+// is about data and nothing else; accounts are the Admin page's.
 type syncView struct {
 	WorkerLine           string
 	ErrorBudget          string // ESI's app-wide error budget, in words

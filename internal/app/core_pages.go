@@ -175,8 +175,6 @@ func (p *pageData) Shell() *module.ShellData {
 // switcherEntry is one linked character in the header switcher.
 type switcherEntry = module.SwitcherEntry
 
-// skillRow is one line of the character-page skills table.
-
 // skillRow is one line of the home-page skills table.
 type skillRow struct {
 	Name    string
@@ -185,17 +183,10 @@ type skillRow struct {
 	Active  string // active level, roman
 	SP      string // formatted
 	// TrainedLvl is the numeric trained level (0-5) driving the
-	// in-game 5-box level indicator. NextLvl/NextState mark the
-	// level currently training ("training") or sitting in the
-	// queue ("queued"); NextState is "" when neither applies.
+	// in-game 5-box level indicator.
 	TrainedLvl int
 }
 
-// sectionForPage maps a template file to the top-nav branch that
-// contains it (see templates/base.html). Handlers whose page lives
-// in a different branch than its template suggests, the corp
-// killmails view reuses killmails.html, set pageData.Section
-// explicitly and render leaves it alone.
 // sectionFor is the section a page renders in: its own, unless the
 // same address is listed under the section its reader came from too
 // (Doctrines under Corporation and Fleets), and then that one. A page
@@ -220,6 +211,11 @@ func sectionFor(page, last string) string {
 	return home
 }
 
+// sectionForPage maps a template file to the top-nav branch that
+// contains it (see templates/base.html). Handlers whose page lives
+// in a different branch than its template suggests, the corp
+// killmails view reuses killmails.html, set pageData.Section
+// explicitly and render leaves it alone.
 func sectionForPage(page string) string {
 	if p, ok := registeredPages[page]; ok && p.Section != "" {
 		return p.Section

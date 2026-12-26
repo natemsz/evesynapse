@@ -99,7 +99,7 @@ type notifyKind struct {
 	DigestOnly bool
 }
 
-// notifyKinds is every kind, in the order the settings page lists them.
+// coreNotifyKinds is every kind, in the order the settings page lists them.
 var coreNotifyKinds = []notifyKind{
 	{ID: notifyWatch, Title: "Watch list alerts", Module: "market_public", Standing: true, Account: true},
 	{ID: notifyMarket, Title: "Market changes on watched items and baskets", Module: "market_public", Account: true},

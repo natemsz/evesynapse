@@ -66,7 +66,7 @@ type planView struct {
 	IndexLine      string
 	SlotsLine      string
 	TimeFactorNote string
-	OwnerNote      string // set when the plan spans characters (planOwnerNote)
+	OwnerNote      string // set when the plan spans characters
 	FacilityNote   string
 	FeeTerms       string // "facility tax 0.25% · SCC surcharge 4%"
 	FacilityTaxPct string // the facility tax in use, as a percentage
@@ -957,10 +957,6 @@ func (s judgeScope) active() bool { return s.Kind == judgeAllV || (s.Kind != "" 
 // anonymous visitor's plans are judged as, and a pick for everyone.
 const judgeAllV = "allv"
 
-// resolveJudgeScope validates a raw `judge` parameter against
-// the account and builds the picker's options with the current
-// pick marked. Anything stale or foreign degrades to the
-// general view, never an empty judgment.
 func defaultJudgeParam(chars []db.Character, actingID int64) string {
 	for _, ch := range chars {
 		if ch.CharacterID == actingID {
@@ -973,6 +969,10 @@ func defaultJudgeParam(chars []db.Character, actingID int64) string {
 	return judgeAllV
 }
 
+// resolveJudgeScope validates a raw `judge` parameter against
+// the account and builds the picker's options with the current
+// pick marked. Anything stale or foreign degrades to the
+// general view, never an empty judgment.
 func resolveJudgeScope(raw string, chars []db.Character) (judgeScope, []judgeOption) {
 	scope := judgeScope{}
 	selected := ""

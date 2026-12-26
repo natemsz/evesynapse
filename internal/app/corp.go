@@ -190,7 +190,7 @@ func lapsedLogin(ch db.Character) (why, signIn string) {
 // subpage's view.
 type corpViewBase = module.CorpViewBase
 
-// corpPageSelection is pickCorpPage's result: the switcher state
+// corpPageSelection is PickCorpPage's result: the switcher state
 // plus the selected character's corporation (from local tables
 // only).
 type corpPageSelection = module.CorpPageSelection

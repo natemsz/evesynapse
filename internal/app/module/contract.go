@@ -516,9 +516,6 @@ type AppraisalLine struct {
 	TimeEfficiency     int64
 }
 
-// AppraisedLine is one line after pricing: the unit price its
-// tier gave (0 when unpriced), the line value, the tier, and
-// when that tier's figure was current.
 // AskEvidence is what live public contracts ask for a type no
 // house tier prices: the lowest and highest single-item ask and
 // how many contracts ask. Asks are what sellers want, not what
@@ -565,6 +562,9 @@ func (a AskEvidence) Note() string {
 		humanize.Plural(int(a.Count), "live contract"), verb, span)
 }
 
+// AppraisedLine is one line after pricing: the unit price its
+// tier gave (0 when unpriced), the line value, the tier, and
+// when that tier's figure was current.
 type AppraisedLine struct {
 	TypeID    int64
 	Quantity  int64
@@ -709,7 +709,7 @@ func DecodeCorpPayload(raw string) (CorporationRecordPayload, bool) {
 	return CorporationRecordPayload{}, false
 }
 
-// decodeAlliancePayload is decodeCorpPayload for alliance records: the
+// DecodeAlliancePayload is decodeCorpPayload for alliance records: the
 // app's {"alliance":{...},"corporations":[...]}, or a bare ESI alliance.
 func DecodeAlliancePayload(raw string) (AllianceRecordPayload, bool) {
 	var p AllianceRecordPayload

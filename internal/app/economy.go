@@ -33,9 +33,6 @@ func (app *Application) EconSection(ctx context.Context, characterID int64, kind
 	return econSectionState{Warming: true}
 }
 
-// orderRangeLabel renders an order's range readably: the ESI
-// enum is "station"|"solarsystem"|"region" or a jump count.
-
 // EconLocationTitle renders an order/transaction/contract
 // location: NPC station and system names from the local caches,
 // then the worker-resolved structure name, then a

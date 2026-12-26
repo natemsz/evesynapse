@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-// signingHeaders is the signed-header list for a POST with a body,
+// postSigningHeaders is the signed-header list for a POST with a body,
 // in the order the signing string is built.
 var postSigningHeaders = []string{
 	"(request-target)", "host", "date",

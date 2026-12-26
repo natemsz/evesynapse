@@ -118,7 +118,6 @@ func shortDuration(d time.Duration) string {
 	return fmt.Sprintf("%dh %dm", int(d.Hours()), int(d.Minutes())%60)
 }
 
-// workerTimingView is the Sync page's account of the worker's pace.
 // statRow is one figure on the Sync page: what it is, and its value.
 type statRow struct{ Label, Value string }
 
@@ -129,6 +128,7 @@ type budgetRow struct {
 	Limit string // "150/15m"; "" when ESI did not say
 }
 
+// workerTimingView is the Sync page's account of the worker's pace.
 type workerTimingView struct {
 	Last    string   // the last cycle, in a line
 	Phases  []string // where its time went, longest first

@@ -196,7 +196,7 @@ type tvShipFamilyFit struct {
 }
 
 // tvLearnFamily fits and tests one family's correction,
-// mirroring abyssalLearnFamily: the backtest trains on the
+// mirroring abyssalLearnModel: the backtest trains on the
 // older rows and judges on the newer ones, the model is used
 // only where it beat the factor by the margin, and the full
 // fit then serves every hull in the family.

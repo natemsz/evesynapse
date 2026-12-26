@@ -455,10 +455,6 @@ type abyssalRollControls struct {
 	UseSizeAsSrc        bool
 }
 
-// buildAbyssalRollControls prunes invalid attribute IDs from rollMin and
-// rollMax, computes the per-category/size/meta variant metadata and cached JSON
-// catalog, resolves the clean SQL filters for the chosen category/size/meta,
-// and builds the ordered roll sliders for contracts.js.
 type rollCatRecord struct {
 	Slug        string
 	Label       string
@@ -1017,6 +1013,10 @@ func (s *rollCatalogSummary) sliderFor(id int64, family, size string, names map[
 	return sl
 }
 
+// buildAbyssalRollControls prunes invalid attribute IDs from rollMin and
+// rollMax, computes the per-category/size/meta variant metadata and cached JSON
+// catalog, resolves the clean SQL filters for the chosen category/size/meta,
+// and builds the ordered roll sliders for contracts.js.
 func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size, rawMetaGroup string, metaLevel int, rollMin, rollMax map[int64]float64) abyssalRollControls {
 	var out abyssalRollControls
 	family := normalizeAbyssalCategorySlug(rawFamily)

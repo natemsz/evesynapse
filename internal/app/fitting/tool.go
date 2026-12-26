@@ -942,10 +942,10 @@ func (app *tool) handleFitSave(w http.ResponseWriter, r *http.Request) {
 	if shareToken != "" {
 		out["shareUrl"] = "/fittings/share/" + shareToken + "/"
 	}
+	// writeFitJSON answers a fitting-editor JSON endpoint.
 	writeFitJSON(w, out)
 }
 
-// writeFitJSON answers a fitting-editor JSON endpoint.
 // handleFitShipStatsJSON answers the lock time modeler's ship pick: a
 // ship type's own signature and scan resolution from the static data,
 // with no fit on it. A type without both reads as not found.

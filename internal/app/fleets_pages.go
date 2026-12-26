@@ -309,7 +309,6 @@ type papRow struct {
 	LastOp      string
 }
 
-// historyOwner is one owner in the history page's picker.
 // papsView is the /fleets/history/ page, for one owner at a time.
 type papsView struct {
 	Owners []module.OwnerOption

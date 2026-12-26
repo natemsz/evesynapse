@@ -728,7 +728,7 @@ func (app *Application) seedDemoData(ctx context.Context, now time.Time) error {
 	return nil
 }
 
-// journalBalance walks newest-first journal entries back from
+// journalBalances walks newest-first journal entries back from
 // the wallet's current balance, filling each entry's Balance
 // with the balance just after it landed.
 func journalBalances(entries []esi.WalletJournalEntry, current float64) {
@@ -1589,7 +1589,7 @@ func (s *demoSeed) writePilotOneAssets(ctx context.Context) error {
 	return nil
 }
 
-// demoKillmailHashes are the invented hashes for the demo's two
+// The invented hashes for the demo's two
 // killmail details; they unlock nothing, they only have to look
 // like the real thing next to the IDs.
 const (

@@ -1400,11 +1400,6 @@ func abyssalCurveCorrection(comps []abyssalComp) (float64, int) {
 	return math.Min(math.Max(corr, 0.7), 1.4), len(ratios)
 }
 
-// estimateAbyssal is the pure estimator. Anchors in order: the
-// item's place on its family's ladder of ordinary modules, then
-// the score curve over the source module's price, then the
-// source price alone as a labeled prior. No anchor, no estimate.
-
 // abyssalApplySoftRecreationCap applies a strictly monotone soft ceiling
 // above recreation cost (up to 1.25x recreation) while preserving the
 // model's own lower-tail spread rather than resetting low to a flat 0.75x.

@@ -833,13 +833,6 @@
     });
   }
 
-  // performSwap(url, entry, push, isCurrent), one complete swap:
-  // adopt the page's stylesheets, paint, adopt its missing
-  // scripts, prune the sheets the new page does not carry, then
-  // fire content-ready. An asset that fails or stalls hands the
-  // navigation to the browser instead of stranding a half-styled
-  // or inert page. isCurrent() reports whether a newer navigation
-  // has superseded this one; a superseded swap stops quietly.
   // fontsSettled resolves once the document's fonts have loaded,
   // or after a short cap. The swap measures the new page's
   // height before its motion starts, so text caught mid font
@@ -935,6 +928,13 @@
     }
   }
 
+  // performSwap(url, entry, push, isCurrent), one complete swap:
+  // adopt the page's stylesheets, paint, adopt its missing
+  // scripts, prune the sheets the new page does not carry, then
+  // fire content-ready. An asset that fails or stalls hands the
+  // navigation to the browser instead of stranding a half-styled
+  // or inert page. isCurrent() reports whether a newer navigation
+  // has superseded this one; a superseded swap stops quietly.
   function performSwap(url, entry, push, isCurrent, anchor) {
     var current = function () { return !isCurrent || isCurrent(); };
     return adoptStyles(entry.styles).then(function () {

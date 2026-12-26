@@ -1,9 +1,9 @@
 package app
 
-// Hermetic tests for the proactive-warming build: the market
-// coverage set (tiers, liquid core, orbit), search prefetch,
+// Hermetic tests for what the worker warms before anyone asks: the
+// market coverage set (tiers, liquid core, orbit), search prefetch,
 // the pilot counterparty orbit with drain priority, the urgent
-// want drain, the live-region fragments, and migration 016.
+// want drain, and the live-region fragments.
 // Renders run against a counting transport that must stay at
 // zero calls; worker drains run against path-routing stubs.
 

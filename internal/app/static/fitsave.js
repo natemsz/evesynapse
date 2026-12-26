@@ -8,13 +8,13 @@
   // --- save / export --------------------------------------------
   // Ownership chain (defense in depth):
   //   1. The "Your fits" search forks any non-owned fit via POST
-  //      /fittings/fork/ before the editor ever sees it (yfLoad),
+  //      /fittings/fork/ before the editor ever sees it,
   //      so the editor only ever holds the signed-in user's own
   //      fits, public fits are read-only here and never edited
   //      in place.
   //   2. Every save carries the fit's local id (data-fit-local-id,
   //      mirrored in the hidden #fit-local-id), and the server
-  //      looks that id up scoped to the current user's userID, so
+  //      looks that id up among the signed-in user's own fits, so
   //      a save can never overwrite another user's fit.
   //   3. If the row is gone anyway, the server answers 404 and the
   //      handler below surfaces "That saved fit couldn't be
@@ -57,9 +57,6 @@
       });
     });
   }
-  // saveFit saves the fit as the Save button does and resolves with
-  // the saved row (null when it failed); shareLink also gives it a
-  // link-only page.
   function buildFitSnapshot() {
     var fit = {
       name: B.state.name,
@@ -75,6 +72,9 @@
     if (Array.isArray(B.state.fighterTubes)) fit.fighterTubes = B.state.fighterTubes.slice();
     return fit;
   }
+  // saveFit saves the fit as the Save button does and resolves with
+  // the saved row (null when it failed); shareLink also gives it a
+  // link-only page.
   function saveFit(shareLink) {
     B.state.name = B.nameInput ? B.nameInput.value : B.state.name;
     var pubChk = document.getElementById("fit-public");

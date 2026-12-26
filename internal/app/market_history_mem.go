@@ -1256,7 +1256,7 @@ func histDayNear(a, b histDay) bool {
 		near(a.average, b.average) && near(a.highest, b.highest) && near(a.lowest, b.lowest)
 }
 
-// avgDailyVolumeMem is ListMarketAvgDailyVolumesForTypes from memory:
+// avgDailyVolumes is ListMarketAvgDailyVolumesForTypes from memory:
 // each item's mean recorded daily volume over the seven calendar days
 // ending on its newest recorded day; an item with no history has none.
 func (m *historyMem) avgDailyVolumes(regionID int64, types []int64) map[int64]float64 {

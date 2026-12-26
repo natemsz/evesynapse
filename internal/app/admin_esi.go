@@ -122,8 +122,6 @@ func (app *Application) buildESIDetails(ctx context.Context, rangeKey string) *e
 	return v
 }
 
-// signedCount formats a window-over-window change the way the
-// strip shows it: always signed, thousands separated.
 // esiRouteRow is one ESI route's calls over the range: how many, how
 // many failed, and the answers ESI gave.
 type esiRouteRow struct {
@@ -225,6 +223,8 @@ func (b *analyticsBuild) routeSection(v *esiDetailsView) {
 		len(byRoute), len(v.Routes))
 }
 
+// signedCount formats a window-over-window change the way the
+// strip shows it: always signed, thousands separated.
 func signedCount(n int64) string {
 	if n < 0 {
 		return "-" + esi.FormatInt(-n)

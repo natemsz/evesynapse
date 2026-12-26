@@ -1,10 +1,10 @@
 package app
 
-// Hermetic tests for the polish pass: the branched categorical
-// top nav (markup, active-branch marking, favicon route), the
-// suppression of the SSO login-error banner for signed-in
-// sessions, and the two worker log-noise fixes (corp asset-name
-// 404 backoff, remembered non-character IDs).
+// Hermetic tests for the top navigation (markup, the current branch,
+// the favicon route), the login-error banner staying away from
+// signed-in sessions, and two things the worker must not ask or log
+// over and over: corporation asset names that answer 404, and IDs
+// known not to be characters.
 
 import (
 	"context"

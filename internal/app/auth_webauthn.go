@@ -157,14 +157,14 @@ func (app *Application) webauthnUserFor(ctx context.Context, userID int64, name 
 	return u, nil
 }
 
-// webauthnFor builds the relying party for this request's host.
-// RP ID and origins derive from the deployment's own hostname,
-// never from configuration: a key enrolled on one hostname does
-// not assert on another, and the enrollment copy says so.
 const webauthnMaxBodyBytes = 64 << 10
 
 var factorRecoverRate = newAnonThrottle(10, 5)
 
+// webauthnFor builds the relying party for this request's host.
+// RP ID and origins derive from the deployment's own hostname,
+// never from configuration: a key enrolled on one hostname does
+// not assert on another, and the enrollment copy says so.
 func webauthnFor(r *http.Request) (*webauthn.WebAuthn, error) {
 	host := r.Host
 	if h, _, err := net.SplitHostPort(host); err == nil {

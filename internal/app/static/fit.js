@@ -863,8 +863,8 @@ if (typeof module !== "undefined" && module.exports) {
       : { type: "slot", id: typeID, landed: true };
     simulate();
   }
-  // addItemAt inserts one module at a doc-order position (drag
-  // move/swap), replacing the item list wholesale.
+  // setItems replaces the whole item list (a module dragged to another
+  // place, or two swapped).
   function setItems(items) {
     pushHistory();
     state.items = items;
@@ -3673,8 +3673,6 @@ if (typeof module !== "undefined" && module.exports) {
     var kb = navigator.keyboard;
     if (kb && kb.unlock) kb.unlock();
   }
-  // openLayer is a modal, drawer, inspector, card or tooltip open
-  // over the editor: Escape closes that before it leaves full screen.
   // --- the stats drawer ---------------------------------------------
   // On a mid-size page the stats open over the ring from the Stats
   // button beside undo (fitting.css); the state lives on the editor,
@@ -3818,6 +3816,8 @@ if (typeof module !== "undefined" && module.exports) {
     ev.preventDefault();
   });
 
+  // openLayer is a modal, drawer, inspector, card or tooltip open
+  // over the editor: Escape closes that before it leaves full screen.
   function openLayer() {
     var sel = "dialog[open], .fit-tip, #fit-modsearch.fit-collapsible.open";
     try { return document.querySelector(sel + ", :popover-open:not(#fit-editor)"); } catch (e) { return document.querySelector(sel); }

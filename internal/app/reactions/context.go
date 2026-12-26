@@ -400,7 +400,6 @@ func (p *pageCtx) RunningHref() string { return p.href(plannerPath, nil) + "#rx-
 // RegionName is the market the prices come from.
 func (p *pageCtx) RegionName() string { return p.regionName }
 
-// BasisLabel names the price basis in the top bar's terms.
 // FeesNote states the fee rates the figures use.
 func (p *pageCtx) FeesNote() string {
 	s := "Broker fee " + pct(p.broker*100, 2) + ", sales tax " + pct(p.salesTax*100, 2)

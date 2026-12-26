@@ -29,9 +29,6 @@ import (
 // netting module's swept typical is 1e8.
 // ---------------------------------------------------------------------------
 
-// seedTVCorpusContract stores one live item exchange in The
-// Forge's public-contract corpus, with its items, the way the
-// contract sweep leaves it, last seen at seen.
 // mirrorStatsToItemPrices copies the seeded Forge stats rows into the
 // unified price table (market_item_prices), the market input true values
 // read: Mark from the stats row's worth (else best sell), Sell from best
@@ -54,6 +51,9 @@ func mirrorStatsToItemPrices(t *testing.T, conn *sql.DB) {
 	}
 }
 
+// seedTVCorpusContract stores one live item exchange in The
+// Forge's public-contract corpus, with its items, the way the
+// contract sweep leaves it, last seen at seen.
 func seedTVCorpusContract(t *testing.T, conn *sql.DB, id int64, price float64, seen, expires time.Time, items []tvPublicContractItem) {
 	t.Helper()
 	ctx := context.Background()

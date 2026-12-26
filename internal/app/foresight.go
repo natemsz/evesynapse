@@ -203,7 +203,7 @@ func (app *Application) foresightTarget(ctx context.Context, ev foresightEvent, 
 	st.live.Add(n)
 }
 
-// marketTargets asks for a type's order book and price history in a
+// foresightMarketTargets asks for a type's order book and price history in a
 // region: what its market page shows.
 func (app *Application) foresightMarketTargets(ctx context.Context, ev foresightEvent, regionID, typeID int64) {
 	app.foresightTarget(ctx, ev, targetBook, typeID, regionID, "", foresightMarketView(typeID))

@@ -178,8 +178,8 @@ func (app *Application) SnapshotFleetsOfDoctrine(ctx context.Context, doctrineID
 	return err
 }
 
-// doctrineFitView, doctrineURL and doctrineFitViews: a doctrine's fits, read by the fleet
-// page (core) and the Doctrines module alike.
+// doctrineFitView is one of a doctrine's fits, read by the fleet page
+// (core) and the Doctrines module alike.
 type doctrineFitView = module.DoctrineFitView
 
 func doctrineURL(id int64) string { return module.DoctrineURL(id) }

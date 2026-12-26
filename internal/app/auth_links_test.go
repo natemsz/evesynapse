@@ -1,6 +1,6 @@
 package app
 
-// Hermetic tests for the linking pass: the shared link helpers,
+// Hermetic tests for links between pages: the shared link helpers,
 // the public pilot page (+ its worker queue), the item details
 // page (+ its description queue), and the links kill contexts
 // use. Same two-layer approach as the other suites:

@@ -931,14 +931,6 @@
       if (!shown[l] && homeListBox(live[l]) !== live[l]) homeCut(homeListBox(live[l]), true);
     }
   }
-  // homeFitCard fits one card's body to its box. fit is false where
-  // cards take their content's height, and the server's cap holds
-  // (its rows past the cap are cut the same way). Lists give up rows
-  // first; when the card still overflows, its parts after the first
-  // are not drawn, the last first, until it fits (.w-drop): a card
-  // shows the whole parts that fit, never a part cut in half. A kit
-  // body (.w-body) is the box its parts fit, the one drawn when the
-  // card has a phone body beside it.
   // homeGrows: the card's form at its size is as tall as its content
   // (its size is listed in data-grow).
   function homeGrows(card) {
@@ -969,6 +961,14 @@
       list.style.overflowY = "auto";
     }
   }
+  // homeFitCard fits one card's body to its box. fit is false where
+  // cards take their content's height, and the server's cap holds
+  // (its rows past the cap are cut the same way). Lists give up rows
+  // first; when the card still overflows, its parts after the first
+  // are not drawn, the last first, until it fits (.w-drop): a card
+  // shows the whole parts that fit, never a part cut in half. A kit
+  // body (.w-body) is the box its parts fit, the one drawn when the
+  // card has a phone body beside it.
   function homeFitCard(card, fit) {
     var body = card.querySelector(":scope > .card-body");
     if (!body) return;

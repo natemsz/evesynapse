@@ -840,8 +840,6 @@ func groupedPct(v float64) string {
 	return esi.FormatInt(whole) + "." + strconv.FormatInt(tenth, 10) + "%"
 }
 
-// nodeCosts is what an intermediate's gross need costs reacted (its
-// inputs under the current choices plus job fees) and bought.
 // buildStages lays the chain out as the Build Planner's decision map
 // does: one column per depth, the target first. Each card prices the
 // need it shows: what is left after stock and running jobs.
@@ -1092,6 +1090,8 @@ func nanLow(v float64) float64 {
 	return v
 }
 
+// nodeCosts is what an intermediate's gross need costs reacted (its
+// inputs under the current choices plus job fees) and bought.
 func nodeCosts(g *graph, id int64, n *reactionplan.Node, opt reactionplan.Options, pr reactionplan.Pricing) (react, buy float64) {
 	react, buy = math.NaN(), math.NaN()
 	if n == nil || n.Need <= 0 {

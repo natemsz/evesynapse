@@ -52,7 +52,7 @@ import (
 // informational tail instead of cutting it.
 const briefingCap = 14
 
-// briefingWindow bounds: how far back the digest looks on its
+// The bounds of the briefing: how far back the digest looks on its
 // first-ever render, and how far back it ever looks.
 const (
 	briefingFirstWindow = 24 * time.Hour
@@ -306,12 +306,12 @@ func briefingSeverity(rank int) string {
 	return "warning"
 }
 
-// briefingSince formatting for the module footer.
+// briefingSinceLabel is the time in the briefing's footer.
 func briefingSinceLabel(since time.Time) string {
 	return humanize.Moment(since)
 }
 
-// briefingSinceKey: char+rule dedupe key builder.
+// briefingKey names one rule for one character, so a line shows once.
 func briefingKey(charID int64, rule string) string {
 	return fmt.Sprintf("%d|%s", charID, rule)
 }
@@ -1184,10 +1184,6 @@ func (bb *briefingBuilder) mailLines(b *charSnaps, prefix string) {
 	}
 }
 
-// briefingMarketLines builds the account-level market lines:
-// undercut sell orders (one line per character, their worst
-// example named) and watchlist moves past the saved threshold
-// (one per watched item), from stored verdicts and history.
 // undercutDigestDue reports whether the undercut digest may appear
 // now: at most once per the account's chosen frequency. Zero hours
 // means every time.
@@ -1213,6 +1209,10 @@ func (app *Application) markUndercutDigestShown(ctx context.Context, userID int6
 	}
 }
 
+// briefingMarketLines builds the account-level market lines:
+// undercut sell orders (one line per character, their worst
+// example named) and watchlist moves past the saved threshold
+// (one per watched item), from stored verdicts and history.
 func (app *Application) briefingMarketLines(ctx context.Context, bundles []*charSnaps, viewer map[int64]bool, names map[int64]string, shared *homeMarketShared, now time.Time, userID int64, prefs notifyPrefs) []briefingLine {
 	if len(bundles) == 0 {
 		return nil

@@ -27,7 +27,7 @@ func (app *Application) RenderFragment(w http.ResponseWriter, page, define strin
 	app.RenderFragmentStatus(w, http.StatusOK, page, define, data)
 }
 
-// RenderFragmentStatus is renderFragment with a status of the caller's
+// RenderFragmentStatus is RenderFragment with a status of the caller's
 // choosing (the planner answers a refused move with a 409 and the editor
 // carrying the reason).
 func (app *Application) RenderFragmentStatus(w http.ResponseWriter, status int, page, define string, data any) {

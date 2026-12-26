@@ -140,7 +140,7 @@ func (app *Application) refreshLPStores(ctx context.Context) (stored int, limite
 	return stored, limited
 }
 
-// lpOfferSame reports whether a store's stored offers already match
+// lpOffersSame reports whether a store's stored offers already match
 // the fetched set, comparing the rows the inserts would write.
 func lpOffersSame(stored []db.ListLPOffersByCorpRow, storedReqs []db.ListLPOfferRequirementsByCorpRow, offers []lpOffer) bool {
 	type offerKey struct {

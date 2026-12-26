@@ -111,9 +111,6 @@
       .then(function () { box.removeAttribute("aria-busy"); });
   }
 
-  // syncChrome mirrors the list's state into the static row
-  // above the browser (the filter form's hidden fields and
-  // volume box, the search box), which never re-renders.
   function setHidden(form, name, value) {
     var el = form.querySelector('input[type="hidden"][name="' + name + '"]');
     if (!value) {
@@ -129,6 +126,9 @@
     el.value = value;
   }
 
+  // syncChrome mirrors the list's state into the static row
+  // above the browser (the filter form's hidden fields and
+  // volume box, the search box), which never re-renders.
   function syncChrome(url) {
     var form = document.querySelector("form[data-browse-form]");
     if (form) {

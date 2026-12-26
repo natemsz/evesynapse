@@ -71,7 +71,7 @@ const (
 	fitBrowseShip    = "ship"
 	fitBrowseImplant = "implant"
 	// fitBrowseCargo is the cargo hold's tree: what a combat pilot
-	// carries (fitBrowseCargoType), not every item on the market.
+	// carries (fitCargoTypes), not every item on the market.
 	fitBrowseCargo = "cargo"
 )
 

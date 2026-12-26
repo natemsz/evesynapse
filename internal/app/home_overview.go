@@ -541,8 +541,6 @@ func (b *charSnaps) corpID() int64 {
 	return 0
 }
 
-// currentEntry returns the queue's head entry (position 0), the
-// skill training right now, or nil.
 // queueState summarizes a character's training: known is false
 // until the skillqueue snapshot exists; training is true when a
 // future-dated entry remains; finishedAt is the last finish when
@@ -870,9 +868,9 @@ func absFloat(x float64) float64 {
 	return x
 }
 
-// charIDs narrows the stored history to those characters (a card scoped
-// to some of them, whose bundles are already narrowed); nil reads the
-// whole account.
+// buildNetWorth adds up what the account holds. charIDs narrows the
+// stored history to those characters (a card scoped to some of them,
+// whose bundles are already narrowed); nil reads the whole account.
 func (app *Application) buildNetWorth(ctx context.Context, userID int64, bundles []*charSnaps, charIDs []int64) *netWorthWidget {
 	var walletSum, assetSum, escrowSum float64
 	var walletOK, escrowOK bool
@@ -1151,10 +1149,6 @@ func (app *Application) marketHealthLine(ctx context.Context, shared *homeMarket
 // Home assembly + layout handlers.
 // ---------------------------------------------------------------------------
 
-// buildHome assembles the signed-in Home body: the user's layout
-// applied to freshly-decoded snapshot bundles. Customize mode
-// builds the same widgets (they render live under the arrange
-// controls) and adds the catalog state on top.
 // homeMarketShared carries one home render's order-health and
 // watchlist rows for the Briefing, the market widget and the
 // watchlist widget: each table is fetched at most once, on first
@@ -1238,6 +1232,10 @@ func (app *Application) effectiveHomeLayout(ctx context.Context, userID int64, r
 	return layout
 }
 
+// buildHome assembles the signed-in Home body: the user's layout
+// applied to freshly-decoded snapshot bundles. Customize mode
+// builds the same widgets (they render live under the arrange
+// controls) and adds the catalog state on top.
 func (app *Application) buildHome(ctx context.Context, customize bool) *homeView {
 	return app.buildHomeView(ctx, customize, !customize, "")
 }

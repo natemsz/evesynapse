@@ -77,7 +77,7 @@ func (app *Application) HoldsProgramme(ctx context.Context, st orgStanding, owne
 	return false
 }
 
-// ownersPermitted answers ownerPermits for several owners with one read
+// ownersPermitted answers OwnerPermits for several owners with one read
 // of their stored choices.
 func (app *Application) ownersPermitted(ctx context.Context, st orgStanding, owners []orgOwner, permission string) map[string]bool {
 	out := make(map[string]bool, len(owners))

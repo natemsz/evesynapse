@@ -280,9 +280,6 @@ func (b *analyticsBuild) traffic() trafficData {
 	return out
 }
 
-// durationsAll reads the whole-site response histogram for the
-// window, in bucket-index order.
-
 // --- Cycles ------------------------------------------------------------------
 
 type cycleSummaryData struct {

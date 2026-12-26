@@ -460,8 +460,6 @@ func stackedBarsChartSVG(
 	return template.HTML(sb.String())
 }
 
-// stackedBarsSVG keeps existing callers working cleanly.
-
 // barGradientSeq keeps each meter's gradient id unique within
 // the page (an SVG url(#id) reference resolves document-wide).
 var barGradientSeq atomic.Int64

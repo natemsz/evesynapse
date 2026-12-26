@@ -15,12 +15,6 @@ import (
 	"evesynapse/internal/skillplan"
 )
 
-// skillsView is the Skill Sheet page body for one character.
-// Loaded is false when the skills snapshot could not be produced
-// at all; Warming marks the cold-start case (no snapshot yet,
-// the worker is still importing), which gets friendlier copy
-// than a hard failure. Queue data degrades independently: a
-// failed queue fetch leaves Queue empty and Training blank.
 // skillPlanSummary is one of the character's plans as the skills pages
 // offer it in their Add-to-plan pickers (the Skill Plans module owns the
 // plans themselves).
@@ -43,6 +37,12 @@ type skillCatalogEntry struct {
 	Secondary int64
 }
 
+// skillsView is the Skill Sheet page body for one character.
+// Loaded is false when the skills snapshot could not be produced
+// at all; Warming marks the cold-start case (no snapshot yet,
+// the worker is still importing), which gets friendlier copy
+// than a hard failure. Queue data degrades independently: a
+// failed queue fetch leaves Queue empty and Training blank.
 type skillsView struct {
 	CharacterName string
 	CharacterID   int64
@@ -63,7 +63,7 @@ type skillsView struct {
 
 	// Browse: the full skill catalog from the SDE
 	// graph, with plan quick-add forms. BrowseWarming marks the
-	// pre-import state; BrowseGroups stay empty then.
+	// pre-import state; Browse stays empty then.
 	Browse        []browseSkillGroup
 	BrowseWarming bool
 	Plans         []skillPlanSummary

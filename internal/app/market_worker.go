@@ -422,7 +422,7 @@ func (app *Application) HistoryCandidates(ctx context.Context) ([]marketKey, err
 	return keys, err
 }
 
-// collectHistoryCandidates is historyCandidates plus the wanted rows it
+// collectHistoryCandidates is HistoryCandidates plus the wanted rows it
 // read, for the worker's sold-per-day refresh.
 func (app *Application) collectHistoryCandidates(ctx context.Context) ([]marketKey, []db.ListMarketHistoryWantsRow, error) {
 	fetchable := app.historyFetchableTypes(ctx)
@@ -1347,7 +1347,7 @@ func (app *Application) HistoryDueAmong(ctx context.Context, candidates []market
 	return out
 }
 
-// historyDueChunk is how many fetch kinds historyDueAmong reads at once.
+// historyDueChunk is how many fetch kinds HistoryDueAmong reads at once.
 const historyDueChunk = 500
 
 // marketFetchStates reads the records of many fetch kinds at once,

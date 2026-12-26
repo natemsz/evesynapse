@@ -126,12 +126,6 @@ type fallbackAggregate struct {
 	SellVolume, BuyVolume                  float64
 }
 
-// ownVerifiedAt is when a completed sweep last verified a
-// row's orders: the row's swept_at, the later of its own stamp
-// and its region's latest sweep (schema 198). A row that carries
-// no sweep stamp (a zero time in memory, or the column's epoch
-// default) reads its last-changed stamp instead, so nothing
-// unstored gains freshness it never had.
 // refreshFallbackPrices is the worker pass: poll the orderset
 // counter on the hourly gate, and when it has advanced past
 // the orderset the table holds, download the aggregate file

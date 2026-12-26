@@ -81,9 +81,9 @@ func (app *Application) seedAllianceUniverse(ctx context.Context, allowance *fet
 	return len(ids), false
 }
 
-// drainCorporationPass fills up to limit due corporation records.
-// Callers hold the organization lock (the cycle wrappers above,
-// the urgent drain).
+// drainOrgPass fills the listed records one by one and stops at ESI's
+// error limit. Callers hold the organization lock (the cycle wrappers
+// above, the urgent drain).
 func drainOrgPass(ctx context.Context, kind string, ids []int64, err error, drainOne func(int64) (bool, bool)) (drained int, limited bool) {
 	if err != nil {
 		logging.Errorf("worker: %s records: list drains: %v", kind, err)
@@ -104,6 +104,7 @@ func drainOrgPass(ctx context.Context, kind string, ids []int64, err error, drai
 	return drained, false
 }
 
+// drainCorporationPass fills up to limit due corporation records.
 func (app *Application) drainCorporationPass(ctx context.Context, allowance *fetchBudget, limit int, now time.Time) (drained int, limited bool) {
 	ids, err := app.queries.ListCorporationDrains(ctx, app.orgDrains(limit, now))
 	return drainOrgPass(ctx, "corporation", ids, err, func(id int64) (bool, bool) {

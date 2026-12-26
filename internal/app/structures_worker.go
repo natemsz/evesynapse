@@ -19,10 +19,6 @@ import (
 	"evesynapse/internal/logging"
 )
 
-// structureSourceRank orders name provenance: ESI truth (the
-// authenticated lookup, then the corp structure list) always
-// outranks the community tier, so a lower-trust name can never
-// overwrite a better one.
 // storeStructureName records a resolution outcome, respecting
 // provenance: an existing resolved name from a better-trusted
 // source is kept. Reports whether the row was written.
@@ -391,4 +387,8 @@ func (app *Application) persistStructureContexts(ctx context.Context, structures
 	}
 }
 
+// structureSourceRank orders name provenance: ESI truth (the
+// authenticated lookup, then the corp structure list) always
+// outranks the community tier, so a lower-trust name can never
+// overwrite a better one.
 func structureSourceRank(source string) int { return module.StructureSourceRank(source) }

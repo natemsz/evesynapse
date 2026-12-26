@@ -1064,8 +1064,6 @@ func (app *Application) loadPricingBookSlices(ctx context.Context, regionID int6
 	return out, nil
 }
 
-// loadPricingBookOrders reads best-first sorted pricing.Order slices for
-// typeIDs on one side of regionID.
 // bookOrdersToPricing converts one side of a typeBook into best-first
 // pricing.Order slices (sells ascending, buys descending).
 func bookOrdersToPricing(tb *typeBook, isBuy bool) []pricing.Order {

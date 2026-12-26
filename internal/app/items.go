@@ -342,10 +342,6 @@ func (app *Application) itemsPageData(r *http.Request) pageData {
 	return app.publicPage(r.Context())
 }
 
-// handleItems renders the explorer's top level: every SDE
-// category with the number of types under it. With any search
-// parameter present it renders the global search instead, the
-// two share the URL the way the planner shares its plan URLs.
 // publishedOnlyParam reads the published-only switch from a
 // request: published=1 today; market=1 is still accepted from
 // links shared before the rename (it filtered on marketability
@@ -354,6 +350,10 @@ func publishedOnlyParam(q url.Values) bool {
 	return q.Get("published") == "1" || q.Get("market") == "1"
 }
 
+// handleItems renders the explorer's top level: every SDE
+// category with the number of types under it. With any search
+// parameter present it renders the global search instead, the
+// two share the URL the way the planner shares its plan URLs.
 func (app *Application) handleItems(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	// A bare published=1 is the browse tree's own switch state

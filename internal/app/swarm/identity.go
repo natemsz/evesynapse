@@ -208,11 +208,11 @@ type SwarmSignedEntry struct {
 	Signature string `json:"signature"`
 }
 
+const MaxSwarmPayloadBytes = 256 * 1024
+
 // SignSwarmEntry signs one entry. Payload size is capped: a peer
 // asked to store megabytes per entry could fill the staging
 // table one entry at a time.
-const MaxSwarmPayloadBytes = 256 * 1024
-
 func SignSwarmEntry(id *SwarmIdentity, instanceID, kind, key, payload string, fetchedAt time.Time) (SwarmSignedEntry, error) {
 	entry := SwarmSignedEntry{Kind: kind, Key: key, Payload: payload, FetchedAt: fetchedAt.UTC().Unix(), Signer: instanceID}
 	if len(payload) > MaxSwarmPayloadBytes {

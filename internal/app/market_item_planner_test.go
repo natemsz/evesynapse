@@ -1,7 +1,7 @@
 package app
 
-// Hermetic tests for (market item depth + planner
-// judging): chart day-data and recent-days geometry as pure
+// Hermetic tests for the item page's market depth and the planner's
+// judging: chart day-data and recent-days geometry as pure
 // functions, the trader snapshot's window math, the item page's
 // interactive markup and snapshot strip rendered against a stub
 // book, and planner "Judge as" scoping, skill gates, scoped

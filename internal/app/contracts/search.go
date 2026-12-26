@@ -428,7 +428,7 @@ func (f searchFilters) rollBandsJSON() []byte {
 	return raw
 }
 
-// searchParams maps the parsed filters onto the sqlc pair
+// params maps the parsed filters onto the sqlc pair
 // (search + count share every filter argument).
 func (f searchFilters) params(now time.Time) (sp db.SearchPublicContractsParams, cp db.CountPublicContractsSearchParams) {
 	issuedAfter := time.Time{}
@@ -788,17 +788,6 @@ type attrOption struct {
 	Selected bool
 }
 
-// rollSlider is one attribute's pair of percentile bounds
-// in the abyssal drawer: the range/number slider pairs the
-// template prints. The drawer carries a slider for every
-// rollable attribute; Visible marks the ones the render
-// shows (and the form submits): the family in scope's set,
-// plus any attribute carrying a band outside that set, so
-// an active band is never invisible. The rest render
-// hidden and disabled, and contracts.js re-derives the
-// same split in place when the family pick changes.
-// Min/Max are whole percentiles; a side the search left
-// unset renders empty.
 // rollMetaMark is a tick mark on a roll slider indicating
 // where a base module variant sits in the attribute's roll range.
 type rollMetaMark struct {
@@ -831,6 +820,17 @@ type rollAttrMeta struct {
 	Ticks     []rollTick     `json:"ticks,omitempty"`
 }
 
+// rollSlider is one attribute's pair of percentile bounds
+// in the abyssal drawer: the range/number slider pairs the
+// template prints. The drawer carries a slider for every
+// rollable attribute; Visible marks the ones the render
+// shows (and the form submits): the family in scope's set,
+// plus any attribute carrying a band outside that set, so
+// an active band is never invisible. The rest render
+// hidden and disabled, and contracts.js re-derives the
+// same split in place when the family pick changes.
+// Min/Max are whole percentiles; a side the search left
+// unset renders empty.
 type rollSlider struct {
 	ID        int64
 	Name      string
@@ -2172,11 +2172,6 @@ type panelLine struct {
 	Matched bool
 }
 
-// telemetryView is one abyssal line's mutaplasmid card in
-// the drawer: the item it belongs to, its stored estimate
-// range and every rolled attribute that moved. A contract
-// carries one per abyssal line; the line's roll tag picks
-// which one shows.
 // panelSide is one side of a contract's item list on its page.
 type panelSide struct {
 	Key, Heading string
@@ -2256,6 +2251,11 @@ func mergeRepeatedLine(lines []panelLine, l panelLine) []panelLine {
 	return append(lines, l)
 }
 
+// telemetryView is one abyssal line's mutaplasmid card in
+// the drawer: the item it belongs to, its stored estimate
+// range and every rolled attribute that moved. A contract
+// carries one per abyssal line; the line's roll tag picks
+// which one shows.
 type telemetryView struct {
 	ItemID   int64               // the physical item ID, 0 when unknown
 	Name     string              // the mutated module's name
@@ -3087,14 +3087,6 @@ func (app *mod) detailLine(ctx context.Context, it db.PubContractItem, abyssal m
 	return line
 }
 
-// abyssalPanel builds a mutated item's display from its
-// stored row: every attribute its mutaplasmid rolled, with its value, the
-// source module's base value, which way the roll went, and
-// where the roll sits in the band its mutaplasmid could
-// produce -- then the stored score and estimate with their
-// spread, basis and cap, all computed by core's scoring pass
-// and read here as they stand. The source module's own price
-// rides along as context only.
 // abyssalTypeFitFresh reports whether a stored per-type fit row is still fresh
 // relative to its family fit row (matching fingerprint when both are present,
 // and not trailing a newer family refit by more than 24h).
@@ -3111,6 +3103,14 @@ func abyssalTypeFitFresh(tf db.AbyssalTypeFit, ff db.AbyssalFamilyFit, hasFF boo
 	return true
 }
 
+// abyssalPanel builds a mutated item's display from its
+// stored row: every attribute its mutaplasmid rolled, with its value, the
+// source module's base value, which way the roll went, and
+// where the roll sits in the band its mutaplasmid could
+// produce -- then the stored score and estimate with their
+// spread, basis and cap, all computed by core's scoring pass
+// and read here as they stand. The source module's own price
+// rides along as context only.
 func (app *mod) abyssalPanel(ctx context.Context, ab db.AbyssalItem) *abyssalPanel {
 	return app.abyssalPanelWithFits(ctx, ab, nil, nil)
 }

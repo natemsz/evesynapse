@@ -480,8 +480,6 @@ func (app *Application) mountIntelRoutes(r chi.Router, anonPages func(http.Handl
 		// The workbench dashboard (intel_dashboard.go) and its rows.
 		r.Get("/intel/workbench/", app.handleIntelDashboard)
 		r.Get("/intel/threads.json", app.handleIntelThreadsJSON)
-		// The workbench's scan door (handleWorkbenchScan) is
-		// built but deliberately unrouted for now.
 		r.Get("/intel/workbench/{reportID}/", app.handleWorkbench)
 		r.Get("/intel/feed.json", app.handleIntelFeedJSON)
 		r.Post("/intel/channels/create", app.handleChannelCreate)

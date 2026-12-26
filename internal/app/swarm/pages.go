@@ -169,7 +169,7 @@ func (app *Mod) LoadSwarmPeers(ctx context.Context) []SwarmPeerRow {
 	return out
 }
 
-// SwarmTrustPercent renders a trust score 0-100 for percentOf.
+// SwarmTrustPercent is a trust score as a whole percentage.
 func SwarmTrustPercent(good, bad int64) int64 {
 	return int64(SwarmTrust(good, bad)*100 + 0.5)
 }

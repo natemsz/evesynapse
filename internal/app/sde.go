@@ -1327,7 +1327,7 @@ func (app *Application) storeSDE(ctx context.Context, base string, parsed *parse
 	// The mutaplasmid roll ranges (schema 055) replace only
 	// when this import actually carried the dataset: a dump
 	// without it leaves the stored ranges untouched rather
-	// than wiping them for an absence (see sdeRangesFileName).
+	// than wiping them for an absence.
 	// sde_build records the dump's build, so a row can always
 	// say which dump it came from.
 	build := parsed.build

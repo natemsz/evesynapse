@@ -77,7 +77,7 @@ func TestSkillLevelTrainingPulsesOwnLevel(t *testing.T) {
 	}
 }
 
-// mapJump renders the shared mini-map icon link for a solar system,
+// TestMapJumpRendersCanonicalIconAndEscapesName renders the shared mini-map icon link for a solar system,
 // escapes the system name in attributes, and returns empty when the
 // system ID is missing.
 func TestMapJumpRendersCanonicalIconAndEscapesName(t *testing.T) {

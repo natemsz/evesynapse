@@ -61,16 +61,16 @@ var killLeadersMu sync.Mutex
 // a day no kill is from.
 var killLeadersRolling = time.Unix(0, 0).UTC()
 
-// killLeadersRetry is a failed rank's next retry and its delay, by
-// period key. refreshKillLeaders holds killLeadersMu while it reads
-// and writes this map, so no separate lock is needed. A failing
-// period backs off instead of retrying on every pass, so it cannot
-// block the day totals behind it.
 type killLeadersRetryState struct {
 	next  time.Time
 	delay time.Duration
 }
 
+// killLeadersRetry is a failed rank's next retry and its delay, by
+// period key. refreshKillLeaders holds killLeadersMu while it reads
+// and writes this map, so no separate lock is needed. A failing
+// period backs off instead of retrying on every pass, so it cannot
+// block the day totals behind it.
 var killLeadersRetry = map[string]killLeadersRetryState{}
 
 // killLeadersBlocked reports whether a period's rank is in backoff.

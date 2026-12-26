@@ -27,9 +27,6 @@ import (
 // "needs the role" state.
 // ---------------------------------------------------------------------------
 
-// humanizeEnum renders an ESI snake_case enum readably
-// ("armor_reinforce" to "armor reinforce").
-
 // ---------------------------------------------------------------------------
 // Members roster + member tracking.
 // ---------------------------------------------------------------------------
@@ -377,8 +374,7 @@ func (app *mod) handleCorpWallets(w http.ResponseWriter, r *http.Request) {
 // Corporation orders (open).
 // ---------------------------------------------------------------------------
 
-// corpOrdersRow is one open-order line of the Corporation Orders
-// page (renamed from the earlier corpOrderRow sketch).
+// corpOrderRow is one open-order line of the Corporation Orders page.
 type corpOrderRow struct {
 	Item     string
 	TypeID   int64

@@ -535,10 +535,6 @@ type itemSheetTopRow struct {
 	Good      bool     `json:"-"`
 }
 
-// handleItemSheetJSON serves GET /items/sheet/{typeID}.json. The
-// sheet comes from the static data only, so it is the same for every
-// reader until the next SDE import or release: the ETag names both,
-// and browsers keep it a day.
 // itemSheetAbout is the info drawer's last panel: a type's physical
 // facts and its description, so a type with no stats still says
 // what it is.
@@ -547,6 +543,10 @@ type itemSheetAbout struct {
 	Description template.HTML
 }
 
+// handleItemSheetJSON serves GET /items/sheet/{typeID}.json. The
+// sheet comes from the static data only, so it is the same for every
+// reader until the next SDE import or release: the ETag names both,
+// and browsers keep it a day.
 func (app *Application) handleItemSheetJSON(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	typeID, err := strconv.ParseInt(strings.TrimSuffix(chi.URLParam(r, "file"), ".json"), 10, 64)

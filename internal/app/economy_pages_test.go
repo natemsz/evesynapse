@@ -1,11 +1,11 @@
 package app
 
-// Hermetic tests for the economy cluster,
+// Hermetic tests for the wallet, order and contract pages,
 // following corp_pages_test.go's two-layer approach:
 //
 //   - Render tests: seeded economy snapshots + a contract_details
 //     row drive the real chi router with a counting stub transport,
-//     proving every new page renders fixture content, that a
+//     proving every page renders fixture content, that a
 //     recorded 403 explains itself, and that no handler makes an
 //     outbound call.
 //   - Worker tests: a path-routing stub transport stands in for

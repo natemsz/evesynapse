@@ -6477,8 +6477,7 @@
 // buy card (its raw total rides the copy button) and the home
 // KPI band (my clipped liquid-wallets figure; its
 // rendered money figure carries the value in data-v). The
-// compact format mirrors formatCompactISK in the appraisal
-// handler exactly; the exact figure always stays on the card,
+// compact format is the one the server writes; the exact figure always stays on the card,
 // and leaving the phone widths restores the original figures.
 (function () {
   "use strict";

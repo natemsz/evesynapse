@@ -99,13 +99,13 @@ func (app *Application) refreshIntel(ctx context.Context, budget *warmBudget) (s
 	return stored, names, false
 }
 
+const maxWarDetailMemo = 8192
+
 // warDetailMemoEntry is one war's state as the last pass left
 // it. Only a finished war is settled for good: it never needs
 // another look. An active war is re-checked against its stored
 // row each cycle, because the row's fetched-at is what ages
 // past warDetailMaxAge, not the memo's memory of it.
-const maxWarDetailMemo = 8192
-
 type warDetailMemoEntry struct {
 	finished bool
 	seenAt   time.Time

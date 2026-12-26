@@ -41,7 +41,7 @@ package tradefinder
 // them, so they rank into the table as their figures arrive.
 // Figures older than three days on EITHER side are excluded: a
 // route priced off a stale book is not a route. Routes out of a
-// degenerate origin buy book (lowballRoute) are hidden unless the
+// degenerate origin buy book are hidden unless the
 // viewer opts in: real, but not trade routes.
 // An endpoint region with no stored row for a type reads the
 // type's row on ESI's global market instead -- the global book
@@ -208,11 +208,6 @@ func (v *tradefinderView) HasData() bool {
 	return v != nil && v.OriginHasData && v.DestHasData
 }
 
-// handleMarketTradefinder renders the tradefinder from stored
-// rows only. Filters ride the query string (origin, destination,
-// minmargin, minvol) so a view is shareable and a reload is free.
-// No sweep state means the still-gathering state; the page
-// never triggers a fetch.
 var tradefinderCache = module.NewViewCache[tradefinderView](30*time.Second, 128)
 
 func canonicalTradefinderQuery(q map[string][]string) url.Values {
@@ -225,6 +220,11 @@ func canonicalTradefinderQuery(q map[string][]string) url.Values {
 	return out
 }
 
+// handleMarketTradefinder renders the tradefinder from stored
+// rows only. Filters ride the query string (origin, destination,
+// minmargin, minvol) so a view is shareable and a reload is free.
+// No sweep state means the still-gathering state; the page
+// never triggers a fetch.
 func (app *page) handleMarketTradefinder(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := &PageData{ShellData: app.deps.PublicShell(ctx)} // public: stored market data only
@@ -283,12 +283,6 @@ func (app *page) serveTradefinderCSV(w http.ResponseWriter, view *tradefinderVie
 	app.deps.ServeCSV(w, "tradefinder", header, rows)
 }
 
-// buildTradefinderView assembles the tradefinder page for one
-// origin/destination pair from stored region stats. Daily volume
-// at the destination comes from the sweep's stored per-type
-// average (market_region_stats, schema 035) -- ESI's recorded
-// daily trades, averaged at sweep time over the newest seven
-// recorded days (the same window the spread scanner uses).
 // tradefinderISKChoices drops the ISK-traded choices under the
 // destination's activity floor: every route must clear that floor, so
 // a lower choice would change nothing.
@@ -304,6 +298,12 @@ func tradefinderISKChoices(choices []markethistory.ISKFloorChoice, destID int64)
 	return out
 }
 
+// buildTradefinderView assembles the tradefinder page for one
+// origin/destination pair from stored region stats. Daily volume
+// at the destination comes from the sweep's stored per-type
+// average (market_region_stats, schema 035) -- ESI's recorded
+// daily trades, averaged at sweep time over the newest seven
+// recorded days (the same window the spread scanner uses).
 func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string) *tradefinderView {
 	originID := app.deps.DefaultMarketRegion()
 	if raw := module.QueryValue(q, "origin"); raw != "" {
@@ -648,9 +648,6 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 	return view
 }
 
-// healPendingVolumes recomputes the destination sold-per-day figure
-// for the view's pending routes from their stored history, reporting
-// whether any changed. No ESI: only rows already held.
 // queueTradefinderPending asks the worker for the destination history
 // of the view's pending routes, so they can rank in. Queue writes
 // only: nothing is fetched here.

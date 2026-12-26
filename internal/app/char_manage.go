@@ -85,10 +85,6 @@ func (app *Application) switcherEntries(ctx context.Context) []switcherEntry {
 	return app.switcherEntriesFor(ctx, app.sessionCharacters(ctx))
 }
 
-// sessionCharacters lists the characters linked to the signed-in
-// account (nil when signed out, on a dev session, or on DB
-// trouble). render reads it once for both the switcher and the
-// admin check.
 type reqUserCharsKey struct{}
 
 type reqUserChars struct {
@@ -126,6 +122,10 @@ func (app *Application) userCharacters(ctx context.Context, userID int64) ([]db.
 	return characters, nil
 }
 
+// sessionCharacters lists the characters linked to the signed-in
+// account (nil when signed out, on a dev session, or on DB
+// trouble). render reads it once for both the switcher and the
+// admin check.
 func (app *Application) sessionCharacters(ctx context.Context) []db.Character {
 	userID := app.userID(ctx)
 	if userID == 0 {

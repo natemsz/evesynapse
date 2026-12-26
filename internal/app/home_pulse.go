@@ -36,7 +36,7 @@ const (
 	pulseStructureGone  = "structure_removed"
 )
 
-// pulseSeenKinds are the diffed ID sets in pulse_seen.
+// The kinds of ID set kept in pulse_seen to compare against.
 const (
 	pulseSeenMember    = "member"
 	pulseSeenStructure = "structure"

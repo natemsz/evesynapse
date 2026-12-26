@@ -54,18 +54,6 @@ const (
 	orgFetchesPerCycle = 2 * maxOrgDrainsPerCycle
 )
 
-// corporationRecordPayload is the stored public record behind
-// /corporation/: the corporation profile, with the alliance's
-// name/ticker baked in when the corporation belongs to one, so
-// renders never chase names.
-// allianceMemberCorp is one member corporation of an alliance;
-// Name is baked when the drain could resolve it, "" until then.
-// allianceRecordPayload is the stored public record behind
-// /alliance/: the alliance profile plus its member corporations.
-// decodeCorpPayload reads a stored corporation record. The app writes
-// {"corp":{...},"alliance":{...}}; a record a swarm peer sent can be the
-// bare ESI corporation instead, which reads as the corp with no
-// alliance. ok is false when neither shape names a corporation.
 // corporationPageView is the /corporation/ page body.
 type corporationPageView struct {
 	CorporationID   int64
@@ -502,7 +490,7 @@ func (app *Application) allianceNamePending(ctx context.Context, allianceID int6
 	return !settled
 }
 
-// AllianceDisplayName is corpDisplayName for alliances.
+// AllianceDisplayName is CorpDisplayName for alliances.
 func (app *Application) AllianceDisplayName(ctx context.Context, allianceID int64) string {
 	if name, settled := app.resolvedAllianceName(ctx, allianceID); settled && name != "" {
 		return name

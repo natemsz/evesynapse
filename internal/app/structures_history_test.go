@@ -1,9 +1,9 @@
 package app
 
-// Hermetic tests for the three-defect fix build: player structure
-// name resolution (queued, background, cache-only renders), the
-// four-state market-history section, and the planets scope-missing
-// classification of ESI 401s.
+// Hermetic tests for player structure name resolution (queued,
+// background, cache-only renders), the four states of the market
+// history section, and planets told apart when a 401 means a missing
+// scope.
 
 import (
 	"context"
@@ -494,7 +494,7 @@ func TestHistoryFailedFirstWantDoesNotStarveOthers(t *testing.T) {
 	}
 }
 
-// itemPageApp builds the market item page fixture: a signed-in
+// seedItemPage builds the market item page fixture: a signed-in
 // user and SDE type 34 (Tritanium) so /market/?type=34 renders.
 func seedItemPage(t *testing.T, app *Application, q *db.Queries) *http.Cookie {
 	t.Helper()

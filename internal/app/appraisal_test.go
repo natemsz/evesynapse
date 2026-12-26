@@ -70,9 +70,6 @@ func TestAppraisalDealRatioGating(t *testing.T) {
 	}
 }
 
-// TestAppraisePublicContractsEndToEnd runs the worker pass
-// over seeded pricing tables and checks the stored results
-// line by line.
 // TestAppraisePublicContractsWithinBudget pins the wall-clock
 // budget: a pass whose budget is already spent prices nothing
 // and leaves the whole slice due, and an unbounded pass then
@@ -107,6 +104,9 @@ func TestAppraisePublicContractsWithinBudget(t *testing.T) {
 	}
 }
 
+// TestAppraisePublicContractsEndToEnd runs the worker pass
+// over seeded pricing tables and checks the stored results
+// line by line.
 func TestAppraisePublicContractsEndToEnd(t *testing.T) {
 	app, conn, q := buildCorpTestApp(t, roundTripperFunc(func(*http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: 404, Body: http.NoBody, Header: make(http.Header)}, nil

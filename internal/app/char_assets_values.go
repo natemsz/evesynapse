@@ -95,11 +95,6 @@ type assetAbyssalLookup struct {
 	pending map[int64]bool
 }
 
-// loadAssetAbyssals identifies mutated types in typeIDs via
-// abyssal_mappings, loads stored abyssal_items estimates for singleton
-// assets of those types in one query, and, when queueFor names an
-// account, queues unknown mutated singletons in abyssal_wants under
-// source "assets" for it (QueueAbyssalWants).
 // abyssalWantRequester is the account an asset view or fold queues
 // abyssal wants for: userID, or 0 (queue nothing) for the demo account.
 func (app *Application) abyssalWantRequester(ctx context.Context, userID int64) int64 {
@@ -109,6 +104,11 @@ func (app *Application) abyssalWantRequester(ctx context.Context, userID int64) 
 	return userID
 }
 
+// loadAssetAbyssals identifies mutated types in typeIDs via
+// abyssal_mappings, loads stored abyssal_items estimates for singleton
+// assets of those types in one query, and, when queueFor names an
+// account, queues unknown mutated singletons in abyssal_wants under
+// source "assets" for it (QueueAbyssalWants).
 func (app *Application) loadAssetAbyssals(ctx context.Context, items []esi.Asset, typeIDs []int64, queueFor int64) assetAbyssalLookup {
 	al := assetAbyssalLookup{}
 	if len(typeIDs) == 0 {

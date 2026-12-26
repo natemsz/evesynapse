@@ -70,7 +70,7 @@ const (
 	wantViewed int64 = module.WantViewed // on a page somebody has open
 )
 
-// wantPilot, wantCorporation and wantAlliance queue a public record at
+// wantPilot, WantCorporation and WantAlliance queue a public record at
 // a closeness. Queue writes only: nothing is fetched here.
 func (app *Application) wantPilot(ctx context.Context, id, closeness int64) error {
 	return app.queries.UpsertPilotWant(ctx, db.UpsertPilotWantParams{CharacterID: id, Priority: closeness, NotedAt: timeSet(time.Now().UTC())})
@@ -278,9 +278,9 @@ func (app *Application) ResolvedCharacterName(ctx context.Context, characterID i
 	return "", false
 }
 
-// DisplayCharacter is characterDisplay with page urgency: on a
-// page, an unresolved character both falls back to the honest
-// "#<id>" label and leaves a viewed-priority want behind.
+// DisplayCharacter is a character's name for an open page. One not
+// resolved yet reads "Character #<id>" and leaves a viewed-priority
+// want behind.
 func (app *Application) DisplayCharacter(ctx context.Context, characterID int64) string {
 	if name, settled := app.ResolvedCharacterName(ctx, characterID); settled && name != "" {
 		return name

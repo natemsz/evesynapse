@@ -389,12 +389,6 @@ func (app *Application) storePublicContractBids(ctx context.Context, contractID 
 	return nil
 }
 
-// warmAbyssalProbes probes singleton items no probe has
-// ever touched whose type a mutaplasmid can produce, newest
-// listing first. Every outcome is stored: a dynamic hit
-// opens the instance's corpus row and its sighting for the
-// listing that surfaced it; a 404 means the instance is
-// gone or was never dynamic, and is never asked about again.
 // abyssalProbeFullEvery is how often the probe pass reads every live
 // listing. Between full reads it reads only the listings whose items
 // were stored since its last read, the only place a new candidate can
@@ -470,6 +464,12 @@ func (app *Application) abyssalProbeCandidates(ctx context.Context, full bool) (
 	return out, nil
 }
 
+// warmAbyssalProbes probes singleton items no probe has
+// ever touched whose type a mutaplasmid can produce, newest
+// listing first. Every outcome is stored: a dynamic hit
+// opens the instance's corpus row and its sighting for the
+// listing that surfaced it; a 404 means the instance is
+// gone or was never dynamic, and is never asked about again.
 func (app *Application) warmAbyssalProbes(ctx context.Context, allowance *fetchBudget) (stored int, limited bool) {
 	start := time.Now()
 	full := app.abyssalProbeScan.fullDue(start)

@@ -1160,7 +1160,6 @@ var intelKindLabels = map[string]string{
 	intelanalyze.KindClear:    "Clear",
 }
 
-// applyAnalysis puts what a stored report says on its view.
 // applyKind sets a card's kind badge: the kind, its label and
 // its tone, from a report kind alone.
 func applyKind(rv *reportView, kind string) {
@@ -1176,6 +1175,7 @@ func applyKind(rv *reportView, kind string) {
 	}
 }
 
+// applyAnalysis puts what a stored report says on its view.
 func applyAnalysis(rv *reportView, kind, raw string, names *killNames) {
 	applyKind(rv, kind)
 	if raw == "" {

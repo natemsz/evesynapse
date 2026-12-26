@@ -169,12 +169,12 @@ func drainVerdict(results []drainStageResult) (verdict, defect string) {
 		rate, results[len(results)-1].Pilots), ""
 }
 
-// drainCorp is the one corporation every harness pilot shares,
+// drainCorpID is the one corporation every harness pilot shares,
 // so corp datasets exercise the same per-character duplication
 // production sees when many pilots share a few corps.
 const drainCorpID = int64(98000001)
 
-// drainBaseIDs keeps every stage's pilots, mails, contracts
+// The base IDs keep every stage's pilots, mails, contracts
 // and killmails distinct, so globally-deduped stores (killmail
 // and contract details) cost what distinct pilots cost.
 const (
@@ -186,8 +186,6 @@ const (
 	drainItemBase     = int64(90000000)
 )
 
-// drainCharFetches mirrors the worker's per-character share of
-// one full drain: the core 15, four corporation datasets plus
 // runDrainStage seeds N due pilots, runs the real cycle, and
 // records the stage row.
 func runDrainStage(t *testing.T, n, maxCycles int) drainStageResult {

@@ -136,7 +136,7 @@ type momentInput struct {
 	Ships   map[int64]string // ship type names for the kills
 }
 
-// partyName is a party as a moment title names it.
+// momentPartyName is a party as a moment title names it.
 func momentPartyName(p db.BattleFightParty) string {
 	switch {
 	case p.Pilot && p.Hull != "":

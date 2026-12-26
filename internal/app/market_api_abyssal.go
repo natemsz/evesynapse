@@ -263,7 +263,6 @@ func (app *Application) releaseAbyssalRead(itemID int64) {
 // ESI's error budget is low. The result maps each item it read to
 // whether its score landed in time (false: still scoring, fills in
 // live); the caller queues what is not in it.
-
 func (app *Application) ReadAbyssalItems(ctx context.Context, wants []module.AbyssalWant, wait time.Duration) map[int64]bool {
 	read := map[int64]bool{}
 	requester := module.AbyssalRequesterFrom(ctx)

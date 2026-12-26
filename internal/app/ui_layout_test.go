@@ -12,15 +12,6 @@ import (
 // when it migrates.
 var frameworkPageSheets = []string{"assets.css", "overview.css", "skillplans.css", "jobs.css", "mining.css", "structures.css", "colonies.css", "pi.css", "blueprints.css", "contacts.css", "mail.css", "wallet.css", "kill.css", "killmails.css", "lp.css", "trends.css", "baskets.css", "markettools.css", "finances.css", "profit.css", "corp.css", "intel.css", "killboard.css", "channels.css", "scans.css", "workbench.css", "dashboard.css", "fitting.css", "map.css", "items.css", "itemsheet.css", "appraisal.css", "battles.css", "pilot.css", "sov.css", "communities.css", "fleets.css", "home.css", "places.css", "account.css", "admin.css", "chainmap.css", "contracts.css", "fit.css", "heatmap.css", "link.css", "market.css", "plan.css", "reactions.css", "tradeideas.css"}
 
-// TestFrameworkPageSheetsMeasureTheirOwnSpace holds the layout
-// framework's first rule on every migrated page: a page's own sheet
-// never decides layout from the window. Window-width media queries
-// break the page whenever the sidebar takes or gives back room, and
-// they are how per-page layout patches crept in; a framework page
-// adapts through the framework's parts and container queries on the
-// space it actually has. Fixed positioning is out for the same
-// reason the framework bans it inside .l-page: the page is a size
-// container, so a fixed child would pin to the page, not the screen.
 // TestInspectorNavBarsStayOutOfThePane pins the framework's
 // inspector bar rule: a bar holding nothing but its back and
 // close links takes no height at wide widths: its close link sits
@@ -38,6 +29,15 @@ func TestInspectorNavBarsStayOutOfThePane(t *testing.T) {
 	}
 }
 
+// TestFrameworkPageSheetsMeasureTheirOwnSpace holds the layout
+// framework's first rule on every migrated page: a page's own sheet
+// never decides layout from the window. Window-width media queries
+// break the page whenever the sidebar takes or gives back room, and
+// they are how per-page layout patches crept in; a framework page
+// adapts through the framework's parts and container queries on the
+// space it actually has. Fixed positioning is out for the same
+// reason the framework bans it inside .l-page: the page is a size
+// container, so a fixed child would pin to the page, not the screen.
 func TestFrameworkPageSheetsMeasureTheirOwnSpace(t *testing.T) {
 	widthQuery := regexp.MustCompile(`@media[^{]*\((?:min-|max-)?(?:width|height)\b|@media[^{]*\(\s*\d[^)]*(?:width|height)`)
 	for _, name := range frameworkPageSheets {

@@ -30,7 +30,7 @@ import (
 // healthy: a day, the same horizon the briefing uses.
 const prodLineDueWithin = 24 * time.Hour
 
-// prodLine states.
+// What state a production line is in.
 const (
 	prodLineDue     = "due"
 	prodLineRestart = "restart"

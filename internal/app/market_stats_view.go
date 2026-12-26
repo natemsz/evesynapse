@@ -16,11 +16,9 @@ import (
 )
 
 // marketRegionStatRow is one row of the item page's regions table, from
-// the region's engine ItemPrice only: Value is Mark, BuyPrice (Ask) what
-// buying a typical order costs at the region's hub now, SellsNow (Bid)
-// what selling one fetches there now, and Chg7 today's value against its
-// daily close 7 days before. A region the engine does not price shows
-// "no data yet"; an outside-fallback row shows its value only, labeled.
+// the region's engine ItemPrice only. A region the engine does not price
+// shows "no data yet"; an outside-fallback row shows its value only,
+// labeled.
 type marketRegionStatRow struct {
 	TypeID     int64 // the item, for the row's links
 	RegionID   int64

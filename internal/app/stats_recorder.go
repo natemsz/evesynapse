@@ -270,11 +270,6 @@ func (r *statsRecorder) drainUsage() map[statsUsageKey]statsUsageCount {
 	return u
 }
 
-// countRequestMiddleware counts every request the router serves.
-// It runs after routing, so the route pattern (the route group)
-// is known; the counting itself is two map bumps under a short
-// lock, with no I/O and no allocation beyond the pattern string
-// chi already built.
 type reqUsageTagKey struct{}
 
 // reqUsageTag is attached to each request by countRequests and
@@ -413,6 +408,10 @@ func classifyUsageAudience(r *http.Request, group string, status int, tag *reqUs
 	return usageAudiencePublic, status >= 400
 }
 
+// countRequests counts every request the router serves. It runs after
+// routing, so the route pattern (the route group) is known; the
+// counting itself is two map bumps under a short lock, with no I/O and
+// no allocation beyond the pattern string chi already built.
 func (app *Application) countRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()

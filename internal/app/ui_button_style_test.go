@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// TestNoButtonStylesInTemplates: a button gets its look from the
+// TestNoUnknownButtonClassesInTemplates: a button gets its look from the
 // stylesheet. A template that styles one inline (the CSP forbids it
 // anyway) or reaches for a class no stylesheet knows would
 // quietly drop out of the shared style.

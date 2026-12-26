@@ -197,6 +197,3 @@ func memberWord(n int32) string {
 	}
 	return "members"
 }
-
-// likePattern is a search term as an ILIKE contains pattern, its
-// wildcards taken literally.

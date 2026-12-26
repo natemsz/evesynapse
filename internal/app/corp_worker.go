@@ -367,7 +367,7 @@ func (app *Application) storeCorpMapping(ctx context.Context, characterID, corpI
 
 // dropUncheckedCorpLists deletes, at most once an hour, the corporation
 // lists no login could check for corpUncheckedKeep: its owner may have lost
-// the role or left since. The pages then say why (corpSection). The public
+// the role or left since. The pages then say why (CorpSection). The public
 // corporation sheet needs no access and stays.
 func (app *Application) dropUncheckedCorpLists(ctx context.Context, now time.Time) {
 	last := corpListsCheckedAt.Load()

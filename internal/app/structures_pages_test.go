@@ -5,7 +5,7 @@ package app
 // page states (pending -> named with context, named without
 // context, unknown id, settled-missing), context persistence from
 // corporation structure snapshots (with provenance precedence),
-// and the surfaces that now link resolved structure titles
+// and the pages that link resolved structure titles
 // (assets, character docked-at) while unresolved ones stay text.
 // Every render runs against the counting transport, which must
 // stay at zero calls.

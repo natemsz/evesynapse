@@ -328,11 +328,6 @@ func (v *marketBrowseView) ClearQueryHref() string {
 
 var marketBrowseCache = newViewCache[marketBrowseView](30*time.Second, 256)
 
-// buildMarketBrowse assembles the browser for one region from the
-// query: group, bq (name filter), minvol, sort, page. The view is a
-// pure function of the query over stored rows, so a built view is
-// reused for a few seconds: the subtree count and ranking under it
-// are the market's most expensive anonymous reads.
 func canonicalMarketBrowseQuery(q url.Values) url.Values {
 	out := url.Values{}
 	for _, k := range []string{"group", "bq", "minvol", "sort", "floors", "page"} {
@@ -343,6 +338,11 @@ func canonicalMarketBrowseQuery(q url.Values) url.Values {
 	return out
 }
 
+// buildMarketBrowse assembles the browser for one region from the
+// query: group, bq (name filter), minvol, sort, page. The view is a
+// pure function of the query over stored rows, so a built view is
+// reused for a few seconds: the subtree count and ranking under it
+// are the market's most expensive anonymous reads.
 func (app *Application) buildMarketBrowse(ctx context.Context, region int64, q url.Values) *marketBrowseView {
 	canon := canonicalMarketBrowseQuery(q)
 	key := fmt.Sprintf("%p:%d?%s", app, region, canon.Encode())

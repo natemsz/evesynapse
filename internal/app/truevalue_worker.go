@@ -1347,20 +1347,6 @@ func dedupeSamplesByContract(samples []tvContractSample) []tvContractSample {
 	return out
 }
 
-// priceThinShips is the ship side of the pass: it fits the
-// learned pricing model (truevalue_learn.go) over every thin
-// ship type's contract evidence and returns the rows for the
-// pass's thin hulls (pending) and the evidence-only types (no
-// blueprint, hence no build cost and no ladder: priced by
-// their learned level inside the same fit). The fit waits
-// until every hull's corpus is in the cache: a family fitted
-// on part of its evidence would price its hulls wrong.
-//
-// Evidence assembly per type mirrors the tiered path's: the
-// corpus speaks first, then the vanished/confirmed tier
-// read back from the
-// observation store, and the fulfilled harvest -- deduped
-// by contract at the strongest tier.
 // classifyTVShipFamily assigns a thin ship's learned-fit family and reports
 // whether its SDE build-cost ladder must be suppressed (forceLevel = true).
 // Special Edition hulls (Alliance Tournament, Championship, collector prizes),
@@ -1392,6 +1378,20 @@ func classifyTVShipFamily(typeID int64, groupName string, marketGroupID int64, m
 	return groupName, false
 }
 
+// priceThinShips is the ship side of the pass: it fits the
+// learned pricing model (truevalue_learn.go) over every thin
+// ship type's contract evidence and returns the rows for the
+// pass's thin hulls (pending) and the evidence-only types (no
+// blueprint, hence no build cost and no ladder: priced by
+// their learned level inside the same fit). The fit waits
+// until every hull's corpus is in the cache: a family fitted
+// on part of its evidence would price its hulls wrong.
+//
+// Evidence assembly per type mirrors the tiered path's: the
+// corpus speaks first, then the vanished/confirmed tier
+// read back from the
+// observation store, and the fulfilled harvest -- deduped
+// by contract at the strongest tier.
 func (app *Application) priceThinShips(ctx context.Context, pending []int64, evidenceTypes []int64, subjects map[int64]bool, ladders map[int64]float64, vanished map[int64][]tvContractSample, graph *tvBlueprintGraph, listingsOf func(int64) ([]tvContractSample, bool), now time.Time) ([]db.TrueValue, map[int64]bool) {
 	st := &app.trueValuePass
 	shipSubjects := make(map[int64]bool, len(subjects))

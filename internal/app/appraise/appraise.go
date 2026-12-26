@@ -1600,8 +1600,6 @@ func storedSnapshot(row db.UserAppraisal) *snapshot {
 	return &snap
 }
 
-// storedResult rebuilds a stored row's result view: the
-// snapshot renders verbatim, never repriced.
 // appraisalLiveURL is the fragment a stored result polls while its
 // lines read their rolls (handleAppraiseLive).
 func appraisalLiveURL(row db.UserAppraisal) string {
@@ -1677,6 +1675,8 @@ func (app *page) fillPendingRolls(ctx context.Context, snap *snapshot) bool {
 	return still
 }
 
+// storedResult rebuilds a stored row's result view: the
+// snapshot renders verbatim, never repriced.
 func (app *page) storedResult(ctx context.Context, row db.UserAppraisal) (*resultView, error) {
 	var snap snapshot
 	if err := json.Unmarshal(row.Snapshot, &snap); err != nil {
@@ -2018,12 +2018,6 @@ func (app *page) handleAppraiseSubmit(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/market/appraise/s/"+token+"/", http.StatusSeeOther)
 }
 
-// handleAppraiseShare renders one saved snapshot read-only
-// from its share token: stored values verbatim, no recompute.
-// Viewing an anonymous appraisal refreshes its last-viewed
-// time, which is what its 180-day expiry counts from. Its
-// creator (account owner, or the history-cookie holder for an
-// anonymous appraisal) also gets the delete control.
 // decorateOwnResult shapes a stored result for its owner's view
 // (?a=<id>): the hub strip, its links and delete.
 func (app *page) decorateOwnResult(ctx context.Context, res *resultView, row db.UserAppraisal) {
@@ -2108,6 +2102,12 @@ func (app *page) handleAppraiseLive(w http.ResponseWriter, r *http.Request) {
 	app.deps.RenderFragment(w, "market_appraise.html", "ap-result", &appraiseView{Result: res})
 }
 
+// handleAppraiseShare renders one saved snapshot read-only
+// from its share token: stored values verbatim, no recompute.
+// Viewing an anonymous appraisal refreshes its last-viewed
+// time, which is what its 180-day expiry counts from. Its
+// creator (account owner, or the history-cookie holder for an
+// anonymous appraisal) also gets the delete control.
 func (app *page) handleAppraiseShare(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := &PageData{ShellData: app.deps.PublicShell(ctx)}

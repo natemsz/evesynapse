@@ -35,19 +35,6 @@ const (
 	nameBatchLimited                         // ESI's error limit: the caller must stop
 )
 
-// resolveUniverseNamesLimited resolves ids in bulk and returns the
-// names it settled, keyed by ID, and whether ESI's error limit
-// stopped it.
-//
-// The endpoint answers 404 for the whole batch when even one ID
-// does not exist, so a batch that gets a 404 splits and retries
-// its halves; a lone ID that still gets one names nothing in EVE
-// and is skipped. Only a 404 splits. Any other failure (a 5xx, a
-// timeout, the network) says nothing about the IDs, and asking
-// again in halves would spend the cycle's allowance on the same
-// failure: the resolve stops there and what is unresolved waits
-// for the caller's next cycle. Every call spends from the
-// allowance, and when that runs out the rest stay unresolved too.
 // unnamedIDRecheck is how long an ID ESI named nothing for stays out
 // of name batches before it is asked about again.
 const unnamedIDRecheck = 30 * 24 * time.Hour
@@ -80,6 +67,19 @@ func (app *Application) dropUnnamedIDs(ctx context.Context, ids []int64) []int64
 	return out
 }
 
+// resolveUniverseNamesLimited resolves ids in bulk and returns the
+// names it settled, keyed by ID, and whether ESI's error limit
+// stopped it.
+//
+// The endpoint answers 404 for the whole batch when even one ID
+// does not exist, so a batch that gets a 404 splits and retries
+// its halves; a lone ID that still gets one names nothing in EVE
+// and is skipped. Only a 404 splits. Any other failure (a 5xx, a
+// timeout, the network) says nothing about the IDs, and asking
+// again in halves would spend the cycle's allowance on the same
+// failure: the resolve stops there and what is unresolved waits
+// for the caller's next cycle. Every call spends from the
+// allowance, and when that runs out the rest stay unresolved too.
 func (app *Application) resolveUniverseNamesLimited(ctx context.Context, allowance *fetchBudget, ids []int64) (names map[int64]string, limited bool) {
 	out := make(map[int64]string)
 	// ESI refuses a whole batch over one id it cannot hold, and the ids of

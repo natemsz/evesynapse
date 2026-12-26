@@ -688,12 +688,6 @@ func (app *Application) fillCharacterQueue(ctx context.Context, ch db.Character,
 // so the arrival itself would fall outside an unread-only rule.
 const trainedBannerWindow = 10 * time.Minute
 
-// fillCharacterTrained: the "trained since your last visit"
-// banner. Its rows are the notification store's skill events for
-// this pilot: unread ones, plus ones read within the window (the
-// click-through that brought the visitor here just marked them).
-// The queue view leaves finished entries out on purpose; this is
-// where they are announced.
 // recentTrainedNotes lists one pilot's current trained-skill
 // notifications, oldest first: the banner's entries and the
 // dismissal's keys both derive from these.
@@ -714,6 +708,12 @@ func (app *Application) recentTrainedNotes(ctx context.Context, userID, charID i
 	return notes, nil
 }
 
+// fillCharacterTrained: the "trained since your last visit"
+// banner. Its rows are the notification store's skill events for
+// this pilot: unread ones, plus ones read within the window (the
+// click-through that brought the visitor here just marked them).
+// The queue view leaves finished entries out on purpose; this is
+// where they are announced.
 func (app *Application) fillCharacterTrained(ctx context.Context, ch db.Character, view *characterView, userID int64) {
 	notes, err := app.recentTrainedNotes(ctx, userID, ch.CharacterID)
 	if err != nil {

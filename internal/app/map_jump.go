@@ -161,7 +161,7 @@ type mineBridge struct {
 	Name string `json:"name"`
 }
 
-// mineJumpers reads each character's jump skills and fatigue.
+// mineJumper reads each character's jump skills and fatigue.
 func (app *Application) mineJumper(ctx context.Context, id int64, name string) mineJumper {
 	j := mineJumper{ID: id, Name: name}
 	var skills esi.Skills

@@ -14,7 +14,7 @@ import (
 // come from a background lookup, pages must never wait on one.
 // The queue lives in the structure_names table: worker-computed
 // views and the market book view note the structure ids they meet
-// (noteStructureIDs), the worker resolves the due ones in the
+// (NoteStructureIDs), the worker resolves the due ones in the
 // background (resolveStructureNames), and every "Structure #<id>"
 // fallback in the render layer reads the cache first. Resolved
 // names re-check after 30 days (structures can be renamed);

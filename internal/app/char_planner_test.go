@@ -1,6 +1,6 @@
 package app
 
-// Hermetic tests for industry build planner:
+// Hermetic tests for the Build Planner:
 //
 //   - Importer: the SDE's blueprints table parses with the
 //     manufacturing-activity filter into blueprint rows.

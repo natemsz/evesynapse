@@ -388,7 +388,7 @@ func (app *page) handlePublicFits(w http.ResponseWriter, r *http.Request) {
 	}
 	browser.LinkTags(view.Cards)
 	module.ListFitContents(ctx, app.deps.FitBuilder(), view.Cards)
-	// doctrineChosenFor returns nil unless the account keeps the
+	// DoctrineChosenFor returns nil unless the account keeps the
 	// doctrine, so a non-nil choice is the keeper flag itself.
 	chosen := app.deps.DoctrineChosenFor(ctx, userID, filters.For)
 	if chosen != nil {

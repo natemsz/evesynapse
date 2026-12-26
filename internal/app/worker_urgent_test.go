@@ -1,14 +1,14 @@
 package app
 
-// Hermetic tests for the current-page urgency pass:
+// Hermetic tests for what an open page is still waiting for:
 //
-//   - Contacts acceptance case: unresolved (including pre-90M)
+//   - Contacts: unresolved (including pre-90M)
 //     character contacts enqueue viewed-priority pilot wants,
 //     render a non-blank pending live region, and swap in the
 //     resolved pilot link once the worker stores the name,
 //     with zero outbound calls from pages, fragments, and the
 //     status endpoint throughout.
-//   - Contracts (the non-contacts page): an unresolved
+//   - Contracts: an unresolved
 //     counterparty label does the same via the generic label
 //     fragment.
 //   - The banner sync indicator's status endpoint reports the

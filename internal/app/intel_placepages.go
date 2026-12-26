@@ -1035,7 +1035,7 @@ func (app *Application) LinkPlace(ctx context.Context, locationID int64, title s
 	return ref
 }
 
-// LinkPlaceMemo is linkPlace with a per-render memo: row-building
+// LinkPlaceMemo is LinkPlace with a per-render memo: row-building
 // loops that touch the same locations repeatedly (corp orders,
 // assets, killmails) resolve each location once instead of
 // re-querying the SDE tables per row.

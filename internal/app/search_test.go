@@ -193,7 +193,7 @@ func TestItemsGlobalSearchAndPublishedOnly(t *testing.T) {
 	}
 }
 
-// Hermetic tests for Next-1 (search & findability): the Items DB
+// Hermetic tests for search: the Items DB
 // global search and its published-only filter semantics, the
 // shared suggestion feed behind every autocomplete box, the top
 // banner search (items / own characters / warmed pilots), the

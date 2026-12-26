@@ -1,7 +1,7 @@
 package app
 
-// Hermetic tests for (planetary industry + mail, calendar,
-// contacts). Same two layers as the earlier clusters:
+// Hermetic tests for planetary industry, mail, calendar and
+// contacts, in the two layers corp_pages_test.go describes:
 //
 //   - Render tests: seeded snapshots drive the real router with a
 //     counting stub transport, proving the new pages render from

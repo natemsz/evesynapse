@@ -33,6 +33,7 @@
 .k-time { --k: var(--k-time); } .k-heat { --k: var(--k-heat); } .k-skill { --k: var(--k-skill); }
 .k-ewar { --k: var(--k-ewar); } .k-charge { --k: var(--k-charge); } .k-meta { --k: var(--k-meta); }
 .k-restrict { --k: var(--k-restrict); } .k-mining { --k: var(--k-mining); }
+.k-em { --k: var(--res-em); } .k-thermal { --k: var(--res-th); } .k-kinetic { --k: var(--res-kin); } .k-explosive { --k: var(--res-exp); }
 
 /* --- Items (ui-item) ---------------------------------------------
    An icon and a name, optionally a sub-line, a quantity and a tier
@@ -98,6 +99,7 @@ span.itm-name { color: var(--text-bright); }
 .attr-v.good:where(:not([class*="res-"])) { color: var(--good); }
 .attr-v.bad:where(:not([class*="res-"])) { color: var(--bad); }
 [class*=" k-"] > .attr-v:not(.good):not(.bad):not([class*="res-"]) { color: color-mix(in srgb, var(--k) 70%, var(--text)); }
+:is(.k-em, .k-thermal, .k-kinetic, .k-explosive) > .attr-v { color: var(--k); }
 .attr-base { display: block; color: var(--muted); font-size: var(--fs-2xs); }
 
 /* A layer's resists: glyph, layer, then four damage-type cells, each

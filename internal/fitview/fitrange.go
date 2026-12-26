@@ -90,10 +90,10 @@ func FitDamageShares(m fit.DamageMix) []FitDamageShare {
 		kind, class, label string
 		v                  float64
 	}{
-		{"em", "res-em", "EM", m.EM},
-		{"thermal", "res-th", "Thermal", m.Thermal},
-		{"kinetic", "res-kin", "Kinetic", m.Kinetic},
-		{"explosive", "res-exp", "Explosive", m.Explosive},
+		{itemsheet.KindEM, "res-em", "EM", m.EM},
+		{itemsheet.KindThermal, "res-th", "Thermal", m.Thermal},
+		{itemsheet.KindKinetic, "res-kin", "Kinetic", m.Kinetic},
+		{itemsheet.KindExplosive, "res-exp", "Explosive", m.Explosive},
 	} {
 		pct := math.Round(d.v / total * 100)
 		if pct < 1 {

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"evesynapse/internal/fit"
+	"evesynapse/internal/itemsheet"
 )
 
 // FitFighterChip is a fighter line's launch report and its ability
@@ -316,10 +317,10 @@ func fighterDamageMixLine(m fit.DamageMix) (FitTipLine, bool) {
 		name, kind string
 		v          float64
 	}{
-		{"EM", "em", m.EM},
-		{"Therm", "thermal", m.Thermal},
-		{"Kin", "kinetic", m.Kinetic},
-		{"Exp", "explosive", m.Explosive},
+		{"EM", itemsheet.KindEM, m.EM},
+		{"Therm", itemsheet.KindThermal, m.Thermal},
+		{"Kin", itemsheet.KindKinetic, m.Kinetic},
+		{"Exp", itemsheet.KindExplosive, m.Explosive},
 	}
 	var labels []string
 	bestKind := "weapon"

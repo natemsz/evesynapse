@@ -1,6 +1,9 @@
 package itemsheet
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+)
 
 // The one registry of how an attribute or figure is drawn: its kind
 // names the glyph (the fg-<kind> symbols in base.html) and the color
@@ -45,6 +48,10 @@ const (
 	KindMeta          = "meta"
 	KindRestrict      = "restrict"
 	KindMining        = "mining"
+	KindEM            = "em"
+	KindThermal       = "thermal"
+	KindKinetic       = "kinetic"
+	KindExplosive     = "explosive"
 	KindMiscellaneous = "miscellaneous"
 )
 
@@ -54,7 +61,7 @@ var Kinds = []string{
 	KindCapacitor, KindTargeting, KindNavigation, KindSignature, KindWeapon, KindTurret, KindDrones, KindFighter, KindMissile, KindSmartbomb, KindBreacher, KindBomb, KindDoomsday, KindFitting,
 	KindCPU, KindPowergrid, KindCalibration, KindOptimal, KindFalloff, KindTracking,
 	KindTime, KindHeat, KindSkill, KindEwar, KindCharge, KindMeta, KindRestrict, KindMining,
-	KindMiscellaneous,
+	KindEM, KindThermal, KindKinetic, KindExplosive, KindMiscellaneous,
 }
 
 // labelKinds maps a computed figure's label (the fitting views'
@@ -85,6 +92,7 @@ var labelKinds = map[string]string{
 	"Neut/s x range": KindEwar, "Web control index": KindEwar,
 	"Siege rep bonus mult": KindRepair, "Smartbomb dmg per GJ": KindSmartbomb,
 	"Speed bonus per sig": KindNavigation,
+	"EM": KindEM, "Thermal": KindThermal, "Kinetic": KindKinetic, "Explosive": KindExplosive,
 }
 
 // KindForLabel is the kind of a computed figure by its label, "" when
@@ -183,9 +191,6 @@ var attributeKinds = map[string]string{
 	"powerNeedBonus": KindPowergrid, "maxTractorVelocity": KindNavigation, "maxGangModules": KindFitting,
 	"powerOutputMultiplier": KindPowergrid, "powerEngineeringOutputBonus": KindPowergrid,
 	"structureHPMultiplier": KindStructure, "conversionRigHPCapBonus": KindBonus,
-	"emDamageResistanceBonus": KindBonus, "thermalDamageResistanceBonus": KindBonus,
-	"kineticDamageResistanceBonus": KindBonus, "explosiveDamageResistanceBonus": KindBonus,
-	"passiveThermicDamageResistanceBonus": KindBonus, "passiveKineticDamageResistanceBonus": KindBonus,
 	"refiningYieldMultiplier":     KindMining,
 	"signatureRadiusBonusPercent": KindSignature, "consumptionQuantityBonusPercentage": KindCharge,
 	// Probe scanning.
@@ -214,9 +219,25 @@ var categoryKinds = map[int64]string{
 	52: KindHeat,       // heat and its damage
 }
 
+// resistanceName matches the attributes that are a resistance to one
+// damage type, or a bonus to one.
+var resistanceName = regexp.MustCompile(`(?i)(em|thermal|thermic|kinetic|explosive)DamageRes(?:istance|onance)`)
+
+var resistanceKinds = map[string]string{
+	"em": KindEM, "thermal": KindThermal, "thermic": KindThermal, "kinetic": KindKinetic, "explosive": KindExplosive,
+}
+
 // KindForAttribute is the kind an SDE attribute (by name) has of its
 // own, "" when it takes its section's.
-func KindForAttribute(name string) string { return attributeKinds[name] }
+func KindForAttribute(name string) string {
+	if k := attributeKinds[name]; k != "" {
+		return k
+	}
+	if m := resistanceName.FindStringSubmatch(name); m != nil {
+		return resistanceKinds[strings.ToLower(m[1])]
+	}
+	return ""
+}
 
 // KindForAttributeCategory resolves an attribute's glyph kind from its
 // name first, then its SDE attribute category, falling back to

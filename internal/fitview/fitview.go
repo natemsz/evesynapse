@@ -1079,11 +1079,7 @@ func fitTipLinesInstance(res *fit.Result, snap *fit.Snapshot, typeID, itemID int
 	var lines []FitTipLine
 	add := func(label, value, class string) {
 		if len(lines) < FitTipMaxLines {
-			kind := itemsheet.KindForLabel(label)
-			if kind == "" && strings.HasPrefix(class, "res-") {
-				kind = "bonus" // a resist bonus row
-			}
-			lines = append(lines, FitTipLine{label, value, class, kind})
+			lines = append(lines, FitTipLine{label, value, class, itemsheet.KindForLabel(label)})
 		}
 	}
 	// A subsystem's mark on the hull: the slots and hardpoints it

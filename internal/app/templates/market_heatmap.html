@@ -94,7 +94,7 @@
     <div><dt>ISK traded (7d)</dt><dd>{{.ISKTraded}} ISK</dd></div>
     <div><dt>Depth (ISK)</dt><dd>{{.Depth}} ISK</dd></div>
   </dl>
-  <a class="btn" href="/market/?type={{.TypeID}}&amp;region={{$h.RegionID}}">Open in the market browser</a>
+  <div class="insp-links"><a class="btn" href="/market/?type={{.TypeID}}&amp;region={{$h.RegionID}}">Open in the market browser</a></div>
 </aside>
 <a class="l-scrim" href="{{$h.CloseHref}}" aria-label="Close the item" tabindex="-1"></a>
 {{end}}

@@ -66,7 +66,7 @@
    gap (bid, spread after fees, ask). Each figure cell carries a meter
    against the page's best. */
 .sc .l-panes { --l-insp: 22rem; }
-.sc-mech { flex: 0 1 26rem; display: grid; grid-template-columns: auto minmax(4rem, 1fr) auto; align-items: center; gap: var(--space-2); min-width: 0; }
+.sc-mech { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); }
 .sc-node { display: flex; flex-direction: column; gap: 0.1rem; padding: var(--space-2) var(--space-3); border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--surface-inset); font-family: var(--font-num); font-size: var(--fs-md); font-weight: var(--fw-num); white-space: nowrap; }
 .sc-node small, .sc-bridge small { color: var(--muted); font-family: var(--font-display); font-size: var(--fs-xs); font-weight: var(--fw-display); letter-spacing: 0.06em; text-transform: uppercase; }
 .sc-buy { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
@@ -100,14 +100,6 @@
 .sc-big { display: flex; flex-direction: column; gap: 0.15rem; margin: var(--space-3) 0; padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); }
 .sc-big span { color: var(--muted); font-size: var(--fs-sm); }
 .sc-big b { color: var(--text-bright); font-family: var(--font-num); font-size: var(--fs-2xl); font-variant-numeric: tabular-nums; }
-.sc-mech-insp { margin: 0 0 var(--space-3); }
-.sc-mech-insp .sc-node { font-size: var(--fs-sm); white-space: normal; overflow-wrap: anywhere; }
-.sc-open { width: 100%; margin-top: var(--space-3); justify-content: center; }
-
-@container page (max-width: 40rem) {
-  .sc-mech { flex-basis: 100%; }
-  .sc-node { white-space: normal; }
-}
 
 #main-content .mk-table.is-narrow[data-rank] > tbody > tr > td:is(.mk-col-profit, .mk-col-margin, .mk-col-spread) {
   padding-block: var(--space-1);

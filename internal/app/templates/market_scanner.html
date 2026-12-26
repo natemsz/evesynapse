@@ -102,10 +102,10 @@
     <div class="insp-titles"><h3><a href="/market/?type={{.TypeID}}&amp;region={{$s.RegionID}}">{{.ItemName}}</a></h3><p class="sc-station">{{if .SecKnown}}<span class="sec sec-{{.SecTier}} dir-sec">{{.SecText}}</span>{{end}}{{placeLink .Station}}</p></div>
   </div>
   <div class="sc-big"><span>Estimated daily profit <sup>&dagger;</sup></span><b>{{.DailyProfit}} ISK</b></div>
-  <div class="sc-mech sc-mech-insp">
-    <span class="sc-node sc-buy"><small>Best buy price</small>{{.BestBuy}}</span>
+  <div class="sc-mech">
+    <span class="sc-node sc-buy"><small>Best buy</small>{{.BuyShort}} ISK</span>
     <span class="sc-bridge"><small>Spread {{.SpreadPct}}</small><i></i><small>After fees</small></span>
-    <span class="sc-node sc-sell"><small>Best sell price</small>{{.BestSell}}</span>
+    <span class="sc-node sc-sell"><small>Best sell</small>{{.SellShort}} ISK</span>
   </div>
   <dl class="insp-facts">
     <div><dt>Best buy price</dt><dd>{{.BestBuy}} ISK</dd></div>
@@ -117,7 +117,7 @@
     <div><dt>Trades/day (7d avg)</dt><dd>{{.TradesDay}}</dd></div>
     <div><dt>Sold per day in {{$s.RegionName}} (region) <sup>*</sup></dt><dd>{{.DailyVolume}}</dd></div>
   </dl>
-  <a class="btn sc-open" href="/market/?type={{.TypeID}}&amp;region={{$s.RegionID}}">Open in the market browser</a>
+  <div class="insp-links"><a class="btn" href="/market/?type={{.TypeID}}&amp;region={{$s.RegionID}}">Open in the market browser</a></div>
 </aside>
 <a class="l-scrim" href="{{$s.CloseHref}}" aria-label="Close the opportunity" tabindex="-1"></a>
 {{end}}

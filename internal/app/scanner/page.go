@@ -47,6 +47,8 @@ type scannerRow struct {
 	Station        module.PlaceRef
 	BestBuy        string // esi.FormatISK, the best buy order here
 	BestSell       string // esi.FormatISK, the best sell order here
+	BuyShort       string // BestBuy and BestSell for the opened row's two small boxes
+	SellShort      string
 	SpreadPct      string // "12.3%", net of broker fees and sales tax
 	SpreadEst      bool   // the station's fee is not on file, so the net spread used the NPC formula as an estimate
 	DailyVolume    string // esi.FormatInt, sold per day in the region
@@ -392,6 +394,8 @@ func (app *page) buildScannerView(ctx context.Context, q map[string][]string) *s
 			Station:        station,
 			BestBuy:        esi.FormatISK(execBuy),
 			BestSell:       esi.FormatISK(execSell),
+			BuyShort:       humanize.ISKCompact(execBuy),
+			SellShort:      humanize.ISKCompact(execSell),
 			SpreadPct:      fmt.Sprintf("%.1f%%", spreadPct),
 			SpreadEst:      estimated,
 			DailyVolume:    esi.FormatInt(int64(math.Round(vol))),

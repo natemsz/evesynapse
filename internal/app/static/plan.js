@@ -863,10 +863,8 @@ function renderHubSplit(hub, t) {
 }
 
 function copyMultibuy() {
-  var t = currentTotals();
-  var lines = t.shopping.filter(function (L) { return L.known; })
-    .map(function (L) { return L.name + " x" + L.qty; });
-  var text = lines.join("\n");
+  var text = currentTotals().shopping
+    .map(function (L) { return L.name + "\t" + L.qty; }).join("\n");
   var btn = $("plan-copy");
   function said(s) { if (btn) btn.textContent = s; }
   window.EveSynapseContent.copyText(text, function () { said("Copied"); }, function () { said("Copy failed"); });

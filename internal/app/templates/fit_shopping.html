@@ -1,4 +1,4 @@
-{{define "title"}}Shopping List: {{.Shopping.FitName}}{{end}}
+{{define "title"}}Shopping List{{with .Shopping}}: {{.FitName}}{{end}}{{end}}
 {{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
 {{define "content"}}
 <div class="l-page sl">
@@ -9,41 +9,64 @@
 {{with .Shopping}}
 <div class="l-head">
   <h1 class="l-head-title"><span class="gt">Shopping List</span></h1>
-  <p class="l-head-sum">Everything to buy for <b>{{.FitName}}</b>, priced at what it costs to buy now from the sell orders in The Forge.</p>
-  {{if .FitID}}<div class="l-head-act"><a class="btn" href="/fittings/?local={{.FitID}}">Open in fitting tool</a></div>{{end}}
+  <p class="l-head-sum">Everything to buy for <b>{{.FitName}}</b>, a fit for the {{template "ui-item" (.Ship.Sized "sm")}}</p>
+  <div class="l-head-act"><a class="btn" href="/fittings/?local={{.FitID}}">Open in fitting tool</a></div>
 </div>
 
-{{if .Lines}}
-<div class="l-split l-focus sl-tiles">
-  <div class="l-stat"><span class="l-stat-label">Total cost</span><span class="l-stat-value">{{.TotalCost}}</span><span class="l-stat-sub">{{if .Unpriced}}Without the unpriced items{{else}}Every line priced{{end}}</span></div>
-  <div class="l-stat"><span class="l-stat-label">Lines</span><span class="l-stat-value">{{len .Lines}}</span><span class="l-stat-sub">Hull, modules and cargo</span></div>
-  <div class="l-stat{{if .Unpriced}} warn{{else}} ok{{end}}"><span class="l-stat-label">Unpriced</span><span class="l-stat-value">{{.Unpriced}}</span><span class="l-stat-sub">{{if .Unpriced}}No price data yet{{else}}All have a price{{end}}</span></div>
-</div>
-
-<section class="l-panel sl-list" aria-label="Items">
-<div class="tw">
-<table class="sl-table">
-  <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Line cost</th></tr></thead>
-  <tbody>
-  {{range .Lines}}
-    <tr>
-      <td><a href="{{.URL}}">{{.Name}}</a>{{if .Note}}<br><small>{{.Note}}</small>{{end}}</td>
-      <td class="num">{{.Quantity}}</td>
-      <td class="num">{{if .PriceKnown}}{{sparkFig .UnitPrice .Spark}}{{else}}<em>No price data</em>{{end}}</td>
-      <td class="num">{{if .PriceKnown}}{{.LineCost}}{{else}}—{{end}}</td>
-    </tr>
-  {{end}}
-  </tbody>
-  <tfoot>
-    <tr><th scope="row" colspan="3">Total</th><td class="num"><strong>{{.TotalCost}}</strong></td></tr>
-  </tfoot>
-</table>
-</div>
-<p class="sl-hint">Charges count 1,000 per type. Adjust as needed.</p>
-</section>
-{{else}}
-<div class="l-panel"><p>No items in this fit.</p></div>
+{{if .Hubs}}
+<nav class="l-split l-focus" aria-label="Cost at each hub">
+  {{range .Hubs}}<a class="l-stat{{if .On}} on{{end}}" href="{{.Href}}"{{if .On}} aria-current="true"{{end}} title="{{.Exact}}">
+    <span class="l-stat-label">{{.Label}}</span>
+    <span class="l-stat-value">{{.Total}}</span>
+    <span class="l-stat-sub">{{.Sub}}</span>
+  </a>{{end}}
+</nav>
 {{end}}
+
+<section class="l-panel" aria-labelledby="sl-h">
+  <div class="l-panel-head">
+    <h2 id="sl-h">What to buy</h2>
+    <form method="get" class="l-cluster sl-form">
+      <input type="hidden" name="hub" value="{{.Hub}}">
+      <label>Fits <input type="number" name="fits" value="{{.Fits}}" min="1" max="1000" inputmode="numeric" data-autosubmit></label>
+      <label title="How often to fill every gun, launcher and repairer. What the fit carries in its cargo is on the list as well.">Loads of ammo <input type="number" name="loads" value="{{.Loads}}" min="1" max="1000" inputmode="numeric" data-autosubmit></label>
+      <label title="Items lying loose in your characters' hangars. Fitted modules and ships in use don't count."><input type="checkbox" name="owned" value="0"{{if .LeaveOwned}} checked{{end}} data-autosubmit> Leave out what I own</label>
+      <button type="submit" class="btn btn-quiet">Update</button>
+    </form>
+  </div>
+  {{range .Lists}}
+  <div class="sl-list">
+    <div class="l-panel-head">
+      <h3>{{.Hub}} <small class="num">{{.Total}}</small></h3>
+      {{if .Multibuy}}<div class="l-cluster">
+        <button type="button" class="btn small" data-copy data-copy-text="{{.Multibuy}}" title="Copy the items and quantities, for the game's Multibuy window">Copy multi-buy list</button>
+        <form method="post" action="/market/baskets/"><input type="hidden" name="name" value="{{.Basket}}"><input type="hidden" name="region" value="{{.Region}}"><input type="hidden" name="items" value="{{.Multibuy}}"><button type="submit" class="btn btn-quiet small">Save as Market Basket</button></form>
+      </div>{{end}}
+    </div>
+    <div class="tw">
+    <table data-narrow="cards">
+      <thead><tr><th data-col="title">Item</th><th class="num">Qty</th><th class="num">You have</th><th class="num">Lowest price</th><th class="num">Average paid</th><th class="num">Sell orders</th><th class="num" data-col="figure">Cost</th></tr></thead>
+      <tbody>
+      {{range .Lines}}
+        <tr>
+          <td>{{template "ui-item" (.Item.Sized "sm")}}{{with .Note}}<br><small>{{.}}</small>{{end}}</td>
+          <td class="num">{{.Quantity}}</td>
+          <td class="num">{{or .Owned "—"}}</td>
+          <td class="num">{{or .Best "—"}}</td>
+          <td class="num">{{if .Unit}}{{sparkFig .Unit .Spark}}{{else}}—{{end}}</td>
+          <td class="num">{{if .Orders}}{{.Orders}}{{else}}—{{end}}</td>
+          <td class="num">{{or .Cost "No price"}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    </div>
+  </div>
+  {{else}}
+  <p>{{if .LeftOff}}You already have everything this fit takes.{{else}}No items in this fit.{{end}}</p>
+  {{end}}
+  {{if and .Lists .LeftOff}}<p class="sl-hint">{{.LeftOff}} {{if eq .LeftOff 1}}item is{{else}}items are{{end}} left out because you have enough.</p>{{end}}
+</section>
 {{end}}
 </div>
 {{end}}

@@ -1185,9 +1185,10 @@ func TestAppraisalToolMultisellExport(t *testing.T) {
 	body, _, _ := postAnonAppraisal(t, app, url.Values{"items": {"Tritanium x 10\nPyerite x 10"}})
 	mustContain(t, "multisell export", body,
 		"Copy multi-sell list", "Tritanium 6.50", "Pyerite 9.25",
+		"Copy multi-buy list", "Tritanium\t10\nPyerite\t10",
 		// The export lives in the results panel's second tab,
 		// beside the itemized tab.
-		"Itemized appraisal (2)", `id="ap-panel-multisell"`)
+		`Itemized appraisal <span class="cnt">2</span>`, `id="ap-panel-multisell"`)
 }
 
 func TestAppraisalToolHubComparisonStrip(t *testing.T) {

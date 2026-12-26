@@ -396,8 +396,8 @@
   }
   .ap-total { flex-wrap: wrap; row-gap: 0.3rem; }
   /* The bottom action dock: thumb-zone, only the actions the
-     result already offers (edit the paste, copy the multi-sell
-     list, copy the share link). It sticks to the bottom of the
+     result already offers (edit the paste, copy the lists for the
+     game, copy the share link). It sticks to the bottom of the
      screen, above the phone bottom bar, while the results scroll
      under it, and settles at the end of the results. */
   .ap-dock:not([hidden]) {

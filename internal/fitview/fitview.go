@@ -4386,32 +4386,19 @@ func (app *Builder) FitCost(ctx context.Context, doc *FitDoc, familyOf func(int6
 	return c
 }
 
-// FitMultibuy is the fit as the game's multibuy window takes it: one
-// "name<TAB>quantity" line per type, the hull first, then every item
-// on or in the ship in fit order, a type's lines summed (cargo
-// included). Types without a known name are left out.
+// FitMultibuy is the fit as the game's Multibuy window takes it: the hull
+// first, then every item on or in the ship in fit order, cargo included.
+// Types without a known name are left out.
 func FitMultibuy(doc *FitDoc, nameOf func(int64) string) string {
 	if doc == nil || doc.ShipTypeID == 0 {
 		return ""
 	}
-	qty := map[int64]int{doc.ShipTypeID: 1}
-	order := []int64{doc.ShipTypeID}
+	var list humanize.Multibuy
+	list.Add(nameOf(doc.ShipTypeID), 1)
 	for _, it := range doc.Items {
-		if it.Qty <= 0 {
-			continue
-		}
-		if _, seen := qty[it.TypeID]; !seen {
-			order = append(order, it.TypeID)
-		}
-		qty[it.TypeID] += it.Qty
+		list.Add(nameOf(it.TypeID), int64(it.Qty))
 	}
-	var b strings.Builder
-	for _, id := range order {
-		if name := nameOf(id); name != "" {
-			b.WriteString(name + "\t" + strconv.Itoa(qty[id]) + "\n")
-		}
-	}
-	return strings.TrimRight(b.String(), "\n")
+	return list.String()
 }
 
 // fitCostPart is the cost part a line counts toward.

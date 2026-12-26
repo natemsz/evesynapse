@@ -105,6 +105,13 @@ type snapLine struct {
 	RollsPending bool `json:"rolls_pending,omitempty"`
 }
 
+// onMarket is whether the line can be bought on the market: blueprint
+// copies and mutated modules change hands by contract only.
+func (ln snapLine) onMarket() bool {
+	return !ln.Copy && !ln.RollsPending && ln.Tier != module.AppraisalTierAbyssal &&
+		ln.Tier != module.AppraisalTierCopyMedian && ln.Tier != module.AppraisalTierCopyRunsEstimate
+}
+
 // snapUnresolved is one pasted line no name candidate could
 // resolve, kept verbatim with the reason and, where the item
 // database offers one, the nearest real name.
@@ -981,6 +988,7 @@ type resultView struct {
 	TotalRaw    string // the total ungrouped, for copy actions
 	CoverageSub string // the coverage card's sub-line
 	Multisell   string // "<TypeName> <Price>" lines at this basis, for copying
+	Multibuy    string // every line the market sells, for the game's Multibuy window
 	// The sell list: the priced lines one tick under the
 	// cheapest sale order at the basis hub's station right now,
 	// for pasting into the client's MultiSell window as new
@@ -1151,12 +1159,16 @@ func (app *page) buildResult(ctx context.Context, snap *snapshot) *resultView {
 	}
 	v.Hubs = app.hubOptions(ctx, basis.RegionID)
 	var ms []string
+	var buy humanize.Multibuy
 	for _, ln := range snap.Lines {
 		if ln.Priced {
 			ms = append(ms, fmt.Sprintf("%s %s", ln.Name, strconv.FormatFloat(ln.UnitPrice, 'f', 2, 64)))
 		}
+		if ln.onMarket() {
+			buy.Add(ln.Name, ln.Qty)
+		}
 	}
-	v.Multisell = strings.Join(ms, "\n")
+	v.Multisell, v.Multibuy = strings.Join(ms, "\n"), buy.String()
 	// Sell these items: the priced lines one tick under the
 	// cheapest sale order at the basis hub's station right now,
 	// ready to paste into the client's MultiSell window, which

@@ -374,6 +374,7 @@ func (app *Application) AppraiseLinesWithBasis(ctx context.Context, lines []modu
 					al.Tier = module.AppraisalTierSellDepth
 					al.AsOf = sl.asOf
 					al.Priced = true
+					al.Walk = w
 					al.SlippagePct = w.SlippagePct
 					al.DepthNote = formatWalkNote(w, sl, false)
 					if sl.sourceRegionID != 0 && sl.sourceRegionID != regionID {

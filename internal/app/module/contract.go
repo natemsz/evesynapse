@@ -616,6 +616,9 @@ type AppraisedLine struct {
 	// empty when unpriced.
 	Evidence    string
 	SlippagePct float64
+	// Walk is how the quantity fills from the hub's sell orders, for a line
+	// priced at what it costs to buy; empty when they did not set its price.
+	Walk pricing.BookWalkResult
 }
 
 // Appraisal is a priced line list: the lines, the offered and

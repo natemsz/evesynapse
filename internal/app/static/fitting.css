@@ -1422,8 +1422,13 @@ html.js .fit-win-drone:not(:popover-open) { visibility: visible; }
 
 /* --- shopping list --- */
 .sl { --l-gap: var(--space-3); }
-.sl-table tfoot th { text-align: left; }
-.sl-list .tw { margin: 0 0 var(--space-3); }
+.sl-form { gap: var(--space-2) var(--space-4); }
+.sl-form label { display: inline-flex; align-items: center; gap: var(--space-2); }
+.sl-form input[type="number"] { width: 5.5rem; }
+.sl-list + .sl-list { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--hairline); }
+.sl-list :is(form, .tw) { margin: 0; }
+/* The hubs' tables line up under each other. */
+.sl-list th.num { width: 11%; }
 /* Bar rows (powergrid, CPU, calibration): the label and the figures
    share the top line, the bar runs the full width beneath, so every
    bar is the same length whatever its figures say. */

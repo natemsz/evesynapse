@@ -113,7 +113,7 @@ func ESIFitDoc(f esi.Fitting, familyOf map[int64]string) *FitDoc {
 		if m, ok := module[it.Flag]; ok && m != i {
 			continue
 		}
-		line := FitDocItem{TypeID: it.TypeID, Qty: max(int(it.Quantity), 1), Cargo: strings.HasPrefix(it.Flag, "Cargo"), slot: esiSlotFamily(it.Flag)}
+		line := FitDocItem{TypeID: it.TypeID, Qty: max(int(it.Quantity), 1), Cargo: strings.HasPrefix(it.Flag, "Cargo"), slot: SlotFamily(it.Flag)}
 		if id := charge[it.Flag]; id != 0 {
 			line.Charges = []int64{id}
 		}
@@ -123,9 +123,9 @@ func ESIFitDoc(f esi.Fitting, familyOf map[int64]string) *FitDoc {
 	return doc
 }
 
-// esiSlotFamily is the family of the slot or bay an EVE fitting's flag
+// SlotFamily is the family of the slot or bay an EVE fitting's flag
 // names (HiSlot0, DroneBay), "" for the cargo hold.
-func esiSlotFamily(flag string) string {
+func SlotFamily(flag string) string {
 	for _, s := range []struct{ prefix, family string }{
 		{"HiSlot", FitFamilyHigh}, {"MedSlot", FitFamilyMedium}, {"LoSlot", FitFamilyLow}, {"RigSlot", FitFamilyRig},
 		{"SubSystemSlot", FitFamilySubsystem}, {"ServiceSlot", FitFamilyService}, {"DroneBay", FitFamilyDrone}, {"FighterBay", FitFamilyFighter},

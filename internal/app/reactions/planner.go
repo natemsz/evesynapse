@@ -624,13 +624,11 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 		v.Shop = append(v.Shop, row)
 	}
 	slices.SortStableFunc(v.Shop, func(a, b shopRow) int { return cmp.Compare(b.cost, a.cost) })
-	var mb strings.Builder
+	var list humanize.Multibuy
 	for _, row := range v.Shop {
-		if n := plan.Nodes[row.TypeID].ToBuy; n > 0 {
-			mb.WriteString(row.Name + "\t" + strconv.FormatInt(n, 10) + "\n")
-		}
+		list.Add(row.Name, plan.Nodes[row.TypeID].ToBuy)
 	}
-	v.Multibuy = strings.TrimRight(mb.String(), "\n")
+	v.Multibuy = list.String()
 	v.ShopTotal = humanize.ISKCompact(shopCost)
 	bName := v.Target + " (" + plural(int(plan.TargetRuns), "run") + ") inputs"
 	if runes := []rune(bName); len(runes) > 60 {

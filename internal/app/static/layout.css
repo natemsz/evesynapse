@@ -562,7 +562,12 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 /* A last row with fewer figures has wider ones. Their text keeps the size
    of the row above. */
 @container (width < 34rem) { .l-split > :nth-child(odd):last-child:not(:first-child) { --l-stat-part: 0.5; } }
-@container (34rem <= width < 46rem) { .l-split > :is(:nth-child(4):nth-last-child(2), :nth-child(5):last-child) { --l-stat-part: 0.66; } }
+@container (34rem <= width < 46rem) {
+  .l-split:has(> :nth-child(5):last-child) > :nth-child(n+4) { --l-stat-part: 0.66; }
+  .l-split:has(> :nth-child(10):last-child) > :nth-child(n+9) { --l-stat-part: 0.5; }
+}
+@container (34rem <= width < 64rem) { .l-split:has(> :nth-child(7):last-child) > :nth-child(n+5) { --l-stat-part: 0.75; } }
+@container (46rem <= width < 80rem) { .l-split:has(> :nth-child(9):last-child) > :nth-child(n+6) { --l-stat-part: 0.8; } }
 @container (min-width: 34rem) { .l-split > * { flex-basis: calc(100% / var(--l-m) - 1px); } }
 @container (min-width: 46rem) { .l-split > * { flex-basis: calc(100% / var(--l-n) - 1px); } }
 @container (min-width: 64rem) { .l-split:is(:has(> :nth-child(7):last-child), :has(> :nth-child(8):last-child)) > * { flex-basis: 10%; } }

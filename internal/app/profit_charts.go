@@ -170,8 +170,8 @@ func buildRhythmSpark(nets []float64, upClass string, maxAbs float64) *rhythmSpa
 type turnoverBar struct {
 	W, H         int
 	Track, Kept  float64
-	Class, Moved string // sem-kept or sem-lost; the ISK moved, in short form
-	moved        float64
+	Class, Moved string  // sem-kept or sem-lost; the ISK moved, in short form
+	ISK          float64 // the ISK moved, for sorting
 }
 
 // drawTurnover draws the rows' turnover bars on one scale, the widest
@@ -179,17 +179,17 @@ type turnoverBar struct {
 func drawTurnover(rows []profitActivityRow) {
 	most := 0.0
 	for _, r := range rows {
-		most = math.Max(most, r.Turnover.moved)
+		most = math.Max(most, r.Turnover.ISK)
 	}
 	if most <= 0 {
 		return
 	}
 	for i := range rows {
 		b := &rows[i].Turnover
-		b.W, b.H, b.Moved = 120, 8, pfShortISK(b.moved)
-		b.Track = math.Max(b.moved/most*float64(b.W), 2)
-		if b.moved > 0 {
-			b.Kept = math.Abs(rows[i].net) / b.moved * b.Track
+		b.W, b.H, b.Moved = 120, 8, pfShortISK(b.ISK)
+		b.Track = math.Max(b.ISK/most*float64(b.W), 2)
+		if b.ISK > 0 {
+			b.Kept = math.Abs(rows[i].net) / b.ISK * b.Track
 		}
 		b.Class = "sem-kept"
 		if rows[i].net < 0 {

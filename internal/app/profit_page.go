@@ -147,11 +147,13 @@ type profitView struct {
 	WithLPDir  string
 	Positions  []profitPositionRow
 	OpenCost   string
+	Unpriced   int // rows without a price: their cost is in OpenCost, and Worth now and Not yet sold leave them out
 	OpenValue  string
 	Unrealized string
 	UnrealDir  string
 
 	// The overhaul's modes and the figures they drive.
+	Here          string // this view's own address, for the forms on it
 	Modes         profitModes
 	SplitLinks    []module.NavLink
 	ScaleLinks    []module.NavLink
@@ -189,6 +191,16 @@ type profitView struct {
 	assetsNow float64
 	hasAssets bool
 	hrefModes func(m profitModes) string // the page's link builder, bound to owner, span and grain
+}
+
+// profitBack answers one of the page's forms: back to the view it was sent
+// from (its next field), at the part of the page it stands in.
+func (app *Application) profitBack(w http.ResponseWriter, r *http.Request, part string) func(string) {
+	path := "/profit/"
+	if next := r.FormValue("next"); module.IsLocalPath(next) && strings.HasPrefix(next, path) {
+		path = next
+	}
+	return app.flashBack(w, r, path+part)
 }
 
 // itemsHref links to the page's item list with the given modes set. A
@@ -431,24 +443,26 @@ func (app *Application) buildProfitView(ctx context.Context, userID int64, owner
 	}
 	href := func(owner string, days int) string { return mkHref(owner, days, view.Grain, chosen, modes) }
 	view.hrefModes = func(m profitModes) string { return mkHref(ownerParam, view.Days, view.Grain, chosen, m) }
-	modeLinks := func(set func(m *profitModes, v string), opts [][2]string, cur string) []module.NavLink {
+	view.Here = view.hrefModes(modes)
+	// part names the tab a switch stands in, so its links open there.
+	modeLinks := func(part string, set func(m *profitModes, v string), opts [][2]string, cur string) []module.NavLink {
 		var out []module.NavLink
 		for _, o := range opts {
 			m := modes
 			set(&m, o[0])
-			out = append(out, module.NavLink{Label: o[1], Href: view.hrefModes(m), Active: o[0] == cur})
+			out = append(out, module.NavLink{Label: o[1], Href: view.hrefModes(m) + part, Active: o[0] == cur})
 		}
 		return out
 	}
-	view.SplitLinks = modeLinks(func(m *profitModes, v string) { m.Split = v },
+	view.SplitLinks = modeLinks("", func(m *profitModes, v string) { m.Split = v },
 		[][2]string{{"total", "Total"}, {"character", "By character"}, {"activity", "By activity"}}, modes.Split)
-	view.ScaleLinks = modeLinks(func(m *profitModes, v string) { m.Scale = v },
+	view.ScaleLinks = modeLinks("", func(m *profitModes, v string) { m.Scale = v },
 		[][2]string{{"shared", "Shared scale"}, {"indexed", "Indexed"}}, modes.Scale)
-	view.TrendLinks = modeLinks(func(m *profitModes, v string) { m.Trend = v },
+	view.TrendLinks = modeLinks("", func(m *profitModes, v string) { m.Trend = v },
 		[][2]string{{"cumulative", "Cumulative"}, {"daily", "Daily net"}}, modes.Trend)
-	view.EffLinks = modeLinks(func(m *profitModes, v string) { m.Eff = v },
+	view.EffLinks = modeLinks("#trading", func(m *profitModes, v string) { m.Eff = v },
 		[][2]string{{"efficiency", "Efficiency"}, {"fees", "Fee deep-dive"}}, modes.Eff)
-	view.IndustryLinks = modeLinks(func(m *profitModes, v string) { m.Industry = v },
+	view.IndustryLinks = modeLinks("#industry", func(m *profitModes, v string) { m.Industry = v },
 		[][2]string{{"", "All"}, {"manufacturing", "Manufacturing"}, {"reactions", "Reactions"}}, modes.Industry)
 	view.IndustryKind = modes.Industry
 	view.Owners = append(view.Owners, module.CharLink{Href: href("", view.Days), Name: "All your characters", Active: ownerParam == ""})
@@ -523,7 +537,7 @@ func (app *Application) buildProfitView(ctx context.Context, userID int64, owner
 		row := profitActivityRow{
 			Key: l.key, Label: l.label, Note: l.note, Income: esi.FormatISK(a.Income), Costs: esi.FormatISK(a.Costs),
 			Net: signedISK(net), net: net, Active: modes.Activity == l.key,
-			Turnover: turnoverBar{moved: a.Income + a.Costs},
+			Turnover: turnoverBar{ISK: a.Income + a.Costs},
 		}
 		if a.Income > 0 {
 			row.KeptPct = fmt.Sprintf("%.1f%%", net/a.Income*100)
@@ -730,6 +744,7 @@ func (app *Application) attachProfitPositions(ctx context.Context, view *profitV
 	}
 	now := time.Now()
 	var cost, value, gain float64
+	view.Unpriced = len(pos)
 	for _, p := range pos {
 		row := profitPositionRow{TypeID: p.TypeID, Name: app.typeNameOrID(ctx, p.TypeID), Quantity: esi.FormatInt(p.Quantity), Cost: esi.FormatISK(p.Cost), qty: p.Quantity}
 		cost += p.Cost
@@ -740,6 +755,7 @@ func (app *Application) attachProfitPositions(ctx context.Context, view *profitV
 				v := unit * float64(p.Quantity)
 				value += v
 				gain += v - p.Cost
+				view.Unpriced--
 				row.value = v
 				row.Value = esi.FormatISK(v)
 				row.Unrealized, row.Dir = signedISK(v-p.Cost), dirOf(v-p.Cost)

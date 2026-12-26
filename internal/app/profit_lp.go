@@ -535,7 +535,7 @@ func (app *Application) attachLP(ctx context.Context, view *profitView, poolKind
 func (app *Application) handleProfitLPPick(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := app.userID(ctx)
-	back := app.flashBack(w, r, "/profit/#lp")
+	back := app.profitBack(w, r, "#lp")
 	if userID == 0 || r.ParseForm() != nil {
 		back("That form didn't come through. Try again.")
 		return
@@ -595,7 +595,7 @@ func (app *Application) handleProfitLPPick(w http.ResponseWriter, r *http.Reques
 func (app *Application) handleProfitLPValue(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := app.userID(ctx)
-	back := app.flashBack(w, r, "/profit/#lp")
+	back := app.profitBack(w, r, "#lp")
 	if userID == 0 || r.ParseForm() != nil {
 		back("That form didn't come through. Try again.")
 		return

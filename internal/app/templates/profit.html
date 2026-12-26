@@ -28,6 +28,7 @@
     </div>
     <p><small>The rules every figure on this page follows. Change them here; the books refold on the next sync.</small></p>
     <form method="post" action="/profit/prefs" class="pf-prefs-form">
+      <input type="hidden" name="next" value="{{$.Profit.Here}}">
       <label><input type="checkbox" name="pooled" value="1"{{if .Pooled}} checked{{end}}> Match sales against stock across all my characters (off: each character's own stock)</label>
       <label><input type="checkbox" name="broker_in_margin" value="1"{{if .BrokerInMargin}} checked{{end}}> Count broker fees in each item's margin</label>
       <div class="region-pick"><span class="field-label">Price industry at today's prices in</span>{{template "regionselector" .IndustryPicker}}</div>
@@ -108,7 +109,7 @@
       <td>{{if .Rhythm}}<svg class="pf-rhythm" viewBox="0 0 {{.Rhythm.W}} {{.Rhythm.H}}" width="104" height="24" aria-hidden="true"><line class="pf-rhythm-zero" x1="0" y1="{{.Rhythm.ZeroY}}" x2="{{.Rhythm.W}}" y2="{{.Rhythm.ZeroY}}"/>{{range .Rhythm.Bars}}<rect class="{{.Class}}" x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}"/>{{end}}</svg>{{end}}</td>
       <td class="num">{{.Income}}<span class="narrow-only"> in</span></td>
       <td class="num">{{.Costs}}<span class="narrow-only"> costs</span></td>
-      <td data-sort="{{.Turnover.Track}}">{{with .Turnover}}{{if .Moved}}<span class="pf-turn"><svg viewBox="0 0 {{.W}} {{.H}}" width="{{.W}}" height="{{.H}}" aria-hidden="true"><rect class="bullet-track" width="{{printf "%.1f" .Track}}" height="{{.H}}"/><rect class="{{.Class}}" width="{{printf "%.1f" .Kept}}" height="{{.H}}"/></svg> <small class="mt-reqs">{{.Moved}}</small></span>{{end}}{{end}}</td>
+      <td data-sort="{{.Turnover.ISK}}">{{with .Turnover}}{{if .Moved}}<span class="pf-turn"><svg viewBox="0 0 {{.W}} {{.H}}" width="{{.W}}" height="{{.H}}" aria-hidden="true"><rect class="bullet-track" width="{{printf "%.1f" .Track}}" height="{{.H}}"/><rect class="{{.Class}}" width="{{printf "%.1f" .Kept}}" height="{{.H}}"/></svg> <small class="mt-reqs">{{.Moved}}</small></span>{{end}}{{end}}</td>
       <td class="num"><strong class="{{signClass .Net}}">{{.Net}}</strong></td>
       <td class="num">{{if .KeptPct}}{{.KeptPct}}{{else}}—{{end}}</td>
     </tr>
@@ -145,6 +146,7 @@
         {{range .Gaps}}<br><small class="mt-reqs">{{.Units}} units: {{.Label}}</small>{{end}}
         {{if .CanEnterBasis}}<details class="pf-basis"><summary><small class="sem-unverified-tx">Enter what these cost you</small></summary>
           <form method="post" action="/profit/basis" class="pf-basis-form">
+            <input type="hidden" name="next" value="{{$.Profit.Here}}">
             <input type="hidden" name="pool" value="{{$.Profit.BasisPool}}"><input type="hidden" name="type_id" value="{{.TypeID}}">
             <label><small>Units</small> <input name="quantity" inputmode="numeric" required></label>
             <label><small>Cost per unit, ISK</small> <input name="unit_cost" inputmode="decimal" required></label>
@@ -196,7 +198,7 @@
     </tr>
   {{end}}
   </tbody>
-  <tfoot><tr><td>Total</td><td></td><td class="num">{{.OpenCost}}</td><td class="num">{{.OpenValue}}</td><td></td><td class="num"><span class="mt-chg {{.UnrealDir}}">{{.Unrealized}}</span></td></tr></tfoot>
+  <tfoot><tr><td>Total{{with .Unpriced}}<br><small class="mt-reqs">Worth now and Not yet sold leave out {{.}} without a price</small>{{end}}</td><td></td><td class="num">{{.OpenCost}}</td><td class="num">{{.OpenValue}}</td><td></td><td class="num"><span class="mt-chg {{.UnrealDir}}">{{.Unrealized}}</span></td></tr></tfoot>
 </table>
 </div>
 </section>
@@ -238,6 +240,7 @@
 <p><small>Linked structures in <a href="/industry/structures/">My Structures</a> and corporation structures with detected rigs apply automatically. Enter a percent below to override one facility, or leave blank to use its structure bonus.</small></p>
 {{range .Facilities}}
 <form method="post" action="/profit/facility" class="pf-basis-form">
+  <input type="hidden" name="next" value="{{$.Profit.Here}}">
   <input type="hidden" name="facility_id" value="{{.ID}}">
   <label>{{.Name}} <small class="mt-reqs">({{.Jobs}} jobs{{if .SourceNote}}, {{.SourceNote}}{{end}})</small> <input name="bonus" inputmode="decimal" value="{{.Bonus}}" placeholder="{{.Placeholder}}"></label>
   <button class="btn" type="submit">Save</button>
@@ -288,6 +291,7 @@
 <div class="pf-basis-form"><small>{{.LP}} LP at {{.Store}}, {{.When}}{{if not .Candidates}}: no single offer fits, so this stays counted as LP spent only.{{end}}</small></div>
 {{if .Candidates}}
 <form method="post" action="/profit/lp-pick" class="pf-basis-form">
+  <input type="hidden" name="next" value="{{$.Profit.Here}}">
   <input type="hidden" name="id" value="{{.ID}}">
   <label><small>What you bought</small> <select name="choice">{{range .Candidates}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></label>
   <button class="btn" type="submit">Save</button>
@@ -299,6 +303,7 @@
 <section class="l-panel">
 <h3>What LP is worth to you</h3>
 <form method="post" action="/profit/lp-value" class="pf-basis-form">
+  <input type="hidden" name="next" value="{{$.Profit.Here}}">
   <label><small>Your own value for LP, ISK each</small> <input id="lp-value" name="lp_value" inputmode="decimal" value="{{.LPValue}}" placeholder="unset"></label>
   <button class="btn" type="submit">Save</button>
   {{if .LPMedian}}<small class="mt-reqs">Your usual realized rate is {{.LPMedian}} ISK per LP.</small>{{end}}

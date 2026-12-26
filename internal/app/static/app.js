@@ -1446,6 +1446,11 @@
         var p = panelOf(t);
         if (p) p.hidden = !on;
       });
+      // A row that scrolls sideways brings the picked tab into view.
+      if (list.scrollWidth > list.clientWidth) {
+        var row = list.getBoundingClientRect(), at = tab.getBoundingClientRect();
+        list.scrollLeft += Math.max(0, at.right - row.right) + Math.min(0, at.left - row.left);
+      }
       if (focus) tab.focus();
       if (share) tabs.forEach(function (t) { pickedTabs.panels[t.getAttribute("aria-controls")] = t === tab; });
       if (linked && share && window.history && window.history.replaceState) {
@@ -1485,11 +1490,6 @@
     list.hidden = false;
     if (list.parentElement) list.parentElement.classList.add("tabs-on");
     select(start, false, false);
-    // A row that scrolls sideways brings the shown tab into view.
-    if (linked && list.scrollWidth > list.clientWidth) {
-      var over = start.getBoundingClientRect().right - list.getBoundingClientRect().right;
-      if (over > 0) list.scrollLeft += over;
-    }
   }
   onContentReady(initTabs);
   initTabs(document);
@@ -1521,9 +1521,9 @@
   onContentReady(initChartText);
   initChartText(document);
   // A same-page link to a panel, or to anything inside one (a stat
-  // tile pointing at its section), opens that panel too. Shell code: app.js runs once, so
-  // this binds once, and it looks the tab up at the time, so
-  // swapped-in pages need nothing.
+  // tile pointing at its section), opens that panel too. Shell code:
+  // app.js runs once, so this binds once, and it looks the tab up at
+  // the time, so swapped-in pages need nothing.
   window.addEventListener("hashchange", function () {
     var id = window.location.hash ? window.location.hash.slice(1) : "";
     var hit = tabForTarget(id);
@@ -1532,6 +1532,14 @@
     var el = document.getElementById(id);
     if (el && el.scrollIntoView) el.scrollIntoView();
   });
+  // An address that names a fold (details) opens it, on arrival and later.
+  function openNamedFold() {
+    var el = window.location.hash ? document.getElementById(window.location.hash.slice(1)) : null;
+    if (el && el.localName === "details") el.open = true;
+  }
+  onContentReady(openNamedFold);
+  openNamedFold();
+  window.addEventListener("hashchange", openNamedFold);
 
   // --- Expanders -------------------------------------------------
   // One mechanism for every summary/detail pair. A detail block

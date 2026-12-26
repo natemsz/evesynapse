@@ -111,8 +111,8 @@ func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 	if floorParam == "" {
 		floorParam = "0"
 	}
+	minISK, floorParam := markethistory.ResolveMinISK(floorParam, p.RegionID)
 	v.MinISK = module.PickISKFloor(floorParam)
-	minISK, _ := markethistory.ResolveMinISK(floorParam, p.RegionID)
 	sortKey := screenSorts.Known(p.q.Get("sort"))
 	v.Sorts, v.SortLabel = screenSorts.Pick(sortKey), screenSorts.Label(sortKey)
 

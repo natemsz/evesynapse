@@ -1,6 +1,9 @@
 package module
 
-import "testing"
+import (
+	"net/http/httptest"
+	"testing"
+)
 
 // TestIsLocalPath: a redirect target stays on the site only when it is
 // a path under a single leading slash. Scheme-relative and backslash
@@ -31,6 +34,18 @@ func TestIsLocalPath(t *testing.T) {
 	} {
 		if IsLocalPath(n) {
 			t.Errorf("IsLocalPath(%q) = true, want false", n)
+		}
+	}
+}
+
+// TestFromScript: the browser inside an Android app names the app in the
+// header the site's scripts use, and must still count as a person's page.
+func TestFromScript(t *testing.T) {
+	for by, want := range map[string]bool{"XMLHttpRequest": true, "fetch": true, "": false, "com.discord": false} {
+		r := httptest.NewRequest("GET", "/fleets/42/", nil)
+		r.Header.Set("X-Requested-With", by)
+		if got := FromScript(r); got != want {
+			t.Errorf("FromScript with %q = %v, want %v", by, got, want)
 		}
 	}
 }

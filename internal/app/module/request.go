@@ -34,9 +34,12 @@ func IsLocalPath(n string) bool {
 }
 
 // FromScript reports whether one of the site's own scripts sent r. It
-// gets its answer in place, where a plain form post gets a redirect.
+// gets its answer in place, where a plain form post gets a redirect. Any
+// other value is not a script: the browser inside an Android app (Discord,
+// Slack) sends the app's name in this header with every page it opens.
 func FromScript(r *http.Request) bool {
-	return r.Header.Get("X-Requested-With") != ""
+	by := r.Header.Get("X-Requested-With")
+	return by == "XMLHttpRequest" || by == "fetch"
 }
 
 // RequestIsSecure reports whether r arrived over HTTPS (directly or

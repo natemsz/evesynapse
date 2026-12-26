@@ -113,9 +113,12 @@ func (t *Throttle) makeRoom(now time.Time) {
 	}
 	cutoff, batch := oldest.Add(now.Sub(oldest)/4), 1024
 	for key, b := range t.buckets {
-		if batch > 0 && !b.at.After(cutoff) {
-			delete(t.buckets, key)
-			batch--
+		if b.at.After(cutoff) {
+			continue
+		}
+		delete(t.buckets, key)
+		if batch--; batch == 0 {
+			break
 		}
 	}
 }

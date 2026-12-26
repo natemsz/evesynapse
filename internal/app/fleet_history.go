@@ -33,6 +33,7 @@ const (
 	fleetHistoryDays   = 90
 	fleetHistoryRecent = 30
 	fleetHistoryMost   = 500 // the most fleets the figures read
+	fleetHistoryReads  = 20  // the most pages read past fleets the viewer cannot see
 
 	fleetWeekStep = 10 // a week's width on a pilot's strip
 )
@@ -152,26 +153,27 @@ func (app *Application) fillFleetHistory(ctx context.Context, v fleetViewer, vie
 	find := db.ListPastFleetsParams{
 		OwnerKinds: kinds, OwnerIds: ids, CharacterIds: v.characterIDs(), IncludeFlown: !only, EndedBefore: now,
 	}
+	for _, id := range find.CharacterIds {
+		view.ViewerChars[id] = true
+	}
 	recent := find
-	recent.Since, recent.BeforeAt, recent.RowLimit = now.AddDate(0, 0, -fleetHistoryDays), now, fleetHistoryMost
-	flown, _ := app.pastFleets(ctx, v, recent)
-	if v.UserID != 0 && len(owners) > 0 {
-		app.fillFleetAttendance(ctx, view, kinds, ids, now)
+	recent.Since, recent.BeforeAt = now.AddDate(0, 0, -fleetHistoryDays), now
+	flown, _ := app.pastFleets(ctx, v, recent, fleetHistoryMost)
+	if v.UserID != 0 {
+		app.fillFleetAttendance(ctx, view, flown, owners, now)
 	}
 	fillFleetFigures(view, flown, now, func(fought string) string { return href(view.Query, fought, "") })
 
 	var paged bool
 	find.BeforeAt, find.BeforeID, paged = parseKillmailCursor(q)
-	find.Needle, find.Fought, find.RowLimit = view.Query, view.Fought, fleetHistoryShown
+	find.Needle, find.Fought = view.Query, view.Fought
 	if paged {
 		view.Newest = href(view.Query, fought, "")
 	}
-	rows, last := app.pastFleets(ctx, v, find)
-	if last != nil {
+	rows, more := app.pastFleets(ctx, v, find, fleetHistoryShown)
+	if more {
+		last := rows[len(rows)-1].Op
 		view.Older = href(view.Query, fought, fmt.Sprintf("%d.%d", last.StartsAt.Unix(), last.ID))
-	}
-	if len(rows) == 0 {
-		return
 	}
 	kills := app.newKillNames(ctx)
 	for _, f := range rows {
@@ -181,51 +183,75 @@ func (app *Application) fillFleetHistory(ctx context.Context, v fleetViewer, vie
 		}
 		view.Rows = append(view.Rows, pastFleetRowOf(f, names[owner.Key()], kills))
 	}
-	for _, id := range find.CharacterIds {
-		view.ViewerChars[id] = true
-	}
 }
 
-// pastFleet is a past fleet the viewer can see. Without a report they can
-// open, it carries no result.
+// pastFleet is a past fleet the viewer can see. Open says they may also
+// know how it went and who flew; without it the row carries neither.
+// Report says there is a report to open.
 type pastFleet struct {
 	db.ListPastFleetsRow
-	Report bool
+	Open, Report bool
 }
 
-// pastFleets reads one page of past fleets and keeps the ones the viewer
-// can see. last is the page's oldest fleet while there may be more.
-func (app *Application) pastFleets(ctx context.Context, v fleetViewer, find db.ListPastFleetsParams) (seen []pastFleet, last *db.Op) {
-	rows, err := app.queries.ListPastFleets(ctx, find)
-	if err != nil {
-		logging.Errorf("fleets: past fleets: %v", err)
-		return nil, nil
-	}
-	if len(rows) == 0 {
-		return nil, nil
-	}
-	if len(rows) == int(find.RowLimit) {
-		last = &rows[len(rows)-1].Op
-	}
-	ops := make([]db.Op, len(rows))
-	for i, row := range rows {
-		ops[i] = row.Op
-	}
-	facts := app.fleetFactsFor(ctx, v, ops)
-	for _, row := range rows {
-		f := facts[row.Op.ID]
-		f.ViaToken = false
-		report := v.opensReport(row.Op, f, row.Flew)
-		if !report && !v.access(row.Op, f).View {
-			continue
+// pastFleets lists the viewer's next past fleets, up to limit, and says
+// whether more follow. The query does not know who may see a fleet, so
+// this reads on past the ones that stay hidden, and counts only fleets
+// the viewer can see.
+func (app *Application) pastFleets(ctx context.Context, v fleetViewer, find db.ListPastFleetsParams, limit int) (seen []pastFleet, more bool) {
+	find.RowLimit = int32(limit + 1)
+	for range fleetHistoryReads {
+		rows, err := app.queries.ListPastFleets(ctx, find)
+		if err != nil {
+			logging.Errorf("fleets: past fleets: %v", err)
+			return seen, false
 		}
-		report = report && row.Battles > 0 && !row.Op.CancelledAt.Valid
-		if !report {
-			row.Battles, row.Kills, row.Losses, row.IskDestroyed, row.IskLost, row.Logs, row.SystemIds = 0, 0, 0, 0, 0, 0, nil
+		ops := make([]db.Op, len(rows))
+		for i, row := range rows {
+			ops[i] = row.Op
 		}
-		seen = append(seen, pastFleet{row, report})
+		facts := app.fleetFactsFor(ctx, v, ops)
+		for _, row := range rows {
+			f, ok := v.pastFleet(row, facts[row.Op.ID])
+			if !ok || !f.found(find) {
+				continue
+			}
+			if len(seen) == limit {
+				return seen, true
+			}
+			seen = append(seen, f)
+		}
+		if len(rows) <= limit {
+			break
+		}
+		last := rows[limit].Op
+		find.BeforeAt, find.BeforeID = last.StartsAt, last.ID
 	}
-	return seen, last
+	return seen, false
+}
+
+// pastFleet is what the viewer may know of a fleet that is over, and
+// false when they cannot see it at all.
+func (v fleetViewer) pastFleet(row db.ListPastFleetsRow, facts fleetFacts) (pastFleet, bool) {
+	facts.ViaToken = false
+	f := pastFleet{ListPastFleetsRow: row, Open: v.opensReport(row.Op, facts, row.Flew)}
+	if !f.Open && !v.access(row.Op, facts).View {
+		return f, false
+	}
+	if !f.Open {
+		f.Pilots = 0
+	}
+	f.Report = f.Open && row.Battles > 0 && !row.Op.CancelledAt.Valid
+	if !f.Report {
+		f.Battles, f.Kills, f.Losses, f.IskDestroyed, f.IskLost, f.Logs, f.SystemIds = 0, 0, 0, 0, 0, 0, nil
+	}
+	return f, true
+}
+
+// found says whether a search may show the fleet. The query also matches
+// battles and their systems, which would give away a result the viewer
+// may not see, so a fleet without a report is found by its title alone.
+func (f pastFleet) found(find db.ListPastFleetsParams) bool {
+	return f.Report || (!find.Fought && strings.Contains(strings.ToLower(f.Op.Title), strings.ToLower(find.Needle)))
 }
 
 func pastFleetRowOf(f pastFleet, owner string, kills *killNames) pastFleetRow {
@@ -331,12 +357,20 @@ func fillFleetFigures(view *fleetHistoryView, flown []pastFleet, now time.Time, 
 	view.Days = days
 }
 
-// fillFleetAttendance lists who flew the owners' fleets in the last 90
-// days, each with the weeks they flew in.
-func (app *Application) fillFleetAttendance(ctx context.Context, view *fleetHistoryView, kinds []string, ids []int64, now time.Time) {
-	rows, err := app.queries.ListOwnersAttendance(ctx, db.ListOwnersAttendanceParams{
-		OwnerKinds: kinds, OwnerIds: ids, Since: now.AddDate(0, 0, -fleetHistoryDays), EndedBefore: now.Add(-opCaptureTail),
-	})
+// fillFleetAttendance lists who flew the groups' fleets in the last 90
+// days, each with the weeks they flew in. A fleet counts once its reading
+// is over, so this does not show who is in a running one.
+func (app *Application) fillFleetAttendance(ctx context.Context, view *fleetHistoryView, flown []pastFleet, owners []standing.Owner, now time.Time) {
+	var ops []int64
+	for _, f := range flown {
+		if f.Open && !f.Op.CancelledAt.Valid && standing.Includes(owners, opOwner(f.Op)) && module.OpEnd(f.Op).Add(opCaptureTail).Before(now) {
+			ops = append(ops, f.Op.ID)
+		}
+	}
+	if len(ops) == 0 {
+		return
+	}
+	rows, err := app.queries.ListOpsAttendance(ctx, ops)
 	if err != nil {
 		logging.Errorf("fleets: attendance: %v", err)
 		return

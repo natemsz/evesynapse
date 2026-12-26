@@ -293,19 +293,15 @@ WHERE op_id = sqlc.arg(op_id) AND source = 'manual'
 -- name: ListOpAttendance :many
 SELECT * FROM op_attendance WHERE op_id = $1 ORDER BY character_id;
 
--- Who flew the fleets of some owners since a date, the most active first:
--- when each fleet started, and how many pilots there are in all. A fleet
--- counts once it is over, so this does not show who is in a running one.
--- name: ListOwnersAttendance :many
+-- Who flew a set of fleets, the most active first: when each of their
+-- fleets started, and how many pilots there are in all.
+-- name: ListOpsAttendance :many
 SELECT a.character_id,
        array_agg(o.starts_at ORDER BY o.starts_at DESC)::timestamptz[] AS flown,
        COUNT(*) OVER ()::bigint AS pilots
 FROM op_attendance a
 JOIN ops o ON o.id = a.op_id
-WHERE (o.owner_kind, o.owner_id) IN (SELECT unnest(sqlc.arg(owner_kinds)::text[]), unnest(sqlc.arg(owner_ids)::bigint[]))
-  AND o.cancelled_at IS NULL
-  AND o.starts_at >= sqlc.arg(since)
-  AND o.starts_at + (o.duration_minutes * interval '1 minute') < sqlc.arg(ended_before)
+WHERE a.op_id = ANY(sqlc.arg(op_ids)::bigint[])
 GROUP BY a.character_id
 ORDER BY COUNT(*) DESC, a.character_id
 LIMIT 100;

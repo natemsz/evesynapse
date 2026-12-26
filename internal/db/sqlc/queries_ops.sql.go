@@ -880,6 +880,46 @@ func (q *Queries) ListOpSignups(ctx context.Context, opID int64) ([]OpSignup, er
 	return items, nil
 }
 
+const listOpsAttendance = `-- name: ListOpsAttendance :many
+SELECT a.character_id,
+       array_agg(o.starts_at ORDER BY o.starts_at DESC)::timestamptz[] AS flown,
+       COUNT(*) OVER ()::bigint AS pilots
+FROM op_attendance a
+JOIN ops o ON o.id = a.op_id
+WHERE a.op_id = ANY($1::bigint[])
+GROUP BY a.character_id
+ORDER BY COUNT(*) DESC, a.character_id
+LIMIT 100
+`
+
+type ListOpsAttendanceRow struct {
+	CharacterID int64       `json:"character_id"`
+	Flown       []time.Time `json:"flown"`
+	Pilots      int64       `json:"pilots"`
+}
+
+// Who flew a set of fleets, the most active first: when each of their
+// fleets started, and how many pilots there are in all.
+func (q *Queries) ListOpsAttendance(ctx context.Context, opIds []int64) ([]ListOpsAttendanceRow, error) {
+	rows, err := q.db.Query(ctx, listOpsAttendance, opIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOpsAttendanceRow
+	for rows.Next() {
+		var i ListOpsAttendanceRow
+		if err := rows.Scan(&i.CharacterID, &i.Flown, &i.Pilots); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOpsForCorporationsBetween = `-- name: ListOpsForCorporationsBetween :many
 SELECT id, corporation_id, title, description, starts_at, duration_minutes, doctrine, form_up, fc_character_id, created_by_character, created_at, cancelled_at, capture_status, capture_checked_at, discord_announced_at, doctrine_id, owner_kind, owner_id, fleet_type, visibility, join_gate, share_token, roster_public, coming_count, maybe_count, doctrine_mode, doctrine_snapshot, doctrine_snapshot_ships, doctrine_snapshot_at, capture_boss_id, capture_detail, srp_policy_id, sign_in FROM ops
 WHERE corporation_id = ANY($1::bigint[])
@@ -1058,62 +1098,6 @@ func (q *Queries) ListOwnerPermissionsForOwners(ctx context.Context, arg ListOwn
 			&i.Kind,
 			&i.Ref,
 		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listOwnersAttendance = `-- name: ListOwnersAttendance :many
-SELECT a.character_id,
-       array_agg(o.starts_at ORDER BY o.starts_at DESC)::timestamptz[] AS flown,
-       COUNT(*) OVER ()::bigint AS pilots
-FROM op_attendance a
-JOIN ops o ON o.id = a.op_id
-WHERE (o.owner_kind, o.owner_id) IN (SELECT unnest($1::text[]), unnest($2::bigint[]))
-  AND o.cancelled_at IS NULL
-  AND o.starts_at >= $3
-  AND o.starts_at + (o.duration_minutes * interval '1 minute') < $4
-GROUP BY a.character_id
-ORDER BY COUNT(*) DESC, a.character_id
-LIMIT 100
-`
-
-type ListOwnersAttendanceParams struct {
-	OwnerKinds  []string  `json:"owner_kinds"`
-	OwnerIds    []int64   `json:"owner_ids"`
-	Since       time.Time `json:"since"`
-	EndedBefore time.Time `json:"ended_before"`
-}
-
-type ListOwnersAttendanceRow struct {
-	CharacterID int64       `json:"character_id"`
-	Flown       []time.Time `json:"flown"`
-	Pilots      int64       `json:"pilots"`
-}
-
-// Who flew the fleets of some owners since a date, the most active first:
-// when each fleet started, and how many pilots there are in all. A fleet
-// counts once it is over, so this does not show who is in a running one.
-func (q *Queries) ListOwnersAttendance(ctx context.Context, arg ListOwnersAttendanceParams) ([]ListOwnersAttendanceRow, error) {
-	rows, err := q.db.Query(ctx, listOwnersAttendance,
-		arg.OwnerKinds,
-		arg.OwnerIds,
-		arg.Since,
-		arg.EndedBefore,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListOwnersAttendanceRow
-	for rows.Next() {
-		var i ListOwnersAttendanceRow
-		if err := rows.Scan(&i.CharacterID, &i.Flown, &i.Pilots); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

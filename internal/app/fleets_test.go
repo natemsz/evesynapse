@@ -14,6 +14,38 @@ import (
 	"evesynapse/internal/standing"
 )
 
+// A viewer who may see a fleet but not its report learns nothing of its
+// result: not from its row, and not by searching for a battle.
+func TestPastFleetHidesTheResultWithoutItsReport(t *testing.T) {
+	row := db.ListPastFleetsRow{
+		Op:      db.Op{ID: 7, Title: "Friday roam", OwnerKind: "corporation", OwnerID: 98000001, Visibility: fleetPublic},
+		Battles: 1, Kills: 4, IskDestroyed: 3e8, SystemIds: []int64{30002813}, Pilots: 12,
+	}
+	seen, ok := fleetViewer{}.pastFleet(row, fleetFacts{})
+	if !ok || seen.Report || seen.Kills != 0 || seen.IskDestroyed != 0 || seen.Pilots != 0 || len(seen.SystemIds) != 0 {
+		t.Errorf("a stranger sees %+v, %v; want the row without its result", seen, ok)
+	}
+	row.Flew = true
+	flew, _ := fleetViewer{}.pastFleet(row, fleetFacts{})
+	if !flew.Report || flew.Pilots != 12 {
+		t.Errorf("a pilot who flew it sees %+v, want the result", flew)
+	}
+	for _, tc := range []struct {
+		find            db.ListPastFleetsParams
+		stranger, pilot bool
+	}{
+		{db.ListPastFleetsParams{}, true, true},
+		{db.ListPastFleetsParams{Needle: "friday"}, true, true},
+		{db.ListPastFleetsParams{Needle: "Tama"}, false, true}, // the battle's system, matched by the query
+		{db.ListPastFleetsParams{Fought: true}, false, true},
+	} {
+		if seen.found(tc.find) != tc.stranger || flew.found(tc.find) != tc.pilot {
+			t.Errorf("%+v finds the fleet for a stranger %v and for its pilot %v, want %v and %v",
+				tc.find, seen.found(tc.find), flew.found(tc.find), tc.stranger, tc.pilot)
+		}
+	}
+}
+
 // TestOnlyAManagerRoleHandsOnFleetPlanning: a director outside
 // OPS_MANAGER_ROLES cannot use the corporation's settings to give
 // fleet planning to a role, and a holder of the manager role can.

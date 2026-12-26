@@ -790,6 +790,7 @@ Delegated in app.js, so swapped pages need nothing:
 | `data-autosubmit` on a control | submits its form when it changes (the form's button stays for readers without JavaScript) |
 | `data-href="/path"` on a button | goes to that same-site path on click (no inline handlers under the CSP) |
 | `data-open-modal="<id>"` on a button | opens that dialog through `EveSynapseModal` |
+| `data-from-opener="<attribute>"` on a control in a dialog | when several openers share the dialog, the control takes that attribute of the one pressed |
 | `data-row-sel` + `data-sel="/path"` on a `tr` | clicking anywhere in the row activates its matching link |
 | `data-land-target="<id>"` on an `a` | after a `swap.js` swap, scrolls cleanly to `#<id>` below sticky pane bars |
 | `data-history-fragment="<url>"` on `.viz-ranges a` | swaps `.history-body` in place without reloading or leaving the page |
@@ -918,6 +919,15 @@ a hull's Fits tab. Don't write a fit card by hand.
   where they were.
 - `AddTo(doctrine, roles)` swaps each card's button for the form that
   copies the fit into a doctrine.
+- **A list to buy in the game:** add the items to a `humanize.Multibuy` and
+  put its text behind a `data-copy` button. The appraisal, the fitting tool,
+  the Reaction Planner and a fit's shopping list all copy that one format.
+- **Add to a doctrine from any card:** set each card's `Pick`, the fit's
+  name for the server (`local:12`, `eve:90000001:5`, `copy:7`,
+  `public:3`), and hand the cards to `module.OfferDoctrines` with the
+  doctrines the reader may change (`Deps.DoctrinesKept`). The cards get an
+  icon, and the view's `AddWindow` is the one window they share. Without a
+  doctrine to offer, neither is drawn.
 
 A page that draws either one needs `fitlist.css` and `fitlist.js`: add its
 template to their two lines in `base.html`.
@@ -1649,9 +1659,9 @@ it. Find the job here and use its part as it is.
 | Figures that belong together: what a page opens with, a hull's slots, a report's totals | one `.l-split` of `.l-stat`, under the page's toolbar or subject. It measures itself, so the same card works in a panel or a drawer | one block with dividers reads as one set of facts, and has one light instead of five side by side |
 | Figures with a state each: ISK won or lost, a widget's counts | `.l-tiles` of `.l-stat`, with `.l-tiles--money` where the state is a gain or a loss | the state lights the tile it belongs to, and nothing beside it: that is what separate tiles are for |
 | What a page is about: a pilot, a place, an item | `.l-subject` in an `.l-panel` | the picture, name, tags and ways onward sit in the same place every time |
-| How far a block stands out | figures are raised: a stat, a split card, Home's glance tiles (lit from above, with a shadow). Every other block lies flat, so nothing has to be chosen. `.l-flat` takes the light off a second row of figures. `--edge-light` is the color, for a state | the gradient works behind a short row of numbers; behind fields, rows and text it turns muddy and heavy |
+| How far a block stands out | tiles are raised: a stat on its own, Home's glance tiles (lit from above, with a shadow). Every other block lies flat, so nothing has to be chosen. `.l-flat` takes the light off a second row of tiles. `--edge-light` is the color, for a state | the gradient works on something the size of a button; across a wide card, or behind fields, rows and text, it reads as a hollow |
 | The one block a page opens with | `.l-focus`: a bright line along the top of the subject, the filter bar, the split card or the row of tiles | it says "start here", so a page has one, and a pop-up has its own |
-| Light inside a block | figures with `.l-focus`, Home's glance tiles, pop-ups, and a linked figure under the pointer | light picks out the few blocks that matter; light on all of them picks out none. It is the theme's color, or a state's |
+| Light inside a block | figures with `.l-focus`, Home's glance tiles, pop-ups, and a linked figure under the pointer | light picks out the few blocks that matter; light on all of them picks out none. It is a state's color, or the theme's; on the neutral schemes it is grey, because their ground is |
 | The block under the pointer | the same light, brighter, with its fade kept: in the state's color, or the theme's where there is no state. A card that is flat at rest catches it along its top and right | the fade is what makes it light; one color all the way around is only a box |
 | A line inside a block: under a heading, between rows | `--hairline`, a neutral gray | the theme's color is for a pick or an action, and a divider is neither |
 | A gain, a loss, a warning | `--good`, `--bad`, `--warn`; an amount takes its color from its sign with `signClass` or `signed` ("ISK figures") | one color for each meaning, no page decides it for itself, and the color vision modes re-color all three in one place |
@@ -1802,10 +1812,10 @@ that restyles a kit piece.
   (140ms).
 - Depth: light comes from above. Every block standing on its own has
   the same frame: one hairline and `--lift`, the shadow under it
-  (`.l-panel`, `.l-panes`), and lies flat. A button adds `--lit`, a lit
-  top edge. Figures are raised, and `.l-focus` draws the line a page
-  starts with (layout.css, "Depth"). The classes only set tokens, and one
-  rule draws them, so what uses a raised block somewhere else changes
+  (`.l-panel`, `.l-panes`, `.l-split`), and lies flat. A button adds
+  `--lit`, a lit top edge. Tiles are raised, and `.l-focus` draws the line
+  a page starts with (layout.css, "Depth"). The classes only set tokens,
+  and one rule draws them, so what uses a tile somewhere else changes
   these and nothing more: `--edge-light` (the color of the
   light and of the top line: a state's; neutral light and the theme's
   line without it), `--edge-ground` (what the block is made of; Home sets
@@ -1933,15 +1943,21 @@ it. These are the rules that go with them:
   "A block standing on its own"). A block inside another one flattens to
   a cell, because the outer block carries the depth. Nest a block only
   when it really sits in another.
-- **Figures are raised**, without a class: a short row whose cells are a
-  label, a number and at most a note under it. Fields, table rows, facts
-  and text are not figures, and their block lies flat. `.l-focus` goes on
-  one block, at the top: the subject, the filter bar, the split card or
-  the row of tiles. It draws the bright line, and on figures the light in
-  the corner too. A page raises one row of figures; a second one further
-  down takes `.l-flat`. Figures with a state set `--edge-light`.
-  The frame is drawn on the block's `::after`, so a raised block cannot
-  use its own for anything else.
+- **Tiles are raised**, without a class. Every other block lies flat on one
+  even ground, a split card too: the light to dark of a tile reads as a
+  hollow across a wide block. `.l-focus` goes on one block, at the top: the
+  subject, the filter bar, the split card or the row of tiles. It draws the
+  bright line, and on figures a light in the corner too. A page raises one
+  row of tiles; a second one further down takes `.l-flat`. Tiles with a
+  state set `--edge-light`. The frame is drawn on the tile's `::after`, so
+  a tile cannot use its own for anything else.
+- **The neutral schemes** (the default look and Minmatar V3) have grey
+  ground, so their light is grey too, or none: `--focus-light` and
+  `--focus-wash` in `bg.css`. Color there marks an action, a pick or a
+  state.
+- **Tiles that filter a list:** build a `figureTile`, give it its filter
+  with `.filters(current, value, href)`, and draw it with
+  `{{template "figure" .}}`. Pressing the tile in force clears it.
 - **The subject** (`.l-subject`) is what the page is about: `.l-pic` for
   the picture, `.l-subject-id` for the name, the tags and the ways onward.
   It comes first, in an `.l-panel`, and the page's figures follow it.
@@ -2155,12 +2171,12 @@ With less room: the picker and the action share the first row, and the summary r
 - `.l-head-act`: holds the main action and sits at the far end
 - `.l-subtab-note-fallback`: repeats a tab's note in the page on a phone, where the tab row has no room for it
 
-**Panel** (`/dev/kit/panel`). The standard solid block. Put one section of the page in each, and do not nest them. It lies flat: only figures are raised. It has no margin of its own: put it in the page, a stack or a grid, which space it.
+**Panel** (`/dev/kit/panel`). The standard solid block. Put one section of the page in each, and do not nest them. It lies flat: only tiles are raised. It has no margin of its own: put it in the page, a stack or a grid, which space it.
 With less room: it takes the full width. The heading row's link or tabs move under the heading when both do not fit.
 
-- `.l-focus`: a bright line along its top: the one block a page starts with. On figures, a split card or a row of tiles, light in the theme's color also falls inside, in the top right corner
-- `.l-flat`: on figures, which are raised without a class: no light, for a second row further down a page or a page that is already full of blocks
-- `--edge-light`: on a raised block: the color of its light and its line, for a state. Without it the light is neutral and the line is the theme's
+- `.l-focus`: a bright line along its top: the one block a page starts with. On a split card and on tiles, light in the theme's color also falls inside
+- `.l-flat`: on a row of tiles, which are raised without a class: no light, for a second row further down a page or a page that is already full of blocks
+- `--edge-light`: on a tile: the color of its light and its line, for a state. Without it the light is neutral and the line is the theme's
 - `.l-panel-head`: the heading row: the heading, then its link, note or tabs at the far end. Put things that stay next to the heading in an .l-cluster with it
 - `.l-panel-foot`: the last row: a note, then its pages or links at the far end
 - `.l-keepcase`: on a heading that is an item, pilot or place name: it keeps the case the game writes it in
@@ -2237,7 +2253,7 @@ With less room: two to a row. With an odd number, the first one takes the whole 
 - `.warn`: on a stat: the figure in the warning color (.hot for bad, .ok for good, .todo for something that waits for the reader, in the theme's color)
 - `.pos, .neg`: on a figure or its line: good news in green, bad news in red, in the reader's own colors
 - `.keep`: on a line under a figure: it stays when the others go
-- `.on`: on a stat that is a link: this filter is in force
+- `.on`: on a stat that is a link: this filter is in force, and pressing it again clears it
 - `.l-stat-value.text`: the figure is words, so it may wrap
 - `--l-stat-color`: on a stat: a color that means something on that page, such as a side in a battle
 - `--fs-stat`: on the row or a stat: the largest step of the type scale a figure may reach. --l-stat-fit is how fast it grows with its tile, 9cqw unless you set it
@@ -2247,7 +2263,7 @@ With less room: two to a row. With an odd number, the last one takes the whole r
 
 - `data-narrow="figures"`: without room: two to a row, and only the figures: the lines under them go, so the work below starts higher.
 - `.l-stat`: each figure is a stat, with the same marks as in Stats. One that is a link fills under the pointer
-- `.l-focus, .l-flat`: on the card: the line and the light, or no light. It is raised without one
+- `.l-focus`: on the card: the bright line along its top, and a faint light in its top left corner. The neutral schemes leave the light out
 - `--fs-stat`: on a stat: the largest step of the type scale its figure may reach
 
 **Picture cards** (`/dev/kit/cards`). Things people choose by their look and a few figures: a fit, a rolled module. The top of a card takes its color from the picture, and a press anywhere above its bottom line opens its link.

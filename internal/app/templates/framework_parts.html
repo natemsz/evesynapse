@@ -12,6 +12,10 @@
   {{range .Links}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}{{with .Count}} <span class="cnt">{{.}}</span>{{end}}</a>{{end}}
 </nav>{{end}}
 
+{{/* One figure of the split card a list opens with, from a figureTile. One
+     that filters the list is a link, and pressing it again clears it. */}}
+{{define "figure"}}{{if .Href}}<a class="l-stat{{if .On}} on{{end}}{{with .Tone}} {{.}}{{end}}" href="{{.Href}}"{{if .Step}} data-l-step="in"{{end}}{{if .On}} aria-current="true" title="Press again to clear this filter"{{end}}>{{else}}<div class="l-stat{{with .Tone}} {{.}}{{end}}">{{end}}<span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span><span class="l-stat-sub">{{.Sub}}{{with .Until}}, <span class="countdown" data-finish="{{.}}"></span>{{end}}</span>{{if .Href}}</a>{{else}}</div>{{end}}{{end}}
+
 {{/* The options of a select, from module.Options. */}}
 {{define "options"}}{{range .}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}{{end}}
 

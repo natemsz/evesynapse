@@ -123,10 +123,14 @@
   --ours: #a78bfa;
   /* Depth (FRONTEND.md Tokens, "Depth"): light from above. --lift is
      the shadow under a block, --lit a button's lit top edge, and --light
-     the color of the light a block catches. */
+     the color of the light a block catches. --focus-light is that light
+     on what a page opens with, and --focus-wash how it falls on a split
+     card; the neutral schemes keep both without color (bg.css). */
   --lit: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   --lift: 0 1px 2px rgba(0, 0, 0, 0.45), 0 10px 22px -14px rgba(0, 0, 0, 0.9);
   --light: color-mix(in srgb, var(--text-bright) 48%, black);
+  --focus-light: var(--accent);
+  --focus-wash: radial-gradient(90% 130% at 0% 0%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 62%);
   /* The sub-nav's height, and the line in-page sticky bars park
      on: under the top bar and the sub-nav together. */
   --subnav-h: 2.6rem;
@@ -541,7 +545,8 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
    all of them on one. The last row always fills. The dividers run from
    edge to edge; the ones on the card's own edge are clipped away. It
    takes the steps of depth like any block. */
-.l-split { --l-n: 6; --l-m: 3; container-type: inline-size; display: flex; flex-wrap: wrap; border-radius: var(--r-md); overflow: clip; }
+.l-split { --l-n: 6; --l-m: 3; container-type: inline-size; display: flex; flex-wrap: wrap; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: var(--lift); overflow: clip; }
+.l-split.l-focus { background: var(--focus-wash), var(--surface-inset); }
 .l-split:has(> :nth-child(1):last-child) { --l-n: 1; --l-m: 1; }
 .l-split:has(> :nth-child(2):last-child) { --l-n: 2; --l-m: 2; }
 .l-split:has(> :nth-child(3):last-child) { --l-n: 3; }
@@ -552,7 +557,7 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 .l-split:has(> :nth-child(10):last-child) { --l-n: 5; --l-m: 4; }
 .l-split > * { position: relative; flex: 1 1 40%; min-width: 0; --fs-stat: var(--fs-2xl); }
 .l-split .l-stat-value.text { font-size: clamp(var(--fs-sm), var(--l-stat-fit, 9cqw), var(--fs-stat)); }
-.l-split > .l-stat { border: 0; border-radius: 0; background: none; box-shadow: none; }
+.l-split > .l-stat { padding-block: 0.6rem; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .l-split > ::before { content: ""; position: absolute; inset: -1px 0 0 -1px; border: solid var(--hairline); border-width: 1px 0 0 1px; pointer-events: none; }
 @container (min-width: 34rem) { .l-split > * { flex-basis: calc(100% / var(--l-m) - 1px); } }
 @container (min-width: 46rem) { .l-split > * { flex-basis: calc(100% / var(--l-n) - 1px); } }
@@ -776,39 +781,40 @@ a.l-stat:hover { text-decoration: none; }
   background: var(--surface-inset);
   box-shadow: var(--lift);
 }
-/* Depth. Figures are raised: a stat, a split card and Home's glance
-   tiles run from light to dark, a thin line shines inside their top, and
-   their border catches a light above them, toward the right. Every other
-   block lies flat, because behind fields, rows and text that gradient
-   only turns muddy.
+/* Depth. A stat on its own and Home's glance tiles are raised: they run
+   from light to dark, a thin line shines inside their top, and their
+   border catches a light above them, toward the right. Every other block
+   lies flat on one even ground, a split card too: across a wide block, or
+   behind fields, rows and text, that gradient reads as a hollow.
 
-     .l-focus   a bright line along the top: the page starts here. On
-                figures the light also falls inside, in the top right
-                corner. On a row of tiles the class is each tile's
-     .l-flat    on figures: no light, for a second row further down a
-                page, or a page that is already full of blocks
+     .l-focus   a bright line along the top: the page starts here. On a
+                split card a faint light falls in from the top left, on a
+                tile from the top right. On a row of tiles the class is
+                each tile's
+     .l-flat    on a row of tiles: no light, for a second row further down
+                a page, or a page that is already full of blocks
 
    The classes set tokens and one rule draws them, so a color is a token
    too: --edge-light is the light's, and the line's where a page sets it.
    A frame of its own draws the border, so the ground under it can be
    solid or, on Home, glass (--edge-ground). Under the pointer the lamp
    turns up (--edge-lamp): the same light, falling the same way,
-   brighter. The light is the theme's color on a block with .l-focus and
-   under the pointer, a state's where a tile has one, and grey elsewhere. A linked
-   figure in a split card has no frame to light, so its ground changes
-   instead. The frame is the block's ::after: a raised block has none
-   left for anything else. */
+   brighter. The light is the theme's (--focus-light) on a tile with
+   .l-focus, the accent under the pointer, a state's where a tile has one,
+   and grey elsewhere. A linked figure in a split card has no frame to
+   light, so its ground changes instead. The frame is the block's ::after:
+   a raised block has none left for anything else. */
 @property --edge-hue { syntax: "<color>"; inherits: true; initial-value: transparent; }
 @property --edge-lamp { syntax: "<number>"; inherits: true; initial-value: 1; }
 @property --edge-glow { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
 /* What .l-focus starts from. It has no weight, so that always wins. */
-:where(.l-stat, .l-split, .glance-tile) {
+:where(.l-stat, .glance-tile) {
   --edge-glow: 0%;
   --edge-rim: 1px solid transparent;
   --edge-shine: inset 0 2px 0 rgba(255, 255, 255, 0.07);
   position: relative;
 }
-:is(.l-stat, .l-split, .glance-tile):where(:not(.l-split > *, .w-card .l-stat, .l-flat, .l-flat > *)) {
+:is(.l-stat, .glance-tile):where(:not(.l-split > *, .w-card .l-stat, .l-flat > *)) {
   --edge-hue: var(--edge-light, var(--light));
   border: 0;
   background: radial-gradient(115% 95% at 88% 0%, color-mix(in srgb, var(--edge-hue) calc(var(--edge-glow) * (0.6 + 0.4 * var(--edge-lamp))), transparent), transparent 68%), linear-gradient(rgba(255, 255, 255, 0.03), transparent 40%, rgba(0, 0, 0, 0.2)), var(--edge-ground, var(--surface-inset));
@@ -824,15 +830,15 @@ a.l-stat:hover { text-decoration: none; }
     mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0) border-box;
   }
 }
-.l-focus:not(.l-split, .l-tiles) { box-shadow: inset 0 2px 0 var(--accent), var(--lift); }
-:is(.l-split.l-focus, .l-tiles.l-focus > .l-stat, .glance-tile) {
-  --light: var(--accent);
+.l-focus:not(.l-tiles) { box-shadow: inset 0 2px 0 var(--accent), var(--lift); }
+:is(.l-tiles.l-focus > .l-stat, .glance-tile) {
+  --light: var(--focus-light);
   --edge-glow: 15%;
   --edge-rim: 2px solid color-mix(in srgb, var(--edge-light, var(--accent)) 88%, white);
   --edge-shine: inset 0 3px 0 color-mix(in srgb, var(--edge-light, var(--accent)) 35%, transparent);
 }
 :is(a.l-stat, .glance-tile):is(:hover, :focus-within) { --edge-lamp: 1.8; --edge-glow: 22%; --light: var(--accent); }
-:is(.l-split.l-flat, .l-flat:not(.l-split) > .l-stat) { border: 1px solid var(--hairline); background: var(--surface-inset); box-shadow: var(--lift); }
+.l-flat > .l-stat { border: 1px solid var(--hairline); background: var(--surface-inset); box-shadow: var(--lift); }
 /* Where the figures are ISK won or lost, the light is their state's: the
    tile's class, or the sign its figure carries. It falls inside the tile
    too, so a loss is seen before it is read. */

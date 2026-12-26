@@ -65,7 +65,7 @@ type miningView struct {
 	Selector  assetScopeSelector
 	Notes     []string
 	Warming   []string
-	Tiles     []jobTile
+	Tiles     []figureTile
 	Pilots    []miningPilot
 	AllHref   string
 	AllOn     bool
@@ -206,7 +206,7 @@ func (app *Application) buildMiningView(ctx context.Context, r *http.Request, ch
 		overall.val += p
 		overall.sys[e.SolarSystemID] = true
 	}
-	view.Tiles = []jobTile{
+	view.Tiles = []figureTile{
 		{Label: "Mined, 30 days", Value: humanize.ISKCompact(overall.vol) + " m³", Sub: "volume of ore mined"},
 		{Label: "Estimated value, 30 days", Value: humanize.ISKCompact(overall.val) + " ISK", Sub: "at EveSynapse's own prices"},
 		{Label: "Systems", Value: strconv.Itoa(len(overall.sys)), Sub: "mined in over 30 days"},

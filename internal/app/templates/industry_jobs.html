@@ -21,11 +21,7 @@
 
 {{if .Any}}{{$p := .}}
 <div class="l-split l-focus jb-figures">
-  {{range .Tiles}}{{if .Href}}<a class="l-stat{{if .On}} on{{end}}{{if .Tone}} {{.Tone}}{{end}}" href="{{.Href}}">{{else}}<div class="l-stat{{if .Tone}} {{.Tone}}{{end}}">{{end}}
-    <span class="l-stat-label">{{.Label}}</span>
-    <span class="l-stat-value">{{.Value}}</span>
-    <span class="l-stat-sub">{{.Sub}}{{if .Until}}, <span class="countdown" data-finish="{{.Until}}"></span>{{end}}</span>
-  {{if .Href}}</a>{{else}}</div>{{end}}{{end}}
+  {{range .Tiles}}{{template "figure" .}}{{end}}
 </div>
 
 {{with .Board}}

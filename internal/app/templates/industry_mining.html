@@ -15,7 +15,7 @@
 
 {{if .Any}}
 <div class="l-split l-focus mn-tiles l-root">
-  {{range .Tiles}}<div class="l-stat"><span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span><span class="l-stat-sub">{{.Sub}}</span></div>{{end}}
+  {{range .Tiles}}{{template "figure" .}}{{end}}
 </div>
 
 <div class="l-console mn" data-depth="{{.Depth}}" data-land-top>

@@ -92,7 +92,7 @@ type killmailsView struct {
 
 	// The summary, panels and filters (killmails_shape.go).
 	CharView        bool // the character view: hulls, wingmen and final blows read its pilot
-	Tiles           []jobTile
+	Tiles           []figureTile
 	TilesScope      string // the tile band's scope label: "All time" | "Last 30 days" | "Shown window"
 	TilesScopeHref  string // the tile scope swap link, "" when the tiles read the shown window
 	TilesScopeOther string // the scope the swap link switches to

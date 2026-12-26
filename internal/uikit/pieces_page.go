@@ -30,15 +30,15 @@ var pagePieces = []Piece{
 	},
 	{
 		ID: "panel", Name: "Panel", Group: Page,
-		Says: "The standard solid block. Put one section of the page in each, and do not nest them. It lies flat: only figures are raised. It has no margin of its own: put it in the page, a stack or a grid, which space it.",
+		Says: "The standard solid block. Put one section of the page in each, and do not nest them. It lies flat: only tiles are raised. It has no margin of its own: put it in the page, a stack or a grid, which space it.",
 		Owns: []string{"l-panel", "l-focus", "l-flat", "l-panel-head", "l-panel-foot", "l-keepcase", "l-note"},
 		Narrow: []Form{
 			{"", "It takes the full width. The heading row's link or tabs move under the heading when both do not fit."},
 		},
 		Marks: []Mark{
-			{".l-focus", "a bright line along its top: the one block a page starts with. On figures, a split card or a row of tiles, light in the theme's color also falls inside, in the top right corner"},
-			{".l-flat", "on figures, which are raised without a class: no light, for a second row further down a page or a page that is already full of blocks"},
-			{"--edge-light", "on a raised block: the color of its light and its line, for a state. Without it the light is neutral and the line is the theme's"},
+			{".l-focus", "a bright line along its top: the one block a page starts with. On a split card and on tiles, light in the theme's color also falls inside"},
+			{".l-flat", "on a row of tiles, which are raised without a class: no light, for a second row further down a page or a page that is already full of blocks"},
+			{"--edge-light", "on a tile: the color of its light and its line, for a state. Without it the light is neutral and the line is the theme's"},
 			{".l-panel-head", "the heading row: the heading, then its link, note or tabs at the far end. Put things that stay next to the heading in an .l-cluster with it"},
 			{".l-panel-foot", "the last row: a note, then its pages or links at the far end"},
 			{".l-keepcase", "on a heading that is an item, pilot or place name: it keeps the case the game writes it in"},

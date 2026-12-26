@@ -35,7 +35,7 @@
      of the intel section: kills, losses and ISK open the pilot's
      killboard, the last sighting its kill. */}}
 {{define "pilot-tiles"}}
-<div class="l-split l-flat pi-stats">
+<div class="l-split pi-stats">
   <a class="l-stat" href="/intel/kills/?character={{.CharacterID}}"><span class="l-stat-label">Kills</span><span class="l-stat-value">{{.Kills}}</span>{{if .Solo}}<span class="l-stat-sub">{{.Solo}} solo</span>{{end}}</a>
   <a class="l-stat" href="/intel/kills/?character={{.CharacterID}}"><span class="l-stat-label">Losses</span><span class="l-stat-value">{{.Losses}}</span></a>
   {{if .ISK}}<a class="l-stat" href="/intel/kills/?character={{.CharacterID}}"><span class="l-stat-label">ISK destroyed</span><span class="l-stat-value">{{.ISK}}</span></a>{{end}}

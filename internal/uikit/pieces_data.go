@@ -19,7 +19,7 @@ var dataPieces = []Piece{
 			{".warn", "on a stat: the figure in the warning color (.hot for bad, .ok for good, .todo for something that waits for the reader, in the theme's color)"},
 			{".pos, .neg", "on a figure or its line: good news in green, bad news in red, in the reader's own colors"},
 			{".keep", "on a line under a figure: it stays when the others go"},
-			{".on", "on a stat that is a link: this filter is in force"},
+			{".on", "on a stat that is a link: this filter is in force, and pressing it again clears it"},
 			{".l-stat-value.text", "the figure is words, so it may wrap"},
 			{"--l-stat-color", "on a stat: a color that means something on that page, such as a side in a battle"},
 			{"--fs-stat", "on the row or a stat: the largest step of the type scale a figure may reach. --l-stat-fit is how fast it grows with its tile, 9cqw unless you set it"},
@@ -35,7 +35,7 @@ var dataPieces = []Piece{
 		},
 		Marks: []Mark{
 			{".l-stat", "each figure is a stat, with the same marks as in Stats. One that is a link fills under the pointer"},
-			{".l-focus, .l-flat", "on the card: the line and the light, or no light. It is raised without one"},
+			{".l-focus", "on the card: the bright line along its top, and a faint light in its top left corner. The neutral schemes leave the light out"},
 			{"--fs-stat", "on a stat: the largest step of the type scale its figure may reach"},
 		},
 	},

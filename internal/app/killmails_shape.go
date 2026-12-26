@@ -270,9 +270,10 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 	if net > 0 {
 		netSub = "net +" + humanize.ISKCompact(net) + " ISK"
 	}
-	view.Tiles = []jobTile{
-		{Label: "Kills", Value: strconv.FormatInt(tKills, 10), Sub: killSub, Href: href(map[string]string{"f": "kills"}), On: filter == "kills", Tone: "ok"},
-		{Label: "Losses", Value: strconv.FormatInt(tLosses, 10), Sub: lossSub, Href: href(map[string]string{"f": "losses"}), On: filter == "losses", Tone: "warn"},
+	byKind := func(kind string) string { return href(map[string]string{"f": kind}) }
+	view.Tiles = []figureTile{
+		figureTile{Label: "Kills", Value: strconv.FormatInt(tKills, 10), Sub: killSub, Tone: "km-stat-ok"}.filters(filter, "kills", byKind),
+		figureTile{Label: "Losses", Value: strconv.FormatInt(tLosses, 10), Sub: lossSub, Tone: "km-stat-warn"}.filters(filter, "losses", byKind),
 		{Label: "ISK destroyed", Value: humanize.ISKCompact(tDestroyed), Sub: effSub},
 		{Label: "ISK lost", Value: humanize.ISKCompact(tLost), Sub: netSub},
 	}

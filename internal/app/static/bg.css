@@ -208,6 +208,8 @@ html:is(:not([data-scheme]), [data-scheme="minmatar-v3"]) {
   --row-alt: rgba(255, 255, 255, .038);
   --glass-edge: rgba(255, 255, 255, .1);
   --prose: #c3c6cb;
+  --focus-light: var(--light);
+  --focus-wash: none;
 }
 /* Three schemes have an accent too deep to read as text. */
 html:is([data-scheme="jove"], [data-scheme="soe"], [data-scheme="triglavian"]) { --accent-text: color-mix(in srgb, var(--accent) 70%, #fff); }

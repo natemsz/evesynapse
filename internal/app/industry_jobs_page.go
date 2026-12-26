@@ -118,14 +118,27 @@ func countedOption(value, label string, n int, picked string) module.Option {
 	return module.Option{Value: value, Label: fmt.Sprintf("%s (%s)", label, esi.FormatInt(int64(n))), Selected: value == picked}
 }
 
-type jobTile struct {
+// figureTile is one figure of the split card a list opens with (the
+// "figure" part).
+type figureTile struct {
 	Label string
 	Value string
 	Sub   string
-	Href  string // the tile filters the list, when set
-	On    bool
-	Tone  string // "ok", "warn", "todo" or ""
-	Until string // RFC3339: the value counts down to it
+	Href  string // where it leads: the list it filters, one thing on it
+	On    bool   // its filter is in force
+	Tone  string // the class that colors the figure: "todo", "km-stat-ok"
+	Until string // RFC3339: the note counts down to it
+	Step  bool   // on a narrow page it opens the list, a console's next step
+}
+
+// filters makes the tile a filter: a press sets it to value, or clears it
+// when that is the one in force.
+func (t figureTile) filters(current, value string, href func(string) string) figureTile {
+	if t.On = current == value; t.On {
+		value = ""
+	}
+	t.Href = href(value)
+	return t
 }
 
 type jobFacility struct {
@@ -177,7 +190,7 @@ type jobsView struct {
 	Selector   assetScopeSelector
 	Warming    []string // characters whose job snapshot has not landed
 	Notes      []string // "Name: why the jobs are missing" (a missing scope, a refused fetch)
-	Tiles      []jobTile
+	Tiles      []figureTile
 	Facilities []jobFacility
 	Activities []module.Option
 	States     []module.Option
@@ -313,9 +326,10 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 			runSub += " known so far"
 		}
 	}
-	view.Tiles = []jobTile{
-		{Label: "Running", Value: strconv.Itoa(running), Sub: runSub, Href: jq.href(map[string]string{"state": "active", "job": ""}), On: jq.state == "active"},
-		{Label: "Ready to deliver", Value: strconv.Itoa(ready), Sub: "finished, waiting for delivery", Href: jq.href(map[string]string{"state": "ready", "job": ""}), On: jq.state == "ready", Tone: map[bool]string{true: "todo", false: ""}[ready > 0]},
+	byState := func(state string) string { return jq.href(map[string]string{"state": state, "job": ""}) }
+	view.Tiles = []figureTile{
+		figureTile{Label: "Running", Value: strconv.Itoa(running), Sub: runSub}.filters(jq.state, "active", byState),
+		figureTile{Label: "Ready to deliver", Value: strconv.Itoa(ready), Sub: "finished, waiting for delivery", Tone: map[bool]string{true: "todo", false: ""}[ready > 0]}.filters(jq.state, "ready", byState),
 		{Label: "Install cost, 30 days", Value: humanize.ISKCompact(cost30) + " ISK", Sub: "jobs started in the last 30 days"},
 	}
 	if next != nil {
@@ -323,7 +337,7 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 		if next.ProductTypeID == 0 {
 			name = app.typeNameOrID(ctx, next.BlueprintTypeID)
 		}
-		view.Tiles = append(view.Tiles, jobTile{Label: "Next to finish", Value: name, Sub: next.owner.Name + ", " + humanize.MomentOf(next.EndDate), Until: next.EndDate,
+		view.Tiles = append(view.Tiles, figureTile{Label: "Next to finish", Value: name, Sub: next.owner.Name + ", " + humanize.MomentOf(next.EndDate), Until: next.EndDate,
 			Href: jq.href(map[string]string{"job": strconv.FormatInt(next.JobID, 10)})})
 	}
 

@@ -122,7 +122,7 @@ type industryView struct {
 	All           bool // every character's blueprints, judged for the account
 	Blueprints    module.EconSectionState
 	BlueprintRows []blueprintRow
-	BPTiles       []jobTile
+	BPTiles       []figureTile
 	BPCats        []typedLink      // product categories, the directory
 	BPKinds       []module.NavLink // originals, copies
 	BPInsp        *blueprintInspector
@@ -388,9 +388,10 @@ func (app *Application) shapeBlueprints(ctx context.Context, r *http.Request, sc
 		}
 	}
 	view.BPTotal = len(rows)
-	view.BPTiles = []jobTile{
-		{Label: "Originals", Value: strconv.Itoa(originals), Sub: "unlimited runs", Href: href(cat, "bpo", 0, true), On: kind == "bpo"},
-		{Label: "Copies", Value: strconv.Itoa(copies), Sub: "limited runs", Href: href(cat, "bpc", 0, true), On: kind == "bpc"},
+	byKind := func(kind string) string { return href(cat, kind, 0, true) }
+	view.BPTiles = []figureTile{
+		figureTile{Label: "Originals", Value: strconv.Itoa(originals), Sub: "unlimited runs", Step: true}.filters(kind, "bpo", byKind),
+		figureTile{Label: "Copies", Value: strconv.Itoa(copies), Sub: "limited runs", Step: true}.filters(kind, "bpc", byKind),
 		{Label: "Fully researched", Value: strconv.Itoa(researched), Sub: "originals at ME 10 and TE 20"},
 		{Label: "Product groups", Value: strconv.Itoa(len(catOrder)), Sub: "what the library builds"},
 	}

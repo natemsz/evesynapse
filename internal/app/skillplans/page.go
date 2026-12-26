@@ -141,7 +141,8 @@ type planTimeline struct {
 }
 
 // planQueue is the current queue at the start of the timeline. One much
-// longer than the plan is cut short, to leave the plan room.
+// longer than the plan is cut short, to leave the plan room, and one of
+// minutes is still wide enough to see.
 type planQueue struct {
 	W, Mid string // viewBox units
 	Cut    bool
@@ -151,8 +152,9 @@ type planQueue struct {
 
 const (
 	timelineWidth = 1000.0
+	queueWidthMin = 12.0
 	queueWidthMax = 300.0
-	tickRoom      = 0.12 // the share of the bar a tick's label needs on a phone
+	tickRoom      = 120.0 // what a tick's label needs on a phone
 )
 
 type planSegment struct {
@@ -167,18 +169,21 @@ type planTick struct {
 	Edge  string // "start" or "end" at the strip's own ends
 }
 
-// timelineStep picks a tick step for a total span: whole days when
-// the plan runs past two days, hours below that, never more than
-// about six ticks.
-func timelineStep(total time.Duration) time.Duration {
-	steps := []time.Duration{time.Hour, 2 * time.Hour, 6 * time.Hour, 12 * time.Hour,
-		24 * time.Hour, 48 * time.Hour, 7 * 24 * time.Hour, 14 * 24 * time.Hour, 30 * 24 * time.Hour}
-	for _, st := range steps {
-		if total/st <= 6 {
-			return st
+// timelineStep is the shortest round step between two ticks that leaves
+// each label its room, for a span drawn width wide.
+func timelineStep(span time.Duration, width float64) time.Duration {
+	const day = 24 * time.Hour
+	fits := func(step time.Duration) bool { return float64(step)/float64(span)*width >= tickRoom }
+	for _, step := range []time.Duration{time.Hour, 2 * time.Hour, 6 * time.Hour, 12 * time.Hour, day, 2 * day, 7 * day, 14 * day} {
+		if fits(step) {
+			return step
 		}
 	}
-	return 60 * 24 * time.Hour
+	step := 30 * day
+	for !fits(step) {
+		step *= 2
+	}
+	return step
 }
 
 func tickLabel(d time.Duration) string {
@@ -200,19 +205,24 @@ func buildTimeline(out skillplan.Outcome, now time.Time, rows []skillPlanRow, to
 		tl.Ticks = append(tl.Ticks, planTick{Left: strconv.FormatFloat(at/timelineWidth*100, 'f', 2, 64), Label: label, Edge: edge})
 	}
 
+	date := func(at time.Time) string {
+		if at.Sub(now) > 300*24*time.Hour {
+			return at.UTC().Format("Jan 2006")
+		}
+		return at.UTC().Format("Jan 2")
+	}
+
 	at := 0.0
+	tick(0, "Now", "start")
 	if queue := out.StartsAt.Sub(now); queue > 0 {
 		at = queue.Seconds() / (queue.Seconds() + out.TotalSecond) * timelineWidth
 		tl.Queue = &planQueue{Cut: at > queueWidthMax, Time: humanize.Duration(queue), Ends: humanize.Moment(out.StartsAt)}
-		at = min(at, queueWidthMax)
+		at = min(max(at, queueWidthMin), queueWidthMax)
 		tl.Queue.W, tl.Queue.Mid = units(at), units(at/2)
 	}
 	start, width := at, timelineWidth-at
-	if start == 0 || start >= tickRoom*timelineWidth {
-		tick(0, "Now", "start")
-	}
-	if start >= tickRoom*timelineWidth {
-		tick(start, out.StartsAt.UTC().Format("Jan 2"), "")
+	if start >= tickRoom {
+		tick(start, date(out.StartsAt), "")
 	}
 	for i, st := range out.Steps {
 		w := st.Seconds / out.TotalSecond * width
@@ -224,15 +234,15 @@ func buildTimeline(out skillplan.Outcome, now time.Time, rows []skillPlanRow, to
 		at += w
 	}
 	span := time.Duration(out.TotalSecond * float64(time.Second))
-	for step, t := timelineStep(span), time.Duration(0); ; {
-		t += step
+	step := timelineStep(span, width)
+	for t := step; ; t += step {
 		x := start + float64(t)/float64(span)*width
-		if x > (1-tickRoom)*timelineWidth {
+		if x > timelineWidth-1.5*tickRoom {
 			break
 		}
 		tick(x, tickLabel(t), "")
 	}
-	tick(timelineWidth, out.StartsAt.Add(span).UTC().Format("Jan 2"), "end")
+	tick(timelineWidth, date(out.StartsAt.Add(span)), "end")
 	return tl
 }
 
@@ -655,7 +665,7 @@ func (app *plans) buildPlanDetailEnv(ctx context.Context, env *planBuildEnv, ch 
 			SkillID: s.SkillID,
 			Skill:   nameOrID(names, s.SkillID),
 			Direct:  inPlan[s.SkillID],
-			Squares: module.SkillLevels{Trained: s.FromLevel, Planned: s.ToLevel}.Boxes(),
+			Squares: module.SkillLevels{Trained: min(trainedLevel(graph, ct, s.SkillID), s.FromLevel), Queued: s.FromLevel, Planned: s.ToLevel}.Boxes(),
 			FromTo:  fmt.Sprintf("%s → %s", esi.RomanLevel(s.FromLevel), esi.RomanLevel(s.ToLevel)),
 			SP:      esi.FormatInt(s.SPRemaining),
 			Time:    humanize.Duration(time.Duration(s.Seconds * float64(time.Second))),

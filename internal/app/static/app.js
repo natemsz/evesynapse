@@ -1446,7 +1446,8 @@
   // headings the tabs now carry. Arrow keys move along the list; a
   // URL hash naming a panel, or anything inside one, opens it. A tab
   // the reader picked stays open while the page's address keeps its
-  // path: for another corporation, character or page of rows.
+  // path: for another corporation, character or page of rows. On a list
+  // marked data-tabs="served" the answer to a form decides instead.
   //
   // Link tabs (data-tabs-param, the "ui-tabbar" partial) render
   // visible with the server's choice of panel already showing, each
@@ -1482,6 +1483,7 @@
     var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
     if (!tabs.length) return;
     var linked = list.hasAttribute("data-tabs-param");
+    var served = linked || list.getAttribute("data-tabs") === "served";
     function panelOf(tab) { return document.getElementById(tab.getAttribute("aria-controls")); }
     function select(tab, focus, share) {
       tabs.forEach(function (t) {
@@ -1520,7 +1522,7 @@
     var start = null;
     var hit = tabForTarget(window.location.hash ? window.location.hash.slice(1) : "");
     if (hit && tabs.indexOf(hit.tab) >= 0) start = hit.tab;
-    if (!start && !linked) start = tabs.find(function (t) { return pickedTabs.panels[t.getAttribute("aria-controls")]; });
+    if (!start && !served) start = tabs.find(function (t) { return pickedTabs.panels[t.getAttribute("aria-controls")]; });
     if (!start) {
       tabs.forEach(function (t) {
         if (!start && t.getAttribute("aria-selected") === "true") start = t;

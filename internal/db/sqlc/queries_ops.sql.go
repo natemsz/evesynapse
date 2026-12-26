@@ -423,9 +423,10 @@ func (q *Queries) ListCharacterCorporationsByUser(ctx context.Context, userID in
 }
 
 const listCorpReadersByUser = `-- name: ListCorpReadersByUser :many
-SELECT cc.character_id, cc.corporation_id, COALESCE(f.state = 'ok', false)::boolean AS reads
+SELECT cc.character_id, cc.corporation_id, (s.character_id IS NOT NULL AND f.state IS DISTINCT FROM 'role_missing')::boolean AS reads
 FROM characters c
 JOIN character_corporations cc ON cc.character_id = c.character_id
+LEFT JOIN character_snapshots s ON s.character_id = c.character_id AND s.kind = $1
 LEFT JOIN snapshot_fetch_state f ON f.character_id = c.character_id AND f.kind = $1
 WHERE c.user_id = $2
 `
@@ -441,8 +442,9 @@ type ListCorpReadersByUserRow struct {
 	Reads         bool  `json:"reads"`
 }
 
-// The corporation of each of an account's characters, and whether the last
-// read of one corporation snapshot kind through it worked.
+// The corporation of each of an account's characters, and whether it holds
+// a copy of one corporation snapshot kind that a page may show: a refusal
+// hides the copy (CorpSection).
 func (q *Queries) ListCorpReadersByUser(ctx context.Context, arg ListCorpReadersByUserParams) ([]ListCorpReadersByUserRow, error) {
 	rows, err := q.db.Query(ctx, listCorpReadersByUser, arg.Kind, arg.UserID)
 	if err != nil {

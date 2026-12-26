@@ -92,7 +92,7 @@ var labelKinds = map[string]string{
 	"Neut/s x range": KindEwar, "Web control index": KindEwar,
 	"Siege rep bonus mult": KindRepair, "Smartbomb dmg per GJ": KindSmartbomb,
 	"Speed bonus per sig": KindNavigation,
-	"EM": KindEM, "Thermal": KindThermal, "Kinetic": KindKinetic, "Explosive": KindExplosive,
+	"EM":                  KindEM, "Thermal": KindThermal, "Kinetic": KindKinetic, "Explosive": KindExplosive,
 }
 
 // KindForLabel is the kind of a computed figure by its label, "" when
@@ -220,8 +220,8 @@ var categoryKinds = map[int64]string{
 }
 
 // resistanceName matches the attributes that are a resistance to one
-// damage type, or a bonus to one.
-var resistanceName = regexp.MustCompile(`(?i)(em|thermal|thermic|kinetic|explosive)DamageRes(?:istance|onance)`)
+// damage type, or a bonus to one. The type starts the name or a word in it.
+var resistanceName = regexp.MustCompile(`(^em|^thermal|^thermic|^kinetic|^explosive|E[mM]|Thermal|Thermic|Kinetic|Explosive)(?i:damageres(?:istance|onance))`)
 
 var resistanceKinds = map[string]string{
 	"em": KindEM, "thermal": KindThermal, "thermic": KindThermal, "kinetic": KindKinetic, "explosive": KindExplosive,

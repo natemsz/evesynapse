@@ -208,7 +208,7 @@ func (app *Application) PickCorpPage(ctx context.Context, r *http.Request, kind 
 		if !seen {
 			corps = append(corps, seat.CorporationID)
 		}
-		// One that can read it, and among those the character in use.
+		// One with a copy to show, and among those the character in use.
 		reads, inUse := seats[reader.CharacterID].Reads, ch.CharacterID == active.CharacterID
 		if !seen || seat.Reads && !reads || inUse && seat.Reads == reads {
 			readers[seat.CorporationID] = ch

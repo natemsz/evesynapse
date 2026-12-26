@@ -106,7 +106,7 @@ func TestSummarizeSide(t *testing.T) {
 		t.Fatalf("empty side = %+v, want zero", got)
 	}
 	sell := summarizeSide([]float64{8, 4, 6, 2}, false, 0)
-	if sell.Best != 2 || sell.Far != 8 || sell.Orders != 4 {
+	if sell.Best != 2 || sell.Far != 8 || sell.Orders != 4 || sell.Low90 != 2 || sell.High90 != 8 {
 		t.Errorf("sell side = %+v", sell)
 	}
 	buy := summarizeSide([]float64{2, 8, 4, 6}, true, 0)

@@ -313,6 +313,18 @@ func TestCorpListsGoWhenTheLoginLapses(t *testing.T) {
 	}
 	_, body := getPage(t, app, sessionCookie(t, app, user.ID, fixtureCharA, "Fixture Ceo"), "/corporations/assets/")
 	mustContain(t, "assets with a lapsed login", body, "EVE sign-in has expired or was revoked", `href="/auth/eve?character=90000001"`)
+
+	// With a colleague on the account who holds a copy, the page reads
+	// that one, even when the last fetch through this character worked.
+	for _, id := range []int64{fixtureCharA, working} {
+		if err := q.UpsertCharacterCorporation(ctx, db.UpsertCharacterCorporationParams{CharacterID: id, CorporationID: fixtureCorpA, UpdatedAt: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app.recordCorpFetchState(ctx, fixtureCharA, esi.SnapCorpAssets, "ok", "")
+	if _, body = getPage(t, app, sessionCookie(t, app, user.ID, fixtureCharA, "Fixture Ceo"), "/corporations/assets/"); strings.Contains(body, "expired or was revoked") {
+		t.Error("the page asks for a sign-in while another character holds the list")
+	}
 }
 
 // TestCorpPagesRenderFromSnapshots is the render-layer proof:

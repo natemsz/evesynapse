@@ -74,17 +74,6 @@ func templateItemRef(typeID any, name string) itemsheet.ItemRef {
 	return itemsheet.NewItemRef(id, name)
 }
 
-// publicItemLink is the link the crawler-safe templates use.
-// It targets the same Item Database type page as itemLink,
-// that page is public, so anonymous readers land on the one
-// canonical item page rather than a public twin.
-func publicItemLink(typeID int64, name string) template.HTML {
-	if typeID <= 0 || name == "" {
-		return template.HTML(html.EscapeString(name))
-	}
-	return template.HTML(fmt.Sprintf(`<a href="/items/type/%d/">%s</a>`, typeID, html.EscapeString(name)))
-}
-
 // itemSublink is itemLink carrying the sublink class: a link
 // that sits in a card directly under a header that is itself
 // a link (the ship line under a fit card's name) keeps the
@@ -343,7 +332,6 @@ func linkFuncMap() template.FuncMap {
 		"gallery":        galleryURL,
 		"fullWallpapers": fullWallpapers,
 		"itemLink":       itemLink,
-		"publicItemLink": publicItemLink,
 		"itemSublink":    itemSublink,
 		"charLink":       charLink,
 		"killCharLink":   killCharLink,

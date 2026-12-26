@@ -516,22 +516,13 @@ func (app *Application) fleetRuleChoices(ctx context.Context, v fleetViewer, own
 		out = append(out, eveRoleChoices()...)
 	}
 	for _, value := range keep {
-		if value == "" || hasWhoChoice(out, value) {
+		if value == "" || slices.ContainsFunc(out, func(c whoChoice) bool { return c.Value == value }) {
 			continue
 		}
 		kind, ref := splitRuleValue(value)
 		out = append(out, whoChoice{value, app.ruleWho(ctx, owner, db.DiscordRoleRule{Kind: kind, Ref: ref})})
 	}
 	return out
-}
-
-func hasWhoChoice(choices []whoChoice, value string) bool {
-	for _, c := range choices {
-		if c.Value == value {
-			return true
-		}
-	}
-	return false
 }
 
 // splitRuleValue reads a "kind" or "kind:ref".

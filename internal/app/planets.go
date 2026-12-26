@@ -467,7 +467,7 @@ func displayPlanetType(raw string) string { return module.DisplayPlanetType(raw)
 // unrecorded, a recorded colonies refusal says so. A character
 // that re-linked (scope present) is never flagged.
 func (app *Application) piNotEnabled(ctx context.Context, ch db.Character) bool {
-	if characterHasScope(ch, planetScope) {
+	if module.CharacterHasScope(ch, planetScope) {
 		return false
 	}
 	if len(scopeSet(ch.Scopes)) > 0 {

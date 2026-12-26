@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"evesynapse/internal/app/module"
 	"fmt"
 	"strings"
 	"time"
@@ -38,7 +39,7 @@ var errFleetFightGone = errors.New("a fight was removed during the build")
 
 // fleetReportWindow is the time a fleet's logs and mails can fall in.
 func fleetReportWindow(op db.Op) (time.Time, time.Time) {
-	return op.StartsAt.UTC().Add(-opCaptureLead), opEnd(op).UTC().Add(opCaptureTail)
+	return op.StartsAt.UTC().Add(-opCaptureLead), module.OpEnd(op).UTC().Add(opCaptureTail)
 }
 
 // refreshFleetReports is the worker's pass. Local reads only; no ESI

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"evesynapse/internal/app/module"
 	"fmt"
 	"sort"
 	"time"
@@ -303,13 +304,6 @@ type foresightStats struct {
 	PerCycle  int
 }
 
-func percentOf(part, whole int64) string {
-	if whole <= 0 {
-		return "—"
-	}
-	return fmt.Sprintf("%d%%", (part*100+whole/2)/whole)
-}
-
 func (app *Application) foresightStats(ctx context.Context, now time.Time) *foresightStats {
 	stats := &foresightStats{Off: app.cfg.foresightOff, Days: int(foresightLearnWindow / (24 * time.Hour)), PerCycle: app.cfg.foresightFetches}
 	if stats.Off {
@@ -329,7 +323,7 @@ func (app *Application) foresightStats(ctx context.Context, now time.Time) *fore
 		r := found[kind.ID]
 		stats.Rows = append(stats.Rows, foresightRow{
 			Event: kind.Title, Events: r.Events, Targets: r.Targets, Calls: r.Calls, Opened: r.Opened,
-			HitRate: percentOf(r.Opened, r.Resolved), Warm: percentOf(r.OpenedWarm, r.Opened),
+			HitRate: module.PercentOf(r.Opened, r.Resolved), Warm: module.PercentOf(r.OpenedWarm, r.Opened),
 			Chance: fmt.Sprintf("%.0f%%", odds.chance(kind.ID)*100),
 		})
 		stats.Calls += r.Calls

@@ -15,10 +15,7 @@ import (
 	"net/http"
 	"os"
 
-	"fmt"
 	"github.com/go-chi/chi/v5"
-	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -107,29 +104,6 @@ func StateFor(deps module.Deps) *Mod {
 	}
 	v, _ := states.LoadOrStore(deps, &Mod{Deps: deps, Queries: deps.DB()})
 	return v.(*Mod)
-}
-
-func percentOf(part, whole int64) string {
-	if whole <= 0 {
-		return "—"
-	}
-	return fmt.Sprintf("%d%%", (part*100+whole/2)/whole)
-}
-
-// intSetting reads a whole-number setting: the default when it is unset
-// or not a positive whole number (which the log says), else the number
-// kept between lo and hi.
-func intSetting(name, raw string, lo, hi, unset int) int {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return unset
-	}
-	n, err := strconv.Atoi(raw)
-	if err != nil || n <= 0 {
-		logging.Warnf("evesynapse: %s=%q is not a whole number; using the default", name, raw)
-		return unset
-	}
-	return min(max(n, lo), hi)
 }
 
 // oneFetch is a fetch allowance of a fixed size, for a check that is not

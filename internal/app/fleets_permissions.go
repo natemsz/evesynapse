@@ -2,6 +2,7 @@ package app
 
 import (
 	"net/http"
+	"slices"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -57,15 +58,6 @@ func (app *Application) handOverChoices(r *http.Request, v fleetViewer, owner or
 	return out
 }
 
-func hasPermissionChoice(choices []permissionChoice, value string) bool {
-	for _, c := range choices {
-		if c.Value == value {
-			return true
-		}
-	}
-	return false
-}
-
 func (app *Application) handleFleetPermissions(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	v := app.fleetViewerFor(ctx)
@@ -113,7 +105,8 @@ func (app *Application) handleFleetPermissionsSave(w http.ResponseWriter, r *htt
 		choices = append(choices, handOver{permSRP, r.PostForm.Get("srp_who")})
 	}
 	for _, choice := range choices {
-		if !hasPermissionChoice(app.handOverChoices(r, v, owner, choice.permission), choice.value) {
+		offered := app.handOverChoices(r, v, owner, choice.permission)
+		if !slices.ContainsFunc(offered, func(c permissionChoice) bool { return c.Value == choice.value }) {
 			back("That cannot be handed to the choice made; nothing was saved.")
 			return
 		}

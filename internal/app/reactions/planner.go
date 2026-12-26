@@ -1004,10 +1004,10 @@ func (r *planRun) buildStages() chainmap.Map {
 				if len(parents) > 2 {
 					c.Note += " (+" + strconv.Itoa(len(parents)-2) + ")"
 				}
-				c.FeedsIDs = joinIDs(parents)
+				c.FeedsIDs = module.JoinIDs(parents)
 			}
 			if kids := usesMap[id]; len(kids) > 0 {
-				c.UsesIDs = joinIDs(kids)
+				c.UsesIDs = module.JoinIDs(kids)
 			}
 			c.Cost = "-"
 			switch {
@@ -1210,14 +1210,6 @@ func (p *pageCtx) planHref(v *plannerView, set map[string]string) string {
 		m[k] = val
 	}
 	return p.href(plannerPath, m)
-}
-
-func joinIDs(ids []int64) string {
-	parts := make([]string, len(ids))
-	for i, id := range ids {
-		parts[i] = strconv.FormatInt(id, 10)
-	}
-	return strings.Join(parts, ",")
 }
 
 func (r *planRun) buildSummary() {

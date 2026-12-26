@@ -404,7 +404,7 @@ func srpPolicySummary(p db.SrpPolicy) string {
 		parts = append(parts, "The handler decides the amount")
 	}
 	if p.MaxPayout > 0 {
-		parts = append(parts, "up to "+srpISK(p.MaxPayout))
+		parts = append(parts, "up to "+module.WholeISK(p.MaxPayout))
 	}
 	if p.RequiresDoctrine {
 		parts = append(parts, "doctrine ships only")

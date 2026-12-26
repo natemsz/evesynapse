@@ -29,7 +29,7 @@ func (app *Application) OwnerHead(ctx context.Context, owner standing.Owner, opt
 	switch owner.Kind {
 	case ownerCorporation:
 		head.Name = app.CorpDisplayName(ctx, owner.ID)
-		add(module.OwnerSettings, corpAddress(corpSettingsPath, owner.ID))
+		add(module.OwnerSettings, module.CorpAddress(corpSettingsPath, owner.ID))
 	case ownerCommunity:
 		community, err := app.queries.GetCommunity(ctx, owner.ID)
 		if err != nil {

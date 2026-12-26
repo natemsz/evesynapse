@@ -1,6 +1,7 @@
 package buildplanner
 
 import (
+	"evesynapse/internal/app/module"
 	"fmt"
 	"net/http"
 	"time"
@@ -21,7 +22,7 @@ func (app *planner) servePlannerCSV(w http.ResponseWriter, plan *planView) {
 		for _, line := range list {
 			row := []string{line.Name, esi.FormatInt(line.Qty), "no price data", ""}
 			if line.Known {
-				row[2], row[3] = isk(float64(line.Unit)/100), isk(float64(line.Cost)/100)
+				row[2], row[3] = module.ISK(float64(line.Unit)/100), module.ISK(float64(line.Cost)/100)
 			}
 			rows = append(rows, row)
 		}
@@ -45,14 +46,14 @@ func csvRow(n *buildplan.Node, name string) []string {
 		took = humanize.Duration(time.Duration(n.TimeSeconds) * time.Second)
 		cost = "partial"
 		if n.CostComplete {
-			cost = isk(n.LineCost)
+			cost = module.ISK(n.LineCost)
 		}
 		if n.BvBApplicable && n.PriceKnown {
 			switch {
 			case n.BvBDelta > 0:
-				saves = "Build saves " + isk(n.BvBDelta)
+				saves = "Build saves " + module.ISK(n.BvBDelta)
 			case n.BvBDelta < 0:
-				saves = "Buy saves " + isk(-n.BvBDelta)
+				saves = "Buy saves " + module.ISK(-n.BvBDelta)
 			default:
 				saves = "Even"
 			}
@@ -60,7 +61,7 @@ func csvRow(n *buildplan.Node, name string) []string {
 	case n.Shortfall > 0:
 		toBuy, unitPrice = esi.FormatInt(n.Shortfall), "no price data"
 		if n.PriceKnown {
-			unitPrice, cost = isk(n.UnitPrice), isk(n.LineCost)
+			unitPrice, cost = module.ISK(n.UnitPrice), module.ISK(n.LineCost)
 		}
 	}
 	return []string{name, perRun, esi.FormatInt(n.RequiredQty), have, toBuy, build, research, took, unitPrice, cost, saves}

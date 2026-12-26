@@ -13,6 +13,7 @@ package swarm
 import (
 	"context"
 	"errors"
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/humanize"
 	"net/http"
 	"strconv"
@@ -122,7 +123,7 @@ func (app *Mod) LoadSwarmPeers(ctx context.Context) []SwarmPeerRow {
 			ID: p.InstanceID, Display: app.SwarmDisplayPeer(p.InstanceID, p.BaseUrl, p.Source),
 			URL: p.BaseUrl, Source: p.Source,
 			Approved: p.Approved, Excluded: p.Excluded,
-			Trust: percentOf(SwarmTrustPercent(p.GoodChecks, p.BadChecks), 100),
+			Trust: module.PercentOf(SwarmTrustPercent(p.GoodChecks, p.BadChecks), 100),
 			Good:  esi.FormatInt(p.GoodChecks), Bad: esi.FormatInt(p.BadChecks),
 		}
 		row.ShowAddress = row.Display == p.BaseUrl

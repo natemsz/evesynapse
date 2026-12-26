@@ -140,7 +140,7 @@ func (app *mod) handleSRPDecide(w http.ResponseWriter, r *http.Request) {
 		if !decide(srpPaid, payout) {
 			return
 		}
-		message := "Marked paid: " + srpISK(payout) + " to " + app.srpPilot(ctx, req.CharacterID) + "."
+		message := "Marked paid: " + module.WholeISK(payout) + " to " + app.srpPilot(ctx, req.CharacterID) + "."
 		if r.Form.Get("mail") == "1" && (!req.UserID.Valid || req.UserID.Int64 != userID) {
 			req.Payout, req.HandlerNote = payout, note
 			message += " " + app.srpMailPaid(ctx, actor, req)
@@ -176,7 +176,7 @@ func (app *mod) srpMailPaid(ctx context.Context, actor module.CorpActor, req db.
 	if op, err := app.queries.GetOp(ctx, req.OpID); err == nil {
 		lines = append(lines, "Fleet: "+html.EscapeString(op.Title))
 	}
-	lines = append(lines, "Paid: "+srpISK(req.Payout))
+	lines = append(lines, "Paid: "+module.WholeISK(req.Payout))
 	if req.HandlerNote != "" {
 		lines = append(lines, "Note: "+html.EscapeString(req.HandlerNote))
 	}
@@ -229,12 +229,12 @@ func (app *mod) handleSRPPayList(w http.ResponseWriter, r *http.Request) {
 			op, _ = app.queries.GetOp(ctx, req.OpID)
 			ops[req.OpID] = op
 		}
-		amount := srpISK(req.SuggestedPayout)
+		amount := module.WholeISK(req.SuggestedPayout)
 		if amount == "" {
 			amount = "no estimate"
 		}
 		if req.PreviousPayout > 0 {
-			amount += " (already paid " + srpISK(req.PreviousPayout) + ")"
+			amount += " (already paid " + module.WholeISK(req.PreviousPayout) + ")"
 		}
 		lines = append(lines, fmt.Sprintf(`<a href="showinfo:%d//%d">%s</a>: %s, %s, op %s on %s`,
 			eveCharacterType, req.CharacterID, html.EscapeString(app.srpPilot(ctx, req.CharacterID)), amount,

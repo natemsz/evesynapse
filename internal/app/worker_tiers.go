@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"evesynapse/internal/app/module"
 	"net/http"
 	"strconv"
 	"sync"
@@ -373,7 +374,7 @@ const (
 // parseWorkerFetches reads WORKER_FETCHES_PER_CYCLE: 0 (use the
 // default) when unset or unreadable, else the number kept in bounds.
 func parseWorkerFetches(raw string) int {
-	return intSetting("WORKER_FETCHES_PER_CYCLE", raw, minFetchesPerCycle, mostFetchesPerCycle, 0)
+	return module.IntSetting("WORKER_FETCHES_PER_CYCLE", raw, minFetchesPerCycle, mostFetchesPerCycle, 0)
 }
 
 // fetchesPerCycle is the character pass's fetch allowance for a cycle:

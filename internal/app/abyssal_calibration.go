@@ -17,7 +17,7 @@ type abyssalCalibration struct {
 }
 
 func newAbyssalCalibration(now time.Time, corpus map[string][]db.ListAbyssalCorpusByGroupNamesRow, scores, prices map[int64]float64) *abyssalCalibration {
-	// How many of each family's comps each seller lists (used by legacy factor).
+	// How many of each family's comps each seller lists, for DynamicsWeight.
 	sellerCount := map[string]map[int64]int{}
 	for fam, rows := range corpus {
 		m := map[int64]int{}
@@ -95,8 +95,8 @@ func (batch *abyssalCalibration) compsFor(family string, selfID int64) []abyssal
 			}
 		}
 		w := rawW
-		// One seller's listings share one voice that grows
-		// only with the square root of how many they list (legacy factor).
+		// One seller's listings share one voice in the market factor,
+		// which grows only with the square root of how many they list.
 		if r.IssuerID.Valid {
 			if n := batch.sellerCounts[family][r.IssuerID.Int64]; n > 1 {
 				w /= math.Sqrt(float64(n))

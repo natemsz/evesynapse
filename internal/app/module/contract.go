@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -240,12 +241,7 @@ const (
 
 // CharacterHasScope reports whether a linked character granted a scope.
 func CharacterHasScope(ch db.Character, scope string) bool {
-	for _, s := range strings.Fields(ch.Scopes) {
-		if s == scope {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(strings.Fields(ch.Scopes), scope)
 }
 
 // Op timing the corporation modules match losses and fits to.

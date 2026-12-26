@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"evesynapse/internal/app/module"
+	"evesynapse/internal/fitview"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -880,7 +881,7 @@ func (bb *briefingBuilder) industryLines(ctx context.Context, b *charSnaps, pref
 		}
 
 		if b.skillsKnown && len(b.jobs) > 0 {
-			have, used := slotMaxFor(briefingSkillLevels(b.skills)), slotsUsed(b.jobs, now)
+			have, used := slotMaxFor(fitview.ActiveSkillLevels(b.skills)), slotsUsed(b.jobs, now)
 			manufMax, researchMax := have[slotManufacturing], have[slotScience]
 			if idle := manufMax - used[slotManufacturing]; idle > 0 {
 				bb.add(briefingKey(b.ch.CharacterID, "idle-manufacturing"), briefingIdleSlots, time.Time{},
@@ -1307,16 +1308,6 @@ func (app *Application) SlotSkillIDs(ctx context.Context) map[string]int64 {
 		}
 	}
 	return out
-}
-
-// briefingSkillLevels maps a trained-skills snapshot to skill ID
-// → active level (the level its bonuses run at).
-func briefingSkillLevels(skills esi.Skills) map[int64]int {
-	levels := make(map[int64]int, len(skills.Skills))
-	for _, s := range skills.Skills {
-		levels[s.SkillID] = s.ActiveSkillLevel
-	}
-	return levels
 }
 
 // industryDoneAt is when an industry job finished: the recorded

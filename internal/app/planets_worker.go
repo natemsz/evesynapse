@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"evesynapse/internal/app/module"
 	"net/http"
 	"time"
 
@@ -97,7 +98,7 @@ func (app *Application) fetchPlanetsKind(ctx context.Context, ch db.Character, a
 	// A recorded scope refusal backs the kind off, unless the
 	// character has since re-linked with the scope, in which
 	// case retrying now is exactly what the user is waiting for.
-	if !characterHasScope(ch, planetScope) && app.refusalSettled(ctx, ch.CharacterID, esi.SnapPlanets) {
+	if !module.CharacterHasScope(ch, planetScope) && app.refusalSettled(ctx, ch.CharacterID, esi.SnapPlanets) {
 		return corpFetchSkipped
 	}
 
@@ -137,7 +138,7 @@ func (app *Application) warmPlanetLayouts(ctx context.Context, ch db.Character, 
 	if !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapPlanets, &colonies) {
 		return 0, false // no colonies list yet; nothing to detail
 	}
-	hasScope := characterHasScope(ch, planetScope)
+	hasScope := module.CharacterHasScope(ch, planetScope)
 
 	for _, colony := range colonies {
 		if fetched >= maxPlanetLayoutsPerCycle {

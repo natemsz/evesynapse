@@ -582,7 +582,7 @@ func (s *demoSeed) writeDemoCorpReports(ctx context.Context) error {
 			return fmt.Errorf("%q: %w", f.title, err)
 		}
 		f.seats[0].Wing, f.seats[0].Squad, f.seats[0].Position = -1, -1, "fleet_commander"
-		start, end := op.StartsAt.UTC(), opEnd(op).UTC()
+		start, end := op.StartsAt.UTC(), module.OpEnd(op).UTC()
 		for _, seenAt := range []time.Time{start.Add(3 * time.Minute), end.Add(-4 * time.Minute)} {
 			if _, err := q.UpsertFleetAttendance(ctx, s.demoSeatsParams(op.ID, f.seats, []int64{f.system}, seenAt)); err != nil {
 				return err

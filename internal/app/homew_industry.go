@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"evesynapse/internal/fitview"
 	"fmt"
 	"sort"
 	"time"
@@ -156,7 +157,7 @@ func buildIndustryWidget(ctx context.Context, app *Application, in *widgetInput)
 				skillsMissing++
 				continue
 			}
-			m, u := slotMaxFor(briefingSkillLevels(b.skills)), slotsUsed(b.jobs, now)
+			m, u := slotMaxFor(fitview.ActiveSkillLevels(b.skills)), slotsUsed(b.jobs, now)
 			for c := range m {
 				have[c] += m[c]
 				used[c] += u[c]

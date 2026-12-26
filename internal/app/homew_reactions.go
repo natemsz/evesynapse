@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"evesynapse/internal/fitview"
 	"fmt"
 	"math"
 	"sort"
@@ -201,7 +202,7 @@ func buildReactionsWidget(ctx context.Context, app *Application, in *widgetInput
 		}
 		if b.skillsKnown {
 			v.Known = true
-			sk := briefingSkillLevels(b.skills)
+			sk := fitview.ActiveSkillLevels(b.skills)
 			m := slotMaxFor(sk)[slotReactions]
 			have += m
 			lv := sk[reactionplan.ReactionsSkill]

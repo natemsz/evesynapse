@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"evesynapse/internal/app/module"
 	"fmt"
 	"html/template"
 	"math"
@@ -326,16 +327,6 @@ func (st assetPageState) inScope(id int64) bool {
 	return false
 }
 
-// joinIDList renders a character ID set the way the scope
-// parameter carries it: comma-separated.
-func joinIDList(ids []int64) string {
-	parts := make([]string, len(ids))
-	for i, id := range ids {
-		parts[i] = strconv.FormatInt(id, 10)
-	}
-	return strings.Join(parts, ",")
-}
-
 // scopeParam is the scope parameter's value for the current
 // set. The explicit empty scope (nothing selected) spells
 // itself "none", so links built from it keep the state.
@@ -343,7 +334,7 @@ func (st assetPageState) scopeParam() string {
 	if !st.scopeAll && len(st.scopeIDs) == 0 {
 		return "none"
 	}
-	return joinIDList(st.scopeIDs)
+	return module.JoinIDs(st.scopeIDs)
 }
 
 var assetTabs = []struct{ id, label string }{

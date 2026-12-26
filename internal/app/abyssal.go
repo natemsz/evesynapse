@@ -892,8 +892,9 @@ type abyssalComp struct {
 	// LadderValue is the comp's own uncalibrated ladder figure
 	// from its last scoring; 0 when it has none.
 	LadderValue float64
-	// DynamicsWeight is the comp's prior say for the legacy bounded
-	// factor: exit dynamics, recency, attribution and 1/sqrt(n) seller share.
+	// DynamicsWeight is how much the comp counts in the market factor
+	// over the ladder: exit dynamics, recency, attribution and
+	// 1/sqrt(n) seller share.
 	DynamicsWeight float64
 	// RawWeight is the pre-seller-normalization sighting weight for
 	// xgoboost (which applies wall collapse, 15% seller cap, and n_eff scaling).
@@ -934,8 +935,6 @@ type abyssalEstimateInput struct {
 	// least this good; 0 when unknown. It caps the figure.
 	Recreation float64
 	Comps      []abyssalComp // same family, the item itself excluded
-	// Learned is the legacy learned multiplier over the ladder; 0 when unused.
-	Learned float64
 	// DirectEst, DirectLow, DirectHigh carry a direct price prediction
 	// and calibrated conformal interval from xgoboost when its model
 	// passed the forward holdout gate (DirectEst > 0).
@@ -1483,12 +1482,6 @@ func estimateAbyssal(in abyssalEstimateInput) abyssalEstimate {
 	if in.HasIndex {
 		if logV, sd, lo, hi, scope, ok := abyssalLadderPrice(in.Index, in.Rungs); ok {
 			factor, _, sdCal := abyssalMarketCalibration(usable)
-			if in.Learned > 0 {
-				// The learned correction replaces the factor; its
-				// uncertainty is its measured error (the floor below).
-				factor, sdCal = in.Learned, 0
-				est.MarketBasis = "learned"
-			}
 			ladder := math.Exp(logV)
 			value := ladder * factor
 			total := math.Sqrt(sd*sd + sdCal*sdCal)
@@ -1762,13 +1755,12 @@ func abyssalAttributedAsk(a abyssalAttribution) (ask, weight float64, ok bool) {
 	return a.Price - a.OtherValue, 1 - a.OtherValue/a.Price, true
 }
 
-// abyssalAgeHalfLife: PR #905 gentle variant 60-day floor so
-// balance patches and meta shifts still decay while thin and
-// high-tier families retain enough training weight.
+// abyssalAgeHalfLife is long enough that balance patches and meta shifts still decay while thin and
+// high-tier families keep enough training weight.
 const abyssalAgeHalfLife = 60 * 24 * time.Hour
 
 // abyssalLiveCensFracCap bounds partial right-censoring on stale
-// live listings (PR #905 gentle variant).
+// live listings.
 const abyssalLiveCensFracCap = 0.35
 
 // abyssalLiveCensFrac returns the partial censoring fraction for a

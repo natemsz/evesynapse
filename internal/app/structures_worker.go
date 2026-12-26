@@ -116,7 +116,7 @@ type structureResolverPool struct {
 func (app *Application) structureResolvers(ctx context.Context, characters []db.Character) structureResolverPool {
 	pool := structureResolverPool{corpOf: map[int64]int64{}}
 	for _, ch := range characters {
-		if !app.characterMaySync(ctx, ch) || !characterHasScope(ch, structureScope) {
+		if !app.characterMaySync(ctx, ch) || !module.CharacterHasScope(ch, structureScope) {
 			continue
 		}
 		if app.refusalSettled(ctx, ch.CharacterID, structureNamesKind) {

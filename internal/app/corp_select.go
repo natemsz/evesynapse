@@ -109,14 +109,6 @@ func (app *Application) PickOwner(ctx context.Context, r *http.Request, offered 
 	return active, options, true
 }
 
-// corpAddress is a corporation page's address for one corporation.
-func corpAddress(path string, corp int64) string {
-	if corp == 0 {
-		return path
-	}
-	return path + "?corporation=" + strconv.FormatInt(corp, 10)
-}
-
 // freeSRPPolicyName is a name no policy of the owner has.
 func freeSRPPolicyName(policies []db.SrpPolicy) string {
 	name := "Standard"
@@ -193,7 +185,7 @@ func (app *Application) handleCorpSettingsSave(w http.ResponseWriter, r *http.Re
 	userID := app.userID(ctx)
 	_ = r.ParseForm()
 	corp, _ := strconv.ParseInt(r.Form.Get("corporation"), 10, 64)
-	back := app.flashBack(w, r, corpAddress(corpSettingsPath, corp))
+	back := app.flashBack(w, r, module.CorpAddress(corpSettingsPath, corp))
 	st, err := app.StandingFor(ctx, userID)
 	if err != nil || corp == 0 || !st.Directs(corp) {
 		app.flashBack(w, r, corpSettingsPath)("Only a director or the CEO of the corporation can change its settings.")

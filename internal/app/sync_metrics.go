@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"evesynapse/internal/app/module"
 	"time"
 
 	"evesynapse/internal/esi"
@@ -94,13 +95,13 @@ func (app *Application) serveMetrics(ctx context.Context, now time.Time) *serveM
 	app.serveMu.Unlock()
 	if renders > 0 {
 		view.RendersFull = true
-		view.Renders = percentOf(int64(full), int64(renders)) +
+		view.Renders = module.PercentOf(int64(full), int64(renders)) +
 			" fully loaded (" + esi.FormatInt(int64(full)) + " of " + esi.FormatInt(int64(renders)) + " this run)"
 	}
 	if views > 0 {
 		view.AgeFull = true
-		view.Age = percentOf(int64(hour), int64(views)) + " under an hour old, " +
-			percentOf(int64(older), int64(views)) + " over a day old (" +
+		view.Age = module.PercentOf(int64(hour), int64(views)) + " under an hour old, " +
+			module.PercentOf(int64(older), int64(views)) + " over a day old (" +
 			esi.FormatInt(int64(views)) + " views)"
 	}
 	if pilots := app.activity.activePilots(); pilots > 0 {
@@ -120,14 +121,14 @@ func (app *Application) serveMetrics(ctx context.Context, now time.Time) *serveM
 			Kind:    guessKindLabel(row.Kind),
 			Queued:  esi.FormatInt(row.Queued),
 			Opened:  esi.FormatInt(row.Opened),
-			HitRate: percentOf(row.Opened, row.Queued),
+			HitRate: module.PercentOf(row.Opened, row.Queued),
 		})
 		queued += row.Queued
 		opened += row.Opened
 	}
 	if queued > 0 {
 		view.GuessesLine = esi.FormatInt(queued) + " guesses, " + esi.FormatInt(opened) +
-			" opened (" + percentOf(opened, queued) + ") over the last 7 days"
+			" opened (" + module.PercentOf(opened, queued) + ") over the last 7 days"
 	}
 	return view
 }

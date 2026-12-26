@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"evesynapse/internal/app/module"
 	"fmt"
 	"net/http"
 	"slices"
@@ -279,7 +280,7 @@ type opAttendance struct {
 // captureExplanation words the capture state for the op's page.
 func captureExplanation(op db.Op, fc string, now time.Time, recorded int) string {
 	started := !now.Before(op.StartsAt.Add(-opCaptureLead))
-	over := now.After(opEnd(op).Add(opCaptureTail))
+	over := now.After(module.OpEnd(op).Add(opCaptureTail))
 	switch op.CaptureStatus {
 	case captureRunning:
 		if over {

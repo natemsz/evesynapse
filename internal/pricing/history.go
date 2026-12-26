@@ -528,7 +528,8 @@ func weightedMedian(items []weightedVal) float64 {
 	return items[n-1].v
 }
 
-func clamp(v, lo, hi float64) float64 {
+// clamp keeps v between lo and hi.
+func clamp[T int | float64](v, lo, hi T) T {
 	if v < lo {
 		return lo
 	}

@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
+	"evesynapse/internal/app/module"
 	"fmt"
 	"time"
 
 	db "evesynapse/internal/db/sqlc"
-	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
 )
@@ -23,14 +23,6 @@ const (
 	srpDenied       = "denied"
 	srpNotifyWindow = 14 * 24 * time.Hour
 )
-
-// srpISKText writes an amount in whole ISK; nothing where there is none.
-func srpISKText(v float64) string {
-	if v <= 0 {
-		return ""
-	}
-	return esi.FormatInt(int64(v+0.5)) + " ISK"
-}
 
 // srpPilotName names a pilot: by the linked character's name, else however
 // the character is known.
@@ -117,7 +109,7 @@ func (app *Application) notifySRPEvents(ctx context.Context, c *notifyCollector,
 			title += " (" + req.HandlerNote + ")"
 		}
 		if req.Status == srpPaid {
-			title = "SRP paid: " + app.typeNameOrID(ctx, req.ShipTypeID) + ", " + srpISKText(req.Payout)
+			title = "SRP paid: " + app.typeNameOrID(ctx, req.ShipTypeID) + ", " + module.WholeISK(req.Payout)
 		}
 		c.add(notifyEvent{
 			Kind: notifySRPDone, CharacterID: req.CharacterID, Source: answered,

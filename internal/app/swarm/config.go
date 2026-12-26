@@ -16,6 +16,7 @@ package swarm
 // ---------------------------------------------------------------------------
 
 import (
+	"evesynapse/internal/app/module"
 	"fmt"
 	"net"
 	"net/url"
@@ -156,5 +157,5 @@ func SwarmHostIsLoopback(host string) bool {
 // unreadable means the default; anything outside 12–168 hours is
 // kept in bounds (which the log says).
 func ParseSwarmGossipHours(raw string) int {
-	return intSetting("SHARED_CACHE_GOSSIP_HOURS", raw, MinSwarmGossipHours, MaxSwarmGossipHours, DefaultSwarmGossipHours)
+	return module.IntSetting("SHARED_CACHE_GOSSIP_HOURS", raw, MinSwarmGossipHours, MaxSwarmGossipHours, DefaultSwarmGossipHours)
 }

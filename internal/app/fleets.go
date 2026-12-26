@@ -60,11 +60,6 @@ const (
 	planPath    = "/fleets/plan"
 )
 
-// opEnd is when a fleet is over.
-func opEnd(op db.Op) time.Time {
-	return op.StartsAt.Add(time.Duration(op.DurationMinutes) * time.Minute)
-}
-
 func opURL(id int64) string { return module.OpURL(id) }
 
 func fleetSharePath(token string) string { return "/f/" + url.PathEscape(token) + "/" }
@@ -391,7 +386,7 @@ func (app *Application) handleOpEdit(w http.ResponseWriter, r *http.Request) {
 		ID: op.ID, Title: op.Title, Description: op.Description,
 		StartsAt: op.StartsAt.UTC().Format(opDateTimeLayout), Duration: op.DurationMinutes,
 		Doctrine: op.Doctrine, DoctrineID: op.DoctrineID, DoctrineMode: op.DoctrineMode,
-		DoctrineLocked: opEnd(op).Before(time.Now()), FormUp: op.FormUp,
+		DoctrineLocked: module.OpEnd(op).Before(time.Now()), FormUp: op.FormUp,
 		CanSetAccess: a.Plan, Type: op.FleetType, Visibility: op.Visibility, JoinGate: op.JoinGate, SignIn: op.SignIn,
 		RosterPublic: op.RosterPublic, ViewRule: ruleMember, JoinRule: ruleMember,
 		SRPPolicyID: op.SrpPolicyID.Int64,
@@ -497,7 +492,7 @@ func (app *Application) handleOpSave(w http.ResponseWriter, r *http.Request) {
 	if !fcOK {
 		form.Errors = append(form.Errors, "Choose the character that will run the fleet: one of yours in "+app.OwnerName(ctx, owner)+".")
 	}
-	if id != 0 && opEnd(existing).Before(time.Now()) {
+	if id != 0 && module.OpEnd(existing).Before(time.Now()) {
 		// What a finished fleet flew stays as it was.
 		form.Doctrine, form.DoctrineID, form.DoctrineMode, form.DoctrineLocked = existing.Doctrine, existing.DoctrineID, existing.DoctrineMode, true
 	} else {
@@ -563,7 +558,7 @@ func (app *Application) handleOpSave(w http.ResponseWriter, r *http.Request) {
 			if value == "" {
 				value = ruleMember
 			}
-			if !hasWhoChoice(choices, value) {
+			if !slices.ContainsFunc(choices, func(c whoChoice) bool { return c.Value == value }) {
 				form.Errors = append(form.Errors, "Choose who the fleet is for from the list.")
 				return
 			}
@@ -957,8 +952,8 @@ func (app *Application) renderFleet(w http.ResponseWriter, r *http.Request, op d
 		Length:    humanDuration(time.Duration(op.DurationMinutes) * time.Minute),
 		Doctrine:  op.Doctrine,
 		Cancelled: op.CancelledAt.Valid,
-		Over:      opEnd(op).Before(now),
-		Live:      !op.CancelledAt.Valid && !op.StartsAt.After(now) && !opEnd(op).Before(now),
+		Over:      module.OpEnd(op).Before(now),
+		Live:      !op.CancelledAt.Valid && !op.StartsAt.After(now) && !module.OpEnd(op).Before(now),
 		CanManage: a.Manage, CanPlan: a.Plan, SeeNames: a.SeeNames, SeeFormUp: a.SeeFormUp, CanJoin: a.Join,
 		Level: v.level(), SignIn: "/auth/pilot?next=" + url.QueryEscape(path), Account: "/auth/link?from=cards",
 		ComingCount: op.ComingCount, MaybeCount: op.MaybeCount, Roles: opFleetRoles,
@@ -1255,7 +1250,7 @@ func (app *Application) fillFleetRoster(ctx context.Context, view *opView, op db
 			view.RoleCounts = append(view.RoleCounts, opRoleCount{Role: role, Count: counts[role]})
 		}
 	}
-	if op.SignIn == signInScopes && a.Manage && !opEnd(op).Before(time.Now()) {
+	if op.SignIn == signInScopes && a.Manage && !module.OpEnd(op).Before(time.Now()) {
 		view.ShowWhere = true
 		app.fillRosterWhere(ctx, view.Yes, view.Maybe)
 	}
@@ -1368,7 +1363,7 @@ func (app *Application) handleOpSignup(w http.ResponseWriter, r *http.Request) {
 		app.flash(ctx, "That sign-up could not be recorded.")
 	case op.CancelledAt.Valid:
 		app.flash(ctx, "This fleet was cancelled.")
-	case opEnd(op).Before(time.Now()):
+	case module.OpEnd(op).Before(time.Now()):
 		app.flash(ctx, "This fleet is over.")
 	default:
 		role := r.FormValue("fleet_role")

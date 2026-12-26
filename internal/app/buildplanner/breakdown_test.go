@@ -1,6 +1,9 @@
 package buildplanner
 
-import "testing"
+import (
+	"evesynapse/internal/app/module"
+	"testing"
+)
 
 // TestPlanBreakdownCountsJobFees: the profit pop-up takes the job fees off
 // the profit and works out the profit per run from what is left. While a
@@ -23,12 +26,12 @@ func TestPlanBreakdownCountsJobFees(t *testing.T) {
 		}
 	}
 	check(map[string]string{
-		"Materials to buy": isk(400), "Job fees": isk(100), "Profit before job fees (60.0% of market value)": isk(600),
-		"Profit after job fees (50.0% of market value)": isk(500), "Profit per run": isk(250),
+		"Materials to buy": module.ISK(400), "Job fees": module.ISK(100), "Profit before job fees (60.0% of market value)": module.ISK(600),
+		"Profit after job fees (50.0% of market value)": module.ISK(500), "Profit per run": module.ISK(250),
 	})
 	plan.Optimized.FeesKnown, plan.Optimized.ProfKnown = false, false
 	check(map[string]string{
-		"Job fees": "not known", "Profit before job fees (60.0% of market value)": isk(600),
+		"Job fees": "not known", "Profit before job fees (60.0% of market value)": module.ISK(600),
 		"Profit after job fees (50.0% of market value)": "", "Profit per run": "",
 	})
 }

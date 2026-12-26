@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"evesynapse/internal/app/module"
 	"fmt"
 	"net"
 	"net/url"
@@ -401,7 +402,7 @@ func LoadConfig() (Config, error) {
 		workerTiersOff:             strings.EqualFold(strings.TrimSpace(os.Getenv("WORKER_TIERS")), "off"),
 		workerFetches:              parseWorkerFetches(os.Getenv("WORKER_FETCHES_PER_CYCLE")),
 		workerLanes:                parseWorkerLanesEnv(),
-		battleLogReaders:           intSetting("BATTLE_LOG_READERS", os.Getenv("BATTLE_LOG_READERS"), 1, 32, 0),
+		battleLogReaders:           module.IntSetting("BATTLE_LOG_READERS", os.Getenv("BATTLE_LOG_READERS"), 1, 32, 0),
 		foresightOff:               strings.EqualFold(strings.TrimSpace(os.Getenv("FORESIGHT")), "off"),
 		anonMarketOff:              strings.EqualFold(strings.TrimSpace(os.Getenv("MARKET_ANON")), "off"),
 		foresightFetches:           parseForesightFetches(os.Getenv("FORESIGHT_FETCHES_PER_CYCLE")),
@@ -710,23 +711,7 @@ const (
 // parseDBConns reads DB_MAX_CONNS: 0 (use the default) when unset or
 // unreadable, else the number kept in bounds.
 func parseDBConns(raw string) int {
-	return intSetting("DB_MAX_CONNS", raw, minDBConns, mostDBConns, 0)
-}
-
-// intSetting reads a whole-number setting: unset when raw is blank or
-// not a positive whole number (which the log says), else the number
-// kept between lo and hi.
-func intSetting(name, raw string, lo, hi, unset int) int {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return unset
-	}
-	n, err := strconv.Atoi(raw)
-	if err != nil || n <= 0 {
-		logging.Warnf("evesynapse: %s=%q is not a whole number; using the default", name, raw)
-		return unset
-	}
-	return min(max(n, lo), hi)
+	return module.IntSetting("DB_MAX_CONNS", raw, minDBConns, mostDBConns, 0)
 }
 
 // hubBookDir is the market folder in the cache directory systemd

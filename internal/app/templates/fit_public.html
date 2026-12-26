@@ -11,7 +11,7 @@
     {{if .Card.ShipTypeID}}<div class="l-pic"><img src="{{typeRender .Card.ShipTypeID 128}}" width="96" height="96" alt=""></div>{{end}}
     <div class="fp-id">
       {{with .ShareCard}}<a class="sharelink" href="{{.Image}}" data-share-card="{{.ID}}" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#ico-share"/></svg>Share</a>{{end}}
-      <p class="fp-ship-line">{{publicItemLink .Card.ShipTypeID .Card.Ship}}{{if .Card.Hull}} <small>{{.Card.Hull}}</small>{{end}}</p>
+      <p class="fp-ship-line">{{itemLink .Card.ShipTypeID .Card.Ship}}{{if .Card.Hull}} <small>{{.Card.Hull}}</small>{{end}}</p>
       {{if .Card.Author}}<p class="fp-author">{{if .Card.AuthorID}}<img class="fp-author-pic" src="{{portrait .Card.AuthorID 64}}" width="32" height="32" alt="" loading="lazy">{{end}}<span>Fit by {{charLink $.ViewerChars .Card.AuthorID .Card.Author}}</span></p>{{end}}
       {{if .Description}}<p class="fp-desc">{{.Description}}</p>{{end}}
       {{if .Card.Tags}}<p class="tag-row">{{range .Card.Tags}}<a href="/fittings/public/?tag={{.}}">#{{.}}</a> {{end}}</p>{{end}}
@@ -61,7 +61,7 @@
 {{range $pub.Sections}}
 <h4>{{.Label}}</h4>
 <ul>
-{{range .Items}}<li>{{publicItemLink .TypeID .Name}}{{if ne .Quantity "1"}} × {{.Quantity}}{{end}}</li>{{end}}
+{{range .Items}}<li>{{itemLink .TypeID .Name}}{{if ne .Quantity "1"}} × {{.Quantity}}{{end}}</li>{{end}}
 </ul>
 {{end}}
 {{else}}

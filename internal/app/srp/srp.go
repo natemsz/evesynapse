@@ -127,14 +127,6 @@ func srpDuring(op db.Op, at time.Time) bool {
 	return !op.CancelledAt.Valid && !at.Before(op.StartsAt.Add(-module.OpCaptureLead)) && !at.After(module.OpEnd(op).Add(module.OpCaptureTail))
 }
 
-// srpISK writes an amount in whole ISK; nothing where there is none.
-func srpISK(v float64) string {
-	if v <= 0 {
-		return ""
-	}
-	return esi.FormatInt(int64(v+0.5)) + " ISK"
-}
-
 // parseISK reads an amount typed by hand: "120,000,000", "120m",
 // "1.2b", with or without "ISK".
 func parseISK(raw string) (float64, bool) {
@@ -258,16 +250,16 @@ func (app *mod) srpRows(ctx context.Context, requests []db.SrpRequest, ops map[i
 			System: app.deps.LocationTitle(ctx, req.SolarSystemID, "solar_system"),
 			LostAt: req.LostAt.UTC().Format("2006-01-02 15:04"),
 			Op:     op.Title, OpURL: module.OpURL(req.OpID), KillmailID: req.KillmailID,
-			Value: srpISK(req.LossValue), Note: req.Note,
+			Value: module.WholeISK(req.LossValue), Note: req.Note,
 			Open: req.Status == srpOpen, Paid: req.Status == srpPaid,
-			Payout: srpISK(req.Payout), HandlerNote: req.HandlerNote,
+			Payout: module.WholeISK(req.Payout), HandlerNote: req.HandlerNote,
 		}
 		if req.SuggestedPayout > 0 {
 			row.Suggested = esi.FormatInt(int64(req.SuggestedPayout + 0.5))
 		}
 		row.CanWithdraw = row.Open && !req.AnsweredAt.Valid
 		if req.PreviousPayout > 0 {
-			row.Earlier = "Already paid " + srpISK(req.PreviousPayout) + " before it was opened again."
+			row.Earlier = "Already paid " + module.WholeISK(req.PreviousPayout) + " before it was opened again."
 		}
 		if req.HandledAt.Valid {
 			row.HandledAt = req.HandledAt.Time.UTC().Format("2006-01-02 15:04")
@@ -365,14 +357,14 @@ func (app *mod) handleSRP(w http.ResponseWriter, r *http.Request) {
 		}
 		cv.Open = app.srpRows(ctx, open, ops)
 		if totals, err := app.queries.CountOpenSRPRequests(ctx, db.CountOpenSRPRequestsParams{OwnerKind: owner.Kind, OwnerID: owner.ID}); err == nil {
-			cv.OpenCount, cv.OpenValue = totals.Requests, srpISK(totals.Owed)
+			cv.OpenCount, cv.OpenValue = totals.Requests, module.WholeISK(totals.Owed)
 		} else {
 			logging.Errorf("srp: open total of %s: %v", owner.Key(), err)
 		}
 		handled, _ := app.queries.ListHandledSRPRequests(ctx, db.ListHandledSRPRequestsParams{OwnerKind: owner.Kind, OwnerID: owner.ID, RowLimit: srpHandledShown})
 		cv.Handled = app.srpRows(ctx, handled, ops)
 		if paid, err := app.queries.SumSRPPaid(ctx, db.SumSRPPaidParams{OwnerKind: owner.Kind, OwnerID: owner.ID, Since: module.TimeSet(now.AddDate(0, 0, -srpPaidStatDays))}); err == nil {
-			cv.PaidCount, cv.PaidValue = paid.Requests, srpISK(paid.Paid)
+			cv.PaidCount, cv.PaidValue = paid.Requests, module.WholeISK(paid.Paid)
 		}
 		for _, ch := range characters {
 			if ch.LinkState == module.LinkStateOK && module.CharacterHasScope(ch, module.MailSendScope) {

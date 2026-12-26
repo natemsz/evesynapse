@@ -111,7 +111,7 @@
     <tbody>
     {{range .Rows}}
     <tr class="{{if .Kill}}br-lost{{end}}{{if .Mine}} yours{{end}}">
-      <td><span class="br-who"><img src="{{typeRender .Ship 64}}" alt="" width="36" height="36" loading="lazy"><span><span class="br-clip">{{if .Pilot.Name}}<a href="{{.Pilot.Href}}">{{.Pilot.Name}}</a>{{else}}{{publicItemLink .Ship .ShipName}}{{end}}</span><span class="l-sub br-clip">{{if .Pilot.Name}}{{.ShipName}}{{else}}Structure{{end}}{{with .More}} +{{.}}{{end}}{{if .Pod}}, <span class="neg">pod</span>{{end}}</span></span></span></td>
+      <td><span class="br-who"><img src="{{typeRender .Ship 64}}" alt="" width="36" height="36" loading="lazy"><span><span class="br-clip">{{if .Pilot.Name}}<a href="{{.Pilot.Href}}">{{.Pilot.Name}}</a>{{else}}{{itemLink .Ship .ShipName}}{{end}}</span><span class="l-sub br-clip">{{if .Pilot.Name}}{{.ShipName}}{{else}}Structure{{end}}{{with .More}} +{{.}}{{end}}{{if .Pod}}, <span class="neg">pod</span>{{end}}</span></span></span></td>
       <td><span class="br-clip">{{if .Corp.Name}}<a class="sublink" href="{{.Corp.Href}}">{{.Corp.Name}}</a>{{end}}</span>{{if .Ally.Name}}<span class="l-sub br-clip wide-only">{{.Ally.Name}}</span>{{end}}</td>
       <td class="num">{{if .Value}}<a class="neg" href="/intel/kill/{{.Kill}}/">{{.Value}}<span class="narrow-only"> ISK</span></a>{{end}}</td>
       <td class="num">{{if .Damage}}{{.Damage}}<span class="narrow-only"> damage</span><span class="l-sub wide-only">{{.Pct}}</span>{{end}}</td>
@@ -136,7 +136,7 @@
 {{end}}
 
 {{define "br-rank"}}<ol class="br-rank">{{range .}}
-  <li><img src="{{typeIcon .Ship 32}}" alt="" width="28" height="28" loading="lazy"><span class="br-rank-who"><span class="br-clip">{{if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}{{publicItemLink .Ship .Name}}{{end}}</span><span class="l-sub br-clip">{{.Sub}}</span></span><span class="br-rank-bar">{{template "meter" .Pct}}</span><span class="num">{{.Value}}</span></li>{{end}}
+  <li><img src="{{typeIcon .Ship 32}}" alt="" width="28" height="28" loading="lazy"><span class="br-rank-who"><span class="br-clip">{{if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}{{itemLink .Ship .Name}}{{end}}</span><span class="l-sub br-clip">{{.Sub}}</span></span><span class="br-rank-bar">{{template "meter" .Pct}}</span><span class="num">{{.Value}}</span></li>{{end}}
 </ol>{{end}}
 
 {{define "br-summary"}}
@@ -224,7 +224,7 @@
     <tbody>{{range .Damage.Rows}}
     <tr class="br-s{{.Side}}">
       <td class="num l-dim">{{.Rank}}</td>
-      <td><span class="br-who"><i class="br-key" aria-hidden="true"></i>{{if .Ship}}<img src="{{typeRender .Ship 64}}" alt="" width="32" height="32" loading="lazy">{{else if .Img}}<img src="{{.Img}}" alt="" width="32" height="32" loading="lazy">{{end}}<span><span class="br-clip">{{if .Ship}}{{publicItemLink .Ship .Name}}{{else if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</span>{{with .Sub}}<span class="l-sub br-clip">{{.}}</span>{{end}}</span></span></td>
+      <td><span class="br-who"><i class="br-key" aria-hidden="true"></i>{{if .Ship}}<img src="{{typeRender .Ship 64}}" alt="" width="32" height="32" loading="lazy">{{else if .Img}}<img src="{{.Img}}" alt="" width="32" height="32" loading="lazy">{{end}}<span><span class="br-clip">{{if .Ship}}{{itemLink .Ship .Name}}{{else if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</span>{{with .Sub}}<span class="l-sub br-clip">{{.}}</span>{{end}}</span></span></td>
       {{if not $ship}}<td><span class="br-flown">{{range .Ships}}<span class="br-hull{{if .Lost}} is-lost{{end}}" title="{{.Name}}: {{.Damage}} damage{{if .Lost}}, {{.Lost}} lost{{end}}"><img src="{{typeIcon .Ship 32}}" alt="{{.Name}}" width="24" height="24" loading="lazy"></span>{{end}}{{with .Rest}}<span class="l-dim">+{{.}}</span>{{end}}</span></td>{{end}}
       <td class="br-wide"><span class="br-parts" aria-hidden="true">{{if $ship}}<i class="{{geo "w" .Pct}}"></i>{{else}}{{range .Ships}}<i class="{{geo "w" .Pct}}" title="{{.Name}}: {{.Damage}}"></i>{{end}}{{if .Rest}}<i class="{{geo "w" .RestPct}}"></i>{{end}}{{end}}</span>{{with .ByShip}}<span class="l-sub br-clip">{{range $i, $s := .}}{{if $i}}, {{end}}{{$s}}{{end}}</span>{{end}}</td>
       <td class="num">{{.Value}}</td>
@@ -244,7 +244,7 @@
     <thead><tr><th data-col="title">{{.What}}</th><th class="num" data-col="figure">Total</th>{{range $i, $s := .Sides}}<th class="br-s{{.N}}"><span class="br-named"><i class="br-key" aria-hidden="true"></i><span class="br-clip">{{.Name}}</span>{{with $.Total}}<span class="l-dim">{{battleNum (index . $i)}}</span>{{end}}</span></th>{{end}}</tr></thead>
     <tbody>{{range .Rows}}
     <tr>
-      <td>{{if .Ship}}<span class="br-who"><img src="{{typeRender .Ship 64}}" alt="" width="32" height="32" loading="lazy"><span class="br-clip">{{publicItemLink .Ship .Name}}</span></span>{{else}}{{.Name}}{{end}}</td>
+      <td>{{if .Ship}}<span class="br-who"><img src="{{typeRender .Ship 64}}" alt="" width="32" height="32" loading="lazy"><span class="br-clip">{{itemLink .Ship .Name}}</span></span>{{else}}{{.Name}}{{end}}</td>
       <td class="num">{{battleNum .Total}}</td>
       {{range .Sides}}<td class="br-s{{.Side}}">{{if .Count}}<span class="br-tally"><i class="br-key narrow-only" aria-hidden="true"></i><b class="num">{{battleNum .Count}}</b><span class="wide-only">{{template "meter" .Pct}}</span><span class="neg num">{{if .Lost}}{{battleNum .Lost}} lost{{end}}</span></span>{{end}}</td>{{end}}
     </tr>{{end}}

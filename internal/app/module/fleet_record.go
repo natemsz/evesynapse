@@ -1,6 +1,10 @@
 package module
 
-import "fmt"
+import (
+	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
+	"fmt"
+)
 
 // FleetLeadersPath is the public fleet leaderboard.
 const FleetLeadersPath = "/fleets/leaderboard/"
@@ -15,12 +19,10 @@ func FleetLeadersFor(ownerKey string) string {
 // fleet leaderboard, in one sentence.
 func FleetRecordText(place int32, fleets, kills, deaths, points int64) string {
 	return fmt.Sprintf("Number %d on the fleet leaderboard, with %s, %s, %s and %s.", place,
-		countOf(fleets, "fleet"), countOf(kills, "kill"), countOf(deaths, "death"), countOf(points, "point"))
+		CountOf(fleets, "fleet"), CountOf(kills, "kill"), CountOf(deaths, "death"), CountOf(points, "point"))
 }
 
-func countOf(n int64, word string) string {
-	if n == 1 {
-		return fmt.Sprintf("1 %s", word)
-	}
-	return fmt.Sprintf("%d %ss", n, word)
+// CountOf writes a count with its word: "1 run", "1,200 units".
+func CountOf(n int64, word string) string {
+	return esi.FormatInt(n) + " " + word + humanize.PluralSuffix(int(n))
 }

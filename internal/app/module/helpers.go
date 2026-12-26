@@ -6,6 +6,9 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"evesynapse/internal/esi"
+	"evesynapse/internal/logging"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -92,4 +95,50 @@ func LikePattern(term string) string {
 // healthy links are; token_dead and owner_changed wait for a fresh sign-in.
 func CharacterSyncs(ch db.Character) bool {
 	return ch.LinkState == "" || ch.LinkState == LinkStateOK
+}
+
+// IntSetting reads a whole-number setting: unset when raw is blank or
+// not a positive whole number (which the log says), else the number
+// kept between lo and hi.
+func IntSetting(name, raw string, lo, hi, unset int) int {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return unset
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n <= 0 {
+		logging.Warnf("evesynapse: %s=%q is not a whole number; using the default", name, raw)
+		return unset
+	}
+	return min(max(n, lo), hi)
+}
+
+// PercentOf is part of whole as a rounded percentage, a dash without a whole.
+func PercentOf(part, whole int64) string {
+	if whole <= 0 {
+		return "—"
+	}
+	return fmt.Sprintf("%d%%", (part*100+whole/2)/whole)
+}
+
+// JoinIDs writes ids comma-separated, as a page address carries them.
+func JoinIDs(ids []int64) string {
+	parts := make([]string, len(ids))
+	for i, id := range ids {
+		parts[i] = strconv.FormatInt(id, 10)
+	}
+	return strings.Join(parts, ",")
+}
+
+// ISK writes an amount in full with its unit.
+func ISK(v float64) string {
+	return esi.FormatISK(v) + " ISK"
+}
+
+// WholeISK writes an amount in whole ISK, nothing where there is none.
+func WholeISK(v float64) string {
+	if v <= 0 {
+		return ""
+	}
+	return esi.FormatInt(int64(v+0.5)) + " ISK"
 }

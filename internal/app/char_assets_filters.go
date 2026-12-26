@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"evesynapse/internal/app/module"
 	json "github.com/goccy/go-json"
 	"net/http"
 	"net/url"
@@ -218,7 +219,7 @@ func (app *Application) handleAssetsFilterDelete(w http.ResponseWriter, r *http.
 		back.Set("tab", tab)
 	}
 	if set := validFilterScope(ctx, app, userID, r.FormValue("scope")); len(set) > 0 {
-		back.Set("scope", joinIDList(set))
+		back.Set("scope", module.JoinIDs(set))
 	}
 	target := "/assets/"
 	if len(back) > 0 {

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"evesynapse/internal/app/module"
 	"os"
 	"strings"
 	"sync"
@@ -41,7 +42,7 @@ const fetchesPerLane = 120
 // default when unset or unreadable, else the number kept between 1
 // and mostWorkerLanes.
 func parseWorkerLanes(raw string) int {
-	return intSetting("WORKER_LANES", raw, 1, mostWorkerLanes, defaultWorkerLanes)
+	return module.IntSetting("WORKER_LANES", raw, 1, mostWorkerLanes, defaultWorkerLanes)
 }
 
 func workerLanesEnvRaw() (string, bool) {

@@ -1,6 +1,7 @@
 package buildplanner
 
 import (
+	"evesynapse/internal/app/module"
 	"fmt"
 
 	"evesynapse/internal/app/chainmap"
@@ -43,7 +44,7 @@ func planBreakdown(p *planPayload, on *planPresetTotals) chainmap.Breakdown {
 		if !known {
 			return "not known"
 		}
-		return isk(float64(cents) / 100)
+		return module.ISK(float64(cents) / 100)
 	}
 	b := chainmap.Breakdown{Scope: "The whole plan, before broker fees and sales tax."}
 	if on.UsesStock {
@@ -70,13 +71,13 @@ func planBreakdown(p *planPayload, on *planPresetTotals) chainmap.Breakdown {
 		total.Total = true
 		b.Lines = append(b.Lines, total)
 		if runs := p.Root.Runs; runs > 1 {
-			b.Lines = append(b.Lines, chainmap.BreakdownLine{Label: "Profit per run", Value: isk(float64(on.Profit) / 100 / float64(runs)), Profit: true})
+			b.Lines = append(b.Lines, chainmap.BreakdownLine{Label: "Profit per run", Value: module.ISK(float64(on.Profit) / 100 / float64(runs)), Profit: true})
 		}
 	} else if on.Complete && !on.FeesKnown {
 		b.Notes = append(b.Notes, "A job fee is not known yet, so the profit after job fees is not known either.")
 	}
 	if !on.Complete {
-		b.Notes = append(b.Notes, "Prices incomplete: "+countOf(int64(on.Unpriced), "item")+" to buy with no price yet, so a profit would be a guess.")
+		b.Notes = append(b.Notes, "Prices incomplete: "+module.CountOf(int64(on.Unpriced), "item")+" to buy with no price yet, so a profit would be a guess.")
 	}
 	if !on.Known {
 		b.Notes = append(b.Notes, "The finished item has no market price yet.")

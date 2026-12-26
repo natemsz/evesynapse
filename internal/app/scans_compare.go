@@ -13,6 +13,7 @@ import (
 	json "github.com/goccy/go-json"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -68,9 +69,9 @@ type scanTypeDiff struct {
 func signedText(d int) string {
 	switch {
 	case d > 0:
-		return "+" + itoa(d)
+		return "+" + strconv.Itoa(d)
 	case d < 0:
-		return "-" + itoa(-d)
+		return "-" + strconv.Itoa(-d)
 	}
 	return "—"
 }
@@ -153,7 +154,7 @@ func extractScanID(s string) string {
 func diffScanCounts(a, b []scanCount) []scanTypeDiff {
 	key := func(c scanCount) string {
 		if c.ID > 0 {
-			return "i" + itoa(int(c.ID))
+			return "i" + strconv.Itoa(int(c.ID))
 		}
 		return "n" + c.Name
 	}
@@ -393,7 +394,7 @@ func diffLocalGroups(a, b *localReading, corps bool) []scanOrgDiff {
 func compareHeadline(res scanResult) string {
 	switch {
 	case res.DScan != nil:
-		return humanize.Plural(res.DScan.Ships, "ship") + " · " + itoa(res.DScan.ShipsGrid) + " on grid"
+		return humanize.Plural(res.DScan.Ships, "ship") + " · " + strconv.Itoa(res.DScan.ShipsGrid) + " on grid"
 	case res.Local != nil:
 		return humanize.Plural(len(res.Local.Pilots)+len(res.Local.Unknown), "pilot")
 	case res.Fleet != nil:

@@ -1505,45 +1505,32 @@ func histDaysToPricingBars(days []histDay) []pricing.HistoryBar {
 }
 
 func esiHistoryToPricingBars(rows []esi.MarketHistoryDay) []pricing.HistoryBar {
-	if len(rows) == 0 {
-		return nil
-	}
-	out := make([]pricing.HistoryBar, 0, len(rows))
-	for _, r := range rows {
-		t, err := time.Parse(time.DateOnly, r.Date)
-		if err != nil {
-			continue
-		}
-		out = append(out, pricing.HistoryBar{
-			Date:       t.UTC(),
-			Average:    r.Average,
-			Highest:    r.Highest,
-			Lowest:     r.Lowest,
-			Volume:     r.Volume,
-			OrderCount: r.OrderCount,
-		})
-	}
-	return out
+	return pricingBars(rows, func(r esi.MarketHistoryDay) (string, pricing.HistoryBar) {
+		return r.Date, pricing.HistoryBar{Average: r.Average, Highest: r.Highest, Lowest: r.Lowest, Volume: r.Volume, OrderCount: r.OrderCount}
+	})
 }
 
 func dbHistoryToPricingBars(rows []db.MarketHistory) []pricing.HistoryBar {
+	return pricingBars(rows, func(r db.MarketHistory) (string, pricing.HistoryBar) {
+		return r.Date, pricing.HistoryBar{Average: r.Average, Highest: r.Highest, Lowest: r.Lowest, Volume: r.Volume, OrderCount: r.OrderCount}
+	})
+}
+
+// pricingBars dates each day of a history and leaves out the days whose
+// date does not read.
+func pricingBars[T any](rows []T, bar func(T) (day string, b pricing.HistoryBar)) []pricing.HistoryBar {
 	if len(rows) == 0 {
 		return nil
 	}
 	out := make([]pricing.HistoryBar, 0, len(rows))
 	for _, r := range rows {
-		t, err := time.Parse(time.DateOnly, r.Date)
+		day, b := bar(r)
+		date, err := time.Parse(time.DateOnly, day)
 		if err != nil {
 			continue
 		}
-		out = append(out, pricing.HistoryBar{
-			Date:       t.UTC(),
-			Average:    r.Average,
-			Highest:    r.Highest,
-			Lowest:     r.Lowest,
-			Volume:     r.Volume,
-			OrderCount: r.OrderCount,
-		})
+		b.Date = date.UTC()
+		out = append(out, b)
 	}
 	return out
 }

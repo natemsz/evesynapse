@@ -19,6 +19,7 @@ import (
 	"image/color"
 	"image/png"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -192,7 +193,7 @@ func ogSummary(res scanResult) string {
 	switch {
 	case res.DScan != nil:
 		d := res.DScan
-		return humanize.Plural(d.Ships, "ship") + " · " + itoa(d.ShipsGrid) + " on grid · " + itoa(d.Ships-d.ShipsGrid) + " off grid"
+		return humanize.Plural(d.Ships, "ship") + " · " + strconv.Itoa(d.ShipsGrid) + " on grid · " + strconv.Itoa(d.Ships-d.ShipsGrid) + " off grid"
 	case res.Local != nil:
 		return humanize.Plural(len(res.Local.Pilots)+len(res.Local.Unknown), "pilot") + " · " + humanize.Plural(len(res.Local.Alliances), "group")
 	case res.Fleet != nil:
@@ -233,7 +234,7 @@ func ogDScanBody(img *image.NRGBA, d *dscanReading) {
 			if i == 3 {
 				break
 			}
-			parts = append(parts, h.Name+" "+itoa(h.N))
+			parts = append(parts, h.Name+" "+strconv.Itoa(h.N))
 		}
 		ogText(img, ogMargin, 392, ogFit(strings.Join(parts, " · "), 24, ogW-2*ogMargin), 24, ogMuted, 0)
 	}
@@ -272,31 +273,9 @@ func ogTopCounts(list []scanCount, n int) string {
 		if i == n {
 			break
 		}
-		parts = append(parts, c.Name+" x"+itoa(c.N))
+		parts = append(parts, c.Name+" x"+strconv.Itoa(c.N))
 	}
 	return strings.Join(parts, " · ")
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	neg := n < 0
-	if neg {
-		n = -n
-	}
-	var b [12]byte
-	i := len(b)
-	for n > 0 {
-		i--
-		b[i] = byte('0' + n%10)
-		n /= 10
-	}
-	if neg {
-		i--
-		b[i] = '-'
-	}
-	return string(b[i:])
 }
 
 // ogSecColor is a security status's display color, the

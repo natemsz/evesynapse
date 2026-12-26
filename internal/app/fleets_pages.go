@@ -459,7 +459,7 @@ func fleetICS(op db.Op, a fleetAccess, owner, link string, now time.Time) string
 		fmt.Sprintf("UID:fleet-%d@evesynapse", op.ID),
 		"DTSTAMP:" + now.UTC().Format(stamp),
 		"DTSTART:" + op.StartsAt.UTC().Format(stamp),
-		"DTEND:" + opEnd(op).UTC().Format(stamp),
+		"DTEND:" + module.OpEnd(op).UTC().Format(stamp),
 		"SUMMARY:" + icsText(op.Title),
 		"DESCRIPTION:" + icsText(strings.Join(details, "\n")),
 		"URL:" + link,

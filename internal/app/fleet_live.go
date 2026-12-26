@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"evesynapse/internal/app/module"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -1003,14 +1004,14 @@ func (s fleetSight) row(m fleetMemberRow, edit bool) fleetMemberRow {
 
 // fleetLiveOpen: the fleet is inside the window it is read in.
 func fleetLiveOpen(op db.Op, now time.Time) bool {
-	return !op.CancelledAt.Valid && now.Before(opEnd(op).Add(opCaptureTail)) && !now.Before(op.StartsAt.Add(-opCaptureLead))
+	return !op.CancelledAt.Valid && now.Before(module.OpEnd(op).Add(opCaptureTail)) && !now.Before(op.StartsAt.Add(-opCaptureLead))
 }
 
 // seesFleetLive: the Composition tab is for pilots in the fleet, and for
 // those running it until it closes, who see its setup status and not
 // its pilots. A share link alone never opens it.
 func seesFleetLive(op db.Op, a fleetAccess, sight fleetSight, now time.Time) bool {
-	return sight.In || (a.Manage && !op.CancelledAt.Valid && now.Before(opEnd(op).Add(opCaptureTail)))
+	return sight.In || (a.Manage && !op.CancelledAt.Valid && now.Before(module.OpEnd(op).Add(opCaptureTail)))
 }
 
 // fleetLiveRead is the stored read of a running fleet and what one viewer
@@ -1157,7 +1158,7 @@ func (app *Application) fleetLiveFor(ctx context.Context, op db.Op, v fleetViewe
 		// The stream stays open until the fleet closes, not only inside its
 		// read window: a commander who opens the tab early sees the fleet
 		// arrive with its first read.
-		Live:      !op.CancelledAt.Valid && now.Before(opEnd(op).Add(opCaptureTail)),
+		Live:      !op.CancelledAt.Valid && now.Before(module.OpEnd(op).Add(opCaptureTail)),
 		LiveURL:   fleetCompositionPath(op.ID) + "/live",
 		StreamURL: fleetCompositionPath(op.ID) + "/stream",
 		Page:      1, Pages: 1,
@@ -1230,7 +1231,7 @@ func (app *Application) fleetLiveFor(ctx context.Context, op db.Op, v fleetViewe
 // fillFleetInvite lists who said they are coming and is not in the
 // fleet yet, for the FC to invite in game.
 func (app *Application) fillFleetInvite(ctx context.Context, view *fleetLiveView, op db.Op, members []fleetMemberRow, v fleetViewer) {
-	if op.CancelledAt.Valid || opEnd(op).Before(time.Now()) {
+	if op.CancelledAt.Valid || module.OpEnd(op).Before(time.Now()) {
 		return
 	}
 	signups, err := app.queries.ListOpSignups(ctx, op.ID)

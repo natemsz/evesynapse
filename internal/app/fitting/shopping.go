@@ -12,7 +12,6 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	db "evesynapse/internal/db/sqlc"
-	"evesynapse/internal/esi"
 	"evesynapse/internal/fitview"
 	"evesynapse/internal/logging"
 )
@@ -136,8 +135,8 @@ func (app *tool) handleFitShopping(w http.ResponseWriter, r *http.Request) {
 		if err == nil && i < len(appraised.Lines) && appraised.Lines[i].Priced {
 			al := appraised.Lines[i]
 			line.PriceKnown = true
-			line.UnitPrice = isk(al.UnitPrice)
-			line.LineCost = isk(al.LineValue)
+			line.UnitPrice = module.ISK(al.UnitPrice)
+			line.LineCost = module.ISK(al.LineValue)
 			line.Note = al.DepthNote
 			total += al.LineValue
 		} else {
@@ -147,7 +146,7 @@ func (app *tool) handleFitShopping(w http.ResponseWriter, r *http.Request) {
 	sort.Slice(view.Lines, func(i, j int) bool {
 		return view.Lines[i].Name < view.Lines[j].Name
 	})
-	view.TotalCost = isk(total)
+	view.TotalCost = module.ISK(total)
 	keys := make([]module.SparkKey, len(view.Lines))
 	for i, l := range view.Lines {
 		keys[i] = module.SparkKey{RegionID: module.TheForgeRegionID, TypeID: l.TypeID}
@@ -162,9 +161,4 @@ func (app *tool) handleFitShopping(w http.ResponseWriter, r *http.Request) {
 
 	data.Shopping = view
 	app.deps.Render(ctx, w, http.StatusOK, "fit_shopping.html", data)
-}
-
-// isk formats a float as a template-ready price string.
-func isk(f float64) string {
-	return esi.FormatISK(f) + " ISK"
 }

@@ -19,7 +19,6 @@ import (
 	"evesynapse/internal/buildplan"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
-	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/reactionplan"
 	"evesynapse/internal/tags"
@@ -135,17 +134,12 @@ type skillsJudge struct {
 	Tip      string // hover text for the glyph: coverage summary, or the short skills
 }
 
-// countOf writes a count with its word: "1 run", "1,200 units".
-func countOf(n int64, word string) string {
-	return esi.FormatInt(n) + " " + word + humanize.PluralSuffix(int(n))
-}
-
 // runsLine writes a part's runs and, when they are split, over how many
 // jobs: "18 runs in 5 jobs" (plan.js has the same words).
 func runsLine(runs, jobs int64) string {
-	line := countOf(runs, "run")
+	line := module.CountOf(runs, "run")
 	if jobs > 1 {
-		line += " in " + countOf(jobs, "job")
+		line += " in " + module.CountOf(jobs, "job")
 	}
 	return line
 }
@@ -524,12 +518,12 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 		perRun := buildplan.QuantityPerRun(rootBP)
 		if perRun > 1 {
 			view.ProducedLine = fmt.Sprintf("%s (%s × %s per run)",
-				countOf(root.ProducedQty, "unit"), countOf(root.Runs, "run"), esi.FormatInt(perRun))
+				module.CountOf(root.ProducedQty, "unit"), module.CountOf(root.Runs, "run"), esi.FormatInt(perRun))
 		} else {
-			view.ProducedLine = fmt.Sprintf("%s (%s)", countOf(root.ProducedQty, "unit"), countOf(root.Runs, "run"))
+			view.ProducedLine = fmt.Sprintf("%s (%s)", module.CountOf(root.ProducedQty, "unit"), module.CountOf(root.Runs, "run"))
 		}
 		if rootBP.MaxProductionLimit > 0 {
-			view.MaxRunNote = "Blueprint max production limit: " + countOf(rootBP.MaxProductionLimit, "run")
+			view.MaxRunNote = "Blueprint max production limit: " + module.CountOf(rootBP.MaxProductionLimit, "run")
 		}
 	}
 	view.CountAssets = countAssets
@@ -567,9 +561,9 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	} else {
 		view.IndexLine = "unknown"
 	}
-	view.SlotsLine = countOf(int64(meta.Slots), "slot")
+	view.SlotsLine = module.CountOf(int64(meta.Slots), "slot")
 	if rxView.On {
-		view.SlotsLine += " · " + countOf(int64(meta.RxSlots), "reaction slot")
+		view.SlotsLine += " · " + module.CountOf(int64(meta.RxSlots), "reaction slot")
 	}
 	if meta.Split {
 		view.SlotsLine += " · long jobs split"
@@ -601,11 +595,6 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	}
 
 	return view, ""
-}
-
-// isk formats a float as a template-ready price string.
-func isk(f float64) string {
-	return esi.FormatISK(f) + " ISK"
 }
 
 // coveredBy says what covers a part nobody has to make or buy: the

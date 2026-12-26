@@ -1,6 +1,7 @@
 package app
 
 import (
+	"evesynapse/internal/app/module"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -68,7 +69,7 @@ func (s charScope) param() string {
 	if len(s.ids) == 0 {
 		return "none"
 	}
-	return joinIDList(s.ids)
+	return module.JoinIDs(s.ids)
 }
 
 // buildScopeSelector shapes the scope control: a reset row plus one
@@ -111,7 +112,7 @@ func buildScopeSelector(characters []db.Character, s charScope, href func(scope 
 		case len(next) == 0:
 			param = "none"
 		case len(next) < len(characters):
-			param = joinIDList(next)
+			param = module.JoinIDs(next)
 		}
 		sel.Chars = append(sel.Chars, assetCharOption{
 			ID: ch.CharacterID, Name: ch.Name, Image: portraitURL(ch.CharacterID, 64),

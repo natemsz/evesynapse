@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"evesynapse/internal/app/module"
 	"fmt"
 	json "github.com/goccy/go-json"
 	"sort"
@@ -154,7 +155,7 @@ type foresightState struct {
 }
 
 func parseForesightFetches(raw string) int {
-	return intSetting("FORESIGHT_FETCHES_PER_CYCLE", raw, 0, maxForesightFetches, defaultForesightFetches)
+	return module.IntSetting("FORESIGHT_FETCHES_PER_CYCLE", raw, 0, maxForesightFetches, defaultForesightFetches)
 }
 
 func foresightMarketView(typeID int64) string { return "market:" + strconv.FormatInt(typeID, 10) }

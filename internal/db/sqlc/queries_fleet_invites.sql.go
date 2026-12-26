@@ -188,7 +188,7 @@ type SetOpSignupReadyParams struct {
 }
 
 // ---------------------------------------------------------------------
-// Fleet invites (schema 177): pilots ready for an invite, and invites
+// Fleet invites: pilots ready for an invite, and invites
 // queued by those running a fleet and sent by the fleet worker.
 // ---------------------------------------------------------------------
 // A signed-up pilot says they are ready for an invite, or no longer.

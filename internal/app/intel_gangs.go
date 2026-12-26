@@ -1,7 +1,7 @@
 package app
 
 // ---------------------------------------------------------------------------
-// Tracked gangs (schema 089): the fusion layer over report
+// Tracked gangs: the fusion layer over report
 // groups (intel_groups.go).
 //
 // A group is one channel's reports on one system inside one
@@ -35,7 +35,7 @@ package app
 //
 // Likely ships (groupProfileLikely) are the second half of the
 // layer: pilots a composite names without a ship, attributed
-// from their stored activity profiles (schema 088) where an
+// from their stored activity profiles where an
 // unclaimed hull on the scan matches the hull their record
 // demonstrates. The attribution is stored in the composite's
 // Likely list beside the elimination links, with its

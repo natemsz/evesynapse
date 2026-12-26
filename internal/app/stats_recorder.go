@@ -730,7 +730,7 @@ func (app *Application) flushStats(ctx context.Context, t workerTiming) {
 	minute := now.Truncate(time.Minute)
 	host, hasHost := sampleHost()
 
-	// The pg_stat_database cumulative counters (schema 251): sampled
+	// The pg_stat_database cumulative counters: sampled
 	// each flush so the admin System tab can show a 24-hour delta.
 	// A failed sample skips the row rather than failing the flush.
 	var dbTempBytes, dbDeadlocks int64
@@ -799,7 +799,7 @@ func (app *Application) flushStats(ctx context.Context, t workerTiming) {
 			return
 		}
 	}
-	// The same calls per route and answer (schema 210), in one write.
+	// The same calls per route and answer, in one write.
 	if len(routeCounts) > 0 {
 		p := db.UpsertStatsESIRoutesParams{Minute: minute}
 		for rs, n := range routeCounts {

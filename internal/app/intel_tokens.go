@@ -6,7 +6,7 @@ package app
 //
 // An account makes a token on the channels page, names it ("Home PC"),
 // and sees it once, inside a ready-made axon.json. Only the token's
-// SHA-256 is stored (schema 079), with its first characters to tell
+// SHA-256 is stored, with its first characters to tell
 // tokens apart; revoking one stops it at once. A request bearing a token
 // ("Authorization: Bearer esw_...") acts as its account, for this API
 // only:

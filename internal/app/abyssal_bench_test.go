@@ -13,7 +13,7 @@ package app
 //	ABYSSAL_BENCH_OUT    results JSON path
 //
 // Family weights are the real seeded ones, read from the
-// test database (schema 055), so the benchmark exercises the
+// test database, so the benchmark exercises the
 // exact v1 configuration that ships.
 
 import (

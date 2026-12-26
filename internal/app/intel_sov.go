@@ -7,7 +7,7 @@ package app
 //   logSovChanges      before the holder set is replaced, one statement
 //                      compares the stored holders with the incoming
 //                      ones and logs every system whose holder changed
-//                      (sov_changes, schema 154)
+//                      (sov_changes)
 //   refreshSovCampaigns mirrors GET /sovereignty/campaigns/ into
 //                      sov_campaigns, replaced whole
 //

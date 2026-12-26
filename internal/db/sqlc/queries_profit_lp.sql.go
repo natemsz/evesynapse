@@ -673,7 +673,7 @@ type ListLatestLPSamplesRow struct {
 	Points        int64     `json:"points"`
 }
 
-// LP earnings per store (schema 114): balance samples, inferred
+// LP earnings per store: balance samples, inferred
 // purchases, what their units sold for, and the per-store summary.
 func (q *Queries) ListLatestLPSamples(ctx context.Context, characterID int64) ([]ListLatestLPSamplesRow, error) {
 	rows, err := q.db.Query(ctx, listLatestLPSamples, characterID)

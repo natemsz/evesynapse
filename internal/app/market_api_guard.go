@@ -1,6 +1,6 @@
 package app
 
-// The market API's front door (/api/market/v1, schema 108). Every
+// The market API's front door (/api/market/v1). Every
 // request passes, in order:
 //
 //  1. a concurrency cap: at most marketAPIMaxInFlight requests run at

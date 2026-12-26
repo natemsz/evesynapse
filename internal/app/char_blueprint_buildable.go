@@ -17,7 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Blueprint buildability (schema 122): for every blueprint an
+// Blueprint buildability: for every blueprint an
 // account's characters own, whether one manufacturing run can start
 // right now. Skills: every skill the blueprint asks for, trained to
 // its level. Materials: one run's direct inputs at the blueprint's

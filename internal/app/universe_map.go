@@ -1,7 +1,7 @@
 package app
 
 // ---------------------------------------------------------------------------
-// The universe map (schema 072): the payload the map page draws,
+// The universe map: the payload the map page draws,
 // built from the SDE's geometry once per import and stored, never
 // computed at render.
 //
@@ -16,7 +16,7 @@ package app
 // between builds of the same dump). Where a system sits relative to
 // its neighbours stays the true picture; only overlaps give way.
 // Beside them sits the Improved Projection: the SDE's own
-// authored 2D layout (position2D, schema 085), the positions the
+// authored 2D layout (position2D), the positions the
 // game's flat map draws, carried into the same frame by one
 // global similarity (layoutProjected). The geometry is CCP's,
 // published in the dump: nothing is re-solved, contracted or
@@ -57,7 +57,7 @@ const universeMapVersion = 6
 const (
 	universeFrame = 10000.0 // the universe view's longest side
 	// universeMapMinSystems: below this the SDE geometry has not
-	// landed yet (an import predating schema 072), and there is no
+	// landed yet, and there is no
 	// map to build.
 	universeMapMinSystems = 1000
 )

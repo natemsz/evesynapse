@@ -9,7 +9,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// The stored market guide (schema 021). GET /markets/prices/ is one
+// The stored market guide. GET /markets/prices/ is one
 // public call covering every type in the game, so the worker keeps it
 // mirrored in the guide_prices table on ESI's own cache window. Asset
 // valuation reads the table through here, it does not depend on

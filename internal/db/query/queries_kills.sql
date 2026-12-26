@@ -1,5 +1,5 @@
 -- ---------------------------------------------------------------------
--- The killboard (schema 074): the stream follower's cursor, kill
+-- The killboard: the stream follower's cursor, kill
 -- ingest from either source, the pricing pass, retention.
 -- ---------------------------------------------------------------------
 
@@ -205,8 +205,7 @@ LIMIT 1;
 -- Leaderboards over a window, public kills, NPC deaths left out.
 -- TopKillerAlliances starts from the window's kills (the time
 -- index) and looks up each kill's attacking alliances by killmail
--- id, so a run reads one day of rows, never the whole alliance
--- index.
+-- id, so a run reads one day of rows.
 -- name: TopKillerAlliances :many
 WITH recent AS MATERIALIZED (
     SELECT k.killmail_id, k.value_ours FROM kills k
@@ -296,7 +295,7 @@ WHERE k.system_id = sqlc.arg(system_id)::bigint AND k.killmail_time >= sqlc.arg(
   AND NOT k.npc AND k.public AND a.character_id > 0;
 
 -- ---------------------------------------------------------------------
--- Corporation killboard coverage (schema 126, corp_backfill.go):
+-- Corporation killboard coverage (corp_backfill.go):
 -- the marker the corporation history backfill checks before
 -- fetching and sets when a pass completes, the pilot activity
 -- profile's BackfilledAt discipline without the aggregates
@@ -313,7 +312,7 @@ VALUES (sqlc.arg(corporation_id)::bigint, sqlc.arg(backfilled_at)::timestamptz)
 ON CONFLICT (corporation_id) DO NOTHING;
 
 -- ---------------------------------------------------------------------
--- Killboard statistics (schema 131, killboard_stats.go): the fold
+-- Killboard statistics (killboard_stats.go): the fold
 -- at ingest and the stored reads the pages use. Nothing here
 -- aggregates the kills table; the daily buckets are the largest
 -- thing a render sums, a few hundred rows for all time.
@@ -399,7 +398,7 @@ GROUP BY system_id
 ORDER BY n DESC, system_id
 LIMIT sqlc.arg(max_rows)::bigint;
 
--- The counting queue (schema 146): public kills not yet folded into
+-- The counting queue: public kills not yet folded into
 -- the daily aggregates. The fold claims a kill by deleting its row in
 -- the aggregates' transaction; no row, no count.
 -- name: GetKillPublicForUpdate :one
@@ -471,7 +470,7 @@ WHERE kind = sqlc.arg(kind)::text
 ORDER BY kills DESC, entity_id
 LIMIT sqlc.arg(max_rows)::bigint;
 
--- Gate camps per system (schema 182): each threat layer build
+-- Gate camps per system: each threat layer build
 -- replaces the table with the camps it found.
 -- name: DeleteSystemCamps :exec
 DELETE FROM system_camps;

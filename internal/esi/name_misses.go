@@ -1,7 +1,7 @@
 package esi
 
 // ---------------------------------------------------------------------------
-// Durable name misses (schema 100). The negative caches for names ESI
+// Durable name misses. The negative caches for names ESI
 // has definitively refused (charNameMisses, typeIDMisses) are also
 // written to esi_name_misses, and a process loads the recent ones the
 // first time it asks, so a restart does not re-ask every known-bad

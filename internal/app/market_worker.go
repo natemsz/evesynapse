@@ -834,8 +834,8 @@ func (app *Application) fetchMarketHistory(ctx context.Context, key marketKey) (
 // orders, so the pass groups by (region, type): one book read
 // settles every order of that type in that region. Health rows
 // for orders that have closed are pruned.
-// The same pass also maintains the order lifecycle ledger
-// (schema 033): every open order in the snapshot is upserted,
+// The same pass also maintains the order lifecycle ledger:
+// every open order in the snapshot is upserted,
 // station-level beatings are counted, vanished orders are closed,
 // and old closed rows are pruned. Lifecycle work rides the
 // snapshots already loaded here -- it never fetches ESI itself.
@@ -876,7 +876,7 @@ func (app *Application) refreshOrderHealth(ctx context.Context, characters []db.
 			if o.VolumeRemain <= 0 {
 				continue
 			}
-			// Both sides join the book reads (beaten orders, schema 105);
+			// Both sides join the book reads (beaten orders);
 			// only sells carry an order-health verdict.
 			if !o.IsBuyOrder {
 				open[o.OrderID] = true
@@ -1033,7 +1033,7 @@ func (app *Application) refreshOrderHealth(ctx context.Context, characters []db.
 					logging.Errorf("worker: order health: store order %d: %v", ref.order.OrderID, err)
 				}
 			}
-			// Beaten tracking (schema 105): only a station-level
+			// Beaten tracking: only a station-level
 			// loss counts -- another player cheaper at a sell's own
 			// station, or bidding more at a buy's. Region-only
 			// cheapness does not, and the owner's own characters'

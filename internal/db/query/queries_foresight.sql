@@ -1,5 +1,5 @@
 -- ---------------------------------------------------------------------
--- Foresight (schema 027): data warmed because of a game event.
+-- Foresight: data warmed because of a game event.
 -- ---------------------------------------------------------------------
 
 -- An event is acted on once: the same target for the same event adds

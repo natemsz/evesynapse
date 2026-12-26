@@ -359,7 +359,7 @@ func (app *Application) storeStructureLookupContext(ctx context.Context, structu
 }
 
 // persistStructureContexts distils one corporation-structures
-// snapshot into the structure_context store (schema 028): the
+// snapshot into the structure_context store: the
 // owning corporation, system, and type each entry reports, so the
 // structure page renders context from a single row instead of
 // re-reading snapshot payloads. A named entry also lands its name

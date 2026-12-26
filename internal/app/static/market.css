@@ -469,7 +469,7 @@
 .mt-line-buy { stroke: var(--gold); }
 .mt-swatch-sell { background: var(--accent); }
 .mt-swatch-buy { background: var(--gold); }
-/* The estimated value's daily close (schema 215): the engine's line,
+/* The estimated value's daily close: the engine's line,
    the same bright dash on every chart that draws it. */
 .mt-line-value { fill: none; stroke: var(--text-bright); stroke-width: 1.5; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }
 .mt-swatch-value { height: 2px; background: repeating-linear-gradient(90deg, var(--text-bright) 0 5px, transparent 5px 8px); }
@@ -723,7 +723,7 @@ td.mt-reqs { max-width: 12rem; }
 .mbk-suggest-pick:hover { background: var(--row-hover); }
 .mbk-suggest-pick small { color: var(--muted); }
 
-/* Profit: trading by item (schema 109). */
+/* Profit: trading by item. */
 .pf-note { border-left: 3px solid var(--accent); padding-left: 0.6rem; }
 .pf-basis summary, .pf-prefs summary { cursor: pointer; color: var(--muted); }
 .pf-basis-form, .pf-prefs-form { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: end; margin: 0.4rem 0; }

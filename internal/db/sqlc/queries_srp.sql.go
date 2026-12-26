@@ -370,7 +370,7 @@ type GetOwnerPermissionParams struct {
 }
 
 // ---------------------------------------------------------------------
-// Ship replacement (schema 025), and who runs a corporation's
+// Ship replacement, and who runs a corporation's
 // programmes.
 // ---------------------------------------------------------------------
 func (q *Queries) GetOwnerPermission(ctx context.Context, arg GetOwnerPermissionParams) (OwnerPermission, error) {
@@ -1103,7 +1103,7 @@ type ListSRPPoliciesParams struct {
 }
 
 // ---------------------------------------------------------------------
-// Replacement policies (schema 168).
+// Replacement policies.
 // ---------------------------------------------------------------------
 func (q *Queries) ListSRPPolicies(ctx context.Context, arg ListSRPPoliciesParams) ([]SrpPolicy, error) {
 	rows, err := q.db.Query(ctx, listSRPPolicies, arg.OwnerKind, arg.OwnerID)

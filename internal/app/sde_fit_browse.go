@@ -15,8 +15,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// fitBrowseGroup is one market group of a family's Browse tree
-// (schema 142): its parent in that tree and how many of the
+// fitBrowseGroup is one market group of a family's Browse tree:
+// its parent in that tree and how many of the
 // family's types sit under it.
 type fitBrowseGroup struct {
 	family        string
@@ -25,10 +25,10 @@ type fitBrowseGroup struct {
 	name          string
 	typeCount     int
 	// iconTypeID is the type whose icon stands for the group in the
-	// explorer: the lowest type ID under it (schema 237).
+	// explorer: the lowest type ID under it.
 	iconTypeID int64
 	// familyCounts is how many types under the group each slot family
-	// has (schema 238): Fittable only keeps the groups whose families
+	// has: Fittable only keeps the groups whose families
 	// have a free slot.
 	familyCounts map[string]int
 }

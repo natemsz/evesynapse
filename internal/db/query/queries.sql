@@ -311,14 +311,14 @@ ON CONFLICT (war_id) DO UPDATE SET
 SELECT COUNT(*) FROM war_details;
 
 -- ---------------------------------------------------------------------
--- Home overview (schema 010): per-account widget layout and
+-- Home overview: per-account widget layout and
 -- the one batched snapshot read every widget renders from.
 -- ---------------------------------------------------------------------
 -- name: GetUserHomeLayout :one
 SELECT home_layout FROM users
 WHERE id = $1;
 -- name: GetUserCustomizePromptSeen :one
--- When the account answered the Customize hint (schema 185);
+-- When the account answered the Customize hint;
 -- NULL while it has not.
 SELECT customize_prompt_seen_at FROM users
 WHERE id = $1;
@@ -333,7 +333,7 @@ UPDATE users
 SET home_layout = $1
 WHERE id = $2;
 
--- Visualization preferences (schema 111): the account's chart
+-- Visualization preferences: the account's chart
 -- display switches as one JSON object.
 -- name: GetUserVizPrefs :one
 SELECT viz_prefs FROM users
@@ -365,7 +365,7 @@ WHERE c.user_id = $1 AND strpos(s.kind, 'planet_layout_') = 1
 ORDER BY s.character_id, s.kind;
 
 -- ---------------------------------------------------------------------
--- Layout + market toolkit (schema 008): live market suggestions and
+-- Layout + market toolkit: live market suggestions and
 -- the item database explorer. All local SDE reads. Matching uses
 -- strpos() rather than LIKE: case-insensitive substring positions
 -- (1 = a prefix match), no wildcard escaping to worry about.
@@ -423,8 +423,8 @@ ORDER BY day DESC
 LIMIT LEAST(sqlc.arg(days)::int, 366);
 
 -- ---------------------------------------------------------------------
--- Widget configuration (schema 020): one JSON blob per
--- (user, widget). The layout (schema 010) owns placement; this
+-- Widget configuration: one JSON blob per
+-- (user, widget). The layout owns placement; this
 -- owns behaviour (the orders widget's scope + merge mode first).
 -- ---------------------------------------------------------------------
 -- name: GetWidgetConfig :one
@@ -449,7 +449,7 @@ ON CONFLICT (user_id, widget_id) DO UPDATE SET
 DELETE FROM widget_configs WHERE user_id = $1 AND widget_id = $2;
 
 -- ---------------------------------------------------------------------
--- Stored market guide (schema 021): the worker mirrors
+-- Stored market guide: the worker mirrors
 -- GET /markets/prices/ here wholesale (delete + insert inside
 -- one transaction) so asset valuation never waits on a Market
 -- page visit. Meta is the single bookkeeping row.
@@ -501,7 +501,7 @@ UPDATE skill_plan_items SET position = $1 WHERE plan_id = $2 AND skill_type_id =
 DELETE FROM skill_plan_items WHERE plan_id = $1 AND skill_type_id = $2;
 
 -- ---------------------------------------------------------------------
--- Fitting simulator (schema 030): fits built in the editor, stored
+-- Fitting simulator: fits built in the editor, stored
 -- per user. items_json is the whole fit document (ship, item lines,
 -- charge choices); reads/writes always scope to the owning user.
 -- ---------------------------------------------------------------------
@@ -560,12 +560,12 @@ LIMIT 20;
 -- tag matches whole, whatever its case.
 
 -- ---------------------------------------------------------------------
--- Market history + alerts (schema 013): daily aggregates, wants,
+-- Market history + alerts: daily aggregates, wants,
 -- fetch state, the watchlist, and worker-computed order health.
 -- ---------------------------------------------------------------------
 
 -- ---------------------------------------------------------------------
--- Custom jump-clone names (schema 006): pilot-given labels per clone.
+-- Custom jump-clone names: pilot-given labels per clone.
 -- ---------------------------------------------------------------------
 
 -- name: UpsertCloneName :exec
@@ -662,7 +662,7 @@ ON CONFLICT (character_id) DO NOTHING;
 -- name: DeleteAdminOwnersExcept :exec
 DELETE FROM admin_owners WHERE NOT (character_id = ANY(sqlc.arg(character_ids)::bigint[]));
 
--- Durable name misses (schema 100): what ESI definitively refused
+-- Durable name misses: what ESI definitively refused
 -- to name, by kind ('character', 'type').
 -- name: UpsertNameMiss :exec
 INSERT INTO esi_name_misses (kind, entity_id, missed_at)
@@ -673,7 +673,7 @@ SELECT kind, entity_id
 FROM esi_name_misses
 WHERE missed_at >= sqlc.arg(since)::timestamptz;
 
--- Blueprint pins (schema 118): the production lines an account
+-- Blueprint pins: the production lines an account
 -- has pinned from its Blueprints page.
 -- name: PinBlueprint :exec
 INSERT INTO blueprint_pins (user_id, blueprint_type_id)

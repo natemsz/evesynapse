@@ -1,6 +1,6 @@
 package app
 
-// LP earnings per store (schema 114). ESI serves a character's LP
+// LP earnings per store. ESI serves a character's LP
 // balance per corporation, cached an hour, and no LP store purchase
 // log (and nothing for corporations' LP). So:
 //

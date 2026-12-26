@@ -530,7 +530,7 @@ SELECT market_group_id, parent_group_id, name, icon_id, has_types FROM sde_marke
 WHERE market_group_id = $1
 `
 
-// Market browse tree (schema 024): the invMarketGroups hierarchy.
+// Market browse tree: the invMarketGroups hierarchy.
 // Reads only; the bulk import stays hand-rolled in sde.go like the
 // other SDE tables. Listed types keep the app-wide marketable floor
 // (published = 1 AND market_group_id > 0).
@@ -864,7 +864,7 @@ WHERE type_id = $1
 `
 
 // ---------------------------------------------------------------------
-// SDE static data (schema 003): lookup getters, search, counts, meta.
+// SDE static data: lookup getters, search, counts, meta.
 // Bulk import inserts are hand-rolled prepared statements inside one
 // transaction in the importer (internal/app/sde.go); reads stay sqlc.
 // ---------------------------------------------------------------------
@@ -1123,8 +1123,8 @@ type ListFitBrowseGroupsRow struct {
 	IconTypeID    int64  `json:"icon_type_id"`
 }
 
-// ListFitBrowseGroups: one level of a family's Browse tree (schema
-// 142); parent 0 is the top.
+// ListFitBrowseGroups: one level of a family's Browse tree;
+// parent 0 is the top.
 func (q *Queries) ListFitBrowseGroups(ctx context.Context, arg ListFitBrowseGroupsParams) ([]ListFitBrowseGroupsRow, error) {
 	rows, err := q.db.Query(ctx, listFitBrowseGroups, arg.Family, arg.ParentGroupID)
 	if err != nil {
@@ -1809,7 +1809,7 @@ type ListItemSheetAttributesRow struct {
 }
 
 // ---------------------------------------------------------------------
-// Item sheet (schema 140): one type's shown attributes, bonuses and
+// Item sheet: one type's shown attributes, bonuses and
 // variation family, each read by the type's key.
 // ---------------------------------------------------------------------
 // The published attributes one type carries, with how the game
@@ -3448,7 +3448,7 @@ type ListSDETypeAttributesRow struct {
 }
 
 // ---------------------------------------------------------------------
-// Fitting simulator (schema 029): dogma attribute/effect reads for
+// Fitting simulator: dogma attribute/effect reads for
 // the stat engine. Bulk import stays hand-rolled in the SDE importer
 // alongside the other sde_* tables; reads live here.
 // ---------------------------------------------------------------------

@@ -1,4 +1,4 @@
--- Market baskets (schema 103): presets (user_id NULL) and players'
+-- Market baskets: presets (user_id NULL) and players'
 -- own baskets, their items, and each basket's stored daily value.
 
 -- name: ListMarketBasketsFor :many
@@ -57,7 +57,7 @@ DELETE FROM market_basket_values_daily WHERE basket_id = $1;
 -- name: RebuildMarketBasketValues :execrows
 -- One basket's value history inside the window the pages read
 -- (bookTrendDays), from the house-order unit values stored for its
--- region (schema 203). Only days where every item has a stored value
+-- region. Only days where every item has a stored value
 -- are written, so a new or edited basket's line starts where all its
 -- items were priced and never jumps when an item joins.
 INSERT INTO market_basket_values_daily (basket_id, day, value_sell, value_buy, priced_items, item_count, house)
@@ -80,7 +80,7 @@ ON CONFLICT (basket_id, day) DO UPDATE SET
 
 -- name: RefreshMarketBasketValuesForRegion :execrows
 -- Today's value of every basket priced in one region, from the
--- house-order unit values just stored for the day (schema 203).
+-- house-order unit values just stored for the day.
 INSERT INTO market_basket_values_daily (basket_id, day, value_sell, value_buy, priced_items, item_count, house)
 SELECT b.id, sqlc.arg(day)::text,
        SUM(i.quantity * COALESCE(v.unit_sell, 0)),
@@ -198,7 +198,7 @@ WHERE w.user_id = $1
 ORDER BY b.name, w.basket_id;
 
 -- ---------------------------------------------------------------------
--- Stored basket figures (schema 123), derived where values are written.
+-- Stored basket figures, derived where values are written.
 
 -- name: ListMarketBasketIDsForRegion :many
 SELECT id FROM market_baskets WHERE region_id = $1 ORDER BY id;

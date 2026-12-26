@@ -1,7 +1,7 @@
 package app
 
 // ---------------------------------------------------------------------------
-// The universe map's live layers (schema 073): what is happening in
+// The universe map's live layers: what is happening in
 // New Eden, drawn over the map. Five public datasets the intel pass
 // already keeps warm in the global store --
 //

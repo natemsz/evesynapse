@@ -300,7 +300,7 @@ type ListLiveGlobalNoticesRow struct {
 }
 
 // ---------------------------------------------------------------------
-// Global notices (schema 107, internal/app/notices.go). Administrators
+// Global notices (internal/app/notices.go). Administrators
 // write; every page reads the live ones through a short cache.
 // ---------------------------------------------------------------------
 // The banners every page shows: live now, bounded, most severe first.

@@ -14,7 +14,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// True-value evidence tiers (schema 052): fitted listings in
+// True-value evidence tiers: fitted listings in
 // the stored public-contract corpus teach a titan an estimated
 // sell, a watched listing that leaves before expiry graduates
 // to the probable tier, and a linked character's finished contracts are the
@@ -278,7 +278,7 @@ func TestTrueValueCorpusFollowsEvidence(t *testing.T) {
 	app.refreshTrueValues(ctx)
 	// One live listing left cannot price the hull on its own, so the
 	// estimate the three listings verified is carried, never cleared
-	// for age alone (schema 219), with the time of its evidence.
+	// for age alone, with the time of its evidence.
 	if row, err := q.GetTrueValue(ctx, 5004); err != nil || row.SellSamples != 3 || !row.EstSell.Valid || !row.EstEvidenceAt.Valid {
 		t.Errorf("after two departures: supercarrier = %+v (%v), want the verified estimate carried (3 samples, evidence time set)", row, err)
 	}

@@ -1,4 +1,4 @@
--- True values (schema 051): the worker's bottom-up price per
+-- True values: the worker's bottom-up price per
 -- manufacturable type. build_cost is the per-unit cost of
 -- building the type at the standard pricing profile (0 for
 -- types with no manufacturing blueprint, priced from contract
@@ -7,7 +7,7 @@
 -- stands behind a figure, because a build cost is a cost and
 -- is never stored as a sell price. sell_samples counts the
 -- samples behind est_sell (while it is NULL, every fresh
--- sample seen); sell_source names that tier (schema 052):
+-- sample seen); sell_source names that tier:
 -- 'fulfilled' (linked characters' finished contracts --
 -- certain sales), 'vanished' (watched listings gone before
 -- expiry -- likely sold), 'listing' (live public asks),
@@ -21,7 +21,7 @@
 -- nulls).
 -- name: UpsertTrueValues :exec
 -- est_evidence_at is when the newest evidence behind the estimate was
--- seen (schema 219); has_evidence_at says whether one is carried.
+-- seen; has_evidence_at says whether one is carried.
 INSERT INTO true_values (type_id, build_cost, est_sell, sell_samples, computed_at, profile_version, sell_source, est_evidence_at)
 SELECT r.type_id, r.build_cost, CASE WHEN r.has_est THEN r.est_sell END, r.sell_samples,
        sqlc.arg(computed_at)::timestamptz, sqlc.arg(profile_version)::bigint, r.sell_source,
@@ -54,7 +54,7 @@ ORDER BY type_id;
 
 -- name: RefreshTrueValueAsks :exec
 -- The live single-item asks behind every type the pass left
--- unpriced (schema 137): lowest, highest and count of the public
+-- unpriced: lowest, highest and count of the public
 -- contracts still listed. Priced types and types with no live ask
 -- carry none. Readers show these as unverified asks, never as a
 -- price. Only rows whose asks moved are written.
@@ -80,7 +80,7 @@ FROM want w
 WHERE v.type_id = w.type_id
   AND (v.ask_count <> w.n OR v.ask_low IS DISTINCT FROM w.lo OR v.ask_high IS DISTINCT FROM w.hi);
 
--- Contract observations (schema 052): the crawl's memory of
+-- Contract observations: the crawl's memory of
 -- every public contract the sampler accepted, kept so later
 -- exit probes can tell whether the listing sold. A
 -- listing that disappears well before its expiry is marked
@@ -125,7 +125,7 @@ UPDATE true_value_contract_observations
 SET vanished_at = $2
 WHERE contract_id = $1;
 
--- A watched listing ESI confirmed accepted (schema 070).
+-- A watched listing ESI confirmed accepted.
 -- name: MarkTVContractObservationSold :exec
 UPDATE true_value_contract_observations
 SET vanished_at = $2, sold = TRUE
@@ -179,7 +179,7 @@ ORDER BY o.type_id, o.contract_id;
 -- observations (the ones the corpus miner records) whose
 -- contract has left the stored public-contract
 -- corpus -- gone from it, or kept there stamped departed
--- (schema 096) -- and whose expiry is still near enough for
+-- -- and whose expiry is still near enough for
 -- ESI to answer whether it was accepted (a 204 before expiry
 -- is a sale; see pub_contracts_sales.go). Freshest departures
 -- first: ESI's memory of an accepted contract fades.
@@ -200,7 +200,7 @@ LIMIT sqlc.arg(max_rows)::bigint;
 -- Old observations go, but never the proof a rare item rests on: a
 -- confirmed sale (sold) is never deleted, and each type keeps its 15
 -- newest observations whatever their age, so a hull seen a handful of
--- times over years keeps every sighting (schema 219). Types with many
+-- times over years keeps every sighting. Types with many
 -- observations still prune at the retention ages.
 WITH cand AS (
     SELECT o.contract_id, o.type_id
@@ -240,7 +240,7 @@ ORDER BY type_id;
 -- carrying one type: the newest-seen contracts first, capped,
 -- with every stored item line of each, so the true-value pass
 -- can judge a contract's shape from the corpus exactly as it
--- judges a crawl fetch. Departed rows (schema 096) are left
+-- judges a crawl fetch. Departed rows are left
 -- out, so a contract's last_seen is its ask standing now.
 --
 -- The type's contracts are found from the item type index first and
@@ -285,8 +285,8 @@ FROM cand
 JOIN pub_contract_items i ON i.contract_id = cand.contract_id
 ORDER BY cand.contract_id, i.type_id;
 
--- Item exchanges whose item list was stored after a moment (schema
--- 138), with the types they carry: the true-value pass mines those
+-- Item exchanges whose item list was stored after a moment,
+-- with the types they carry: the true-value pass mines those
 -- types again, since their corpus gained a contract.
 -- name: ListTVCorpusArrivals :many
 SELECT c.contract_id, c.items_stored_at::timestamptz AS stored_at,
@@ -306,7 +306,7 @@ WHERE contract_id = ANY(sqlc.arg(contract_ids)::bigint[]) AND departed_at IS NUL
 ORDER BY contract_id;
 
 -- A watched listing whose exit probe got a final answer that is
--- neither a sale nor a vanish (schema 099): a 403, "Contract not
+-- neither a sale nor a vanish: a 403, "Contract not
 -- public". The row leaves the probe queues and never becomes a
 -- sample; the status stays for a later reading of what 403 means.
 -- name: MarkTVContractObservationExit :exec
@@ -443,7 +443,7 @@ WHERE o.contract_id = m.contract_id
   AND NOT o.sold;
 
 
--- Unified stored blueprint variant prices (schema 211): written by the
+-- Unified stored blueprint variant prices: written by the
 -- hourly true-value blueprint pass and read only through pricing_store.go.
 -- name: ListAllMarketBlueprintPrices :many
 SELECT type_id, is_copy, runs, me, te, price, samples, evidence, computed_at
@@ -484,7 +484,7 @@ WHERE market_blueprint_prices.price IS DISTINCT FROM EXCLUDED.price
 DELETE FROM market_blueprint_prices
 WHERE computed_at < sqlc.arg(cutoff)::timestamptz;
 
--- Precomputed per-type blueprint formula inputs (schema 211): written at
+-- Precomputed per-type blueprint formula inputs: written at
 -- ingest by the hourly blueprint pass so GetBlueprintPrices evaluates
 -- unseen variants in O(1) without BOM joins at render.
 -- name: ListAllBlueprintFormulaInputs :many
@@ -588,8 +588,8 @@ WHERE type_id = ANY(sqlc.arg(type_ids)::bigint[])
 ORDER BY type_id, (region_id = 10000002) DESC, sell_near_orders DESC, updated_at DESC;
 
 -- name: SnapshotTrueValuesDaily :execrows
--- Today's estimate for every type that has one, into the daily history
--- (schema 219). A day already holding the same figures is not written
+-- Today's estimate for every type that has one, into the daily history.
+-- A day already holding the same figures is not written
 -- again (unchanged rows are filtered before the insert, since ON
 -- CONFLICT locks and logs every row it meets).
 INSERT INTO true_values_daily AS d (type_id, day, est_sell, sell_source, sell_samples, seeded)
@@ -605,14 +605,6 @@ ON CONFLICT (type_id, day) DO UPDATE SET
     sell_source  = EXCLUDED.sell_source,
     sell_samples = EXCLUDED.sell_samples,
     seeded       = false;
-
--- name: SeedTrueValuesDaily :execrows
--- Days rebuilt from the stored contract observations (seeded); a day
--- the pass already wrote is never replaced.
-INSERT INTO true_values_daily (type_id, day, est_sell, sell_source, sell_samples, seeded)
-SELECT unnest(sqlc.arg(type_ids)::bigint[]), unnest(sqlc.arg(days)::date[]), unnest(sqlc.arg(est_sells)::float8[]),
-       unnest(sqlc.arg(sell_sources)::text[]), unnest(sqlc.arg(sell_samples)::bigint[]), true
-ON CONFLICT (type_id, day) DO NOTHING;
 
 -- name: PruneTrueValuesDaily :exec
 DELETE FROM true_values_daily WHERE day < sqlc.arg(before)::date;

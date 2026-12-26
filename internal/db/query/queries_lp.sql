@@ -1,4 +1,4 @@
--- LP store browser (schema 102): the mirrored NPC loyalty stores
+-- LP store browser: the mirrored NPC loyalty stores
 -- and each offer's stored value per swept hub region.
 
 -- name: UpsertLPStoreCorp :exec

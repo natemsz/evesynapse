@@ -9,7 +9,7 @@ import (
 )
 
 // A region's sweep rewrites only the types whose orders changed, but it
-// reads and verifies the whole book every time (schema 198): a row it
+// reads and verifies the whole book every time: a row it
 // left alone is as fresh as the sweep, not as old as its own last write
 // (Nate 2026-12-03: unchanged is not stale). Every freshness decision on
 // our own price rows (the fallback order, the outside aggregate's right to

@@ -3,7 +3,7 @@ package appraise
 // The reprocessing view: what an appraisal's lines would
 // yield if reprocessed, valued at the appraisal's own basis
 // from stored data only -- the SDE's stored reprocessing
-// outputs (schema 066) priced through the same basis the
+// outputs priced through the same basis the
 // appraisal itself used. The refine rate is a percent the
 // reader controls; its presets are a max-skills perfect
 // refine and a structure rate, and the choice persists like

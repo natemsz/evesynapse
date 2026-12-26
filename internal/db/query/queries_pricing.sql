@@ -1,5 +1,5 @@
 -- ---------------------------------------------------------------------
--- Unified 3-layer microstructure pricing queries (schema 205).
+-- Unified 3-layer microstructure pricing queries.
 --
 -- Layer 2: market_history_anchors (recomputed incrementally on due
 -- history upserts).

@@ -6,7 +6,7 @@ package app
 // at an unlisted link /intel/scan/{id}/.
 //
 // internal/scan reads the paste; this file enriches it once, at paste
-// time, and stores the reading (schema 077): d-scan types get their
+// time, and stores the reading: d-scan types get their
 // ship class and category from the SDE and the scan its system from
 // the celestials on it; a local list is resolved to pilots, their
 // corporations and alliances, and each pilot's recent public kills on
@@ -195,7 +195,7 @@ type scanResult struct {
 }
 
 // storedDScanRow is one d-scan row as the scan keeps it beside its
-// reading (scans.dscan_rows, schema 187): what the report workbench
+// reading (scans.dscan_rows): what the report workbench
 // lists for each instance.
 type storedDScanRow struct {
 	TypeID int64   `json:"t"`
@@ -2148,7 +2148,7 @@ type scanPageView struct {
 	Sigs []probeSig
 	// PostTo are the channels the reader may post this scan to.
 	PostTo []channelRow
-	// Group is the scan's group (schema 086) as this page
+	// Group is the scan's group as this page
 	// shows it, Related the same system's recent scans
 	// outside the group; both carry deltas against this
 	// reading or the group's previous scan of a kind.
@@ -2444,7 +2444,7 @@ func (app *Application) handleScanSubmit(w http.ResponseWriter, r *http.Request)
 	}
 	v := &scanPageView{Raw: r.PostForm.Get("scan"), SystemName: strings.TrimSpace(r.PostForm.Get("system"))}
 	// A group field files the paste under an existing scan
-	// group (schema 086) instead of starting a new one.
+	// group instead of starting a new one.
 	groupID := ""
 	if g := strings.TrimSpace(r.PostForm.Get("group")); g != "" {
 		var ok bool

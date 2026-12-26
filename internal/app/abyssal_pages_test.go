@@ -4,7 +4,7 @@ package app
 // module, search.go): the family / score / estimate filters,
 // the search row's estimate with its basis, and the detail
 // panel's percentile bars, spread, basis and cap note -- all
-// read from the stored scoring columns (schema 057), never
+// read from the stored scoring columns, never
 // recomputed at render.
 
 import (

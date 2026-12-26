@@ -22,14 +22,13 @@ import (
 //go:embed schema_pg/*.sql
 var schemaPGFS embed.FS
 
-// schemaBaselineVersion is the squashed baseline migration (v1.0.7.0).
-// Fresh databases apply 212_baseline.sql and record version 212 before
-// running later migrations. Existing databases at version 212 or higher
-// skip 212_baseline.sql and apply only migrations above their current
-// version. Legacy databases below 212 must upgrade to v1.0.7.0 first.
+// schemaBaselineVersion is the last step folded into the baseline file,
+// and schemaUpgradeStopTag the release that ended on it. A new database
+// starts from the baseline; one already at that step or past it skips the
+// file; an older one has to be upgraded to that release first.
 const (
-	schemaBaselineVersion = 212
-	schemaUpgradeStopTag  = "v1.0.7.0"
+	schemaBaselineVersion = 258
+	schemaUpgradeStopTag  = "v1.2.1.2"
 )
 
 // schemaStep is one numbered file in schema_pg. Steps apply in
@@ -93,13 +92,10 @@ const schemaMigrationsDDL = `CREATE TABLE IF NOT EXISTS schema_migrations (
 )`
 
 // migrateSchema brings the database up to the latest schema step:
-//   - Fresh installs (currentVersion == 0) apply 212_baseline.sql,
-//     record version 212, and then apply migrations 213 through latest.
-//   - Existing installs at currentVersion >= 212 skip 212_baseline.sql
-//     and apply only migrations with version > currentVersion.
-//   - Legacy installs at 0 < currentVersion < 212 (or pre-record installs
-//     that already have tables) fail fast without mutating the database,
-//     instructing the operator to upgrade to v1.0.7.0 first.
+//   - A new database applies the baseline file and every step after it.
+//   - One at the baseline or past it applies only the steps it is missing.
+//   - One below the baseline, or with tables but no record of its steps,
+//     is left untouched: the error names the release to upgrade to first.
 func migrateSchema(ctx context.Context, conn *sql.DB) error {
 	currentVersion, err := inspectCurrentSchemaVersion(ctx, conn)
 	if err != nil {

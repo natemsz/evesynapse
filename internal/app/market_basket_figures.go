@@ -10,7 +10,7 @@ import (
 	db "evesynapse/internal/db/sqlc"
 )
 
-// Stored basket figures (schema 123). Wherever a basket's daily values
+// Stored basket figures. Wherever a basket's daily values
 // are written (the region's sweep, an edit of its items), the figures
 // its pages show are derived in the same transaction and stored: the
 // summary (worth, changes, the 30-day line) and each item's unit,
@@ -67,8 +67,8 @@ func storeBasketFigureChunk(ctx context.Context, tx db.DBTX, ids []int64, now ti
 		}
 		typesIn[reg][it.TypeID] = true
 	}
-	// Each item's house-order unit values in its basket's region (schema
-	// 203), oldest first, as single-item series so the item changes use
+	// Each item's house-order unit values in its basket's region,
+	// oldest first, as single-item series so the item changes use
 	// the same base rule as the basket's (basketChangeBase).
 	units := make(map[[2]int64][]db.ListMarketBasketValuesRow)
 	for reg, set := range typesIn {

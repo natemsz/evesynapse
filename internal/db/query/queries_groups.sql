@@ -1,5 +1,5 @@
 -- ---------------------------------------------------------------------
--- Discord role rules and groups (schema 019).
+-- Discord role rules and groups.
 -- ---------------------------------------------------------------------
 
 -- name: ListDiscordRoleRules :many
@@ -46,7 +46,7 @@ WHERE guild_id = sqlc.arg(guild_id);
 -- name: SetDiscordGuildKickChecked :exec
 UPDATE discord_guilds SET kick_checked_at = sqlc.arg(kick_checked_at) WHERE guild_id = sqlc.arg(guild_id);
 
--- Channel access (schema 022).
+-- Channel access.
 
 -- name: ListDiscordChannelAccess :many
 SELECT * FROM discord_channel_access WHERE guild_id = $1 ORDER BY channel_id, role_id;

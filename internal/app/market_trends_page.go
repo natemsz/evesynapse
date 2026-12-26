@@ -372,7 +372,7 @@ type marketTrendsView struct {
 	HasData       bool // the region's stat pack carries trend figures
 	Age           string
 	Rows          []marketTrendRow
-	// The change feed (mode "changes", schema 106) and its kind filter.
+	// The change feed (mode "changes") and its kind filter.
 	Changes        []marketChangeRow
 	Kind           string
 	Kinds          []marketTrendChoice
@@ -741,7 +741,7 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		if r.SpreadPct.Valid {
 			row.SpreadPct = strconv.FormatFloat(r.SpreadPct.Float64, 'f', 1, 64) + "%"
 		}
-		// The stored volume-weighted moving averages (schema 220) behind
+		// The stored volume-weighted moving averages behind
 		// MATrend, and the contract-evidence true value where one is
 		// stored: blank means no estimate, never zero.
 		if r.TradedAvg7d > 0 {
@@ -758,7 +758,7 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		if r.TrueValue.Valid && r.TrueValue.Float64 > 0 {
 			row.TrueValue, row.TrueValueShort = esi.FormatISK(r.TrueValue.Float64), iskCompact(r.TrueValue.Float64)
 		}
-		// Period-matched sparkline (schema 214 + 243): 7-day line for
+		// Period-matched sparkline: 7-day line for
 		// 1d/7d views (falling back to 30-day before backfill), 30-day
 		// line for 30d and volatile views.
 		sparkPts := r.Spark30d

@@ -16,7 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Doctrine readiness (schema 183): for every account, which of its
+// Doctrine readiness: for every account, which of its
 // pilots can fly each fit of the doctrines its corporations, alliances
 // and communities keep, and how close the nearest pilot is when one
 // cannot. "Can fly" is the fitting page's test (fitview.FitMissingList):

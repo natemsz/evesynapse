@@ -1,7 +1,7 @@
 package app
 
 // ---------------------------------------------------------------------------
-// Intel threads (schema 095): one engagement as the dashboard shows
+// Intel threads: one engagement as the dashboard shows
 // it.
 //
 // A group (intel_groups.go) is one channel's reports on one system

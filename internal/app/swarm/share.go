@@ -873,7 +873,7 @@ func (app *Mod) ApplySwarmEntry(ctx context.Context, kind, key, payload string, 
 			return fmt.Errorf("swarm: apply %s %s: %w", kind, key, err)
 		} else if _, derr := app.Queries.GetPublicContractDeparture(ctx, body.ContractID); derr == nil {
 			// Not live but on record: this instance saw the
-			// listing leave (schema 096), and a peer's copy
+			// listing leave, and a peer's copy
 			// never brings it back.
 			if err := app.Queries.DeleteStagingEntry(ctx, db.DeleteStagingEntryParams{Kind: kind, Key: key}); err != nil {
 				logging.Errorf("swarm: apply %s %s: unstaged: %v", kind, key, err)

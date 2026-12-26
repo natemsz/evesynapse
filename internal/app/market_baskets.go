@@ -1,6 +1,6 @@
 package app
 
-// Market baskets (schema 103): named lists of types priced in one hub
+// Market baskets: named lists of types priced in one hub
 // region, the presets and each player's own. A basket's value per day
 // is stored (market_basket_values_daily) from the stat pack: today's
 // value inside the transaction that completes the region's sweep, and
@@ -37,7 +37,7 @@ const (
 // refreshBasketValues prices every basket in regionID in the house
 // order for day, after the region's sweep has committed and the stat
 // pack holds its rows (afterRegionStore): each basket type's unit value
-// is stored for the day (schema 203), any basket without house history
+// is stored for the day, any basket without house history
 // is rebuilt from those stored values, today's basket values are
 // written from them, values past the window are pruned, and the
 // baskets' stored figures are derived, in one transaction.

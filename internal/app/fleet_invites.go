@@ -16,7 +16,7 @@ import (
 	"evesynapse/internal/logging"
 )
 
-// Fleet invites sent from EveSynapse (schema 177). A pilot signed up
+// Fleet invites sent from EveSynapse. A pilot signed up
 // for a running fleet who is not in it yet can say they are ready for an
 // invite. Those running the fleet invite one pilot, everyone ready or
 // everyone coming; each invite waits in op_invites until the fleet lane

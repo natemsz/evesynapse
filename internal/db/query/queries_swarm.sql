@@ -1,4 +1,4 @@
--- Shared cache across instances (schema 030): this
+-- Shared cache across instances: this
 -- instance's identity, the peers it has heard of with their
 -- reputation ledger, staged entries waiting on a spot check,
 -- and the Sync page's counters. Private data never appears
@@ -68,7 +68,7 @@ FROM swarm_peers
 WHERE instance_id = $1;
 
 -- A signer ESI caught lying: its next checks entries are all
--- verified, and since marks the catch (schema 144).
+-- verified, and since marks the catch.
 -- name: StartSwarmPeerProbation :exec
 UPDATE swarm_peers SET probation_checks = $2, probation_since = $3 WHERE instance_id = $1;
 
@@ -246,7 +246,7 @@ ON CONFLICT (name) DO UPDATE SET value = swarm_counters.value + excluded.value;
 -- name: GetSwarmCounters :many
 SELECT name, value FROM swarm_counters;
 
--- Provenance (schema 035): one row per applied key, replaced
+-- Provenance: one row per applied key, replaced
 -- when the key is applied again. source is the instance the
 -- entry was pulled from, signer the instance whose key signed
 -- it, fetched_at the fetch time that signature covers.

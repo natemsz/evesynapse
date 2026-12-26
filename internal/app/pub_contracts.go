@@ -1,7 +1,7 @@
 package app
 
 // ---------------------------------------------------------------------------
-// Public contracts (schema 055): the worker mirrors ESI's
+// Public contracts: the worker mirrors ESI's
 // public contract routes -- the list for every region, each
 // contract's item list exactly once, live auctions' bids --
 // into pub_contracts and its satellites on the routes' own
@@ -18,7 +18,7 @@ package app
 // sweeps (one absence can be a torn read while ESI republishes
 // its cache). A departed contract stays stored with its items
 // and bids, stamped with when and how it left, and is pruned
-// after a week (schema 096); every live reader leaves it out.
+// after a week; every live reader leaves it out.
 // Abyssal sightings keep the departure on record too
 // (pub_contracts_warm.go keeps the corpus itself).
 //
@@ -66,7 +66,7 @@ const (
 	// rather than paged forever.
 	pubContractMaxPagesTotal = 200
 	// pubContractDepartureRetention is how long a departed
-	// contract stays on record (schema 096). The true-value exit
+	// contract stays on record. The true-value exit
 	// probes read departures within half a day of expiry, so a
 	// week covers that with days of slack for a stopped worker,
 	// while a month would hold several times the live corpus in
@@ -144,7 +144,7 @@ const publicStructuresKind = "pubcontracts_public_structures"
 
 // refreshPublicStructures mirrors ESI's public structures
 // route -- the player structures anyone may dock at --
-// into public_structures (schema 068), one replace per
+// into public_structures, one replace per
 // cadence window, stamped. The contract search's
 // un-dockable-citadel filter reads the stored set; nothing
 // fetches at render. A failed or empty fetch leaves the
@@ -483,7 +483,7 @@ func completePublicContractRegionTx(ctx context.Context, q *db.Queries, regionID
 	}); err != nil {
 		return fmt.Errorf("refresh sightings %d: %w", regionID, err)
 	}
-	// Attribution rides every sighting write (schema 069): what
+	// Attribution rides every sighting write: what
 	// else shares each listing's contract, while it is stored.
 	if err := q.StampAbyssalSightingAttributionForRegionCycle(ctx, db.StampAbyssalSightingAttributionForRegionCycleParams{
 		RegionID: regionID, Cycle: cycle,

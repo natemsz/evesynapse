@@ -100,7 +100,7 @@ type CreateLocalFittingRow struct {
 }
 
 // ---------------------------------------------------------------------
-// Fitting simulator (schema 030): fits built in the editor, stored
+// Fitting simulator: fits built in the editor, stored
 // per user. items_json is the whole fit document (ship, item lines,
 // charge choices); reads/writes always scope to the owning user.
 // ---------------------------------------------------------------------
@@ -144,7 +144,7 @@ type CreateSkillPlanParams struct {
 }
 
 // ---------------------------------------------------------------------
-// Stored market guide (schema 021): the worker mirrors
+// Stored market guide: the worker mirrors
 // GET /markets/prices/ here wholesale (delete + insert inside
 // one transaction) so asset valuation never waits on a Market
 // page visit. Meta is the single bookkeeping row.
@@ -805,7 +805,7 @@ SELECT customize_prompt_seen_at FROM users
 WHERE id = $1
 `
 
-// When the account answered the Customize hint (schema 185);
+// When the account answered the Customize hint;
 // NULL while it has not.
 func (q *Queries) GetUserCustomizePromptSeen(ctx context.Context, id int64) (sql.NullTime, error) {
 	row := q.db.QueryRow(ctx, getUserCustomizePromptSeen, id)
@@ -856,7 +856,7 @@ WHERE id = $1
 `
 
 // ---------------------------------------------------------------------
-// Home overview (schema 010): per-account widget layout and
+// Home overview: per-account widget layout and
 // the one batched snapshot read every widget renders from.
 // ---------------------------------------------------------------------
 func (q *Queries) GetUserHomeLayout(ctx context.Context, id int64) (string, error) {
@@ -871,7 +871,7 @@ SELECT viz_prefs FROM users
 WHERE id = $1
 `
 
-// Visualization preferences (schema 111): the account's chart
+// Visualization preferences: the account's chart
 // display switches as one JSON object.
 func (q *Queries) GetUserVizPrefs(ctx context.Context, id int64) (string, error) {
 	row := q.db.QueryRow(ctx, getUserVizPrefs, id)
@@ -893,7 +893,7 @@ type GetWalletHistorySampleParams struct {
 }
 
 // ---------------------------------------------------------------------
-// Layout + market toolkit (schema 008): live market suggestions and
+// Layout + market toolkit: live market suggestions and
 // the item database explorer. All local SDE reads. Matching uses
 // strpos() rather than LIKE: case-insensitive substring positions
 // (1 = a prefix match), no wildcard escaping to worry about.
@@ -935,8 +935,8 @@ type GetWidgetConfigParams struct {
 }
 
 // ---------------------------------------------------------------------
-// Widget configuration (schema 020): one JSON blob per
-// (user, widget). The layout (schema 010) owns placement; this
+// Widget configuration: one JSON blob per
+// (user, widget). The layout owns placement; this
 // owns behaviour (the orders widget's scope + merge mode first).
 // ---------------------------------------------------------------------
 func (q *Queries) GetWidgetConfig(ctx context.Context, arg GetWidgetConfigParams) (string, error) {
@@ -2457,7 +2457,7 @@ type PinBlueprintParams struct {
 	BlueprintTypeID int64 `json:"blueprint_type_id"`
 }
 
-// Blueprint pins (schema 118): the production lines an account
+// Blueprint pins: the production lines an account
 // has pinned from its Blueprints page.
 func (q *Queries) PinBlueprint(ctx context.Context, arg PinBlueprintParams) error {
 	_, err := q.db.Exec(ctx, pinBlueprint, arg.UserID, arg.BlueprintTypeID)
@@ -2946,11 +2946,11 @@ type UpsertCloneNameParams struct {
 // Public fits for the public fits page, an account's own among them. A
 // tag matches whole, whatever its case.
 // ---------------------------------------------------------------------
-// Market history + alerts (schema 013): daily aggregates, wants,
+// Market history + alerts: daily aggregates, wants,
 // fetch state, the watchlist, and worker-computed order health.
 // ---------------------------------------------------------------------
 // ---------------------------------------------------------------------
-// Custom jump-clone names (schema 006): pilot-given labels per clone.
+// Custom jump-clone names: pilot-given labels per clone.
 // ---------------------------------------------------------------------
 func (q *Queries) UpsertCloneName(ctx context.Context, arg UpsertCloneNameParams) error {
 	_, err := q.db.Exec(ctx, upsertCloneName,
@@ -3058,7 +3058,7 @@ type UpsertNameMissParams struct {
 	MissedAt time.Time `json:"missed_at"`
 }
 
-// Durable name misses (schema 100): what ESI definitively refused
+// Durable name misses: what ESI definitively refused
 // to name, by kind ('character', 'type').
 func (q *Queries) UpsertNameMiss(ctx context.Context, arg UpsertNameMissParams) error {
 	_, err := q.db.Exec(ctx, upsertNameMiss, arg.Kind, arg.EntityID, arg.MissedAt)

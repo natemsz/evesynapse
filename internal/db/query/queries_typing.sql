@@ -1,4 +1,4 @@
--- Typing-intent guesses (schema 028, 039): the ledger of what
+-- Typing-intent guesses: the ledger of what
 -- search boxes guessed. The queue rows carry the typing ring
 -- (worker_pagewants.go); this table carries which box put them
 -- there and whether the pilot opened one within minutes of it

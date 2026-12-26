@@ -61,8 +61,8 @@ type statSideRow struct {
 	Volume     string // compact units on the side across the whole region
 	VolumeFull string // full unit count for tooltip
 	// The best now against the hub's daily best 1, 7 and 30 days back,
-	// stored at the sweep (market_value_moves ask_chg_* / bid_chg_*,
-	// schema 222).
+	// stored at the sweep (market_value_moves ask_chg_* / bid_chg_*).
+	//
 	Chg1, Chg7, Chg30 trendFigure
 }
 
@@ -78,7 +78,7 @@ type bookDepthBar struct {
 // over Buy), the value line, and the day's order counts and units.
 // The item page's order book history fills Sell and Buy with the hub's
 // best sell and best buy (market_region_stats_daily ask_best and
-// bid_best, schema 221) and Value with the estimated value's daily
+// bid_best) and Value with the estimated value's daily
 // close; the basket page fills Sell with its worth at estimated value
 // and Buy with what it sells for now.
 type bookDay struct {
@@ -180,7 +180,7 @@ type statPackView struct {
 	TradedPerDay                     string // compact 30-day average traded volume, "" when none recorded
 	TradedPerDayFull                 string // full 30-day average traded volume for tooltip
 	Chart                            *bookTrendChart
-	Changes                          []marketChangeRow // the change feed for this type and region (schema 106)
+	Changes                          []marketChangeRow // the change feed for this type and region
 }
 
 const bookTrendDays = 90
@@ -306,11 +306,6 @@ func (app *Application) attachStatPack(ctx context.Context, item *marketItem, vi
 	view.Chart = buildBookChart(bookDaysFromStats(rows), extended, broker, salesTax)
 }
 
-// bestMoves is a hub best price now against its stored daily best 1,
-// 7 and 30 days back: the day itself, else up to 2 days earlier, so a
-// day the sweep missed does not blank the figure. skip leaves out days
-// whose figure is no price (a joke bid). Empty until the history holds
-// the day (hub bests are stored from schema 221 on).
 // marketRead words a short read of where the item stands, from rules
 // over stored figures (no model): the trend (VWAP (7d) against VWAP
 // (30d)), the estimated value as the anchor (recent trades against

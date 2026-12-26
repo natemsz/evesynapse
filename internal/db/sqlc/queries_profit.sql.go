@@ -579,7 +579,7 @@ type GetLedgerStateParams struct {
 	OwnerID   int64  `json:"owner_id"`
 }
 
-// Profit ledger (schema 104): every journal row, transaction and
+// Profit ledger: every journal row, transaction and
 // delivered job seen per owner, and the attribution written from it.
 func (q *Queries) GetLedgerState(ctx context.Context, arg GetLedgerStateParams) (LedgerState, error) {
 	row := q.db.QueryRow(ctx, getLedgerState, arg.OwnerKind, arg.OwnerID)

@@ -99,7 +99,7 @@ type CreateIntelChannelParams struct {
 }
 
 // ---------------------------------------------------------------------
-// Intel channels (schema 078): channels, their grants, their reports.
+// Intel channels: channels, their grants, their reports.
 // ---------------------------------------------------------------------
 func (q *Queries) CreateIntelChannel(ctx context.Context, arg CreateIntelChannelParams) (int64, error) {
 	row := q.db.QueryRow(ctx, createIntelChannel,
@@ -158,7 +158,7 @@ type CreateIntelTokenParams struct {
 	Device    string    `json:"device"`
 }
 
-// Posting tokens (schema 079) and Axon pairing (schema 081).
+// Posting tokens and Axon pairing.
 func (q *Queries) CreateIntelToken(ctx context.Context, arg CreateIntelTokenParams) (int64, error) {
 	row := q.db.QueryRow(ctx, createIntelToken,
 		arg.UserID,
@@ -797,7 +797,7 @@ type ListGroupCandidateReportsRow struct {
 	SeenAt   time.Time `json:"seen_at"`
 }
 
-// Intel report groups (schema 087). A new report joins a group
+// Intel report groups. A new report joins a group
 // when channel and system match and the group's latest activity
 // is inside the caller's window; these are the reports it picks
 // from. The caller weighs overlap and nearness in Go.
@@ -1731,7 +1731,7 @@ type ListOpenIntelGangsParams struct {
 	MaxRows   int32 `json:"max_rows"`
 }
 
-// Tracked gangs (schema 089, intel_gangs.go): fusion weighs a
+// Tracked gangs (intel_gangs.go): fusion weighs a
 // channel's open gangs when a group's composite lands, keeps
 // the winner's picture current, and closes gangs whose last
 // sighting has aged past the gang lifetime. Renders look gangs
@@ -1777,7 +1777,7 @@ type ListOrgIntelChannelsParams struct {
 	OwnerID   int64  `json:"owner_id"`
 }
 
-// The channels a corporation or alliance owns (schema 082).
+// The channels a corporation or alliance owns.
 func (q *Queries) ListOrgIntelChannels(ctx context.Context, arg ListOrgIntelChannelsParams) ([]IntelChannel, error) {
 	rows, err := q.db.Query(ctx, listOrgIntelChannels, arg.OwnerKind, arg.OwnerID)
 	if err != nil {
@@ -1833,7 +1833,7 @@ type ListPendingIntelReportsRow struct {
 	SeenAt            time.Time `json:"seen_at"`
 }
 
-// Intel analysis (schema 083). ListPendingIntelReports also
+// Intel analysis. ListPendingIntelReports also
 // carries the author: re-reading a report as a roster counts the
 // poster the roster names as one of its own.
 func (q *Queries) ListPendingIntelReports(ctx context.Context, arg ListPendingIntelReportsParams) ([]ListPendingIntelReportsRow, error) {
@@ -2164,7 +2164,7 @@ type ListThreadCandidatesRow struct {
 	LatestAt sql.NullTime `json:"latest_at"`
 }
 
-// Intel threads (schema 095, intel_threads.go): the groups a new
+// Intel threads (intel_threads.go): the groups a new
 // group may join the thread of, newest first -- the channel's
 // groups on the given systems whose latest moment falls inside
 // the window, the group itself left out.

@@ -136,7 +136,7 @@ func TestEconomyPagesRenderFromSnapshots(t *testing.T) {
 		t.Errorf("journal.csv: status %d, body %.200q", code, body)
 	}
 
-	// Station heat (schema 120): the Rifter's buy book at Jita was
+	// Station heat: the Rifter's buy book at Jita was
 	// beaten four times in the last 12 hours, so the open buy
 	// order's Competition cell reads Hot.
 	if _, err := conn.ExecContext(ctx, `INSERT INTO market_station_heat (location_id, region_id, type_id, is_buy_order, beats_12h, computed_at) VALUES (60003760, 10000002, 587, 1, 4, '2026-01-01T00:00:00Z')`); err != nil {

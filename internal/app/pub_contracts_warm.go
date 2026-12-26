@@ -1,7 +1,7 @@
 package app
 
 // ---------------------------------------------------------------------------
-// Public contracts, the warming passes (schema 055): what the
+// Public contracts, the warming passes: what the
 // list sweep leaves behind, filled in from the same allowance.
 //
 // Item lists are fetched once per contract, ever -- a
@@ -10,8 +10,8 @@ package app
 // fresh contract is appraised within a cycle or two and the
 // cold backlog backfills behind it. A list that keeps failing
 // -- a decode error counts exactly like a fetch error -- is
-// parked after a bounded run of failures (schema 060 keeps the
-// count and the reason on the contract row) instead of being
+// parked after a bounded run of failures (the contract row keeps
+// the count and the reason) instead of being
 // retried on every pass forever. Courier contracts refuse the
 // route (their cargo is private): the refusal is recorded and
 // never retried. Bids refresh for live auctions on the same
@@ -284,7 +284,7 @@ func (app *Application) setPublicContractItemsState(ctx context.Context, contrac
 }
 
 // notePublicContractItemsFailure records one failed item-list
-// attempt (schema 060): the counter and the reason land on the
+// attempt: the counter and the reason land on the
 // contract row, and at pubContractItemsMaxAttempts the row
 // parks itself out of the drain. The parking is visible in
 // the log exactly once per contract: the pass that crosses

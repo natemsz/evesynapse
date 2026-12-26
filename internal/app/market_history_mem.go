@@ -480,8 +480,7 @@ type historyFigures struct {
 	holdDays                      int64
 	// volatility30d is the sample standard deviation of log returns of
 	// the daily traded average over [ref-29..ref], days with no trades
-	// skipped, in percent; hasVolatility is false under 7 traded days
-	// (schema 220).
+	// skipped, in percent; hasVolatility is false under 7 traded days.
 	volatility30d float64
 	hasVolatility bool
 }

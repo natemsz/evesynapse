@@ -318,6 +318,8 @@
   --r-md: 0.35rem;
   --r-sm: 0.35rem;
   --r-xs: 0.35rem;
+  /* How long a control takes to answer a hover or a press. */
+  --t-quick: 140ms;
   /* The one type scale: every font-size in every sheet names a
      step here, or one of the relative steps after it. Dense data
      sits in the middle steps; display type takes the top ones. */
@@ -479,7 +481,7 @@ a:active { color: color-mix(in srgb, var(--gold) 80%, #ffffff); }
   color: var(--text-bright);
   padding: 0.5rem 0.9rem;
   border-radius: var(--r-sm);
-  transition: top 0.12s ease;
+  transition: top var(--t-quick) ease;
 }
 .skip-link:focus { top: 0.5rem; color: var(--text-bright); }
 
@@ -649,7 +651,7 @@ header a.navlink.active,
   display: inline-block;
   margin-left: 0.35em;
   font-size: var(--fs-rel-glyph);
-  transition: transform 0.15s ease;
+  transition: transform var(--t-quick) ease;
 }
 .branch[open] > summary { color: var(--text-bright); }
 .branch[open] > summary::after { transform: rotate(180deg); }
@@ -939,7 +941,7 @@ h3 + .tw > table, h3 + table {
   text-transform: none;
   text-decoration: none;
   flex: none;
-  transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease;
+  transition: color var(--t-quick) ease, border-color var(--t-quick) ease, background-color var(--t-quick) ease;
 }
 .info-link { margin-left: 0.35rem; vertical-align: middle; }
 .info-link:hover, .info-link:focus-visible,
@@ -963,7 +965,7 @@ h3 + .tw > table, h3 + table {
   color: var(--text); font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 400;
   letter-spacing: normal; text-transform: none; line-height: 1.45; text-align: left;
   opacity: 0; transform: translateX(-50%) translateY(3px); pointer-events: none;
-  transition: opacity 120ms ease, transform 120ms ease;
+  transition: opacity var(--t-quick) ease, transform var(--t-quick) ease;
 }
 .info-tip:hover .info-tip-pop, .info-tip:focus-visible .info-tip-pop, .info-tip:focus-within .info-tip-pop {
   opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto;
@@ -1873,7 +1875,7 @@ html.js [data-tabs]:not([data-tabs-param]):not([data-tabs-ready]) + [role="tabpa
   border: 1px solid var(--glass-edge);
   border-radius: var(--r-sm);
   cursor: pointer;
-  transition: color 120ms ease, border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+  transition: color var(--t-quick) ease, border-color var(--t-quick) ease, box-shadow var(--t-quick) ease, background-color var(--t-quick) ease;
 }
 .cardbtn .cardicon { display: block; width: 0.95rem; height: 0.95rem; }
 .cardbtn:hover, .cardbtn:focus-visible {
@@ -2305,7 +2307,7 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
   border-left: 3px solid var(--muted);
   border-radius: var(--r-md);
   font-size: var(--fs-md);
-  transition: transform 160ms ease, box-shadow 160ms ease;
+  transition: transform var(--t-quick) ease, box-shadow var(--t-quick) ease;
 }
 /* Briefing card head: the severity chip at the left, and at the
    right the category glyph with the card's tally. Below come the
@@ -3150,7 +3152,7 @@ html[data-nav="hidden"] .sidebar {
     transition-delay: 0s;
   }
   html.nav-motion-ready .nav-label {
-    transition: max-width 180ms ease-out, opacity 140ms ease-out, transform 180ms ease-out;
+    transition: max-width 180ms ease-out, opacity var(--t-quick) ease-out, transform 180ms ease-out;
   }
   html.nav-motion-ready .sidenav a.navlink,
   html.nav-motion-ready .sidebar .branch > summary {
@@ -3214,7 +3216,7 @@ html.js[data-nav="hidden"] .nav-reopen { display: inline-flex; }
 .nav-expand-btn .expand-icon-minus { display: none; }
 .nav-expand-btn[aria-expanded="true"] .expand-icon-plus { display: none; }
 .nav-expand-btn[aria-expanded="true"] .expand-icon-minus { display: block; }
-#nav-collapse .nav-control-svg { transition: transform 0.15s ease; }
+#nav-collapse .nav-control-svg { transition: transform var(--t-quick) ease; }
 html[data-nav="rail"] #nav-collapse .nav-control-svg { transform: scaleX(-1); }
 .nav-reopen:hover { color: var(--text-bright); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .nav-state-btn:hover,
@@ -3404,7 +3406,7 @@ html[data-nav="rail"] .sidebar .branch > summary {
     pointer-events: none;
     opacity: 0;
     visibility: hidden;
-    transition: opacity 0.12s ease, visibility 0.12s;
+    transition: opacity var(--t-quick) ease, visibility var(--t-quick);
     z-index: 100;
   }
   html[data-nav="rail"] .sidenav [data-tip]:hover::before,
@@ -4490,7 +4492,7 @@ html:not(.js) #camp-modal[hidden] { display: flex; position: static; background:
 html.js .notify-menu {
   opacity: 0;
   transform: translateY(-0.25rem);
-  transition: opacity 140ms ease-out, transform 180ms ease-out;
+  transition: opacity var(--t-quick) ease-out, transform 180ms ease-out;
 }
 html.js .notify.is-open .notify-menu {
   opacity: 1;
@@ -4503,7 +4505,7 @@ html.js .notify.is-open .notify-menu {
 html.js .topbar-switcher .menu {
   opacity: 0;
   transform: translateY(-0.25rem);
-  transition: opacity 140ms ease-out, transform 180ms ease-out;
+  transition: opacity var(--t-quick) ease-out, transform 180ms ease-out;
 }
 html.js .topbar-switcher.is-open .menu {
   opacity: 1;
@@ -5489,7 +5491,7 @@ html:is(.fit-full-open, .map-full-open) { overflow: hidden; scrollbar-gutter: au
   font-size: var(--fs-xs); font-style: normal; font-weight: 400; line-height: 1.4;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   opacity: 0; visibility: hidden; pointer-events: none;
-  transition: opacity 0.12s ease;
+  transition: opacity var(--t-quick) ease;
 }
 .fee-info-wrap:hover .fee-info-tip,
 .fee-info-wrap:focus-within .fee-info-tip { opacity: 1; visibility: visible; pointer-events: auto; }

@@ -246,7 +246,7 @@ html:not(.js) .subnav a { flex: none; }
   text-transform: uppercase;
   text-decoration: none;
   white-space: nowrap;
-  transition: color 150ms ease, background-color 150ms ease;
+  transition: color var(--t-quick) ease, background-color var(--t-quick) ease;
 }
 .subnav .section-tabs > a:hover { color: var(--text); background: var(--row-hover); }
 .subnav .section-tabs > a.active {
@@ -821,7 +821,7 @@ a.l-stat:hover { text-decoration: none; }
   border: 0;
   background: radial-gradient(115% 95% at 88% 0%, color-mix(in srgb, var(--edge-hue) calc(var(--edge-glow) * (0.6 + 0.4 * var(--edge-lamp))), transparent), transparent 68%), linear-gradient(rgba(255, 255, 255, 0.03), transparent 40%, rgba(0, 0, 0, 0.2)), var(--edge-ground, var(--surface-inset));
   box-shadow: var(--edge-shine), var(--lift);
-  transition: --edge-lamp 140ms ease, --edge-hue 140ms ease, --edge-glow 140ms ease;
+  transition: --edge-lamp var(--t-quick) ease, --edge-hue var(--t-quick) ease, --edge-glow var(--t-quick) ease;
   &::after {
     content: ""; position: absolute; inset: 0; border: 1px solid transparent; border-top: var(--edge-rim); border-radius: inherit; pointer-events: none;
     background:

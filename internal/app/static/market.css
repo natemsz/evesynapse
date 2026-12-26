@@ -490,7 +490,7 @@ td.mt-reqs { max-width: 12rem; }
 .mb-node.mb-subcat > .mb-row > a { font-family: var(--font-display); font-weight: 400; font-synthesis-weight: none; text-transform: none; letter-spacing: 0.02em; font-size: var(--fs-sm); }
 .mb-node .market-group-icon svg { width: 1.1rem; height: 1.1rem; }
 .mb-toggle { flex: none; width: 1.05rem; height: 1.05rem; padding: 0; background: none; border: 0; cursor: pointer; position: relative; color: var(--muted); }
-.mb-toggle::before { content: ""; position: absolute; inset: 0.3rem; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(-45deg); transition: transform 120ms ease; }
+.mb-toggle::before { content: ""; position: absolute; inset: 0.3rem; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(-45deg); transition: transform var(--t-quick) ease; }
 .mb-toggle:hover { color: var(--accent); }
 .mb-node.open > .mb-row .mb-toggle::before { transform: rotate(45deg); }
 .mb-toggle-none { flex: none; width: 1.05rem; }
@@ -521,7 +521,7 @@ td.mt-reqs { max-width: 12rem; }
     padding: var(--space-2) 0.45rem;
     min-height: 3.4rem;
     gap: 0.25rem;
-    transition: border-color 140ms ease, background-color 140ms ease;
+    transition: border-color var(--t-quick) ease, background-color var(--t-quick) ease;
   }
   .mb-tree > ul > .mb-node.mb-cat:is(.open, .chosen) > .mb-row {
     border-color: var(--accent);
@@ -576,7 +576,7 @@ td.mt-reqs { max-width: 12rem; }
   .mb-children .mb-toggle { width: 2rem; height: 2rem; }
   .mb-children .mb-toggle::before { inset: 0.75rem; }
 }
-.mb-items { transition: opacity 0.15s; }
+.mb-items { transition: opacity var(--t-quick); }
 [data-browse-items][aria-busy="true"] { opacity: 0.6; }
 /* The row above the browser: the search form takes whatever
    width is left; the trades filter rides at its right end. */
@@ -673,8 +673,8 @@ td.mt-reqs { max-width: 12rem; }
 .viz-toggle small { color: var(--muted); display: block; }
 .vt-switch { position: relative; width: 38px; height: 20px; flex: none; }
 .vt-switch input { opacity: 0; width: 100%; height: 100%; position: absolute; margin: 0; cursor: pointer; }
-.vt-track { position: absolute; inset: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.14); transition: background 0.15s; pointer-events: none; }
-.vt-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-bright); transition: left 0.15s, background 0.15s; }
+.vt-track { position: absolute; inset: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.14); transition: background var(--t-quick); pointer-events: none; }
+.vt-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-bright); transition: left var(--t-quick), background var(--t-quick); }
 .vt-switch input:checked + .vt-track { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .vt-switch input:checked + .vt-track::after { left: 20px; background: var(--gold); }
 .vt-switch input:focus-visible + .vt-track { outline: 2px solid var(--accent); outline-offset: 2px; }

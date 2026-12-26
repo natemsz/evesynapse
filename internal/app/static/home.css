@@ -84,7 +84,7 @@
 .grid.home-grid .tw { position: relative; }
 /* A card waiting for its render at a new size: the old one, dimmed,
    until the new one lands. */
-.grid.home-grid > .card.w-stale { opacity: 0.55; transition: opacity 120ms ease; }
+.grid.home-grid > .card.w-stale { opacity: 0.55; transition: opacity var(--t-quick) ease; }
 /* Rows past the server's cap (data-w-over) show only where home.js
    fits the list to its card (.w-fitting), and in the Expand view. A
    widget's detail blocks (data-w-detail) are for the Expand view,
@@ -160,7 +160,7 @@
   border-radius: var(--r-md);
   background: color-mix(in srgb, var(--accent) 4%, transparent);
   text-decoration: none;
-  transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease;
+  transition: color var(--t-quick) ease, border-color var(--t-quick) ease, background-color var(--t-quick) ease;
 }
 .grid.home-grid > .w-hole:hover, .grid.home-grid > .w-hole:focus-visible {
   color: var(--text-bright);

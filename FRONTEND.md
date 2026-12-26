@@ -1729,6 +1729,8 @@ that restyles a kit piece.
   canvas and again when `<html>` changes scheme, so a scheme
   re-tones the hologram by setting these three.
 - `--tap`: the smallest touch target (2.75rem).
+- `--t-quick`: how long a control takes to answer a hover or a press
+  (140ms).
 - Depth: light comes from above. Every block standing on its own has
   the same frame: one hairline and `--lift`, the shadow under it
   (`.l-panel`, `.l-panes`), and lies flat. A button adds `--lit`, a lit

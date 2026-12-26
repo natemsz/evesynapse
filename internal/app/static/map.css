@@ -804,7 +804,7 @@
   color: var(--muted-2);
   opacity: 0.55;
   cursor: pointer;
-  transition: opacity 0.15s, color 0.15s, border-color 0.15s;
+  transition: opacity var(--t-quick), color var(--t-quick), border-color var(--t-quick);
 }
 .map-shot:hover, .map-shot:focus-visible { opacity: 1; color: var(--text-bright); border-color: var(--glass-edge); }
 .map-shot:disabled { display: none; }
@@ -825,7 +825,7 @@
   color: var(--muted-2);
   opacity: 0.55;
   cursor: pointer;
-  transition: opacity 0.15s, color 0.15s, border-color 0.15s;
+  transition: opacity var(--t-quick), color var(--t-quick), border-color var(--t-quick);
 }
 .map-share:hover, .map-share:focus-visible { opacity: 1; color: var(--text-bright); border-color: var(--glass-edge); }
 .map-share:disabled { display: none; }

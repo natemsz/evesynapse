@@ -293,7 +293,7 @@ html.js body > .notify-menu.flyout,
 html.js body > .switcher-menu.flyout {
   opacity: 0;
   transform: translateY(-0.25rem);
-  transition: opacity 140ms ease-out, transform 180ms ease-out;
+  transition: opacity var(--t-quick) ease-out, transform 180ms ease-out;
 }
 html.js body > .notify-menu.flyout.is-open,
 html.js body > .switcher-menu.flyout.is-open {
@@ -548,7 +548,7 @@ label.notify-prompt-row:hover { background: var(--row-hover); }
 html.js .notify-prompt {
   opacity: 0;
   transform: translateY(-0.25rem);
-  transition: opacity 140ms ease-out, transform 180ms ease-out;
+  transition: opacity var(--t-quick) ease-out, transform 180ms ease-out;
 }
 html.js .notify-prompt.is-open { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) {

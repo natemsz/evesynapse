@@ -11,7 +11,7 @@
 }
 .wbd-threads { grid-area: threads; min-width: 0; }
 .wbd-main { grid-area: main; min-width: 0; scroll-margin-top: var(--sticky-top); }
-.wbd-main[aria-busy="true"] .wb { opacity: 0.55; transition: opacity 0.15s; }
+.wbd-main[aria-busy="true"] .wb { opacity: 0.55; transition: opacity var(--t-quick); }
 .wbd-none { margin: 0; padding: 1rem 0.25rem; }
 .wbd-map { grid-area: map; min-width: 0; padding: 0; overflow: hidden; }
 .wbd-log { grid-area: log; min-width: 0; }

@@ -264,7 +264,7 @@
   stroke-width: 1.25;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: opacity 120ms ease, stroke 120ms ease;
+  transition: opacity var(--t-quick) ease, stroke var(--t-quick) ease;
 }
 
 .cmap-wire-skip {
@@ -273,7 +273,7 @@
 
 .cmap-wire-dot {
   fill: var(--cmap-link, color-mix(in srgb, var(--muted) 58%, transparent));
-  transition: opacity 120ms ease, fill 120ms ease;
+  transition: opacity var(--t-quick) ease, fill var(--t-quick) ease;
 }
 
 .cmap.cmap-focus .cmap-wire { opacity: 0.16; }
@@ -290,7 +290,7 @@
    again, the empty map or Escape ends it. */
 .cmap-node:is([data-cmap-node], [data-path]) {
   cursor: pointer;
-  transition: opacity 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
+  transition: opacity var(--t-quick) ease, box-shadow var(--t-quick) ease, border-color var(--t-quick) ease;
 }
 .cmap-node:is([data-cmap-node], [data-path]):not(.cmap-active):hover { box-shadow: 0 0 0 1px var(--glass-edge); }
 .cmap-node.cmap-active { box-shadow: 0 0 0 2px var(--accent); }
@@ -345,7 +345,7 @@
   cursor: default;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  transition: border-color 120ms ease, color 120ms ease;
+  transition: border-color var(--t-quick) ease, color var(--t-quick) ease;
 }
 
 .cmap-skillglyph:hover,
@@ -396,7 +396,7 @@
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 120ms ease, visibility 120ms ease;
+  transition: opacity var(--t-quick) ease, visibility var(--t-quick) ease;
 }
 
 .cmap-tip-fit {

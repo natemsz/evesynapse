@@ -878,7 +878,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
 }
 .fit-switch input::before {
   content: ""; position: absolute; top: 0.12rem; left: 0.12rem; width: 0.75rem; height: 0.75rem;
-  border-radius: 50%; background: var(--muted); transition: transform 0.15s ease;
+  border-radius: 50%; background: var(--muted); transition: transform var(--t-quick) ease;
 }
 .fit-switch input:checked { background: color-mix(in srgb, var(--gold) 35%, transparent); border-color: var(--gold); }
 .fit-switch input:checked::before { transform: translateX(0.88rem); background: var(--gold); }
@@ -1534,7 +1534,7 @@ html.js .fit-win-drone:not(:popover-open) { visibility: visible; }
 }
 .fbt-toggle::before {
   content: "\25B8"; flex: none; color: var(--muted); font-size: var(--fs-rel-small);
-  transition: transform 0.12s ease;
+  transition: transform var(--t-quick) ease;
 }
 .fbt-node[aria-expanded="true"] > .fbt-toggle::before { transform: rotate(90deg); }
 .fbt-toggle:hover { background: var(--row-hover); }
@@ -1878,7 +1878,7 @@ span.fit-ftr-ab { cursor: default; }
   background: transparent; color: var(--muted); cursor: pointer;
   font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-2xs);
   letter-spacing: 0.06em; text-transform: uppercase;
-  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+  transition: border-color var(--t-quick) ease, background var(--t-quick) ease, color var(--t-quick) ease;
 }
 .fit-drone-toggle:hover, .fit-drone-toggle:focus-visible { border-color: var(--k-drones); color: var(--text); }
 .fit-drone-toggle.on {
@@ -2042,7 +2042,7 @@ span.fit-ftr-ab { cursor: default; }
   border: 1px solid var(--box-edge); border-radius: var(--r-xs);
   background: var(--row-alt); color: var(--text); cursor: pointer;
   font-size: var(--fs-xs); text-align: left;
-  transition: border-color 0.14s ease, background 0.14s ease;
+  transition: border-color var(--t-quick) ease, background var(--t-quick) ease;
 }
 .fit-tube-pick.ftr-light { --tc: var(--ftr-light); }
 .fit-tube-pick.ftr-heavy { --tc: var(--ftr-heavy); }
@@ -2144,7 +2144,7 @@ span.fit-ftr-ab { cursor: default; }
   box-shadow:
     0 4px 14px rgba(0, 0, 0, 0.28),
     inset 0 1px 0 color-mix(in srgb, var(--k, var(--accent)) 35%, transparent);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--t-quick) ease, box-shadow var(--t-quick) ease;
 }
 .fit-gl::before {
   content: "";

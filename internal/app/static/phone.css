@@ -66,7 +66,7 @@
      in brightness, the same on every control family. */
   .btn, .chip, .l-seg > *, .phone-bar-item, .foldbtn,
   .subnav a {
-    transition: transform 90ms ease, filter 90ms ease, background-color 150ms ease, border-color 150ms ease;
+    transition: transform 90ms ease, filter 90ms ease, background-color var(--t-quick) ease, border-color var(--t-quick) ease;
   }
   .btn:active, .chip:active, .l-seg > *:active, .phone-bar-item:active,
   .foldbtn:active,
@@ -459,7 +459,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .as-sheet, .as-sheet::backdrop { transition-duration: 100ms; }
+  .as-sheet, .as-sheet::backdrop { transition-duration: var(--t-quick); }
 }
 
 /* --- short (phones on their side) ----------------------------------- */

@@ -212,7 +212,7 @@
 
 /* --- The moment panel and the findings beside it --- */
 .bt-pair { --l-side: 21rem; --l-main-min: 58%; align-items: flex-start; }
-.bt-moment { scroll-margin-top: calc(var(--l-top) + var(--space-3)); transition: opacity 0.15s ease; }
+.bt-moment { scroll-margin-top: calc(var(--l-top) + var(--space-3)); transition: opacity var(--t-quick) ease; }
 .bt-moment[aria-busy="true"] { opacity: 0.55; }
 .bt-mhead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .bt-chip { color: var(--bt-c, var(--muted-2)); }

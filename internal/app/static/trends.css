@@ -60,6 +60,8 @@
 .tr-key-list strong { color: var(--text); font-weight: 600; white-space: nowrap; }
 
 .tr-chip { cursor: default; color: var(--muted); }
+/* A label of what the list shows, not a control: no finger needs room on it. */
+@media (pointer: coarse) { .tr-chip { min-height: 0; padding-block: var(--space-1); } }
 .tr-sym { text-transform: none; }
 .tr-card-rank { flex: none; color: var(--text-bright); font-family: var(--font-num); font-size: var(--fs-xs); font-weight: var(--fw-display); font-variant-numeric: tabular-nums; }
 .tr-item { display: flex; flex-wrap: nowrap; align-items: center; gap: 0.55rem; min-width: 0; }

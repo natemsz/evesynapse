@@ -211,7 +211,7 @@ func sortedBookStats(orders []esi.MarketOrder, descending bool, anchor float64) 
 }
 
 // typicalBandFactor bounds the orders a typical counts: those within
-// [anchor/5, anchor*5] (Nate, 2026-12-01).
+// [anchor/5, anchor*5].
 const typicalBandFactor = 5
 
 // The far flags a side is stored with (market_region_stats sell_far

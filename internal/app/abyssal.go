@@ -1755,8 +1755,9 @@ func abyssalAttributedAsk(a abyssalAttribution) (ask, weight float64, ok bool) {
 	return a.Price - a.OtherValue, 1 - a.OtherValue/a.Price, true
 }
 
-// abyssalAgeHalfLife is long enough that balance patches and meta shifts still decay while thin and
-// high-tier families keep enough training weight.
+// abyssalAgeHalfLife is long enough that balance patches and meta shifts
+// still decay while thin and high-tier families keep enough training
+// weight.
 const abyssalAgeHalfLife = 60 * 24 * time.Hour
 
 // abyssalLiveCensFracCap bounds partial right-censoring on stale

@@ -43,8 +43,7 @@ const (
 
 	// DealEvidenceAbyssal is a contract's deal evidence when its only
 	// priced lines are abyssal: abyssal values come from the abyssal
-	// model, which carries its own weight, so they never weaken a deal
-	// (Nate, 2026-12-02: abyssal deals stay deals).
+	// model, which carries its own weight, so they never weaken a deal.
 	DealEvidenceAbyssal = "abyssal"
 
 	// Blueprint formula classes stored in blueprint_formula_inputs.
@@ -113,7 +112,7 @@ var HubStations = map[int64]int64{
 // HubSystems is each hub region's trading scope: the solar systems whose
 // orders count toward the executable prices (Ask, Bid, AskBest, BidBest)
 // and the book walks: each hub's own system, so a station trader at the
-// hub never pairs orders from another system (Nate, 2026-12-02: The
+// hub never pairs orders from another system (The
 // Forge is Jita only). A buy order elsewhere still counts when its range
 // reaches the hub station, since a seller at the hub fills it there. A
 // region with no entry uses its whole book.

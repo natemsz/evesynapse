@@ -11,8 +11,8 @@ func TestWithPageParam(t *testing.T) {
 	if got := withPageParam("/markets/10000002/orders/", 3); got != "/markets/10000002/orders/?page=3" {
 		t.Fatalf("plain path: %q", got)
 	}
-	// A path that already carries a query keeps it: the old code
-	// appended a second "?", discarding the first half server-side.
+	// A path that already carries a query keeps it: a second
+	// "?" would discard the first half server-side.
 	if got := withPageParam("/x/?type_id=34", 2); got != "/x/?type_id=34&page=2" {
 		t.Fatalf("query path: %q", got)
 	}

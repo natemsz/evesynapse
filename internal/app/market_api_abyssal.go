@@ -46,11 +46,10 @@ const (
 	abyssalWantFailed   = "failed"
 )
 
-// refreshAbyssalWants is the worker pass.
-// What one requester may have waiting in the abyssal queue (Nate
-// 2026-12-02), so one large paste or estate cannot hold everyone
-// else's items back; the worker drains abyssalWantsPerCycle a cycle
-// whatever the queue holds. API keys keep their own daily cap.
+// What one requester may have waiting in the abyssal queue, so one large
+// paste or estate cannot hold everyone else's items back; the worker
+// drains abyssalWantsPerCycle a cycle whatever the queue holds. API keys
+// keep their own daily cap.
 const (
 	abyssalWantsPerAccount     = 500  // pending per signed-in account, appraisal and assets together
 	abyssalWantsPerAnonRequest = 50   // new items one signed-out paste may queue (no IP is stored)

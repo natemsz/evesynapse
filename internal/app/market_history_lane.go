@@ -4,11 +4,10 @@ package app
 // it keeps the daily price history of every (region, item) the sweeps
 // hold a stats row for current, so a page never waits for a history
 // fetch. Each minute it first serves the pairs people are waiting on
-// (page wants, watchlists, open orders, the liquid core: the pass the
-// one-minute cycle used to run), then, until every pair has been read
-// since ESI last published a day, walks the rest: hubs first, up to
-// historyLaneWindow reads at a time. It stops for ESI's error limit
-// and resumes on the next tick.
+// (page wants, watchlists, open orders, the liquid core), then, until
+// every pair has been read since ESI last published a day, walks the
+// rest: hubs first, up to historyLaneWindow reads at a time. It stops
+// for ESI's error limit and resumes on the next tick.
 
 import (
 	"context"
@@ -150,12 +149,12 @@ func (app *Application) historyLanePass(ctx context.Context, now time.Time) {
 	}
 }
 
-// walkHistoryPairs reads the history of every stats pair, and of
-// every pair historyHeldPairs lists, not read since ESI's latest day, historyLaneWindow at a time, and refreshes
-// each touched region once at the end. It reports whether it reached
-// the end with every pair current (false when ESI's limits, a failed
-// read or a shutdown cut it short), and the items whose history
-// landed.
+// walkHistoryPairs reads the history of every stats pair, and of every
+// pair historyHeldPairs lists, not read since ESI's latest day,
+// historyLaneWindow at a time, and refreshes each touched region once at
+// the end. It reports whether it reached the end with every pair current
+// (false when ESI's limits, a failed read or a shutdown cut it short),
+// and the items whose history landed.
 func (app *Application) walkHistoryPairs(ctx context.Context, now time.Time) (complete bool, types []int64) {
 	statPairs, err := app.queries.ListMarketRegionStatPairs(ctx, marketHubRegionIDs())
 	if err != nil {

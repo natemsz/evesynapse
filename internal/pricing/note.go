@@ -14,7 +14,7 @@ const NoMarketNote = "No real market"
 // (Mark) is what it is, when that needs saying: no real market (and what
 // the value rests on), an NPC seeded price, or our own record of trades
 // standing in for an empty book. Every page shows this note through the
-// one price hover (Nate 2026-12-03: no page writes its own). "" when the
+// one price hover (no page writes its own). "" when the
 // value is the ordinary book and history figure.
 func ValueNote(p ItemPrice) string {
 	switch {

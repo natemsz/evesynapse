@@ -495,7 +495,7 @@ func TestBriefingAnchorWriteSkippedWhenFresh(t *testing.T) {
 
 // The same count-bearing alert across three or more characters
 // collapses into one card carrying the total and each character's
-// count (the mockup's combined briefing cards); two characters keep
+// count; two characters keep
 // their detailed lines, and large spreads fold the tail into
 // "and N more" with the counts already inside the total.
 func TestBriefingAggregatesAcrossCharacters(t *testing.T) {

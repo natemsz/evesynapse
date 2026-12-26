@@ -94,7 +94,7 @@ func ResolveFallback(in FallbackInputs, now time.Time) (ItemPrice, bool) {
 	// An own row whose orders are gone but whose trades are on record
 	// (HMid, kept until the history expires) speaks before any outside
 	// aggregate: our own record of real sales beats a third party's
-	// figure (Nate 2026-12-03, Mark vs trades on prod).
+	// figure.
 	if in.RegionMicro != nil && in.RegionMicro.HMid > 0 && hasUsablePrice(*in.RegionMicro) {
 		p := *in.RegionMicro
 		p.Source = SourceRegionMicrostructure

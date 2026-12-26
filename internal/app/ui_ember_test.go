@@ -38,8 +38,7 @@ func TestWallpaperFirstPaintUnderlay(t *testing.T) {
 	// landing.css (linked only by the landing template, after
 	// bg.css) restores the sunrise art with its thumb underlay
 	// and never escalates to the wide tiers, the art sits
-	// dimmed, blurred, and veiled there (see also
-	// TestLandingMockupFidelity).
+	// dimmed, blurred, and veiled there.
 	landingRaw, err := fs.ReadFile(staticFS, "static/landing.css")
 	if err != nil {
 		t.Fatalf("read landing.css: %v", err)

@@ -5,8 +5,6 @@
 package corpdata
 
 import (
-	"net/http"
-
 	"github.com/go-chi/chi/v5"
 
 	"evesynapse/internal/app/module"
@@ -42,9 +40,7 @@ var Module = module.Module{
 		},
 	}},
 	Routes: func(r chi.Router, deps module.Deps) {
-		h := func(f func(*mod, http.ResponseWriter, *http.Request)) http.HandlerFunc {
-			return func(w http.ResponseWriter, req *http.Request) { f(newMod(deps), w, req) }
-		}
+		h := module.Handlers(deps, newMod)
 		auth := r.With(deps.RequireAuth())
 		auth.Get("/corporations/members/", h((*mod).handleCorpMembers))
 		auth.Get("/corporations/wallets/", h((*mod).handleCorpWallets))

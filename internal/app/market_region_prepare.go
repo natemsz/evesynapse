@@ -126,7 +126,7 @@ func (app *Application) prepareRegionBook(ctx context.Context, regionID int64, n
 	// History carry-forward for items traded within the history's life
 	// (MaxAnchorCarryDays) that currently have no live orders (a buyout, a
 	// rare item between listings): their own record of real trades keeps
-	// speaking, ahead of any outside aggregate (Nate 2026-12-03).
+	// speaking, ahead of any outside aggregate.
 	carryTypes := res.gone
 	if res.full {
 		carryTypes = make([]int64, 0)

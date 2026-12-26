@@ -421,7 +421,7 @@ func (app *Application) refreshTrueValues(ctx context.Context) {
 	// COST input only: what a builder pays to make the leaf is the
 	// honest basis for a parent's build cost, and it is quoted as
 	// nobody's sell price anywhere). The guide's average is banned
-	// as a price source (my ruling, 2026-10-17) and the adjusted
+	// as a price source and the adjusted
 	// price is not one either: a leaf no house source knows is
 	// unpriced, and whatever builds from it stays unpriced with it,
 	// an honest gap, never a fossil. The EIV base for job fees
@@ -1188,7 +1188,7 @@ var (
 	// blueprint evidence retention, and likely sales and asks need 5.
 	tvRuleBlueprint = tvEvidenceRule{SaleWindow: tvBPEvidenceRetention, AskWindow: tvSampleWindow, MinSold: tvBPMinConfirmed, MinLikely: tvBPMinLikely, MinAsk: tvBPMinAsk}
 	// tvRuleAnySale: the last word for an item with no real market whose
-	// stronger rules found too few samples (Nate 2026-12-03): any recorded
+	// stronger rules found too few samples: any recorded
 	// or likely sale speaks, labeled with its count, before an outside
 	// aggregate prices a 600B hull at 1.4M. Asks alone never speak here.
 	// Ships and contract-only items only: never blueprints, whose
@@ -1197,14 +1197,11 @@ var (
 	tvRuleAnySale = tvEvidenceRule{SaleWindow: math.MaxInt64, AskWindow: tvEvidenceRetention, MinSold: 1, MinLikely: 1, MinAsk: math.MaxInt, Decay: true}
 )
 
-// rankContractEvidence prices one type's (or blueprint variant's)
-// contract samples under rule: the samples outside their tier's window
-// drop, then the tiers rank.
 // tvObservationSample is one watched listing as evidence: a recorded
 // sale when ESI confirmed it accepted (pub_contracts_sales.go), a likely
 // sale when it left before expiry, and an ask while it is still live. A
-// listing its issuer relisted cheaper within a day (an undercut relist,
-// Nate 2026-12-02) is no sale and is dropped.
+// listing its issuer relisted cheaper within a day (an undercut relist)
+// is no sale and is dropped.
 func tvObservationSample(row db.ListTVObservationSamplesRow) (tvContractSample, bool) {
 	s := tvContractSample{price: row.SamplePrice, contractID: row.ContractID}
 	switch {
@@ -1235,6 +1232,9 @@ func tvEvidenceLevel(source string) string {
 	}
 }
 
+// rankContractEvidence prices one type's (or blueprint variant's)
+// contract samples under rule: the samples outside their tier's window
+// drop, then the tiers rank.
 func rankContractEvidence(samples []tvContractSample, rule tvEvidenceRule, now time.Time) (est float64, source string, count int, ok bool) {
 	fresh := make([]tvContractSample, 0, len(samples))
 	for _, s := range samples {

@@ -700,10 +700,10 @@ func TestAbyssalRecreationCostReachability(t *testing.T) {
 	}
 }
 
-// TestAbyssalInventoryDueScoring verifies issue #903: inventory-only
-// abyssals refresh on the daily interval behind unscored and live-listed
-// items, items present in both live listings and assets are not returned
-// twice, and departed non-inventory items stay frozen.
+// TestAbyssalInventoryDueScoring: abyssals only in an inventory refresh
+// on the daily interval behind unscored and live-listed items, items
+// present in both live listings and assets are not returned twice, and
+// departed non-inventory items stay frozen.
 func TestAbyssalInventoryDueScoring(t *testing.T) {
 	ctx := context.Background()
 	app, _, q := buildCorpTestApp(t, &countingTransport{})

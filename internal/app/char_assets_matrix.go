@@ -383,7 +383,7 @@ func parseAssetPageState(q url.Values, characters []db.Character, active db.Char
 			st.scopeIDs = nil
 		}
 	}
-	// The search form's Only box, kept from the old page: it
+	// The search form's Only box: it
 	// narrows the scope to the acting character.
 	if q.Get("only") == "1" {
 		st.scopeAll, st.scopeIDs = false, []int64{active.CharacterID}
@@ -943,9 +943,8 @@ func (app *Application) buildAssetDirectory(ctx context.Context, userID int64, d
 		title := app.assetLocationTitle(ctx, locID, a.locType, nil, func(typeID int64) string {
 			return fmt.Sprintf("Type #%d", typeID)
 		}, nil)
-		// Titles read type names from the same caches the old page
-		// used; an item-parented place cannot occur at the top
-		// level, so the name lookup above is never the answer.
+		// An item-parented place cannot occur at the top level, so
+		// the name lookup above is never the answer.
 		e := assetDirEntry{
 			LocationID: locID, Title: title,
 			Stacks: a.stacks, Ships: a.ships, Items: a.items,

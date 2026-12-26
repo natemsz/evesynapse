@@ -313,13 +313,11 @@ func TestWatchlistWidgetHome(t *testing.T) {
 	}
 }
 
-// TestNetWorthHousePrices: net worth prices assets in the house
-// order, The Forge's swept typical sells, then stored estimated
-// sells. The guide's average prices nothing (my ruling,
-// 2026-10-17): with only the guide present the card shows a
-// real assets number with honest coverage, never "prices not
-// loaded yet", and the daily sampler's net worth rides the
-// same sources.
+// TestNetWorthHousePrices: net worth prices assets in the house order,
+// The Forge's swept typical sells, then stored estimated sells. The
+// guide's average prices nothing: with only the guide present the card
+// shows a real assets number with honest coverage, never "prices not
+// loaded yet", and the daily sampler's net worth rides the same sources.
 func TestNetWorthHousePrices(t *testing.T) {
 	transport := &countingTransport{}
 	app, _, q := buildCorpTestApp(t, transport)

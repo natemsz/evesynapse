@@ -5,7 +5,6 @@ package wallet
 import (
 	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
-	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
@@ -32,9 +31,7 @@ var Module = module.Module{
 		},
 	}},
 	Routes: func(r chi.Router, deps module.Deps) {
-		h := func(f func(*mod, http.ResponseWriter, *http.Request)) http.HandlerFunc {
-			return func(w http.ResponseWriter, req *http.Request) { f(newMod(deps), w, req) }
-		}
+		h := module.Handlers(deps, newMod)
 		auth := r.With(deps.RequireAuth())
 		auth.Get("/wallet/", h((*mod).handleWallet))
 		auth.Get("/wallet/graph-fragment", h((*mod).handleWalletGraphFragment))

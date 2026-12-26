@@ -102,9 +102,7 @@ func kickJob(ctx context.Context, deps module.Deps) {
 // routes mounts /discord: connecting an account, and what it is used
 // for.
 func routes(r chi.Router, deps module.Deps) {
-	h := func(f func(*mod, http.ResponseWriter, *http.Request)) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) { f(newMod(deps), w, r) }
-	}
+	h := module.Handlers(deps, newMod)
 	r.Route("/discord", func(r chi.Router) {
 		r.Use(deps.RequireAuth())
 		r.Get("/connect", h((*mod).handleDiscordConnect))
@@ -192,8 +190,7 @@ func clientFor(deps module.Deps) *dc.Client {
 	return dc.New(dcfg, cfg.HTTP, cfg.BaseURL)
 }
 
-// --- adapters over the foundation, named as the code that moved here
-// always called them ---
+// --- short names for the foundation's own methods ---
 
 func (app *mod) userID(ctx context.Context) int64 { return app.deps.UserID(ctx) }
 
@@ -251,6 +248,3 @@ func (app *mod) displayCharacter(ctx context.Context, characterID int64) string 
 
 // opPath is a fleet's page.
 func opPath(id int64) string { return module.OpURL(id) }
-
-// newOAuthState returns 32 random bytes hex-encoded (64 chars): the
-// single-use state of a sign-in.

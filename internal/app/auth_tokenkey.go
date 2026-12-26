@@ -234,8 +234,8 @@ func unwrapTokenSecret(ctx context.Context, cfg Config) (string, error) {
 }
 
 // unwrapViaKeyService asks the configured endpoint to unwrap one
-// blob, the token key's or a working credential's (phase 2,
-// auth_credentials.go); the protocol is the same two-call shape
+// blob, the token key's or a working credential's
+// (auth_credentials.go); the protocol is the same two-call shape
 // for any small secret. The answer is only ever returned to the
 // caller: never logged, never written anywhere.
 func unwrapViaKeyService(ctx context.Context, cfg Config, wrapped string) (string, error) {

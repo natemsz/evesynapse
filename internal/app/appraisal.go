@@ -731,7 +731,7 @@ func (app *Application) appraiseOnePublicContract(ctx context.Context, contractI
 	}
 	// Deal score compares the ask against the cost to buy the same items
 	// on the market (cost: walked sell orders, or the estimated value
-	// where there is no real market; Nate 2026-12-03); buyFloor records
+	// where there is no real market); buyFloor records
 	// what they sell for now beside it. Deal evidence is the weakest
 	// pricing evidence rank across the priced lines (included + wanted).
 	// Abyssal lines never weaken it: a contract whose only priced lines

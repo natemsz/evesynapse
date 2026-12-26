@@ -12,7 +12,6 @@ package publicfits
 
 import (
 	"context"
-	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
@@ -53,9 +52,7 @@ var Module = module.Module{
 		return rows, nil
 	},
 	Routes: func(r chi.Router, deps module.Deps) {
-		h := func(f func(*page, http.ResponseWriter, *http.Request)) http.HandlerFunc {
-			return func(w http.ResponseWriter, req *http.Request) { f(newPage(deps), w, req) }
-		}
+		h := module.Handlers(deps, newPage)
 		anon := deps.AnonPages()
 		r.With(anon).Get("/fittings/public/", h((*page).handlePublicFits))
 		r.With(anon).Get("/fittings/public/suggest", h((*page).handlePublicFitSuggest))

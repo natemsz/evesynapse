@@ -3,7 +3,6 @@ package tradefinder
 
 import (
 	"context"
-	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
@@ -27,9 +26,7 @@ var Module = module.Module{
 		},
 	}},
 	Routes: func(r chi.Router, deps module.Deps) {
-		h := func(f func(*page, http.ResponseWriter, *http.Request)) http.HandlerFunc {
-			return func(w http.ResponseWriter, req *http.Request) { f(newPage(deps), w, req) }
-		}
+		h := module.Handlers(deps, newPage)
 		r.With(deps.AnonPages()).Get("/market/tradefinder/", h((*page).handleMarketTradefinder))
 	},
 	Pages: []module.Page{

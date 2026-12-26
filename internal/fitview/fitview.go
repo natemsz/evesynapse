@@ -4266,7 +4266,7 @@ type FitCostView struct {
 	Unpriced int // lines no house price source knows (hull included)
 	// BuildPriced is true when any part of the total was
 	// priced at the build-cost tier (the house order's last
-	// resort, my ruling 2026-11-12): pages asterisk the
+	// resort): pages asterisk the
 	// total and label it, so the figure never poses as a
 	// market price.
 	BuildPriced bool

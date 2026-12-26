@@ -1,6 +1,6 @@
 package app
 
-// The contract search redesign's server-side behavior:
+// The contract search's server-side behavior:
 // the buyout cap (not floor), the price window testing the
 // figure each row shows, courier-drawer gating, the roll
 // quality preset and position floor, the net-spread sort,

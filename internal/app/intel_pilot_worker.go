@@ -184,22 +184,12 @@ func (app *Application) drainPilotRecord(ctx context.Context, id int64, allowanc
 		return false, false
 	}
 	var profile esi.Character
-	if err := app.esi.Get(ctx, "", fmt.Sprintf("/characters/%d/", id), &profile); err != nil {
-		if errors.Is(err, esi.ErrErrorLimit) {
-			logging.Warnf("worker: pilot records: ESI error limit hit resolving pilot %d; backing off until next cycle", id)
-			return false, true
-		}
-		if code, has := esi.StatusCode(err); has && (code == http.StatusNotFound || code == http.StatusUnprocessableEntity) {
-			if serr := app.setPilotRecord(ctx, db.SetPilotRecordParams{
-				CharacterID: id, Payload: "", State: pilotStateMissing, FetchedAt: timeSet(now),
-			}); serr != nil {
-				logging.Errorf("worker: pilot records: record miss for %d: %v", id, serr)
-				return false, false
-			}
-			return true, false
-		}
-		logging.Errorf("worker: pilot records: fetch profile %d: %v", id, err)
-		return false, false
+	if found, settled, limited := app.fetchRecord(ctx, "pilot", "/characters/%d/", id, &profile, func() error {
+		return app.setPilotRecord(ctx, db.SetPilotRecordParams{
+			CharacterID: id, Payload: "", State: pilotStateMissing, FetchedAt: timeSet(now),
+		})
+	}); !found {
+		return settled, limited
 	}
 	app.esi.StoreCharacterName(id, profile.Name)
 

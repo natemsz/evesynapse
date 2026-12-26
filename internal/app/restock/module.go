@@ -2,8 +2,6 @@
 package restock
 
 import (
-	"net/http"
-
 	"github.com/go-chi/chi/v5"
 
 	"evesynapse/internal/app/module"
@@ -27,9 +25,7 @@ var Module = module.Module{
 		},
 	}},
 	Routes: func(r chi.Router, deps module.Deps) {
-		h := func(f func(*page, http.ResponseWriter, *http.Request)) http.HandlerFunc {
-			return func(w http.ResponseWriter, req *http.Request) { f(newPage(deps), w, req) }
-		}
+		h := module.Handlers(deps, newPage)
 		auth := deps.RequireAuth()
 		r.With(auth).Get("/market/restock/", h((*page).handleRestock))
 		r.With(auth).Post("/market/restock/save/", h((*page).handleRestockSave))

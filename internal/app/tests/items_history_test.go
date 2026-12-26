@@ -9,8 +9,7 @@ import (
 )
 
 // The item browser's price history is the Market page's history
-// section, same chart, same states, same warming, not the bare
-// sparkline it used to draw. These tests pin both ends of that
+// section: same chart, same states, same warming. These tests pin both ends of that
 // contract: stored rows render the full chart, and no rows render
 // the live pending section that polls the shared fragment while
 // the view leaves the same want the Market view leaves.

@@ -589,10 +589,10 @@ func (app *Application) notifyCampEvents(ctx context.Context, c *notifyCollector
 }
 
 // watchAlertCooldown is how long a watch's alert holds in its
-// direction. A 7-day move hovers around a threshold for days, and
-// every crossing used to alert again; now the same direction alerts
-// again inside the week only when the value has moved a further full
-// threshold past where it alerted. A reversal alerts at once.
+// direction. A 7-day move hovers around a threshold for days, so the
+// same direction alerts again inside the week only when the value has
+// moved a further full threshold past where it alerted. A reversal
+// alerts at once.
 const watchAlertCooldown = 7 * 24 * time.Hour
 
 // watchAlertDue reports whether a watch whose 7-day move is past its

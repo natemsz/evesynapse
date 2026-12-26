@@ -427,7 +427,7 @@ const (
 	// inside its hard expiry, with its as-of stamp.
 	AppraisalTierFallback = "fallback"
 	// AppraisalTierBuildCost: the stored true-value build
-	// cost, the last resort (my ruling, 2026-11-12): it
+	// cost, the last resort: it
 	// speaks only when no market, estimate or fallback price
 	// exists, and every figure it touches is asterisked and
 	// labeled as build cost where it is shown.

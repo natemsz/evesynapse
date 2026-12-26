@@ -287,9 +287,7 @@ const bookDiffChunk = 2000
 // writing only what differs from the stored rows: a row whose order
 // changed is upserted, a rank the book no longer fills and an item no
 // longer in the book are deleted, and an unchanged row is left as it
-// is. Readers date unchanged rows by the region's sweep stamp. (The
-// table was rewritten wholesale per changed item, about 806k rows an
-// hour on prod; Nate 2026-12-02: write only what changed.)
+// is. Readers date unchanged rows by the region's sweep stamp.
 func writeBookOrderDiff(ctx context.Context, tx pgx.Tx, regionID int64, full bool, changed, gone []int64, bookByType map[int64][]bookRow, now time.Time) (upserted, deleted int64, err error) {
 	for start := 0; start < len(changed); start += bookDiffChunk {
 		chunk := changed[start:min(start+bookDiffChunk, len(changed))]
@@ -559,10 +557,11 @@ func universeBand(book *hubBook, typeID int64, universe anchorFigures, buy bool)
 }
 
 // typeStations distills one item's book per place: bests, counts and
-// volumes on each side, over orders with a known place. A buy order whose min_volume exceeds the fill target (fill) counts in
-// the place's orders and volume but is never its best buy: the engine's
-// margin-scam rule (pricing.IsValidBuyOrder), so the scanner and the
-// item page read one best buy.
+// volumes on each side, over orders with a known place. A buy order
+// whose min_volume exceeds the fill target (fill) counts in the place's
+// orders and volume but is never its best buy: the engine's margin-scam
+// rule (pricing.IsValidBuyOrder), so the scanner and the item page read
+// one best buy.
 func typeStations(tb *typeBook, fill int64) map[int64]*stationAccum {
 	out := make(map[int64]*stationAccum)
 	for _, o := range tb.sells {

@@ -172,7 +172,7 @@ type characterView struct {
 	ShareProfileHref string
 
 	// TrainedEntries is the same news in structured form: the
-	// redesigned banner renders each finish with its own
+	// banner renders each finish with its own
 	// quick-add for the next level.
 	TrainedEntries []trainedBannerEntry
 
@@ -234,8 +234,8 @@ type characterView struct {
 	WalletKnown bool
 	ISK         string
 
-	// Skills + queue snapshots: the full skill sheet now lives
-	// here (the standalone /skills/ page redirects). Groups are
+	// Skills + queue snapshots: the full skill sheet
+	// (/skills/ redirects here). Groups are
 	// per-category, heaviest skill first; the queue carries the
 	// training/queued state for the 5-box level indicators.
 	SkillsKnown     bool
@@ -280,7 +280,7 @@ type characterView struct {
 	AttrsKnown bool
 	Attrs      esi.Attributes
 
-	// State is the redesigned page's view state parsed from
+	// State is the page's view state parsed from
 	// the URL (surface, group, selection, filters, staged
 	// plan); Overview is the assembled workspace the template
 	// renders. Both are built by char_overview.go.
@@ -589,10 +589,9 @@ func (app *Application) fillCharacterWallet(ctx context.Context, ch db.Character
 // browse catalog. It returns each trained skill's level, which the
 // queue section marks its rows with.
 func (app *Application) fillCharacterSkills(ctx context.Context, ch db.Character, view *characterView, userID int64) map[int64]int {
-	// Skills: the full sheet (per-category groups) now lives on
-	// this page; the builders in char_skills.go do the heavy lifting
-	// against a throwaway skillsView, and this block copies the
-	// results onto the character view.
+	// Skills: the full sheet, in per-category groups. The builders in
+	// char_skills.go do the heavy lifting against a throwaway skillsView,
+	// and this block copies the results onto the character view.
 	var skills esi.Skills
 	trainedByID := map[int64]int{}
 	if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapSkills, &skills) {

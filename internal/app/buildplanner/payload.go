@@ -284,7 +284,7 @@ type planPresetTotals struct {
 }
 
 // planRollup adds up one scenario's tree. The server is the one compute
-// path (Nate 2026-12-02): plan.js only renders what this returns. A
+// path: plan.js only renders what this returns. A
 // covered part costs nothing, a bought one is a line on the buy list.
 type planRollup struct {
 	tot  planPresetTotals

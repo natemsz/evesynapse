@@ -85,8 +85,7 @@ type searchFilters struct {
 	VolumeMax  float64
 	DaysMax    int64
 	// CourierActive: any courier-drawer filter is set, which
-	// (as in the mockup's filter model) narrows the search to
-	// courier contracts alone.
+	// narrows the search to courier contracts alone.
 	CourierActive bool
 	BPActive      bool
 	BPMode        string // any | bpo | bpc
@@ -304,9 +303,9 @@ func parseSearchFilters(q url.Values) searchFilters {
 	if v := intOr(q, "score_min", -1); v >= 0 && v <= 100 {
 		f.AbScoreMin = float64(v) / 100
 	}
-	// "One roll at least" is the mockup's quality preset; in
-	// its filter model it tests the roll score itself (Solid
-	// 75+, God Roll 90+), so it folds into the score floor.
+	// The quality preset "One roll at least" tests the roll score
+	// itself (Solid 75+, God Roll 90+), so it folds into the
+	// score floor.
 	switch q.Get("quality") {
 	case "75", "90":
 		f.AbQuality = q.Get("quality")
@@ -660,17 +659,16 @@ const (
 // picture that fails for any other reason lands here too.
 const ItemPlaceholderPath = "/static/img/item.svg"
 
-// TypeCategoryIconURL is the picture URL of one type on the
-// surfaces that know the type's SDE category but hold no
-// contract line (asset rows, LP store requirements, and the
-// like). The category decides what the image server actually
-// serves: blueprint-category types serve /bp, relics /relic,
-// old reactions /reaction, SKIN-category types serve nothing at all (no /icon, /render, /bp or /bpc),
-// so the app placeholder stands in, and every other type
-// serves /icon. The app stores no skin-to-hull mapping, so a
-// SKIN never borrows its hull's picture. Callers that lead
-// with a ship /render keep doing so; this is the URL for
-// everything that is not a ship render.
+// TypeCategoryIconURL is the picture URL of one type on the surfaces
+// that know the type's SDE category but hold no contract line (asset
+// rows, LP store requirements, and the like). The category decides what
+// the image server actually serves: blueprint-category types serve /bp,
+// relics /relic, old reactions /reaction, SKIN-category types serve
+// nothing at all (no /icon, /render, /bp or /bpc), so the app
+// placeholder stands in, and every other type serves /icon. The app
+// stores no skin-to-hull mapping, so a SKIN never borrows its hull's
+// picture. Callers that lead with a ship /render keep doing so; this is
+// the URL for everything that is not a ship render.
 func TypeCategoryIconURL(typeID, categoryID int64, size int) string {
 	switch categoryID {
 	case BlueprintCategoryID:
@@ -920,7 +918,7 @@ type searchView struct {
 	Pages          int
 	Pager          *module.PageNav
 	Beyond         string // said when more match than the pages list
-	// Redesign furniture: active-filter chips, per-drawer
+	// The filter panel's furniture: active-filter chips, per-drawer
 	// active counts, the drawer the page opens with, and the
 	// quick-hunt preset URLs.
 	Chips []module.NavLink
@@ -1184,7 +1182,7 @@ func dropParamURL(q url.Values, drops map[string]string) string {
 	return "/contracts/search/"
 }
 
-// buildSearchFurniture fills the redesign's view furniture:
+// buildSearchFurniture fills the filter panel's furniture:
 // active-filter chips, the per-drawer active counts, which
 // drawer (if any) opens with the page, and the quick-hunt
 // preset URLs. Every chip and hunt is a plain GET URL, so

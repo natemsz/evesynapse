@@ -467,11 +467,6 @@ func relinkModule(id string) (moduleDef, bool) {
 	return m, true
 }
 
-// newOAuthState returns 32 random bytes hex-encoded (64 chars).
-func newOAuthState() (string, error) {
-	return module.NewOAuthState()
-}
-
 // authorizeRedirect starts an SSO round trip for cfg: it stores a
 // fresh single-use state and PKCE verifier in the session and
 // redirects to CCP's authorize page, carrying the state and the
@@ -479,7 +474,7 @@ func newOAuthState() (string, error) {
 // before it will exchange the code (handleEVECallback), so an
 // authorize redirect that did not start here cannot complete.
 func (app *Application) authorizeRedirect(w http.ResponseWriter, r *http.Request, cfg *oauth2.Config) {
-	state, err := newOAuthState()
+	state, err := module.NewOAuthState()
 	if err != nil {
 		logging.Errorf("sso: generate state: %v", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)

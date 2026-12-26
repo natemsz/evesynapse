@@ -2196,7 +2196,7 @@ With less room: as many to a row as there is room for, down to one.
 **Table** (`/dev/kit/table`). Rows of data under a header row. It stays a table for as long as its columns fit, and people can sort it by any header.
 
 - `data-narrow="list"`: without room: each row becomes a title with its facts under it, each with its label. A figure gets a line of its own. This is the default.
-- `data-narrow="cards"`: without room: each row becomes a framed card with its facts in boxes, two across.
+- `data-narrow="cards"`: without room: each row becomes a framed card with its facts side by side: two on a phone, as many as fit on a wider page.
 - `data-narrow="rows"`: without room: each row becomes two or three short lines without labels. Use it for a long list people scan. It has places for a title, two figures, two text columns and two .num columns; mark the rest data-col="extra".
 - `data-narrow="strip"`: without room: each row becomes a title with its facts in one line under it. Use it for up to four short figures.
 - `data-narrow="scroll"`: without room: it stays a table and scrolls sideways in its own box. Use it only when people compare across columns, such as an order book.

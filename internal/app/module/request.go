@@ -7,6 +7,14 @@ import (
 	"time"
 )
 
+// Handlers turns a module's methods into HTTP handlers. Each request gets
+// a value of its own from make, the module's view of the foundation.
+func Handlers[M any](deps Deps, make func(Deps) M) func(func(M, http.ResponseWriter, *http.Request)) http.HandlerFunc {
+	return func(f func(M, http.ResponseWriter, *http.Request)) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) { f(make(deps), w, r) }
+	}
+}
+
 // IsLocalPath reports whether n is safe to hand to http.Redirect
 // as an on-site target: a path beginning with a single slash. The
 // second byte matters as much as the first, browsers treat "//"

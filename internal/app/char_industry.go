@@ -176,49 +176,33 @@ func (app *Application) handleIndustry(w http.ResponseWriter, r *http.Request) {
 // handleIndustryJobs is the My Jobs page: the character's industry
 // jobs alone.
 func (app *Application) handleIndustryJobs(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	data := app.page(ctx)
-
-	characters, _, links, err := app.pickCharacter(ctx, r)
-	if err != nil {
-		logging.Errorf("industry jobs: list characters: %v", err)
-		data.Error = "Could not load industry data; check the server log."
-		app.render(ctx, w, http.StatusOK, "industry_jobs.html", data)
-		return
-	}
-	if links == nil {
-		app.render(ctx, w, http.StatusOK, "industry_jobs.html", data)
-		return
-	}
-	data.IndustryChars = links
-
-	data.JobsPage = app.buildJobsView(ctx, r, characters)
-
-	app.render(ctx, w, http.StatusOK, "industry_jobs.html", data)
+	app.industryListPage(w, r, "industry_jobs.html", func(data *pageData, characters []db.Character) {
+		data.JobsPage = app.buildJobsView(r.Context(), r, characters)
+	})
 }
 
 // handleIndustryMining is the Mining Ledger page: the character's
 // mining ledger alone.
 func (app *Application) handleIndustryMining(w http.ResponseWriter, r *http.Request) {
+	app.industryListPage(w, r, "industry_mining.html", func(data *pageData, characters []db.Character) {
+		data.MiningPage = app.buildMiningView(r.Context(), r, characters)
+	})
+}
+
+// industryListPage renders one industry page over the account's
+// characters; fill adds the page's own part once one is linked.
+func (app *Application) industryListPage(w http.ResponseWriter, r *http.Request, page string, fill func(data *pageData, characters []db.Character)) {
 	ctx := r.Context()
 	data := app.page(ctx)
-
 	characters, _, links, err := app.pickCharacter(ctx, r)
 	if err != nil {
-		logging.Errorf("industry mining: list characters: %v", err)
+		logging.Errorf("%s: list characters: %v", page, err)
 		data.Error = "Could not load industry data; check the server log."
-		app.render(ctx, w, http.StatusOK, "industry_mining.html", data)
-		return
+	} else if links != nil {
+		data.IndustryChars = links
+		fill(&data, characters)
 	}
-	if links == nil {
-		app.render(ctx, w, http.StatusOK, "industry_mining.html", data)
-		return
-	}
-	data.IndustryChars = links
-
-	data.MiningPage = app.buildMiningView(ctx, r, characters)
-
-	app.render(ctx, w, http.StatusOK, "industry_mining.html", data)
+	app.render(ctx, w, http.StatusOK, page, data)
 }
 
 // fillBlueprints loads the blueprint library snapshot and shapes

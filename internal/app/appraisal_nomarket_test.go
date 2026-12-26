@@ -11,7 +11,7 @@ import (
 )
 
 // TestNoRealMarketPricesAtValueEverywhere pins the money rule for items
-// with no real market (Nate 2026-12-03): a Hel whose hub book holds a
+// with no real market: a Hel whose hub book holds a
 // 400M lowball bid and a joke 400M ask is worth its contract value in
 // every appraisal mode and in the contract deal's cost to buy, and the
 // hub's orders only ride in the note.

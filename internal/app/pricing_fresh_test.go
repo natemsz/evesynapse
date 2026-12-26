@@ -9,7 +9,7 @@ import (
 	"evesynapse/internal/pricing"
 )
 
-// TestUnchangedOwnRowsAreNotStale pins Nate's 2026-12-03 ruling: a row the
+// TestUnchangedOwnRowsAreNotStale holds that a row the
 // sweep left unchanged was verified by that sweep, so while the region's
 // sweep is current the outside aggregate never replaces it, however old the
 // row's own write; once the sweep itself stalls, the aggregate may.

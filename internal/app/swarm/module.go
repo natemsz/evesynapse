@@ -12,7 +12,6 @@ package swarm
 import (
 	"context"
 	"html/template"
-	"net/http"
 	"os"
 
 	"github.com/go-chi/chi/v5"
@@ -182,9 +181,7 @@ var Module = module.Module{
 		return html
 	}}},
 	Routes: func(r chi.Router, deps module.Deps) {
-		h := func(f func(*Mod, http.ResponseWriter, *http.Request)) http.HandlerFunc {
-			return func(w http.ResponseWriter, req *http.Request) { f(StateFor(deps), w, req) }
-		}
+		h := module.Handlers(deps, StateFor)
 		// The members of the swarm, by the administrators.
 		admin := r.With(deps.RequireAdmin())
 		admin.Post("/admin/swarm/add", h((*Mod).HandleSwarmAddPeer))

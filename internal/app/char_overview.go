@@ -1,8 +1,7 @@
 package app
 
-// The redesigned Character page (the Pilot Overview): a
-// three-pane workspace over the same stored snapshots the page
-// has always read. The left pane is the skill directory with
+// The Character page (the Pilot Overview): a three-pane
+// workspace over the stored snapshots. The left pane is the skill directory with
 // per-category SP share bars and the Clone Bay; the center
 // switches between the trained sheet, the browse catalog and
 // the clones surface; the right pane is an inspector for the

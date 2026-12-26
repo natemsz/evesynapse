@@ -619,7 +619,7 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 		row := shopRow{TypeID: id, Name: g.name(id), Need: esi.FormatInt(n.Need), Stock: esi.FormatInt(n.FromStock), ToBuy: esi.FormatInt(n.ToBuy), Cost: "-", cost: c}
 		if price > 0 {
 			row.Cost = humanize.ISKCompact(c)
-			row.Warn = pricing.SellOrderWarning(price, r.prices[id].AskBest, r.prices[id])
+			row.Warn = pricing.SellOrderWarning(price, r.prices[id].AskBest, r.p.InBasis == "bid", r.prices[id])
 		} else {
 			row.cost = -1
 		}
@@ -668,7 +668,7 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 			}
 		}
 	}
-	v.ValueWarning = pricing.OutputWarning(v.Target, pr.Output[r.target], r.prices[r.target], e.OutputUnits)
+	v.ValueWarning = pricing.OutputWarning(v.Target, pr.Output[r.target], r.p.OutBasis == "bid", r.prices[r.target], e.OutputUnits)
 	if v.ValueWarning != "" && tone == "good" {
 		tone = "warn"
 	}

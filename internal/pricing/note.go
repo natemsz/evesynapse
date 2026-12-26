@@ -98,14 +98,13 @@ const farOverValue = 1.5
 // is far over the item's estimated value; "" when it is not, or there is no
 // estimate. cheapest is the lowest order in it, 0 when none is on file: with
 // that one near the value the price is high because the quantity is, not
-// because of a listing nobody trades at.
-func SellOrderWarning(unit, cheapest float64, market ItemPrice) string {
+// because of a listing nobody trades at. A bid is a buy order's price and
+// says nothing of the sell orders; where nobody trades the item both sides
+// are the same estimate.
+func SellOrderWarning(unit, cheapest float64, bid bool, market ItemPrice) string {
 	value := market.Mark
-	if value <= 0 || unit < farOverValue*value {
+	if value <= 0 || unit < farOverValue*value || (bid && !market.NoMarket) {
 		return ""
-	}
-	if unit < cheapest && !market.NoMarket {
-		return "" // a buy order's price, which nobody has to sell at
 	}
 	over := fmt.Sprintf("%.1f times its estimated value of %s ISK", unit/value, humanize.ISKCompact(value))
 	switch {
@@ -132,17 +131,14 @@ func (p ItemPrice) ValuedAt(hub ItemPrice) ItemPrice {
 // OutputWarning is SellOrderWarning for what a plan makes, with what the
 // units are worth at the estimated value. It speaks of the price the plan
 // counts on: the lowest sell order, or a local estimate where nobody trades
-// the item. A plan that sells at another price is not warned.
-func OutputWarning(name string, unit float64, market ItemPrice, units int64) string {
-	warning := SellOrderWarning(unit, unit, market)
+// the item.
+func OutputWarning(name string, unit float64, bid bool, market ItemPrice, units int64) string {
+	warning := SellOrderWarning(unit, unit, bid, market)
 	if warning == "" {
 		return ""
 	}
 	price := "lowest sell order"
 	if unit != market.AskBest {
-		if !market.NoMarket {
-			return ""
-		}
 		price = "local estimate"
 	}
 	isk := humanize.ISKCompact

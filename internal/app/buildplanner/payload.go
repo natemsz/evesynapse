@@ -587,7 +587,11 @@ func (p *planPayload) warnOfPrices(m planPricing) {
 		if orders := m.Orders[typeID].Orders; len(orders) > 0 {
 			cheapest = orders[0].Price
 		}
-		return pricing.SellOrderWarning(price, cheapest, row)
+		bid := m.InputBuy
+		if typeID == p.Product {
+			bid = m.OutputBuy
+		}
+		return pricing.SellOrderWarning(price, cheapest, bid, row)
 	}
 	var parts func(n *planNodeDTO)
 	parts = func(n *planNodeDTO) {
@@ -1102,7 +1106,7 @@ func (app *planner) buildPlanPayloadView(ctx context.Context, a planPayloadArgs)
 	p.RxSlotsFree, p.RxSlotsTotal, p.RxSlotsKnown = app.planFreeReactionSlots(ctx, chars, scoped)
 	p.OwnerNote = a.Crew.note(chars)
 	p.warnOfPrices(a.Pricing)
-	p.ValueWarning = pricing.OutputWarning(p.Name, a.Pricing.Prices[productID], a.Pricing.Rows[productID], a.Trees.Full.ProducedQty)
+	p.ValueWarning = pricing.OutputWarning(p.Name, a.Pricing.Prices[productID], p.OutputBuy, a.Pricing.Rows[productID], a.Trees.Full.ProducedQty)
 	app.writeBreakdowns(p)
 	raw, err := json.Marshal(p)
 	if err != nil {

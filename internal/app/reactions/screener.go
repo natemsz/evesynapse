@@ -175,7 +175,7 @@ func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 			}
 			row.Output = "-"
 			if unit := pr.Output[f.ProductTypeID]; unit > 0 {
-				note := pricing.SellOrderWarning(unit, prices[f.ProductTypeID].AskBest, prices[f.ProductTypeID])
+				note := pricing.SellOrderWarning(unit, unit, p.OutBasis == "bid", prices[f.ProductTypeID])
 				if note != "" {
 					note = "The price of one unit is " + note
 				}

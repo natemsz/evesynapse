@@ -64,7 +64,6 @@
 .sc-head { position: static; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; }
 .sc-where { margin: 0; }
 .sc-share { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
-.sc-share input { width: 17rem; max-width: 100%; }
 
 .sc-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
 .sc-cols-wide { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
@@ -94,7 +93,6 @@
 .sc-bars img, .sc-list img { position: relative; flex: none; border-radius: var(--r-xs); }
 .sc-bar-n { position: relative; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .sc-bar-c { position: relative; flex: none; color: var(--text-bright); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.sc-grid { margin-left: 0.3rem; padding: 0.05rem 0.35rem; border-radius: var(--r-xs); background: color-mix(in srgb, var(--sc-hot) 18%, transparent); color: var(--sc-hot); font-size: var(--fs-xs); font-weight: 600; }
 .sc-kills { margin-left: 0.3rem; color: var(--sc-hot); font-size: var(--fs-xs); }
 .sc-corps { margin: 0.2rem 0 0.2rem 2.2rem; padding: 0; list-style: none; font-size: var(--fs-xs); }
 .sc-corps li { padding: 0.15rem 0; border-top: 1px solid var(--hairline); }
@@ -108,29 +106,40 @@
 .sc-pilots a:hover { color: var(--accent); text-decoration: underline; }
 details > .sc-pilots { margin-left: 2.2rem; }
 
-/* Composition subheads inside one panel. */
-.sc-sub { margin: 0.8rem 0 0.35rem; font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-2); }
-.sc-sub:first-of-type { margin-top: 0; }
+/* A d-scan's ships: every type once, with a bar for how many are on grid
+ * and how many are off it. */
+.sc-ships { display: flex; flex-direction: column; gap: var(--space-3); }
+.sc-ships-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.sc-ships-head h2 { margin: 0 auto 0 0; }
+.sc-hulls th:first-child { width: 34%; }
+.sc-hulls th:nth-child(2) { width: 32%; }
+.sc-ship { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.6rem; }
+.sc-ship img, .sc-around img, .sc-notable img { border-radius: var(--r-xs); }
+.sc-split { display: flex; gap: 2px; height: 0.5rem; }
+.sc-split i, .sc-key i { flex: none; min-width: 3px; border-radius: 2px; background: color-mix(in srgb, var(--muted) 45%, transparent); }
+.sc-split i.near, .sc-key i.near { background: var(--accent); }
+.sc-key { display: inline-flex; align-items: center; gap: 0.35rem; margin-right: 0.5rem; }
+.sc-key i { width: 0.7rem; height: 0.5rem; }
 
-/* Notable hulls: the callout chips above the breakdown. */
-.sc-notable-list { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
-.sc-notable-list li {
+/* What stands out on it, and the rest of the scan: red once it is on grid. */
+.sc-notable { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.sc-notable li {
   display: flex;
   align-items: center;
   gap: 0.45rem;
   padding: 0.3rem 0.55rem;
-  border: 1px solid color-mix(in srgb, var(--sc-hot) 45%, transparent);
+  border: 1px solid var(--hairline);
   border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--sc-hot) 10%, transparent);
+  color: var(--muted);
   font-size: var(--fs-sm);
 }
-.sc-notable-list img { border-radius: var(--r-xs); }
-.sc-notable-n { color: var(--text-bright); font-weight: 600; }
-
-.sc-list { margin: 0; padding: 0; list-style: none; }
-.sc-list li { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0; border-top: 1px solid var(--hairline); font-size: var(--fs-sm); }
-.sc-list li:first-child { border-top: 0; }
-.sc-list li > span:nth-child(2) { flex: 1; min-width: 0; }
+.sc-notable li.near { border-color: color-mix(in srgb, var(--sc-hot) 45%, transparent); background: color-mix(in srgb, var(--sc-hot) 10%, transparent); }
+.sc-notable b { color: var(--text-bright); }
+.sc-notable .near span, .sc-around .near { color: var(--sc-hot); }
+.sc-around h3 { display: block; margin: var(--space-3) 0 var(--space-1); }
+.sc-around ul { margin: 0; padding: 0; list-style: none; }
+.sc-around li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; min-height: 2rem; border-top: 1px solid var(--hairline); font-size: var(--fs-sm); }
+.sc-around-n { white-space: nowrap; }
 
 .sc-killers { margin: 0; padding: 0; list-style: none; }
 .sc-killers li {
@@ -184,7 +193,6 @@ details > .sc-pilots { margin-left: 2.2rem; }
   .sc-paste-row .btn { flex: 1 1 100%; margin-left: 0; }
   .sc-sys { flex-basis: 100%; }
   .sc-share { width: 100%; }
-  .sc-share input { flex: 1 1 100%; width: auto; }
   .sc-own a { grid-template-columns: minmax(0, 1fr) auto; }
   .sc-own-sys { grid-column: 1; grid-row: 2; font-size: var(--fs-xs); }
   .sc-own time { grid-row: 1 / span 2; grid-column: 2; }
@@ -231,23 +239,6 @@ details > .sc-pilots { margin-left: 2.2rem; }
 }
 .sc-state.new { background: color-mix(in srgb, var(--accent) 35%, transparent); }
 .sc-state.gone { background: color-mix(in srgb, var(--sc-hot) 35%, transparent); }
-
-/* The glanceable strips: composition and the grid split as
-   proportional segments of the stored totals. */
-.sc-strips { display: flex; flex-direction: column; gap: 0.6rem; }
-.sc-strip { display: flex; height: 1.05rem; border-radius: var(--r-xs); overflow: hidden; background: var(--row-alt); }
-.sc-seg { display: block; min-width: 2px; flex: none; }
-.sc-tone-0 { background: var(--accent); }
-.sc-tone-1 { background: #e0301c; }
-.sc-tone-2 { background: #ff9a3c; }
-.sc-tone-3 { background: #d8a022; }
-.sc-tone-4 { background: #b39a7d; }
-.sc-tone-5 { background: #8a6f4d; }
-.sc-tone-6 { background: #6e5b40; }
-.sc-tone-7 { background: #4d4132; }
-.sc-strip-legend { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; margin: 0.3rem 0 0; padding: 0; list-style: none; font-size: var(--fs-xs); color: var(--muted); }
-.sc-strip-legend strong { color: var(--text); }
-.sc-dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 2px; margin-right: 0.3rem; }
 
 /* The paste page: the box beside the reader's own scans. */
 .sc-top { --l-side: 20rem; --l-main-min: 58%; align-items: start; }

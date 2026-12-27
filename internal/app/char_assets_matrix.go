@@ -67,36 +67,11 @@ type assetDirEntry struct {
 	Href       string
 }
 
-// assetCharOption is one row of the character scope checklist:
-// the character, its custom tags as chips, and the URL that
-// toggles it in or out of the scope.
-type assetCharOption struct {
-	ID         int64
-	Name       string
-	Image      string
-	Tags       []string // the character's custom tags, split for chips
-	TagsText   string   // the stored tag string, for the search filter
-	Checked    bool
-	ToggleHref string
-	OnlyHref   string // the URL that scopes the page to this character alone
-}
-
-// assetScopeSelector is the character scope control: a button
-// naming the current selection over a searchable checklist of
-// the account's characters.
-type assetScopeSelector struct {
-	Label      string // "All characters", selected names, or "N characters"
-	All        bool
-	AllHref    string // the reset: every character in scope
-	Chars      []assetCharOption
-	FeeMode    bool
-	ActiveOn   bool
-	ActiveName string
-	ActiveHref string
-	BestOn     bool
-	BestHref   string
-	Info       string
-}
+// The character scope control is one the modules draw too.
+type (
+	assetCharOption    = module.ScopeSelectorChar
+	assetScopeSelector = module.ScopeSelector
+)
 
 // assetCanCard is one container at the selected place, drawn as a
 // folder: what is inside it is one click down.

@@ -54,6 +54,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 
 	"evesynapse/internal/app/module"
+	"evesynapse/internal/battle"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/pricing"
@@ -101,7 +102,6 @@ type killZKB struct {
 	Points     int32  `json:"points"`
 	NPC        bool   `json:"npc"`
 	Solo       bool   `json:"solo"`
-	Awox       bool   `json:"awox"`
 }
 
 // killmailFull is the ESI killmail, every field the board keeps.
@@ -128,6 +128,25 @@ type killmailFull struct {
 		DamageDone    int64 `json:"damage_done"`
 		FinalBlow     bool  `json:"final_blow"`
 	} `json:"attackers"`
+}
+
+// awox says most of the pilots on the mail fly for the victim's own
+// alliance, or its own corporation when it has none. It is no fight
+// between two sides, and battle reports leave it out.
+func (km *killmailFull) awox() bool {
+	v := &km.Victim
+	victim := battle.Party{Character: v.CharacterID, Corporation: v.CorporationID, Alliance: v.AllianceID}.Group()
+	own, pilots := 0, 0
+	for _, a := range km.Attackers {
+		if a.CharacterID <= 0 {
+			continue
+		}
+		pilots++
+		if (battle.Party{Character: a.CharacterID, Corporation: a.CorporationID, Alliance: a.AllianceID}).Group() == victim {
+			own++
+		}
+	}
+	return 2*own > pilots
 }
 
 // killAttackersParams is one kill's attacker rows, in killmail
@@ -390,6 +409,7 @@ func (app *Application) ingestKill(ctx context.Context, raw json.RawMessage, has
 		VictimAllianceID: km.Victim.AllianceID, VictimFactionID: km.Victim.FactionID,
 		ShipTypeID: km.Victim.ShipTypeID, DamageTaken: km.Victim.DamageTaken,
 		AttackerCount: int32(len(km.Attackers)),
+		Awox:          km.awox(),
 		Source:        source, Public: public, IngestedAt: time.Now().UTC(),
 	}
 	for _, a := range km.Attackers {
@@ -400,7 +420,7 @@ func (app *Application) ingestKill(ctx context.Context, raw json.RawMessage, has
 	}
 	if z != nil {
 		p.LocationID, p.Points = z.LocationID, z.Points
-		p.Npc, p.Solo, p.Awox = z.NPC, z.Solo, z.Awox
+		p.Npc, p.Solo = z.NPC, z.Solo
 	} else {
 		// Our own reading of what zKillboard flags: every attacker
 		// an NPC, or a lone attacker.
@@ -440,7 +460,7 @@ func (app *Application) ingestKill(ctx context.Context, raw json.RawMessage, has
 		}); err != nil {
 			return false, fmt.Errorf("queue kill %d for stats: %w", km.KillmailID, err)
 		}
-		if !p.Npc {
+		if !p.Npc && !p.Awox {
 			if err := queueBattle(ctx, q, km.SolarSystemID, km.KillmailTime.UTC(), time.Now().UTC()); err != nil {
 				return false, fmt.Errorf("queue kill %d for battles: %w", km.KillmailID, err)
 			}
@@ -568,40 +588,22 @@ func (app *Application) priceKillLines(ctx context.Context, km killmailFull) err
 // only, so its lines are never stored; the total still lands on
 // the kills row, which is what per-player value stats read.
 func (app *Application) storeKillPrices(ctx context.Context, killmailID int64, killTime time.Time, lines []killLine, price map[int64]float64, tiers map[int64]string, now time.Time) error {
+	linePrices := db.InsertKillLinePricesParams{KillmailID: killmailID}
 	if !killTime.Before(now.Add(-killDetailRetention)) {
-		var typeIDs []int64
-		var unitPrices []float64
-		var lineTiers []string
 		for _, l := range lines {
 			if p, ok := price[l.typeID]; ok {
-				typeIDs = append(typeIDs, l.typeID)
-				unitPrices = append(unitPrices, p)
-				lineTiers = append(lineTiers, tiers[l.typeID])
-			}
-		}
-		if len(typeIDs) > 0 {
-			if err := app.queries.InsertKillLinePrices(ctx, db.InsertKillLinePricesParams{
-				KillmailID: killmailID, TypeIds: typeIDs, UnitPrices: unitPrices, Tiers: lineTiers,
-			}); err != nil {
-				return err
+				linePrices.TypeIds = append(linePrices.TypeIds, l.typeID)
+				linePrices.UnitPrices = append(linePrices.UnitPrices, p)
+				linePrices.Tiers = append(linePrices.Tiers, tiers[l.typeID])
 			}
 		}
 	}
 	total, dropped, cov := killValue(lines, price)
-	before, err := app.queries.GetKill(ctx, killmailID)
-	if err != nil {
-		return err
-	}
-	if err := app.queries.SetKillValue(ctx, db.SetKillValueParams{
+	if err := app.setKillValue(ctx, db.SetKillValueParams{
 		KillmailID: killmailID, ValueOurs: total, ValueDroppedOurs: dropped,
 		ValueCoverage: float32(cov), PricedAt: now,
-	}); err != nil {
+	}, linePrices); err != nil {
 		return err
-	}
-	// A kill already counted carries its old value in the stats:
-	// move them by the difference (killboard_stats.go).
-	if err := app.adjustKillStatsValue(ctx, before, killValueOf(before), total); err != nil {
-		logging.Warnf("killboard stats: reprice kill %d: %v", killmailID, err)
 	}
 	app.noteRecentKillPrice(ctx, killmailID, total, dropped, float64(cov), now)
 	// The priced value is final for this kill: fold it into the

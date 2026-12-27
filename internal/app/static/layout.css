@@ -653,6 +653,9 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 }
 .l-seg > :is(:focus-visible, :has(> input:focus-visible)) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .l-seg > [hidden] { display: none; }
+/* A choice in a form: the fill says which is on, so its box stays unseen. */
+.l-seg > label { position: relative; }
+.l-seg > label > input { position: absolute; opacity: 0; pointer-events: none; }
 .l-seg > :disabled { opacity: 0.45; cursor: default; }
 /* Two must not read as one with two picks: on a line they keep apart,
    and straight in a panel each has its own row. */
@@ -668,8 +671,10 @@ div:has(> .l-seg + .l-seg) { column-gap: var(--space-4); }
    them sit in .l-tiles. */
 .l-stat { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--edge-line, var(--hairline)); border-radius: var(--r-md); background: var(--edge-ground, var(--surface-inset)); box-shadow: var(--lift); color: var(--text); text-decoration: none; container-type: inline-size; }
 a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--hairline)); text-decoration: none; }
-/* A block that is flat at rest catches the light under the pointer. */
-:is(.l-card:has(.l-card-link:hover), .pc-card:not(.on):hover) { border-color: transparent; background: linear-gradient(var(--surface-inset) 0 0) padding-box, linear-gradient(var(--panel) 0 0) padding-box, linear-gradient(to top right, var(--hairline) 25%, color-mix(in srgb, var(--accent) 75%, transparent)) border-box; }
+/* A block that is flat at rest catches the light under the pointer. One with
+   a stripe along its start, or a ground of its own, keeps it
+   (--card-stripe, --card-ground). */
+:is(.l-card:has(.l-card-link:hover), .pc-card:not(.on):hover, .br-card:hover, .br-loss:hover) { border-color: transparent; border-inline-start-color: var(--card-stripe, transparent); background: linear-gradient(var(--card-ground, var(--surface-inset)) 0 0) padding-box, linear-gradient(var(--panel) 0 0) padding-box, linear-gradient(to top right, var(--hairline) 25%, color-mix(in srgb, var(--accent) 75%, transparent)) border-box; }
 .l-stat.on { --edge-line: var(--sel-edge); --edge-ground: var(--sel-bg); }
 
 /* Amounts size relative to their tile (cqw against the .l-stat
@@ -1687,5 +1692,5 @@ tbody tr[data-row-sel] { cursor: pointer; }
 @container page (max-width: 46rem) {
   .l-page .l-panel-head .l-seg { flex: 1 1 100%; }
   .l-page .l-panel-head .l-seg > a { flex: 1 1 0; justify-content: center; padding-inline: 0.3rem; white-space: nowrap; }
-  .l-panel-head > a { display: inline-block; padding: 0.75rem 0 0.75rem 1rem; margin: -0.75rem 0; }
+  .l-panel-head > a:not(.btn) { display: inline-block; padding: 0.75rem 0 0.75rem 1rem; margin: -0.75rem 0; }
 }

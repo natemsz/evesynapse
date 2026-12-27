@@ -330,9 +330,10 @@ chip too) and stays in the words' face, so both share a line.
 - **Panels on the page:** `<div class="l-seg" role="tablist" data-tabs
   hidden>` around `<button role="tab" aria-selected="true|false"
   aria-controls="...">` items (see "Tabs").
-- **Checkboxes**, where several can be on: `<div class="l-seg"
-  role="group">` around `<label>` items. Contract Search's
-  `Item Exchange | Auctions | Couriers` is the worked example.
+- **In a form:** `<label>` items around an `<input>` each, whose own box
+  stays unseen. Checkboxes where several can be on, in a `role="group"`
+  (Contract Search's `Item Exchange | Auctions | Couriers`); radio buttons
+  where one is, in a `role="radiogroup"` (the PI Planner's `Start from`).
 - **With a label:** `.seg-row > .seg-group`, with a `.seg-label` before the
   switch. Add `.seg-row--end` to put the row at the right edge.
   Market Trends and Abyssal Market are the worked examples.

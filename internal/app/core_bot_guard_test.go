@@ -455,18 +455,21 @@ func TestEnumFloodValve(t *testing.T) {
 	}
 
 	// The query form the origin captures show: character IDs
-	// walked in sequence across the intel surfaces.
-	_, h3 := botGuardTestApp()
-	cookie3 := issuedAssetCookie(t, h3)
-	code = 0
-	for i := range enumMinSamples + 10 {
-		code = htmlPage(h3, attackChromeUA, "/intel/kills/?character="+strconv.Itoa(2120000000+i), "203.0.113.1:1000", cookie3)
-		if code == http.StatusTooManyRequests {
-			break
+	// walked in sequence across the intel surfaces, and as quick
+	// looks over one page.
+	for _, page := range []string{"/intel/kills/?character=", "/intel/battles/634/?look=pilot-"} {
+		_, h3 := botGuardTestApp()
+		cookie3 := issuedAssetCookie(t, h3)
+		code = 0
+		for i := range enumMinSamples + 10 {
+			code = htmlPage(h3, attackChromeUA, page+strconv.Itoa(2120000000+i), "203.0.113.1:1000", cookie3)
+			if code == http.StatusTooManyRequests {
+				break
+			}
 		}
-	}
-	if code != http.StatusTooManyRequests {
-		t.Fatalf("sequential character sweep: last status %d, want 429", code)
+		if code != http.StatusTooManyRequests {
+			t.Fatalf("sequential character sweep of %s: last status %d, want 429", page, code)
+		}
 	}
 }
 

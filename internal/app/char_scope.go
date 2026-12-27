@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"fmt"
 	"net/url"
 	"slices"
@@ -132,6 +133,22 @@ func buildScopeSelector(characters []db.Character, s charScope, href func(scope 
 		sel.Label = fmt.Sprintf("%d characters", len(inScope))
 	}
 	return sel
+}
+
+// CharScope reads the ?scope= of a module's page about several of the
+// reader's characters.
+func (app *Application) CharScope(characters []db.Character, q map[string][]string, path string) ([]db.Character, *module.ScopeSelector) {
+	scope := parseCharScope(module.QueryValue(q, "scope"), characters)
+	sel := buildScopeSelector(characters, scope, func(sc string) string {
+		return scopeHref(q, path, cmp.Or(sc, "all"))
+	})
+	var in []db.Character
+	for _, ch := range characters {
+		if scope.has(ch.CharacterID) {
+			in = append(in, ch)
+		}
+	}
+	return in, &sel
 }
 
 // withQuery returns base with v's values set (empty values removed).

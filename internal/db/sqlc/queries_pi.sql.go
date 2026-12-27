@@ -64,3 +64,35 @@ func (q *Queries) InsertPIPlan(ctx context.Context, arg InsertPIPlanParams) erro
 	)
 	return err
 }
+
+const setPIPlanDone = `-- name: SetPIPlanDone :execrows
+UPDATE pi_plans SET request = CASE WHEN $1::boolean
+    THEN request || jsonb_build_object('done',
+        COALESCE(request->'done', '{}'::jsonb) || jsonb_build_object($2::text, true))
+    ELSE request #- ARRAY['done', $2::text]
+    END
+WHERE token = $3 AND user_id IN (0, $4::bigint)
+`
+
+type SetPIPlanDoneParams struct {
+	Done   bool   `json:"done"`
+	Colony string `json:"colony"`
+	Token  string `json:"token"`
+	UserID int64  `json:"user_id"`
+}
+
+// Ticks one colony of a plan off, or takes the tick back. A plan made
+// on an account is its account's to tick; one made without an account
+// is anyone's who holds the address.
+func (q *Queries) SetPIPlanDone(ctx context.Context, arg SetPIPlanDoneParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setPIPlanDone,
+		arg.Done,
+		arg.Colony,
+		arg.Token,
+		arg.UserID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}

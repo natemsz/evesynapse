@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -70,8 +71,9 @@ func TestKillboardStatsStoredAtIngest(t *testing.T) {
 }
 
 // TestRepricedKillMovesCountedISK: a kill counted at one value and
-// priced again later moves ISK destroyed (attackers) and ISK lost
-// (victim) to the new value, without counting the kill twice.
+// priced again later moves ISK destroyed (attackers), ISK lost
+// (victim) and the kill's value in their lists to the new value,
+// without counting the kill twice.
 func TestRepricedKillMovesCountedISK(t *testing.T) {
 	app, conn, q := buildCorpTestApp(t, nil)
 	ctx := context.Background()
@@ -106,6 +108,33 @@ func TestRepricedKillMovesCountedISK(t *testing.T) {
 	}
 	if victim.Losses != 1 || victim.IskLost != 5_000_000 {
 		t.Errorf("victim corp losses=%d isk_lost=%v, want 1 and 5000000", victim.Losses, victim.IskLost)
+	}
+	var rows, priced int
+	if err := conn.QueryRow(`SELECT count(*), count(*) FILTER (WHERE value = 5000000) FROM kill_entity_feed WHERE killmail_id = 710101`).Scan(&rows, &priced); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 4 || priced != rows {
+		t.Errorf("list rows=%d at the new value=%d, want 4 and 4", rows, priced)
+	}
+
+	// Two kills of one day repriced to 3M and 2M: the first is its biggest.
+	raw = strings.Replace(raw, "710101", "710102", 1)
+	if _, err := app.ingestKill(ctx, json.RawMessage(raw), "h", &killZKB{}, "zkill", true, false); err != nil {
+		t.Fatal(err)
+	}
+	for id, price := range map[int64]float64{710102: 3_000_000, 710101: 2_000_000} {
+		if err := app.storeKillPrices(ctx, id, at, []killLine{{typeID: 587, destroyed: 1}}, map[int64]float64{587: price}, nil, time.Now().UTC()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var biggest int64
+	var most, isk, line float64
+	if err := conn.QueryRow(`SELECT d.biggest_killmail_id, d.biggest_value, d.isk_killed, l.unit_price FROM kill_entity_daily d, kill_line_prices l
+WHERE d.kind = 'corporation' AND d.entity_id = 98000102 AND l.killmail_id = 710101`).Scan(&biggest, &most, &isk, &line); err != nil {
+		t.Fatal(err)
+	}
+	if biggest != 710102 || most != 3_000_000 || isk != 5_000_000 || line != 2_000_000 {
+		t.Errorf("biggest=%d at %v, isk_killed=%v, line price=%v, want 710102 at 3000000, 5000000 and 2000000", biggest, most, isk, line)
 	}
 }
 

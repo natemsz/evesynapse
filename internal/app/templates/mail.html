@@ -76,6 +76,14 @@
 </table>
 </div>
 <div class="mailbody">{{.Body}}</div>
+{{if .Links}}
+<section class="ml-fits" aria-label="Linked in this mail">
+  <h4 class="ml-h">Linked in this mail</h4>
+  <ul class="ml-links">{{range .Links}}
+    <li>{{if eq .Kind "item"}}<span class="l-label">Item</span> {{itemLink .ID .Name}}{{else if eq .Kind "character"}}<span class="l-label">Pilot</span> {{charLink $.ViewerChars .ID .Name}}{{else if eq .Kind "corporation"}}<span class="l-label">Corporation</span> {{corpLink .ID .Name}}{{else if eq .Kind "alliance"}}<span class="l-label">Alliance</span> {{allianceLink .ID .Name}}{{else if eq .Kind "kill"}}<span class="l-label">Kill</span> <a href="/intel/kill/{{.ID}}/">{{.Name}}</a>{{else}}<span class="l-label">{{if .Place.SystemID}}System{{else if .Place.StructureID}}Structure{{else}}Station{{end}}</span> {{placeLink .Place}}{{end}}</li>{{end}}
+  </ul>
+</section>
+{{end}}
 {{if .Fits}}
 <section class="ml-fits" aria-label="Fittings in this mail">
   <h4 class="ml-h">Fittings in this mail</h4>

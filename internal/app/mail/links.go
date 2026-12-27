@@ -3,20 +3,28 @@ package mail
 import (
 	"context"
 	"fmt"
-	"html"
 	"net/url"
-	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
 	"evesynapse/internal/app/module"
+	"evesynapse/internal/evelink"
+	"evesynapse/internal/logging"
 )
 
-// EVE writes links into mail bodies in its own schemes. The links
-// themselves never render (htmlsanitize drops every <a> in
-// player-written text and shows only its text), but a fitting link
-// still carries a fit the reader may want to open, so the fittings
-// are collected here and offered under the mail instead.
+// A mail links to things in the game. The links themselves never
+// render (htmlsanitize drops every <a> in player-written text and shows
+// only its text), so what they lead to is listed under the mail, each
+// under the name we know it by, whatever the sender called it.
+
+// mailLink is one thing a mail links to that has a page here.
+type mailLink struct {
+	Kind  string // item | character | corporation | alliance | place | kill
+	ID    int64
+	Name  string
+	Place module.PlaceRef
+}
 
 // mailFit is a fitting linked in a mail, ready for the fitting tool.
 type mailFit struct {
@@ -25,24 +33,21 @@ type mailFit struct {
 	EFT    string
 }
 
-// maxMailFits bounds how many fittings one mail can offer.
-const maxMailFits = 20
+// maxMailFits and maxMailLinks bound how many fittings and how many
+// other things one mail can list.
+const (
+	maxMailFits  = 20
+	maxMailLinks = 40
+)
 
-var reFittingHref = regexp.MustCompile(`(?i)href\s*=\s*["']fitting:([^"']*)["']`)
-
-// collectFits reads the fitting links out of a mail body
-// (fitting:<ship>:<type>;<count>:...) without rendering any of
-// them, deduplicated and bounded.
-func (app *mod) collectFits(ctx context.Context, body string) []mailFit {
+// collectFits reads the fittings a mail links to.
+func (app *mod) collectFits(ctx context.Context, links []evelink.Link) []mailFit {
 	var fits []mailFit
-	seen := map[string]bool{}
-	for _, m := range reFittingHref.FindAllStringSubmatch(body, -1) {
-		dna := html.UnescapeString(m[1])
-		if seen[dna] {
+	for _, l := range links {
+		if !l.Is("fitting") {
 			continue
 		}
-		seen[dna] = true
-		if f, ok := app.fitFromDNA(ctx, dna); ok {
+		if f, ok := app.fitFromDNA(ctx, l.Payload); ok {
 			fits = append(fits, f)
 			if len(fits) >= maxMailFits {
 				break
@@ -50,6 +55,81 @@ func (app *mod) collectFits(ctx context.Context, body string) []mailFit {
 		}
 	}
 	return fits
+}
+
+// The types the game uses to say what kind of thing a link shows.
+const (
+	eveTypeCorporation = 2
+	eveTypeAlliance    = 16159
+)
+
+// eveTypeCharacter reports the types of a character: one per bloodline
+// and the later shared one.
+func eveTypeCharacter(typeID int64) bool {
+	return typeID >= 1373 && typeID <= 1386 || typeID == 34574
+}
+
+// collectLinks reads the other things a mail links to. What we have no
+// name or no page for is left out.
+func (app *mod) collectLinks(ctx context.Context, links []evelink.Link) []mailLink {
+	var out []mailLink
+	var killIDs []int64
+	for _, l := range links {
+		if len(out) >= maxMailLinks {
+			break
+		}
+		if id, ok := l.KillID(); ok {
+			killIDs = append(killIDs, id)
+			out = append(out, mailLink{Kind: "kill", ID: id})
+			continue
+		}
+		typeID, id, ok := l.Shown()
+		switch {
+		case !ok:
+		case id == 0:
+			out = append(out, mailLink{Kind: "item", ID: typeID})
+		case eveTypeCharacter(typeID):
+			out = append(out, mailLink{Kind: "character", ID: id, Name: app.deps.DisplayCharacter(ctx, id)})
+		case typeID == eveTypeCorporation:
+			out = append(out, mailLink{Kind: "corporation", ID: id, Name: app.deps.CorpDisplayName(ctx, id)})
+		case typeID == eveTypeAlliance:
+			out = append(out, mailLink{Kind: "alliance", ID: id, Name: app.deps.AllianceDisplayName(ctx, id)})
+		default:
+			if place := app.deps.LinkPlace(ctx, id, app.deps.EconLocationTitle(ctx, id)); place.SystemID+place.StationID+place.StructureID > 0 {
+				out = append(out, mailLink{Kind: "place", ID: id, Name: place.Name, Place: place})
+			}
+		}
+	}
+
+	ships := map[int64]int64{}
+	if len(killIDs) > 0 {
+		kills, err := app.queries.ListPublicKillsByID(ctx, killIDs)
+		if err != nil {
+			logging.Errorf("mail: linked kills: %v", err)
+		}
+		for _, k := range kills {
+			ships[k.KillmailID] = k.ShipTypeID
+		}
+	}
+	var typeIDs []int64
+	for _, l := range out {
+		switch l.Kind {
+		case "item":
+			typeIDs = append(typeIDs, l.ID)
+		case "kill":
+			typeIDs = append(typeIDs, ships[l.ID])
+		}
+	}
+	names := app.deps.CachedTypeNames(ctx, typeIDs)
+	for i := range out {
+		switch l := &out[i]; l.Kind {
+		case "item":
+			l.Name = names[l.ID]
+		case "kill":
+			l.Name = names[ships[l.ID]]
+		}
+	}
+	return slices.DeleteFunc(out, func(l mailLink) bool { return l.Name == "" })
 }
 
 // fitFromDNA turns EVE's fitting string (ship type, then
@@ -112,26 +192,6 @@ func prefixSubject(prefix, subject string) string {
 		return subject
 	}
 	return prefix + subject
-}
-
-// plainBody is a mail body as text, for forwarding: tags dropped,
-// line breaks kept.
-func plainBody(raw string) string {
-	r := strings.NewReplacer("<br>", "\n", "<br/>", "\n", "<br />", "\n", "</p>", "\n")
-	s := r.Replace(raw)
-	var b strings.Builder
-	in := false
-	for _, c := range s {
-		switch {
-		case c == '<':
-			in = true
-		case c == '>':
-			in = false
-		case !in:
-			b.WriteRune(c)
-		}
-	}
-	return strings.TrimSpace(html.UnescapeString(b.String()))
 }
 
 // safeBack keeps a return path on the mail pages only.

@@ -1892,11 +1892,11 @@ func (s *demoSeed) writePilotOneComms(ctx context.Context) error {
 		{esi.MailHeader{MailID: 3900000003, From: demoCharPetra, Subject: "Re: PI pickup on Sunday", Timestamp: s.rfc(now.Add(-2 * day)), IsRead: true, Labels: []int64{}, Recipients: []esi.MailRecipient{{RecipientID: id, RecipientType: "character"}}},
 			"<p>Pickup moved to Sunday after downtime, same customs office. Your Bacteria run is looking healthy, by the way. The new extractor heads paid off.</p><p>Petra</p>"},
 		{esi.MailHeader{MailID: 3900000004, From: demoCharDario, Subject: "Route for Saturday", Timestamp: s.rfc(now.Add(-3 * day)), IsRead: true, Labels: []int64{1002}, Recipients: []esi.MailRecipient{{RecipientID: demoCorpID, RecipientType: "corporation"}}},
-			"<p>Tama first, then Kedama, back out through Sujarento. Kedama Watch has been sitting on the Tama gate in the evenings, so scouts go ahead and nobody jumps blind.</p><p>Dario</p>"},
+			fmt.Sprintf(`<p><a href="showinfo:5//%d">Tama</a> first, then <a href="showinfo:5//%d">Kedama</a>, back out through <a href="showinfo:5//%d">Sujarento</a>. `, s.tamaSystemID, s.kedamaSystemID, s.sujaSystemID) + "Kedama Watch has been sitting on the Tama gate in the evenings, so scouts go ahead and nobody jumps blind.</p><p>Dario</p>"},
 		{esi.MailHeader{MailID: 3900000005, From: demoCharMarcus, Subject: "Picked up your courier", Timestamp: s.rfc(now.Add(-19 * hour)), IsRead: false, Labels: []int64{1001}, Recipients: []esi.MailRecipient{{RecipientID: id, RecipientType: "character"}}},
 			"<p>Got the Jita to Amarr run, 12,500 m3. Freighter undocks after downtime, you should see it in Amarr tomorrow evening.</p><p>Marcus</p>"},
 		{esi.MailHeader{MailID: 3900000006, From: demoCharKato, Subject: "gf", Timestamp: s.rfc(now.Add(-2*day + 40*time.Minute)), IsRead: true, Labels: []int64{1001}, Recipients: []esi.MailRecipient{{RecipientID: id, RecipientType: "character"}}},
-			"<p>gf in the Thrasher. Ilya says hi. Kedama Watch is recruiting if you get tired of buying new ships.</p><p>Kato</p>"},
+			fmt.Sprintf(`<p>gf in the Thrasher. <a href="showinfo:1377//%d">Ilya</a> says hi. `, demoCharIlya) + "Kedama Watch is recruiting if you get tired of buying new ships.</p><p>Kato</p>"},
 		{esi.MailHeader{MailID: 3900000007, From: demoCharSera, Subject: "SRP paid: Rifter, Kedama roam", Timestamp: s.rfc(now.Add(-7 * day)), IsRead: true, Labels: []int64{1002}, Recipients: []esi.MailRecipient{{RecipientID: id, RecipientType: "character"}}},
 			"<p>Paid 11,850,000 ISK for the Rifter you lost holding Lio's Vexor on the Sujarento gate. That tackle got us the kill. Thanks for staying on it.</p><p>Sera</p>"},
 	}

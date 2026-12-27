@@ -157,6 +157,7 @@
       {{if and $d.SkillProfile (moduleOn "skillplans")}}<a class="btn btn-quiet small" href="{{$d.SkillProfile.PlansURL}}">Add to a skill plan</a>{{end}}
       {{if $d.LPOffers}}<a class="btn btn-quiet small" href="{{$d.LPOffers.BrowseURL}}">View in LP Store</a>{{end}}
       {{with $d.Sheet}}{{if .WorkbenchURL}}<a class="btn btn-quiet small" href="{{.WorkbenchURL}}">Open in the workbench</a>{{end}}{{end}}
+      <button type="button" class="btn btn-quiet small" data-copy data-copy-text="{{$d.GameLink}}" title="Paste it into EVE chat, a mail or your notes">Copy in-game link</button>
     </div>
     {{with $d.Holo}}
     <div class="l-cluster ib-acts-sim">

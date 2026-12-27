@@ -15,6 +15,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -284,6 +285,13 @@ func TestFitEFTRoundTrip(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("export missing %q in:\n%s", want, out)
 		}
+	}
+
+	// The game reads the same fit from its own link: high slots, low
+	// slots, the loaded and carried charges as one, drones, spare plates.
+	if got, want := app.FitBuilder().FormatDNA(ctx, doc), fmt.Sprintf("%d:%d;2:%d;1:%d;102:%d;3:%d_;2::",
+		fitShipID, fitBlasterID, fitPlateID, fitChargeID, fitDroneID, fitPlateID); got != want {
+		t.Errorf("in-game link = %s, want %s", got, want)
 	}
 
 	// Parse the export back: the documents must agree.

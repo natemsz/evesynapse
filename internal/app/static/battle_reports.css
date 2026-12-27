@@ -40,7 +40,7 @@
   border: 1px solid var(--hairline); border-radius: var(--r-md);
   background: var(--surface-inset); color: var(--text); font-size: var(--fs-xs); text-decoration: none;
 }
-.br-card:hover { background: var(--row-hover); text-decoration: none; }
+.br-card:hover { text-decoration: none; }
 .br-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .br-card-top { display: flex; align-items: baseline; gap: 0.4rem; min-width: 0; font-size: var(--fs-sm); }
 .br-card-top > b { color: var(--text-bright); }
@@ -86,11 +86,12 @@
 .br-stack { display: grid; gap: var(--space-2); }
 .br-loss {
   display: flex; align-items: center; gap: var(--space-2); min-width: 0; padding: var(--space-2);
-  border: 1px solid var(--hairline); border-inline-start: 3px solid var(--side); border-radius: var(--r-md);
+  --card-stripe: var(--side);
+  border: 1px solid var(--hairline); border-inline-start: 3px solid var(--card-stripe); border-radius: var(--r-md);
   background: var(--surface-inset); color: var(--text); text-decoration: none;
 }
-.br-stack .br-loss { background: var(--row-alt); }
-.br-loss:hover { background: var(--row-hover); text-decoration: none; }
+.br-stack .br-loss { --card-ground: var(--surface-raise); background: var(--card-ground); }
+.br-loss:hover { text-decoration: none; }
 .br-loss:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .br-loss > img { flex: none; border-radius: var(--r-sm); background: var(--surface-well); }
 .br-loss-what { flex: 1 1 auto; display: grid; min-width: 0; line-height: 1.3; }

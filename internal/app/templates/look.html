@@ -120,7 +120,7 @@
 {{if .Attackers}}
 <h4 class="km-h">Attackers <small class="muted">{{if lt (len .Attackers) .Row.Attackers}}{{len .Attackers}} of {{.Row.Attackers}} by damage, the final blow first{{else}}{{.Row.Attackers}}{{end}}</small></h4>
 <ol class="km-atk">
-  {{range .Attackers}}<li class="km-a{{if .FinalBlow}} fb{{end}}"><span class="km-a-name"><span>{{if .NPC}}{{.Name}}{{else}}{{charLink $.ViewerChars .CharacterID .Name}}{{end}}{{if .FinalBlow}} <span class="kb-tag">final blow</span>{{end}}</span><small>{{.ShipName}}{{if and .WeaponName (ne .WeaponTypeID .ShipTypeID)}}, {{.WeaponName}}{{end}}</small></span><span class="km-a-dmg">{{.Damage}}<small>{{.Share}}%</small></span></li>{{end}}
+  {{range .Attackers}}<li class="km-a{{if .FinalBlow}} fb{{end}}"><span class="km-a-name"><span>{{if .NPC}}{{.Name}} <span class="kb-tag">NPC</span>{{else}}{{charLink $.ViewerChars .CharacterID .Name}}{{end}}{{if .FinalBlow}} <span class="kb-tag">final blow</span>{{end}}</span><small>{{.ShipName}}{{if and .WeaponName (ne .WeaponTypeID .ShipTypeID)}}, {{.WeaponName}}{{end}}</small></span><span class="km-a-dmg">{{.Damage}}<small>{{.Share}}%</small></span></li>{{end}}
 </ol>
 {{end}}
 {{end}}

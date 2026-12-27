@@ -84,7 +84,7 @@
       <tbody>
         {{range .Attackers}}<tr>
           <td data-sort="{{.Name}}"><span class="kp-a"><img src="{{if .NPC}}{{typeIcon .ShipTypeID 64}}{{else}}{{portrait .CharacterID 64}}{{end}}" alt="" width="36" height="36" loading="lazy"><span>
-            <span class="kp-a-name">{{if .NPC}}{{.Name}}{{else}}<a href="/intel/kills/?character={{.CharacterID}}">{{.Name}}</a><a class="info-link" href="/pilot/?character={{.CharacterID}}" title="Pilot profile" aria-label="Pilot profile">i</a>{{end}}{{if .FinalBlow}} <span class="kb-tag">final blow</span>{{end}}</span>
+            <span class="kp-a-name">{{if .NPC}}{{.Name}} <span class="kb-tag">NPC</span>{{else}}<a href="/intel/kills/?character={{.CharacterID}}">{{.Name}}</a><a class="info-link" href="/pilot/?character={{.CharacterID}}" title="Pilot profile" aria-label="Pilot profile">i</a>{{end}}{{if .FinalBlow}} <span class="kb-tag">final blow</span>{{end}}</span>
             <span class="l-sub">{{if .AllianceID}}<a href="/intel/kills/?alliance={{.AllianceID}}">{{.AllianceName}}</a>{{else if .CorpID}}<a href="/intel/kills/?corporation={{.CorpID}}">{{.CorpName}}</a>{{end}}</span>
           </span></span></td>
           <td data-sort="{{.ShipName}}">{{if .ShipTypeID}}{{itemLink .ShipTypeID .ShipName}}{{if and .WeaponTypeID (ne .WeaponTypeID .ShipTypeID)}}<span class="l-sub">{{itemLink .WeaponTypeID .WeaponName}}</span>{{end}}{{else if .WeaponTypeID}}{{itemLink .WeaponTypeID .WeaponName}}{{end}}</td>

@@ -143,6 +143,8 @@
 .br-who { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .br-who > img { flex: none; border-radius: var(--r-sm); background: var(--surface-well); }
 .br-who > span { min-width: 0; }
+/* A link on a second line keeps the line's color. */
+:is(.br-under, .br-hulls li) > a { color: inherit; }
 /* Even columns on both sides, and rows once a name would be cut short */
 .tw > .br-roster { table-layout: fixed; width: 100%; min-width: 30rem; }
 .br-roster :is(th, td) { padding-inline: 0.4rem; }

@@ -98,20 +98,7 @@
       <div class="insp-titles"><h3>{{if .Row.ShipNoLink}}{{.Row.Ship}}{{else}}{{itemLink .Row.ShipTypeID .Row.Ship}}{{end}}</h3><p class="amx-msub">{{if .Row.Loss}}<span class="badge loss">LOSS</span>{{else}}<span class="badge kill">KILL</span>{{end}} {{with .Page}}{{if .ShipGroup}}{{.ShipGroup}} · {{end}}{{end}}{{.Row.Time}}</p></div>
     </div>
     {{with .Page}}
-    {{if .Priced}}
-    <div class="km-value">
-      <p class="km-value-v">{{.ValueFull}} <small>ISK</small></p>
-      <meter class="kp-split" min="0" max="100" value="{{.DroppedPct}}" aria-label="Share of the value that dropped">{{.DroppedPct}}% dropped</meter>
-      <p class="kp-split-key"><span class="kp-drop">Dropped {{.DroppedFull}}</span> <span class="kp-dest">Destroyed {{.DestroyedFull}}</span></p>
-    </div>
-    {{end}}
-    <dl class="insp-facts">
-      <div><dt>Victim</dt><dd>{{if .Row.VictimIsStructure}}{{.Row.CorpName}}{{else}}{{charLink $.ViewerChars .Row.VictimID .Row.VictimName}}{{end}}</dd></div>
-      {{if and .Row.CorpName (not .Row.VictimIsStructure)}}<div><dt>Corporation</dt><dd>{{.Row.CorpName}}</dd></div>{{end}}
-      <div><dt>Where</dt><dd>{{secBadge .Row.SecText .Row.SecTier}} {{.Row.SystemName}}{{mapJump .Row.SystemID .Row.SystemName}}{{if .Row.RegionName}}, {{.Row.RegionName}}{{end}}</dd></div>
-      <div><dt>Damage taken</dt><dd>{{.Damage}}</dd></div>
-      <div><dt>Attackers</dt><dd>{{.Row.Attackers}}{{if .Row.FinalName}}, final blow {{.Row.FinalName}}{{end}}</dd></div>
-    </dl>
+    {{template "kill-worth" .}}
     <div class="km-acts">
       {{if .Fit}}<button type="button" class="btn small" data-copy data-copy-text="{{.Fit}}">Copy fit</button>{{end}}
       {{if $.Killmails.Insp.PageHref}}<a class="btn small" href="{{$.Killmails.Insp.PageHref}}">Open kill page</a>{{end}}
@@ -121,21 +108,8 @@
       {{if $.Killmails.Insp.PageHref}}<button type="button" class="btn small" data-copy data-copy-url="{{$.Killmails.Insp.PageHref}}" title="Copy a link to this kill">Share</button>{{end}}
       {{with .GameLink}}<button type="button" class="btn small" data-copy data-copy-text="{{.}}" title="Paste it into EVE chat, a mail or your notes">Copy in-game link</button>{{end}}
     </div>
-    {{if .Slots}}
-    <h4 class="km-h">Fitting and cargo <small class="muted"><span class="kp-drop">dropped</span>, <span class="kp-dest">destroyed</span></small></h4>
-    {{range .Slots}}
-    <p class="km-slot">{{.Label}}</p>
-    <ul class="km-items">
-      {{range .Items}}<li class="kp-item {{if .Dropped}}dropped{{else}}destroyed{{end}}{{if .Depth}} nested{{end}}"><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="24" height="24" loading="lazy"><span class="kp-item-n">{{.Name}}{{if .Copy}} <small class="muted">(copy)</small>{{end}}</span><span class="kp-item-q">{{if gt .Qty 1}}× {{.Qty}}{{end}}</span><span class="kp-item-v">{{.Value}}</span></li>{{end}}
-    </ul>
-    {{end}}
-    {{end}}
-    {{if .Attackers}}
-    <h4 class="km-h">Attackers <small class="muted">{{len .Attackers}}</small></h4>
-    <ol class="km-atk">
-      {{range .Attackers}}<li class="km-a{{if .FinalBlow}} fb{{end}}"><span class="km-a-name">{{.Name}}{{if .FinalBlow}} <span class="kb-tag">final blow</span>{{end}}<small>{{.ShipName}}{{if and .WeaponName (ne .WeaponTypeID .ShipTypeID)}}, {{.WeaponName}}{{end}}</small></span><span class="km-a-dmg">{{.Damage}}<small>{{.Share}}%</small></span></li>{{end}}
-    </ol>
-    {{end}}
+    {{template "kill-fitting" .}}
+    {{template "kill-attackers" .}}
     {{else}}
     <p class="insp-note">The killboard hasn't stored this kill yet, so its fitting and value aren't here. It lands within a few minutes.</p>
     {{end}}

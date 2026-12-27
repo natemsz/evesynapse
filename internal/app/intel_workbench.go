@@ -1395,7 +1395,7 @@ func (app *Application) handleWorkbenchPilot(w http.ResponseWriter, r *http.Requ
 		http.NotFound(w, r)
 		return
 	}
-	app.RenderFragment(w, "intel_workbench.html", "wb-pilot-record", app.pilotRecord(r.Context(), id, ""))
+	app.RenderFragment(w, "intel_workbench.html", "kill-record", app.pilotRecord(r.Context(), id, ""))
 }
 
 // --- The system view --------------------------------------------------------

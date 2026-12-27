@@ -669,6 +669,9 @@ off.
     range, paired with a 5-point labeled stat scale (`.cs-roll-ticks`)
     underneath. Contract Search and Abyssal Market share the same
     markup contract and wiring.
+- **`{{template "ui-bonus" .}}`** takes an `itemsheet.BonusBlock`: a
+  hull's bonuses under one heading, inside an `.is-bonus` that holds the
+  heading. The item page, the info drawer and the quick look show it.
 - **`{{template "ui-item-stats" .}}`** takes an
   `itemsheet.ItemStatsView`: the inspectors' stats block (slot, slot
   counts, resists, top rows), built by `app.buildItemBasicStats(ctx,
@@ -2174,12 +2177,44 @@ Assets and the Character overview are the worked examples.
   what it brings: "Show offers", "Show fits", "Show contracts". LP Store,
   Contract Search and the loadout lists are the worked examples.
 - **A main pane made of panels** goes in `.l-panes.l-panes--bare`, which
-  draws no frame around them (the market's item page, whose watchlist is
-  an inspector over the page).
+  draws no frame around them, and an open inspector is a panel beside
+  them. The pane is the size container `page`, so its parts rearrange as
+  it narrows. The market's item page and the battle report use it.
 - Column widths are the page's: set `--l-dir` and `--l-insp` on
   its `.l-panes`.
 - Without JS every level is a plain link and the server renders
   the right one.
+
+### The quick look (`look`, `data-look`)
+
+A page that names pilots, corporations, alliances, items or killmails can
+show any of them in its inspector, so its reader looks something up
+without leaving. The links stay plain links to the full pages. `look.js`
+answers a plain click on one, and a clickable row's, with the quick look;
+a new-tab click, and every click without JavaScript, goes to the page.
+
+To give a page one:
+
+1. Put its body in a console without a directory: `data-look` on the
+   `.l-console`, `data-depth="{{if $.Look.Key}}2{{else}}1{{end}}"`, and
+   `{{template "look" $.Look}}` as the last thing in the `.l-panes`.
+2. Set `data.Look = app.pageLook(r)` in its handler.
+3. Add the page to the `look.js` and `kill.css` lines in base.html.
+
+The address names what is open (`?look=pilot-90000001`; the other words
+are `corporation`, `alliance`, `item` and `kill`), so Back closes it and a
+copied address opens it. `/look/{key}` serves the content alone. It comes
+from the loaders the full pages use (`loadLook` in look.go), so a fact
+added to a page's view is there to show, and `templates/look.html` says
+which ones the quick look does show: few, with the link to the full page
+first. A new kind takes a line in `lookTarget`, a case in `loadLook`, a
+block in the template and its page's address in look.js.
+
+In the page, every link to what is open takes `aria-current="true"`, and
+the row that is about it (its `data-sel`, or its first link) the class
+`on`. The battle report is the worked example.
+`kill-record` (kills and losses), `kill-worth`, `kill-fitting` and `kill-attackers` (one
+kill) are also the Intel Workbench's and the Killmails page's inspectors.
 
 ### Checking a page
 
@@ -2527,7 +2562,7 @@ locked, sectiontabs, historysection, abyssalhowto, contractcards,
 contractlist, reportcard, mapview, themepicker, noticebanners,
 yourorders, reqicons, itemsheet, item_components, sharecard,
 fleetboard, fleetparts, battletable, pager, sectorheat, reactions_parts,
-chain_map, market_controls, place_parts, framework_parts.
+chain_map, market_controls, place_parts, framework_parts, look.
 
 In framework_parts, call `{{template "filter-toggle" "sheet-id"}}` for
 the phone drawer trigger (app.js syncs the `.filter-count` badge from

@@ -178,3 +178,8 @@ span.itm-name { color: var(--text-bright); }
 /* --- The stats block (ui-item-stats) ----------------------------- */
 .itm-stats { display: grid; gap: 0.5rem; }
 .itm-stats-tags { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+
+/* Bonuses: the figure in the highlight color, then the game's text. */
+.is-bonus ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+.is-bonus li { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); gap: var(--space-2); align-items: baseline; line-height: 1.45; }
+.is-fig { color: var(--text-bright); font-family: var(--font-num); font-variant-numeric: tabular-nums; }

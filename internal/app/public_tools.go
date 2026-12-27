@@ -240,6 +240,9 @@ func publicToolForPath(path string) string {
 		return pubToolFleets
 	case strings.HasPrefix(path, "/search"):
 		return pubToolSearch
+	case strings.HasPrefix(path, "/look/"):
+		_, _, page := lookTarget(strings.TrimPrefix(path, "/look/"))
+		return publicToolForPath(page)
 	case strings.HasPrefix(path, "/pilot"), strings.HasPrefix(path, "/corporation"),
 		strings.HasPrefix(path, "/alliance"), strings.HasPrefix(path, "/system"),
 		strings.HasPrefix(path, "/region"), strings.HasPrefix(path, "/station"),

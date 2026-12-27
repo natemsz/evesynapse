@@ -52,7 +52,8 @@
   {{with .Kill}}
   {{template "kill-worth" .}}
   {{if .Fit}}<p class="km-acts"><button type="button" class="btn small" data-copy data-copy-text="{{.Fit}}">Copy fit</button></p>{{end}}
-  {{template "kill-parts" .}}
+  {{template "kill-attackers" .}}
+  {{template "kill-fitting" .}}
   {{end}}
 </article>
 {{end}}
@@ -85,8 +86,8 @@
 {{end}}
 
 {{/* A kill (killPageView) as an inspector shows it, here and on the
-     Killmails page: what it was worth and the facts, then the fitting and
-     who shot it. */}}
+     Killmails page: what it was worth and the facts, the fitting, and who
+     shot it. */}}
 {{define "kill-worth"}}
 {{if .Priced}}<div class="km-value">
   <p class="km-value-v">{{.ValueFull}} <small>ISK</small></p>
@@ -103,7 +104,7 @@
 </dl>
 {{end}}
 
-{{define "kill-parts"}}
+{{define "kill-fitting"}}
 {{if .Slots}}
 <h4 class="km-h">Fitting and cargo <small class="muted"><span class="kp-drop">dropped</span>, <span class="kp-dest">destroyed</span></small></h4>
 {{range .Slots}}
@@ -113,6 +114,9 @@
 </ul>
 {{end}}
 {{end}}
+{{end}}
+
+{{define "kill-attackers"}}
 {{if .Attackers}}
 <h4 class="km-h">Attackers <small class="muted">{{if lt (len .Attackers) .Row.Attackers}}the {{len .Attackers}} with the most damage, of {{end}}{{.Row.Attackers}}</small></h4>
 <ol class="km-atk">

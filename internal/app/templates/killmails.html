@@ -108,7 +108,8 @@
       {{if $.Killmails.Insp.PageHref}}<button type="button" class="btn small" data-copy data-copy-url="{{$.Killmails.Insp.PageHref}}" title="Copy a link to this kill">Share</button>{{end}}
       {{with .GameLink}}<button type="button" class="btn small" data-copy data-copy-text="{{.}}" title="Paste it into EVE chat, a mail or your notes">Copy in-game link</button>{{end}}
     </div>
-    {{template "kill-parts" .}}
+    {{template "kill-fitting" .}}
+    {{template "kill-attackers" .}}
     {{else}}
     <p class="insp-note">The killboard hasn't stored this kill yet, so its fitting and value aren't here. It lands within a few minutes.</p>
     {{end}}

@@ -140,7 +140,7 @@ a.kp-a-name:hover, .kp-a-org a:hover { color: var(--accent); }
   .kp-a-gear { display: none; }
 }
 
-/* --- One kill in an inspector (kill-worth and kill-parts in look.html) --- */
+/* --- One kill in an inspector (kill-worth, kill-fitting and kill-attackers in look.html) --- */
 .km-value { margin: var(--space-3) 0 0; padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); }
 .km-value p { margin: 0; }
 .km-value-v { margin-bottom: var(--space-2) !important; color: var(--gold); font-family: var(--font-num); font-size: var(--fs-3xl); font-weight: var(--fw-num); font-variant-numeric: tabular-nums; }

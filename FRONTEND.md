@@ -2213,7 +2213,7 @@ block in the template and its page's address in look.js.
 In the page, every link to what is open takes `aria-current="true"`, and
 the row that is about it (its `data-sel`, or its first link) the class
 `on`. The battle report is the worked example.
-`kill-record` (kills and losses), `kill-worth` and `kill-parts` (one
+`kill-record` (kills and losses), `kill-worth`, `kill-fitting` and `kill-attackers` (one
 kill) are also the Intel Workbench's and the Killmails page's inspectors.
 
 ### Checking a page

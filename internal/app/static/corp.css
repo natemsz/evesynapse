@@ -175,6 +175,7 @@ form.co-card > label { flex: none !important; }
   & h2 { margin: 0; font-size: var(--fs-4xl); line-height: 1.15; }
   & .co-ticker { font-size: var(--fs-lg); color: var(--muted); }
   & .co-ally { margin: .2rem 0 0; font-size: var(--fs-sm); }
+  & .btn-discord { margin: .5rem .5rem 0 0; }
   & .co-about { margin-top: .35rem; font-size: var(--fs-sm); }
   & .co-about summary { width: max-content; color: var(--muted); cursor: pointer; }
   & .corp-desc { margin: .35rem 0 0; max-height: 12rem; overflow: auto; }
@@ -230,6 +231,20 @@ form.co-card > label { flex: none !important; }
   & .co-kills small { font-size: var(--fs-xs); color: var(--good); }
   & .co-kills .l small { color: var(--bad); }
 
+  & .br-strip { --l-title: var(--fs-xl); }
+  & .br-best { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+  & .co-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--space-3); }
+  & .co-pair small { font-size: var(--fs-xs); color: var(--muted); }
+  & .co-kv + .co-lines { margin-top: var(--space-3); }
+  & .co-lines { --l-pic: 2.5rem; font-size: var(--fs-sm); }
+  & .co-lines li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .7rem; padding: .4rem 0; border-top: 1px solid var(--hairline); }
+  & .co-lines div { min-width: 0; overflow-wrap: anywhere; }
+  & .co-lines .co-figure { text-align: right; white-space: nowrap; }
+  & .co-figure b { font-family: var(--font-num); font-weight: var(--fw-num); font-variant-numeric: tabular-nums; }
+  & .co-figure .good { color: var(--good); }
+  & .co-figure .bad { color: var(--bad); }
+  & h3 { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-md); }
+
   & .co-big { margin: 0 0 .5rem; font-family: var(--font-num); font-weight: var(--fw-num); font-size: var(--fs-4xl); line-height: 1.1; color: var(--text-bright); }
   & .co-big small { font-family: var(--font-body); font-weight: 400; font-size: var(--fs-sm); color: var(--muted); }
   & .pchart { margin: 0 0 .5rem; padding: 0; border: 0; background: none; }
@@ -249,6 +264,9 @@ form.co-card > label { flex: none !important; }
   & .co-ships { display: flex; gap: .25rem; }
   & .co-ships img { border-radius: var(--r-sm); }
 }
+.co-pilots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: var(--space-2) var(--space-3); margin: 0; padding: 0; list-style: none; }
+.co-pilots li { display: flex; align-items: center; gap: .6rem; min-width: 0; overflow-wrap: anywhere; }
+.co-pilots img { flex: none; border-radius: var(--r-sm); }
 @container page (max-width: 62rem) {
   .co-id { grid-template-columns: auto minmax(0, 1fr); }
   .co-id .co-id-facts { grid-column: 1 / -1; padding: var(--space-3) 0 0; border-left: 0; border-top: 1px solid var(--hairline); }
@@ -275,7 +293,7 @@ form.co-card > label { flex: none !important; }
 }
 @container page (max-width: 46rem) {
   .co-about summary { display: inline-block; padding: .75rem 0; margin: -.75rem 0; }
-  .co-board :is(.co-pairs dt > a, .co-structure b a, .co-members b a) { display: inline-block; padding-block: .45rem; margin-block: -.45rem; }
+  .co-board :is(.co-lines b a, .co-structure b a, .co-members b a) { display: inline-block; padding-block: .45rem; margin-block: -.45rem; }
 }
 
 /* A Discord server: its name with the way to remove it, then what the

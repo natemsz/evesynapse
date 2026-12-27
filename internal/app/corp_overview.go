@@ -36,7 +36,11 @@ type corpView struct {
 	Founded        string // YYYY-MM-DD
 	HomeStation    string
 	Description    string // plain text, template escapes it
-	Characters     []corpCharacterRef
+	// Characters are the account's pilots in the corporation, by name.
+	// The card names the first ones; its window lists all when MorePilots
+	// are left over.
+	Characters []corpCharacterRef
+	MorePilots int
 	// Board is what the page shows below that (corp_board.go), nil when
 	// no character's snapshots are held yet.
 	Board *corpBoard
@@ -45,12 +49,18 @@ type corpView struct {
 	Pending bool
 }
 
+// corpPilotsShown is how many of the account's pilots the card names.
+const corpPilotsShown = 4
+
 // corpCharacterRef is one of the user's characters in a
-// corporation, for the overview's "Your characters" line.
+// corporation, for the overview's "Your pilots" line.
 type corpCharacterRef struct {
 	ID   int64
 	Name string
 }
+
+// Shown are the pilots the card names.
+func (v corpView) Shown() []corpCharacterRef { return v.Characters[:len(v.Characters)-v.MorePilots] }
 
 // corporationOverview builds a corporation's block from stored data:
 // its public record (intel_org_worker.go), else what one of the
@@ -183,7 +193,7 @@ func (app *Application) handleCorporations(w http.ResponseWriter, r *http.Reques
 		view := app.corporationOverview(ctx, corpID, linkChar[corpID])
 		chars := byCorp[corpID]
 		slices.SortFunc(chars, func(a, b corpCharacterRef) int { return cmp.Compare(a.Name, b.Name) })
-		view.Characters = chars
+		view.Characters, view.MorePilots = chars, max(0, len(chars)-corpPilotsShown)
 		for _, ref := range app.pulseCorps(ctx, characters) {
 			if ref.CorpID == corpID {
 				view.Board = app.corporationBoard(ctx, userID, ref)

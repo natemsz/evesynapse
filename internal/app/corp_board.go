@@ -24,10 +24,10 @@ import (
 )
 
 // Corporation Overview: what needs a decision, then the
-// corporation's structures, kills, wallets, members, market and
-// doctrines, each the short form of its own page. Every part reads the
-// snapshot of a character that holds the role for it, and a part no
-// character can read says which role it needs.
+// corporation's structures, battles, kills, orders, contracts, plans,
+// wallets, members, best pilots and doctrines, each the short form of its
+// own page. Every part reads the snapshot of a character that holds the
+// role for it, and a part no character can read says which role it needs.
 
 const (
 	corpBoardStructures = 6
@@ -47,12 +47,19 @@ type corpBoard struct {
 	Structures     []corpBoardStructure
 	StructuresMore int
 	StructuresHref string
+	Battles        *battleStripView
 	Kills          *corpBoardKillmails
+	Orders         *corpBoardOrders
+	Contracts      *corpBoardContracts
+	Planned        []corpBoardLine
 	Wallets        *corpBoardWallets
 	Members        *corpBoardRoster
-	Market         *corpBoardMarket
+	Leaders        []corpBoardLeader
+	LeadersHref    string
 	Doctrines      []corpBoardDoctrine
 	DoctrinesHref  string
+	Fits           []corpBoardLine
+	Discord        []module.NavLink
 	// Missing are the parts no character of the account can read.
 	Missing []corpBoardMissing
 }
@@ -112,13 +119,18 @@ type corpBoardMember struct {
 	Seen           string
 }
 
-type corpBoardMarket struct {
-	OrdersHref, ContractsHref string
-	HasOrders, HasContracts   bool
-	Sells, Buys, Beaten       int
-	Listed, Escrow            string
-	Open, Couriers            int
-	NextExpiry, NextDelivery  string
+type corpBoardOrders struct {
+	Href           string
+	Sells, Buys    int
+	Listed, Escrow string
+	Rows           []corpBoardLine
+}
+
+type corpBoardContracts struct {
+	Href                     string
+	Open, Couriers           int
+	NextExpiry, NextDelivery string
+	Rows                     []corpBoardLine
 }
 
 type corpBoardDoctrine struct {
@@ -160,11 +172,16 @@ func (app *Application) corporationBoard(ctx context.Context, userID int64, ref 
 	b.structures()
 	b.wallets()
 	b.members()
-	b.market()
+	b.orders()
+	b.contracts()
+	b.board.Battles = app.battleStrip(ctx, app.newKillNames(ctx), standing.OwnerCorporation, ref.CorpID)
 	b.kills()
+	b.leaders()
 	b.claims()
-	b.fleets()
+	b.planned()
 	b.doctrines()
+	b.fits()
+	b.discord()
 	slices.SortStableFunc(b.board.Todo, func(a, b corpTodo) int { return cmp.Compare(a.rank(), b.rank()) })
 	return b.board
 }
@@ -422,24 +439,14 @@ func (b *corpBoardBuild) members() {
 	b.board.Members = v
 }
 
-func (b *corpBoardBuild) market() {
-	v := &corpBoardMarket{}
+func (b *corpBoardBuild) orders() {
 	var orders esi.CorpOrders
-	if reader, ok := b.read("Market orders", esi.SnapCorpOrders, []string{"Director", "Accountant", "Junior_Accountant", "Trader"}, &orders); ok {
-		v.HasOrders, v.OrdersHref = true, corpBoardHref("/corporations/orders/", reader)
-		b.orders(v, orders)
+	reader, ok := b.read("Market orders", esi.SnapCorpOrders, []string{"Director", "Accountant", "Junior_Accountant", "Trader"}, &orders)
+	if !ok {
+		return
 	}
-	var contracts esi.Contracts
-	if reader, ok := b.read("Contracts", esi.SnapCorpContracts, nil, &contracts); ok {
-		v.HasContracts, v.ContractsHref = true, corpBoardHref("/corporations/contracts/", reader)
-		b.contracts(v, contracts)
-	}
-	if v.HasOrders || v.HasContracts {
-		b.board.Market = v
-	}
-}
-
-func (b *corpBoardBuild) orders(v *corpBoardMarket, orders esi.CorpOrders) {
+	v := &corpBoardOrders{Href: corpBoardHref("/corporations/orders/", reader), Rows: b.orderLines(orders)}
+	b.board.Orders = v
 	listed, escrow := 0.0, 0.0
 	sells := make(map[int64]esi.CorpOrder, len(orders))
 	for _, o := range orders {
@@ -462,32 +469,41 @@ func (b *corpBoardBuild) orders(v *corpBoardMarket, orders esi.CorpOrders) {
 		return
 	}
 	var worst esi.CorpOrder
+	beaten := 0
 	for _, h := range health {
 		o, ok := sells[h.OrderID]
 		if !ok || o.IssuedBy != h.CharacterID {
 			continue
 		}
 		if _, bad := orderHealthText(h.MyPrice, h.Status, h.StationBest, h.RegionBest); bad {
-			v.Beaten++
+			beaten++
 			if o.Price*float64(o.VolumeRemain) > worst.Price*float64(worst.VolumeRemain) {
 				worst = o
 			}
 		}
 	}
-	if v.Beaten == 0 {
+	if beaten == 0 {
 		return
 	}
 	name := b.app.typeNameOrID(b.ctx, worst.TypeID)
-	todo := corpTodo{Image: eveimg.TypeIcon(worst.TypeID, 64), Title: "The " + name + " sell order is beaten", Href: v.OrdersHref, Act: "Open orders",
+	todo := corpTodo{Image: eveimg.TypeIcon(worst.TypeID, 64), Title: "The " + name + " sell order is beaten", Href: v.Href, Act: "Open orders",
 		Text: esi.FormatInt(worst.VolumeRemain) + " left at " + esi.FormatISK(worst.Price) + " ISK."}
-	if v.Beaten > 1 {
-		todo.Title = strconv.Itoa(v.Beaten) + " sell orders are beaten"
+	if beaten > 1 {
+		todo.Title = strconv.Itoa(beaten) + " sell orders are beaten"
 		todo.Text = "The largest is " + name + ", " + esi.FormatInt(worst.VolumeRemain) + " left at " + esi.FormatISK(worst.Price) + " ISK."
 	}
 	b.board.Todo = append(b.board.Todo, todo)
 }
 
-func (b *corpBoardBuild) contracts(v *corpBoardMarket, contracts esi.Contracts) {
+func (b *corpBoardBuild) contracts() {
+	var contracts esi.Contracts
+	reader, ok := b.read("Contracts", esi.SnapCorpContracts, nil, &contracts)
+	if !ok {
+		return
+	}
+	v := &corpBoardContracts{Href: corpBoardHref("/corporations/contracts/", reader)}
+	v.Rows = b.contractLines(contracts, v.Href)
+	b.board.Contracts = v
 	var unsold, offered, late []esi.Contract
 	var expiry, delivery time.Time
 	sooner := func(t *time.Time, at time.Time) {
@@ -534,9 +550,9 @@ func (b *corpBoardBuild) contracts(v *corpBoardMarket, contracts esi.Contracts) 
 			v.NextDelivery = "one is overdue"
 		}
 	}
-	b.contractTodo(unsold, "expired without a buyer", "%d contracts expired without a buyer", "Expired", "", v.ContractsHref)
-	b.contractTodo(offered, "waits to be accepted", "%d contracts wait to be accepted", "", "", v.ContractsHref)
-	b.contractTodo(late, "is overdue", "%d couriers are overdue", "Overdue", "bad", v.ContractsHref)
+	b.contractTodo(unsold, "expired without a buyer", "%d contracts expired without a buyer", "Expired", "", v.Href)
+	b.contractTodo(offered, "waits to be accepted", "%d contracts wait to be accepted", "", "", v.Href)
+	b.contractTodo(late, "is overdue", "%d couriers are overdue", "Overdue", "bad", v.Href)
 }
 
 // contractTodo adds one line for the contracts that wait for the same
@@ -546,15 +562,12 @@ func (b *corpBoardBuild) contractTodo(list []esi.Contract, one, many, due, tone,
 		return
 	}
 	c := slices.MaxFunc(list, func(x, y esi.Contract) int { return strings.Compare(x.DateExpired, y.DateExpired) })
-	name := c.Title
-	if name == "" {
-		name = startUpper(module.HumanizeEnum(c.Type)) + " contract"
-	}
+	name := corpContractName(c)
 	amount, label := c.Price, " ISK"
 	if c.Type == "courier" {
 		amount, label = c.Reward, " ISK reward"
 	}
-	todo := corpTodo{Image: b.contractImage(c.ContractID), Title: name + " " + one, Due: due, Tone: tone, Href: href + "&contract=" + strconv.FormatInt(c.ContractID, 10), Act: "Open contract"}
+	todo := corpTodo{Image: b.contractImages(c)[c.ContractID], Title: name + " " + one, Due: due, Tone: tone, Href: contractHref(href, c), Act: "Open contract"}
 	todo.Text = startUpper(module.HumanizeEnum(c.Type)) + ", " + esi.FormatISK(amount) + label + "."
 	if due == "" {
 		if at, ok := module.ParseRFC3339(c.DateExpired); ok {
@@ -569,18 +582,35 @@ func (b *corpBoardBuild) contractTodo(list []esi.Contract, one, many, due, tone,
 	b.board.Todo = append(b.board.Todo, todo)
 }
 
-// contractImage is the first item of a contract, "" while its items are
-// not stored.
-func (b *corpBoardBuild) contractImage(contractID int64) string {
-	row, err := b.app.queries.GetContractDetail(b.ctx, contractID)
+// corpContractName is a contract's title, or its kind when it has none.
+func corpContractName(c esi.Contract) string {
+	return cmp.Or(c.Title, startUpper(module.HumanizeEnum(c.Type))+" contract")
+}
+
+// contractHref opens a contract in the list at href.
+func contractHref(href string, c esi.Contract) string {
+	return href + "&contract=" + strconv.FormatInt(c.ContractID, 10)
+}
+
+// contractImages is the first item of each contract whose items are
+// stored.
+func (b *corpBoardBuild) contractImages(contracts ...esi.Contract) map[int64]string {
+	ids := make([]int64, len(contracts))
+	for i, c := range contracts {
+		ids[i] = c.ContractID
+	}
+	rows, err := b.app.queries.ListContractDetailPayloadsForContracts(b.ctx, ids)
 	if err != nil {
-		return ""
+		logging.Errorf("corporation: contract items: %v", err)
 	}
-	var items esi.ContractItems
-	if json.Unmarshal([]byte(row.Payload), &items) != nil || len(items) == 0 {
-		return ""
+	images := make(map[int64]string, len(rows))
+	for _, r := range rows {
+		var items esi.ContractItems
+		if json.Unmarshal([]byte(r.Payload), &items) == nil && len(items) > 0 {
+			images[r.ContractID] = eveimg.TypeIcon(items[0].TypeID, 64)
+		}
 	}
-	return eveimg.TypeIcon(items[0].TypeID, 64)
+	return images
 }
 
 func (b *corpBoardBuild) kills() {
@@ -652,25 +682,7 @@ func (b *corpBoardBuild) claims() {
 	b.board.Todo = append(b.board.Todo, todo)
 }
 
-// fleets adds the corporation's fleets of the next days that nobody has
-// said yes to.
-func (b *corpBoardBuild) fleets() {
-	v := b.app.accountFleetViewer(b.ctx, b.userID)
-	ops, _, _ := b.app.visibleFleets(b.ctx, v, b.now, b.now.Add(corpBoardAhead), false)
-	for _, op := range ops {
-		if op.OwnerKind != standing.OwnerCorporation || op.OwnerID != b.ref.CorpID || op.CancelledAt.Valid || !op.StartsAt.After(b.now) || op.ComingCount > 0 {
-			continue
-		}
-		todo := corpTodo{Title: "Nobody has signed up for " + op.Title, Text: "Starts " + op.StartsAt.UTC().Format("Mon, Jan 2, 15:04") + " EVE time.",
-			Due: dueText(op.StartsAt, b.now), Href: module.OpURL(op.ID), Act: "Open fleet"}
-		for _, fit := range b.app.DoctrineFitViews(b.ctx, []int64{op.DoctrineID})[op.DoctrineID] {
-			todo.Image = eveimg.TypeRender(fit.ShipTypeID, 64)
-			break
-		}
-		b.board.Todo = append(b.board.Todo, todo)
-	}
-}
-
+// doctrines shows the newest ones.
 func (b *corpBoardBuild) doctrines() {
 	owner := b.owner()
 	list, err := b.app.queries.ListDoctrinesForOwner(b.ctx, db.ListDoctrinesForOwnerParams{OwnerKind: owner.Kind, OwnerID: owner.ID})
@@ -678,6 +690,7 @@ func (b *corpBoardBuild) doctrines() {
 		logging.Errorf("corporation: doctrines of %s: %v", owner.Key(), err)
 		return
 	}
+	slices.SortStableFunc(list, func(x, y db.Doctrine) int { return y.CreatedAt.Compare(x.CreatedAt) })
 	b.board.DoctrinesHref = standing.Address("/doctrines/", owner.Key())
 	var ids []int64
 	for _, d := range list {

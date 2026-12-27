@@ -212,6 +212,44 @@ func (q *Queries) ListDiscordGuilds(ctx context.Context) ([]DiscordGuild, error)
 	return items, nil
 }
 
+const listDiscordGuildsOfOwner = `-- name: ListDiscordGuildsOfOwner :many
+SELECT guild_id, name FROM discord_guilds
+WHERE owner_kind = $1 AND owner_id = $2
+ORDER BY name, guild_id
+LIMIT 5
+`
+
+type ListDiscordGuildsOfOwnerParams struct {
+	OwnerKind string `json:"owner_kind"`
+	OwnerID   int64  `json:"owner_id"`
+}
+
+type ListDiscordGuildsOfOwnerRow struct {
+	GuildID string `json:"guild_id"`
+	Name    string `json:"name"`
+}
+
+// One owner's servers.
+func (q *Queries) ListDiscordGuildsOfOwner(ctx context.Context, arg ListDiscordGuildsOfOwnerParams) ([]ListDiscordGuildsOfOwnerRow, error) {
+	rows, err := q.db.Query(ctx, listDiscordGuildsOfOwner, arg.OwnerKind, arg.OwnerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDiscordGuildsOfOwnerRow
+	for rows.Next() {
+		var i ListDiscordGuildsOfOwnerRow
+		if err := rows.Scan(&i.GuildID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDiscordLinks = `-- name: ListDiscordLinks :many
 SELECT user_id, discord_id, username, linked_at, dm_notifications, dm_problem, dm_problem_at, access_token, refresh_token, token_expiry FROM discord_links ORDER BY user_id
 `

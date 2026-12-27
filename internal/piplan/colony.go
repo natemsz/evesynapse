@@ -209,8 +209,10 @@ type templateRoute struct {
 
 func round5(v float64) float64 { return math.Round(v*1e5) / 1e5 }
 
-// Template renders the colony as the game's template JSON. Removed
-// pins (a plan's tear-downs) are left out and the numbering closes up.
+// Template renders the colony as the game's template JSON. The game
+// names the command center by its level alone, so it is no pin there.
+// Removed pins (a plan's tear-downs) are left out too, and the numbering
+// closes up.
 func (c *Colony) Template() (string, error) {
 	t := templateJSON{CmdCtrLv: c.CCLevel, Cmt: c.Name, Diam: math.Round(c.RadiusKm * 2), Pln: PlanetTypeIDs[c.PlanetType]}
 	if t.Pln == 0 {
@@ -221,7 +223,7 @@ func (c *Colony) Template() (string, error) {
 	}
 	num := map[int]int{}
 	for i, p := range c.Pins {
-		if p.Keep == ChangeRemove {
+		if p.Keep == ChangeRemove || p.Kind == PinCommandCenter {
 			continue
 		}
 		id, ok := PinTypeID(c.PlanetType, p.Kind)
@@ -232,7 +234,7 @@ func (c *Colony) Template() (string, error) {
 		if p.Kind == PinExtractor {
 			tp.H = p.Heads
 		}
-		if p.Product != "" && p.Kind != PinCommandCenter && p.Kind != PinStorage && p.Kind != PinLaunchpad {
+		if p.Product != "" && p.Kind != PinStorage && p.Kind != PinLaunchpad {
 			if pid, ok := CommodityTypeIDs[p.Product]; ok {
 				tp.S = &pid
 			}

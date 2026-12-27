@@ -330,11 +330,10 @@ func linkAndRoute(c *Colony) {
 				continue
 			}
 			cyc := ProgramCycleSec(p.ProgramHours)
-			perHour := ECUOutputPerHour(peakFor(p), p.Heads, p.ProgramHours)
-			qty := max(int64(math.Round(perHour*float64(cyc)/3600)), 1)
+			qty := max(ExtractorBestCycle(QtyPerCycleFor(peakFor(p), p.Heads), cyc), 1)
 			path := reverse(pathTo(i))
 			c.Routes = append(c.Routes, Route{Path: path, Item: p.Product, Qty: qty})
-			addLoad(path, perHour*vol(p.Product))
+			addLoad(path, float64(qty)*3600/float64(cyc)*vol(p.Product))
 		case PinBasic, PinAdvanced, PinHighTech:
 			sch, ok := Schematics[p.Product]
 			if !ok {
@@ -389,7 +388,20 @@ func peakFor(p Pin) float64 {
 }
 
 // DefaultPeakPerHead is the planner's assumed base rate per extractor
-// head per hour when nothing better is known: a middling survey spot.
-// Players replace it with their own survey figure, and colonies the
-// game reports replace it with the measured one.
-const DefaultPeakPerHead = 1500.0
+// head per hour when nothing better is known: a middling spot in high
+// security space. Players replace it with their own survey figure, and
+// colonies the game reports replace it with the measured one.
+const DefaultPeakPerHead = 2100.0
+
+// TypicalPeakPerHead is the same for a planet in a system of the given
+// security. Half of the extractors pilots run there do better (634
+// extractors on EveSynapse, December 2026).
+func TypicalPeakPerHead(security float64) float64 {
+	switch {
+	case security >= 0.45:
+		return DefaultPeakPerHead
+	case security > 0:
+		return 3200
+	}
+	return 5400 // null security and wormhole space
+}

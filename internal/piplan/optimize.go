@@ -44,6 +44,9 @@ type Candidate struct {
 	System   string  `json:"system"`
 	Jumps    int     `json:"jumps"`
 	RadiusKm float64 `json:"radiusKm"`
+	// Typical is the per-head base rate per hour to expect here while
+	// nothing is measured (TypicalPeakPerHead); 0 for the default.
+	Typical float64 `json:"-"`
 	// Existing is the colony a character already runs here (adapt
 	// mode keeps what still serves); OwnerID is that character.
 	Existing *Colony `json:"-"`
@@ -63,7 +66,7 @@ type Request struct {
 	PerDay       float64 // units of Target a day; 0 = as much as the planets allow
 	Characters   []Character
 	Candidates   []Candidate
-	Peak         float64 // assumed per-head base rate per hour
+	Peak         float64 // assumed per-head base rate per hour, 0 for each planet's typical one
 	ProgramHours float64 // extractor program length (how often extractors are reset)
 	HaulHours    float64 // how often goods are collected and delivered
 	TaxRate      float64 // customs office tax, fraction
@@ -107,6 +110,19 @@ type Flow struct {
 	Item   string  `json:"item"`
 	PerDay float64 `json:"perDay"`
 	M3Day  float64 `json:"m3Day"`
+}
+
+// customsTax is what the customs offices take of a move: the whole rate
+// when goods leave a planet, half of it when they land on one.
+func (f Flow) customsTax(rate float64) float64 {
+	share := 0.0
+	if f.From >= 0 {
+		share++
+	}
+	if f.To >= 0 {
+		share += 0.5
+	}
+	return f.PerDay * AllCommodities[f.Item].TaxValue * rate * share
 }
 
 // Solution is the optimizer's answer.
@@ -162,6 +178,7 @@ type planetClass struct {
 	fixed    bool // existing is kept as it stands: no other design is offered
 	ownerID  int64
 	peak     map[string]float64
+	typical  float64 // Candidate.Typical
 	cols     []column
 }
 
@@ -178,18 +195,21 @@ func (r *Request) peakFor(cl *planetClass, raw string) (float64, bool) {
 	if r.Peak > 0 {
 		return r.Peak, true
 	}
-	return DefaultPeakPerHead, true
+	return cmp.Or(cl.typical, DefaultPeakPerHead), true
 }
 
 // extractionColumn sizes a colony that extracts the given raws (one
 // entry per extractor unit) and refines them to P1 on the planet;
 // with p2 set, advanced factories on the planet turn the P1 into it.
+// It runs as many heads as the command center carries, spread evenly
+// with the odd one on the first unit.
 func (r *Request) extractionColumn(cl *planetClass, raws []string, p2 string) (column, bool) {
-	for heads := MaxHeads; heads >= 2; heads-- {
+	for total := MaxHeads * len(raws); total >= 2*len(raws); total-- {
 		spec := ColonySpec{Launchpads: 1}
 		rawRate := map[string]float64{}
 		assumed := false
-		for _, raw := range raws {
+		for i, raw := range raws {
+			heads := (total + len(raws) - 1 - i) / len(raws)
 			pk, as := r.peakFor(cl, raw)
 			assumed = assumed || as
 			spec.ECUs = append(spec.ECUs, ECUSpec{Raw: raw, Heads: heads, ProgramHours: r.ProgramHours, PeakPerHead: pk})
@@ -255,11 +275,8 @@ func (r *Request) factoryColumns(cl *planetClass, advProduct, htProduct string, 
 				continue
 			}
 			spec := ColonySpec{Launchpads: 1}
-			// Buffer: each factory moves about 20 m3 an hour in and out.
-			need := float64(adv+ht) * 20 * r.HaulHours
-			if extra := need - PinCapacity[PinLaunchpad]; extra > 0 {
-				spec.Storages = int(math.Ceil(extra / PinCapacity[PinStorage]))
-			}
+			m3h := float64(adv)*factoryVolume(advProduct) + float64(ht)*factoryVolume(htProduct)
+			spec.Storages = storagesFor(m3h * r.HaulHours)
 			if adv > 0 && advProduct != "" {
 				spec.Factories = append(spec.Factories, FactorySpec{Product: advProduct, Count: adv})
 			}
@@ -300,6 +317,24 @@ func (r *Request) factoryColumns(cl *planetClass, advProduct, htProduct string, 
 	return front
 }
 
+// factoryVolume is the m3 an hour one factory takes in and puts out.
+func factoryVolume(product string) float64 {
+	s := Schematics[product]
+	if s.CycleSec == 0 {
+		return 0
+	}
+	m3 := float64(s.OutputQty) * AllCommodities[product].Volume
+	for in, per := range s.Inputs {
+		m3 += float64(per) * AllCommodities[in].Volume
+	}
+	return m3 * 3600 / float64(s.CycleSec)
+}
+
+// storagesFor is how many storages hold these m3 beside one launchpad.
+func storagesFor(m3 float64) int {
+	return max(int(math.Ceil((m3-PinCapacity[PinLaunchpad])/PinCapacity[PinStorage])), 0)
+}
+
 // keepColumn describes an existing colony as it stands. Only what
 // the target's chain uses counts: factories and extractors on other
 // products stay on the planet and add nothing to the plan.
@@ -326,7 +361,7 @@ func (r *Request) keepColumn(cl *planetClass, inChain map[string]bool) column {
 			case p.Peak > 0:
 				pk = p.Peak
 				// A pin carrying the plain assumption is still assumed.
-				if def, _ := r.peakFor(&planetClass{}, p.Product); pk == def && cl.peak[p.Product] <= 0 {
+				if def, _ := r.peakFor(&planetClass{typical: cl.typical}, p.Product); pk == def && cl.peak[p.Product] <= 0 {
 					col.usesAs = true
 				}
 			default:
@@ -477,31 +512,35 @@ func buildPlanetClasses(req Request, pool planSlotPool) (classes []*planetClass,
 			}
 			classes = append(classes, &planetClass{
 				key: fmt.Sprintf("p%d", cand.PlanetID), ptype: cand.Type, radius: cand.RadiusKm, cc: cc,
-				count: 1, cands: []int{i}, existing: cand.Existing, fixed: cand.Fixed, ownerID: cand.OwnerID, peak: cand.Peak,
+				count: 1, cands: []int{i}, existing: cand.Existing, fixed: cand.Fixed, ownerID: cand.OwnerID, peak: cand.Peak, typical: cand.Typical,
 			})
 			held++
 			continue
+		}
+		typical := cand.Typical
+		if req.Peak > 0 {
+			typical = 0 // one stated figure for every planet
 		}
 		for _, l := range pool.levels {
 			if len(cand.Peak) > 0 {
 				classes = append(classes, &planetClass{
 					key: fmt.Sprintf("p%d@%d", cand.PlanetID, l), ptype: cand.Type, radius: cand.RadiusKm, cc: l,
-					count: pool.nAt[l], cands: []int{i}, peak: cand.Peak,
+					count: pool.nAt[l], cands: []int{i}, peak: cand.Peak, typical: cand.Typical,
 				})
 				continue
 			}
-			k := fmt.Sprintf("t%s@%d", cand.Type, l)
+			k := fmt.Sprintf("t%s@%d/%.0f", cand.Type, l, typical)
 			cl := byType[k]
 			if cl == nil {
-				cl = &planetClass{key: k, ptype: cand.Type, radius: cand.RadiusKm, cc: l}
+				cl = &planetClass{key: k, ptype: cand.Type, cc: l, typical: typical}
 				byType[k] = cl
 				classes = append(classes, cl)
 			}
 			cl.cands = append(cl.cands, i)
 			cl.count += pool.nAt[l]
-			if cand.RadiusKm > 0 && cand.RadiusKm < cl.radius {
-				cl.radius = cand.RadiusKm
-			}
+			// Links cost more on a larger planet: a design that fits the
+			// largest one fits them all.
+			cl.radius = max(cl.radius, cand.RadiusKm)
 		}
 	}
 	free = max(pool.slots-held, 0)
@@ -522,14 +561,17 @@ func buildPlanetClasses(req Request, pool planSlotPool) (classes []*planetClass,
 }
 
 func populateClassColumns(req Request, classes []*planetClass, chain []string, inChain, needRaw map[string]bool, slots, free int, emb map[string]map[string]float64) {
-	// Representative products for sizing factory colonies.
+	// Factory colonies are sized for the bulkiest product of each kind:
+	// what the plan hands them moves no more than that.
 	advProduct, htProduct := "", ""
 	for _, c := range chain {
-		if s, ok := Schematics[c]; ok {
-			if s.Facility == FacilityAdvanced && (advProduct == "" || TierOf(c) == TierP3) {
+		switch Schematics[c].Facility {
+		case FacilityAdvanced:
+			if factoryVolume(c) > factoryVolume(advProduct) {
 				advProduct = c
 			}
-			if s.Facility == FacilityHighTech {
+		case FacilityHighTech:
+			if factoryVolume(c) > factoryVolume(htProduct) {
 				htProduct = c
 			}
 		}
@@ -550,22 +592,18 @@ func populateClassColumns(req Request, classes []*planetClass, chain []string, i
 				local = append(local, raw)
 			}
 		}
-		for _, raw := range local {
-			for _, n := range []int{1, 2} {
-				raws := make([]string, n)
-				for k := range raws {
-					raws[k] = raw
-				}
-				if c, ok := req.extractionColumn(cl, raws, ""); ok {
-					cl.cols = append(cl.cols, c)
-				}
+		offer := func(p2 string, raws ...string) {
+			if c, ok := req.extractionColumn(cl, raws, p2); ok {
+				cl.cols = append(cl.cols, c)
 			}
 		}
-		for a := 0; a < len(local); a++ {
-			for b := a + 1; b < len(local); b++ {
-				if c, ok := req.extractionColumn(cl, []string{local[a], local[b]}, ""); ok {
-					cl.cols = append(cl.cols, c)
-				}
+		for i, raw := range local {
+			offer("", raw)
+			offer("", raw, raw)
+			// Two raws in either order: the first gets the odd head.
+			for _, other := range local[i+1:] {
+				offer("", raw, other)
+				offer("", other, raw)
 			}
 		}
 		// One planet, two raws, straight to P2.
@@ -584,9 +622,9 @@ func populateClassColumns(req Request, classes []*planetClass, chain []string, i
 			}
 			if len(raws) == len(s.Inputs) {
 				slices.Sort(raws)
-				if col, ok := req.extractionColumn(cl, raws, c); ok {
-					cl.cols = append(cl.cols, col)
-				}
+				offer(c, raws...)
+				slices.Reverse(raws)
+				offer(c, raws...)
 			}
 		}
 		if cl.existing != nil {
@@ -643,7 +681,7 @@ type planMILP struct {
 	m        *lpModel
 	zs       []zref
 	allZ     map[int]float64
-	primary  map[int]float64
+	primary  map[int]float64 // the first objective (solve)
 	aVar     map[string]int
 	runVar   map[string]int
 	keepRuns []keepRun
@@ -651,7 +689,7 @@ type planMILP struct {
 	buyVar   map[string]int
 }
 
-func buildPlanMILP(req Request, classes []*planetClass, chain []string, inChain map[string]bool, pool planSlotPool, heldAt map[int]int, free int, emb map[string]map[string]float64, maxMode bool) *planMILP {
+func buildPlanMILP(req Request, classes, usable []*planetClass, chain []string, inChain map[string]bool, pool planSlotPool, heldAt map[int]int, emb map[string]map[string]float64, maxMode bool) *planMILP {
 	pm := &planMILP{
 		m:       newLPModel(),
 		allZ:    map[int]float64{},
@@ -663,7 +701,7 @@ func buildPlanMILP(req Request, classes []*planetClass, chain []string, inChain 
 	}
 	pm.addColonyVars(req, classes, pool, heldAt, maxMode)
 	pm.addFactoryVars(req, classes, chain, inChain, pool.slots)
-	pm.addMarketAndBalance(req, classes, chain, pool, heldAt, free, maxMode)
+	pm.addMarketAndBalance(req, classes, chain, makeableInReach(chain, usable), maxMode)
 	pm.addCountingColumns(classes, chain, pool.slots, emb)
 	return pm
 }
@@ -790,6 +828,9 @@ func (pm *planMILP) addFactoryVars(req Request, classes []*planetClass, chain []
 			s := Schematics[prod]
 			taxIn := 0.0
 			for in, per := range s.Inputs {
+				if col.out[in] > 0 {
+					continue // made beside it, no customs office between
+				}
 				taxIn += float64(per) * 3600 / float64(s.CycleSec) * AllCommodities[in].TaxValue * req.TaxRate * 1.5
 			}
 			v := pm.m.col(taxIn, 0, -1, false)
@@ -799,18 +840,7 @@ func (pm *planMILP) addFactoryVars(req Request, classes []*planetClass, chain []
 	}
 }
 
-func (pm *planMILP) addMarketAndBalance(req Request, classes []*planetClass, chain []string, pool planSlotPool, heldAt map[int]int, free int, maxMode bool) {
-	// Only planets a colony can stand on count: standing colonies, and
-	// fresh planets while a pilot at that skill level has a free slot.
-	// A planet in reach with every slot taken makes nothing, so what
-	// only it could supply is bought.
-	var usable []*planetClass
-	for _, cl := range classes {
-		if cl.existing != nil || (free > 0 && pool.slotsAt[cl.cc]-heldAt[cl.cc] > 0) {
-			usable = append(usable, cl)
-		}
-	}
-	makeable := makeableInReach(chain, usable)
+func (pm *planMILP) addMarketAndBalance(req Request, classes []*planetClass, chain []string, makeable map[string]bool, maxMode bool) {
 	for _, c := range chain {
 		if TierOf(c) == TierRaw {
 			continue
@@ -880,8 +910,30 @@ func (pm *planMILP) addMarketAndBalance(req Request, classes []*planetClass, cha
 		}
 		pm.m.row(row, senseGE, 0)
 	}
-	if !maxMode {
+	if maxMode {
+		pm.aimAtTarget(req)
+	} else {
 		pm.m.row(map[int]float64{pm.sellVar[req.Target]: 1}, senseGE, req.PerDay/24)
+	}
+}
+
+// aimAtTarget sets the first objective of a plan that names no number a
+// day: as many of the target as the planets make. Where inputs can be
+// bought, or a standing colony would be rebuilt, more is not always worth
+// its cost, so there it is the most ISK the target alone brings. What
+// leftovers sell for never counts against the target.
+func (pm *planMILP) aimAtTarget(req Request) {
+	if len(pm.buyVar) == 0 && !req.Adapt {
+		pm.primary[pm.sellVar[req.Target]] = -1
+		return
+	}
+	for v, w := range pm.m.Obj {
+		pm.primary[v] = w
+	}
+	for c, v := range pm.sellVar {
+		if c != req.Target {
+			delete(pm.primary, v)
+		}
 	}
 }
 
@@ -961,36 +1013,35 @@ func (pm *planMILP) addCountingColumns(classes []*planetClass, chain []string, s
 	}
 }
 
-func (pm *planMILP) solve(maxMode bool) (x []float64, ok, exact, timedOut bool) {
+// solve searches twice: for the first objective (the fewest colonies that
+// make the number asked for, or the most of the target), then for the best
+// plan in ISK among those that reach it.
+func (pm *planMILP) solve(target string, maxMode bool) (x []float64, ok, exact, timedOut bool) {
 	const budget = 3 * time.Second
 	started := time.Now()
 	opt := milpOptions{budget: budget, maxNodes: 200000}
-	var res milpResult
-	exact = true
-	feasible := true
-	if !maxMode {
-		// First the fewest colonies, then the best plan with that many.
-		first := *pm.m
-		first.Obj = make([]float64, len(pm.m.Obj))
-		limit := map[int]float64{}
-		for v, w := range pm.primary {
-			first.Obj[v] = w
-			limit[v] = w
-		}
-		r1 := solveMILP(&first, milpOptions{budget: budget * 2 / 3, maxNodes: opt.maxNodes})
-		if r1.ok {
-			exact = r1.exact
-			opt.start = r1.x
-			pm.m.row(limit, senseLE, r1.obj+1e-6)
-		} else {
-			feasible = false
-			timedOut = !r1.exact
-		}
+	first := *pm.m
+	first.Obj = make([]float64, len(pm.m.Obj))
+	for v, w := range pm.primary {
+		first.Obj[v] = w
 	}
+	r1 := solveMILP(&first, milpOptions{budget: budget * 2 / 3, maxNodes: opt.maxNodes})
+	var res milpResult
+	exact = r1.exact
+	feasible := r1.ok
 	if feasible {
+		opt.start = r1.x
+		if maxMode {
+			sell := pm.sellVar[target]
+			pm.m.row(map[int]float64{sell: 1}, senseGE, r1.x[sell]*(1-1e-6))
+		} else {
+			pm.m.row(copyCoef(pm.primary), senseLE, r1.obj+1e-6)
+		}
 		opt.budget = budget - time.Since(started)
 		res = solveMILP(pm.m, opt)
 		exact = exact && res.exact
+	} else {
+		timedOut = !r1.exact
 	}
 	x, ok = res.x, res.ok
 	if feasible && !ok && !res.exact {
@@ -1005,54 +1056,71 @@ func (pm *planMILP) solve(maxMode bool) (x []float64, ok, exact, timedOut bool) 
 	return x, ok, exact, timedOut
 }
 
-func infeasiblePlanSolution(req Request, classes []*planetClass, needRaw map[string]bool, slots int, maxMode, timedOut bool) *Solution {
-	short := "These planets and pilots cannot make that much."
-	if maxMode {
-		short = "These planets cannot supply this chain: a raw resource has no planet type in reach."
-	}
-	missing := []string{}
-	for raw := range needRaw {
-		found := false
-		for _, cl := range classes {
-			for _, y := range PlanetYields[cl.ptype] {
-				if y == raw {
-					found = true
-				}
-			}
-		}
-		if !found {
-			missing = append(missing, raw)
+// usableClasses are the planets a colony can stand on: standing
+// colonies, and fresh planets while a pilot at that skill level has a
+// free slot. A planet in reach with every slot taken makes nothing.
+func usableClasses(classes []*planetClass, pool planSlotPool, heldAt map[int]int, free int) []*planetClass {
+	var usable []*planetClass
+	for _, cl := range classes {
+		if cl.existing != nil || (free > 0 && pool.slotsAt[cl.cc]-heldAt[cl.cc] > 0) {
+			usable = append(usable, cl)
 		}
 	}
-	slices.Sort(missing)
-	if len(missing) > 0 && !req.AllowBuy && !req.BuyMissing {
-		short = "No planet in reach yields " + strings.Join(missing, ", ") + "."
-	} else if timedOut {
+	return usable
+}
+
+// missingRaws says which of the chain's raw resources none of these
+// planets yields, or nothing when they yield them all or the plan may buy.
+func missingRaws(req Request, chain []string, usable []*planetClass) string {
+	if req.AllowBuy || req.BuyMissing {
+		return ""
+	}
+	var missing []string
+	for _, c := range chain {
+		if TierOf(c) == TierRaw && !slices.ContainsFunc(usable, func(cl *planetClass) bool {
+			return slices.Contains(PlanetYields[cl.ptype], c)
+		}) {
+			missing = append(missing, c)
+		}
+	}
+	if len(missing) == 0 {
+		return ""
+	}
+	list := strings.Join(missing, ", ")
+	if slices.ContainsFunc(usable, func(cl *planetClass) bool { return cl.existing == nil }) || !req.Adapt {
+		return "No planet in reach yields " + list + "."
+	}
+	return "None of the pilots' colonies stands on a planet that yields " + list + ", and no slot is free for another. Start fresh to plan new planets."
+}
+
+func infeasiblePlanSolution(req Request, missing string, slots int, timedOut bool) *Solution {
+	short := cmp.Or(missing, "These planets and pilots cannot make that much.")
+	if missing == "" && timedOut {
 		short = "The search ran out of time before it found a plan. Ask for fewer units a day, or let the plan buy inputs."
 	}
 	return &Solution{Target: req.Target, Short: short, SlotsTotal: slots, ProgramHours: req.ProgramHours}
 }
 
-func realizePlanSolution(req Request, classes []*planetClass, pm *planMILP, x []float64, slots int, exact, maxMode bool) *Solution {
+func realizePlanSolution(req Request, classes []*planetClass, missing string, pm *planMILP, x []float64, slots int, exact, maxMode bool) *Solution {
 	sol := &Solution{Target: req.Target, SlotsTotal: slots, Exact: exact, ProgramHours: req.ProgramHours, PricesKnown: true}
 	sol.PerDay = x[pm.sellVar[req.Target]] * 24
 	if sol.PerDay < 0.5 {
-		soldOther := false
-		for c, v := range pm.sellVar {
-			if c != req.Target && x[v] > 1e-6 {
-				soldOther = true
-			}
-		}
 		switch {
-		case soldOther:
-			sol.Short = fmt.Sprintf("Selling what the planets make pays more than making %s. Turn off selling leftovers to plan %s anyway.", req.Target, req.Target)
+		case missing != "":
+			sol.Short = missing
 		case req.Adapt && maxMode:
 			sol.Short = fmt.Sprintf("Rebuilding the colonies for %s pays less than the change costs. Ask for a number a day to plan it anyway.", req.Target)
+		case len(pm.buyVar) > 0 && maxMode:
+			sol.Short = fmt.Sprintf("At today's prices, %s made from bought inputs loses ISK. Ask for a number a day to plan it anyway.", req.Target)
 		default:
 			sol.Short = fmt.Sprintf("%d planets cannot make even one %s a day from raw resources.", slots, req.Target)
 			if !req.AllowBuy && !req.BuyMissing {
 				sol.Short += " Allow buying inputs, or add pilots."
 			}
+		}
+		if sol.PerDay < 0.05 {
+			// Colonies that make only other goods are no plan for this one.
+			return &Solution{Target: req.Target, Short: sol.Short, SlotsTotal: slots, ProgramHours: req.ProgramHours}
 		}
 	}
 	for c, v := range pm.sellVar {
@@ -1065,13 +1133,11 @@ func realizePlanSolution(req Request, classes []*planetClass, pm *planMILP, x []
 		} else {
 			sol.PricesKnown = false
 		}
-		sol.TaxDay += q * AllCommodities[c].TaxValue * req.TaxRate
 	}
 	for c, v := range pm.buyVar {
 		q := x[v] * 24
 		if q > 1e-6 {
 			sol.BuyDay += q * req.Prices[c]
-			sol.TaxDay += q * AllCommodities[c].TaxValue * req.TaxRate * 0.5
 		}
 	}
 
@@ -1116,12 +1182,14 @@ func Optimize(req Request) (*Solution, error) {
 	populateClassColumns(req, classes, chain, inChain, needRaw, pool.slots, free, emb)
 
 	maxMode := req.PerDay <= 0
-	pm := buildPlanMILP(req, classes, chain, inChain, pool, heldAt, free, emb, maxMode)
-	x, ok, exact, timedOut := pm.solve(maxMode)
+	usable := usableClasses(classes, pool, heldAt, free)
+	missing := missingRaws(req, chain, usable)
+	pm := buildPlanMILP(req, classes, usable, chain, inChain, pool, heldAt, emb, maxMode)
+	x, ok, exact, timedOut := pm.solve(req.Target, maxMode)
 	if !ok {
-		return infeasiblePlanSolution(req, classes, needRaw, pool.slots, maxMode, timedOut), nil
+		return infeasiblePlanSolution(req, missing, pool.slots, timedOut), nil
 	}
-	return realizePlanSolution(req, classes, pm, x, pool.slots, exact, maxMode), nil
+	return realizePlanSolution(req, classes, missing, pm, x, pool.slots, exact, maxMode), nil
 }
 
 type zref struct{ class, col, v int }

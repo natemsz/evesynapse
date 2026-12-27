@@ -244,7 +244,9 @@ func realize(sol *Solution, req Request, classes []*planetClass, zs []zref, keep
 					pc.In[inp] += rate * float64(per)
 				}
 			}
-			// Storage to buffer one collection interval of goods.
+			// Storage to buffer one collection interval of the goods that
+			// come and go.
+			netOwnUse(&pc)
 			m3h := 0.0
 			for it, q := range pc.In {
 				m3h += q * AllCommodities[it].Volume
@@ -252,10 +254,7 @@ func realize(sol *Solution, req Request, classes []*planetClass, zs []zref, keep
 			for it, q := range pc.Out {
 				m3h += q * AllCommodities[it].Volume
 			}
-			spec.Launchpads, spec.Storages = 1, 0
-			if extra := m3h*req.HaulHours - PinCapacity[PinLaunchpad]; extra > 0 {
-				spec.Storages = int(math.Ceil(extra / PinCapacity[PinStorage]))
-			}
+			spec.Launchpads, spec.Storages = 1, storagesFor(m3h*req.HaulHours)
 			pc.Role = "Factory"
 			pc.Summary = factorySummary(spec)
 			if len(spec.Factories) == 0 {
@@ -275,12 +274,14 @@ func realize(sol *Solution, req Request, classes []*planetClass, zs []zref, keep
 				pc.Colony = BuildColony(cl.ptype, radius, cl.cc, spec)
 			}
 			OptimizeLayout(pc.Colony)
-			// A planet larger than the class's sizing one pays more for
-			// its links: trim heads until it fits.
-			for tries := 0; !pc.Colony.Fit().Fits() && tries < 20; tries++ {
-				if !trimHead(pc.Colony) {
-					break
-				}
+			// Structures that stay where they stand can make for longer
+			// links than the design's: trim heads until it fits.
+			trimmed := false
+			for !pc.Colony.Fit().Fits() && trimHead(pc.Colony) {
+				trimmed = true
+			}
+			if trimmed {
+				pc.Out, _ = ColonyRates(pc.Colony)
 			}
 		}
 		pc.Colony.PlanetID, pc.Colony.PlanetName = pc.PlanetID, pc.PlanetName
@@ -303,23 +304,28 @@ func realize(sol *Solution, req Request, classes []*planetClass, zs []zref, keep
 	}
 	sol.SlotsUsed = len(sol.Colonies)
 
-	// Net each colony's own use of what it makes before matching.
 	for i := range sol.Colonies {
-		pc := &sol.Colonies[i]
-		for it, q := range pc.In {
-			if o := pc.Out[it]; o > 0 {
-				use := math.Min(o, q)
-				pc.Out[it] -= use
-				pc.In[it] -= use
-			}
-		}
-		clean(pc.Out)
-		clean(pc.In)
+		netOwnUse(&sol.Colonies[i])
 	}
-	sol.Flows = matchFlows(sol.Colonies, buyVar, x)
+	sol.Flows = matchFlows(sol.Colonies, buyVar, sellVar, x)
 	for _, f := range sol.Flows {
 		sol.HaulM3Day += f.M3Day
+		sol.TaxDay += f.customsTax(req.TaxRate)
 	}
+}
+
+// netOwnUse takes what a colony makes for itself out of its trade with
+// other planets.
+func netOwnUse(pc *PlannedColony) {
+	for it, q := range pc.In {
+		if o := pc.Out[it]; o > 0 {
+			use := math.Min(o, q)
+			pc.Out[it] -= use
+			pc.In[it] -= use
+		}
+	}
+	clean(pc.Out)
+	clean(pc.In)
 }
 
 func clean(m map[string]float64) {
@@ -348,8 +354,9 @@ func trimHead(c *Colony) bool {
 }
 
 // matchFlows pairs what colonies send out with what others need,
-// market purchases filling gaps and sales taking the rest.
-func matchFlows(cols []PlannedColony, buyVar map[string]int, x []float64) []Flow {
+// market purchases filling gaps and sales taking the rest. What the plan
+// does not sell stays on its planet.
+func matchFlows(cols []PlannedColony, buyVar, sellVar map[string]int, x []float64) []Flow {
 	type lot struct {
 		at  int
 		qty float64
@@ -378,6 +385,7 @@ func matchFlows(cols []PlannedColony, buyVar map[string]int, x []float64) []Flow
 	for _, it := range slices.Sorted(maps.Keys(supply)) {
 		sup := supply[it]
 		dem := demand[it]
+		_, sells := sellVar[it]
 		di := 0
 		for si := range sup {
 			for sup[si].qty > 1e-6 && di < len(dem) {
@@ -389,7 +397,7 @@ func matchFlows(cols []PlannedColony, buyVar map[string]int, x []float64) []Flow
 					di++
 				}
 			}
-			if sup[si].qty > 1e-6 && sup[si].at >= 0 {
+			if sup[si].qty > 1e-6 && sup[si].at >= 0 && sells {
 				add(sup[si].at, -1, it, sup[si].qty) // to market
 			}
 		}

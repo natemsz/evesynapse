@@ -30,6 +30,13 @@ func ExtractorCycle(qtyPerCycle float64, cycleSec int64, cycle int) int64 {
 	return int64(out)
 }
 
+// ExtractorBestCycle is the most a cycle can yield, at the start of a
+// program with the wobble at its top. The game sizes an extractor's
+// route to it: what a cycle yields above its route is lost.
+func ExtractorBestCycle(qtyPerCycle float64, cycleSec int64) int64 {
+	return int64(qtyPerCycle * float64(cycleSec) / 900 * (1 + extractorNoise))
+}
+
 // ExtractorProgram is every cycle's output over a program.
 func ExtractorProgram(qtyPerCycle float64, cycleSec int64, hours float64) []int64 {
 	if cycleSec <= 0 || hours <= 0 {

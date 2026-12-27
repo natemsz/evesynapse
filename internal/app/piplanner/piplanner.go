@@ -240,7 +240,7 @@ func HandlePIPlanner(deps module.Deps) http.HandlerFunc {
 		prices, buyPrices, ids, priceLine, priceNote := piPricesByNameSides(ctx, deps, time.Now())
 		view.PriceLine, view.PricesNote = priceLine, priceNote
 
-		settings := piplan.Settings{TaxRate: goal.TaxPct / 100, Hours: 24, Volumes: VolumesByName(ctx, deps)}
+		settings := piplan.Settings{TaxRate: goal.TaxPct / 100, CCLevel: goal.CCLevel, Hours: 24, Volumes: VolumesByName(ctx, deps)}
 		plan, perr := piplan.PlanFor(target, view.Amount, settings, prices)
 		if perr != nil {
 			data.Error = perr.Error()

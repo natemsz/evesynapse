@@ -17,10 +17,7 @@
   .km-panels > .s3 { grid-column: span 6; }
 }
 .km-panels { margin-bottom: var(--space-4); }
-.km-panels h2,
-.km-h {
-  margin: 0;
-}
+.km-panels h2 { margin: 0; }
 .km-ph { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
 .km-flow h2 { margin-bottom: var(--space-2); }
 .km-wing h2 { margin-bottom: var(--space-2); }

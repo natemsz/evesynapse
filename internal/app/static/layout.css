@@ -653,6 +653,9 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 }
 .l-seg > :is(:focus-visible, :has(> input:focus-visible)) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .l-seg > [hidden] { display: none; }
+/* A choice in a form: the fill says which is on, so its box stays unseen. */
+.l-seg > label { position: relative; }
+.l-seg > label > input { position: absolute; opacity: 0; pointer-events: none; }
 .l-seg > :disabled { opacity: 0.45; cursor: default; }
 /* Two must not read as one with two picks: on a line they keep apart,
    and straight in a panel each has its own row. */

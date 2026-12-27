@@ -403,9 +403,11 @@ func demoPostAllowed(path string) bool {
 		"/fittings/save-anonymous/",
 		"/market/appraise/",
 		// The PI planner: solving stores a plan under its own link
-		// (anyone may, signed in or not); the colony check computes.
+		// (anyone may, signed in or not), which also holds the colonies
+		// ticked off in it; the colony check computes.
 		"/industry/pi/solve",
 		"/industry/pi/colony",
+		"/industry/pi/done",
 	} {
 		if strings.HasPrefix(path, prefix) {
 			return true

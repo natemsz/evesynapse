@@ -1,10 +1,11 @@
-// pi.js, PI Planner map interactions. Server renders the plan;
-// this file moves the highlight and recalculates in place. Amounts,
-// factories and taxes always come from the server render: a pick or
-// a Recalculate fetches the page for the new settings and swaps the
-// planner region (#pi-wrap), so nothing on the page ever reloads.
-// The swap re-fires content-ready on that region, so the shell's
-// widgets inside it re-arm and the reader keeps their tab.
+// pi.js: the PI Planner's goal form, chain and production map. Server
+// renders the plan; this file moves the highlight and recalculates in
+// place. Amounts, factories and taxes always come from the server render:
+// a pick or a Recalculate fetches the page for the new settings and swaps
+// the planner region (#pi-wrap), so nothing on the page ever reloads. The
+// swap re-fires content-ready on that region, so the shell's widgets
+// inside it re-arm and the reader keeps their tab. The colonies of a plan
+// are pi_colony.js's.
 // One formula is mirrored, on purpose: the coverage verdict and
 // tinting recompute piplan.CoverageFor (internal/piplan/piplan.go)
 // live, so ticking planets never leaves the page arguing with
@@ -24,37 +25,55 @@
       var fresh = doc.getElementById("pi-wrap");
       var host = document.getElementById("pi-wrap");
       if (!fresh || !host) throw new Error("recalc unavailable");
-      // The view the reader is on (Plan or Production map) survives
-      // the swap, and rides the address so a reload keeps it.
+      // The view the reader is on and the field they are in survive the
+      // swap. The view rides the address, so a reload keeps it.
       var tab = host.querySelector('[role="tab"][aria-selected="true"]');
       var view = tab ? tab.getAttribute("aria-controls") : "";
+      var field = document.activeElement && host.contains(document.activeElement) ? document.activeElement.id : "";
+      // The address keeps the planets the server ticked, not the one-off
+      // "cover" request: a reload shows the same.
+      if (params.has("cover")) {
+        params.delete("cover");
+        fresh.querySelectorAll('input[name="planets"]:checked').forEach(function (b) { params.append("planets", b.value); });
+      }
+      var at = "/industry/pi/?" + params.toString() + (view && view !== "pi-colonies" ? "#" + view : "");
+      // Leaving an open plan is a step, so Back returns to it.
+      if (host.querySelector("[data-plan]") && !params.has("plan")) window.EveSynapseContent.stepTo(at);
+      else window.EveSynapseContent.keepScroll(at);
       host.innerHTML = fresh.innerHTML;
-      // The address keeps the settings, not the one-off "cover"
-      // request: a reload shows the planets now ticked.
-      params.delete("cover");
-      window.EveSynapseContent.keepScroll("/industry/pi/?" + params.toString() +
-        (view && view !== "pi-plan" ? "#" + view : ""));
       // The shell's widgets (tabs, the settings sheet, table cards)
       // arm on the fresh region the way they do after a swap; this
       // file's own boot listens for the same event.
       document.dispatchEvent(new CustomEvent("evesynapse:content-ready", { detail: { root: host } }));
       var again = view ? host.querySelector('[role="tab"][aria-controls="' + view + '"]') : null;
       if (again && again.getAttribute("aria-selected") !== "true") again.click();
+      if (field && document.getElementById(field)) document.getElementById(field).focus();
     }).catch(function () {
       window.location.href = url;
     });
   }
 
-  // The form's current settings, planets as ticked.
-  function formParams() {
+  // The goal form as an address: what the next plan would be made with.
+  // What the page starts from by itself stays out: an open plan's own
+  // settings, and without one the fields left empty.
+  function goalParams(plan) {
     var params = new URLSearchParams();
-    var form = document.getElementById("pi-form");
-    if (!form) return params;
-    new FormData(form).forEach(function (v, k) {
-      if (k !== "planets") params.set(k, v);
+    var form = document.getElementById("pi-goal"), changed = document.getElementById("pi-changed");
+    if (form && !(plan && changed && changed.hidden)) new FormData(form).forEach(function (v, k) {
+      if (k !== "source" && (plan || v !== "")) params.set(k, v);
     });
+    if (plan) params.set("plan", plan);
+    return params;
+  }
+
+  // The settings on the page, planets and amount as ticked and typed.
+  function formParams() {
+    var form = document.getElementById("pi-form"), own = {};
+    if (form) new FormData(form).forEach(function (v, k) { own[k] = v; });
+    var params = goalParams(own.plan);
+    ["product", "amount"].forEach(function (k) { if (own[k]) params.set(k, own[k]); });
     var any = false;
-    form.querySelectorAll('input[name="planets"]:checked').forEach(function (b) {
+    if (form) form.querySelectorAll('input[name="planets"]:checked').forEach(function (b) {
       params.append("planets", b.value);
       any = true;
     });
@@ -64,13 +83,67 @@
   }
 
   // Picking a product drives the planet selection: the server ticks
-  // the smallest set of planet types that supplies its chain.
+  // the smallest set of planet types that supplies its chain. An open
+  // plan is for the product it was made for, so it closes.
   function pickProduct(name) {
-    var params = formParams();
-    params.delete("planets");
+    var params = goalParams("");
     params.set("product", name);
     params.set("cover", "1");
     recalc(params);
+  }
+
+  // The goal form: the product shows its chain at once, the reach waits
+  // for a system, and what is set in the Settings is said under them.
+  var goalBooted = null; // the #pi-goal last wired
+  function bootGoal() {
+    var form = document.getElementById("pi-goal");
+    if (!form || form === goalBooted) return;
+    goalBooted = form;
+    var home = document.getElementById("pi-home"), jumps = document.getElementById("pi-jumps");
+    var changed = document.getElementById("pi-changed"), servedChanged = changed && !changed.hidden;
+    function differs(el) {
+      if (el.type === "checkbox" || el.type === "radio") return el.checked !== el.defaultChecked;
+      if (el.tagName === "SELECT") return Array.prototype.some.call(el.options, function (o) { return o.selected !== o.defaultSelected; });
+      return el.tagName === "INPUT" && el.type !== "hidden" && el.value !== el.defaultValue;
+    }
+    function follow() {
+      jumps.disabled = home.value.trim() === "";
+      form.querySelectorAll("[data-says]").forEach(function (out) {
+        var el = form.elements[out.getAttribute("data-says")];
+        if (!el) return;
+        if (el.options) out.textContent = el.options[el.selectedIndex].text;
+        else if (el.length) out.textContent = form.querySelector('input[name="' + el[0].name + '"]:checked').parentNode.textContent.trim();
+        else out.textContent = el.value || "typical";
+      });
+      if (changed) changed.hidden = !servedChanged && !Array.prototype.some.call(form.elements, differs);
+      // Another pick of characters keeps what is typed here.
+      var typed = goalParams((new URLSearchParams(window.location.search)).get("plan"));
+      document.querySelectorAll("#pi-wrap .l-head-pick a[href]").forEach(function (a) {
+        var to = new URLSearchParams(typed);
+        to.set("scope", new URL(a.href).searchParams.get("scope") || "all");
+        a.setAttribute("href", "/industry/pi/?" + to.toString());
+      });
+    }
+    form.addEventListener("input", follow);
+    // The tax is asked for beside the costs too: one answer in both places.
+    document.querySelectorAll('#pi-wrap input[name="tax"]').forEach(function (tax, i, both) {
+      tax.addEventListener("input", function () {
+        both.forEach(function (other) { if (other !== tax) other.value = tax.value; });
+        follow();
+      });
+    });
+    form.addEventListener("change", function (ev) {
+      if (ev.target.name === "product") pickProduct(ev.target.value);
+      else follow();
+    });
+    // The search can take a few seconds: say it is working.
+    form.addEventListener("submit", function () {
+      form.querySelectorAll('button[type="submit"]').forEach(function (b) {
+        b.textContent = "Planning...";
+        b.setAttribute("aria-busy", "true");
+      });
+    });
+    follow();
   }
 
   var booted = null; // the #pi-graph last wired
@@ -113,8 +186,6 @@
         else if (down[name]) el.classList.add("output");
         else el.classList.add("dimmed");
       });
-      var sel = document.getElementById("pi-product");
-      if (sel) sel.value = target;
     }
 
     graphRoot.addEventListener("click", function (ev) {
@@ -139,10 +210,6 @@
       ev.preventDefault();
       recalc(formParams());
     });
-    var product = document.getElementById("pi-product");
-    if (product) product.addEventListener("change", function () {
-      pickProduct(product.value);
-    });
 
     // Live coverage: selected planets glow, chain tiles your
     // planets cannot supply flag, and the verdict line recomputes,
@@ -164,8 +231,7 @@
     function currentTarget() {
       var sel = graphRoot.querySelector(".pi-node.selected");
       if (sel) return sel.getAttribute("data-pi-node");
-      var prod = document.getElementById("pi-product");
-      return prod ? prod.value : "";
+      return "";
     }
 
     function retintCoverage() {
@@ -221,7 +287,7 @@
       var box = document.getElementById("pi-coverage");
       if (!box) return;
       if (nChecked === 0) {
-        box.textContent = "No planet types selected. Tick planets above to check coverage.";
+        box.textContent = "No planet types ticked. Tick some to check what they supply.";
         box.className = "pi-coverage";
       } else if (missing.length === 0) {
         box.textContent = "Covered: your " + nChecked + " selected planet type(s) supply all " +
@@ -240,7 +306,15 @@
     retintCoverage();
   }
 
-  boot();
+  function all() { boot(); bootGoal(); }
+  all();
   // An in-page swap onto the planner does not re-run this script.
-  document.addEventListener("evesynapse:content-ready", boot);
+  document.addEventListener("evesynapse:content-ready", all);
+  // A page restored from the back-forward cache keeps the busy label.
+  window.addEventListener("pageshow", function () {
+    document.querySelectorAll("#pi-goal [aria-busy]").forEach(function (b) {
+      b.textContent = "Plan colonies";
+      b.removeAttribute("aria-busy");
+    });
+  });
 })();

@@ -4124,6 +4124,7 @@
         hint("The map of " + S.n[i] + " did not load.");
       });
     }
+    // Closes it, or calls it off while it still loads.
     function closeSolar() {
       solar.want = -1;
       if (solar.i < 0) return;
@@ -4136,8 +4137,8 @@
     // out that the next zoom step does not go straight in again.
     function leaveSolar() {
       var i = solar.i;
-      if (i < 0) return;
       closeSolar();
+      if (i < 0) return;
       stopMotion();
       v3.hold = v3.glide = null;
       cam.x = wx(i);
@@ -4258,7 +4259,9 @@
     function select(i, follow) {
       sel = i;
       cardWaits = false;
-      if (solar.i >= 0) { closeSolar(); crumbs(); }
+      var inside = solar.i >= 0;
+      closeSolar();
+      if (inside) crumbs();
       if (i >= 0 && follow && mode !== "universe" && S.r[i] !== region) {
         enterRegion(S.r[i], i);
       }
@@ -6315,6 +6318,7 @@
     }
     function flyFit() {
       var w = whole();
+      closeSolar();
       v3.hold = null;
       flyTo(w.x, w.y, w.k, 360);
     }
@@ -6389,6 +6393,7 @@
           // The card lies over the route, so it goes first. A route with
           // stops took work: only its own button clears it.
           else if (sel >= 0) select(-1);
+          else if (solar.want >= 0) closeSolar();
           else if ((routeFrom >= 0 || routeTo >= 0) && !routeStops.length) clearRoute();
           else if (mode !== "universe" || !el.classList.contains("map-full")) leaveRegion();
           else toggleFull(false);

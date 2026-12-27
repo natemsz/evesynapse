@@ -41,7 +41,6 @@ import (
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
-	"evesynapse/internal/esi"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/scan"
@@ -270,13 +269,11 @@ func withPct(list []scanCount) []scanCount {
 }
 
 type dscanReading struct {
-	Items     int `json:"items"`
-	Ships     int `json:"ships"`
-	ShipsGrid int `json:"ships_grid"`
-	// ShipsOff is Ships - ShipsGrid, filled for the page.
-	ShipsOff int         `json:"-"`
-	Classes  []scanCount `json:"classes"`
-	Types    []scanCount `json:"types"`
+	Items     int         `json:"items"`
+	Ships     int         `json:"ships"`
+	ShipsGrid int         `json:"ships_grid"`
+	Classes   []scanCount `json:"classes"`
+	Types     []scanCount `json:"types"`
 	// Hulls and Roles are the composition rollups of Types, by
 	// hull class and by fleet role.
 	Hulls []scanCount `json:"hulls,omitempty"`
@@ -612,21 +609,8 @@ func (app *Application) readDScan(ctx context.Context, rows []scan.DScanRow) (*d
 	}
 	d.Classes, d.Types, d.Structures, d.Deployables = classes.sorted(), types.sorted(), structs.sorted(), deploy.sorted()
 	d.DroneTypes, d.FighterTypes, d.Objects = droneTypes.sorted(), fighterTypes.sorted(), objects.sorted()
-	d.Hulls = rollupCounts(d.Types, func(c scanCount) string {
-		if h, ok := shipHullClasses[c.Class]; ok {
-			return h
-		}
-		return "Other"
-	})
-	d.Roles = rollupCounts(d.Types, func(c scanCount) string {
-		if r, ok := shipRoleTypes[c.ID]; ok {
-			return r
-		}
-		if r, ok := shipRoleGroups[c.Class]; ok {
-			return r
-		}
-		return "DPS"
-	})
+	d.Hulls = rollupCounts(d.Types, scanHullClass)
+	d.Roles = rollupCounts(d.Types, scanRole)
 	d.Notable = notableCallouts(d)
 	// The systems this scan names only as gate destinations: a
 	// gate's name no celestial voted for.
@@ -772,6 +756,16 @@ func (app *Application) reconstructFusedDScan(ctx context.Context, text string) 
 		covered += countAlnum(s.head) + countAlnum(s.dist)
 	}
 	return out, covered, countAlnum(text)
+}
+
+// scanHullClass is the hull class a ship type is read under.
+func scanHullClass(c scanCount) string {
+	return cmp.Or(shipHullClasses[c.Class], "Other")
+}
+
+// scanRole is the fleet role a ship type is read under.
+func scanRole(c scanCount) string {
+	return cmp.Or(shipRoleTypes[c.ID], shipRoleGroups[c.Class], "DPS")
 }
 
 // rollupCounts folds type tallies into coarser buckets by a key
@@ -1949,6 +1943,11 @@ func (app *Application) scanRail(ctx context.Context, row db.GetScanRow, cur sca
 					At: rr.CreatedAt, Ago: ageText(now, rr.CreatedAt), SameKind: res.Kind == cur.Kind}
 				if e.SameKind {
 					e.Delta, e.Notes = scanDeltaBetween(cur, row.CreatedAt, res, rr.CreatedAt)
+					if e.Delta != "" && rr.CreatedAt.Before(row.CreatedAt) {
+						e.Delta += " since then"
+					} else if e.Delta != "" {
+						e.Delta += " by then"
+					}
 					if compareWith == "" {
 						compareWith = e.ID
 					}
@@ -1990,11 +1989,8 @@ func scanRelDur(d time.Duration) string {
 	}
 }
 
-// scanDeltaBetween words the difference between two
-// readings of the same kind: the headline delta of the
-// second against the first, and the notable moves between
-// them in time order (the earlier reading against the
-// later, whichever side of the page each sits on).
+// scanDeltaBetween words what changed from the earlier of two readings of
+// the same kind to the later: the count, and the notable moves.
 func scanDeltaBetween(a scanResult, aAt time.Time, b scanResult, bAt time.Time) (string, []string) {
 	if a.Kind != b.Kind {
 		return "", nil
@@ -2008,23 +2004,23 @@ func scanDeltaBetween(a scanResult, aAt time.Time, b scanResult, bAt time.Time) 
 		if a.DScan == nil || b.DScan == nil {
 			return "", nil
 		}
-		return signedScanDelta(b.DScan.Ships-a.DScan.Ships, "ship"), notableMoves(earlier.DScan, later.DScan)
+		return signedScanDelta(later.DScan.Ships-earlier.DScan.Ships, "ship"), notableMoves(earlier.DScan, later.DScan)
 	case scan.KindLocal:
 		if a.Local == nil || b.Local == nil {
 			return "", nil
 		}
 		arrived, left := localMoves(earlier.Local, later.Local)
-		return signedScanDelta(len(b.Local.Pilots)-len(a.Local.Pilots), "pilot"), countMoves(arrived, left)
+		return signedScanDelta(len(later.Local.Pilots)-len(earlier.Local.Pilots), "pilot"), countMoves(arrived, left)
 	case scan.KindFleet:
 		if a.Fleet == nil || b.Fleet == nil {
 			return "", nil
 		}
-		return signedScanDelta(len(b.Fleet.Members)-len(a.Fleet.Members), "member"), nil
+		return signedScanDelta(len(later.Fleet.Members)-len(earlier.Fleet.Members), "member"), nil
 	case scan.KindProbe:
 		if a.Probe == nil || b.Probe == nil {
 			return "", nil
 		}
-		return signedScanDelta(len(b.Probe.Sigs)-len(a.Probe.Sigs), "signature"), nil
+		return signedScanDelta(len(later.Probe.Sigs)-len(earlier.Probe.Sigs), "signature"), nil
 	}
 	return "", nil
 }
@@ -2136,10 +2132,12 @@ type scanPageView struct {
 	// it.
 	Killers  []scanKiller
 	OrgNames map[int64]string
-	// TypesGrid and TypesOff are a d-scan's ship types split by
-	// the grid line, each counted on its own side of it.
-	TypesGrid []scanCount
-	TypesOff  []scanCount
+	// Figures head the reading, whatever its kind.
+	Figures []scanFigure
+	// Ships is a d-scan's ship list, Around everything else on it
+	// (scan_report.go).
+	Ships  *scanShips
+	Around []scanThings
 	// Sigs are a probe scan's signatures, for display.
 	Sigs []probeSig
 	// PostTo are the channels the reader may post this scan to.
@@ -2156,34 +2154,9 @@ type scanPageView struct {
 	// CanCorrect: the reader pasted this scan (their account
 	// or their session) and may fix its system.
 	CanCorrect bool
-	// HasRail: the reading renders with the group, related
-	// and tools rail beside it, set when any of them shows.
+	// HasRail: something stands beside the reading: the rest of a
+	// d-scan, the scan's group or related scans.
 	HasRail bool
-	// TypeValues is a d-scan's priced hulls, biggest first;
-	// ValueText the total, short.
-	TypeValues []scanTypeValue
-	ValueText  string
-	// StripComp and StripGrid are the glanceable strips
-	// under a d-scan's summary: the hull composition and
-	// the on/off-grid split as proportional segments of the
-	// stored totals, counts labeled in their legends.
-	StripComp []scanStripSeg
-	StripGrid []scanStripSeg
-}
-
-// scanStripSeg is one segment of a proportional strip: its
-// label, its count, its share of the whole in percent
-// (the legend's figure; the segment's width is its count
-// against the others, set by flex), and its tone, an
-// index into the strip palette classes in scans.css (the
-// CSP keeps style attributes out of the markup, so colors
-// and widths arrive as classes and custom properties).
-type scanStripSeg struct {
-	Name string
-	N    int
-	Pct  int
-	W    float64 // the exact share the strip draws, in percent
-	Tone int
 }
 
 // scanRailEntry is one scan in a group timeline or the
@@ -2197,7 +2170,7 @@ type scanRailEntry struct {
 	Ago      string
 	Current  bool
 	SameKind bool
-	Delta    string   // "+7 ships" against the reference scan
+	Delta    string   // "+7 ships" between it and the reference scan
 	Notes    []string // "Avatar arrived", "3 left"
 }
 
@@ -2212,19 +2185,6 @@ type scanGroupView struct {
 	CanAppend bool
 }
 
-// scanTypeValue is one priced hull type on the reading page.
-type scanTypeValue struct {
-	ID        int64
-	Name      string
-	Class     string
-	N         int
-	UnitText  string
-	LineText  string
-	TierLabel string
-	AsOf      string // the tier figure's date, estimates and the fallback only
-	line      float64
-}
-
 // probeSig is one probe result as the page shows it.
 type probeSig struct {
 	scan.ProbeRow
@@ -2232,87 +2192,10 @@ type probeSig struct {
 	Dist string
 }
 
-// sortCounts orders tallies most first, then by name, as tally's
-// own listing does.
-func sortCounts(list []scanCount) []scanCount {
-	slices.SortStableFunc(list, func(a, b scanCount) int {
-		return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Name, b.Name))
-	})
-	return list
-}
-
 // prepScanView fills what the reading's page shows but does not
 // store: bar widths, distances.
 func prepScanView(v *scanPageView) {
 	r := &v.Result
-	if d := r.DScan; d != nil {
-		d.Classes, d.Types = withPct(d.Classes), withPct(d.Types)
-		d.Hulls, d.Roles = withPct(d.Hulls), withPct(d.Roles)
-		d.ShipsOff = d.Ships - d.ShipsGrid
-		if d.Ships > 0 {
-			// The glanceable strips: composition from the
-			// stored hull tallies (classes for a reading
-			// stored before hulls), the grid split from the
-			// stored counts. Top five segments stand; the
-			// rest fold into Other.
-			src := d.Hulls
-			if len(src) == 0 {
-				src = d.Classes
-			}
-			for i, c := range src {
-				if i == 5 && len(src) > 6 {
-					other := 0
-					for _, rest := range src[5:] {
-						other += rest.N
-					}
-					v.StripComp = append(v.StripComp, scanStripSeg{Name: "Other", N: other,
-						Pct: other * 100 / d.Ships, W: sharePct(other, d.Ships), Tone: 7})
-					break
-				}
-				if i >= 6 {
-					break
-				}
-				v.StripComp = append(v.StripComp, scanStripSeg{Name: c.Name, N: c.N,
-					Pct: c.N * 100 / d.Ships, W: sharePct(c.N, d.Ships), Tone: i})
-			}
-			v.StripGrid = []scanStripSeg{
-				{Name: "On grid", N: d.ShipsGrid, Pct: d.ShipsGrid * 100 / d.Ships, W: sharePct(d.ShipsGrid, d.Ships), Tone: 0},
-				{Name: "Off grid", N: d.ShipsOff, Pct: d.ShipsOff * 100 / d.Ships, W: sharePct(d.ShipsOff, d.Ships), Tone: 6},
-			}
-		}
-		for _, c := range d.Types {
-			if c.Grid > 0 {
-				v.TypesGrid = append(v.TypesGrid, scanCount{ID: c.ID, Name: c.Name, Class: c.Class, N: c.Grid})
-			}
-			if off := c.N - c.Grid; off > 0 {
-				v.TypesOff = append(v.TypesOff, scanCount{ID: c.ID, Name: c.Name, Class: c.Class, N: off})
-			}
-		}
-		v.TypesGrid = withPct(sortCounts(v.TypesGrid))
-		v.TypesOff = withPct(sortCounts(v.TypesOff))
-		if d.Value > 0 && len(d.Prices) > 0 {
-			v.ValueText = humanize.ISKCompact(d.Value)
-			vals := make([]scanTypeValue, 0, len(d.Prices))
-			for _, c := range d.Types {
-				p, ok := d.Prices[c.ID]
-				if !ok {
-					continue
-				}
-				tv := scanTypeValue{ID: c.ID, Name: c.Name, Class: c.Class, N: c.N,
-					UnitText: esi.FormatISK(p.Unit), LineText: esi.FormatISK(p.Unit * float64(c.N)),
-					TierLabel: scanTierLabel(p.Tier), line: p.Unit * float64(c.N)}
-				if (p.Tier == module.AppraisalTierEstimate || p.Tier == module.AppraisalTierFallback) && !p.AsOf.IsZero() {
-					tv.AsOf = p.AsOf.Format("2006-01-02")
-				}
-				vals = append(vals, tv)
-			}
-			slices.SortStableFunc(vals, func(a, b scanTypeValue) int { return cmp.Compare(b.line, a.line) })
-			if len(vals) > 12 {
-				vals = vals[:12]
-			}
-			v.TypeValues = vals
-		}
-	}
 	if f := r.Fleet; f != nil {
 		f.Classes, f.Types, f.Systems, f.Wings = withPct(f.Classes), withPct(f.Types), withPct(f.Systems), withPct(f.Wings)
 	}
@@ -2572,7 +2455,12 @@ func (app *Application) handleScanPage(w http.ResponseWriter, r *http.Request) {
 	}
 	v.CanCorrect = v.Mine
 	v.Group, v.Related, v.CompareWith = app.scanRail(ctx, row, v.Result)
-	v.HasRail = v.Group != nil || len(v.Related) > 0 || v.CanCorrect
+	v.Figures = scanFigures(v)
+	if d := v.Result.DScan; d != nil {
+		v.Ships = scanShipList(d, "/intel/scan/"+id+"/", r.URL.Query())
+		v.Around = scanAround(d)
+	}
+	v.HasRail = len(v.Around) > 0 || v.Group != nil && len(v.Group.Entries) > 1 || len(v.Related) > 0
 	metaTitle := v.Title
 	if v.SysName != "" {
 		metaTitle += " · " + v.SysName

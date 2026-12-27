@@ -17,12 +17,13 @@
       · <a href="/map/?system={{$r.SystemID}}">Map</a> · <a href="/intel/kills/?system={{$r.SystemID}}">Kills</a>
       {{else}}<span class="muted">No system</span>{{end}}
       · <time datetime="{{rfc3339 .At}}" title="{{.At.UTC.Format "2006-01-02 15:04"}} EVE">{{.Ago}}</time>
+      {{if .CanCorrect}}· <a href="#sc-system" data-open-modal="sc-system" aria-haspopup="dialog">{{if .SysName}}Change system{{else}}Set system{{end}}</a>{{end}}
     </p>
     <div class="sc-share">
-      <input type="text" readonly value="/intel/scan/{{.ID}}/" data-scan-link aria-label="Link to this scan">
-      <button type="button" class="btn" data-scan-copy>Copy link</button>
-      <a class="btn" href="/intel/scan/{{if $r.SystemID}}?system={{$r.SystemID}}{{end}}">New scan</a>
-      {{if .CompareWith}}<a class="btn" href="/intel/scan/compare/?a={{.CompareWith}}&b={{.ID}}">Compare</a>{{end}}
+      {{with .Group}}{{if .CanAppend}}<a class="btn" href="#sc-next" data-open-modal="sc-next" aria-haspopup="dialog">Add the next scan</a>{{end}}{{end}}
+      {{if .CompareWith}}<a class="btn btn-quiet" href="/intel/scan/compare/?a={{.CompareWith}}&b={{.ID}}">Compare</a>{{end}}
+      <button type="button" class="btn btn-quiet" data-copy data-copy-url="/intel/scan/{{.ID}}/">Copy link</button>
+      <a class="btn btn-quiet" href="/intel/scan/{{if $r.SystemID}}?system={{$r.SystemID}}{{end}}">New scan</a>
     </div>
     {{if .PostTo}}<form class="sc-post" method="post" action="/intel/scan/{{.ID}}/post">
       <label><span class="visually-hidden">Channel</span><select name="channel">{{range .PostTo}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
@@ -30,94 +31,35 @@
     </form>{{end}}
   </header>
 
+  <section class="l-split l-focus" aria-label="Summary">
+    {{range .Figures}}<div class="l-stat{{if .Hot}} hot{{end}}"><span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span>{{with .Sub}}<span class="l-stat-sub">{{.}}</span>{{end}}</div>
+    {{end}}
+  </section>
+
   {{if .HasRail}}<div class="sc-layout"><div class="sc-main">{{end}}
   {{with $r.DScan}}
-  <section class="l-split" aria-label="Summary">
-    <div class="l-stat"><span class="l-stat-label">ships</span><span class="l-stat-value">{{.Ships}}</span></div>
-    <div class="l-stat{{if .ShipsGrid}} hot{{end}}"><span class="l-stat-label">on grid</span><span class="l-stat-value">{{.ShipsGrid}}</span></div>
-    <div class="l-stat"><span class="l-stat-label">off grid</span><span class="l-stat-value">{{.ShipsOff}}</span></div>
-    <div class="l-stat"><span class="l-stat-label">structure types</span><span class="l-stat-value">{{len .Structures}}</span></div>
-    {{if or .Drones .Fighters}}<div class="l-stat"><span class="l-stat-label">drones{{if .Fighters}} · fighters{{end}}</span><span class="l-stat-value">{{.Drones}}{{if .Fighters}} · {{.Fighters}}{{end}}</span></div>{{end}}
-    {{if $.Scan.ValueText}}<div class="l-stat"><span class="l-stat-label">hull value</span><span class="l-stat-value">{{$.Scan.ValueText}}</span></div>{{end}}
+  <section class="l-panel sc-ships" aria-labelledby="sc-ships-h">
+    <div class="sc-ships-head">
+      <h2 id="sc-ships-h">Ships</h2>
+      {{if .Ships}}{{template "switch" (switchOf "Which ships" $.Scan.Ships.Show)}}{{template "switch" (switchOf "Group ships" $.Scan.Ships.By)}}{{end}}
+    </div>
+    {{if .Notable}}<ul class="sc-notable" aria-label="Notable">{{range .Notable}}<li{{if .Grid}} class="near"{{end}}>{{if .ID}}<img src="{{typeIcon .ID 32}}" alt="" width="20" height="20" loading="lazy">{{end}}<b>{{.N}} {{.Name}}</b> <span>{{.Class}}, {{.GridText}}</span></li>{{end}}</ul>{{end}}
+    {{with $.Scan.Ships}}{{if .Groups}}<div class="tw">
+    <table class="sc-hulls" data-narrow="rows">
+      <thead><tr><th data-col="title">Ship</th><th data-col="extra" data-nosort><span class="sc-key"><i class="near"></i>on grid</span> <span class="sc-key"><i></i>off grid</span></th>{{if .OnGrid}}<th class="num" data-col="figure">On grid</th>{{end}}{{if .OffGrid}}<th class="num" data-col="{{if .OnGrid}}extra{{else}}figure{{end}}">Off grid</th>{{end}}<th class="num" data-col="figure">Hull value</th></tr></thead>
+      <tbody>{{$list := .}}{{range .Groups}}
+        <tr data-sort-barrier><th scope="rowgroup" colspan="{{if and $list.OnGrid $list.OffGrid}}5{{else}}4{{end}}">{{.Name}} <small>{{.N}} {{if eq .N 1}}ship{{else}}ships{{end}}, {{.Pct}}%{{with .Value}}, {{.}} ISK{{end}}</small></th></tr>
+        {{range .Rows}}<tr><td><div class="sc-ship"><img src="{{typeIcon .ID 64}}" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg"><div>{{itemLink .ID .Name}}{{if ne .Class .Name}}<div class="l-sub">{{.Class}}</div>{{end}}</div></div></td>
+          <td><span class="sc-split" aria-hidden="true">{{if .Grid}}<i class="near {{geo "w" .GridW}}"></i>{{end}}{{if .Off}}<i class="{{geo "w" .OffW}}"></i>{{end}}</span></td>
+          {{if $list.OnGrid}}<td class="num" data-sort="{{.Grid}}"><span class="wide-only{{if not .Grid}} l-dim{{end}}">{{.Grid}}</span><span class="narrow-only">{{.GridText}}</span></td>{{end}}{{if $list.OffGrid}}<td class="num" data-sort="{{.Off}}"><span class="{{if $list.OnGrid}}{{if not .Off}}l-dim{{end}}">{{.Off}}{{else}}wide-only">{{.Off}}</span><span class="narrow-only">{{.GridText}}{{end}}</span></td>{{end}}<td class="num"{{with .Worth}} data-sort="{{.}}"{{end}}>{{with .Value}}{{.}}{{else}}<span class="l-dim">no price</span>{{end}}</td></tr>
+        {{end}}{{end}}</tbody>
+    </table>
+    </div>{{else}}<p class="muted">{{if $r.DScan.Ships}}No ships there.{{else}}No ships on this scan.{{end}}</p>{{end}}{{end}}
+    <p class="sc-note l-sub">On grid is within 10,000 km. {{.Items}} lines read{{if .Celestials}}, {{.Celestials}} of them celestials{{end}}.{{if .Value}} Hull values are from when the scan was pasted. A d-scan never shows fittings.{{end}}</p>
   </section>
-  {{if $.Scan.StripComp}}<div class="sc-strips">
-    <div>
-      <div class="sc-strip" role="img" aria-label="Composition by hull class">{{range $.Scan.StripComp}}<span class="sc-seg sc-tone-{{.Tone}} {{geo "w" (or .W .Pct)}}" title="{{.Name}} · {{.N}}"></span>{{end}}</div>
-      <ul class="sc-strip-legend">{{range $.Scan.StripComp}}<li><span class="sc-dot sc-tone-{{.Tone}}"></span>{{.Name}} <strong>{{.N}}</strong> <span class="muted">{{.Pct}}%</span></li>{{end}}</ul>
-    </div>
-    <div>
-      <div class="sc-strip" role="img" aria-label="On grid against off grid">{{range $.Scan.StripGrid}}<span class="sc-seg sc-tone-{{.Tone}} {{geo "w" (or .W .Pct)}}" title="{{.Name}} · {{.N}}"></span>{{end}}</div>
-      <ul class="sc-strip-legend">{{range $.Scan.StripGrid}}<li><span class="sc-dot sc-tone-{{.Tone}}"></span>{{.Name}} <strong>{{.N}}</strong> <span class="muted">{{.Pct}}%</span></li>{{end}}</ul>
-    </div>
-  </div>{{end}}
-  {{if .Notable}}<section class="l-panel sc-notable">
-    <h2>Notable</h2>
-    <ul class="sc-notable-list">{{range .Notable}}<li>{{if .ID}}<img src="https://images.evetech.net/types/{{.ID}}/icon?size=32" alt="" width="20" height="20" loading="lazy">{{end}}<span class="sc-notable-n">{{.Name}}</span><span class="muted">{{.Class}}</span><span class="sc-bar-c">{{.N}}{{if .Grid}} <span class="sc-grid">on grid</span>{{end}}</span></li>{{end}}</ul>
-  </section>{{end}}
-  {{if $.Scan.TypeValues}}<section class="l-panel">
-    <h2>Hull value</h2>
-    <ul class="sc-list">{{range $.Scan.TypeValues}}<li><img src="https://images.evetech.net/types/{{.ID}}/icon?size=32" alt="" width="20" height="20" loading="lazy"><span>{{.Name}} <span class="muted">{{.Class}} · {{.N}} × {{.UnitText}} · {{.TierLabel}}{{if .AsOf}} · {{.AsOf}}{{end}}</span></span><span class="sc-bar-c">{{.LineText}} ISK</span></li>{{end}}</ul>
-    <p class="sc-note muted">Priced {{.PricedShips}} of {{.Ships}} ships, valued when the scan was pasted. Hulls only: a d-scan never shows fittings. An estimated price carries its date; a hull with no price at any tier is not in the total.</p>
-  </section>{{end}}
-  <div class="sc-cols">
-    <section class="l-panel">
-      <h2>Ship classes</h2>
-      {{if .Classes}}<ol class="sc-bars">{{range .Classes}}<li><span class="sc-bar {{geo "w" .Pct}}"></span><span class="sc-bar-n">{{.Name}}</span><span class="sc-bar-c">{{.N}}{{if .Grid}} <span class="sc-grid" title="on grid">{{.Grid}} on grid</span>{{end}}</span></li>{{end}}</ol>
-      {{else}}<p class="muted">No ships.</p>{{end}}
-    </section>
-    <section class="l-panel">
-      <h2>Ships on grid</h2>
-      {{if $.Scan.TypesGrid}}<ol class="sc-bars">{{range $.Scan.TypesGrid}}<li><span class="sc-bar {{geo "w" .Pct}}"></span><img src="https://images.evetech.net/types/{{.ID}}/icon?size=32" alt="" width="20" height="20" loading="lazy"><span class="sc-bar-n">{{.Name}} <span class="muted">{{.Class}}</span></span><span class="sc-bar-c">{{.N}}</span></li>{{end}}</ol>
-      {{else}}<p class="muted">No ships on grid.</p>{{end}}
-    </section>
-  </div>
-  <div class="sc-cols">
-    {{if .Hulls}}<section class="l-panel">
-      <h2>Composition</h2>
-      <p class="sc-sub">Hull classes</p>
-      <ol class="sc-bars">{{range .Hulls}}<li><span class="sc-bar {{geo "w" .Pct}}"></span><span class="sc-bar-n">{{.Name}}</span><span class="sc-bar-c">{{.N}}{{if .Grid}} <span class="sc-grid" title="on grid">{{.Grid}} on grid</span>{{end}}</span></li>{{end}}</ol>
-      <p class="sc-sub">Fleet roles</p>
-      <ol class="sc-bars">{{range .Roles}}<li><span class="sc-bar {{geo "w" .Pct}}"></span><span class="sc-bar-n">{{.Name}}</span><span class="sc-bar-c">{{.N}}{{if .Grid}} <span class="sc-grid" title="on grid">{{.Grid}} on grid</span>{{end}}</span></li>{{end}}</ol>
-    </section>{{end}}
-    {{if $.Scan.TypesOff}}<section class="l-panel">
-      <h2>Ships off grid</h2>
-      <ol class="sc-bars">{{range $.Scan.TypesOff}}<li><span class="sc-bar {{geo "w" .Pct}}"></span><img src="https://images.evetech.net/types/{{.ID}}/icon?size=32" alt="" width="20" height="20" loading="lazy"><span class="sc-bar-n">{{.Name}} <span class="muted">{{.Class}}</span></span><span class="sc-bar-c">{{.N}}</span></li>{{end}}</ol>
-    </section>{{end}}
-  </div>
-  {{if or .Structures .Deployables}}<div class="sc-cols">
-    {{if .Structures}}<section class="l-panel">
-      <h2>Structures</h2>
-      <ul class="sc-list">{{range .Structures}}<li><img src="https://images.evetech.net/types/{{.ID}}/icon?size=32" alt="" width="20" height="20" loading="lazy"><span>{{.Name}}</span><span class="sc-bar-c">{{.N}}{{if .Grid}} <span class="sc-grid">on grid</span>{{end}}</span></li>{{end}}</ul>
-    </section>{{end}}
-    {{if .Deployables}}<section class="l-panel">
-      <h2>Deployables</h2>
-      <ul class="sc-list">{{range .Deployables}}<li><img src="https://images.evetech.net/types/{{.ID}}/icon?size=32" alt="" width="20" height="20" loading="lazy"><span>{{.Name}}</span><span class="sc-bar-c">{{.N}}{{if .Grid}} <span class="sc-grid">on grid</span>{{end}}</span></li>{{end}}</ul>
-    </section>{{end}}
-  </div>{{end}}
-  {{if or .DroneTypes .FighterTypes}}<div class="sc-cols">
-    {{if .DroneTypes}}<section class="l-panel">
-      <h2>Drones</h2>
-      <ul class="sc-list">{{range .DroneTypes}}<li><img src="https://images.evetech.net/types/{{.ID}}/icon?size=32" alt="" width="20" height="20" loading="lazy"><span>{{.Name}}</span><span class="sc-bar-c">{{.N}}{{if .Grid}} <span class="sc-grid">on grid</span>{{end}}</span></li>{{end}}</ul>
-    </section>{{end}}
-    {{if .FighterTypes}}<section class="l-panel">
-      <h2>Fighters</h2>
-      <ul class="sc-list">{{range .FighterTypes}}<li><img src="https://images.evetech.net/types/{{.ID}}/icon?size=32" alt="" width="20" height="20" loading="lazy"><span>{{.Name}}</span><span class="sc-bar-c">{{.N}}{{if .Grid}} <span class="sc-grid">on grid</span>{{end}}</span></li>{{end}}</ul>
-    </section>{{end}}
-  </div>{{end}}
-  {{if .Objects}}<section class="l-panel">
-    <h2>Also on scan</h2>
-    <ul class="sc-list">{{range .Objects}}<li><img src="https://images.evetech.net/types/{{.ID}}/icon?size=32" alt="" width="20" height="20" loading="lazy"><span>{{.Name}} <span class="muted">{{.Class}}</span></span><span class="sc-bar-c">{{.N}}{{if .Grid}} <span class="sc-grid">on grid</span>{{end}}</span></li>{{end}}</ul>
-  </section>{{end}}
-  <p class="sc-note muted">On grid: within 10,000 km. {{.Items}} lines read{{if .Celestials}}, {{.Celestials}} celestials{{end}}.</p>
   {{end}}
 
   {{with $r.Local}}
-  <section class="l-split" aria-label="Summary">
-    <div class="l-stat"><span class="l-stat-label">pilots</span><span class="l-stat-value">{{len .Pilots}}</span></div>
-    <div class="l-stat"><span class="l-stat-label">groups</span><span class="l-stat-value">{{len .Alliances}}</span></div>
-    <div class="l-stat{{if $.Scan.Killers}} hot{{end}}"><span class="l-stat-label">with kills in 30 days</span><span class="l-stat-value">{{len $.Scan.Killers}}</span></div>
-    {{if .Unknown}}<div class="l-stat"><span class="l-stat-label">not found</span><span class="l-stat-value">{{len .Unknown}}</span></div>{{end}}
-  </section>
   {{if .Partial}}<p class="sc-warn">EVE's servers did not answer for every pilot; some are missing or ungrouped.</p>{{end}}
   <div class="sc-cols">
     <section class="l-panel">
@@ -150,11 +92,6 @@
   {{end}}
 
   {{with $r.Fleet}}
-  <section class="l-split" aria-label="Summary">
-    <div class="l-stat"><span class="l-stat-label">members</span><span class="l-stat-value">{{len .Members}}</span></div>
-    <div class="l-stat"><span class="l-stat-label">ship classes</span><span class="l-stat-value">{{len .Classes}}</span></div>
-    <div class="l-stat"><span class="l-stat-label">{{if eq (len .Systems) 1}}system{{else}}systems{{end}}</span><span class="l-stat-value">{{len .Systems}}</span></div>
-  </section>
   <div class="sc-cols">
     <section class="l-panel"><h2>Ship classes</h2><ol class="sc-bars">{{range .Classes}}<li><span class="sc-bar {{geo "w" .Pct}}"></span><span class="sc-bar-n">{{.Name}}</span><span class="sc-bar-c">{{.N}}</span></li>{{end}}</ol></section>
     <section class="l-panel"><h2>Ships</h2><ol class="sc-bars">{{range .Types}}<li><span class="sc-bar {{geo "w" .Pct}}"></span><span class="sc-bar-n">{{.Name}} <span class="muted">{{.Class}}</span></span><span class="sc-bar-c">{{.N}}</span></li>{{end}}</ol></section>
@@ -172,10 +109,6 @@
   {{end}}
 
   {{with $r.Probe}}
-  <section class="l-split" aria-label="Summary">
-    <div class="l-stat"><span class="l-stat-label">signatures</span><span class="l-stat-value">{{len .Sigs}}</span></div>
-    <div class="l-stat{{if .Unresolved}} hot{{end}}"><span class="l-stat-label">not fully scanned</span><span class="l-stat-value">{{.Unresolved}}</span></div>
-  </section>
   <div class="sc-cols sc-cols-wide">
     <section class="l-panel"><h2>By type</h2><ol class="sc-bars">{{range .Groups}}<li><span class="sc-bar {{geo "w" .Pct}}"></span><span class="sc-bar-n">{{.Name}}</span><span class="sc-bar-c">{{.N}}</span></li>{{end}}</ol></section>
     <section class="l-panel">
@@ -189,27 +122,24 @@
   {{end}}
 
   {{if $r.Skipped}}<p class="sc-note muted">{{$r.Skipped}} {{if eq $r.Skipped 1}}line was{{else}}lines were{{end}} not part of the scan and were skipped.</p>{{end}}
-  <details class="l-panel sc-fold"><summary>The paste</summary><pre class="sc-raw">{{.Raw}}</pre></details>
+  <details class="l-panel sc-fold"><summary>Original scan text</summary><pre class="sc-raw">{{.Raw}}</pre></details>
   {{if .HasRail}}</div>
   <aside class="sc-rail">
-    {{with .Group}}{{if or (gt (len .Entries) 1) .CanAppend}}<section class="l-panel">
+    {{if .Around}}<section class="l-panel sc-around">
+      <h2>Also on scan</h2>
+      {{range .Around}}<h3>{{.Title}} <span class="cnt">{{.Count}}</span></h3>
+      <ul>{{range .Rows}}<li><img src="{{typeIcon .ID 32}}" alt="" width="22" height="22" loading="lazy" data-fallback-src="/static/img/item.svg"><span>{{itemLink .ID .Name}}</span><span class="sc-around-n"><b>{{.N}}</b> <span class="{{if .Grid}}near{{else}}l-dim{{end}}">{{.GridText}}</span></span></li>{{end}}</ul>
+      {{end}}
+    </section>{{end}}
+    {{with .Group}}{{if gt (len .Entries) 1}}<section class="l-panel">
       <h2>Scan group</h2>
       {{if .Pair}}<p class="sc-pair">{{.Pair}}</p>{{end}}
-      {{if gt (len .Entries) 1}}<ol class="sc-timeline">{{range .Entries}}<li{{if .Current}} class="now"{{end}}>
+      <ol class="sc-timeline">{{range .Entries}}<li{{if .Current}} class="now"{{end}}>
         <span class="sc-tl-top">{{if .Current}}<span class="sc-tl-k">{{.Kind}}</span>{{else}}<a class="sc-tl-k" href="/intel/scan/{{.ID}}/">{{.Kind}}</a>{{end}}<time>{{.Ago}}</time></span>
         <span class="sc-tl-t">{{.Title}}</span>
         {{if .Delta}}<span class="sc-delta">{{.Delta}}</span>{{end}}
         {{if .Notes}}<span class="sc-tl-n">{{range $i, $n := .Notes}}{{if $i}} · {{end}}{{$n}}{{end}}</span>{{end}}
-      </li>{{end}}</ol>{{end}}
-      {{if .CanAppend}}<form class="sc-append" method="post" action="/intel/scan/">
-        <label class="sc-label" for="sc-append-text">Add a scan to this group</label>
-        <textarea id="sc-append-text" name="scan" rows="4" spellcheck="false" autocomplete="off" required placeholder="Paste the next scan and it joins this group."></textarea>
-        <input type="hidden" name="group" value="{{.ID}}">
-        <div class="sc-paste-row">
-          <label class="field sc-sys"><span class="field-label">System <span class="muted">(optional)</span></span><input type="text" name="system" placeholder="Found from a d-scan" autocomplete="off" spellcheck="false" maxlength="40"></label>
-          <button type="submit" class="btn">Add scan</button>
-        </div>
-      </form>{{end}}
+      </li>{{end}}</ol>
     </section>{{end}}{{end}}
     {{if .Related}}<section class="l-panel">
       <h2>Related scans{{if .SysName}} in {{.SysName}}{{end}}</h2>
@@ -221,16 +151,28 @@
         {{if .SameKind}}<a class="sc-cmp-link" href="/intel/scan/compare/?a={{.ID}}&b={{$.Scan.ID}}">Compare with this scan</a>{{end}}
       </li>{{end}}</ul>
     </section>{{end}}
-    {{if .CanCorrect}}<section class="l-panel">
-      <h2>System</h2>
-      <p class="sc-note">Filed under {{if .SysName}}{{.SysName}}{{else}}no system{{end}}.</p>
-      <form class="sc-fix" method="post" action="/intel/scan/{{.ID}}/system">
-        <label class="field sc-sys"><span class="field-label">Correct system</span><input type="text" name="system" value="{{.SysName}}" autocomplete="off" spellcheck="false" maxlength="40" required></label>
-        <button type="submit" class="btn">Set system</button>
-      </form>
-    </section>{{end}}
   </aside>
   </div>{{end}}
+  {{with .Group}}{{if .CanAppend}}<div class="modal-backdrop" id="sc-next" hidden><div class="modal sc-window" role="dialog" aria-modal="true" aria-labelledby="sc-next-h">
+    <div class="modal-head"><h2 id="sc-next-h">Add the next scan</h2><a class="modal-close" href="#main-content" data-close-modal aria-label="Close">×</a></div>
+    <p class="l-sub">It joins this scan's group, and its page says what changed.</p>
+    <form class="sc-append" method="post" action="/intel/scan/">
+      <textarea name="scan" rows="8" spellcheck="false" autocomplete="off" required placeholder="Paste a d-scan, local list, fleet list or probe scan." aria-label="The next scan"></textarea>
+      <input type="hidden" name="group" value="{{.ID}}">
+      <div class="sc-paste-row">
+        <label class="field sc-sys"><span class="field-label">System <span class="muted">(optional)</span></span><input type="text" name="system" placeholder="Found from a d-scan" autocomplete="off" spellcheck="false" maxlength="40"></label>
+        <button type="submit" class="btn">Add scan</button>
+      </div>
+    </form>
+  </div></div>{{end}}{{end}}
+  {{if .CanCorrect}}<div class="modal-backdrop" id="sc-system" hidden><div class="modal sc-window" role="dialog" aria-modal="true" aria-labelledby="sc-system-h">
+    <div class="modal-head"><h2 id="sc-system-h">{{if .SysName}}Change system{{else}}Set system{{end}}</h2><a class="modal-close" href="#main-content" data-close-modal aria-label="Close">×</a></div>
+    <p class="l-sub">Filed under {{if .SysName}}{{.SysName}}{{else}}no system{{end}}.</p>
+    <form class="sc-fix" method="post" action="/intel/scan/{{.ID}}/system">
+      <label class="field sc-sys"><span class="field-label">System</span><input type="text" name="system" value="{{.SysName}}" autocomplete="off" spellcheck="false" maxlength="40" required></label>
+      <button type="submit" class="btn">Set system</button>
+    </form>
+  </div></div>{{end}}
 {{end}}
 </div>
 {{end}}

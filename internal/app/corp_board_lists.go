@@ -64,21 +64,13 @@ func (b *corpBoardBuild) planned() {
 func (b *corpBoardBuild) fleets(ours func(string, int64) bool) []corpBoardLine {
 	ops, _, _ := b.app.visibleFleets(b.ctx, b.app.accountFleetViewer(b.ctx, b.userID), b.now, b.now.Add(fleetsAhead), false)
 	ops = slices.DeleteFunc(ops, func(op db.Op) bool { return op.CancelledAt.Valid || !ours(op.OwnerKind, op.OwnerID) })
-	doctrines := make([]int64, len(ops))
-	for i, op := range ops {
-		doctrines[i] = op.DoctrineID
-	}
-	fits := b.app.DoctrineFitViews(b.ctx, doctrines)
 	lines := make([]corpBoardLine, 0, len(ops))
 	for _, op := range ops {
-		l := corpBoardLine{Href: module.OpURL(op.ID), Title: op.Title, Sub: "Fleet", at: op.StartsAt}
+		l := corpBoardLine{Image: ownerLogo(op.OwnerKind, op.OwnerID), Href: module.OpURL(op.ID), Title: op.Title, Sub: "Fleet", at: op.StartsAt}
 		if op.OwnerKind == standing.OwnerAlliance {
 			l.Sub = "Alliance fleet"
 		}
 		l.Sub += ", " + humanize.Moment(op.StartsAt)
-		if ships := fits[op.DoctrineID]; len(ships) > 0 {
-			l.Image = eveimg.TypeRender(ships[0].ShipTypeID, 64)
-		}
 		if op.StartsAt.After(b.now) {
 			l.Figure, l.Note = dueText(op.StartsAt, b.now), fleetCountText(op)
 		} else {
@@ -91,6 +83,12 @@ func (b *corpBoardBuild) fleets(ours func(string, int64) bool) []corpBoardLine {
 		}
 	}
 	return lines
+}
+
+// ownerLogo is the logo of the corporation or alliance behind a fleet or an
+// event. A fleet's ships are its own page's to show or hold back.
+func ownerLogo(kind string, id int64) string {
+	return fmt.Sprintf("https://images.evetech.net/%ss/%d/logo?size=64", kind, id)
 }
 
 // events lists the in-game events the corporation or its alliance made,
@@ -137,7 +135,7 @@ func (b *corpBoardBuild) events(ours func(string, int64) bool) []corpBoardLine {
 		if !ok {
 			continue
 		}
-		l := corpBoardLine{Href: fmt.Sprintf("/calendar/?character=%d&view=1&event=%d", pilot, e.EventID), Title: cmp.Or(e.Title, "Calendar event"),
+		l := corpBoardLine{Image: ownerLogo(e.OwnerType, e.OwnerID), Href: fmt.Sprintf("/calendar/?character=%d&view=1&event=%d", pilot, e.EventID), Title: cmp.Or(e.Title, "Calendar event"),
 			Sub: "Event, " + humanize.Moment(at), Figure: dueText(at, b.now), at: at}
 		if answer := answers[e.EventID]; answer != "not_responded" {
 			l.Note = startUpper(module.HumanizeEnum(answer))

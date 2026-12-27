@@ -4212,6 +4212,7 @@
       crumbSystem.textContent = solar.i < 0 ? "" : S.n[solar.i];
       el.classList.toggle("map-tactical", inRegion);
       el.classList.toggle("map-inside", solar.i >= 0);
+      [].forEach.call(el.querySelectorAll(".map-layers, .map-intel-toggle, .map-mine"), function (b) { b.inert = solar.i >= 0; });
       updateCard();
     }
     function hint(text) {

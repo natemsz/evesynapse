@@ -135,6 +135,7 @@
 .map-inside .map-crumb-region { color: var(--muted); }
 /* Inside a system the canvas is covered: what acts on it steps aside. */
 .map-inside :is(.map-shot, .map-legend, .map-side, [data-map-3d]) { display: none; }
+.map-bar [inert] { opacity: 0.35; }
 .map-crumb-sep { color: var(--muted); }
 .map-crumb-region {
   color: var(--text-bright);

@@ -126,7 +126,9 @@
      livefeed.go) renders them again for open streams. */}}
 {{define "kb-stats"}}
 <div class="l-split kb-stats" data-narrow="figures" aria-label="{{.Stats.AriaLabel}}">
-  {{if .Stats.Scoped}}
+  {{if .Stats.Uncounted}}
+  <div class="l-stat"><span class="l-stat-label">Kills and losses</span><span class="l-stat-value text">Did not load</span><span class="l-stat-sub">{{.Stats.ScopeNote}}</span></div>
+  {{else if .Stats.Scoped}}
   <div class="l-stat"><span class="l-stat-label">Kills</span><span class="l-stat-value">{{battleNum .Stats.Kills}}</span><span class="l-stat-sub">{{if .Stats.HasSolo}}{{battleNum .Stats.Solo}} solo · {{end}}{{.Stats.ScopeNote}}{{with .Stats.EverKills}} · {{.}} all time{{end}}</span></div>
   <div class="l-stat"><span class="l-stat-label">Losses</span><span class="l-stat-value">{{battleNum .Stats.Losses}}</span><span class="l-stat-sub">{{.Stats.ScopeNote}}{{with .Stats.EverLosses}} · {{.}} all time{{end}}</span></div>
   {{if .Stats.ISKDestroyed}}<div class="l-stat"><span class="l-stat-label">ISK destroyed</span><span class="l-stat-value">{{.Stats.ISKDestroyed}}</span><span class="l-stat-sub">{{.Stats.ScopeNote}}{{with .Stats.EverISK}} · {{.}} all time{{end}}</span></div>{{end}}

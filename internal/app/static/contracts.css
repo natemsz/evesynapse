@@ -24,9 +24,6 @@
 .cs-searchbox :is(input, select) { min-height: calc(var(--control-h) - 2px); }
 .cs-searchbox input[type="search"] { flex: 1; min-width: 0; border: 0; border-radius: var(--r-xs) 0 0 var(--r-xs); background: transparent; }
 .cs-searchbox select { border: 0; border-left: 1px solid var(--box-edge); border-radius: 0 var(--r-xs) var(--r-xs) 0; background: transparent; max-width: 9.5rem; }
-/* The type switch: its checkboxes keep the form working. */
-.cs-types > label { position: relative; }
-.cs-types input { position: absolute; opacity: 0; pointer-events: none; }
 /* Deals only: green before it is touched, since it is about a gain. On,
    its edge goes to full strength and it glows. */
 .cs-deals { position: relative; display: inline-flex; align-items: center; gap: 0.5rem; min-height: var(--control-h); padding-block: 0; border-color: color-mix(in srgb, var(--good) 55%, transparent); color: var(--good); font-size: var(--fs-xs); cursor: pointer; transition: border-color var(--t-quick) ease, box-shadow var(--t-quick) ease; }

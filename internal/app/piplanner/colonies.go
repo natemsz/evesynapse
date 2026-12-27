@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -59,6 +60,8 @@ type planForm struct {
 	AllowBuy    bool    `json:"allowBuy"`
 	BuyMissing  bool    `json:"buyMissing"`
 	SellSurplus bool    `json:"sellSurplus"`
+	// Done is the colonies the player ticked off as set up in the game.
+	Done map[int]bool `json:"done,omitempty"`
 	// Pinned colonies: ones the player shaped in the colony view.
 	// A re-plan keeps them exactly and plans the rest around them.
 	Pinned []pinnedColony `json:"pinned,omitempty"`
@@ -76,10 +79,11 @@ type pinnedColony struct {
 // storedPlan is the solution with each colony's game template, made
 // at solve time.
 type storedPlan struct {
-	Solution  *piplan.Solution `json:"solution"`
-	Templates []string         `json:"templates"`
-	Prices    string           `json:"prices"`
-	MadeAt    time.Time        `json:"madeAt"`
+	Solution  *piplan.Solution   `json:"solution"`
+	Templates []string           `json:"templates"`
+	Pilots    []piplan.Character `json:"pilots,omitempty"` // who it was made for, with what each can run
+	Prices    string             `json:"prices"`
+	MadeAt    time.Time          `json:"madeAt"`
 }
 
 func defaultForm() planForm {
@@ -87,46 +91,60 @@ func defaultForm() planForm {
 		ResetHours: 24, HaulHours: 24, TaxPct: 10, SellSurplus: true, UseMine: true}
 }
 
-func clampF(v, lo, hi, def float64) float64 {
-	if math.IsNaN(v) || v < lo || v > hi {
-		return def
-	}
-	return v
-}
-
-func parseForm(r *http.Request) planForm {
-	f := defaultForm()
-	num := func(k string, def float64) float64 {
-		v, err := strconv.ParseFloat(strings.TrimSpace(r.FormValue(k)), 64)
-		if err != nil {
-			return def
+// readForm takes the goal form's fields in v over the settings f it
+// starts from. A field that was not sent keeps its setting.
+func readForm(f planForm, v url.Values) planForm {
+	amount := func(k string, into *float64, lo, hi float64) {
+		if n, err := strconv.ParseFloat(strings.TrimSpace(v.Get(k)), 64); err == nil && n >= lo && n <= hi {
+			*into = n
 		}
-		return v
 	}
-	if p := strings.TrimSpace(r.FormValue("product")); p != "" {
+	whole := func(k string, into *int, lo, hi float64) {
+		n := float64(*into)
+		amount(k, &n, lo, hi)
+		*into = int(n)
+	}
+	if p := strings.TrimSpace(v.Get("product")); p != "" {
 		f.Product = p
 	}
-	f.PerDay = clampF(num("perday", 0), 0, 1e7, 0)
-	f.UseMine = r.FormValue("source") != "pilots"
-	for _, raw := range r.Form["chars"] {
-		if id, err := strconv.ParseInt(raw, 10, 64); err == nil && id > 0 {
-			f.CharIDs = append(f.CharIDs, id)
+	if v.Has("perday") {
+		f.PerDay = 0 // left empty: as many as the planets allow
+		amount("perday", &f.PerDay, 0, 1e7)
+	}
+	if v.Has("source") {
+		f.UseMine = v.Get("source") != "pilots"
+	}
+	if v.Has("scope") {
+		f.CharIDs = nil
+		for part := range strings.SplitSeq(v.Get("scope"), ",") {
+			if id, err := strconv.ParseInt(part, 10, 64); err == nil && id > 0 {
+				f.CharIDs = append(f.CharIDs, id)
+			}
 		}
 	}
-	f.Pilots = int(clampF(num("pilots", 1), 1, 20, 1))
-	f.PlanetsEach = int(clampF(num("planets_each", 6), 1, 6, 6))
-	f.CCLevel = int(clampF(num("cc", 5), 0, 5, 5))
-	f.HomeID, _ = strconv.ParseInt(r.FormValue("home_id"), 10, 64)
-	f.HomeName = strings.TrimSpace(r.FormValue("home"))
-	f.Jumps = int(clampF(num("jumps", 2), 0, 5, 2))
-	f.Adapt = r.FormValue("mode") == "adapt"
-	f.ResetHours = clampF(num("reset", 24), 1, 336, 24)
-	f.HaulHours = clampF(num("haul", 24), 1, 336, 24)
-	f.TaxPct = clampF(num("tax", 10), 0, 100, 10)
-	f.Peak = clampF(num("peak", 0), 50, 50000, 0)
-	f.AllowBuy = r.FormValue("buy") == "1"
-	f.BuyMissing = r.FormValue("buy") == "missing"
-	f.SellSurplus = r.FormValue("surplus") == "1"
+	whole("pilots", &f.Pilots, 1, 20)
+	whole("planets_each", &f.PlanetsEach, 1, 6)
+	whole("cc", &f.CCLevel, 0, 5)
+	if v.Has("home") {
+		f.HomeName = strings.TrimSpace(v.Get("home"))
+		f.HomeID, _ = strconv.ParseInt(v.Get("home_id"), 10, 64)
+	}
+	whole("jumps", &f.Jumps, 0, 5)
+	if v.Has("mode") {
+		f.Adapt = v.Get("mode") == "adapt"
+	}
+	amount("reset", &f.ResetHours, 1, 336)
+	amount("haul", &f.HaulHours, 1, 336)
+	amount("tax", &f.TaxPct, 0, 100)
+	if v.Has("peak") {
+		f.Peak = 0 // left empty: typical for each planet's space
+		amount("peak", &f.Peak, 50, 50000)
+	}
+	if v.Has("buy") {
+		f.AllowBuy = v.Get("buy") == "1"
+		f.BuyMissing = v.Get("buy") == "missing"
+		f.SellSurplus = v.Get("surplus") == "1"
+	}
 	return f
 }
 
@@ -140,7 +158,7 @@ func HandleSolve(deps module.Deps) http.HandlerFunc {
 			http.Error(w, "bad form", http.StatusBadRequest)
 			return
 		}
-		f := parseForm(r)
+		f, back := readForm(defaultForm(), r.PostForm), "/industry/pi/"
 		// A re-plan from the colony view: the base plan's settings,
 		// with the colonies the player shaped pinned.
 		if base := strings.TrimSpace(r.FormValue("base")); base != "" {
@@ -148,7 +166,7 @@ func HandleSolve(deps module.Deps) http.HandlerFunc {
 				var old planForm
 				if json.Unmarshal(row.Request, &old) == nil {
 					f = old
-					f.Pinned = nil
+					f.Pinned, f.Done = nil, nil
 				}
 			}
 			if raw := r.FormValue("pins"); raw != "" {
@@ -161,21 +179,29 @@ func HandleSolve(deps module.Deps) http.HandlerFunc {
 					}
 				}
 			}
+		} else {
+			// What was typed stays in the form when the plan fails.
+			back += "?" + r.PostForm.Encode()
+			if r.PostForm.Get("scope") == "none" {
+				deps.Flash(ctx, "Pick at least one character to plan for.")
+				http.Redirect(w, r, back, http.StatusSeeOther)
+				return
+			}
 		}
 		token, err := solveAndStore(ctx, deps, r, f)
 		if err != nil {
 			logging.Errorf("piplanner: solve: %v", err)
 			deps.Flash(ctx, "The plan could not be made: "+err.Error())
-			http.Redirect(w, r, "/industry/pi/", http.StatusSeeOther)
+			http.Redirect(w, r, back, http.StatusSeeOther)
 			return
 		}
 		deps.NoteActivity("pi_plan")
 		if module.FromScript(r) {
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]string{"token": token, "url": "/industry/pi/?plan=" + token + "#plan"})
+			_ = json.NewEncoder(w).Encode(map[string]string{"token": token, "url": "/industry/pi/?plan=" + token})
 			return
 		}
-		http.Redirect(w, r, "/industry/pi/?plan="+token+"#plan", http.StatusSeeOther)
+		http.Redirect(w, r, "/industry/pi/?plan="+token, http.StatusSeeOther)
 	}
 }
 
@@ -309,7 +335,7 @@ func solveAndStore(ctx context.Context, deps module.Deps, r *http.Request, f pla
 	if err != nil {
 		return "", err
 	}
-	plan := storedPlan{Solution: sol, Prices: priceLine, MadeAt: time.Now().UTC()}
+	plan := storedPlan{Solution: sol, Pilots: req.Characters, Prices: priceLine, MadeAt: time.Now().UTC()}
 	for _, c := range sol.Colonies {
 		t, terr := c.Colony.Template()
 		if terr != nil {
@@ -418,24 +444,40 @@ func existingColonies(ctx context.Context, deps module.Deps, chars []db.Characte
 	return out
 }
 
-// HandlePlanJSON serves a stored plan for the colony view.
+// planColony is one colony of a plan for the colony view, with what a
+// re-plan needs to keep it.
+type planColony struct {
+	colonyShown
+	Index    int            `json:"index"`
+	CharID   int64          `json:"charId,omitempty"`
+	System   string         `json:"system,omitempty"`
+	Jumps    int            `json:"jumps,omitempty"`
+	Existing bool           `json:"existing,omitempty"`
+	Colony   *piplan.Colony `json:"colony"`
+}
+
+// HandlePlanJSON serves a stored plan's colonies for the colony view.
 func HandlePlanJSON(deps module.Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		row, err := deps.DB().GetPIPlan(r.Context(), r.URL.Query().Get("plan"))
-		if err != nil {
-			if !errors.Is(err, pgx.ErrNoRows) {
+		var sp storedPlan
+		if err == nil {
+			err = json.Unmarshal(row.Solution, &sp)
+		}
+		if err != nil || sp.Solution == nil {
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				logging.Errorf("piplanner: read plan: %v", err)
 			}
 			http.NotFound(w, r)
 			return
 		}
+		cols := make([]planColony, len(sp.Solution.Colonies))
+		for i, c := range sp.Solution.Colonies {
+			cols[i] = planColony{colonyShown: sp.shown(i), Index: c.Index, CharID: c.CharID, System: c.System, Jumps: c.Jumps, Existing: c.Existing, Colony: c.Colony}
+		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "private, max-age=300")
-		_, _ = w.Write([]byte(`{"catalog":`))
-		_, _ = w.Write(catalogJSON())
-		_, _ = w.Write([]byte(`,"plan":`))
-		_, _ = w.Write(row.Solution)
-		_, _ = w.Write([]byte(`}`))
+		_ = json.NewEncoder(w).Encode(map[string]any{"catalog": json.RawMessage(catalogJSON()), "colonies": cols})
 	}
 }
 
@@ -494,17 +536,12 @@ func buildCatalog() {
 }
 
 // colonyAnswer is the colony view's recompute: the colony relinked,
-// its fit, its rates and its game template.
+// its fit, what it does and its game template.
 type colonyAnswer struct {
-	Colony   *piplan.Colony     `json:"colony"`
-	Fit      piplan.Fit         `json:"fit"`
-	Fits     bool               `json:"fits"`
-	Out      map[string]float64 `json:"out"`
-	In       map[string]float64 `json:"in"`
-	Template string             `json:"template"`
-	Crowded  []int              `json:"crowded"`
-	Arranged bool               `json:"arranged,omitempty"` // the optimizer moved structures
-	Error    string             `json:"error,omitempty"`
+	colonyShown
+	Colony   *piplan.Colony `json:"colony"`
+	Arranged bool           `json:"arranged,omitempty"` // the optimizer moved structures
+	Error    string         `json:"error,omitempty"`
 }
 
 // HandleColony recomputes one colony the player edited: links and
@@ -626,7 +663,39 @@ func HandleViewColony(deps module.Deps) http.HandlerFunc {
 			http.Redirect(w, r, back, http.StatusSeeOther)
 			return
 		}
-		http.Redirect(w, r, "/industry/pi/?plan="+token+"#colony-0", http.StatusSeeOther)
+		http.Redirect(w, r, planHref(token, 0), http.StatusSeeOther)
+	}
+}
+
+// HandleDone ticks a colony of a plan off as set up in the game, or takes
+// the tick back.
+func HandleDone(deps module.Deps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
+		r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+		token := r.FormValue("plan")
+		colony, err := strconv.Atoi(r.FormValue("colony"))
+		if err != nil || colony < 0 || colony > 1000 {
+			http.Error(w, "no such colony", http.StatusBadRequest)
+			return
+		}
+		n, err := deps.DB().SetPIPlanDone(ctx, db.SetPIPlanDoneParams{
+			Token: token, UserID: deps.UserID(ctx), Colony: strconv.Itoa(colony), Done: r.FormValue("done") == "1",
+		})
+		if err != nil {
+			logging.Errorf("piplanner: tick colony: %v", err)
+			http.Error(w, "The tick could not be saved.", http.StatusInternalServerError)
+			return
+		}
+		if n == 0 {
+			http.NotFound(w, r)
+			return
+		}
+		if module.FromScript(r) {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		http.Redirect(w, r, planHref(token, colony), http.StatusSeeOther)
 	}
 }
 
@@ -662,10 +731,11 @@ func recomputeColony(c *piplan.Colony, arrange bool) colonyAnswer {
 	} else {
 		piplan.Relink(c)
 	}
-	f := c.Fit()
 	out, in := piplan.ColonyRates(c)
 	t, err := c.Template()
-	ans := colonyAnswer{Colony: c, Fit: f, Fits: f.Fits(), Out: out, In: in, Template: t, Crowded: c.Crowded(), Arranged: moved}
+	ans := colonyAnswer{Colony: c, Arranged: moved, colonyShown: colonyShown{
+		Facts: colonyFacts(c, out, in), Fit: fitBars(c.Fit()), Template: t, Crowded: c.Crowded(),
+	}}
 	if err != nil {
 		ans.Error = err.Error()
 	}

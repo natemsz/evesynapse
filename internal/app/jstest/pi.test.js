@@ -100,7 +100,6 @@ function install(opts) {
       if (id === "pi-graph") return graphRoot;
       if (id === "pi-form") return form;
       if (id === "pi-wrap") return wrap;
-      if (id === "pi-product") return { value: "Broadcast Node", addEventListener(type, fn) { handlers["product:" + type] = fn; } };
       if (id === "pi-coverage") return verdict;
       return null;
     },
@@ -114,11 +113,12 @@ function install(opts) {
   };
   global.CustomEvent = class { constructor(type, init) { this.type = type; this.detail = init && init.detail; } };
   global.window = {
+    addEventListener() {},
     location: {
       search: "",
       set href(v) { net.navigated.push(v); }
     },
-    EveSynapseContent: { keepScroll(url) { net.replaced.push(url); } },
+    EveSynapseContent: { keepScroll(url) { net.replaced.push(url); }, stepTo(url) { net.replaced.push(url); } },
     fetch(url) {
       net.fetches.push(url);
       return Promise.resolve({ ok: true, text() { return Promise.resolve("PAGE"); } });
@@ -130,7 +130,7 @@ function install(opts) {
   };
   global.DOMParser = class {
     parseFromString() {
-      return { getElementById(id) { return id === "pi-wrap" ? { innerHTML: "NEW" } : null; } };
+      return { getElementById(id) { return id === "pi-wrap" ? { innerHTML: "NEW", querySelectorAll() { return [{ value: "Gas" }]; } } : null; } };
     }
   };
   global.Event = class { constructor(type, opts) { this.type = type; this.opts = opts; } };
@@ -161,7 +161,7 @@ test("coverage verdict and missing flags follow the checkboxes live", function (
   boxes[0].checked = false;
   boxes[1].checked = false;
   boxes[0].fire();
-  assert.match(verdict.textContent, /^No planet types selected/);
+  assert.match(verdict.textContent, /^No planet types ticked/);
   assert.strictEqual(verdict.className, "pi-coverage");
   assert.ok(!tiles["Autotrophs"].classes.has("missing"), "no flags with nothing selected");
 });
@@ -182,6 +182,7 @@ test("clicking a product recalculates in place and lets the product pick the pla
   assert.strictEqual(wrap.innerHTML, "NEW", "the planner region is swapped in place");
   assert.deepStrictEqual(net.navigated, [], "no navigation, no reload");
   assert.ok(net.replaced[0] && net.replaced[0].indexOf("cover") === -1, "the address keeps the settings, not the one-off cover");
+  assert.ok(/planets=Gas/.test(net.replaced[0]), "and the planets the server picked");
 });
 
 test("Recalculate recalculates in place with the planets as ticked", async function () {

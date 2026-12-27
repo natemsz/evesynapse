@@ -80,15 +80,6 @@ type piLineRow struct {
 	Spark     template.HTML // the unit price's hover card (The Forge's stored 30-day line)
 }
 
-type piColonyRow struct {
-	Title     string
-	Planet    string
-	Detail    string
-	CPU       string
-	Fits      bool
-	Breakdown []string
-}
-
 type piProfitRow struct {
 	Name      string
 	URL       string
@@ -103,12 +94,6 @@ type piPlannerView struct {
 	Targets        []string
 	Target         string
 	Amount         int64
-	AmountStr      string
-	CCLevel        int
-	Heads          int
-	Yield          int64
-	TaxPct         float64
-	TaxStr         string
 	PlanetChecks   []piPlanetCheck
 	OwnedNote      string
 	CoverageText   string
@@ -120,7 +105,6 @@ type piPlannerView struct {
 	GraphJSON      string // the graph as JSON, carried on a data attribute (no inline <script>: CSP)
 	HasPlan        bool
 	Lines          []piLineRow
-	Colonies       []piColonyRow
 	Revenue        string
 	RevenueBuy     string
 	RawCost        string
@@ -135,9 +119,6 @@ type piPlannerView struct {
 	ImportTax      string
 	PricesNote     string
 	PriceLine      string // the strip's provenance: where prices come from and how fresh
-	TargetTier     string
-	TargetTierKey  string
-	PlanetsText    string // the planet types ticked, for the summary strip
 	Profitable     []piProfitRow
 	FacilityNote   string
 	// The colony planner: the goal form and the open plan.
@@ -149,8 +130,7 @@ type piPlannerView struct {
 // PageData is the view model passed to piplanner.html.
 type PageData struct {
 	module.ShellData
-	PIPlanner      *piPlannerView
-	PIPlannerChars []module.CharLink
+	PIPlanner *piPlannerView
 }
 
 // Shell returns the embedded ShellData pointer for render.
@@ -165,84 +145,51 @@ func HandlePIPlanner(deps module.Deps) http.HandlerFunc {
 		data := PageData{ShellData: deps.PublicShell(ctx)} // public: no session needed
 		data.HeadMeta = deps.HeadMeta(module.PageMeta{Title: "PI Planner", Description: "Plan EVE Online planetary industry: chain extractors and factories from raw planet goods up to finished products, step by step.", CanonicalPath: "/industry/pi/"})
 
-		chars, active, links, err := deps.PickCharacter(ctx, r, "/industry/pi/")
-		if err != nil {
-			logging.Errorf("piplanner: list characters: %v", err)
-			data.Error = "Could not load PI planner data; check the server log."
-			deps.Render(ctx, w, http.StatusOK, "piplanner.html", &data)
-			return
-		}
-		// Standalone: no character is fine. When one
-		// exists, its colonies pre-fill the planet picker.
-		var ownedPlanets []string
-		ownedNote := ""
-		if links != nil && active.CharacterID != 0 {
-			data.PIPlannerChars = links
-			ownedPlanets, ownedNote = piOwnedPlanetTypes(ctx, deps, active)
-		}
-
 		q := r.URL.Query()
 		view := &piPlannerView{Targets: piplan.AllTargets()}
 		data.PIPlanner = view
 
-		// Target: ?product= is the page's one parameter (its form field,
-		// pi.js and every link in). ?target= is still read for links
-		// made before that was settled.
-		target := strings.TrimSpace(q.Get("product"))
-		if target == "" {
-			target = strings.TrimSpace(q.Get("target"))
-		}
-		// An open plan sets the product and the amounts.
+		// An open plan sets the product and the settings; the address can
+		// change them for the next one.
 		goal := defaultForm()
+		goal.Product = strings.TrimSpace(q.Get("target")) // links made before ?product= was settled
 		if token := planFromRequest(r); token != "" {
-			if pv, f, ok := loadPlan(ctx, deps, token); ok {
+			if pv, f, ok := loadPlan(ctx, deps, w, r, token); ok {
 				view.Plan, goal = pv, f
-				target = f.Product
 				data.HeadMeta = deps.HeadMeta(module.PageMeta{Title: "PI plan: " + f.Product, Description: "A planetary industry colony plan: which planets, what each builds and what moves between them.", CanonicalPath: "/industry/pi/"})
 			} else {
 				data.Error = "That plan was not found. Plans made without an account are kept for 30 days."
 			}
 		}
-		if target == "" {
-			target = "Broadcast Node"
+		made := goal
+		goal = readForm(goal, q)
+		if view.Plan != nil {
+			goal.Product = made.Product
 		}
 		// Validate against the catalog; unknown falls back.
-		if _, ok := piplan.AllCommodities[target]; !ok || piplan.TierOf(target) == piplan.TierRaw {
-			target = "Broadcast Node"
+		if _, ok := piplan.AllCommodities[goal.Product]; !ok || piplan.TierOf(goal.Product) == piplan.TierRaw {
+			goal.Product = "Broadcast Node"
 		}
+		target := goal.Product
 		view.Target = target
-		goal.Product = target
-		view.Goal = buildGoal(ctx, deps, chars, goal)
+		var picked []int64
+		view.Goal, picked = buildGoal(ctx, deps, r, goal)
+		view.Goal.Changed = view.Plan != nil && !sameSettings(goal, made)
 		view.PlanTab = view.Plan != nil || q.Get("tab") != "materials"
 
+		// Materials for one day of what is planned.
 		view.Amount = 10
 		if n, err := strconv.ParseInt(q.Get("amount"), 10, 64); err == nil && n >= 1 && n <= 100000 {
 			view.Amount = n
+		} else if view.Plan != nil && view.Plan.Made >= 1 {
+			view.Amount = int64(math.Round(view.Plan.Made))
+		} else if goal.PerDay >= 1 {
+			view.Amount = int64(math.Round(goal.PerDay))
 		}
-		if view.Plan != nil && q.Get("amount") == "" {
-			// Materials for one day of the plan's output.
-			if n, err := strconv.ParseFloat(strings.ReplaceAll(view.Plan.PerDay, ",", ""), 64); err == nil && n >= 1 {
-				view.Amount = int64(math.Round(n))
-			}
-		}
-		view.AmountStr = strconv.FormatInt(view.Amount, 10)
-		view.CCLevel = 5
-		if n, err := strconv.Atoi(q.Get("cc")); err == nil && n >= 0 && n <= 5 {
-			view.CCLevel = n
-		}
-		view.Heads = 10
-		if n, err := strconv.Atoi(q.Get("heads")); err == nil && n >= 1 && n <= 10 {
-			view.Heads = n
-		}
-		view.Yield = 12000
-		if n, err := strconv.ParseInt(q.Get("yield"), 10, 64); err == nil && n >= 100 && n <= 1000000 {
-			view.Yield = n
-		}
-		view.TaxPct = 10
-		if f, err := strconv.ParseFloat(q.Get("tax"), 64); err == nil && f >= 0 && f <= 100 {
-			view.TaxPct = f
-		}
-		view.TaxStr = strconv.FormatFloat(view.TaxPct, 'f', -1, 64)
+
+		// No character is fine. The colonies of the ones picked fill in
+		// the planet types.
+		ownedPlanets, ownedNote := piOwnedPlanetTypes(ctx, deps, picked)
 
 		// Selected planets: ?cover=1 (a product just picked) ticks the
 		// minimal cover for the target, so the page shows which planet
@@ -292,15 +239,8 @@ func HandlePIPlanner(deps module.Deps) http.HandlerFunc {
 
 		prices, buyPrices, ids, priceLine, priceNote := piPricesByNameSides(ctx, deps, time.Now())
 		view.PriceLine, view.PricesNote = priceLine, priceNote
-		view.TargetTier = string(piplan.TierOf(target))
-		view.TargetTierKey = strings.ToLower(view.TargetTier)
-		view.PlanetsText = strings.Join(selList, ", ")
 
-		settings := piplan.Settings{
-			CCLevel: view.CCLevel, HeadsPerECU: view.Heads,
-			ECUYield: float64(view.Yield), TaxRate: view.TaxPct / 100, Hours: 24,
-			Volumes: VolumesByName(ctx, deps),
-		}
+		settings := piplan.Settings{TaxRate: goal.TaxPct / 100, CCLevel: goal.CCLevel, Hours: 24, Volumes: VolumesByName(ctx, deps)}
 		plan, perr := piplan.PlanFor(target, view.Amount, settings, prices)
 		if perr != nil {
 			data.Error = perr.Error()
@@ -325,7 +265,7 @@ func HandlePIPlanner(deps module.Deps) http.HandlerFunc {
 			view.CoverageText = fmt.Sprintf("Covered: your %d selected planet type(s) supply all %d raw resources.", len(selList), len(cov.Required))
 			view.CoverageClass = "pos"
 		} else if len(selList) == 0 {
-			view.CoverageText = "No planet types selected. Tick planets above to check coverage."
+			view.CoverageText = "No planet types ticked. Tick some to check what they supply."
 			view.CoverageClass = ""
 		} else {
 			view.CoverageText = fmt.Sprintf("Not covered: %d of %d raw resources available.", len(cov.Covered), len(cov.Required))
@@ -354,28 +294,37 @@ func HandlePIPlanner(deps module.Deps) http.HandlerFunc {
 	}
 }
 
-func piOwnedPlanetTypes(ctx context.Context, deps module.Deps, ch db.Character) ([]string, string) {
-	var colonies esi.Colonies
-	if !deps.LoadSnapshot(ctx, ch.CharacterID, esi.SnapPlanets, &colonies) {
-		if deps.PINotEnabled(ctx, ch) {
-			return nil, "Planetary scope not enabled for this character yet. Re-link to pre-fill from your colonies. You can still plan standalone."
+// piOwnedPlanetTypes is the planet types the given characters have colonies
+// on, and the note that says so.
+func piOwnedPlanetTypes(ctx context.Context, deps module.Deps, chars []int64) ([]string, string) {
+	if len(chars) == 0 {
+		return nil, ""
+	}
+	rows, err := deps.DB().ListSnapshotsForUser(ctx, db.ListSnapshotsForUserParams{UserID: deps.UserID(ctx), Kinds: []string{esi.SnapPlanets}})
+	if err != nil {
+		logging.Errorf("piplanner: read colonies: %v", err)
+	}
+	synced, types := 0, map[string]bool{}
+	for _, row := range rows {
+		var colonies esi.Colonies
+		if !slices.Contains(chars, row.CharacterID) || json.Unmarshal([]byte(row.Payload), &colonies) != nil {
+			continue
 		}
-		return nil, "Your colonies are still syncing. Plan without them for now, or check back after the next sync."
-	}
-	seen := map[string]bool{}
-	var out []string
-	for _, c := range colonies {
-		t := module.DisplayPlanetType(c.PlanetType)
-		if t != "" && !seen[t] {
-			seen[t] = true
-			out = append(out, t)
+		synced++
+		for _, c := range colonies {
+			if t := module.DisplayPlanetType(c.PlanetType); t != "" {
+				types[t] = true
+			}
 		}
 	}
-	slices.Sort(out)
-	if len(out) == 0 {
-		return nil, "No colonies yet for this character. Plan standalone below."
+	out := slices.Sorted(maps.Keys(types))
+	switch {
+	case synced == 0:
+		return nil, "No colonies are synced for these characters. They need planetary access: link them again to grant it. You can plan without it."
+	case len(out) == 0:
+		return nil, "These characters run no colonies yet."
 	}
-	return out, fmt.Sprintf("Pre-filled from %s's colonies (%s). Tick/untick to what-if other planets.", ch.Name, strings.Join(out, ", "))
+	return out, "Ticked from the colonies you run: " + strings.Join(out, ", ") + "."
 }
 
 // VolumesByName reads every PI commodity's volume from the
@@ -557,6 +506,9 @@ func fillPIPlanDisplay(view *piPlannerView, plan *piplan.Plan, ids map[string]in
 			Needed: formatQty(ln.Needed), PerHour: formatQty(ln.PerHour),
 			Volume: fmt.Sprintf("%.1f m³", ln.Volume),
 		}
+		if ln.Volume >= 1000 {
+			row.Volume = wholeQty(ln.Volume) + " m³"
+		}
 		if ln.Tier == piplan.TierRaw {
 			row.Factories = "—"
 			row.Facility = "Extractor"
@@ -572,13 +524,6 @@ func fillPIPlanDisplay(view *piPlannerView, plan *piplan.Plan, ids map[string]in
 			row.Price, row.Value = "—", "—"
 		}
 		view.Lines = append(view.Lines, row)
-	}
-	for _, c := range plan.Colonies {
-		view.Colonies = append(view.Colonies, piColonyRow{
-			Title: c.Title, Planet: c.Planet, Detail: c.Detail,
-			CPU:  fmt.Sprintf("CPU %s / %s tf · Power %s / %s MW", esi.FormatInt(c.CPUUsed), esi.FormatInt(c.CPUCap), esi.FormatInt(c.PGUsed), esi.FormatInt(c.PGCap)),
-			Fits: c.Fits, Breakdown: c.Breakdown,
-		})
 	}
 	view.Revenue = isk(plan.Revenue, plan.RevenueKnown)
 	view.RawCost = isk(plan.RawCost, plan.RawCostKnown)
@@ -597,9 +542,10 @@ func fillPIPlanDisplay(view *piPlannerView, plan *piplan.Plan, ids map[string]in
 	view.ImportTax = isk(plan.ImportTax, true)
 }
 
+// formatQty keeps a tenth on a small amount only.
 func formatQty(f float64) string {
-	if f == math.Trunc(f) {
-		return esi.FormatInt(int64(f))
+	if f == math.Trunc(f) || f >= 1000 {
+		return wholeQty(f)
 	}
 	return fmt.Sprintf("%.1f", f)
 }
@@ -816,6 +762,7 @@ var Module = module.Module{
 		r.With(deps.AnonSim()).Post("/industry/pi/solve", HandleSolve(deps))
 		r.With(deps.AnonPages()).Get("/industry/pi/plan.json", HandlePlanJSON(deps))
 		r.With(deps.AnonSim()).Post("/industry/pi/colony", HandleColony(deps))
+		r.With(deps.AnonSim()).Post("/industry/pi/done", HandleDone(deps))
 		r.Get("/industry/pi/colony-view", HandleViewColony(deps))
 		r.With(deps.AnonPages()).Get("/industry/pi/systems", HandleSystemSuggest(deps))
 	},

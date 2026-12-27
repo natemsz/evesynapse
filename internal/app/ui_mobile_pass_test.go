@@ -97,7 +97,7 @@ func TestCoarsePointerTapFloor(t *testing.T) {
 	if !strings.Contains(block, "min-height: 2.5rem;") {
 		t.Error("the coarse-pointer block lost the 2.5rem floor")
 	}
-	for _, sel := range []string{".chip", ".l-seg > *", ".ap-preset", ".ap-hub", ".ap-samplebtn", ".btn.small"} {
+	for _, sel := range []string{".chip", ".l-seg > *", ".ap-preset", ".ap-hub", ".btn.small"} {
 		if !strings.Contains(block, sel) {
 			t.Errorf("the coarse-pointer floor no longer covers %s", sel)
 		}

@@ -567,12 +567,11 @@ func TestAppraisalToolPageAndBadShare(t *testing.T) {
 		"A pasted EFT fit appraises the ship, its fitted modules and charges, and the drones and cargo the fit lists",
 		"Mutated (abyssal) items appraise too",
 		`<textarea id="ap-items" name="items" rows="10" autofocus`, "data-clear-appraise>Clear</button>",
-		// The workbench layout: sample loaders in the head, the
-		// how-to-paste instructions behind their toggle, the
-		// exclusion drawer, and the basis controls with
-		// percent presets.
-		"Load a sample paste:", `data-ap-sample="haul"`, "How to paste &amp; how pricing works",
-		"One item per line", "Or paste straight from the game", "Whole fits work too",
+		// The workbench layout: what can be pasted beside the form,
+		// each kind with its sample, the exclusion drawer, and the
+		// basis controls with percent presets.
+		"What you can paste", `data-ap-sample="haul"`,
+		"One item per line", "Or paste straight from the game", "Whole fits",
 		"never the in-game guide average", "reported unpriced rather than guessed",
 		"Optional: Exclude items", "Valuation hub", "Percent modifier",
 		`data-ap-pct="90"`, "Quantity multiplier", "Appraise paste")

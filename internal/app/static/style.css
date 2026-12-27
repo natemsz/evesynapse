@@ -4818,8 +4818,8 @@ thead th {
    buttons. The rule lives entirely inside the coarse-pointer
    query, fine pointers keep the compact metrics untouched. */
 @media (hover: none), (pointer: coarse) {
-  .chip, .l-seg > *, .ap-preset, .ap-hub, .ap-samplebtn, .btn.small { min-height: 2.5rem; }
-  .chip, .ap-preset, .ap-hub, .ap-samplebtn { display: inline-flex; align-items: center; justify-content: center; }
+  .chip, .l-seg > *, .ap-preset, .ap-hub, .btn.small { min-height: 2.5rem; }
+  .chip, .ap-preset, .ap-hub { display: inline-flex; align-items: center; justify-content: center; }
 }
 
 /* The shared SVG defs (the nav glyph gradient) render once at

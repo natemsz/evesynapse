@@ -616,6 +616,8 @@ func (s *corpStubTransport) RoundTrip(req *http.Request) (*http.Response, error)
 		return respond(http.StatusOK, `[]`)
 	case strings.HasSuffix(path, "/assets/"):
 		return respond(http.StatusOK, `[]`)
+	case strings.HasSuffix(path, "/divisions/"):
+		return respond(http.StatusOK, `{}`)
 	case strings.HasSuffix(path, "/structures/"):
 		return respond(http.StatusOK, `[]`)
 	case strings.HasSuffix(path, "/killmails/recent/"):

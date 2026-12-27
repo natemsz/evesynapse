@@ -3,11 +3,9 @@
    chart fills included, so the page follows the account's
    color scheme like the rest of the site. */
 
-/* The ESI tab's per-family tiles: a family's tile is wide
-   enough for its tallies on one line, and its meter sits
-   under them at the tile's full width. */
-.an-families { --l-tile: 12.5rem; }
-.an-families .an-bar-svg { width: 100%; margin-top: .5rem; }
+/* The ESI tab's per-family tiles: the meter sits under a family's
+   tallies, at the tile's full width. */
+.an-families .an-bar-svg { flex: none; width: 100%; margin-top: .5rem; }
 
 /* Two panels side by side only while each gets 30rem; the zero
    track minimum keeps a chart's own width from pushing a column
@@ -148,9 +146,8 @@ html[data-vision] {
   gap: 0.5rem 0.9rem;
   margin-bottom: 0.65rem;
 }
-.an-kv .k-l { font-size: var(--fs-2xs); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.an-kv .k-v { font-family: var(--font-num); font-size: var(--fs-xl); color: var(--text-bright); }
-.an-kv .k-s { font-size: var(--fs-xs); color: var(--muted); }
+/* A stat tile without the box: the card around it is the frame. */
+.an-kv { --fs-stat: var(--fs-xl); --l-stat-fit: 13cqw; display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; container-type: inline-size; }
 .an-seg-bar { display: block; width: 100%; height: 0.55rem; border-radius: var(--r-xs); overflow: hidden; background: rgb(255 255 255 / 0.05); margin: 0.45rem 0 0.65rem; }
 
 /* Compact list rows for Overview's Notices and Health & Shield cards so

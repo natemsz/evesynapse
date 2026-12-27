@@ -684,8 +684,9 @@ ORDER BY size_bytes DESC LIMIT sqlc.arg(lim);
 -- owning tables, each with an indexed window predicate.
 -- ---------------------------------------------------------------------
 
--- name: StatsSignupsByDay :many
-SELECT date_trunc('day', created_at)::timestamptz AS day, count(*)::bigint AS signups
+-- name: StatsSignupsSeries :many
+SELECT (to_timestamp(floor(extract(epoch FROM created_at) / sqlc.arg(step_seconds)::float8) * sqlc.arg(step_seconds)::float8))::timestamptz AS bucket,
+       count(*)::bigint AS signups
 FROM users
 WHERE created_at >= sqlc.arg(from_ts)::timestamptz
 GROUP BY 1 ORDER BY 1;

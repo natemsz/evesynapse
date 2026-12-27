@@ -378,7 +378,7 @@ func (app *Application) buildAdminUsage(ctx context.Context, rangeKey, rawAudien
 	}
 
 	// 2. Human traffic over time (signed vs public stacked bars).
-	buckets := int(b.to.Sub(b.from).Seconds()) / int(b.rng.Step)
+	buckets := b.bars()
 	if buckets > 0 {
 		series := [][]int64{make([]int64, buckets), make([]int64, buckets)}
 		var anySeries bool
@@ -421,7 +421,7 @@ func (app *Application) buildAdminUsage(ctx context.Context, rangeKey, rawAudien
 				barSeries = append(barSeries, adminBarSeries{Label: "Signed up", BarClass: "an-s2", SwatchClass: "an-sw-a", Values: series[0]})
 			}
 			if audKey == usageViewTogether || audKey == usageViewPublic {
-				barSeries = append(barSeries, adminBarSeries{Label: "Public", BarClass: "an-ph-warming", SwatchClass: "an-sw-c", Values: series[1]})
+				barSeries = append(barSeries, adminBarSeries{Label: "Public", BarClass: "an-ph-warming", SwatchClass: "an-ph-warming", Values: series[1]})
 			}
 			v.TrafficChart = stackedBarsChartSVG(barSeries, 1180, 200, dates, xTicks, audLbl, esi.FormatInt)
 		} else {
@@ -468,7 +468,7 @@ func (app *Application) buildAdminUsage(ctx context.Context, rangeKey, rawAudien
 			hSeries = append(hSeries, adminBarSeries{Label: "Signed up", BarClass: "an-s2", SwatchClass: "an-sw-a", Values: hourSeries[0]})
 		}
 		if audKey == usageViewTogether || audKey == usageViewPublic {
-			hSeries = append(hSeries, adminBarSeries{Label: "Public", BarClass: "an-ph-warming", SwatchClass: "an-sw-c", Values: hourSeries[1]})
+			hSeries = append(hSeries, adminBarSeries{Label: "Public", BarClass: "an-ph-warming", SwatchClass: "an-ph-warming", Values: hourSeries[1]})
 		}
 		v.HourChart = stackedBarsChartSVG(hSeries, 560, 155, hDates, [3]string{"00:00", "12:00 UTC", "23:00"}, "by hour of day", esi.FormatInt)
 		peakH, peakN := 0, int64(0)

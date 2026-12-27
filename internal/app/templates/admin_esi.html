@@ -8,7 +8,7 @@
 {{with .ESIDetails}}
 <p class="an-note prose">This instance's ESI traffic, worker cycle history, data freshness, backlogs, and shared-cache swarm. Live worker cycle details and character sync controls are on <a href="/admin/sync/">Sync</a>.</p>
 
-<section class="l-panel spanall">
+<section class="l-panel l-stack spanall">
 <h2>ESI right now</h2>
 <div class="l-split">
 <div class="l-stat"><span class="l-stat-label">Successful ESI calls · last 5 minutes</span><span class="l-stat-value">{{.NowOK}}</span><span class="l-stat-sub">{{.NowOKDelta}} on the previous 5 minutes</span></div>
@@ -18,7 +18,7 @@
 {{else}}<p class="an-note prose">{{.NowNote}}</p>{{end}}
 </section>
 
-<section class="l-panel spanall">
+<section class="l-panel l-stack spanall">
 <h2>Worker backlogs</h2>
 {{if .Backlogs}}<div class="l-split">
 {{range .Backlogs}}<div class="l-stat"><span class="l-stat-label">{{.Name}}</span><span class="l-stat-value">{{.Depth}}</span><span class="l-stat-sub">{{.Delta}}</span>{{if .Spark}}{{.Spark}}{{end}}</div>
@@ -51,7 +51,7 @@
 </section>
 </div>
 
-<section class="l-panel spanall">
+<section class="l-panel l-stack spanall">
 <h2>ESI calls · {{.Word}}</h2>
 {{if .ESIBars}}<div class="l-split an-families">
 {{range .ESIBars}}<div class="l-stat"><span class="l-stat-label">{{.Name}}</span><span class="l-stat-sub an-mono">{{.Value}}</span>{{.Bar}}</div>

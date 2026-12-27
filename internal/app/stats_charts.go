@@ -126,7 +126,11 @@ func multiAreaChartSVGWithTips(
 	if n == 0 {
 		return ""
 	}
-	const topPad, bottomPad = 14.0, 20.0
+	const topPad = 14.0
+	bottomPad := 20.0
+	if xTicks == ([3]string{}) {
+		bottomPad = 1 // no dates to leave room for
+	}
 	plotH := height - topPad - bottomPad
 	xAt := func(i int) float64 {
 		if n == 1 {
@@ -353,7 +357,11 @@ func stackedBarsChartSVG(
 	if maxTotal == 0 {
 		return ""
 	}
-	const topPad, bottomPad = 14.0, 20.0
+	const topPad = 14.0
+	bottomPad := 20.0
+	if xTicks == ([3]string{}) {
+		bottomPad = 1 // no dates to leave room for
+	}
 	plotH := height - topPad - bottomPad
 	slot := width / float64(buckets)
 	barW := slot * 0.80
@@ -497,7 +505,7 @@ func phaseBarSVG(segs []analyticsPhaseSeg) template.HTML {
 
 // barsSVG renders simple vertical bars (growth) inside the native
 // .pchart frame.
-func barsSVG(values []int64, class string, width, height float64, dates []string, xTicks [3]string) template.HTML {
+func barsSVG(values []int64, class string, width, height float64, dates []string, xTicks [3]string, legendNote string) template.HTML {
 	if len(values) == 0 {
 		return ""
 	}
@@ -506,5 +514,5 @@ func barsSVG(values []int64, class string, width, height float64, dates []string
 		BarClass:    class,
 		SwatchClass: "an-sw-a",
 		Values:      values,
-	}}, width, height, dates, xTicks, "per day", nil)
+	}}, width, height, dates, xTicks, legendNote, nil)
 }

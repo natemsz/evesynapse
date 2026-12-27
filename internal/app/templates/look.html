@@ -65,7 +65,7 @@
 {{with .Watched}}<p class="warn-note">Known hostile in {{range $i, $w := .}}{{if $i}}, {{end}}<a href="/intel/channels/{{$w.ChannelID}}/">{{$w.Channel}}</a>{{with $w.Note}} ({{.}}){{end}}{{end}}.</p>{{end}}
 {{if .Any}}
 <div class="slotsec"><h4>Kills and losses</h4>
-  <p class="l-note">{{if .ProfileBacked}}Every recorded kill and loss{{with .UpdatedAgo}}, updated {{.}}{{end}}{{else}}Public kills, last 90 days{{with .Ever}} · {{.}} all time{{end}}{{end}}</p>
+  <p class="l-note">{{if .ProfileBacked}}Every recorded kill and loss{{with .UpdatedAgo}}, updated {{.}}{{end}}{{else}}{{with .Lately}}Last 90 days: {{.}}{{else}}Public kills, last 90 days{{end}}{{with .Ever}}. All time: {{.}}{{end}}{{end}}</p>
   <dl class="insp-facts">
     <div><dt>Kills</dt><dd>{{battleNum .Kills}}{{if .Solo}} ({{battleNum .Solo}} solo){{end}}</dd></div>
     <div><dt>Losses</dt><dd>{{battleNum .Losses}}</dd></div>
@@ -81,7 +81,7 @@
 {{with .Systems}}<div class="slotsec"><h4>Hunts in <small>{{if $.ProfileBacked}}kills and losses, and the last one{{else}}kills and losses, last 90 days{{end}}</small></h4><dl class="insp-facts">{{range .}}<div><dt>{{secBadge .SecText .SecTier}} {{systemLink .ID .Name}}{{mapJump .ID .Name}}</dt><dd>{{.N}}{{with .Ago}} · {{.}}{{end}}</dd></div>{{end}}</dl></div>{{end}}
 {{with .Companions}}<div class="slotsec"><h4>Flies with <small>latest 200 kills</small></h4><dl class="insp-facts">{{range .}}<div><dt><a href="/pilot/?character={{.ID}}">{{.Name}}</a><br><small>{{or .AllianceName .CorpName}}</small></dt><dd>{{.N}}</dd></div>{{end}}</dl></div>{{end}}
 {{with .Recent}}<div class="slotsec"><h4>Latest kills and losses</h4><dl class="insp-facts">{{range .}}<div><dt><a href="/intel/kill/{{.KillmailID}}/">{{.Ship}}</a> {{if .Lost}}<span class="neg">lost</span>{{else}}<span class="pos">killed</span>{{end}}</dt><dd>{{secBadge .SecText .SecTier}} {{systemLink .SystemID .System}}{{mapJump .SystemID .System}} {{.Ago}}</dd></div>{{end}}</dl></div>{{end}}
-{{else}}<p class="l-note">No public kills or losses on our killboard in the last 90 days.{{with .Ever}} {{.}} all time.{{end}}</p>{{end}}
+{{else}}<p class="l-note">No public kills or losses on our killboard in the last 90 days.{{with .Ever}} All time: {{.}}.{{end}}</p>{{end}}
 {{with .Reports}}<div class="slotsec"><h4>Named in your channels <small>last 7 days</small></h4><dl class="insp-facts">{{range .}}<div><dt>{{secBadge .SecText .SecTier}} {{systemLink .SystemID .System}}{{mapJump .SystemID .System}} {{.Ago}}</dt><dd>{{.Text}}<br><small>{{.By}} · {{.Channel}}</small></dd></div>{{end}}</dl></div>{{end}}
 {{end}}
 

@@ -126,7 +126,8 @@ type pilotIntelView struct {
 	Losses     int64
 	ISK        string
 	ISKLost    string
-	Ever       string // all their kills and losses, beside a figure of the last 90 days
+	Lately     string // their kills and losses of the last 90 days
+	Ever       string // and of all time
 	LastSeen   *pilotKill
 	Ships      []pilotCount
 	Systems    []pilotCount
@@ -161,6 +162,10 @@ func (v *pilotIntelView) setISK(killed, lost float64) {
 	if lost > 0 {
 		v.ISKLost = humanize.ISKCompact(lost)
 	}
+}
+
+func killsAndLosses(kills, losses int64) string {
+	return fmt.Sprintf("%s kills, %s losses", esi.FormatInt(kills), esi.FormatInt(losses))
 }
 
 func pctOf(n, top int64) int {
@@ -198,11 +203,12 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 		if st, err := app.queries.GetKillEntityStats(ctx, db.GetKillEntityStatsParams{Kind: "character", EntityID: id, Since: since}); err == nil {
 			v.Kills, v.Solo, v.Losses = st.Kills, st.Solo, st.Losses
 			v.setISK(st.IskKilled, st.IskLost)
+			v.Lately = killsAndLosses(st.Kills, st.Losses)
 		} else {
 			logging.Warnf("pilot intel %d: stats: %v", id, err)
 		}
 		if st, err := app.pilotAllTimeStats(ctx, id, 0, 0); err == nil && st.Complete && st.Kills+st.Losses > 0 {
-			v.Ever = fmt.Sprintf("%s kills and %s losses", esi.FormatInt(st.Kills), esi.FormatInt(st.Losses))
+			v.Ever = killsAndLosses(st.Kills, st.Losses)
 		}
 	}
 	historyRead := app.pilotHistoryRead(ctx, id)

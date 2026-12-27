@@ -199,23 +199,21 @@
         </details>
       </div>{{end}}
     </nav>
-    <div class="sidebar-account{{if .LoggedIn}} has-character{{end}}">
-      <div class="sidebar-character">
-        <span class="who">{{if .LoggedIn}}Signed in{{if .CharacterName}} as {{.CharacterName}}{{end}}{{if .Demo}} <span class="badge demo">Demo</span>{{end}}{{else}}Not signed in{{end}}</span>
-        {{if and .LoggedIn .Switcher}}
-        <details class="branch switcher">
-          <summary>Switch Character</summary>
-          <div class="menu">
-            {{range .Switcher}}
-            <a href="/characters/switch?character={{.ID}}"{{if .Active}} class="active"{{end}}><img class="portrait" src="{{.PortraitURL}}" alt="" width="24" height="24"> {{.Name}}{{if .Tags}} <small>· {{.Tags}}</small>{{end}}{{if .Relink}} <small>· re-link needed</small>{{end}}</a>
-            {{end}}
-            <a href="/auth/link">Link Another Character</a>
-            <a href="/characters/">Manage Characters</a>
-          </div>
-        </details>
-        {{end}}
-      </div>
-    </div>
+    {{if .LoggedIn}}<div class="sidebar-account">
+      <span class="who">Signed in{{if .CharacterName}} as {{.CharacterName}}{{end}}{{if .Demo}} <span class="badge demo">Demo</span>{{end}}</span>
+      {{if .Switcher}}
+      <details class="branch switcher">
+        <summary>Switch Character</summary>
+        <div class="menu">
+          {{range .Switcher}}
+          <a href="/characters/switch?character={{.ID}}"{{if .Active}} class="active"{{end}}><img class="portrait" src="{{.PortraitURL}}" alt="" width="24" height="24"> {{.Name}}{{if .Tags}} <small>· {{.Tags}}</small>{{end}}{{if .Relink}} <small>· re-link needed</small>{{end}}</a>
+          {{end}}
+          <a href="/auth/link">Link Another Character</a>
+          <a href="/characters/">Manage Characters</a>
+        </div>
+      </details>
+      {{end}}
+    </div>{{end}}
       {{if .LoggedIn}}<div class="sidebar-account-footer">
         <button type="button" id="install-app" class="install-app navlink" data-tip="Install App" hidden><span class="nav-icon" aria-hidden="true"><svg width="17" height="17" class="nav-icon-svg" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-install"/></svg></span><span class="nav-label">Install App</span></button>
         <button type="button" id="status-open" class="navlink" data-tip="Checking ESI. Click for detailed stats." aria-haspopup="dialog" aria-controls="status-modal"><span class="nav-icon" aria-hidden="true"><span class="status-dot is-pending" id="status-dot"></span></span><span class="nav-label">ESI status</span></button>

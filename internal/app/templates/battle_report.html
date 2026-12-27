@@ -58,6 +58,7 @@
   <summary>How this report is made</summary>
   <ul>
     <li>It uses public killmails only. A pilot who is on no killmail is not here, and neither is a kill nobody posted.</li>
+    <li>Awoxes are left out: kills where most of the attackers are in the victim's own alliance or corporation.</li>
     <li>Kills in one system are one battle while the same pilots and groups keep fighting, with pauses of up to 15 minutes.</li>
     <li>Sides come from who shot whom. An alliance, or a corporation without one, is on a side as a whole: the side it shot with the most.</li>
     <li>A group that shot at both sides, or flew with neither, is on a third side.</li>
@@ -88,7 +89,7 @@
 {{define "br-pilots"}}
 {{if .Best}}
 <section aria-labelledby="br-best-h">
-  <div class="l-panel-head"><h2 id="br-best-h">Most valuable kills</h2><p class="l-dim">The edge is the side that did the most damage</p></div>
+  <div class="l-panel-head"><h2 id="br-best-h">Most valuable kills</h2><p class="l-dim">The stripe is the color of the side that got the kill</p></div>
   <div class="br-best" data-narrow="swipe">{{range .Best}}{{template "br-loss-card" .}}{{end}}</div>
 </section>
 {{end}}
@@ -110,7 +111,7 @@
     <thead><tr><th data-col="title">Pilot</th><th>Corporation</th><th class="num" data-col="figure">ISK lost</th><th class="num" data-col="figure">Damage</th><th class="num" title="Kills, and how many of them with the final blow">Kills</th></tr></thead>
     <tbody>
     {{range .Rows}}
-    <tr class="{{if .Kill}}br-lost{{end}}{{if .Mine}} yours{{end}}">
+    <tr class="{{if .Kill}}br-lost{{end}}{{if .Mine}} yours{{end}}"{{if .Kill}} data-row-sel data-sel="/intel/kill/{{.Kill}}/"{{end}}>
       <td><span class="br-who"><img src="{{typeRender .Ship 64}}" alt="" width="36" height="36" loading="lazy"><span><span class="br-clip">{{if .Pilot.Name}}<a href="{{.Pilot.Href}}">{{.Pilot.Name}}</a>{{else}}{{itemLink .Ship .ShipName}}{{end}}</span><span class="l-sub br-clip">{{if .Pilot.Name}}{{.ShipName}}{{else}}Structure{{end}}{{with .More}} +{{.}}{{end}}{{if .Pod}}, <span class="neg">pod</span>{{end}}</span></span></span></td>
       <td><span class="br-clip">{{if .Corp.Name}}<a class="sublink" href="{{.Corp.Href}}">{{.Corp.Name}}</a>{{end}}</span>{{if .Ally.Name}}<span class="l-sub br-clip wide-only">{{.Ally.Name}}</span>{{end}}</td>
       <td class="num">{{if .Value}}<a class="neg" href="/intel/kill/{{.Kill}}/">{{.Value}}<span class="narrow-only"> ISK</span></a>{{end}}</td>

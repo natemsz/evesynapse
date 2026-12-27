@@ -54,6 +54,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 
 	"evesynapse/internal/app/module"
+	"evesynapse/internal/battle"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/eveid"
 	"evesynapse/internal/logging"
@@ -102,7 +103,6 @@ type killZKB struct {
 	Points     int32  `json:"points"`
 	NPC        bool   `json:"npc"`
 	Solo       bool   `json:"solo"`
-	Awox       bool   `json:"awox"`
 }
 
 // killmailFull is the ESI killmail, every field the board keeps.
@@ -129,6 +129,25 @@ type killmailFull struct {
 		DamageDone    int64 `json:"damage_done"`
 		FinalBlow     bool  `json:"final_blow"`
 	} `json:"attackers"`
+}
+
+// awox says most of the pilots on the mail fly for the victim's own
+// alliance, or its own corporation when it has none. It is no fight
+// between two sides, and battle reports leave it out.
+func (km *killmailFull) awox() bool {
+	v := &km.Victim
+	victim := battle.Party{Character: v.CharacterID, Corporation: v.CorporationID, Alliance: v.AllianceID}.Group()
+	own, pilots := 0, 0
+	for _, a := range km.Attackers {
+		if a.CharacterID <= 0 {
+			continue
+		}
+		pilots++
+		if (battle.Party{Character: a.CharacterID, Corporation: a.CorporationID, Alliance: a.AllianceID}).Group() == victim {
+			own++
+		}
+	}
+	return 2*own > pilots
 }
 
 // killAttackersParams is one kill's attacker rows, in killmail
@@ -412,6 +431,7 @@ func (app *Application) ingestKill(ctx context.Context, raw json.RawMessage, has
 		VictimAllianceID: km.Victim.AllianceID, VictimFactionID: km.Victim.FactionID,
 		ShipTypeID: km.Victim.ShipTypeID, DamageTaken: km.Victim.DamageTaken,
 		AttackerCount: int32(len(km.Attackers)),
+		Awox:          km.awox(),
 		Source:        source, Public: public, IngestedAt: time.Now().UTC(),
 	}
 	for _, a := range km.Attackers {
@@ -422,7 +442,7 @@ func (app *Application) ingestKill(ctx context.Context, raw json.RawMessage, has
 	}
 	if z != nil {
 		p.LocationID, p.Points = z.LocationID, z.Points
-		p.Npc, p.Solo, p.Awox = z.NPC, z.Solo, z.Awox
+		p.Npc, p.Solo = z.NPC, z.Solo
 	} else {
 		var err error
 		if p.Npc, p.Solo, err = app.killLabels(ctx, km); err != nil {
@@ -457,7 +477,7 @@ func (app *Application) ingestKill(ctx context.Context, raw json.RawMessage, has
 		}); err != nil {
 			return false, fmt.Errorf("queue kill %d for stats: %w", km.KillmailID, err)
 		}
-		if !p.Npc {
+		if !p.Npc && !p.Awox {
 			if err := queueBattle(ctx, q, km.SolarSystemID, km.KillmailTime.UTC(), time.Now().UTC()); err != nil {
 				return false, fmt.Errorf("queue kill %d for battles: %w", km.KillmailID, err)
 			}

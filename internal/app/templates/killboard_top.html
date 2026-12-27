@@ -42,7 +42,7 @@
           <span class="kbt-rank">{{.Rank}}</span>
           {{if .Img}}<img class="kbt-img" src="{{.Img}}" alt="" width="28" height="28" loading="lazy">{{else if .HasSec}}<span class="kbt-img kbt-sec sec sec-{{.SecTier}}">{{.SecText}}</span>{{else}}<span class="kbt-img" aria-hidden="true"></span>{{end}}
           <span class="kbt-name"><a href="{{.Href}}">{{.Name}}</a>{{if .Sub}}<span class="kbt-sub">{{.Sub}}</span>{{end}}</span>
-          <span class="kbt-fig">{{if $b.Count}}<span class="kbt-count">{{.Count}} <span class="kbt-unit">{{$b.Count}}</span></span>{{end}}<span class="kbt-isk">{{.ISK}} <span class="kbt-unit">ISK</span></span></span>
+          <span class="kbt-fig">{{if $b.Count}}<span class="kbt-count">{{battleNum .Count}} <span class="kbt-unit">{{$b.Count}}</span></span>{{end}}<span class="kbt-isk">{{.ISK}} <span class="kbt-unit">ISK</span></span></span>
           {{if .TopHref}}<a class="kbt-top" href="{{.TopHref}}" title="Leaderboard for {{.TopName}}" aria-label="Leaderboard for {{.TopName}}"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3 13V8M8 13V3M13 13V6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a>{{else}}<span class="kbt-top" aria-hidden="true"></span>{{end}}
         </li>
         {{end}}

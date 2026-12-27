@@ -42,15 +42,21 @@ func killValueOf(k db.Kill) float64 {
 // never count a kill twice, and a kill no one queued is never
 // counted here. Feed rows land either way.
 func (app *Application) foldKillStats(ctx context.Context, killmailID int64) error {
-	k, err := app.queries.GetKill(ctx, killmailID)
+	tx, err := app.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
-	inv, err := app.queries.ListKillInvolvement(ctx, killmailID)
+	defer tx.Rollback(ctx)
+	q := db.New(tx)
+	k, err := q.GetKillForUpdate(ctx, killmailID)
 	if err != nil {
 		return err
 	}
-	ships, err := app.queries.ListKillAttackerShips(ctx, killmailID)
+	inv, err := q.ListKillInvolvement(ctx, killmailID)
+	if err != nil {
+		return err
+	}
+	ships, err := q.ListKillAttackerShips(ctx, killmailID)
 	if err != nil {
 		return err
 	}
@@ -107,19 +113,13 @@ func (app *Application) foldKillStats(ctx context.Context, killmailID int64) err
 		// Nothing to count (no character, corporation or alliance
 		// on either side): the kill leaves the queue all the same.
 		if k.Public {
-			if _, err := app.queries.ClaimKillStatsPending(ctx, killmailID); err != nil {
+			if _, err := q.ClaimKillStatsPending(ctx, killmailID); err != nil {
 				return err
 			}
 		}
-		return nil
+		return tx.Commit(ctx)
 	}
 
-	tx, err := app.pool.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-	q := db.New(tx)
 	counting := false
 	if k.Public {
 		n, err := q.ClaimKillStatsPending(ctx, killmailID)
@@ -201,22 +201,42 @@ func (app *Application) foldKillStats(ctx context.Context, killmailID int64) err
 	return nil
 }
 
-// adjustKillStatsValue moves a counted kill's ISK in the daily
-// aggregates from its old value to its new one: ISK destroyed for
-// the attackers the fold credited, ISK lost for the victim. A kill
-// still queued (or private) is left alone: its fold counts the new
-// value. A raised value can also become the day's biggest kill.
-func (app *Application) adjustKillStatsValue(ctx context.Context, k db.Kill, oldValue, newValue float64) error {
-	delta := newValue - oldValue
-	if delta == 0 || !k.Public {
-		return nil
-	}
+// setKillValue stores a kill's priced value, in its lists too, and moves
+// a counted kill's ISK in the daily aggregates from the old value to the
+// new one. It holds the kill as the fold does, so neither works from a
+// value the other is changing.
+func (app *Application) setKillValue(ctx context.Context, p db.SetKillValueParams) error {
 	tx, err := app.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
 	q := db.New(tx)
+	k, err := q.GetKillForUpdate(ctx, p.KillmailID)
+	if err != nil {
+		return err
+	}
+	if err := q.SetKillValue(ctx, p); err != nil {
+		return err
+	}
+	if err := q.SetKillEntityFeedValue(ctx, db.SetKillEntityFeedValueParams{KillmailID: p.KillmailID, Value: p.ValueOurs}); err != nil {
+		return err
+	}
+	if err := adjustKillStatsValue(ctx, q, k, p.ValueOurs); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// adjustKillStatsValue moves a counted kill's ISK: destroyed for the
+// attackers the fold credited, lost for the victim. A kill still queued
+// (or private) is left alone: its fold counts the new value. A raised
+// value can also become the day's biggest kill.
+func adjustKillStatsValue(ctx context.Context, q *db.Queries, k db.Kill, newValue float64) error {
+	delta := newValue - killValueOf(k)
+	if delta == 0 || !k.Public {
+		return nil
+	}
 	if queued, err := q.KillStatsQueued(ctx, k.KillmailID); err != nil || queued {
 		return err
 	}
@@ -252,7 +272,7 @@ func (app *Application) adjustKillStatsValue(ctx context.Context, k db.Kill, old
 			return err
 		}
 	}
-	return tx.Commit(ctx)
+	return nil
 }
 
 // backfillKillStats is the maintenance sweep: queued public kills

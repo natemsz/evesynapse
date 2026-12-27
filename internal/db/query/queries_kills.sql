@@ -183,6 +183,11 @@ SELECT * FROM kills WHERE killmail_id = $1 AND public;
 -- name: GetKill :one
 SELECT * FROM kills WHERE killmail_id = $1;
 
+-- The same kill, held until the transaction ends: counting a kill and
+-- pricing it take turns.
+-- name: GetKillForUpdate :one
+SELECT * FROM kills WHERE killmail_id = $1 FOR UPDATE;
+
 -- name: GetKillDetail :one
 SELECT payload FROM kill_details WHERE killmail_id = $1;
 
@@ -427,6 +432,10 @@ INSERT INTO kill_entity_feed (kind, entity_id, killmail_time, killmail_id, solo,
 VALUES (sqlc.arg(kind)::text, sqlc.arg(entity_id)::bigint, sqlc.arg(killmail_time)::timestamptz,
     sqlc.arg(killmail_id)::bigint, sqlc.arg(solo)::boolean, sqlc.arg(value)::double precision)
 ON CONFLICT DO NOTHING;
+
+-- name: SetKillEntityFeedValue :exec
+UPDATE kill_entity_feed SET value = sqlc.arg(value)::double precision
+WHERE killmail_id = sqlc.arg(killmail_id)::bigint AND value <> sqlc.arg(value)::double precision;
 
 -- An entity's kills and losses, newest first: one keyset scan
 -- on the feed's page index, then the page's kills by primary

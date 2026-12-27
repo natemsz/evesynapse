@@ -70,8 +70,9 @@ func TestKillboardStatsStoredAtIngest(t *testing.T) {
 }
 
 // TestRepricedKillMovesCountedISK: a kill counted at one value and
-// priced again later moves ISK destroyed (attackers) and ISK lost
-// (victim) to the new value, without counting the kill twice.
+// priced again later moves ISK destroyed (attackers), ISK lost
+// (victim) and the kill's value in their lists to the new value,
+// without counting the kill twice.
 func TestRepricedKillMovesCountedISK(t *testing.T) {
 	app, conn, q := buildCorpTestApp(t, nil)
 	ctx := context.Background()
@@ -106,6 +107,13 @@ func TestRepricedKillMovesCountedISK(t *testing.T) {
 	}
 	if victim.Losses != 1 || victim.IskLost != 5_000_000 {
 		t.Errorf("victim corp losses=%d isk_lost=%v, want 1 and 5000000", victim.Losses, victim.IskLost)
+	}
+	var rows, priced int
+	if err := conn.QueryRow(`SELECT count(*), count(*) FILTER (WHERE value = 5000000) FROM kill_entity_feed WHERE killmail_id = 710101`).Scan(&rows, &priced); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 4 || priced != rows {
+		t.Errorf("list rows=%d at the new value=%d, want 4 and 4", rows, priced)
 	}
 }
 

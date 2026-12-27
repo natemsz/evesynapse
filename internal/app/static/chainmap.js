@@ -428,7 +428,7 @@
       var ro = new ResizeObserver(schedFull);
       ro.observe(container);
     }
-    window.addEventListener("resize", schedFull);
+    window.EveSynapseContent.whileHere(window, "resize", schedFull);
     if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
       document.fonts.ready.then(schedFull);
     }

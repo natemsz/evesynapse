@@ -1090,7 +1090,8 @@
     // Name pictures for 3D (labelSprite), by font, color and text;
     // made again once a web font arrives, or a scheme changes colors.
     var spriteCache = {}, spriteCount = 0;
-    if (root.fonts && root.fonts.addEventListener) root.fonts.addEventListener("loadingdone", function () { spriteCache = {}; spriteCount = 0; });
+    function onFonts() { spriteCache = {}; spriteCount = 0; }
+    if (root.fonts && root.fonts.addEventListener) root.fonts.addEventListener("loadingdone", onFonts);
     var mode = "universe", region = -1;
     var cam = { x: 0, y: 0, k: 1 };
     // 3D: the true positions, orbited (project3). t runs from 0 (the
@@ -2637,7 +2638,7 @@
     // over the hour; one that has just arrived rings out. The stream
     // is open only while the layer shows.
     var FEED_KEEP_MS = 3600000, FEED_RING_MS = 3200, FEED_MAX = 300;
-    var KF = { rows: [], byID: {}, src: null, state: "", fetched: false, watch: false, open: null, frame: 0 };
+    var KF = { rows: [], byID: {}, src: null, state: "", fetched: false, open: null, frame: 0 };
     // Following new kills: the camera flies to each new kill and
     // shows its card for a few seconds. Kills in one system are one
     // stop (the card shows the newest), a system just shown waits
@@ -2676,12 +2677,6 @@
       if (!("EventSource" in window)) { feedState("down"); return; }
       var src = KF.src = new EventSource("/intel/kills/stream");
       feedState("retry");
-      // A swap that takes the map away closes the stream at once,
-      // not at the next kill it sends.
-      if (!KF.watch && window.EveSynapseContent && window.EveSynapseContent.onReady) {
-        KF.watch = true;
-        window.EveSynapseContent.onReady(function () { if (!el.isConnected) feedStop(); });
-      }
       src.addEventListener("open", function () { feedState("live"); });
       src.addEventListener("error", function () { feedState(src.readyState === EventSource.CLOSED ? "down" : "retry"); });
       function on(name, fn) {
@@ -6962,6 +6957,8 @@
 
     function teardown() {
       clearTimeout(spin.timer);
+      feedStop();
+      if (root.fonts && root.fonts.removeEventListener) root.fonts.removeEventListener("loadingdone", onFonts);
       ro.disconnect();
       mo.disconnect();
       clearInterval(layersTimer);

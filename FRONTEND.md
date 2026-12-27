@@ -176,6 +176,9 @@ Rules that follow from this:
   double-binding or torn down on `content-will-swap` (the
   countdown ticker and the page-sync loop are the worked
   examples in app.js).
+  `EveSynapseContent.whileHere(window, "resize", fn)` does the
+  tearing down for a listener one page needs. A listener left on
+  the window keeps the whole old page in the tab's memory.
 - **Shell code binds once and never re-runs**, if it needs to
   react to new content (the modal closer, the character-selector
   pruner), it listens for the lifecycle events itself.

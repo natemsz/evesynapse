@@ -20,6 +20,13 @@
         fn((ev.detail && ev.detail.root) || document);
       });
     },
+    // whileHere listens on window or document until the page leaves.
+    // Those two outlive it, and a listener left on them keeps the
+    // whole old page in memory.
+    whileHere: function (target, type, fn) {
+      target.addEventListener(type, fn);
+      document.addEventListener("evesynapse:content-will-swap", function () { target.removeEventListener(type, fn); }, { once: true });
+    },
     // iskCompact mirrors Go's humanize.ISKCompact, the one compact
     // ISK form: "312.40 M", "1.27 B", "940.00 K" (a no-break space
     // before the unit); whole under 1,000.

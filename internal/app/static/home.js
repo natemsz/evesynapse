@@ -185,7 +185,7 @@
         prev.addEventListener("click", function () { page(-1); });
         next.addEventListener("click", function () { page(1); });
         list.addEventListener("scroll", update, { passive: true });
-        window.addEventListener("resize", update);
+        window.EveSynapseContent.whileHere(window, "resize", update);
         var tabs = root.querySelectorAll("[data-brief]");
         for (var t = 0; t < tabs.length; t++) {
           tabs[t].addEventListener("click", function () { setTimeout(update, 60); });
@@ -1271,7 +1271,7 @@
       if (!document.contains(grid)) { window.clearInterval(timer); return; }
       refresh();
     }, 30 * 1000);
-    document.addEventListener("visibilitychange", refresh);
+    window.EveSynapseContent.whileHere(document, "visibilitychange", refresh);
   }
   onContentReady(initHomeGrid);
   initHomeGrid(document);

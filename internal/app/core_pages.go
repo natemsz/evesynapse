@@ -250,8 +250,7 @@ var pageTemplates sync.Map // page file -> *template.Template
 var pageSharedTemplates = []string{"templates/base.html", "templates/wordmark.html", "templates/notifybell.html", "templates/balancechart.html", "templates/walletflow.html", "templates/charselector.html", "templates/fitbrowser.html", "templates/fit_workbench.html", "templates/locked.html", "templates/sectiontabs.html", "templates/historysection.html", "templates/abyssalhowto.html", "templates/contractcards.html", "templates/contractlist.html", "templates/reportcard.html", "templates/mapview.html", "templates/themepicker.html", "templates/noticebanners.html", "templates/yourorders.html", "templates/reqicons.html", "templates/itemsheet.html", "templates/item_components.html", "templates/sharecard.html", "templates/fleetboard.html", "templates/fleetparts.html", "templates/pager.html", "templates/battletable.html", "templates/sectorheat.html", "templates/reactions_parts.html", "templates/chain_map.html", "templates/market_controls.html", "templates/place_parts.html", "templates/framework_parts.html"}
 
 // pageExtraTemplates are files a page is parsed with on top of the
-// shared ones: the home page carries every widget template, and the two
-// Assets pages their console.
+// shared ones: the home page carries every widget template.
 var pageExtraTemplates = map[string][]string{
 	"home.html": {"templates/widgets/*.html"},
 }

@@ -6947,6 +6947,8 @@
     }
     var index = root.querySelector(".map-index");
     canvas.addEventListener("pointerdown", onPointerDown);
+    // Pressing a system's map gives the keys to the map, as on the canvas.
+    if (solarBox) solarBox.addEventListener("pointerdown", function () { canvas.focus({ preventScroll: true }); });
     canvas.addEventListener("pointermove", onPointerMove);
     // Any hand on the map stops the idle spin and restarts its wait;
     // a press, wheel or key also stops a glide to the middle and lets

@@ -128,6 +128,7 @@ type assetMatrixRow struct {
 	ItemHref  string // a plain stack: the row selects it for the inspector's summary
 	Selected  bool
 	Where     string // search hits: the containment chain, outermost first
+	Place     string // search hits: the station or structure
 	Hangar    string // as assetCanCard.Hangar
 	Note      string // BPC
 	// Loadout chips, for ships holding anything.
@@ -382,7 +383,8 @@ func (st assetPageState) rowHangar(id string) string {
 }
 
 // tabLinks are the switch's entries: rowsIn counts the stacks of each, cans
-// the containers. A corporation's empty hangars stay out.
+// the containers. A corporation's empty hangars stay out, and one hangar
+// alone needs no switch.
 func (st assetPageState) tabLinks(rowsIn map[string]int, total, cans int) []module.NavLink {
 	var links []module.NavLink
 	for _, t := range st.tabs {
@@ -401,6 +403,9 @@ func (st assetPageState) tabLinks(rowsIn map[string]int, total, cans int) []modu
 			Href: st.href(map[string]string{"tab": t.id, "can": "", "ship": "", "item": ""}),
 		})
 	}
+	if st.reader != 0 && st.tab == "all" && len(links) < 3 {
+		return nil
+	}
 	return links
 }
 
@@ -409,37 +414,8 @@ func (st assetPageState) tabLinks(rowsIn map[string]int, total, cans int) []modu
 // corporation's page has no characters to scope by.
 func parseAssetPageState(frame assetFrame, q url.Values, characters []db.Character, active db.Character) assetPageState {
 	st := assetPageState{assetFrame: frame, tab: "all", sort: "value", scopeAll: true}
-	if s := q.Get("scope"); frame.reader != 0 {
-	} else if s == "none" {
-		// An explicit empty scope: every character unselected.
-		// The selector's All row unselects into it, and it is a
-		// real state of its own; an absent scope means all.
-		st.scopeAll, st.scopeIDs = false, []int64{}
-	} else if s != "" && s != "all" {
-		// The scope is a set of character IDs, comma-separated;
-		// a lone ID is the one-character case. Unknown IDs drop out, and a set covering the
-		// whole account (or nothing valid) reads as all.
-		picked := make(map[int64]bool)
-		for part := range strings.SplitSeq(s, ",") {
-			if id, err := strconv.ParseInt(strings.TrimSpace(part), 10, 64); err == nil {
-				picked[id] = true
-			}
-		}
-		for _, ch := range characters {
-			if picked[ch.CharacterID] {
-				st.scopeIDs = append(st.scopeIDs, ch.CharacterID)
-			}
-		}
-		if len(st.scopeIDs) > 0 && len(st.scopeIDs) < len(characters) {
-			st.scopeAll = false
-		} else {
-			st.scopeIDs = nil
-		}
-	}
-	// The search form's Only box: it
-	// narrows the scope to the acting character.
-	if q.Get("only") == "1" && frame.reader == 0 {
-		st.scopeAll, st.scopeIDs = false, []int64{active.CharacterID}
+	if frame.reader == 0 {
+		st.readScope(q, characters, active)
 	}
 	st.loc = q.Get("loc")
 	if tab := q.Get("tab"); validAssetTab(st.tabs, tab) {
@@ -467,6 +443,41 @@ func parseAssetPageState(frame assetFrame, q url.Values, characters []db.Charact
 		}
 	}
 	return st
+}
+
+// readScope reads which characters the page covers.
+func (st *assetPageState) readScope(q url.Values, characters []db.Character, active db.Character) {
+	if s := q.Get("scope"); s == "none" {
+		// An explicit empty scope: every character unselected.
+		// The selector's All row unselects into it, and it is a
+		// real state of its own; an absent scope means all.
+		st.scopeAll, st.scopeIDs = false, []int64{}
+	} else if s != "" && s != "all" {
+		// The scope is a set of character IDs, comma-separated;
+		// a lone ID is the one-character case. Unknown IDs drop out, and a set covering the
+		// whole account (or nothing valid) reads as all.
+		picked := make(map[int64]bool)
+		for part := range strings.SplitSeq(s, ",") {
+			if id, err := strconv.ParseInt(strings.TrimSpace(part), 10, 64); err == nil {
+				picked[id] = true
+			}
+		}
+		for _, ch := range characters {
+			if picked[ch.CharacterID] {
+				st.scopeIDs = append(st.scopeIDs, ch.CharacterID)
+			}
+		}
+		if len(st.scopeIDs) > 0 && len(st.scopeIDs) < len(characters) {
+			st.scopeAll = false
+		} else {
+			st.scopeIDs = nil
+		}
+	}
+	// The search form's Only box: it
+	// narrows the scope to the acting character.
+	if q.Get("only") == "1" {
+		st.scopeAll, st.scopeIDs = false, []int64{active.CharacterID}
+	}
 }
 
 // viewLoc names the place the view is showing the way a

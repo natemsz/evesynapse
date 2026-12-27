@@ -43,7 +43,7 @@
       <span class="crumb-cap">{{if .InCan}}{{.Stacks}} stacks inside{{else}}Viewing root hangar level{{end}}</span>
       {{with .Workbench}}<a class="btn btn-quiet small" href="{{.}}">Open in workbench</a>{{end}}
     </nav>
-    {{template "switch" (switchOf "Hangar division" .Tabs)}}
+    {{with .Tabs}}{{template "switch" (switchOf "Hangar division" .)}}{{end}}
     {{template "assets-fchips" $}}
     {{if .Cans}}
     <div class="canstrip">
@@ -171,7 +171,7 @@
       <span class="amx-art"><img src="{{.IconURL}}" alt="" width="36" height="36" loading="lazy" data-fallback-src="/static/img/item.svg">{{if .Pip}}<span class="pip pip-{{.PipClass}}">{{.Pip}}</span>{{end}}</span>
       <span class="amx-id">
         <span class="amx-name">{{if .Assembled}}<a href="{{.ShipHref}}">{{.Name}}</a>{{else if .ItemHref}}<a href="{{.ItemHref}}">{{.Name}}</a>{{else}}{{itemLink .TypeID .Name}}{{end}}{{if .TypeName}} <small>{{.TypeName}}</small>{{end}}{{if .Note}} <small>{{.Note}}</small>{{end}}{{if .Assembled}} <span class="asmbadge">Assembled</span>{{end}}</span>
-        <span class="amx-sub">{{.GroupName}}{{if .Hangar}} · {{.Hangar}}{{end}}{{if .Where}} · in {{.Where}}{{end}}{{if .OwnerName}} · {{.OwnerName}}{{end}}</span>
+        <span class="amx-sub">{{.GroupName}}{{if .Hangar}} · {{.Hangar}}{{end}}{{if .Where}} · in {{.Where}}{{end}}{{if .Place}} · {{.Place}}{{end}}{{if .OwnerName}} · {{.OwnerName}}{{end}}</span>
       </span>
     </span>
   </td>

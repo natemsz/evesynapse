@@ -1153,7 +1153,7 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetOwne
 				continue
 			}
 			hitChars[cd.owner.ID] = true
-			_, _, containers := cd.ix.place(it)
+			locID, _, containers := cd.ix.place(it)
 			var outerShip esi.Asset
 			for _, c := range containers {
 				if lk.shipTypes[c.TypeID] && c.IsSingleton {
@@ -1163,13 +1163,17 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetOwne
 			}
 			name, typeName := cd.ix.label(it)
 			row := assetMatrixRow{
-				ItemID: it.ItemID, OwnerID: cd.owner.ID, OwnerName: cd.owner.Name,
+				ItemID: it.ItemID, OwnerID: cd.owner.ID,
 				Name: name, TypeName: typeName, TypeID: it.TypeID,
 				GroupName: lk.groupOf(it.TypeID),
 				Quantity:  esi.FormatInt(it.Quantity),
 				Note:      assetNote(it),
+				Hangar:    st.hangarName(cd.hangar(it)),
+				Place:     titles[locID],
 			}
-			row.Hangar = st.hangarName(cd.hangar(it))
+			if !cd.owner.corp() {
+				row.OwnerName = cd.owner.Name
+			}
 			row.Pip, row.PipClass = assetPip(lk, it.TypeID, row.GroupName)
 			row.IconURL = assetRowIconURL(lk, it.TypeID)
 			if len(containers) > 0 {

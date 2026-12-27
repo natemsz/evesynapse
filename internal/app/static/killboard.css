@@ -255,7 +255,12 @@
 .kbt-bar .charselector { width: 14rem; max-width: 100%; margin: 0; }
 .kbt-back { font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); letter-spacing: 0.06em; text-transform: uppercase; }
 .kbt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--space-3); align-items: start; }
-.kbt-grid.kbt-one { grid-template-columns: minmax(0, 52rem); }
+/* A board in full runs its ranks down columns across the page: two for a
+   short board, three for a long one, fewer where they do not fit. */
+.kbt-one { grid-template-columns: minmax(0, 1fr); }
+.kbt-one .kbt-rows { display: block; columns: 2 22rem; column-gap: var(--space-5); }
+.kbt-one .kbt-rows:has(> :nth-child(21)) { column-count: 3; }
+.kbt-one .kbt-row { break-inside: avoid; border-top: 0; border-bottom: 1px solid var(--hairline); }
 .kbt-board { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .kbt-bh { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
 .kbt-bh h2 { margin: 0; }

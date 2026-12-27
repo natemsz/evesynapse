@@ -51,6 +51,13 @@ SELECT * FROM discord_guilds WHERE guild_id = $1;
 -- name: ListDiscordGuilds :many
 SELECT * FROM discord_guilds ORDER BY name, guild_id;
 
+-- One owner's servers.
+-- name: ListDiscordGuildsOfOwner :many
+SELECT guild_id, name FROM discord_guilds
+WHERE owner_kind = sqlc.arg(owner_kind) AND owner_id = sqlc.arg(owner_id)
+ORDER BY name, guild_id
+LIMIT 5;
+
 -- Adding the bot to a server again keeps the settings it had, unless
 -- the server is being claimed for a different owner.
 -- name: UpsertDiscordGuild :exec

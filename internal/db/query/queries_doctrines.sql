@@ -69,6 +69,16 @@ SELECT * FROM doctrine_fits
 WHERE doctrine_id = ANY(sqlc.arg(doctrine_ids)::bigint[])
 ORDER BY doctrine_id, id;
 
+-- The fits added last to one owner's doctrines, for a page that shows
+-- them: those of public doctrines, and the rest for its members.
+-- name: ListNewestDoctrineFits :many
+SELECT f.name, f.ship_type_id, f.added_at, d.id AS doctrine_id, d.name AS doctrine_name
+FROM doctrine_fits f JOIN doctrines d ON d.id = f.doctrine_id
+WHERE d.owner_kind = sqlc.arg(owner_kind) AND d.owner_id = sqlc.arg(owner_id)
+  AND (d.visibility = 'public' OR sqlc.arg(include_members)::boolean)
+ORDER BY f.added_at DESC, f.id DESC
+LIMIT sqlc.arg(max_rows)::bigint;
+
 -- name: SetDoctrineFitSearch :exec
 -- A fit's search text and own tags, worked out from its items when it
 -- is saved.

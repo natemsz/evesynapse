@@ -879,6 +879,63 @@ func (q *Queries) ListDoctrinesForOwners(ctx context.Context, arg ListDoctrinesF
 	return items, nil
 }
 
+const listNewestDoctrineFits = `-- name: ListNewestDoctrineFits :many
+SELECT f.name, f.ship_type_id, f.added_at, d.id AS doctrine_id, d.name AS doctrine_name
+FROM doctrine_fits f JOIN doctrines d ON d.id = f.doctrine_id
+WHERE d.owner_kind = $1 AND d.owner_id = $2
+  AND (d.visibility = 'public' OR $3::boolean)
+ORDER BY f.added_at DESC, f.id DESC
+LIMIT $4::bigint
+`
+
+type ListNewestDoctrineFitsParams struct {
+	OwnerKind      string `json:"owner_kind"`
+	OwnerID        int64  `json:"owner_id"`
+	IncludeMembers bool   `json:"include_members"`
+	MaxRows        int64  `json:"max_rows"`
+}
+
+type ListNewestDoctrineFitsRow struct {
+	Name         string    `json:"name"`
+	ShipTypeID   int64     `json:"ship_type_id"`
+	AddedAt      time.Time `json:"added_at"`
+	DoctrineID   int64     `json:"doctrine_id"`
+	DoctrineName string    `json:"doctrine_name"`
+}
+
+// The fits added last to one owner's doctrines, for a page that shows
+// them: those of public doctrines, and the rest for its members.
+func (q *Queries) ListNewestDoctrineFits(ctx context.Context, arg ListNewestDoctrineFitsParams) ([]ListNewestDoctrineFitsRow, error) {
+	rows, err := q.db.Query(ctx, listNewestDoctrineFits,
+		arg.OwnerKind,
+		arg.OwnerID,
+		arg.IncludeMembers,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListNewestDoctrineFitsRow
+	for rows.Next() {
+		var i ListNewestDoctrineFitsRow
+		if err := rows.Scan(
+			&i.Name,
+			&i.ShipTypeID,
+			&i.AddedAt,
+			&i.DoctrineID,
+			&i.DoctrineName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setDoctrineFitBoosts = `-- name: SetDoctrineFitBoosts :exec
 UPDATE doctrine_fits SET boosts_json = $2 WHERE id = $1
 `

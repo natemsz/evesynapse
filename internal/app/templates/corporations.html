@@ -4,7 +4,8 @@
 {{define "content"}}
 {{/* Corporation Overview (corp_overview.go, corp_board.go):
      who the corporation is, what needs a decision, then the short form
-     of its other pages. A part shows only to a pilot whose in-game roles
+     of its other pages: what happened on the left, who and what it has
+     on the right. A part shows only to a pilot whose in-game roles
      let them read it; the last panel names the ones that do not show. */}}
 
 {{if .Error}}<p class="err">{{.Error}}</p>{{end}}
@@ -23,6 +24,7 @@
   <div class="co-id-main">
     <h2 class="l-keepcase">{{corpLink .ID .Name}}{{if .Ticker}} <span class="co-ticker">[{{.Ticker}}]</span>{{end}}</h2>
     <p class="co-ally">{{if .AllianceID}}{{allianceLink .AllianceID .Alliance}}{{else if .Alliance}}{{.Alliance}}{{else}}Not in an alliance{{end}}</p>
+    {{with .Board}}{{range .Discord}}<a class="btn btn-discord small" href="{{.Href}}" target="_blank" rel="noopener">{{template "discord-glyph"}}{{.Label}}</a>{{end}}{{end}}
     {{if .Description}}{{if lt (len .Description) 220}}<p class="corp-desc">{{.Description}}</p>{{else}}<details class="co-about"><summary>About</summary><p class="corp-desc">{{.Description}}</p></details>{{end}}{{end}}
   </div>
   <dl class="co-kv co-id-facts">
@@ -31,9 +33,17 @@
     <div><dt class="l-label">Tax rate</dt><dd>{{if .TaxRate}}{{.TaxRate}}{{else}}—{{end}}</dd></div>
     <div><dt class="l-label">Founded</dt><dd>{{if .Founded}}{{.Founded}}{{else}}—{{end}}</dd></div>
     <div><dt class="l-label">Home station</dt><dd>{{if .HomeStation}}{{.HomeStation}}{{else}}—{{end}}</dd></div>
-    <div><dt class="l-label">Your pilots</dt><dd>{{range $i, $c := .Characters}}{{if $i}}, {{end}}{{charLink $.ViewerChars $c.ID $c.Name}}{{end}}</dd></div>
+    <div><dt class="l-label">Your pilots</dt><dd>{{range $i, $c := .Shown}}{{if $i}}, {{end}}{{charLink $.ViewerChars $c.ID $c.Name}}{{end}}{{if .MorePilots}} and <a href="#co-pilots" data-open-modal="co-pilots">{{.MorePilots}} more</a>{{end}}</dd></div>
   </dl>
 </section>
+{{if .MorePilots}}
+<div class="modal-backdrop" id="co-pilots" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="co-pilots-h">
+    <div class="modal-head"><h2 id="co-pilots-h">Your {{len .Characters}} pilots in {{.Name}}</h2><a class="modal-close" href="#main-content" data-close-modal autofocus aria-label="Close">×</a></div>
+    <ul class="co-pilots">{{range .Characters}}<li><img src="{{portrait .ID 64}}" alt="" width="34" height="34" loading="lazy">{{charLink $.ViewerChars .ID .Name}}</li>{{end}}</ul>
+  </div>
+</div>
+{{end}}
 
 {{with .Board}}
 <div class="co-board">
@@ -79,6 +89,8 @@
   </section>
   {{end}}
 
+  {{with .Battles}}<div class="l-panel">{{template "battle-strip" .}}</div>{{end}}
+
   {{with .Kills}}
   <section class="l-panel co-kills-panel" aria-labelledby="co-kills-h">
     <div class="l-panel-head"><h2 id="co-kills-h">{{if .Rows}}Last {{len .Rows}} killmails{{else}}Killmails{{end}}</h2><a href="/corporations/killmails/">All killmails</a></div>
@@ -95,8 +107,34 @@
   </section>
   {{end}}
 
+  {{if or .Orders .Contracts}}
+  <div class="co-pair">
+    {{with .Orders}}
+    <section class="l-panel" aria-labelledby="co-orders-h">
+      <div class="l-panel-head"><h2 id="co-orders-h">{{if .Rows}}Newest orders{{else}}Orders{{end}}</h2><a href="{{.Href}}">All orders</a></div>
+      <dl class="co-kv"><div><dt class="l-label">Selling</dt><dd>{{.Sells}}</dd></div><div><dt class="l-label">ISK listed</dt><dd>{{.Listed}}</dd></div><div><dt class="l-label">Buying</dt><dd>{{.Buys}}</dd></div><div><dt class="l-label">ISK in escrow</dt><dd>{{.Escrow}}</dd></div></dl>
+      {{if .Rows}}{{template "co-lines" .Rows}}{{else}}<p class="co-none">No open orders.</p>{{end}}
+    </section>
+    {{end}}
+    {{with .Contracts}}
+    <section class="l-panel" aria-labelledby="co-contracts-h">
+      <div class="l-panel-head"><h2 id="co-contracts-h">{{if .Rows}}Newest contracts{{else}}Contracts{{end}}</h2><a href="{{.Href}}">All contracts</a></div>
+      <dl class="co-kv"><div><dt class="l-label">Open</dt><dd>{{.Open}}{{with .NextExpiry}} <small>{{.}}</small>{{end}}</dd></div><div><dt class="l-label">Couriers on the way</dt><dd>{{.Couriers}}{{with .NextDelivery}} <small>{{.}}</small>{{end}}</dd></div></dl>
+      {{if .Rows}}{{template "co-lines" .Rows}}{{else}}<p class="co-none">No contracts in the last 30 days.</p>{{end}}
+    </section>
+    {{end}}
+  </div>
+  {{end}}
+
 </div>
 <div class="co-col">
+  {{if .Planned}}
+  <section class="l-panel co-planned" aria-labelledby="co-planned-h">
+    <div class="l-panel-head"><h2 id="co-planned-h">Coming up</h2><a href="/fleets/">All fleets</a></div>
+    {{template "co-lines" .Planned}}
+  </section>
+  {{end}}
+
   {{with .Wallets}}
   <section class="l-panel" aria-labelledby="co-wallets-h">
     <div class="l-panel-head"><h2 id="co-wallets-h">Wallets</h2><a href="{{.Href}}">All wallets</a></div>
@@ -119,28 +157,23 @@
   </section>
   {{end}}
 
-  {{with .Market}}
-  <section class="l-panel" aria-labelledby="co-market-h">
-    <div class="l-panel-head"><h2 id="co-market-h">Market and contracts</h2></div>
-    <dl class="co-pairs">
-      {{if .HasOrders}}
-      <div><dt><a href="{{.OrdersHref}}">Sell orders</a><span class="l-sub">{{.Listed}} ISK listed</span></dt><dd>{{.Sells}}</dd></div>
-      <div><dt><a href="{{.OrdersHref}}">Buy orders</a><span class="l-sub">{{.Escrow}} ISK in escrow</span></dt><dd>{{.Buys}}</dd></div>
-      {{end}}
-      {{if .HasContracts}}
-      <div><dt><a href="{{.ContractsHref}}">Open contracts</a>{{if .NextExpiry}}<span class="l-sub">{{.NextExpiry}}</span>{{end}}</dt><dd>{{.Open}}</dd></div>
-      <div><dt><a href="{{.ContractsHref}}">Couriers on the way</a>{{if .NextDelivery}}<span class="l-sub">{{.NextDelivery}}</span>{{end}}</dt><dd>{{.Couriers}}</dd></div>
-      {{end}}
-    </dl>
+  {{if .Leaders}}
+  <section class="l-panel" aria-labelledby="co-leaders-h">
+    <div class="l-panel-head"><h2 id="co-leaders-h">Top pilots</h2><a href="{{.LeadersHref}}">Full ranking</a></div>
+    <ol class="co-lines">
+      {{range .Leaders}}<li><span class="l-pic"><img src="{{portrait .ID 64}}" alt="" width="40" height="40" loading="lazy"></span><div><b>{{charLink $.ViewerChars .ID .Name}}</b><span class="l-sub">{{.Period}}</span></div><div class="co-figure"><b>{{.Kills}}</b><span class="l-sub">{{.Value}} ISK</span></div></li>{{end}}
+    </ol>
   </section>
   {{end}}
 
   {{if .Doctrines}}
   <section class="l-panel" aria-labelledby="co-doctrines-h">
-    <div class="l-panel-head"><h2 id="co-doctrines-h">Doctrines</h2><a href="{{.DoctrinesHref}}">All doctrines</a></div>
+    <div class="l-panel-head"><h2 id="co-doctrines-h">Newest doctrines</h2><a href="{{.DoctrinesHref}}">All doctrines</a></div>
     <ol class="co-doctrines">
       {{range .Doctrines}}<li><div><b><a href="{{.Href}}">{{.Name}}</a></b><span class="l-sub">{{.ShipNames}}</span></div><span class="co-ships">{{range .Ships}}<img src="{{typeRender .ShipTypeID 64}}" alt="" title="{{.Ship}}" width="40" height="40" loading="lazy" data-fallback-src="/static/img/item.svg">{{end}}</span></li>{{end}}
     </ol>
+    {{if .Fits}}<h3>Newest fits</h3>
+    {{template "co-lines" .Fits}}{{end}}
   </section>
   {{end}}
 
@@ -161,3 +194,9 @@
 {{end}}
 </div>
 {{end}}
+
+{{/* A short list on the board (corp_board_lists.go, corpBoardLine). */}}
+{{define "co-lines"}}<ol class="co-lines">
+  {{range .}}<li><span class="l-pic"><img src="{{if .Image}}{{.Image}}{{else}}/static/img/item.svg{{end}}" alt="" width="40" height="40" loading="lazy" data-fallback-src="/static/img/item.svg"></span><div><b><a href="{{.Href}}">{{.Title}}</a></b><span class="l-sub">{{.Sub}}</span></div><div class="co-figure">{{with .Figure}}<b>{{.}}</b>{{end}}{{if .Note}}<span class="l-sub{{with .Tone}} {{.}}{{end}}">{{.Note}}</span>{{end}}</div></li>
+  {{end}}
+</ol>{{end}}

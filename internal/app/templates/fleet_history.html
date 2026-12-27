@@ -40,7 +40,7 @@
   <div class="tw">
   <table class="fl-past" data-narrow="rows"{{if or .Older .Newest}} data-nosort{{end}}>
     <thead><tr>
-      <th>Started (EVE)</th><th data-col="title">Fleet</th><th>System</th><th class="num">Pilots</th><th class="num" data-col="extra">Logs added</th><th class="num" data-col="figure">Destroyed</th><th class="num" data-col="figure">Lost</th>
+      <th>Started (UTC)</th><th data-col="title">Fleet</th><th>System</th><th class="num">Pilots</th><th class="num" data-col="extra">Logs added</th><th class="num" data-col="figure">Destroyed</th><th class="num" data-col="figure">Lost</th>
     </tr></thead>
     <tbody>
     {{range .Rows}}

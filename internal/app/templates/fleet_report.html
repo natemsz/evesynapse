@@ -80,7 +80,7 @@
   {{if $v.Demo}}<p class="fl-hint">These sample killmails are invented, so they have no killboard pages.</p>{{end}}
   <div class="tw" tabindex="0" role="region" aria-labelledby="fl-rm-title">
   <table>
-    <thead><tr><th>Time</th><th>Result</th><th>Ship lost</th><th>Pilot lost</th><th class="num">Value</th>{{if not $v.Demo}}<th><span class="visually-hidden">Killboard</span></th>{{end}}</tr></thead>
+    <thead><tr><th>Time (UTC)</th><th>Result</th><th>Ship lost</th><th>Pilot lost</th><th class="num">Value</th>{{if not $v.Demo}}<th><span class="visually-hidden">Killboard</span></th>{{end}}</tr></thead>
     <tbody>
     {{range $v.Mails}}
     <tr class="{{if .Loss}}fl-mail-loss{{else}}fl-mail-kill{{end}}"><td>{{.When}}</td><td>{{if .Loss}}<span class="badge loss">Loss</span>{{else}}<span class="badge kill">Kill</span>{{end}}</td><td>{{template "fleet-shipcell" .}}</td><td>{{charLink $v.ViewerChars .VictimID .Victim}}</td><td class="num">{{.Value}}</td>{{if not $v.Demo}}<td>{{if .Linked}}<a href="/intel/kill/{{.KillmailID}}/">View on killboard</a>{{end}}</td>{{end}}</tr>

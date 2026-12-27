@@ -310,7 +310,7 @@ func (app *Application) fillFleetBattle(ctx context.Context, view *fleetReportVi
 	}
 	bv := &fleetBattleView{
 		SystemID: shown.SystemID, System: systemName(shown.SystemID),
-		When:   shown.StartedAt.UTC().Format("Mon Jan 2, 15:04") + " EVE",
+		When:   shown.StartedAt.UTC().Format("Mon Jan 2, 15:04") + " UTC",
 		Length: humanize.Duration(max(shown.EndedAt.Sub(shown.StartedAt), time.Minute)),
 		Kills:  shown.Kills, Losses: shown.Losses,
 		Destroyed: humanize.ISKCompact(shown.IskDestroyed), Lost: humanize.ISKCompact(shown.IskLost),
@@ -505,7 +505,7 @@ func (app *Application) fleetBattleLinks(ctx context.Context, opID int64) []flee
 		}
 		out = append(out, fleetBattleLink{
 			Href:   fleetReportPath(opID) + "?battle=" + strconv.Itoa(int(b.Seq)),
-			System: system, When: b.StartedAt.UTC().Format("15:04") + " EVE",
+			System: system, When: b.StartedAt.UTC().Format("15:04") + " UTC",
 			Kills: b.Kills, Losses: b.Losses,
 			Destroyed: humanize.ISKCompact(b.IskDestroyed) + " destroyed", Lost: humanize.ISKCompact(b.IskLost) + " lost",
 		})

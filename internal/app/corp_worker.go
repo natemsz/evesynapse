@@ -18,6 +18,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/eveid"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/reactionplan"
 )
@@ -196,7 +197,7 @@ func (app *Application) corpKindRolePermitted(ctx context.Context, characterID, 
 	if len(req) == 0 {
 		return true, true
 	}
-	if npcCorporation(corpID) {
+	if eveid.Of(corpID) == eveid.NPCCorporation {
 		return false, true
 	}
 	var roles esi.CharacterRoles

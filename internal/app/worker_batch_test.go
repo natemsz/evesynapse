@@ -75,6 +75,18 @@ func TestRouteJournalParty(t *testing.T) {
 	}
 }
 
+// TestRouteParty: a counterparty with no type sorts by its ID, so a
+// corporation's is not asked about as a pilot's.
+func TestRouteParty(t *testing.T) {
+	chars, corps, alliances := map[int64]bool{}, map[int64]bool{}, map[int64]bool{}
+	for _, id := range []int64{90000001, 613933833, 98000001, 99000001, 1000125, 3008416, 0} {
+		routeParty(chars, corps, alliances, id)
+	}
+	if len(chars) != 2 || !chars[90000001] || !chars[613933833] || len(corps) != 1 || !corps[98000001] || len(alliances) != 1 || !alliances[99000001] {
+		t.Fatalf("characters %v, corporations %v, alliances %v", chars, corps, alliances)
+	}
+}
+
 // TestFlushOrgWants: one flush notes every collected ID, dedupes
 // repeats, and leaves existing rows' richer state alone (the
 // priority floor, not a reset).

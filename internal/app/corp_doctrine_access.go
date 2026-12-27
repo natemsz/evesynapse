@@ -10,6 +10,7 @@ import (
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/eveid"
 	"evesynapse/internal/fitview"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
@@ -146,7 +147,7 @@ func (app *Application) DoctrineOwners(ctx context.Context, userID int64) []stan
 	v := fleetViewer{UserID: userID, Standing: st, Characters: characters}
 	var out []standing.Owner
 	for _, owner := range v.owners() {
-		if owner.Kind != standing.OwnerCorporation || !npcCorporation(owner.ID) {
+		if owner.Kind != standing.OwnerCorporation || eveid.PlayerCorporation(owner.ID) {
 			out = append(out, owner)
 		}
 	}

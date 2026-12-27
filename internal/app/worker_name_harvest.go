@@ -17,6 +17,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/eveid"
 	"evesynapse/internal/logging"
 )
 
@@ -27,7 +28,10 @@ type nameWants struct {
 	characters map[int64]bool   // killmail people, corp rosters, wallet parties, mail, contacts
 	planets    map[int64]bool   // colony planets
 	schematics map[int64]bool   // PI schematic names + cycle times
-	structures map[int64]bool   // for the structure-name queue; never fetched by the warm-up
+
+	// Queued for the passes that resolve them; never fetched by the
+	// warm-up.
+	structures, corporations, alliances map[int64]bool
 }
 
 func newNameWants() *nameWants {
@@ -38,6 +42,9 @@ func newNameWants() *nameWants {
 		planets:    make(map[int64]bool),
 		schematics: make(map[int64]bool),
 		structures: make(map[int64]bool),
+
+		corporations: make(map[int64]bool),
+		alliances:    make(map[int64]bool),
 	}
 }
 
@@ -83,7 +90,7 @@ func (h *nameHarvest) snapshot(ctx context.Context, snap db.CharacterSnapshot) {
 	case esi.SnapCorpStructures:
 		h.corpStructures(ctx, snap.Payload)
 	case esi.SnapWalletJournal:
-		h.walletJournal(ctx, snap.Payload)
+		h.walletJournal(snap.Payload)
 	case esi.SnapWalletTxns:
 		h.walletTransactions(snap.Payload)
 	case esi.SnapOrders:
@@ -112,7 +119,7 @@ func (h *nameHarvest) snapshot(ctx context.Context, snap db.CharacterSnapshot) {
 			h.corpWalletTransactions(snap.Payload)
 		}
 		if strings.HasPrefix(snap.Kind, esi.SnapCorpJournalPrefix) {
-			h.corpWalletJournal(ctx, snap.Payload)
+			h.corpWalletJournal(snap.Payload)
 		}
 		if strings.HasPrefix(snap.Kind, esi.SnapPlanetLayoutPrefix) {
 			h.planetLayout(snap.Payload)
@@ -227,17 +234,24 @@ func (h *nameHarvest) corpStructures(ctx context.Context, payload string) {
 // routeJournalParty): characters join the character-name
 // harvest; corporations and alliances note org wants instead of
 // 404ing the character endpoint every cycle.
-func (h *nameHarvest) walletJournal(ctx context.Context, payload string) {
+func (h *nameHarvest) walletJournal(payload string) {
 	var journal esi.WalletJournal
 	if !h.decode(payload, &journal) {
 		return
 	}
-	corps, alliances := map[int64]bool{}, map[int64]bool{}
 	for _, e := range journal {
-		routeJournalParty(h.wants.characters, corps, alliances, e.FirstPartyID, e.FirstPartyType)
-		routeJournalParty(h.wants.characters, corps, alliances, e.SecondPartyID, e.SecondPartyType)
+		h.journalParty(e.FirstPartyID, e.FirstPartyType)
+		h.journalParty(e.SecondPartyID, e.SecondPartyType)
 	}
-	h.app.flushOrgWants(ctx, corps, alliances)
+}
+
+func (h *nameHarvest) journalParty(id int64, partyType string) {
+	routeJournalParty(h.wants.characters, h.wants.corporations, h.wants.alliances, id, partyType)
+}
+
+// party takes a counterparty whose snapshot does not say what it is.
+func (h *nameHarvest) party(id int64) {
+	routeParty(h.wants.characters, h.wants.corporations, h.wants.alliances, id)
 }
 
 func (h *nameHarvest) walletTransactions(payload string) {
@@ -249,9 +263,7 @@ func (h *nameHarvest) walletTransactions(payload string) {
 		if t.TypeID > 0 {
 			h.wants.types[t.TypeID] = true
 		}
-		if t.ClientID >= 90_000_000 {
-			h.wants.characters[t.ClientID] = true
-		}
+		h.party(t.ClientID)
 	}
 }
 
@@ -288,11 +300,9 @@ func (h *nameHarvest) contracts(payload string) {
 		return
 	}
 	for _, c := range contracts {
-		for _, id := range []int64{c.IssuerID, c.AssigneeID, c.AcceptorID} {
-			if id >= 90_000_000 {
-				h.wants.characters[id] = true
-			}
-		}
+		h.party(c.IssuerID)
+		h.party(c.AssigneeID)
+		h.party(c.AcceptorID)
 	}
 }
 
@@ -365,20 +375,17 @@ func (h *nameHarvest) mail(payload string) {
 		return
 	}
 	for _, m := range headers {
-		if m.From >= 90_000_000 {
-			h.wants.characters[m.From] = true
-		}
+		h.party(m.From)
 		for _, rcpt := range m.Recipients {
-			if rcpt.RecipientType == "character" && rcpt.RecipientID >= 90_000_000 {
-				h.wants.characters[rcpt.RecipientID] = true
+			if rcpt.RecipientType == "character" {
+				h.party(rcpt.RecipientID)
 			}
 		}
 	}
 }
 
-// contacts: contact kind is explicit in the payload, so the >= 90M
-// harvest rule does not apply: pre-90M character contacts (the
-// oldest pilots) warm their names here too.
+// contacts: contact kind is explicit in the payload, so a character
+// contact is one whatever its ID.
 func (h *nameHarvest) contacts(payload string) {
 	var contacts esi.Contacts
 	if !h.decode(payload, &contacts) {
@@ -391,34 +398,28 @@ func (h *nameHarvest) contacts(payload string) {
 	}
 }
 
-// corpWalletTransactions reads one division's ledger. Transaction
-// clients carry no kind, so they keep the >= 90M harvest threshold
-// and the client's negative cache bounds a wrong guess.
+// corpWalletTransactions reads one division's ledger.
 func (h *nameHarvest) corpWalletTransactions(payload string) {
 	var txns esi.CorpWalletTransactions
 	if !h.decode(payload, &txns) {
 		return
 	}
 	for _, t := range txns {
-		if t.ClientID >= 90_000_000 {
-			h.wants.characters[t.ClientID] = true
-		}
+		h.party(t.ClientID)
 	}
 }
 
 // corpWalletJournal reads one division's journal: parties route by
 // ESI's party_type like the character-side journal.
-func (h *nameHarvest) corpWalletJournal(ctx context.Context, payload string) {
+func (h *nameHarvest) corpWalletJournal(payload string) {
 	var journal esi.CorpJournal
 	if !h.decode(payload, &journal) {
 		return
 	}
-	corps, alliances := map[int64]bool{}, map[int64]bool{}
 	for _, e := range journal {
-		routeJournalParty(h.wants.characters, corps, alliances, e.FirstPartyID, e.FirstPartyType)
-		routeJournalParty(h.wants.characters, corps, alliances, e.SecondPartyID, e.SecondPartyType)
+		h.journalParty(e.FirstPartyID, e.FirstPartyType)
+		h.journalParty(e.SecondPartyID, e.SecondPartyType)
 	}
-	h.app.flushOrgWants(ctx, corps, alliances)
 }
 
 // planetLayout reads one colony's layout: pin and product types
@@ -454,9 +455,7 @@ func (h *nameHarvest) calendarAttendees(payload string) {
 		return
 	}
 	for _, a := range attendees {
-		if a.CharacterID >= 90_000_000 {
-			h.wants.characters[a.CharacterID] = true
-		}
+		h.party(a.CharacterID)
 	}
 }
 
@@ -502,6 +501,21 @@ func routeJournalParty(charIDs, corpIDs, allianceIDs map[int64]bool, id int64, p
 	case "corporation":
 		corpIDs[id] = true
 	case "alliance":
+		allianceIDs[id] = true
+	}
+}
+
+// routeParty sorts a counterparty with no type by the range its ID is in.
+// An ID from before 2010-11-03 can be any of the three and joins the
+// characters, where most belong; the client remembers the ones that were
+// not. NPCs and anything else are left alone.
+func routeParty(charIDs, corpIDs, allianceIDs map[int64]bool, id int64) {
+	switch eveid.Of(id) {
+	case eveid.Character, eveid.Legacy:
+		charIDs[id] = true
+	case eveid.Corporation:
+		corpIDs[id] = true
+	case eveid.Alliance:
 		allianceIDs[id] = true
 	}
 }

@@ -49,7 +49,7 @@ func (s *journalPartyTransport) asked(path string) bool {
 }
 
 const (
-	journalCharParty     = int64(1000052)
+	journalCharParty     = int64(90000052)
 	journalCorpParty     = int64(613933833) // a modern corporation ID: passes the old >= 90M guess
 	journalAllianceParty = int64(99000001)
 )

@@ -307,9 +307,9 @@ func (s *intelStubTransport) RoundTrip(req *http.Request) (*http.Response, error
 	case path == "/wars/":
 		return respond(http.StatusOK, `[9002,9001]`)
 	case path == "/wars/9002/":
-		return respond(http.StatusOK, `{"id":9002,"declared":"2026-09-30T00:00:00Z","started":"2026-10-01T00:00:00Z","aggressor":{"corporation_id":99000001,"isk_destroyed":1500000.5,"ships_killed":3},"defender":{"corporation_id":98000001,"isk_destroyed":500000,"ships_killed":1},"mutual":false,"open_for_allies":true}`)
+		return respond(http.StatusOK, `{"id":9002,"declared":"2026-09-30T00:00:00Z","started":"2026-10-01T00:00:00Z","aggressor":{"corporation_id":98000011,"isk_destroyed":1500000.5,"ships_killed":3},"defender":{"corporation_id":98000001,"isk_destroyed":500000,"ships_killed":1},"mutual":false,"open_for_allies":true}`)
 	case path == "/wars/9001/":
-		return respond(http.StatusOK, `{"id":9001,"declared":"2026-09-01T00:00:00Z","started":"2026-09-02T00:00:00Z","finished":"2026-09-20T00:00:00Z","aggressor":{"alliance_id":99000002,"isk_destroyed":2000000,"ships_killed":5},"defender":{"corporation_id":99000003,"isk_destroyed":0,"ships_killed":0},"mutual":true,"open_for_allies":false}`)
+		return respond(http.StatusOK, `{"id":9001,"declared":"2026-09-01T00:00:00Z","started":"2026-09-02T00:00:00Z","finished":"2026-09-20T00:00:00Z","aggressor":{"alliance_id":99000002,"isk_destroyed":2000000,"ships_killed":5},"defender":{"corporation_id":98000013,"isk_destroyed":0,"ships_killed":0},"mutual":true,"open_for_allies":false}`)
 	case path == "/incursions/":
 		return respond(http.StatusOK, `[{"constellation_id":20000001,"faction_id":500019,"has_boss":true,"infested_solar_systems":[30000142],"influence":0.5,"staging_solar_system_id":30000142,"state":"established","type":"Incursion"}]`)
 	case path == "/fw/systems/":
@@ -326,9 +326,9 @@ func (s *intelStubTransport) RoundTrip(req *http.Request) (*http.Response, error
 		return respond(http.StatusOK, `[]`)
 	case path == fmt.Sprintf("/corporations/%d/", fixtureCorpA):
 		return respond(http.StatusOK, `{"name":"Fixture Corp","ticker":"FXC"}`)
-	case path == "/corporations/99000001/":
+	case path == "/corporations/98000011/":
 		return respond(http.StatusOK, `{"name":"Aggressor Corp","ticker":"AGG"}`)
-	case path == "/corporations/99000003/":
+	case path == "/corporations/98000013/":
 		return respond(http.StatusOK, `{"name":"Defender Corp","ticker":"DEF"}`)
 	case path == "/alliances/99000002/":
 		return respond(http.StatusOK, `{"name":"Aggressor Alliance","ticker":"AGA"}`)

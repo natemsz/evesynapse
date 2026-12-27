@@ -1948,6 +1948,9 @@ func (c *Client) sendOnce(ctx context.Context, hc *http.Client, method, accessTo
 	if retiredStaticRoute(path) {
 		return nil, nil, http.StatusNotFound, retiredRouteError(method, path)
 	}
+	if wrongIDRoute(path) {
+		return nil, nil, http.StatusNotFound, wrongIDError(method, path)
+	}
 	// ESI's limits, seen coming (ratelimit.go): refused here rather
 	// than by ESI.
 	if err := c.preflight(ctx, method, path, time.Now()); err != nil {

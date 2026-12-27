@@ -416,27 +416,13 @@ func (app *Application) notePilotOrbit(ctx context.Context) {
 
 // pilotCounterpartyIDs adds the character IDs found in one
 // character's ledger, contract, contact, mail, and roster
-// snapshots to out. Journal parties route by ESI's party_type
-// (corporations and alliances note org wants instead -- they are
-// not pilots and never reach the character endpoint); sources
-// that carry no kind (transaction clients, contract parties)
-// keep the >= 90M plausibility guess, and the client's negative
-// cache bounds a wrong guess to one lookup per ID.
+// snapshots to out. Journal parties route by ESI's party_type;
+// parties that carry no kind (transaction clients, contract
+// parties) by the range their ID is in. Corporations and alliances
+// note org wants instead: they are not pilots.
 func (app *Application) pilotCounterpartyIDs(ctx context.Context, characterID int64, out map[int64]bool) {
-	add := func(id int64) {
-		if id >= 90_000_000 {
-			out[id] = true
-		}
-	}
-	// Contacts carry an explicit kind, so a character contact is
-	// a character even with a pre-90M ID (the oldest pilots),
-	// those names must warm too, not just ledger counterparties.
-	addAny := func(id int64) {
-		if id > 0 {
-			out[id] = true
-		}
-	}
 	corps, alliances := map[int64]bool{}, map[int64]bool{}
+	add := func(id int64) { routeParty(out, corps, alliances, id) }
 	if journal, ok := loadSnapshot[esi.WalletJournal](app, ctx, characterID, esi.SnapWalletJournal); ok {
 		for _, e := range journal {
 			routeJournalParty(out, corps, alliances, e.FirstPartyID, e.FirstPartyType)
@@ -457,8 +443,9 @@ func (app *Application) pilotCounterpartyIDs(ctx context.Context, characterID in
 	}
 	if contacts, ok := loadSnapshot[esi.Contacts](app, ctx, characterID, esi.SnapContacts); ok {
 		for _, c := range contacts {
-			if c.ContactType == "character" {
-				addAny(c.ContactID)
+			// The kind is stated, so the ID needs no check.
+			if c.ContactType == "character" && c.ContactID > 0 {
+				out[c.ContactID] = true
 			}
 		}
 	}

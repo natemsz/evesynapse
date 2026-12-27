@@ -10,7 +10,7 @@
 <div class="l-page mk-ranked">
 <div class="l-head l-root">
   {{with $s.Selector}}<div class="l-head-pick">{{template "charselectormulti" .}}</div>{{end}}
-  {{if and $s.HasData $s.Rows (not $s.SameRegion)}}<div class="l-head-act"><a class="btn btn-quiet" href="#" id="csv-export">Export CSV</a></div>{{end}}
+  {{if and $s.HasData $s.Rows (not $s.SameRegion)}}<div class="l-head-act"><a class="btn btn-quiet" href="#" id="csv-export">{{template "csv-ico"}}<span>Export CSV</span></a></div>{{end}}
 </div>
 
 <form method="get" action="/market/tradefinder/" class="l-panel l-focus l-filterbar controls-sm mk-filters" data-auto-submit>

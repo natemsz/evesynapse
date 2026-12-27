@@ -460,6 +460,10 @@ recipe under "Adding things".
   | `.btn.btn-danger` | red | deletes or ends something |
 
   Disabled is the native attribute / `aria-disabled`.
+- A mark goes before the words: an `<svg>`, then the words in a `<span>`;
+  the gap comes with them. Every CSV export wears the same one:
+  `<a class="btn btn-quiet" …>{{template "csv-ico"}}<span>Export CSV</span></a>`,
+  or the mark alone in a toolbar of icons, with an `aria-label`.
 - A button that navigates carries `data-href="/path"` (same-
   site paths only), CSP allows no inline handlers, so there is
   no `onclick`, ever.
@@ -2152,6 +2156,9 @@ Assets and the Character overview are the worked examples.
   is one that shows a default detail before anything is picked. It
   takes the third column in the wide form and stays out of the way
   in the others until a pick opens it.
+  A main pane of cards needs it: a column that opens with the pick takes
+  room from the grid, and the card just pressed jumps to another place.
+  My Colonies is the example.
 - **An inspector over the list** (`data-insp="over"` on the console)
   is for a main pane that needs the whole width, like the Trends
   ranking table. The drawer form holds up to 120rem, so opening an

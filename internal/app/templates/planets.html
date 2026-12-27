@@ -16,7 +16,7 @@
 {{if .Warming}}<p><small>Still syncing colonies for {{range $i, $n := .Warming}}{{if $i}}, {{end}}{{$n}}{{end}}.{{if $.IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</small></p>{{end}}
 
 {{if .Rows}}
-<div class="l-console pc" data-depth="{{.Depth}}" data-land-top>
+<div class="l-console pc" data-depth="{{.Depth}}" data-insp="ambient" data-land-top>
 <div class="l-panes">
 <section class="l-pane l-pane--main pc-main" aria-label="Colonies">
   <div class="pc-grid">
@@ -41,6 +41,18 @@
   <p class="prose">Extractor timers (end time, per-cycle yield, head count) are fixed when a program is installed, so the countdowns above are exact. Stored commodity amounts are not shown: EVE only recalculates them when you open the colony in-game, so any number shown here would be out of date.</p>
 </section>
 
+{{if not .Insp}}
+<aside class="l-pane l-pane--insp insp pc-insp" aria-label="Colony">
+  <div class="insp-head"><div class="insp-titles"><h3>Reset next</h3></div></div>
+  <p class="insp-note">{{if .Next}}The colonies whose extractors stop first. {{end}}Pick a colony to see its extractors and factories.</p>
+  {{if .Next}}<ul class="pc-next">
+    {{range .Next}}<li><a href="{{.Href}}" data-l-step="in">{{if .Image}}<img class="pc-orb" src="{{.Image}}" alt="" width="32" height="32" loading="lazy">{{end}}
+      <span class="pc-id"><b>{{.Planet}}</b><span class="pc-sub">{{if $.Planets.Multi}}{{.Owner}} · {{end}}{{.Soonest.Product}}</span></span>
+      {{if .Soonest.Expired}}<span class="bad">Stopped</span>{{else}}<span class="countdown" data-finish="{{.Soonest.FinishRaw}}">{{.Soonest.Left}}</span>{{end}}</a></li>
+    {{end}}
+  </ul>{{end}}
+</aside>
+{{end}}
 {{with .Insp}}
 <aside class="l-pane l-pane--insp insp pc-insp" aria-label="Colony">
   <div class="l-pane-bar"><a class="l-back" data-l-step="out" href="{{$.Planets.CloseHref}}">Colonies</a><a class="l-close" href="{{$.Planets.CloseHref}}" aria-label="Close the colony">&#10005;</a></div>

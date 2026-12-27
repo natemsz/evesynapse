@@ -9,7 +9,7 @@
 <div class="l-page">
 <div class="l-head">
   <p class="prose">AI trade analyst review of Forge market data (spreads, order book depth, competition, supply, contract values, and hub arbitrage), refreshed at most twice a day. Suggestions only: check the live order book before trading.</p>
-  <div class="l-head-act"><a class="btn btn-quiet" href="/market/scanner/">Spread Scanner</a></div>
+  {{if .HasIdeas}}<div class="l-head-act"><a class="btn btn-quiet" href="#" id="csv-export">{{template "csv-ico"}}<span>Export CSV</span></a></div>{{end}}
 </div>
   {{if .HasIdeas}}
   <section class="l-panel">

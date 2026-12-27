@@ -11,6 +11,7 @@
 <div class="l-page bt">
   <div class="l-head">
     <p class="prose">Fights read from your game logs, sent by Axon or added here, matched to their killmails. A whole fleet's battles are in <a href="/fleets/history/">Past Fleets</a>.</p>
+    <div class="l-head-act"><a class="btn btn-quiet" href="/intel/channels/?tab=axon">Get Axon</a><a class="btn" href="#bt-add" data-open-modal="bt-add" aria-haspopup="dialog">Add a fight</a></div>
   </div>
   {{with .Queue}}{{if or .Waiting .Results}}
   {{/* The account's game logs in the queue (battle_queue.go) and
@@ -25,7 +26,6 @@
   </section>
   {{end}}{{end}}
   {{if .Tiles}}
-  {{template "battles-add" .}}
   <div class="l-split l-focus bt-tiles">
     {{range .Tiles}}<div class="l-stat bt-stat-{{.Tone}}"><span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span><span class="l-stat-sub">{{.Sub}}</span></div>{{end}}
   </div>
@@ -56,22 +56,21 @@
   {{else}}
   <section class="l-panel bt-empty">
     <h2>No fights yet</h2>
-    <p class="prose">Axon sends this page your game log while it runs. The site finds the fights with other players in it and keeps their damage, repairs, energy warfare and tackle, second by second. Without Axon, add a log below.</p>
-    <p><a class="btn" href="/intel/channels/?tab=axon">Set up Axon</a></p>
+    <p class="prose">Axon sends this page your game log while it runs. The site finds the fights with other players in it and keeps their damage, repairs, energy warfare and tackle, second by second. Without Axon, add a game log yourself.</p>
   </section>
-  {{template "battles-add" .}}
   {{end}}
+  {{template "battles-add" .}}
 </div>
 {{end}}
 {{end}}
 
 {{/* Adding a log by hand (battle_ingest.go): one game log file, or
-     part of one pasted. Open while there are no fights, folded away
-     above the list once there are. battle.js gzips a chosen file
+     part of one pasted, in a window. battle.js gzips a chosen file
      before it goes; without script the file goes as it is. */}}
 {{define "battles-add"}}
-<details class="l-panel bt-add"{{if not .Rows}} open{{end}}>
-  <summary class="bt-add-sum">Add a fight from a game log</summary>
+<div class="modal-backdrop" id="bt-add" hidden>
+<div class="modal bt-add" role="dialog" aria-modal="true" aria-labelledby="bt-add-title">
+  <div class="modal-head"><h2 id="bt-add-title">Add a fight from a game log</h2><a class="modal-close" href="#" data-close-modal aria-label="Close">×</a></div>
   <form class="bt-add-form" method="post" action="/intel/fights/upload" enctype="multipart/form-data" data-bt-upload>
     <div class="bt-pick">
       <label class="bt-drop" for="bt-log">
@@ -90,5 +89,6 @@
     </div>
     <p class="prose">The site reads the fights out of the log and keeps only those, not the log. Fights older than 90 days are left out.</p>
   </form>
-</details>
+</div>
+</div>
 {{end}}

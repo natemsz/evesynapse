@@ -10,9 +10,6 @@
      to its own feed. On a narrow page a row folds and the
      leaderboards drop below the list. */}}
 <div class="l-page kb">
-  {{template "kb-stats" .}}
-  {{with .FleetRecord}}<p class="kb-fleet"><a href="{{.Href}}">{{.Text}}</a></p>{{end}}
-
   <div class="l-cluster controls-lg kb-bar">
     <form method="get" action="/intel/kills/" class="kb-search" role="search">
       <span class="searchwrap">
@@ -29,7 +26,7 @@
   {{/* The filters (killboard_filter.go): each picker reloads the
        page on change on desktop and applies together from the phone
        sheet footer; the scope rides along as hidden fields. */}}
-  <form method="get" action="/intel/kills/" class="l-panel l-filterbar controls-sm kb-filters" aria-label="Filter kills">
+  <form method="get" action="/intel/kills/" class="l-panel l-focus l-filterbar controls-sm kb-filters" aria-label="Filter kills">
     {{range .Hidden}}<input type="hidden" name="{{.Value}}" value="{{.Label}}">{{end}}
     {{template "filter-toggle" "kb-filters"}}
     <div class="filter-fields" id="kb-filters" data-narrow="sheet" data-sheet-title="Killboard filters" data-sheet-count="{{.Count}}">
@@ -64,6 +61,9 @@
   </form>
   {{end}}{{end}}
   {{if .SearchQ}}<p class="kb-search-note" role="status">No pilot, corporation, alliance, system, region or ship matches “{{.SearchQ}}”.</p>{{end}}
+
+  {{template "kb-stats" .}}
+  {{with .FleetRecord}}<p class="kb-fleet"><a href="{{.Href}}">{{.Text}}</a></p>{{end}}
 
   {{with .Battles}}{{template "battle-strip" .}}{{end}}
 
@@ -124,7 +124,7 @@
      them in place; the live stats event (publishKillboardStats in
      livefeed.go) renders them again for open streams. */}}
 {{define "kb-stats"}}
-<div class="l-split l-focus kb-stats" data-narrow="figures" aria-label="{{.Stats.AriaLabel}}">
+<div class="l-split kb-stats" data-narrow="figures" aria-label="{{.Stats.AriaLabel}}">
   {{if .Stats.Scoped}}
   <div class="l-stat"><span class="l-stat-label">Kills</span><span class="l-stat-value">{{.Stats.Kills}}</span><span class="l-stat-sub">{{if .Stats.HasSolo}}{{.Stats.Solo}} solo · {{end}}{{.Stats.ScopeNote}}</span></div>
   <div class="l-stat"><span class="l-stat-label">Losses</span><span class="l-stat-value">{{.Stats.Losses}}</span><span class="l-stat-sub">{{.Stats.ScopeNote}}</span></div>

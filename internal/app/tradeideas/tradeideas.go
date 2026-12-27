@@ -29,6 +29,7 @@ import (
 	"net/http"
 	"slices"
 	"sort"
+	"strconv"
 	"sync/atomic"
 	"time"
 
@@ -81,10 +82,30 @@ func (p *PageData) Shell() *module.ShellData { return &p.ShellData }
 func handlePage(deps module.Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
+		stored := ideas.StoredPage(ctx, deps.DB(), deps.ModelConfig().Configured())
+		if r.URL.Query().Get("format") == "csv" && stored.HasIdeas {
+			header, rows := csvRows(stored.Groups)
+			deps.ServeCSV(w, "trade-ideas", header, rows)
+			return
+		}
 		data := PageData{ShellData: deps.PublicShell(ctx)} // public: stored market data only
-		data.TradeIdeas = ideas.StoredPage(ctx, deps.DB(), deps.ModelConfig().Configured())
+		data.TradeIdeas = stored
 		deps.Render(ctx, w, http.StatusOK, "market_tradeideas.html", &data)
 	}
+}
+
+// csvRows is every strategy's ideas as one table.
+func csvRows(groups []ideas.Group) (header []string, rows [][]string) {
+	header = []string{"Strategy", "Rank", "Item", "Station", "Best buy price", "Best sell price", "Spread", "Sold per day", "Estimated daily profit", "Orders", "Supply days", "Estimated value", "Reason"}
+	for _, g := range groups {
+		for _, c := range g.Cards {
+			rows = append(rows, []string{
+				ideas.PlainText(g.Title), strconv.Itoa(c.Rank), c.Item, c.Station, c.Buy, c.Sell, c.Spread, c.Sold, c.Profit,
+				c.Orders, c.SupplyDays, c.Value, ideas.PlainText(c.Reason),
+			})
+		}
+	}
+	return header, rows
 }
 
 // refreshBusy is set while a refresh runs beside the worker: one at a

@@ -238,7 +238,7 @@ func TestSystemAndStationEnrichedPanels(t *testing.T) {
 	mustContain(t, "/station/ enriched", body,
 		"Kimotoro", "Caldari Navy", `corporations/1000035/logo?size=128`,
 		"310 LP offers", `href="/market/lp/?corp=1000035"`,
-		"Open orders", "341,314", "Sell order book", "Buy order book", "Trade worth",
+		"Open orders", "341,314", "Sell order book", "Buy order book", "Daily trade",
 		"Industry cost indexes", "16.88%",
 		"System activity", "2,000",
 		"Other stations in Jita", "Jita 4 - Moon 10 - Hyasyoda Corporation Refinery")

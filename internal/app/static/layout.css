@@ -391,6 +391,7 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 /* The last one takes the height that is left, so two stacks side by
    side end on one line. */
 .l-stack--fill > :last-child { flex: 1 1 auto; }
+.l-stack--fill > .l-stack:last-child > .l-panel-foot:last-child { margin-top: auto; }
 
 /* --- Scroll box: its foot fades while there is more below ---
    The fade is the box's own last child, held at the foot of what
@@ -1053,7 +1054,7 @@ rect.l-flow-down { fill: var(--bad); }
   .l-pane--insp { grid-column: 3; grid-row: 1; border-left: 1px solid var(--hairline); border-radius: 0 var(--l-corner) var(--l-corner) 0; }
   .l-console:not([data-depth="2"], [data-insp="ambient"]) .l-pane--insp { display: none; }
   /* An inspector that is always there has nothing to close. */
-  .l-console:not([data-insp="ambient"]) .l-pane--insp .l-close { display: inline-flex; }
+  .l-console:is([data-depth="2"], :not([data-insp="ambient"])) .l-pane--insp .l-close { display: inline-flex; }
   /* An inspector bar holding nothing but its back and close links takes
      no height up here, where it would hang a blank strip across the
      pane's top: its close link sits in the pane's corner, and what

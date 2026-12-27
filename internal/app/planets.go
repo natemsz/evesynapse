@@ -219,6 +219,9 @@ type colonyRow struct {
 	SimHref string
 }
 
+// coloniesNextMax caps the list of colonies to reset next.
+const coloniesNextMax = 10
+
 // planetsView is the Planets page body for one character.
 type planetsView struct {
 	CharacterName string
@@ -228,6 +231,7 @@ type planetsView struct {
 	Notes         []string
 	Warming       []string
 	Insp          *colonyRow
+	Next          []*colonyRow // the colonies whose extractors stop first, for the inspector before a pick
 	CloseHref     string
 	Depth         int
 	Multi         bool // several characters in scope: cards name the owner
@@ -279,8 +283,11 @@ func (app *Application) handlePlanets(w http.ResponseWriter, r *http.Request) {
 			view.Warming = append(view.Warming, ch.Name)
 		}
 		for _, row := range rows {
-			row.Href = href(scope, row.Key)
 			row.On = row.Key == pick
+			row.Href = href(scope, row.Key)
+			if row.On { // the open colony's card closes it again
+				row.Href = href(scope, "")
+			}
 			for _, ex := range row.Extractors {
 				if ex.Expired {
 					view.Expired++
@@ -306,11 +313,19 @@ func (app *Application) handlePlanets(w http.ResponseWriter, r *http.Request) {
 	view.Depth = 1
 	view.CloseHref = href(scope, "")
 	for i := range view.Rows {
-		if view.Rows[i].On {
-			view.Insp = &view.Rows[i]
+		row := &view.Rows[i]
+		if row.On {
+			view.Insp = row
 			view.Depth = 2
 		}
+		if row.Soonest != nil && row.Soonest.FinishRaw != "" {
+			view.Next = append(view.Next, row)
+		}
 	}
+	slices.SortStableFunc(view.Next, func(a, b *colonyRow) int {
+		return cmp.Compare(a.Soonest.FinishRaw, b.Soonest.FinishRaw)
+	})
+	view.Next = view.Next[:min(len(view.Next), coloniesNextMax)]
 
 	app.render(ctx, w, http.StatusOK, "planets.html", data)
 }

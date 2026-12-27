@@ -11,7 +11,7 @@
 <div class="l-head l-root">
   {{with $s.Selector}}<div class="l-head-pick">{{template "charselectormulti" .}}</div>{{end}}
   <p class="l-head-sum">Compare station spreads after broker fees and sales tax.</p>
-  {{if $s.Rows}}<div class="l-head-act"><a class="btn btn-quiet" href="#" id="csv-export">Export CSV</a></div>{{end}}
+  {{if $s.Rows}}<div class="l-head-act"><a class="btn btn-quiet" href="#" id="csv-export">{{template "csv-ico"}}<span>Export CSV</span></a></div>{{end}}
 </div>
 
 <form method="get" action="/market/scanner/" class="l-panel l-focus l-filterbar controls-sm mk-filters l-root" data-auto-submit>

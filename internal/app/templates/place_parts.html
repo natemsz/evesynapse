@@ -3,7 +3,7 @@
   <div class="l-stat"><span class="l-stat-label">Open orders</span><span class="l-stat-value">{{.OpenOrders}}</span><span class="l-stat-sub">{{.SellOrders}} sell · {{.BuyOrders}} buy</span></div>
   <div class="l-stat"><span class="l-stat-label">Sell order book</span><span class="l-stat-value">{{.SellValue}}</span><span class="l-stat-sub">ISK listed for sale</span></div>
   <div class="l-stat"><span class="l-stat-label">Buy order book</span><span class="l-stat-value">{{.BuyValue}}</span><span class="l-stat-sub">ISK in buy orders</span></div>
-  {{if .TradeWorth}}<div class="l-stat"><span class="l-stat-label">Trade worth</span><span class="l-stat-value">{{.TradeWorth}}</span><span class="l-stat-sub">ISK total book value{{if .UpdatedAge}} · {{.UpdatedAge}}{{end}}</span></div>{{else}}<div class="l-stat"><span class="l-stat-label">Total book</span><span class="l-stat-value">{{.OpenValue}}</span><span class="l-stat-sub">ISK combined{{if .UpdatedAge}} · {{.UpdatedAge}}{{end}}</span></div>{{end}}
+  {{if .TradeWorth}}<div class="l-stat"><span class="l-stat-label">Daily trade</span><span class="l-stat-value">{{.TradeWorth}}</span><span class="l-stat-sub">ISK traded a day, estimated{{if .UpdatedAge}} · {{.UpdatedAge}}{{end}}</span></div>{{else}}<div class="l-stat"><span class="l-stat-label">Total book</span><span class="l-stat-value">{{.OpenValue}}</span><span class="l-stat-sub">ISK combined{{if .UpdatedAge}} · {{.UpdatedAge}}{{end}}</span></div>{{end}}
 </div>
 {{end}}
 

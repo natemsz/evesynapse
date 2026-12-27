@@ -38,7 +38,7 @@
   <div class="tw">
   <table class="br-list" data-narrow="rows" data-nosort>
     <thead><tr>
-      {{with index $heads "started"}}<th{{with .Sorted}} aria-sort="{{.}}"{{end}}><a href="{{.Href}}" data-land-target="br-new-h">Started (EVE)</a></th>{{end}}
+      {{with index $heads "started"}}<th{{with .Sorted}} aria-sort="{{.}}"{{end}}><a href="{{.Href}}" data-land-target="br-new-h">Started (UTC)</a></th>{{end}}
       <th data-col="title">System</th><th data-col="extra">Sides</th>
       {{with index $heads "pilots"}}<th class="num"{{with .Sorted}} aria-sort="{{.}}"{{end}}><a href="{{.Href}}" data-land-target="br-new-h">Pilots</a></th>{{end}}
       {{with index $heads "kills"}}<th class="num"{{with .Sorted}} aria-sort="{{.}}"{{end}}><a href="{{.Href}}" data-land-target="br-new-h">Ships lost</a></th>{{end}}

@@ -15,8 +15,8 @@
   <div class="br-where">
     <p class="br-place"><span>Battle in</span> {{secBadge .System.SecText .System.SecTier}} {{systemLink .System.ID .System.Name}}{{mapJump .System.ID .System.Name}}</p>
     <p class="br-when">{{regionLink .System.RegID .System.Region}}</p>
-    <p class="br-when"><time datetime="{{rfc3339 .At}}">{{.Day}}, {{.From}}</time> to {{.To}} EVE <span class="l-dim br-length">({{.Length}})</span></p>
-    {{if not .Settled}}<p class="br-open">Kills are still arriving. Last updated {{.BuiltAt}} EVE.</p>{{end}}
+    <p class="br-when"><time datetime="{{rfc3339 .At}}">{{.Day}}, {{.From}}</time> to {{.To}} UTC <span class="l-dim br-length">({{.Length}})</span></p>
+    {{if not .Settled}}<p class="br-open">Kills are still arriving. Last updated {{.BuiltAt}} UTC.</p>{{end}}
   </div>
   <dl class="br-figs">
     <div><dt>Pilots</dt><dd>{{battleNum .Pilots}}</dd></div>
@@ -182,7 +182,7 @@
     <svg viewBox="0 0 720 180" preserveAspectRatio="none" role="group" aria-label="Ships lost over time">
       <line class="chart-gridline" x1="0" y1="6" x2="720" y2="6"/><line class="chart-gridline" x1="0" y1="93" x2="720" y2="93"/>
       {{range .Bars}}{{$b := .}}{{range .Parts}}<rect class="br-s{{.Side}}" x="{{printf "%.2f" $b.X}}" y="{{printf "%.2f" .Y}}" width="{{printf "%.2f" $b.W}}" height="{{printf "%.2f" .H}}"/>{{end}}{{end}}
-      {{range .Bars}}<rect class="cdot br-hit" x="{{printf "%.2f" .X}}" y="0" width="{{printf "%.2f" .W}}" height="180" tabindex="0" aria-label="{{.Label}}" data-date="{{.Clock}} EVE" data-tip-rows="{{.Tip}}"/>{{end}}
+      {{range .Bars}}<rect class="cdot br-hit" x="{{printf "%.2f" .X}}" y="0" width="{{printf "%.2f" .W}}" height="180" tabindex="0" aria-label="{{.Label}}" data-date="{{.Clock}} UTC" data-tip-rows="{{.Tip}}"/>{{end}}
     </svg></div>
     <div class="br-clock" aria-hidden="true">{{range .Ticks}}<span class="{{geo "l" .Pct}}">{{.Label}}</span>{{end}}</div>
     <div class="ctip" hidden></div>
@@ -198,7 +198,7 @@
     <nav class="l-seg" aria-label="Order">{{range .Order}}<a href="{{.Href}}" data-land-target="br-losses"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav></div>
   <div class="tw">
   <table class="br-losses" data-narrow="rows" data-nosort>
-    <thead><tr><th>Time (EVE)</th><th data-col="title">Ship</th><th>Lost by</th><th data-col="extra">Most damage by</th><th class="num">Attackers</th><th class="num" data-col="figure">Value</th></tr></thead>
+    <thead><tr><th>Time (UTC)</th><th data-col="title">Ship</th><th>Lost by</th><th data-col="extra">Most damage by</th><th class="num">Attackers</th><th class="num" data-col="figure">Value</th></tr></thead>
     <tbody>{{range .Losses}}
     <tr class="br-s{{.Side}}" data-row-sel data-sel="/intel/kill/{{.ID}}/">
       <td>{{.At}}</td>

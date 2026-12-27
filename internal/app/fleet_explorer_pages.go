@@ -1079,7 +1079,7 @@ func (app *Application) fleetMomentViewFor(names *killNames, viewer map[int64]bo
 	w := m.Detail
 	v := &fleetMomentView{
 		Seq: m.Seq, Kind: m.Kind, KindLabel: kind.label, Title: m.Title, Summary: w.Summary,
-		Window: clock(w.From) + " to " + clock(w.To) + " EVE", From: w.From, To: w.To,
+		Window: clock(w.From) + " to " + clock(w.To) + " UTC", From: w.From, To: w.To,
 		Position: fmt.Sprintf("%d of %d", pos+1, len(d.Moments)), Demo: view.Demo,
 		Mail: fleetKillHref(view.Linked[m.Mail], m.Mail), NeutIcon: icons["energy"], FromMails: w.FromMails,
 		SparkOut: w.SparkOut, SparkIn: w.SparkIn, SparkReps: w.SparkReps, SparkISK: w.SparkISK, MarkA: w.MarkA, MarkB: w.MarkB,

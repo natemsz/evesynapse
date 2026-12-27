@@ -379,7 +379,7 @@ func (app *Application) handlePublicBattle(w http.ResponseWriter, r *http.Reques
 // in the pages' side colors (layout.css --side-1 to --side-3).
 func publicBattleCard(v *battleReportView, built time.Time) cardJob {
 	c := card.Card{Kind: "BATTLE REPORT", Title: "Battle in " + v.System.Name,
-		Subtitle: v.At.UTC().Format("2006-01-02 15:04") + " EVE, " + v.Length + ", " + v.System.Region}
+		Subtitle: v.At.UTC().Format("2006-01-02 15:04") + " UTC, " + v.Length + ", " + v.System.Region}
 	c.Stats = []card.Stat{
 		{Label: "PILOTS", Value: card.Figure(esi.FormatInt(v.Pilots))},
 		{Label: "SHIPS LOST", Value: card.Figure(esi.FormatInt(v.Lost))},
@@ -796,12 +796,12 @@ func (x *battlePage) staying(side int) []brFact {
 		out = append(out, brFact{"Back on a killmail after", battleTook(time.Duration(st.Back) * time.Second), "half were faster"})
 	}
 	if st.LastLoss >= 0 {
-		out = append(out, brFact{"Last ship lost", x.clock(st.LastLoss), "EVE"})
+		out = append(out, brFact{"Last ship lost", x.clock(st.LastLoss), "UTC"})
 	}
 	return out
 }
 
-// clock is the EVE time a number of seconds into the battle.
+// clock is the UTC time a number of seconds into the battle.
 func (x *battlePage) clock(at int) string {
 	return x.report.Start.Add(time.Duration(at) * time.Second).UTC().Format("15:04")
 }

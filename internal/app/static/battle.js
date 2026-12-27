@@ -240,7 +240,7 @@
   function isk(v) { return window.EveSynapseContent.iskCompact(v || 0); }
   // The card's words. A pilot's report speaks of the pilot; a fleet
   // battle's chart (data-side="fleet" on its data) speaks of the fleet,
-  // on EVE time, and one drawn from killmails (data-isk) shows the ISK
+  // in UTC, and one drawn from killmails (data-isk) shows the ISK
   // destroyed and lost so far. Each row: label, point key, tone, unit;
   // the first two always show, the rest only when not zero.
   var WORDS = {
@@ -250,12 +250,12 @@
       ti: "Hitting you hardest", to: "Your main target", tr: "Repairing you most"
     },
     fleet: {
-      clock: " EVE", sub: "a second, 10-second average",
+      clock: " UTC", sub: "a second, 10-second average",
       rows: [["Damage dealt", "o", "btc-out", ""], ["Damage taken", "i", "btc-in", ""], ["Repaired", "r", "btc-rep", ""], ["Energy drained", "c", "btc-cap", " GJ"]],
       ti: "Top attacker", to: "Top target", tr: "Top repairer"
     },
     isk: {
-      clock: " EVE", sub: "so far",
+      clock: " UTC", sub: "so far",
       rows: [["ISK destroyed", "ik", "btc-kill", " ISK"], ["ISK lost", "il", "btc-loss", " ISK"]]
     }
   };
@@ -480,7 +480,7 @@
         ticks[t].textContent = (b - a) < 600 ? lab : lab.slice(0, 5);
       }
       var whole = a <= 0 && b >= d.length;
-      if (readout) readout.textContent = whole ? "Whole battle, " + span(d.length) : clock(a) + " to " + clock(b) + " EVE, " + span(b - a);
+      if (readout) readout.textContent = whole ? "Whole battle, " + span(d.length) : clock(a) + " to " + clock(b) + " UTC, " + span(b - a);
       if (allBtn) allBtn.hidden = whole;
       if (outBtn) outBtn.disabled = whole;
     }

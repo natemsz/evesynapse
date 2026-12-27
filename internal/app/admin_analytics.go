@@ -740,14 +740,14 @@ func (b *analyticsBuild) activitySection(v *analyticsView) {
 // --- Growth ------------------------------------------------------------------------
 
 // growth charts the accounts made in the page's window: by the hour over
-// 24 hours, by the day over a longer one, with the hour or day in progress
-// as the last bar.
+// 24 hours, by the day over a longer one, from the hour or day the window
+// opens in to the one in progress.
 func (b *analyticsBuild) growth(v *analyticsView) {
 	per, step := "day", 24*time.Hour
 	if b.rng.Window <= step {
 		per, step = "hour", time.Hour
 	}
-	values := make([]int64, b.rng.Window/step)
+	values := make([]int64, b.rng.Window/step+1)
 	dates := make([]string, len(values))
 	last := b.now.Truncate(step)
 	at := func(bar int) time.Time { return last.Add(time.Duration(bar-len(values)+1) * step) }
@@ -756,6 +756,8 @@ func (b *analyticsBuild) growth(v *analyticsView) {
 	rows, err := b.app.queries.StatsSignupsSeries(b.ctx, db.StatsSignupsSeriesParams{StepSeconds: step.Seconds(), FromTs: at(0)})
 	if err != nil {
 		logging.Errorf("admin analytics: signups: %v", err)
+		v.GrowthNote = "Could not load new accounts; check the server log."
+		return
 	}
 	for _, r := range rows {
 		if bar := int(r.Bucket.Sub(at(0)) / step); bar < len(values) {

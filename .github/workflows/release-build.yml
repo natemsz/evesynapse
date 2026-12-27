@@ -136,6 +136,12 @@ jobs:
           if [ "$VERSION" != "${VERSION%%-*}" ]; then HOW="evesynapse -update -dev"; fi
           printf 'Automated build of EveSynapse v%s. Update with: %s.\n' "$VERSION" "$HOW" > release-notes.md
           printf 'If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).\n' >> release-notes.md
+          # Notes written for this version take the place of the list.
+          if [ -f "deploy/notes/v$VERSION.md" ]; then
+            printf '\n' >> release-notes.md
+            cat "deploy/notes/v$VERSION.md" >> release-notes.md
+            exit 0
+          fi
           python3 - <<'PYEOF'
           import json, os, re, urllib.request
 

@@ -677,13 +677,18 @@ type killPageView struct {
 	GameLink    string // the kill report's in-game link
 }
 
-// categories is the SDE category of some items. A charge is ammunition, a
-// script or the like, that a module is loaded with.
+// categories is the SDE category of some items and of what is in them. A
+// charge is ammunition, a script or the like, that a module is loaded with.
 func (n *killNames) categories(items []killItem) map[int64]int64 {
-	ids := make([]int64, len(items))
-	for i, it := range items {
-		ids[i] = it.ItemTypeID
+	var ids []int64
+	var add func(items []killItem)
+	add = func(items []killItem) {
+		for _, it := range items {
+			ids = append(ids, it.ItemTypeID)
+			add(it.Items)
+		}
 	}
+	add(items)
 	rows, err := n.app.queries.ListSDETypeCategories(n.ctx, ids)
 	if err != nil {
 		logging.Warnf("killboard: item categories: %v", err)
@@ -821,8 +826,9 @@ func (app *Application) killPageFor(ctx context.Context, names *killNames, k db.
 	if payload, err := app.queries.GetKillDetail(ctx, k.KillmailID); err == nil {
 		if km, ok := decodeKillDetail(payload); ok {
 			v.Detailed = true
-			app.fillKillDetail(ctx, names, v, km, k.DamageTaken)
-			v.Fit = killFitEFT(names, v.Row.ShipName, km.Victim.Items)
+			categories := names.categories(km.Victim.Items)
+			app.fillKillDetail(ctx, names, v, km, categories, k.DamageTaken)
+			v.Fit = killFitEFT(names, v.Row.ShipName, km.Victim.Items, categories)
 		}
 	}
 	return v
@@ -833,13 +839,12 @@ func (app *Application) killPageFor(ctx context.Context, names *killNames, k db.
 // slots, rigs, subsystems and service slots, then drones and cargo
 // with counts. A slot's module comes first and its loaded charge after
 // a comma.
-func killFitEFT(names *killNames, ship string, items []killItem) string {
+func killFitEFT(names *killNames, ship string, items []killItem, categories map[int64]int64) string {
 	type line struct {
 		id  int64
 		qty int64
 	}
 	byFlag := map[int64][]line{}
-	categories := names.categories(items)
 	for _, it := range inSlots(items, categories) {
 		byFlag[it.Flag] = append(byFlag[it.Flag], line{it.ItemTypeID, it.QuantityDestroyed + it.QuantityDropped})
 	}
@@ -904,7 +909,7 @@ func (app *Application) killFitEFTFor(ctx context.Context, killID int64) (eft st
 		return "", 0, false
 	}
 	names := app.newKillNames(ctx)
-	return killFitEFT(names, names.typeName(k.ShipTypeID), km.Victim.Items), k.SystemID, true
+	return killFitEFT(names, names.typeName(k.ShipTypeID), km.Victim.Items, names.categories(km.Victim.Items)), k.SystemID, true
 }
 
 func decodeKillDetail(payload []byte) (killmailFull, bool) {
@@ -919,15 +924,14 @@ func decodeKillDetail(payload []byte) (killmailFull, bool) {
 // fillKillDetail lays out the fitting by slot and the attackers by
 // damage, items priced at the same unit prices the kill's value
 // used.
-func (app *Application) fillKillDetail(ctx context.Context, names *killNames, v *killPageView, km killmailFull, damageTaken int64) {
+func (app *Application) fillKillDetail(ctx context.Context, names *killNames, v *killPageView, km killmailFull, categories map[int64]int64, damageTaken int64) {
 	// Stored at ingest, read here: a render never reprices.
 	price := map[int64]float64{}
-	if rows, err := app.queries.GetKillLinePrices(ctx, km.KillmailID); err == nil {
-		for _, r := range rows {
-			price[r.TypeID] = r.UnitPrice
-			if r.Tier == module.AppraisalTierBuildCost {
-				v.BuildPriced = true
-			}
+	rows, err := app.queries.GetKillLinePrices(ctx, km.KillmailID)
+	for _, r := range rows {
+		price[r.TypeID] = r.UnitPrice
+		if r.Tier == module.AppraisalTierBuildCost {
+			v.BuildPriced = true
 		}
 	}
 	groups := map[string]*killSlotGroup{}
@@ -942,7 +946,6 @@ func (app *Application) fillKillDetail(ctx context.Context, names *killNames, v 
 		}
 		g.Items = append(g.Items, row)
 	}
-	categories := names.categories(km.Victim.Items)
 	var lines func(items []killItem, flag int64, depth int)
 	lines = func(items []killItem, flag int64, depth int) {
 		fitted := int64(-1) // the slot whose module was listed last
@@ -971,7 +974,7 @@ func (app *Application) fillKillDetail(ctx context.Context, names *killNames, v 
 				}
 				if p, ok := price[it.ItemTypeID]; ok && !row.Copy {
 					row.Value = humanize.ISKCompact(p * float64(part.qty))
-				} else if len(price) > 0 {
+				} else if v.Priced && err == nil {
 					row.Value = "no price"
 				}
 				add(f, row)

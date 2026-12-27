@@ -16,6 +16,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/evelink"
 	"evesynapse/internal/logging"
 )
 
@@ -446,6 +447,7 @@ type publicFitView struct {
 	Sections    any // the stored page's module groups (core's fitting view)
 	Sim         any // the stored read-only workbench view
 	EFT         string
+	GameLink    string // the fit's in-game link
 	AvgStars    float64
 	StarCount   int64
 	MyStars     int64
@@ -529,6 +531,9 @@ func (app *page) handlePublicFitPage(w http.ResponseWriter, r *http.Request) {
 	// The modules, simulation and EFT come from the stored page the
 	// fitting side keeps; a view never runs the engine.
 	view.Sections, view.Sim, view.EFT, view.Preparing = body.Sections, body.Sim, body.EFT, body.Preparing
+	if body.DNA != "" {
+		view.GameLink = evelink.Tag(evelink.Fitting(body.DNA), row.Name+" ("+ship+")")
+	}
 	// Links out need an absolute address to point back at.
 	if view.PageURL != "" {
 		view.ShareCard = module.FitShareCard(card.FitURL, row.Name, ship)
@@ -604,6 +609,9 @@ func (app *page) handleSharedFitPage(w http.ResponseWriter, r *http.Request) {
 		Shared:  true,
 	}
 	view.Sections, view.Sim, view.EFT, view.Preparing = body.Sections, body.Sim, body.EFT, body.Preparing
+	if body.DNA != "" {
+		view.GameLink = evelink.Tag(evelink.Fitting(body.DNA), row.Name+" ("+ship+")")
+	}
 	if view.PageURL != "" {
 		view.ShareCard = module.FitShareCard(card.FitURL, row.Name, ship)
 		view.ShareCard.Link = view.PageURL

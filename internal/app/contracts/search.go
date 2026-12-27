@@ -42,6 +42,7 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/eveimg"
+	"evesynapse/internal/evelink"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
@@ -1616,10 +1617,14 @@ func (app *mod) searchRow(ctx context.Context, memo map[int64]module.PlaceRef, r
 	if label == "" {
 		label = out.TypeLabel
 	}
-	label = strings.NewReplacer("<", "", ">", "").Replace(label)
-	out.CopyText = fmt.Sprintf("<url=contract:%d//%d>%s [%d]</url>",
-		row.RegionID, row.ContractID, label, row.ContractID)
+	out.CopyText = contractCopyText(row.RegionID, row.ContractID, label)
 	return out
+}
+
+// contractCopyText is a contract's in-game link with its number after
+// the name, for the copy buttons.
+func contractCopyText(regionID, contractID int64, label string) string {
+	return evelink.Tag(evelink.Contract(regionID, contractID), fmt.Sprintf("%s [%d]", label, contractID))
 }
 
 // --- abyssal display -------------------------------------------------------
@@ -2554,9 +2559,7 @@ func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearc
 	if label == "" {
 		label = dv.TypeLabel
 	}
-	label = strings.NewReplacer("<", "", ">", "").Replace(label)
-	out.CopyText = fmt.Sprintf("<url=contract:%d//%d>%s [%d]</url>",
-		row.RegionID, row.ContractID, label, row.ContractID)
+	out.CopyText = contractCopyText(row.RegionID, row.ContractID, label)
 	return out
 }
 

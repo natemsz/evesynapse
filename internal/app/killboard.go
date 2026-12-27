@@ -33,6 +33,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/evelink"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
@@ -669,6 +670,7 @@ type killPageView struct {
 	Attackers   []killAttackerRow
 	Detailed    bool   // the full killmail is still held (a year)
 	Fit         string // the lost fitting as EFT text, "" without the full killmail
+	GameLink    string // the kill report's in-game link
 }
 
 // killSlot names the slot group an inventory flag belongs to, and
@@ -751,6 +753,9 @@ func (app *Application) killPageFor(ctx context.Context, names *killNames, k db.
 	v := &killPageView{Row: names.row(k), Points: k.Points}
 	v.Row.Battle = app.publicBattleLinks(ctx, []int64{k.KillmailID})[k.KillmailID]
 	v.Damage = esi.FormatInt(k.DamageTaken)
+	if k.Hash != "" {
+		v.GameLink = evelink.Tag(evelink.Kill(k.KillmailID, k.Hash), "Kill: "+v.Row.VictimName+" ("+v.Row.ShipName+")")
+	}
 	if k.ValueOurs.Valid {
 		v.Priced = true
 		v.ValueFull = humanize.ISKCompact(k.ValueOurs.Float64)

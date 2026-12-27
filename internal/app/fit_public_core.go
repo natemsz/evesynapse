@@ -39,7 +39,8 @@ func (app *Application) PublicFitBody(ctx context.Context, fitID int64, updatedA
 		doc.ShipTypeID = shipTypeID
 	}
 	cost := app.FitBuilder().FitCost(ctx, &doc, nil)
-	body := module.PublicFitBody{PriceKnown: cost.Known, PriceRaw: cost.TotalRaw, PriceTotal: cost.Total, PriceBuildPriced: cost.BuildPriced}
+	body := module.PublicFitBody{PriceKnown: cost.Known, PriceRaw: cost.TotalRaw, PriceTotal: cost.Total, PriceBuildPriced: cost.BuildPriced,
+		DNA: app.FitBuilder().FormatDNA(ctx, &doc)}
 	if stored, ok := app.loadPublicFitStored(ctx, fitID, updatedAt); ok {
 		body.Sections, body.EFT = stored.Sections, stored.EFT
 		if stored.Sim != nil {

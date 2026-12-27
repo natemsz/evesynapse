@@ -149,6 +149,7 @@ type PublicFitBody struct {
 	Sections         any
 	Sim              any
 	EFT              string
+	DNA              string // the fit as the game links one
 	// Preparing: the stored page for this version of the fit is not
 	// built yet (the worker builds it within a cycle or two).
 	Preparing bool

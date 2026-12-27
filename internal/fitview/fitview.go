@@ -4210,6 +4210,63 @@ func fitText(doc *FitDoc, familyOf map[int64]string, nameOf func(int64) string) 
 	return b.String()
 }
 
+// FormatDNA writes a fit document the way the game links a fit: the
+// hull and its subsystems, then type;count for each module from high
+// slots to rigs, the loaded charges, drones and cargo. An underscore
+// marks a module carried in the hold.
+func (app *Builder) FormatDNA(ctx context.Context, doc *FitDoc) string {
+	return fitDNA(doc, app.SlotFamilies(ctx, FitDocTypeIDs(doc)))
+}
+
+// fitDNA is FormatDNA given each type's slot.
+func fitDNA(doc *FitDoc, familyOf map[int64]string) string {
+	docCopy := *doc
+	SanitizeFitDoc(&docCopy)
+	doc = &docCopy
+	if doc.ShipTypeID <= 0 {
+		return ""
+	}
+	parts := []string{idString(doc.ShipTypeID)}
+	var order []string
+	counts := map[string]int{}
+	add := func(key string, n int) {
+		if counts[key] == 0 {
+			order = append(order, key)
+		}
+		counts[key] += n
+	}
+	each := func(families []string, line func(it *FitDocItem)) {
+		for _, family := range families {
+			for i := range doc.Items {
+				if doc.Items[i].FamilyIn(familyOf) == family {
+					line(&doc.Items[i])
+				}
+			}
+		}
+	}
+	racks := []string{FitFamilyHigh, FitFamilyMedium, FitFamilyLow, FitFamilyRig, FitFamilyService}
+	each([]string{FitFamilySubsystem}, func(it *FitDocItem) { parts = append(parts, idString(it.TypeID)) })
+	each(racks, func(it *FitDocItem) { add(idString(it.TypeID), it.Qty) })
+	each(racks, func(it *FitDocItem) {
+		for i := range it.Qty {
+			if charge := doc.ChargeAt(it, i); charge > 0 {
+				add(idString(charge), 1)
+			}
+		}
+	})
+	each([]string{FitFamilyDrone, FitFamilyFighter, FitFamilyCargo}, func(it *FitDocItem) {
+		key := idString(it.TypeID)
+		if IsSlotFamily(familyOf[it.TypeID]) {
+			key += "_"
+		}
+		add(key, it.Qty)
+	})
+	for _, key := range order {
+		parts = append(parts, key+";"+strconv.Itoa(counts[key]))
+	}
+	return strings.Join(parts, ":") + "::"
+}
+
 // FittingItemRow is one fitted item line.
 type FittingItemRow struct {
 	Name     string

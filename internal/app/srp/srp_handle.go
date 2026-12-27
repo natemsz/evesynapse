@@ -3,7 +3,6 @@ package srp
 import (
 	"context"
 	"fmt"
-	"html"
 	"net/http"
 	"strconv"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/evelink"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
@@ -152,13 +152,13 @@ func (app *mod) handleSRPDecide(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// srpKillLink is an in-game link to a loss's kill report; plain words
-// where the killmail's hash is not known.
+// srpKillLink is an in-game link to a loss's kill report, or plain
+// words where the killmail's hash is not known.
 func srpKillLink(req db.SrpRequest, text string) string {
 	if req.KillmailHash == "" {
 		return text
 	}
-	return fmt.Sprintf(`<a href="killReport:%d:%s">%s</a>`, req.KillmailID, html.EscapeString(req.KillmailHash), text)
+	return fmt.Sprintf(`<a href="%s">%s</a>`, evelink.Text(evelink.Kill(req.KillmailID, req.KillmailHash)), text)
 }
 
 // srpMailPaid tells the pilot in game that a request was paid, and
@@ -171,17 +171,17 @@ func (app *mod) srpMailPaid(ctx context.Context, actor module.CorpActor, req db.
 	lines := []string{
 		"Your ship replacement request was paid.",
 		"",
-		"Ship: " + html.EscapeString(ship) + " (" + srpKillLink(req, "kill report") + ")",
-		"Lost: " + req.LostAt.UTC().Format("2006-01-02 15:04") + " EVE time in " + html.EscapeString(app.deps.LocationTitle(ctx, req.SolarSystemID, "solar_system")),
+		"Ship: " + evelink.Text(ship) + " (" + srpKillLink(req, "kill report") + ")",
+		"Lost: " + req.LostAt.UTC().Format("2006-01-02 15:04") + " EVE time in " + evelink.Text(app.deps.LocationTitle(ctx, req.SolarSystemID, "solar_system")),
 	}
 	if op, err := app.queries.GetOp(ctx, req.OpID); err == nil {
-		lines = append(lines, "Fleet: "+html.EscapeString(op.Title))
+		lines = append(lines, "Fleet: "+evelink.Text(op.Title))
 	}
 	lines = append(lines, "Paid: "+module.WholeISK(req.Payout))
 	if req.HandlerNote != "" {
-		lines = append(lines, "Note: "+html.EscapeString(req.HandlerNote))
+		lines = append(lines, "Note: "+evelink.Text(req.HandlerNote))
 	}
-	lines = append(lines, "", "Sent through EveSynapse by "+html.EscapeString(actor.Mailer.Name)+".")
+	lines = append(lines, "", "Sent through EveSynapse by "+evelink.Text(actor.Mailer.Name)+".")
 	err := app.deps.SendEVEMail(ctx, *actor.Mailer, []esi.MailRecipient{{RecipientID: req.CharacterID, RecipientType: "character"}}, "SRP paid: "+ship, strings.Join(lines, "<br>"), 0)
 	if err != nil {
 		logging.Errorf("srp: paid mail for request %d: %v", req.ID, err)
@@ -219,7 +219,7 @@ func (app *mod) handleSRPPayList(w http.ResponseWriter, r *http.Request) {
 	}
 	name := app.deps.OwnerName(ctx, owner)
 	lines := []string{
-		"Open ship replacement requests for " + html.EscapeString(name) + ".",
+		"Open ship replacement requests for " + evelink.Text(name) + ".",
 		"Open a pilot's name to give ISK, then mark each request paid at " + app.deps.SiteURL(srpPath),
 		"",
 	}
@@ -238,9 +238,9 @@ func (app *mod) handleSRPPayList(w http.ResponseWriter, r *http.Request) {
 			amount += " (already paid " + module.WholeISK(req.PreviousPayout) + ")"
 		}
 		lines = append(lines, fmt.Sprintf(`<a href="showinfo:%d//%d">%s</a>: %s, %s, op %s on %s`,
-			eveCharacterType, req.CharacterID, html.EscapeString(app.srpPilot(ctx, req.CharacterID)), amount,
-			srpKillLink(req, html.EscapeString(app.deps.TypeNameOrID(ctx, req.ShipTypeID))),
-			html.EscapeString(op.Title), req.LostAt.UTC().Format("Jan 2")))
+			eveCharacterType, req.CharacterID, evelink.Text(app.srpPilot(ctx, req.CharacterID)), amount,
+			srpKillLink(req, evelink.Text(app.deps.TypeNameOrID(ctx, req.ShipTypeID))),
+			evelink.Text(op.Title), req.LostAt.UTC().Format("Jan 2")))
 	}
 	if left > 0 {
 		lines = append(lines, "", "And "+humanize.Plural(left, "more request")+" on the site.")

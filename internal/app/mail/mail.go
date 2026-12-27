@@ -14,6 +14,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/evelink"
 	"evesynapse/internal/htmlsanitize"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
@@ -56,10 +57,11 @@ type mailDetail struct {
 	Date    string
 	To      []mailRecipientView
 	Labels  []string
-	Body    template.HTML // sanitized; never raw ESI HTML, game links mapped to EveSynapse pages
+	Body    template.HTML // sanitized; never raw ESI HTML
 	// Answering and fits:
-	Fits         []mailFit // fittings linked in the body, for the fitting tool
-	ReplyTo      string    // the sender, as the To box writes them
+	Fits         []mailFit  // fittings linked in the body, for the fitting tool
+	Links        []mailLink // the other things linked in the body
+	ReplyTo      string     // the sender, as the To box writes them
 	ReplyHref    string
 	ForwardHref  string
 	QuickSubject string
@@ -202,13 +204,15 @@ func (app *mod) handleMail(w http.ResponseWriter, r *http.Request) {
 				Date:    humanize.Finish(mail.Timestamp),
 			}
 			detail.Body = htmlsanitize.Sanitize(mail.Body)
-			detail.Fits = app.collectFits(ctx, mail.Body)
+			links := evelink.Find(mail.Body)
+			detail.Fits = app.collectFits(ctx, links)
+			detail.Links = app.collectLinks(ctx, links)
 			bq := r.URL.Query()
 			bq.Del("sent")
 			back := r.URL.Path + "?" + bq.Encode()
 			detail.ReplyTo = address(detail.From, recipientKinds["character"])
 			detail.ReplyHref = replyHref(active.CharacterID, detail, back)
-			detail.ForwardHref = forwardHref(active.CharacterID, detail, plainBody(mail.Body), back)
+			detail.ForwardHref = forwardHref(active.CharacterID, detail, evelink.Plain(mail.Body), back)
 			detail.QuickSubject = prefixSubject("Re: ", mail.Subject)
 			detail.Back = back
 			detail.CanSend = module.CharacterHasScope(active, module.MailSendScope) && mail.From != active.CharacterID
@@ -424,7 +428,7 @@ func (app *mod) handleMailSend(w http.ResponseWriter, r *http.Request) {
 
 	// approved_cost: EVE charges a small fee per recipient; 100k
 	// ISK approved headroom each covers any normal mail.
-	if err := app.deps.SendEVEMail(ctx, ch, to, subject, body, 100000*len(to)); err != nil {
+	if err := app.deps.SendEVEMail(ctx, ch, to, subject, evelink.Typed(body), 100000*len(to)); err != nil {
 		if errors.Is(err, module.ErrMailToken) {
 			fail("Could not reach EVE. Sign in again if it keeps failing.")
 			return

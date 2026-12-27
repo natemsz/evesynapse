@@ -50,6 +50,7 @@
         <button type="button" class="btn small" data-copy data-copy-text="{{.Fit}}">Copy fit</button>{{end}}
         <a class="btn small" href="/map/?system={{.Row.SystemID}}">On the map</a>
         <button type="button" class="btn small" data-copy data-copy-url="/intel/kill/{{.Row.ID}}/" title="Copy a link to this kill">Share</button>
+        {{with .GameLink}}<button type="button" class="btn small" data-copy data-copy-text="{{.}}" title="Paste it into EVE chat, a mail or your notes">Copy in-game link</button>{{end}}
       </div>
     </div>
   </section>

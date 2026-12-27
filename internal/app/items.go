@@ -16,6 +16,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/evelink"
 	"evesynapse/internal/fit"
 	"evesynapse/internal/fitview"
 	"evesynapse/internal/holo"
@@ -181,6 +182,7 @@ func (v *itemsView) Depth() int {
 type itemTypeDetail struct {
 	ID       int64
 	Name     string
+	GameLink string // the item's in-game link
 	Category *itemCategoryRow
 	Group    *itemGroupRow
 	OnMarket bool
@@ -955,6 +957,7 @@ func (app *Application) buildItemTypeDetail(ctx context.Context, t db.SdeType, p
 	detail := &itemTypeDetail{
 		ID:       typeID,
 		Name:     t.Name,
+		GameLink: evelink.Tag(evelink.Type(typeID), t.Name),
 		OnMarket: t.MarketGroupID > 0,
 	}
 	catID := int64(-1)

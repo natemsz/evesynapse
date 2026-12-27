@@ -1,9 +1,10 @@
-/* EveSynapse: Reaction Planner interactive helpers.
+/* EveSynapse: helpers of the Reactions pages.
    Wired through EveSynapseContent.onReady so soft swaps stay idempotent.
    1. Chain map wires (via shared EveSynapseChainMap) + card click highlighting.
    2. Plan view tabs (Reaction chain | Schedule | Shopping list | Running jobs).
    3. Job schedule List | Timeline switch toggles without reloading.
-   4. Settings modal Mode select toggles Runs vs Window (days) inputs. */
+   4. Settings modal Mode select toggles Runs vs Window (days) inputs.
+   5. The page head's button to every pilot, shown when a row cannot hold them. */
 (function () {
   "use strict";
 
@@ -136,8 +137,25 @@
     });
   }
 
+  function wireSlots(root) {
+    var strip = root.querySelector(".rx-slots");
+    var chips = strip && strip.querySelector(".rx-chips");
+    var all = strip && strip.querySelector(".rx-all");
+    if (!all || strip.dataset.rxBound) return;
+    strip.dataset.rxBound = "1";
+    // Measured without the button, which takes room from the row.
+    function fit() {
+      all.hidden = true;
+      all.hidden = chips.scrollHeight <= chips.clientHeight;
+    }
+    var watch = new ResizeObserver(fit);
+    watch.observe(strip);
+    watch.observe(chips.firstElementChild);
+  }
+
   function init(root) {
     if (!root) return;
+    wireSlots(root);
     wireMap(root);
     wireForm(root);
     wireMode(root);

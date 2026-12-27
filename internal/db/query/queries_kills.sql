@@ -346,6 +346,24 @@ ON CONFLICT (day, kind, entity_id) DO UPDATE SET
     biggest_killmail_id = CASE WHEN EXCLUDED.biggest_value > kill_entity_daily.biggest_value THEN EXCLUDED.biggest_killmail_id ELSE kill_entity_daily.biggest_killmail_id END,
     biggest_value = GREATEST(kill_entity_daily.biggest_value, EXCLUDED.biggest_value);
 
+-- When the day's biggest kill came down in price: the biggest of the
+-- entity's counted kills of that day now.
+-- name: RefreshKillEntityDailyBiggest :exec
+UPDATE kill_entity_daily d SET biggest_killmail_id = b.killmail_id, biggest_value = b.value
+FROM (
+    SELECT k.killmail_id, COALESCE(k.value_ours, 0) AS value FROM kill_entity_feed f JOIN kills k ON k.killmail_id = f.killmail_id
+    WHERE f.kind = sqlc.arg(kind)::text AND f.entity_id = sqlc.arg(entity_id)::bigint
+      AND (f.killmail_time AT TIME ZONE 'UTC')::date = sqlc.arg(day)::date
+      AND f.killmail_time >= sqlc.arg(day)::date - 1 AND f.killmail_time < sqlc.arg(day)::date + 2
+      AND k.public AND NOT k.npc
+      AND f.entity_id <> CASE f.kind WHEN 'character' THEN k.victim_character_id WHEN 'corporation' THEN k.victim_corporation_id ELSE k.victim_alliance_id END
+      AND NOT EXISTS (SELECT 1 FROM kill_stats_pending p WHERE p.killmail_id = f.killmail_id)
+    ORDER BY k.value_ours DESC NULLS LAST, k.killmail_id
+    LIMIT 1
+) b
+WHERE d.day = sqlc.arg(day)::date AND d.kind = sqlc.arg(kind)::text AND d.entity_id = sqlc.arg(entity_id)::bigint
+  AND d.biggest_killmail_id = sqlc.arg(killmail_id)::bigint;
+
 -- name: ApplyKillEntityDailyShip :exec
 INSERT INTO kill_entity_daily_ships (day, kind, entity_id, ship_type_id, flown, lost)
 VALUES (sqlc.arg(day)::date, sqlc.arg(kind)::text, sqlc.arg(entity_id)::bigint, sqlc.arg(ship_type_id)::bigint,

@@ -568,22 +568,13 @@ func (app *Application) priceKillLines(ctx context.Context, km killmailFull) err
 // only, so its lines are never stored; the total still lands on
 // the kills row, which is what per-player value stats read.
 func (app *Application) storeKillPrices(ctx context.Context, killmailID int64, killTime time.Time, lines []killLine, price map[int64]float64, tiers map[int64]string, now time.Time) error {
+	linePrices := db.InsertKillLinePricesParams{KillmailID: killmailID}
 	if !killTime.Before(now.Add(-killDetailRetention)) {
-		var typeIDs []int64
-		var unitPrices []float64
-		var lineTiers []string
 		for _, l := range lines {
 			if p, ok := price[l.typeID]; ok {
-				typeIDs = append(typeIDs, l.typeID)
-				unitPrices = append(unitPrices, p)
-				lineTiers = append(lineTiers, tiers[l.typeID])
-			}
-		}
-		if len(typeIDs) > 0 {
-			if err := app.queries.InsertKillLinePrices(ctx, db.InsertKillLinePricesParams{
-				KillmailID: killmailID, TypeIds: typeIDs, UnitPrices: unitPrices, Tiers: lineTiers,
-			}); err != nil {
-				return err
+				linePrices.TypeIds = append(linePrices.TypeIds, l.typeID)
+				linePrices.UnitPrices = append(linePrices.UnitPrices, p)
+				linePrices.Tiers = append(linePrices.Tiers, tiers[l.typeID])
 			}
 		}
 	}
@@ -591,7 +582,7 @@ func (app *Application) storeKillPrices(ctx context.Context, killmailID int64, k
 	if err := app.setKillValue(ctx, db.SetKillValueParams{
 		KillmailID: killmailID, ValueOurs: total, ValueDroppedOurs: dropped,
 		ValueCoverage: float32(cov), PricedAt: now,
-	}); err != nil {
+	}, linePrices); err != nil {
 		return err
 	}
 	app.noteRecentKillPrice(ctx, killmailID, total, dropped, float64(cov), now)

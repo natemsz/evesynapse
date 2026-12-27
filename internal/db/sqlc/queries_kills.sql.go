@@ -1882,6 +1882,42 @@ func (q *Queries) PruneKillLinePrices(ctx context.Context, killmailIds []int64) 
 	return result.RowsAffected(), nil
 }
 
+const refreshKillEntityDailyBiggest = `-- name: RefreshKillEntityDailyBiggest :exec
+UPDATE kill_entity_daily d SET biggest_killmail_id = b.killmail_id, biggest_value = b.value
+FROM (
+    SELECT k.killmail_id, COALESCE(k.value_ours, 0) AS value FROM kill_entity_feed f JOIN kills k ON k.killmail_id = f.killmail_id
+    WHERE f.kind = $2::text AND f.entity_id = $3::bigint
+      AND (f.killmail_time AT TIME ZONE 'UTC')::date = $1::date
+      AND f.killmail_time >= $1::date - 1 AND f.killmail_time < $1::date + 2
+      AND k.public AND NOT k.npc
+      AND f.entity_id <> CASE f.kind WHEN 'character' THEN k.victim_character_id WHEN 'corporation' THEN k.victim_corporation_id ELSE k.victim_alliance_id END
+      AND NOT EXISTS (SELECT 1 FROM kill_stats_pending p WHERE p.killmail_id = f.killmail_id)
+    ORDER BY k.value_ours DESC NULLS LAST, k.killmail_id
+    LIMIT 1
+) b
+WHERE d.day = $1::date AND d.kind = $2::text AND d.entity_id = $3::bigint
+  AND d.biggest_killmail_id = $4::bigint
+`
+
+type RefreshKillEntityDailyBiggestParams struct {
+	Day        time.Time `json:"day"`
+	Kind       string    `json:"kind"`
+	EntityID   int64     `json:"entity_id"`
+	KillmailID int64     `json:"killmail_id"`
+}
+
+// When the day's biggest kill came down in price: the biggest of the
+// entity's counted kills of that day now.
+func (q *Queries) RefreshKillEntityDailyBiggest(ctx context.Context, arg RefreshKillEntityDailyBiggestParams) error {
+	_, err := q.db.Exec(ctx, refreshKillEntityDailyBiggest,
+		arg.Day,
+		arg.Kind,
+		arg.EntityID,
+		arg.KillmailID,
+	)
+	return err
+}
+
 const replaceKillboardTop = `-- name: ReplaceKillboardTop :execrows
 WITH del AS (DELETE FROM killboard_top WHERE kind = $1::text)
 INSERT INTO killboard_top (kind, entity_id, kills, isk)

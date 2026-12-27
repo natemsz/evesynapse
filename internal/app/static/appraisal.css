@@ -171,6 +171,7 @@
 .ap-hubs { margin-left: auto; display: flex; gap: 0.45rem; flex-wrap: wrap; }
 .ap-hubform { display: inline-flex; }
 .ap-hub {
+  gap: 0.5em; /* a flex box on touch screens, which drops the space */
   font-family: var(--font-num);
   font-size: var(--fs-xs); white-space: nowrap; cursor: pointer;
   color: var(--muted); background: var(--row);

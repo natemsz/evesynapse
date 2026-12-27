@@ -44,6 +44,7 @@ import (
 	"time"
 
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/eveid"
 	"evesynapse/internal/logging"
 )
 
@@ -210,7 +211,7 @@ func buildThreat(now time.Time, kills []threatKill, attackers []threatAttacker, 
 				switch {
 				case a.Alliance > 0:
 					g = key{"alliance", a.Alliance}
-				case a.Corp >= 98000000: // a player corporation, not an NPC one
+				case eveid.PlayerCorporation(a.Corp):
 					g = key{"corporation", a.Corp}
 				}
 				if !seen[g] {

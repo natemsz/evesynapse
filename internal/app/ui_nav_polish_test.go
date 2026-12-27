@@ -254,14 +254,14 @@ func TestWarmCorpAssetNamesIsolatesTheBadItem(t *testing.T) {
 	}
 }
 
-// char422Transport answers GET /characters/1000051/ with a 422
+// char422Transport answers GET /characters/90000051/ with a 422
 // (an NPC corporation ID harvested as a "character") and counts.
 type char422Transport struct{ calls atomic.Int64 }
 
 func (s *char422Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	s.calls.Add(1)
 	status := http.StatusInternalServerError
-	if req.URL.Path == "/characters/1000051/" {
+	if req.URL.Path == "/characters/90000051/" {
 		status = 422
 	}
 	return &http.Response{
@@ -279,13 +279,13 @@ func TestWarmCharacterNameRemembersNonCharacters(t *testing.T) {
 	ctx := context.Background()
 	budget := &warmBudget{left: 10}
 
-	if app.warmCharacterName(ctx, budget, 1000051) {
+	if app.warmCharacterName(ctx, budget, 90000051) {
 		t.Fatal("first warm of a non-character ID reported success")
 	}
-	if !app.esi.CharacterNameMissed(1000051) {
+	if !app.esi.CharacterNameMissed(90000051) {
 		t.Fatal("422 answer was not remembered as a non-character")
 	}
-	if app.warmCharacterName(ctx, budget, 1000051) {
+	if app.warmCharacterName(ctx, budget, 90000051) {
 		t.Fatal("second warm of a non-character ID reported success")
 	}
 	if got := transport.calls.Load(); got != 1 {
@@ -301,7 +301,7 @@ func (s *nameMissTransport) RoundTrip(req *http.Request) (*http.Response, error)
 	s.calls.Add(1)
 	status := http.StatusInternalServerError
 	switch req.URL.Path {
-	case "/characters/1000051/":
+	case "/characters/90000051/":
 		status = http.StatusUnprocessableEntity
 	}
 	return &http.Response{StatusCode: status, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"error":"fixture"}`))}, nil
@@ -315,21 +315,21 @@ func TestNameMissesSurviveARestart(t *testing.T) {
 	app, conn, _ := buildCorpTestApp(t, transport)
 	ctx := context.Background()
 
-	app.warmCharacterName(ctx, &warmBudget{left: 10}, 1000051)
+	app.warmCharacterName(ctx, &warmBudget{left: 10}, 90000051)
 	app.warmTypeName(ctx, &warmBudget{left: 10}, 999999999)
-	if !app.esi.CharacterNameMissed(1000051) || !app.esi.TypeIDMissed(999999999) {
+	if !app.esi.CharacterNameMissed(90000051) || !app.esi.TypeIDMissed(999999999) {
 		t.Fatal("first process did not remember its misses")
 	}
 	before := transport.calls.Load()
 
 	restarted := secondProcessApp(t, conn, app.pool, transport)
-	if !restarted.esi.CharacterNameMissed(1000051) {
+	if !restarted.esi.CharacterNameMissed(90000051) {
 		t.Error("restarted process forgot the non-character id")
 	}
 	if !restarted.esi.TypeIDMissed(999999999) {
 		t.Error("restarted process forgot the refused type id")
 	}
-	restarted.warmCharacterName(ctx, &warmBudget{left: 10}, 1000051)
+	restarted.warmCharacterName(ctx, &warmBudget{left: 10}, 90000051)
 	restarted.warmMissingTypeNames(ctx, []int64{999999999}, &warmBudget{left: 10})
 	if got := transport.calls.Load() - before; got != 0 {
 		t.Fatalf("restarted process made %d ESI calls for known misses, want 0", got)

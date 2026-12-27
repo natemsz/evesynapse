@@ -10,6 +10,8 @@ import (
 	"cmp"
 	"slices"
 	"time"
+
+	"evesynapse/internal/eveid"
 )
 
 // Party is one pilot on a killmail, as the victim or an attacker. On a
@@ -51,15 +53,12 @@ const (
 	Pilot
 )
 
-// playerCorp says a corporation is run by players.
-func playerCorp(id int64) bool { return id > 0 && (id < 1_000_000 || id >= 2_000_000) }
-
 // Group is who this pilot fights for. An NPC has none.
 func (p Party) Group() Group {
 	switch {
 	case p.Alliance > 0:
 		return Group{Alliance, p.Alliance}
-	case playerCorp(p.Corporation):
+	case eveid.PlayerCorporation(p.Corporation):
 		return Group{Corporation, p.Corporation}
 	case p.Character > 0:
 		return Group{Pilot, p.Character}

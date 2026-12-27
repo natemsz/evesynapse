@@ -1722,6 +1722,7 @@ func (app *Application) warmCharacterNames(ctx context.Context, ch db.Character,
 		}
 		app.NoteStructureIDs(ctx, ids...)
 	}
+	app.flushOrgWants(ctx, wants.corporations, wants.alliances)
 
 	// With no skills/assets yet, the type/group/place passes
 	// simply no-op on empty ID sets; the character-name pass at

@@ -9,26 +9,15 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/eveid"
 	"evesynapse/internal/logging"
 )
 
-// plausibleCharacterID reports whether id lies in a range CCP
-// issues player character IDs from (the ESI ID ranges table), or in
-// the demo cast's range. NPC agents, corporations, alliances and
-// everything else fall outside it. Only wants are gated on this: a
+// plausibleCharacterID reports whether id can be a player's character
+// or is one of the demo cast (demo.go). Only wants are gated on this: a
 // record that already exists renders whatever its ID.
 func plausibleCharacterID(id int64) bool {
-	switch {
-	case id >= 90_000_000 && id < 98_000_000: // created after 2010-11-03
-		return true
-	case id >= 100_000_000 && id < 2_100_000_000: // created before 2010-11-03 (shared with corps and alliances)
-		return true
-	case id >= 2_100_000_000 && id <= 2_147_483_647: // created after 2016-05-30
-		return true
-	case id >= demoCharacterID && id < demoCharacterID+1_000_000: // the demo cast (demo.go)
-		return true
-	}
-	return false
+	return eveid.Fits(id, eveid.Character) || id >= demoCharacterID && id < demoCharacterID+1_000_000
 }
 
 // anonPilotWantsPerMinute caps how many pilots never seen before a

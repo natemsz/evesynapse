@@ -49,6 +49,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/eveid"
 	"evesynapse/internal/logging"
 )
 
@@ -415,7 +416,7 @@ func (app *Application) refreshProfitLedger(ctx context.Context, ch db.Character
 	}
 
 	corp, err := app.queries.GetCharacterCorporation(ctx, ch.CharacterID)
-	if err != nil || corp.CorporationID <= 0 || isNPCCorporation(corp.CorporationID) {
+	if err != nil || !eveid.PlayerCorporation(corp.CorporationID) {
 		return
 	}
 	csrc := ledgerSource{kind: ownerCorp, ownerID: corp.CorporationID,
@@ -436,9 +437,6 @@ func (app *Application) refreshProfitLedger(ctx context.Context, ch db.Character
 		logging.Errorf("worker: profit ledger for corporation %d: %v", corp.CorporationID, err)
 	}
 }
-
-// isNPCCorporation: NPC corporations hold the 1000000 to 2000000 range.
-func isNPCCorporation(id int64) bool { return id >= 1000000 && id < 2000000 }
 
 // snapshotHash fingerprints snapshot payloads, so the fold can tell
 // a refetched window from a changed one: ESI answers the same 30

@@ -10,6 +10,7 @@ import (
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/eveid"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
 )
@@ -24,17 +25,13 @@ import (
 // ones the page is offered for.
 // ---------------------------------------------------------------------------
 
-// npcCorporation reports whether an id is one of the game's own
-// corporations, which nobody runs: they have no directors, so no
-// doctrines, replacement or settings here.
-func npcCorporation(id int64) bool { return id >= 1_000_000 && id < 2_000_000 }
-
 // playerCorps lists the player corporations an account has a character
-// in, in the order of its characters.
+// in, in the order of its characters. The game's own corporations have no
+// directors, so no doctrines, replacement or settings here.
 func (app *Application) playerCorps(ctx context.Context, userID int64) []int64 {
 	var out []int64
 	for _, corp := range app.UserCorps(ctx, userID) {
-		if !npcCorporation(corp) {
+		if eveid.PlayerCorporation(corp) {
 			out = append(out, corp)
 		}
 	}

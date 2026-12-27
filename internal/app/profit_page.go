@@ -24,6 +24,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/eveid"
 	"evesynapse/internal/logging"
 )
 
@@ -315,7 +316,7 @@ func (app *Application) profitCorpsFor(ctx context.Context, chars []db.Character
 	}
 	for _, ch := range chars {
 		corp := corpOf[ch.CharacterID]
-		if corp <= 0 || isNPCCorporation(corp) || !withJournal[ch.CharacterID] {
+		if !eveid.PlayerCorporation(corp) || !withJournal[ch.CharacterID] {
 			continue
 		}
 		out[corp] = true

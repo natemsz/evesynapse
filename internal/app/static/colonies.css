@@ -2,6 +2,8 @@
    framework's console (layout.css): the colony cards are its main
    pane and one colony its inspector. This sheet holds the cards. */
 
+/* The inspector keeps its column with nothing picked, so opening a
+   colony never moves the cards. */
 .pc .l-panes { --l-insp: 26rem; }
 .pc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: var(--space-3); }
 .pc-card { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); color: var(--text); text-decoration: none; }
@@ -32,5 +34,10 @@ html[data-vision] .pc-barren { color: var(--warn); }
 .pc-note { color: var(--muted); font-size: var(--fs-xs); }
 .pc-h { margin: var(--space-4) 0 var(--space-2); color: var(--muted); font-family: var(--font-display); font-size: var(--fs-xs); font-weight: var(--fw-display); letter-spacing: 0.06em; text-transform: uppercase; }
 .pc-main > p { margin-top: var(--space-4); }
+/* The inspector before a pick: the colonies that need a visit first. */
+.pc-next { margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+.pc-next a { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; border-top: 1px solid var(--hairline); color: var(--text); font-size: var(--fs-sm); text-decoration: none; }
+.pc-next a:hover { background: var(--row-hover); }
+.pc-next a > :last-child { flex: none; }
 /* The inspector's way into the PI Planner's colony view. */
 .pc-sim { margin: var(--space-2) 0; }

@@ -151,7 +151,7 @@ func TestStructurePageStates(t *testing.T) {
 		t.Fatalf("GET /structure/ enriched: status %d", code)
 	}
 	mustContain(t, "/structure/ enriched", body,
-		"Open orders", "15,000", "Sell order book", "Buy order book", "Trade worth",
+		"Open orders", "15,000", "Sell order book", "Buy order book", "Daily trade",
 		"Industry cost indexes", "16.88%", "System activity", "2,000")
 
 	// The fragment endpoint renders the same ready body for the

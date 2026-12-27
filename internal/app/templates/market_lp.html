@@ -9,7 +9,7 @@
 <div class="l-page">
 <div class="l-head">
   <p class="l-head-sum">What each loyalty point turns into, offer by offer, priced from the latest sweep of {{.RegionName}}.</p>
-  {{if .Rows}}<div class="l-head-act"><a class="btn btn-quiet" href="/market/lp/export.csv?{{.ExportQuery}}">CSV</a><a class="btn btn-quiet" href="/market/lp/export.json?{{.ExportQuery}}">JSON</a></div>{{end}}
+  {{if .Rows}}<div class="l-head-act"><a class="btn btn-quiet" href="/market/lp/export.csv?{{.ExportQuery}}">{{template "csv-ico"}}<span>Export CSV</span></a><a class="btn btn-quiet" href="/market/lp/export.json?{{.ExportQuery}}">Export JSON</a></div>{{end}}
 </div>
 
 {{if .HasStores}}

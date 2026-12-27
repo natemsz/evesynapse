@@ -281,7 +281,7 @@ form.co-card > label { flex: none !important; }
 /* A Discord server: its name with the way to remove it, then what the
    bot does there in two columns. */
 .ds-name { margin: 0; }
-.ds-parts { --l-min: 46rem; align-items: flex-start; }
+.ds-parts { --l-min: 46rem; }
 .ds-parts h3, .ds-parts .l-stack > p { margin: 0; }
 .ds-add { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); align-items: end; gap: var(--space-2) var(--space-3); }
 .ds-add > .btn { justify-self: start; }

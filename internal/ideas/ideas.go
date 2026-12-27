@@ -9,6 +9,7 @@ package ideas
 import (
 	"context"
 	"fmt"
+	"html"
 	"html/template"
 	"strconv"
 	"strings"
@@ -580,6 +581,11 @@ func stripMarker(line string) (string, bool) {
 		}
 	}
 	return line, false
+}
+
+// PlainText is a line of an answer without its markup, for a CSV cell.
+func PlainText(h template.HTML) string {
+	return html.UnescapeString(string(stripStrong(h)))
 }
 
 // Inline escapes text, turns **pairs** into strong,

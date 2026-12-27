@@ -9,7 +9,6 @@
 /* Short facts on one line, a dot between them. */
 .ov-facts { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
 .ov-facts > span:not(:last-child)::after { content: " · "; }
-.ov-act { gap: 0.45rem; }
 .ov-act svg { width: 1em; height: 1em; flex: none; }
 @container page (width < 46rem) {
   .ov-pick { max-width: none; }

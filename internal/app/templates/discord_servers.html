@@ -32,7 +32,7 @@
 <p class="err">Discord would not list this server's roles and channels. If the bot was removed from the server, add it again below, or remove the server here.</p>
 {{else}}
 <div class="l-switcher ds-parts">
-<div class="l-stack">
+<div class="l-stack l-stack--fill">
   <section class="l-panel l-stack" aria-labelledby="ds-roles-{{$guild}}">
     <h3 id="ds-roles-{{$guild}}">Roles</h3>
     <p class="prose">A member gets every role they qualify for, and loses it when they stop qualifying. The bot can only give roles that sit below its own in the server's role list.</p>
@@ -86,7 +86,7 @@
   </section>
 </div>
 
-<div class="l-stack">
+<div class="l-stack l-stack--fill">
   <section class="l-panel" aria-labelledby="ds-set-{{$guild}}">
     <h3 id="ds-set-{{$guild}}">Members and fleets</h3>
     <form method="post" action="/discord/servers/{{$guild}}/save" class="l-stack" aria-labelledby="ds-set-{{$guild}}">

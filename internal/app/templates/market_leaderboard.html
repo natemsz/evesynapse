@@ -9,7 +9,7 @@
 {{$s := .MarketLeaderboard}}
 <div class="l-page">
 <div class="l-head">
-  {{if $s.HasData}}<div class="l-head-act"><a class="btn btn-quiet" href="#" id="csv-export">Export CSV</a></div>{{end}}
+  {{if $s.HasData}}<div class="l-head-act"><a class="btn btn-quiet" href="#" id="csv-export">{{template "csv-ico"}}<span>Export CSV</span></a></div>{{end}}
 </div>
 
 <form method="get" action="/market/leaderboard/" class="l-panel l-focus l-filterbar mk-filters" data-auto-submit>

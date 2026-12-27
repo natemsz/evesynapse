@@ -955,6 +955,8 @@ h3 + .tw > table, h3 + table {
   cursor: pointer;
 }
 .btn { box-shadow: var(--lit), 0 1px 2px rgba(0, 0, 0, 0.45); }
+/* A mark before the words. */
+.btn:has(> svg + span) { gap: 0.45rem; }
 /* The rule above sets display, which beats the hidden attribute:
    a hidden button stays hidden. */
 .btn[hidden],

@@ -48,6 +48,9 @@
 {{/* The options of a select, from module.Options. */}}
 {{define "options"}}{{range .}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}{{end}}
 
+{{/* The mark on every button that exports a CSV. */}}
+{{define "csv-ico"}}<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h8L18.5 8v12.5h-12.5Z"/><path d="M14 3.5V8h4.5"/><text x="12.2" y="17.6" text-anchor="middle" font-size="5.2" font-weight="700" fill="currentColor" stroke="none">CSV</text></svg>{{end}}
+
 {{define "view-mode"}}<p class="view-mode"><a class="btn btn-quiet" href="{{.Href}}" title="Show this as a {{.Glyph}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-{{.Glyph}}"/></svg>{{.Name}}{{with .Count}} <span class="cnt">{{.}}</span>{{end}}</a></p>{{end}}
 
 {{define "meter"}}<span class="l-meter" aria-hidden="true"><i class="{{geo "w" .}}"></i></span>{{end}}

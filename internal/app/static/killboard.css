@@ -21,7 +21,7 @@
    shared suggestion dropdown (style.css). A query that resolved to
    nothing is named in a note under the bar. --- */
 .kb-search { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
-.kb-search .searchwrap { width: 16rem; max-width: 55vw; }
+.kb-search .searchwrap { width: 26rem; max-width: 55vw; }
 .kb-search-note { margin: 0; color: var(--muted-2); }
 
 /* --- Scope pill and narrowing chips --- */

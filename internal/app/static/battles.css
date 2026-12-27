@@ -73,17 +73,8 @@
 
 /* --- Adding a game log by hand: a drop target for the file, the
    paste box, and the pilot a paste without its header belongs to --- */
-.bt-add > .bt-add-sum {
-  cursor: pointer;
-  font-family: var(--font-display);
-  font-weight: var(--fw-display);
-  font-size: var(--fs-xs);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted-2);
-}
-.bt-add[open] > .bt-add-sum { margin-bottom: var(--space-3); }
-.bt-add-form { display: flex; flex-direction: column; gap: var(--space-2); }
+.bt-add { width: min(40rem, 100%); }
+.bt-add-form { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-2); }
 /* The drop target sits in its own box so the phone sheet's labeled
    form rows (phone.css) leave this form's column alone. */
 .bt-drop {

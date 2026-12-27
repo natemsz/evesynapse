@@ -239,8 +239,12 @@ func (app *Application) mountFleetRoutes(r chi.Router, anonPages func(http.Handl
 	fleets.Get(planPath, app.handleOpNew)
 	fleets.Get("/fleets/example/", app.handleFleetExample)
 	fleets.Post("/fleets/save", app.handleOpSave)
-	fleets.Get(fleetReportsPath, app.handleFleetReports)
-	fleets.Get("/fleets/history/", app.handleFleetHistory)
+	fleets.Get(fleetHistoryPath, app.handleFleetHistory)
+	// The list of reports was a page of its own until it joined Past Fleets.
+	fleets.Get("/fleets/reports/", func(w http.ResponseWriter, r *http.Request) {
+		to := url.URL{Path: fleetHistoryPath, RawQuery: r.URL.RawQuery}
+		http.Redirect(w, r, to.String(), http.StatusMovedPermanently)
+	})
 	fleets.Get(module.FleetLeadersPath, app.handleFleetLeaders)
 	fleets.Get(fleetPermissionsPath, app.handleFleetPermissions)
 	fleets.Post(fleetPermissionsPath, app.handleFleetPermissionsSave)
@@ -263,7 +267,7 @@ func (app *Application) mountFleetRoutes(r chi.Router, anonPages func(http.Handl
 	fleets.Post("/fleets/{opID:[0-9]+}/report/logs", app.handleFleetReportLogs)
 	fleets.Post("/fleets/{opID:[0-9]+}/report/killmails", app.handleFleetReportKillmails)
 	fleets.Get("/fleets/{opID:[0-9]+}", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, opURL(mustFleetID(r)), http.StatusMovedPermanently)
+		http.Redirect(w, r, module.OpURL(mustFleetID(r)), http.StatusMovedPermanently)
 	})
 	fleets.Get("/f/{token}", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, fleetSharePath(chi.URLParam(r, "token")), http.StatusMovedPermanently)
@@ -437,7 +441,7 @@ func (app *Application) mountIntelRoutes(r chi.Router, anonPages func(http.Handl
 	if moduleCompiledIn("publicfits") {
 		// The public fit page's card (cards_more.go), beside the
 		// page the publicfits module routes.
-		r.With(anonPages).Get(publicFitsPath+"fit/{fitID}/card.png", app.handleFitCard)
+		r.With(anonPages).Get(module.PublicFitsPath+"fit/{fitID}/card.png", app.handleFitCard)
 		r.With(anonPages).Get("/fittings/share/{token}/card.png", app.handleSharedFitCard)
 	}
 	// Battle reports (public_battle_pages.go): built from public
@@ -479,14 +483,17 @@ func (app *Application) mountIntelRoutes(r chi.Router, anonPages func(http.Handl
 		r.Get("/intel/feed/", app.handleIntelFeed)
 		// The workbench dashboard (intel_dashboard.go) and its rows.
 		r.Get("/intel/workbench/", app.handleIntelDashboard)
-		r.Get("/intel/threads.json", app.handleIntelThreadsJSON)
-		// The workbench's scan door (handleWorkbenchScan) is
-		// built but deliberately unrouted for now.
+		r.Get("/intel/workbench/threads", app.handleIntelThreads)
+		r.Post("/intel/workbench/view", app.handleWorkbenchView)
+		r.Post("/intel/views", app.handleIntelViewSave)
+		r.Post("/intel/views/delete", app.handleIntelViewDelete)
 		r.Get("/intel/workbench/{reportID}/", app.handleWorkbench)
-		r.Get("/intel/feed.json", app.handleIntelFeedJSON)
+		r.Get("/intel/workbench/{reportID}/report", app.handleWorkbenchReport)
+		r.Get("/intel/workbench/pilot/{characterID}", app.handleWorkbenchPilot)
+		r.Get("/intel/feed/reports", app.handleFeedReports)
 		r.Post("/intel/channels/create", app.handleChannelCreate)
 		r.Get("/intel/channels/{channelID}/", app.handleChannel)
-		r.Get("/intel/channels/{channelID}/feed.json", app.handleChannelFeed)
+		r.Get("/intel/channels/{channelID}/reports", app.handleChannelReports)
 		r.Post("/intel/channels/{channelID}/report", app.handleChannelReport)
 		r.Post("/intel/channels/{channelID}/reports/{reportID}/delete", app.handleReportDelete)
 		r.Post("/intel/channels/{channelID}/edit", app.handleChannelEdit)

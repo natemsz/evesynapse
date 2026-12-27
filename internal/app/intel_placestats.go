@@ -3,13 +3,14 @@ package app
 import (
 	"context"
 	"errors"
-	json "github.com/goccy/go-json"
 	"time"
+
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -236,7 +237,7 @@ func (app *Application) refreshPlaceSovereignty(ctx context.Context) bool {
 	// over by system.
 	factionNames := make(map[int64]string)
 	var factions esi.Factions
-	if app.loadGlobalSnapshot(ctx, esi.GlobalFactions, &factions) && len(factions) > 0 {
+	if app.LoadGlobalSnapshot(ctx, esi.GlobalFactions, &factions) && len(factions) > 0 {
 		byID := make(map[int64]string, len(factions))
 		for _, f := range factions {
 			byID[f.FactionID] = f.Name

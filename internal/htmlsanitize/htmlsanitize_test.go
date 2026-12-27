@@ -153,7 +153,7 @@ func TestSanitizeMailHTMLAlwaysBalanced(t *testing.T) {
 		assertWellFormed(t, in, out)
 		// Every tag in the output is one of the exact forms the
 		// sanitizer writes: a bare allowed tag, or a font with a
-		// checked colour. Links never render.
+		// checked color. Links never render.
 		for _, m := range sanitizedTagPattern.FindAllStringSubmatch(out, -1) {
 			tag, name := m[0], m[2]
 			switch {
@@ -255,7 +255,7 @@ func TestDecodeEVEEscapes(t *testing.T) {
 	}
 }
 
-// TestFontColor: EVE's colour codes keep their colour as #rrggbb,
+// TestFontColor: EVE's color codes keep their color as #rrggbb,
 // alpha first in the eight-digit form; transparent, unreadably dark
 // and malformed values are dropped.
 func TestFontColor(t *testing.T) {
@@ -267,8 +267,8 @@ func TestFontColor(t *testing.T) {
 }
 
 // TestEVEColorTag: EVE's <color=0xAARRGGBB> tag, as titles carry
-// it, is written as a checked <font> colour and closed by its own
-// </color>; an unreadable colour leaves the text bare, and a stray
+// it, is written as a checked <font> color and closed by its own
+// </color>; an unreadable color leaves the text bare, and a stray
 // </color> never closes anything else.
 func TestEVEColorTag(t *testing.T) {
 	got := string(Title(`<color=0xFFA620AA>CEO</color> <color='0xff000000'>dark</color> <b>x</color>y</b>`))

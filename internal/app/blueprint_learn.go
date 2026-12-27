@@ -1,15 +1,16 @@
 package app
 
 import (
+	"cmp"
 	"math"
-	"sort"
+	"slices"
 	"time"
+
+	"github.com/natemsz/xgoboost"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/pricing"
-
-	"github.com/natemsz/xgoboost"
 )
 
 // ---------------------------------------------------------------------------
@@ -162,10 +163,7 @@ func bpWeightRows(in []bpLearnRow) []bpLearnRow {
 	scale := s1 / s2
 	rowCap := math.Min(2.0, 0.10*math.Max(nEff, 10))
 	for i := range rows {
-		w := rows[i].W * scale
-		if w > rowCap {
-			w = rowCap
-		}
+		w := min(rows[i].W*scale, rowCap)
 		rows[i].W = w
 	}
 	return rows
@@ -224,17 +222,11 @@ func learnBlueprintBucket(name string, in []bpLearnRow, mono []int) *bpBucketFit
 	}
 
 	sorted := append([]bpLearnRow(nil), rows...)
-	sort.SliceStable(sorted, func(i, j int) bool {
-		if !sorted[i].Seen.Equal(sorted[j].Seen) {
-			return sorted[i].Seen.Before(sorted[j].Seen)
-		}
-		return sorted[i].TypeID < sorted[j].TypeID
+	slices.SortStableFunc(sorted, func(a, b bpLearnRow) int {
+		return cmp.Or(a.Seen.Compare(b.Seen), cmp.Compare(a.TypeID, b.TypeID))
 	})
 	n := len(sorted)
-	holdN := int(math.Ceil(float64(n) * bpLearnHoldout))
-	if holdN < bpLearnMinHoldout {
-		holdN = bpLearnMinHoldout
-	}
+	holdN := max(int(math.Ceil(float64(n)*bpLearnHoldout)), bpLearnMinHoldout)
 	if holdN >= n/2 {
 		return fit
 	}
@@ -243,10 +235,7 @@ func learnBlueprintBucket(name string, in []bpLearnRow, mono []int) *bpBucketFit
 	var train []bpLearnRow
 	var valSet *xgoboost.ValidationSet
 	if len(dev) >= 60 {
-		valN := int(math.Ceil(float64(len(dev)) * bpLearnValShare))
-		if valN < 8 {
-			valN = 8
-		}
+		valN := max(int(math.Ceil(float64(len(dev))*bpLearnValShare)), 8)
 		train = dev[:len(dev)-valN]
 		valRows := dev[len(dev)-valN:]
 		vX := make([][]float64, len(valRows))
@@ -284,13 +273,7 @@ func learnBlueprintBucket(name string, in []bpLearnRow, mono []int) *bpBucketFit
 
 	prodRounds := 80
 	if bt.BestIteration > 0 {
-		prodRounds = int(math.Round(float64(bt.BestIteration+1) * 1.1))
-		if prodRounds < 25 {
-			prodRounds = 25
-		}
-		if prodRounds > 100 {
-			prodRounds = 100
-		}
+		prodRounds = min(max(int(math.Round(float64(bt.BestIteration+1)*1.1)), 25), 100)
 	}
 	full := fitBlueprintXGOBoost(rows, mono, prodRounds, nil)
 	if full == nil {
@@ -413,12 +396,7 @@ func (s *blueprintLearnedSet) Predict(key pricing.BlueprintKey, inp pricing.Blue
 	est := math.Exp(predLog)
 	lo := form.Mark * bpLearnMinMult
 	hi := form.Mark * bpLearnMaxMult
-	if est < lo {
-		est = lo
-	}
-	if est > hi {
-		est = hi
-	}
+	est = min(max(est, lo), hi)
 	if !key.IsCopy && inp.BPOPrice > 0 && est < inp.BPOPrice {
 		est = inp.BPOPrice
 	}

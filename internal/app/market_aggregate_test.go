@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -23,7 +24,7 @@ func TestAggregateFiguresAreTheUnionOfOrders(t *testing.T) {
 	domain := newHubBook([][]esi.MarketOrder{{order(4, 4, 60008494, false), order(5, 100, 60000002, false), order(6, 2, 60000002, true)}})
 	books := map[int64]*hubBook{10000002: forge, 10000043: domain}
 
-	// The typical leaves the 100 ISK ask out (trimSide); Far keeps it.
+	// The typical leaves the 100 ISK ask out (trimSorted); Far keeps it.
 	st, top := typeFigures(aggregateBook(books, false).types[34], typeAnchors{}, 1)
 	if st.sell.Median != 5 || st.sell.Best != 4 || st.sell.Far != 100 || st.sell.Orders != 4 {
 		t.Errorf("Universe sell side = median %v best %v far %v orders %d, want 5, 4, 100, 4", st.sell.Median, st.sell.Best, st.sell.Far, st.sell.Orders)
@@ -74,7 +75,7 @@ func TestMadeUpRegionsNeverReachESI(t *testing.T) {
 		t.Fatalf("seed region: %v", err)
 	}
 	for _, id := range []int64{marketUniverseRegion, marketHubsRegion} {
-		if _, err := app.fetchMarketHistory(ctx, marketKey{RegionID: id, TypeID: 34}); !errors.Is(err, errMadeUpRegion) {
+		if _, err := app.FetchMarketHistory(ctx, module.MarketKey{RegionID: id, TypeID: 34}); !errors.Is(err, errMadeUpRegion) {
 			t.Errorf("history read for %d: err %v, want errMadeUpRegion", id, err)
 		}
 		if _, _, _, err := app.fetchOrderBook(ctx, id, 34); !errors.Is(err, errMadeUpRegion) {

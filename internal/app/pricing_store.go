@@ -2,7 +2,8 @@ package app
 
 // Unified pricing store: resident in-memory indexes for Layer 2
 // HistoryAnchor and Layer 3 ItemPrice snapshots when LOW_RAM_MODE=0, with
-// bounded primary-key Postgres lookups when LOW_RAM_MODE=1 or before boot load.
+// bounded primary-key Postgres lookups when LOW_RAM_MODE=1 or before boot
+// load.
 //
 // Page handlers never compute medians, anchors, or fallback chains on request
 // paths: every ItemPrice is precomputed at ingest (history upsert, 5-minute
@@ -13,9 +14,11 @@ package app
 // fallback rows into market_item_prices via materialize*ItemPrices.
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -474,25 +477,17 @@ func (app *Application) GetItemPrices(ctx context.Context, regionID int64, typeI
 			out[id] = p
 		}
 	}
-	// Bounded cold-start / fixture bootstrap: if any requested IDs have no
-	// row in market_item_prices yet (a new install before its first sweep,
-	// or a test that fills only the stat tables), perform a bounded PK
-	// lookup for ONLY the still-missing IDs.
-	if len(out) < len(ids) {
-		var stillMissing []int64
-		for _, id := range ids {
-			if _, ok := out[id]; !ok {
-				stillMissing = append(stillMissing, id)
-			}
+	// An id with no row in market_item_prices, as before the first sweep
+	// lands, is priced from its stored estimate, read by primary key for
+	// those ids only.
+	var missing []int64
+	for _, id := range ids {
+		if _, ok := out[id]; !ok {
+			missing = append(missing, id)
 		}
-		if len(stillMissing) > 0 {
-			boot, berr := app.bootstrapMissingItemPrices(ctx, regionID, stillMissing, now)
-			if berr == nil {
-				for id, p := range boot {
-					out[id] = p
-				}
-			}
-		}
+	}
+	if boot, err := app.bootstrapMissingItemPrices(ctx, regionID, missing, now); err == nil {
+		maps.Copy(out, boot)
 	}
 	app.enrichContractHistoryEvidence(ctx, out)
 	return out, nil
@@ -521,12 +516,11 @@ func (app *Application) enrichContractHistoryEvidence(ctx context.Context, out m
 	}
 }
 
-// bootstrapMissingItemPrices resolves bounded fallback ItemPrices strictly for
-// IDs absent from market_item_prices in the region and The Forge (never
-// whole-table scans, never CCP guide average): the stored true value, build
-// cost, then the labeled outside fallback, in the engine's own order. Once
-// sweeps and fallback workers materialize market_item_prices, this path is
-// never entered.
+// bootstrapMissingItemPrices resolves bounded fallback ItemPrices
+// strictly for IDs absent from market_item_prices in the region and The
+// Forge (never whole-table scans, never CCP guide average): the stored
+// true value, build cost, then the labeled outside fallback, in the
+// engine's own order.
 func (app *Application) bootstrapMissingItemPrices(ctx context.Context, regionID int64, typeIDs []int64, now time.Time) (map[int64]pricing.ItemPrice, error) {
 	out := make(map[int64]pricing.ItemPrice)
 	if len(typeIDs) == 0 {
@@ -612,39 +606,29 @@ func (app *Application) GetAllForgeItemPrices(ctx context.Context) map[int64]pri
 	if len(out) > 0 {
 		return out
 	}
-	// Cold-start / legacy fixture bootstrap when market_item_prices is empty.
-	var ids []int64
-	seen := map[int64]bool{}
+	// Before the first sweep market_item_prices is empty: price what is
+	// known from the stored estimates.
 	for _, regID := range []int64{defaultMarketRegion, globalMarketRegion} {
 		if rows, err := regionStats(app.queries.ListMarketRegionStatsByRegion(ctx, regID)); err == nil {
 			for _, r := range rows {
-				if !seen[r.TypeID] {
-					seen[r.TypeID] = true
-					ids = append(ids, r.TypeID)
-				}
+				typeSet[r.TypeID] = true
 			}
 		}
 	}
-	if tvRows, err := app.queries.ListTrueValues(ctx); err == nil {
-		for _, r := range tvRows {
-			if !seen[r.TypeID] {
-				seen[r.TypeID] = true
-				ids = append(ids, r.TypeID)
+	if rows, err := app.queries.ListTrueValues(ctx); err == nil {
+		for _, r := range rows {
+			typeSet[r.TypeID] = true
+		}
+	}
+	if rows, err := app.queries.ListStatPackFallbackStats(ctx); err == nil {
+		for _, r := range rows {
+			if r.RegionID == defaultMarketRegion {
+				typeSet[r.TypeID] = true
 			}
 		}
 	}
-	if fbRows, err := app.queries.ListStatPackFallbackStats(ctx); err == nil {
-		for _, r := range fbRows {
-			if r.RegionID == defaultMarketRegion && !seen[r.TypeID] {
-				seen[r.TypeID] = true
-				ids = append(ids, r.TypeID)
-			}
-		}
-	}
-	if len(ids) > 0 {
-		if boot, err := app.bootstrapMissingItemPrices(ctx, defaultMarketRegion, ids, now); err == nil {
-			return boot
-		}
+	if boot, err := app.bootstrapMissingItemPrices(ctx, defaultMarketRegion, slices.Collect(maps.Keys(typeSet)), now); err == nil {
+		return boot
 	}
 	return out
 }
@@ -832,9 +816,7 @@ func (app *Application) GetDailyPricesAtDate(ctx context.Context, regionID int64
 		if err != nil {
 			return nil, err
 		}
-		for id, p := range live {
-			out[id] = p
-		}
+		maps.Copy(out, live)
 	}
 	return out, nil
 }
@@ -901,7 +883,7 @@ const maxOrderJumpRange = 40
 // both read the same orders. Non-hub and global regions return a zero
 // target: the whole book counts.
 func (app *Application) buyWalkTarget(ctx context.Context, regionID int64) pricing.BuyTarget {
-	stationID := marketHubStations[regionID]
+	stationID := pricing.HubStations[regionID]
 	systemID := marketHubSystems[regionID]
 	if stationID == 0 && systemID == 0 {
 		return pricing.BuyTarget{}
@@ -971,6 +953,11 @@ type pricingBookSlice struct {
 	asOf           time.Time
 	sourceRegionID int64
 	storedCap      bool
+}
+
+// cut reports a side with only its best orders on file.
+func (s pricingBookSlice) cut() bool {
+	return s.storedCap && len(s.orders) >= storedBookDepth
 }
 
 // loadPricingBookSlices reads best-first sorted pricing.Order slices and
@@ -1059,8 +1046,6 @@ func (app *Application) loadPricingBookSlices(ctx context.Context, regionID int6
 	return out, nil
 }
 
-// loadPricingBookOrders reads best-first sorted pricing.Order slices for
-// typeIDs on one side of regionID.
 // bookOrdersToPricing converts one side of a typeBook into best-first
 // pricing.Order slices (sells ascending, buys descending).
 func bookOrdersToPricing(tb *typeBook, isBuy bool) []pricing.Order {
@@ -1095,7 +1080,7 @@ func bookOrdersToPricing(tb *typeBook, isBuy bool) []pricing.Order {
 		return nil
 	}
 	out := make([]pricing.Order, n)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		o := tb.buys[n-1-i]
 		minVol := o.MinVolume
 		if minVol <= 0 {
@@ -1359,7 +1344,7 @@ func upsertHistoryAnchorsTx(ctx context.Context, qtx *db.Queries, regionID int64
 	if len(anchors) == 0 {
 		return nil
 	}
-	sort.Slice(anchors, func(i, j int) bool { return anchors[i].TypeID < anchors[j].TypeID })
+	slices.SortFunc(anchors, func(a, b pricing.HistoryAnchor) int { return cmp.Compare(a.TypeID, b.TypeID) })
 	for start := 0; start < len(anchors); start += sweepBatchSize {
 		chunk := anchors[start:min(start+sweepBatchSize, len(anchors))]
 		n := len(chunk)
@@ -1406,7 +1391,7 @@ func upsertItemPricesTx(ctx context.Context, qtx *db.Queries, regionID int64, it
 	if len(items) == 0 {
 		return nil
 	}
-	sort.Slice(items, func(i, j int) bool { return items[i].TypeID < items[j].TypeID })
+	slices.SortFunc(items, func(a, b pricing.ItemPrice) int { return cmp.Compare(a.TypeID, b.TypeID) })
 	for start := 0; start < len(items); start += sweepBatchSize {
 		chunk := items[start:min(start+sweepBatchSize, len(items))]
 		n := len(chunk)
@@ -1500,45 +1485,32 @@ func histDaysToPricingBars(days []histDay) []pricing.HistoryBar {
 }
 
 func esiHistoryToPricingBars(rows []esi.MarketHistoryDay) []pricing.HistoryBar {
-	if len(rows) == 0 {
-		return nil
-	}
-	out := make([]pricing.HistoryBar, 0, len(rows))
-	for _, r := range rows {
-		t, err := time.Parse(time.DateOnly, r.Date)
-		if err != nil {
-			continue
-		}
-		out = append(out, pricing.HistoryBar{
-			Date:       t.UTC(),
-			Average:    r.Average,
-			Highest:    r.Highest,
-			Lowest:     r.Lowest,
-			Volume:     r.Volume,
-			OrderCount: r.OrderCount,
-		})
-	}
-	return out
+	return pricingBars(rows, func(r esi.MarketHistoryDay) (string, pricing.HistoryBar) {
+		return r.Date, pricing.HistoryBar{Average: r.Average, Highest: r.Highest, Lowest: r.Lowest, Volume: r.Volume, OrderCount: r.OrderCount}
+	})
 }
 
 func dbHistoryToPricingBars(rows []db.MarketHistory) []pricing.HistoryBar {
+	return pricingBars(rows, func(r db.MarketHistory) (string, pricing.HistoryBar) {
+		return r.Date, pricing.HistoryBar{Average: r.Average, Highest: r.Highest, Lowest: r.Lowest, Volume: r.Volume, OrderCount: r.OrderCount}
+	})
+}
+
+// pricingBars dates each day of a history and leaves out the days whose
+// date does not read.
+func pricingBars[T any](rows []T, bar func(T) (day string, b pricing.HistoryBar)) []pricing.HistoryBar {
 	if len(rows) == 0 {
 		return nil
 	}
 	out := make([]pricing.HistoryBar, 0, len(rows))
 	for _, r := range rows {
-		t, err := time.Parse(time.DateOnly, r.Date)
+		day, b := bar(r)
+		date, err := time.Parse(time.DateOnly, day)
 		if err != nil {
 			continue
 		}
-		out = append(out, pricing.HistoryBar{
-			Date:       t.UTC(),
-			Average:    r.Average,
-			Highest:    r.Highest,
-			Lowest:     r.Lowest,
-			Volume:     r.Volume,
-			OrderCount: r.OrderCount,
-		})
+		b.Date = date.UTC()
+		out = append(out, b)
 	}
 	return out
 }

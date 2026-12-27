@@ -1,6 +1,6 @@
 package app
 
-// The contract search redesign's server-side behavior:
+// The contract search's server-side behavior:
 // the buyout cap (not floor), the price window testing the
 // figure each row shows, courier-drawer gating, the roll
 // quality preset and position floor, the net-spread sort,
@@ -166,10 +166,10 @@ func TestContractSearchStructure(t *testing.T) {
 	// section.
 	_, body := getAnon(t, app, "/contracts/search/?deals=1&spec=couriers")
 	mustContain(t, "search structure", body,
-		`<div class="seg cs-types"`,
+		`<div class="l-seg cs-types"`,
 		`<label class="box cs-deals"`,
 		`<div class="cs-specbox"`,
-		`<section class="cs-results"`,
+		`<section class="l-pane l-pane--main cs-results"`,
 		`class="cs-region-search"`)
 	// Every filter field survives the restructure.
 	for _, name := range []string{
@@ -188,12 +188,12 @@ func TestContractSearchStructure(t *testing.T) {
 	// The quick hunts, each chip carrying its glyph (the
 	// flame shown here).
 	mustContain(t, "quick hunts", body,
-		`<nav class="cs-hunts"`,
+		`<nav class="fchips cs-hunts"`,
 		`<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c1 4-3 5-3 8`)
-	// The open spec tab carries its icon, and the result
-	// rows render inside the results section.
-	if !strings.Contains(body, `data-drawer-tab="couriers" aria-expanded="true"><svg`) {
-		t.Error("the open courier tab should carry its icon")
+	// The open spec tab says so, and the result rows render
+	// inside the results section.
+	if !strings.Contains(body, `data-drawer-tab="couriers" aria-expanded="true">`) {
+		t.Error("the courier tab should render open")
 	}
 	// The results render as one table inside the results
 	// section, its price and spread columns headed by their
@@ -205,7 +205,7 @@ func TestContractSearchStructure(t *testing.T) {
 		`<th class="n"><a class="cs-sorthead" href="/contracts/search/?sort=price_desc" aria-label="Sort by price or reward">Price / Reward <span class="cs-sortchev" aria-hidden="true">↕</span></a></th>`,
 		`<th class="n">Cost to buy</th>`,
 		`<th class="n"><a class="cs-sorthead" href="/contracts/search/?sort=margin_desc" aria-label="Sort by spread">Spread <span class="cs-sortchev" aria-hidden="true">↕</span></a></th>`, `<th>Location</th>`)
-	i, j := strings.Index(body, `class="cs-results"`), strings.Index(body, `class="cs-table"`)
+	i, j := strings.Index(body, `l-pane--main cs-results"`), strings.Index(body, `class="cs-table"`)
 	if i < 0 || j < 0 || i > j {
 		t.Error("the results table should render inside the results section")
 	}
@@ -520,16 +520,16 @@ func TestContractSearchContentsCap(t *testing.T) {
 
 	// Eight different items offered: four show, four do not.
 	contract(7010, "Bulk Haul")
-	for i := int64(0); i < 8; i++ {
+	for i := range int64(8) {
 		item(100+i, 7010, 34+i, 11+i, true)
 	}
 	// Three stacks of one item read as one line; of the four
 	// items wanted, two are named.
 	contract(7011, "Mixed Swap")
-	for i := int64(0); i < 3; i++ {
+	for i := range int64(3) {
 		item(120+i, 7011, 34, 21+i, true)
 	}
-	for i := int64(0); i < 4; i++ {
+	for i := range int64(4) {
 		item(130+i, 7011, 35+i, 31+i, false)
 	}
 

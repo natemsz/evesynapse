@@ -1,9 +1,10 @@
 package fit
 
 import (
+	"cmp"
 	"context"
+	"maps"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 
@@ -156,11 +157,8 @@ func Bursts(ctx context.Context, q *db.Queries) (*BurstData, error) {
 		}
 		d.Charges = append(d.Charges, BurstCharge{TypeID: t.TypeID, Name: t.Name, Group: t.GroupID, Skill: t.RequiredSkill, Family: familyOf[t.GroupID]})
 	}
-	sort.SliceStable(d.Charges, func(i, j int) bool {
-		if d.Charges[i].Family != d.Charges[j].Family {
-			return d.Charges[i].Family < d.Charges[j].Family
-		}
-		return d.Charges[i].Name < d.Charges[j].Name
+	slices.SortStableFunc(d.Charges, func(a, b BurstCharge) int {
+		return cmp.Or(cmp.Compare(a.Family, b.Family), cmp.Compare(a.Name, b.Name))
 	})
 	boosters, err := q.ListBurstBoosters(ctx)
 	if err != nil {
@@ -251,11 +249,7 @@ func (f *fitting) applyBuffs(fleet []BuffValue) {
 	if len(byID) == 0 {
 		return
 	}
-	ids := make([]int64, 0, len(byID))
-	for id := range byID {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
+	ids := slices.Sorted(maps.Keys(byID))
 
 	atShip := make([]*entity, 0, len(f.fitted)+len(f.charges))
 	atShip = append(atShip, f.fitted...)

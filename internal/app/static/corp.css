@@ -19,32 +19,28 @@
 .doctrine-read small { display: block; color: var(--muted); font-size: var(--fs-xs); }
 .co-dim { color: var(--muted); }
 .co-hint { color: var(--muted); font-size: var(--fs-md); }
-.co-cnt { margin-left: 0.25rem; }
 
 /* The bar over a table: its filter box, and the controls that act on
    the table (tabs, the add-to-group picker). It wraps on a narrow page,
    filter first. */
 .co-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-3); }
-.co-filter { flex: 1 1 14rem; min-width: 0; max-width: 24rem; min-height: var(--tap); }
+.co-filter { flex: 1 1 14rem; min-width: 0; max-width: 24rem; }
 .co-bar .fo-seg { margin: 0; }
 .co-bar.tabs-on ~ * .fo-h { display: none; }
 .co-bar.tabs-on ~ * .fo-panel + .fo-panel { margin-top: 0; }
 .co-roster small, .co-card small { font-size: var(--fs-sm); }
 .co-pick { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--fs-md); }
-.co-pick select { min-height: var(--tap); }
 .co-roster td { white-space: normal; }
 .co-roster td:first-child { min-width: 10rem; }
 
 /* Wallets. In reads in the success token and out in the danger one. */
 .co-wallets .l-panes { --l-dir: 19rem; }
-.co-in { --l-stat-color: var(--success); }
-.co-out { --l-stat-color: var(--danger); }
-td.co-in { color: var(--success); }
-td.co-out { color: var(--danger); }
+.co-in { --l-stat-color: var(--good); }
+.co-out { --l-stat-color: var(--bad); }
 .co-ledgers { margin-top: var(--space-4); }
 .co-ledgers .co-filter { display: block; width: 100%; margin: 0 0 var(--space-3); }
 .co-side { padding: 0.05rem 0.4rem; border: 1px solid currentColor; border-radius: var(--r-xs); font-size: var(--fs-xs); text-transform: uppercase; }
-.co-side-Sell { color: var(--success); }
+.co-side-Sell { color: var(--good); }
 .co-side-Buy { color: var(--accent); }
 
 /* Assets. */
@@ -60,26 +56,26 @@ td.co-out { color: var(--danger); }
 
 /* Structures. A card's edge takes its state's tone. */
 .co-struct { display: flex; flex-direction: column; gap: var(--space-3); border-left-width: 3px; }
-.co-struct.co-warn { border-left-color: var(--gold); }
-.co-struct.co-bad { border-left-color: var(--danger); }
+.co-struct.co-warn { border-left-color: var(--warn); }
+.co-struct.co-bad { border-left-color: var(--bad); }
 .co-struct-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-3); }
 .co-struct-head img { flex: none; border-radius: var(--r-sm); }
 .co-struct-id { flex: 1 1 10rem; min-width: 0; }
 .co-struct-id h3 { margin: 0; overflow-wrap: anywhere; }
 .co-struct-id p { margin: 0.15rem 0 0; font-size: var(--fs-xs); }
-.co-state { flex: none; padding: 0.1rem 0.5rem; border: 1px solid var(--hairline); border-radius: var(--r-xs); color: var(--kept); }
-.co-state.co-warn { color: var(--gold); border-color: currentColor; }
-.co-state.co-bad { color: var(--danger); border-color: currentColor; }
+.co-state { flex: none; color: var(--good); }
+.co-state.co-warn { color: var(--warn); }
+.co-state.co-bad { color: var(--bad); }
 .co-fuel { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem var(--space-2); align-items: baseline; }
 .co-fuel .sharebar, .co-fuel small { grid-column: 1 / -1; }
 .co-fuel .sharebar { margin-top: 0.2rem; height: 0.35rem; }
 
 .co-fuel-v { justify-self: end; font-family: var(--font-num); font-weight: var(--fw-num); font-variant-numeric: tabular-nums; }
-.co-fuel .fill { background: var(--kept); }
-.co-fuel.co-warn .fill { background: var(--gold); }
-.co-fuel.co-warn .co-fuel-v { color: var(--gold); }
-.co-fuel.co-bad .fill { background: var(--danger); }
-.co-fuel.co-bad .co-fuel-v { color: var(--danger); }
+.co-fuel .fill { background: var(--good); }
+.co-fuel.co-warn .fill { background: var(--warn); }
+.co-fuel.co-warn .co-fuel-v { color: var(--warn); }
+.co-fuel.co-bad .fill { background: var(--bad); }
+.co-fuel.co-bad .co-fuel-v { color: var(--bad); }
 .co-facts { display: grid; gap: 0.3rem; margin: 0; }
 .co-facts:empty { display: none; }
 .co-facts > div { display: flex; justify-content: space-between; gap: var(--space-3); font-size: var(--fs-sm); }
@@ -87,14 +83,13 @@ td.co-out { color: var(--danger); }
 .co-facts dd { margin: 0; text-align: right; }
 .co-svcs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
 .co-svc { padding: 0.15rem 0.55rem; border: 1px solid var(--hairline); border-radius: var(--r-xs); font-size: var(--fs-sm); }
-.co-svc small { color: var(--kept); }
-.co-svc.off small { color: var(--danger); }
+.co-svc small { color: var(--good); }
+.co-svc.off small { color: var(--bad); }
 .co-struct-act { margin: auto 0 0; }
 
 /* The admin pages: a section heading over a card grid, and the cards. */
 .co-sec { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin: var(--space-5) 0 var(--space-3); }
-.co-sec h2, .co-h2 { margin: 0; }
-.co-h2 { margin-bottom: var(--space-3); }
+.co-sec h2 { margin: 0; }
 .co-card { display: flex; flex-direction: column; gap: var(--space-2); }
 /* A card form stays one column on phones: phone.css wraps forms
    into rows, which in a column card would split it into columns. */
@@ -106,10 +101,8 @@ form.co-card > label { flex: none !important; }
 .co-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
 .co-card-foot { margin-top: auto; padding-top: var(--space-2); border-top: 1px solid var(--hairline); }
 .co-lede { margin: 0; color: var(--muted); max-width: 70ch; }
-.co-search { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .co-search .searchwrap { flex: 1 1 16rem; min-width: 0; }
 .co-search .searchwrap input { width: 100%; }
-.co-form .form-grid { margin-bottom: var(--space-3); }
 
 /* Ship replacement: the evidence badges on a request. */
 .co-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; font-size: var(--fs-md); }
@@ -246,9 +239,8 @@ form.co-card > label { flex: none !important; }
   & .co-pairs { margin: 0; }
   & .co-pairs > div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .35rem 0; border-top: 1px solid var(--hairline); font-size: var(--fs-sm); }
   & .co-pairs > div:first-child { border-top: 0; }
-  & .co-pairs dd { margin: 0; text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; color: var(--text-bright); }
-  & .co-pairs .pos { color: var(--good); }
-  & .co-pairs .neg { color: var(--bad); }
+  & .co-pairs dd { margin: 0; text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+  & .co-pairs dd:where(:not(.pos, .neg)) { color: var(--text-bright); }
   & .co-missing dd { font-family: var(--font-body); color: var(--muted); }
   & .co-members { margin-top: .4rem; }
   & .co-members li, & .co-doctrines li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .7rem; padding: .4rem 0; border-top: 1px solid var(--hairline); font-size: var(--fs-sm); }
@@ -282,6 +274,18 @@ form.co-card > label { flex: none !important; }
   }
 }
 @container page (max-width: 46rem) {
-  .co-id .co-about summary { display: inline-block; padding: .75rem 0; margin: -.75rem 0; }
+  .co-about summary { display: inline-block; padding: .75rem 0; margin: -.75rem 0; }
   .co-board :is(.co-pairs dt > a, .co-structure b a, .co-members b a) { display: inline-block; padding-block: .45rem; margin-block: -.45rem; }
 }
+
+/* A Discord server: its name with the way to remove it, then what the
+   bot does there in two columns. */
+.ds-name { margin: 0; }
+.ds-parts { --l-min: 46rem; align-items: flex-start; }
+.ds-parts h3, .ds-parts .l-stack > p { margin: 0; }
+.ds-add { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); align-items: end; gap: var(--space-2) var(--space-3); }
+.ds-add > .btn { justify-self: start; }
+.ds-ticks { min-width: 0; margin: 0; padding: 0; border: 0; }
+.ds-ticks legend { padding: 0; }
+.ds-ticks > p { margin: var(--space-1) 0 var(--space-2); }
+.ds-do { width: 1%; text-align: right; }

@@ -2,14 +2,17 @@ package app
 
 import (
 	"context"
-	json "github.com/goccy/go-json"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -47,8 +50,7 @@ type linkView struct {
 	StepBack   string // where a step page's Go back link lands, choice carried
 	Activities []linkActivityCard
 	Features   []linkFeatureView
-	Groups     []linkGroupView // the chosen features by kind of play, with what each permission is for
-	Popular    []linkEnhancementView
+	Groups     []linkGroupView       // the chosen features by kind of play, with what each permission is for
 	Roles      []linkRoleView        // corporation permissions, framed by the in-game role they need
 	Server     []linkEnhancementView // what this server offers on top
 	Count      int                   // permissions EVE will ask for
@@ -99,7 +101,7 @@ var signupThemeTypes = []signupThemeType{
 }
 
 var signupThemeSchemes = []signupThemeScheme{
-	{ID: "", Name: "Dominion v3", Sub: "Dark gray with orange, the standard look"},
+	{ID: "", Name: "Dominion v4", Sub: "Dark gray with orange, the standard look"},
 	{ID: "jove", Name: "Jove", Sub: "Purple and violet"},
 	{ID: "caldari", Name: "Caldari", Sub: "Steel blue"},
 	{ID: "gallente", Name: "Gallente", Sub: "Teal and green"},
@@ -231,7 +233,7 @@ func (app *Application) handleLinkChoose(w http.ResponseWriter, r *http.Request)
 			picked = linkEssentials
 		}
 		for _, a := range linkActivities {
-			view.Activities = append(view.Activities, linkActivityCard{linkActivity: a, Selected: view.AllPicked || contains(picked, a.ID)})
+			view.Activities = append(view.Activities, linkActivityCard{linkActivity: a, Selected: view.AllPicked || slices.Contains(picked, a.ID)})
 		}
 		app.render(ctx, w, http.StatusOK, "link.html", data)
 		return
@@ -306,7 +308,7 @@ func (app *Application) handleLinkChoose(w http.ResponseWriter, r *http.Request)
 func allEnhancements(named []string, res linkResolved) []string {
 	out := append([]string(nil), named...)
 	add := func(scope string) {
-		if scope != "" && !contains(out, scope) {
+		if scope != "" && !slices.Contains(out, scope) {
 			out = append(out, scope)
 		}
 	}
@@ -331,9 +333,9 @@ func fillLinkView(view *linkView, res linkResolved) {
 		fv := linkFeatureView{ID: row.ID, Title: row.Title, Ticked: true, Accent: linkAccent(row.Activities)}
 		if len(row.NeededBy) > 0 && !row.Pinned {
 			fv.Locked = true
-			fv.Why = "Needed by " + titleList(row.NeededBy)
+			fv.Why = "Needed by " + humanize.List(row.NeededBy, "and")
 		} else if len(row.NeededBy) > 0 {
-			fv.Why = "Also needed by " + titleList(row.NeededBy)
+			fv.Why = "Also needed by " + humanize.List(row.NeededBy, "and")
 		}
 		if len(row.Requires) > 0 {
 			var needs []string
@@ -344,15 +346,12 @@ func fillLinkView(view *linkView, res linkResolved) {
 					}
 				}
 			}
-			fv.Needs = titleList(needs)
+			fv.Needs = humanize.List(needs, "and")
 		}
 		for _, s := range row.Required {
 			fv.Required = append(fv.Required, linkScopeView{Scope: s.Scope, Unlocks: s.Unlocks})
 		}
 		view.Features = append(view.Features, fv)
-	}
-	for _, e := range res.Enhancements {
-		view.Popular = append(view.Popular, linkEnhancementView{Scope: e.Scope, Unlocks: e.Unlocks, Feature: e.Feature, Ticked: e.Chosen})
 	}
 	for _, r := range res.RoleOptIns {
 		view.Roles = append(view.Roles, linkRoleView{Scope: r.Scope, Unlocks: r.Unlocks, Feature: r.Feature, Roles: r.Roles, Ticked: r.Chosen})
@@ -448,7 +447,7 @@ func fillAdvanced(view *linkView, res linkResolved) {
 			fv.Ticked = true
 			if len(row.NeededBy) > 0 && !row.Pinned {
 				fv.Locked = true
-				fv.Why = "Needed by " + titleList(row.NeededBy)
+				fv.Why = "Needed by " + humanize.List(row.NeededBy, "and")
 			}
 		}
 		var needs []string
@@ -457,7 +456,7 @@ func fillAdvanced(view *linkView, res linkResolved) {
 				needs = append(needs, t)
 			}
 		}
-		fv.Needs = titleList(needs)
+		fv.Needs = humanize.List(needs, "and")
 		for _, s := range f.Required {
 			fv.Required = append(fv.Required, linkScopeView{Scope: s.Scope, Unlocks: s.Unlocks})
 		}

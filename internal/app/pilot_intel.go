@@ -32,7 +32,9 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -57,12 +59,6 @@ type pilotCount struct {
 	Ago     string
 }
 
-type pilotHour struct {
-	Hour int
-	N    int64
-	Pct  int
-}
-
 type pilotCompanion struct {
 	ID           int64
 	Name         string
@@ -79,6 +75,7 @@ type pilotKill struct {
 	Ship       string
 	ShipTypeID int64
 	Flew       string
+	SystemID   int64
 	System     string
 	SecText    string
 	SecTier    int
@@ -87,13 +84,14 @@ type pilotKill struct {
 }
 
 type pilotReport struct {
-	Channel string
-	System  string
-	SecText string
-	SecTier int
-	Text    string
-	By      string
-	Ago     string
+	Channel  string
+	SystemID int64
+	System   string
+	SecText  string
+	SecTier  int
+	Text     string
+	By       string
+	Ago      string
 }
 
 // pilotScan is one of the reader's local scans with the pilot in it.
@@ -129,7 +127,7 @@ type pilotIntelView struct {
 	LastSeen   *pilotKill
 	Ships      []pilotCount
 	Systems    []pilotCount
-	Hours      []pilotHour
+	Hours      []module.DayHour
 	Peak       string
 	Companions []pilotCompanion
 	Recent     []pilotKill
@@ -145,12 +143,11 @@ type pilotIntelView struct {
 	Gang          string
 	LastActive    string
 
-	SignedIn  bool
-	Reports   []pilotReport
-	Scans     []pilotScan
-	Watched   []pilotWatch
-	CanWatch  []channelRow // channels the reader may add the pilot to
-	WatchNote string
+	SignedIn bool
+	Reports  []pilotReport
+	Scans    []pilotScan
+	Watched  []pilotWatch
+	CanWatch []channelRow // channels the reader may add the pilot to
 }
 
 func pctOf(n, top int64) int {
@@ -158,11 +155,6 @@ func pctOf(n, top int64) int {
 		return 0
 	}
 	return max(3, int(n*100/top))
-}
-
-// likeEscape makes s a literal inside an ILIKE pattern.
-func likeEscape(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
 
 // pilotAllTimeStats reads a pilot's solo kills and ISK
@@ -192,7 +184,7 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 		if st, err := app.queries.GetKillEntityStats(ctx, db.GetKillEntityStatsParams{Kind: "character", EntityID: id, Since: since}); err == nil {
 			v.Kills, v.Solo, v.Losses = st.Kills, st.Solo, st.Losses
 			if st.IskKilled > 0 {
-				v.ISK = iskCompact(st.IskKilled)
+				v.ISK = humanize.ISKCompact(st.IskKilled)
 			}
 		} else {
 			logging.Warnf("pilot intel %d: stats: %v", id, err)
@@ -201,14 +193,14 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 	if rows, err := app.queries.ListPilotRecentKills(ctx, db.ListPilotRecentKillsParams{CharacterID: id, MaxRows: 10}); err == nil {
 		for _, r := range rows {
 			sys := names.system(r.SystemID)
-			k := pilotKill{KillmailID: r.KillmailID, Lost: r.Lost, ShipTypeID: r.ShipTypeID, Ship: names.typeName(r.ShipTypeID),
+			k := pilotKill{KillmailID: r.KillmailID, Lost: r.Lost, SystemID: r.SystemID, ShipTypeID: r.ShipTypeID, Ship: names.typeName(r.ShipTypeID),
 				System: sys.Name, Ago: ageText(now, r.KillmailTime)}
 			k.SecText, k.SecTier = secRound(sys.Security)
 			if r.Flew > 0 {
 				k.Flew = names.typeName(r.Flew)
 			}
 			if r.Value > 0 {
-				k.Value = iskCompact(r.Value)
+				k.Value = humanize.ISKCompact(r.Value)
 			}
 			v.Recent = append(v.Recent, k)
 		}
@@ -252,7 +244,7 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 		if st, err := app.pilotAllTimeStats(ctx, id); err == nil {
 			v.Solo = st.Solo
 			if st.IskKilled > 0 {
-				v.ISK = iskCompact(st.IskKilled)
+				v.ISK = humanize.ISKCompact(st.IskKilled)
 			}
 		} else {
 			logging.Warnf("pilot intel %d: stats: %v", id, err)
@@ -294,10 +286,10 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 		chanIDs = append(chanIDs, c.ID)
 	}
 	if len(chanIDs) > 0 && utf8.RuneCountInString(v.Name) >= 3 && !strings.HasPrefix(v.Name, "Pilot #") {
-		if rows, err := app.queries.ListReportsNaming(ctx, db.ListReportsNamingParams{ChannelIds: chanIDs, Since: now.Add(-pilotReportsWindow), Pattern: likeEscape(v.Name)}); err == nil {
+		if rows, err := app.queries.ListReportsNaming(ctx, db.ListReportsNamingParams{ChannelIds: chanIDs, Since: now.Add(-pilotReportsWindow), Pattern: module.EscapeLike(v.Name)}); err == nil {
 			for _, r := range rows {
 				sys := names.system(r.SystemID)
-				p := pilotReport{Channel: chanName[r.ChannelID], System: sys.Name, Text: r.Text, By: r.Reporter, Ago: ageText(now, r.SeenAt)}
+				p := pilotReport{Channel: chanName[r.ChannelID], SystemID: r.SystemID, System: sys.Name, Text: r.Text, By: r.Reporter, Ago: ageText(now, r.SeenAt)}
 				p.SecText, p.SecTier = secRound(sys.Security)
 				v.Reports = append(v.Reports, p)
 			}
@@ -338,22 +330,6 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 	return v
 }
 
-// peakHours names the busiest stretch of the day: the three-hour
-// window (wrapping midnight) with the most kills.
-func peakHours(hours []pilotHour) string {
-	best, at := int64(0), 0
-	for h := 0; h < 24; h++ {
-		s := hours[h].N + hours[(h+1)%24].N + hours[(h+2)%24].N
-		if s > best {
-			best, at = s, h
-		}
-	}
-	if best == 0 {
-		return ""
-	}
-	return fmt.Sprintf("Most active %02d:00–%02d:00 EVE", at, (at+3)%24)
-}
-
 // handlePilotWatch is POST /pilot/watch: add (or, with remove, take
 // off) a pilot on a channel's known hostiles.
 func (app *Application) handlePilotWatch(w http.ResponseWriter, r *http.Request) {
@@ -361,7 +337,7 @@ func (app *Application) handlePilotWatch(w http.ResponseWriter, r *http.Request)
 	id, _ := strconv.ParseInt(r.PostFormValue("character"), 10, 64)
 	cid, _ := strconv.ParseInt(r.PostFormValue("channel"), 10, 64)
 	back := r.PostFormValue("back")
-	if !safeLocalNext(back) {
+	if !module.IsLocalPath(back) {
 		back = "/pilot/?character=" + strconv.FormatInt(id, 10)
 	}
 	flash := app.flashBack(w, r, back)
@@ -387,7 +363,7 @@ func (app *Application) handlePilotWatch(w http.ResponseWriter, r *http.Request)
 		flash(fmt.Sprintf("A channel watches up to %d pilots.", maxWatchPerChannel))
 		return
 	}
-	note := clipRunes(strings.TrimSpace(r.PostFormValue("note")), 140)
+	note := module.ClipRunes(strings.TrimSpace(r.PostFormValue("note")), 140)
 	if err := app.queries.AddIntelWatch(ctx, db.AddIntelWatchParams{ChannelID: c.ID, CharacterID: id, Note: note, AddedBy: ident.userID, AddedAt: time.Now().UTC()}); err != nil {
 		logging.Errorf("pilot watch: %v", err)
 		flash("That did not go through. Please try again.")
@@ -398,13 +374,14 @@ func (app *Application) handlePilotWatch(w http.ResponseWriter, r *http.Request)
 
 // watchRow is one known hostile on a channel page.
 type watchRow struct {
-	ID      int64
-	Name    string
-	Note    string
-	Seen    string // "Jita · 3 h ago", "" when not lately
-	SecText string
-	SecTier int
-	SysID   int64
+	ID       int64
+	Name     string
+	Note     string
+	SystemID int64 // where they were last seen, 0 when not lately
+	System   string
+	SecText  string
+	SecTier  int
+	Ago      string
 }
 
 // channelWatch lists a channel's known hostiles with where each was
@@ -431,14 +408,13 @@ func (app *Application) channelWatch(ctx context.Context, channelID int64) []wat
 		w := watchRow{ID: r.CharacterID, Name: names.character(r.CharacterID), Note: r.Note}
 		if s, ok := seen[r.CharacterID]; ok {
 			sys := names.system(s.SystemID)
-			w.SysID = s.SystemID
-			w.Seen = sys.Name + " · " + ageText(now, s.KillmailTime)
+			w.SystemID, w.System, w.Ago = s.SystemID, sys.Name, ageText(now, s.KillmailTime)
 			w.SecText, w.SecTier = secRound(sys.Security)
 		}
 		out = append(out, w)
 	}
 	// The recently seen first.
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Seen != "" && out[j].Seen == "" })
+	sort.SliceStable(out, func(i, j int) bool { return out[i].SystemID != 0 && out[j].SystemID == 0 })
 	return out
 }
 

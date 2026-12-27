@@ -1,3 +1,73 @@
+/* Implant solver, inside the Doesn't-fit ribbon. */
+.fit-solve { flex: 1 1 100%; margin-top: 0.15rem; }
+.fit-solve-btn {
+  padding: 0.3rem 0.7rem; border: 1px solid color-mix(in srgb, var(--bad) 55%, transparent);
+  border-radius: var(--r-sm); background: color-mix(in srgb, var(--bad) 16%, transparent);
+  color: var(--text-bright); font-size: var(--fs-xs); cursor: pointer;
+}
+.fit-solve-btn:hover { background: color-mix(in srgb, var(--bad) 30%, transparent); }
+.fit-solve-out { margin-top: 0.45rem; font-size: var(--fs-sm); }
+.fit-solve-pick { margin-bottom: 0.25rem; }
+.fit-solve-apply {
+  margin-top: 0.3rem; padding: 0.3rem 0.7rem; border: 1px solid var(--accent);
+  border-radius: var(--r-sm); background: transparent; color: var(--accent);
+  font-size: var(--fs-xs); cursor: pointer;
+}
+.fit-solve-apply:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.fit-solve-note { margin-top: 0.3rem; color: var(--muted); font-size: var(--fs-xs); }
+/* Drone gauges: the micro-stat header on the Drones card. Rows
+   reuse the fitting bars (.fit-bar-row) at a tighter rhythm. */
+.fit-drone-gauges { padding: 0.15rem 0 0.35rem; }
+.fit-gauge-row { margin-bottom: 0.25rem; }
+.fit-gauge-row:last-child { margin-bottom: 0; }
+.fit-gauge-row .fit-bar-label { flex-basis: 4.6rem; font-size: var(--fs-xs); color: var(--muted); }
+.fit-gauge-row .fit-bar { height: 0.45rem; }
+.fit-gauge-row .fit-bar-nums { font-size: var(--fs-xs); }
+/* Inline charge drawer on the slot row. */
+.fit-charge-btn { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: auto; }
+.fit-charge-btn img { width: 18px; height: 18px; display: block; }
+/* "Charge" with nothing loaded reads in the badge role, the same
+   face and size as the module state beside it (style.css). */
+.fit-charge-btn-empty { display: inline-block; color: var(--muted); }
+.fit-charge-drawer {
+  flex: 1 1 100%; border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); border-radius: var(--r-sm);
+  background: rgba(0, 0, 0, 0.3); padding: 0.5rem 0.6rem;
+  container: charge-drawer / inline-size;
+}
+.fit-charge-drawer-head { font-size: var(--fs-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.4rem; }
+/* One row per charge: icon, name, then its figures in the fit, the
+   figures lined up across rows; a narrow drawer puts them under the
+   name. */
+.fit-charge-list {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.3rem;
+  max-height: 18rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+}
+/* The drawer's search: typing narrows the list (fit.js). */
+.fit-charge-find {
+  display: block; width: 100%; margin: 0 0 0.45rem; padding: 0.35rem 0.5rem;
+  border: 1px solid var(--glass-edge); border-radius: var(--r-sm); background: rgba(0, 0, 0, 0.3);
+  color: inherit; font: inherit; font-size: var(--fs-xs);
+}
+.fit-charge-find:focus { border-color: var(--accent); outline: none; }
+.fit-charge-opt[hidden], .fit-charge-none[hidden] { display: none; }
+.fit-charge-none { grid-column: 1 / -1; margin: 0.2rem 0; color: var(--muted); font-size: var(--fs-xs); }
+.fit-charge-opt {
+  grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center;
+  gap: 0.2rem 0.5rem; padding: 0.25rem 0.55rem; text-align: left;
+  border: 1px solid var(--glass-edge); border-radius: var(--r-sm); background: transparent;
+  color: inherit; font-size: var(--fs-xs); cursor: pointer;
+}
+.fit-charge-name { min-width: 0; overflow-wrap: anywhere; }
+.fit-charge-opt > .fit-charge-figs { flex-wrap: nowrap; }
+@container charge-drawer (width < 28rem) {
+  .fit-charge-opt { grid-template-columns: auto minmax(0, 1fr); }
+  .fit-charge-opt > .fit-charge-figs { grid-column: 2; justify-content: flex-start; margin-left: 0; flex-wrap: wrap; }
+}
+.fit-charge-opt img { width: 20px; height: 20px; display: block; }
+.fit-charge-opt:hover { border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+.fit-charge-opt.on { border-color: var(--sel-edge); background: var(--sel-bg); }
+.fit-charge-unload { color: var(--muted); display: block; justify-self: start; }
+
 /* --- fitting simulator --- */
 .fit-head {
   display: flex;
@@ -20,13 +90,6 @@ the page sideways. */
 }
 /* Save and its public flag wrap as one unit. */
 .fit-head .fit-saverow { display: inline-flex; align-items: center; gap: 0.6rem; }
-.fit-head select {
-  background: var(--input-bg);
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--r-sm);
-  color: var(--text);
-  padding: 0.42rem 0.6rem;
-}
 .fit-head select:focus {
   border-color: var(--accent);
   outline: none;
@@ -64,10 +127,10 @@ the page sideways. */
 .fit-top { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.4rem 1.2rem; }
 .fit-top > .fit-note { margin: 0; }
 .fit-top > .fit-problems { flex: 1 1 100%; }
-.fit-problems { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; margin: 0 0 0.8rem; padding: 0.55rem 0.8rem; border: 1px solid color-mix(in srgb, var(--v-bad, #c62f10) 55%, transparent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--v-bad, #c62f10) 10%, transparent); }
-.fit-problems strong { color: var(--v-bad, #ff7a5c); letter-spacing: 0.06em; text-transform: uppercase; font-size: var(--fs-xs); }
+.fit-problems { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; margin: 0 0 0.8rem; padding: 0.55rem 0.8rem; border: 1px solid color-mix(in srgb, var(--bad) 55%, transparent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--bad) 10%, transparent); }
+.fit-problems strong { color: var(--bad); letter-spacing: 0.06em; text-transform: uppercase; font-size: var(--fs-xs); }
 .fit-problems ul { display: flex; flex-wrap: wrap; gap: 0.35rem; list-style: none; margin: 0; padding: 0; }
-.fit-problems li { padding: 0.1rem 0.5rem; border: 1px solid color-mix(in srgb, var(--v-bad, #c62f10) 50%, transparent); border-radius: var(--r-sm); font-size: var(--fs-xs); color: var(--v-bad-ink, #ffb09c); }
+.fit-problems li { padding: 0.1rem 0.5rem; border: 1px solid color-mix(in srgb, var(--bad) 50%, transparent); border-radius: var(--r-sm); font-size: var(--fs-xs); color: var(--bad); }
 /* Hardpoint tiles under the slot ring. */
 /* The mode picker over the tiles, as wide as they are: a joined switch
    whose first cell names it. */
@@ -84,8 +147,8 @@ the page sideways. */
 .fit-tile { border: 1px solid var(--hairline); border-radius: var(--r-sm); background: rgba(0, 0, 0, 0.25); padding: 0.35rem 0.5rem; text-align: center; }
 .fit-tile span { display: block; font-size: var(--fs-2xs); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .fit-tile strong { font-variant-numeric: tabular-nums; color: var(--text-bright); }
-.fit-tile.over { border-color: color-mix(in srgb, var(--v-bad, #c62f10) 60%, transparent); }
-.fit-tile.over strong { color: var(--v-bad, #ff7a5c); }
+.fit-tile.over { border-color: color-mix(in srgb, var(--bad) 60%, transparent); }
+.fit-tile.over strong { color: var(--bad); }
 /* The Fitting card under the tiles: a rack card of powergrid and
    CPU bars, as wide as the tiles. */
 .fit-fitting-group { width: min(34rem, 100%); margin: 0.6rem auto 1rem; }
@@ -97,7 +160,7 @@ the page sideways. */
    of the workbench open their sections in one color. */
 .fit-group > h4 { display: flex; align-items: baseline; gap: 0.5rem; margin: 0 0 0.45rem; }
 .fit-group > h4 .fit-count { margin-left: auto; letter-spacing: 0; color: var(--muted); }
-.fit-group > h4 .fit-count.fit-over { color: var(--danger); }
+.fit-group > h4 .fit-count.fit-over { color: var(--bad); }
 .fit-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 /* One row per module line: name, count, state, and a stats line. */
 .fit-chip {
@@ -150,7 +213,7 @@ the page sideways. */
 }
 .fit-chip-state-ph { visibility: hidden; }
 .fit-chip-btn {
-  background: #242424;
+  background: var(--surface-raise);
   border: 1px solid var(--glass-edge);
   border-radius: var(--r-sm);
   color: var(--text);
@@ -159,10 +222,10 @@ the page sideways. */
   line-height: 1;
   padding: 0.1rem 0.35rem;
 }
-.fit-chip-qty { color: var(--success); }
-.fit-chip-state { margin-left: auto; padding: 0 0.35rem; border: 1px solid var(--glass-edge); border-radius: var(--r-sm); line-height: 1.15; min-height: calc(0.68rem * 1.15 + 2px); box-sizing: border-box; color: var(--muted); }
-.fit-chip.st-active .fit-chip-state { border-color: var(--gold); color: var(--gold); }
-.fit-chip.st-overheated .fit-chip-state { border-color: var(--accent); color: var(--accent); }
+.fit-chip-qty { color: var(--gold); }
+.fit-chip-state { margin-left: auto; min-height: calc(0.68rem * 1.15 + 2px); box-sizing: border-box; color: var(--muted); }
+.fit-chip.st-active .fit-chip-state { color: var(--gold); }
+.fit-chip.st-overheated .fit-chip-state { color: var(--accent); }
 .fit-chip-sub { flex-basis: 100%; min-width: 0; font-size: var(--fs-xs); color: var(--muted); overflow-wrap: anywhere; }
 .fit-qty {
   width: 4.2rem;
@@ -188,19 +251,18 @@ the page sideways. */
 .fit-bar {
   flex: 1 1 auto;
   height: 0.6rem;
-  background: #0a0a0a;
+  background: var(--surface-well);
   border: 1px solid var(--hairline);
   border-radius: var(--r-sm);
   overflow: hidden;
 }
-.fit-bar > span { display: block; height: 100%; background: var(--success); }
-.fit-bar-row.over .fit-bar > span { background: var(--danger); }
-.fit-bar-row.over .fit-bar-nums { color: var(--danger); }
-.fit-bar-row.good .fit-bar-nums { color: var(--success); }
+.fit-bar > span { display: block; height: 100%; background: var(--gold); }
+.fit-bar-row.over .fit-bar > span { background: var(--bad); }
+.fit-bar-row.over .fit-bar-nums { color: var(--bad); }
+.fit-bar-row.good .fit-bar-nums { color: var(--good); }
 .fit-bar-nums { font-size: var(--fs-xs); white-space: nowrap; }
-.fit-table { width: 100%; margin-bottom: 0.6rem; }
-.fit-over { color: var(--danger); }
-.fit-good { color: var(--success); }
+.fit-over { color: var(--bad); }
+.fit-good { color: var(--good); }
 .fit-note, .fit-notes { color: var(--note); }
 .fit-notes { padding-left: 1.2rem; }
 /* Implants: one row per clone slot, each its own search box. */
@@ -212,8 +274,8 @@ the page sideways. */
 .fit-imp-input:hover { border-color: var(--glass-edge); }
 .fit-imp-input:focus { border-color: var(--accent); background: rgba(0, 0, 0, 0.3); outline: none; }
 .fit-imp-empty .fit-imp-input::placeholder { color: var(--muted); font-style: italic; }
-.fit-imp-warn { flex: none; font-size: var(--fs-2xs); color: var(--danger); }
-.fit-imp-missing .fit-imp-input { color: var(--danger); }
+.fit-imp-warn { flex: none; font-size: var(--fs-2xs); color: var(--bad); }
+.fit-imp-missing .fit-imp-input { color: var(--bad); }
 .fit-imp-icon { flex: none; width: 20px; height: 20px; }
 /* A weapon type's charge row per module, under its all-of-them row:
    opened by "Load each separately", indented so the rows read as
@@ -245,15 +307,15 @@ the page sideways. */
 .fit-fold-more:hover { color: var(--text); }
 .fit-fold-more:hover::before, .fit-fold-more:hover::after { filter: brightness(1.4); }
 .fit-imp > .suggest { top: calc(100% + 2px); max-height: 18rem; overflow-y: auto; }
-.suggest li.sug-missing .sug-text > span { color: var(--danger); }
-.suggest li .sug-missing-tag { margin-left: 0.4rem; font-size: var(--fs-2xs); color: var(--danger); }
+.suggest li.sug-missing .sug-text > span { color: var(--bad); }
+.suggest li .sug-missing-tag { margin-left: 0.4rem; font-size: var(--fs-2xs); color: var(--bad); }
 .fit-missing {
-  border: 1px solid #4a3410;
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
   border-radius: var(--r-sm);
   padding: 0.6rem 0.8rem;
   margin-top: 0.6rem;
 }
-.fit-missing > h4 { margin: 0 0 0.4rem; color: var(--danger); }
+.fit-missing > h4 { margin: 0 0 0.4rem; color: var(--bad); }
 .fit-missing ul { margin: 0; padding-left: 1.2rem; }
 /* Visual fitting: ship render with module slots on arcs around it. */
 /* The workbench is the tooltips' positioning context. */
@@ -310,14 +372,14 @@ the page sideways. */
   border-radius: 50%;
   border: 1px solid color-mix(in srgb, var(--ring) 60%, transparent);
   background: rgba(12, 10, 8, 0.85);
-  color: var(--success);
+  color: var(--gold);
   font-size: var(--fs-md);
   line-height: 1;
   cursor: pointer;
   padding: 0;
   box-shadow: 0 0 8px color-mix(in srgb, var(--ring) 25%, transparent);
 }
-.fit-vhist:hover:not(:disabled) { border-color: var(--success); color: var(--gold); }
+.fit-vhist:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); }
 .fit-vhist:disabled { opacity: 0.3; cursor: default; box-shadow: none; }
 /* The mouse and keyboard card: a light-dismiss popover in the top
    layer. Touch has its own taps, so phones never show the button. */
@@ -325,7 +387,7 @@ the page sideways. */
 /* Missing skills: the shared skill book (cmap-ico-skills) in the
    danger tone, shown only while the pilot lacks a skill; hover lists
    them (data-tip-hover), a click or tap opens the same list as a card. */
-.fit-vskills-btn { display: inline-flex; align-items: center; justify-content: center; color: var(--danger); }
+.fit-vskills-btn { display: inline-flex; align-items: center; justify-content: center; color: var(--bad); }
 .fit-vskills-btn svg { width: 1rem; height: 1rem; }
 .fit-vskills-sub { margin: 0 0 0.45rem; color: var(--muted); font-size: var(--fs-xs); }
 .fit-vkeys { margin: auto; min-width: min(22rem, 92vw); padding: 0.8rem 1rem; border: 1px solid var(--box-edge); border-radius: var(--r-md); background: var(--surface-pane); color: var(--text); }
@@ -356,7 +418,7 @@ the page sideways. */
   height: 100%;
   border-radius: 50%;
   object-fit: cover;
-  background: #0a0a0a;
+  background: var(--surface-well);
 }
 .fit-vring {
   position: absolute;
@@ -409,8 +471,6 @@ the page sideways. */
 }
 .fit-vslot:hover { border-color: var(--accent); color: var(--text); }
 /* Public fit page header: the fit's picture, details and rating. */
-.fit-pubhead { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; margin-bottom: 1rem; }
-.fit-pubmeta { flex: 1 1 22rem; min-width: 0; }
 /* What a fit costs, in the stats panel on every page that shows it. */
 .fit-cost { margin: 0.4rem 0 0.6rem; }
 .fit-cost-total { font-weight: var(--fw-num); color: var(--gold); font-variant-numeric: tabular-nums; }
@@ -432,19 +492,19 @@ look, none of its affordances. */
 .fit-vslot.st-online { border-color: var(--ring-rim-dim); }
 .fit-vslot.st-online img { filter: saturate(0.6) brightness(0.62); }
 .fit-vslot.st-active { border-color: var(--gold); box-shadow: 0 0 7px color-mix(in srgb, var(--gold) 45%, transparent); }
-.fit-vslot.st-overheated { border-color: var(--v-bad, #ff6a1a); }
+.fit-vslot.st-overheated { border-color: var(--bad); }
 .fit-vslot.st-overheated img { filter: saturate(1.25) brightness(1.05); }
 .fit-vslot.st-overheated::after {
   content: ""; position: absolute; inset: -4px; border-radius: 50%;
-  box-shadow: 0 0 12px color-mix(in srgb, var(--v-bad, #ff6a1a) 75%, transparent), inset 0 0 8px color-mix(in srgb, var(--v-bad, #ff6a1a) 35%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--bad) 75%, transparent), inset 0 0 8px color-mix(in srgb, var(--bad) 35%, transparent);
   pointer-events: none;
 }
 .fit-chip.st-offline { opacity: 0.55; }
 .fit-chip.st-offline .fit-chip-name { filter: grayscale(1); }
-.fit-chip.st-online { box-shadow: inset 3px 0 0 #4a4034; }
+.fit-chip.st-online { box-shadow: inset 3px 0 0 var(--neutral); }
 .fit-chip.st-online .fit-chip-name { color: var(--muted); }
 .fit-chip.st-active { box-shadow: inset 3px 0 0 var(--gold); }
-.fit-chip.st-overheated { border-color: var(--v-bad, #ff6a1a); box-shadow: inset 3px 0 0 var(--v-bad, #ff6a1a), 0 0 8px color-mix(in srgb, var(--v-bad, #ff6a1a) 45%, transparent); }
+.fit-chip.st-overheated { border-color: var(--bad); box-shadow: inset 3px 0 0 var(--bad), 0 0 8px color-mix(in srgb, var(--bad) 45%, transparent); }
 /* Loaded-charge badge in the slot's corner; a tap jumps to the
    ammunition select. */
 .fit-vslot .fit-vammo {
@@ -455,7 +515,7 @@ look, none of its affordances. */
   height: 42%;
   border-radius: 50%;
   border: 1px solid var(--ring-hi);
-  background: #0a0a0a;
+  background: var(--surface-well);
   overflow: hidden;
   box-shadow: 0 0 6px color-mix(in srgb, var(--ring-hi) 55%, transparent);
   cursor: pointer;
@@ -474,7 +534,7 @@ look, none of its affordances. */
   0% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring-hi) 95%, transparent), 0 0 20px color-mix(in srgb, var(--ring) 85%, transparent); }
   100% { box-shadow: 0 0 0 0 transparent, 0 0 0 transparent; }
 }
-.fit-vslot.flash { animation: fit-flash 0.7s ease-out; border-color: var(--success); }
+.fit-vslot.flash { animation: fit-flash 0.7s ease-out; border-color: var(--gold); }
 .fit-group.flash > h4, .fit-imp.flash { animation: fit-flash 0.7s ease-out; border-radius: var(--r-sm); }
 select.flash { animation: fit-flash 0.7s ease-out; }
 /* A new module lands in its slot and its rack row slides in. */
@@ -485,7 +545,7 @@ select.flash { animation: fit-flash 0.7s ease-out; }
 /* What an edit moved, beside the figure: good or bad by direction. The
    chip is out of the flow, so showing it never widens a box. */
 .fit-delta {
-  --tone: var(--success);
+  --tone: var(--good);
   position: absolute; z-index: 3;
   margin-left: 0.4em;
   padding: 0 0.35em;
@@ -503,7 +563,7 @@ select.flash { animation: fit-flash 0.7s ease-out; }
   pointer-events: none;
   animation: fit-delta 3.2s ease-out forwards;
 }
-.fit-delta.bad { --tone: var(--danger); }
+.fit-delta.bad { --tone: var(--bad); }
 .fit-gl > b > .fit-delta { margin-top: 0.3rem; }
 .attr-res-layer .fit-delta { margin-top: -0.1rem; }
 /* A resist's cell has no room beside its figure: the chip rides the
@@ -521,7 +581,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
 @keyframes fit-aside { 6%, 85% { opacity: 0; } }
 /* In front of a figure set against the right edge. */
 :is(.fit-bar-nums, .fit-count) > .fit-delta { margin: 0 0 0 -0.4em; translate: -100% 0; }
-/* The box that holds a changed figure glows once in its own colour: it
+/* The box that holds a changed figure glows once in its own color: it
    blooms as a ring opens around it, holds, and fades. */
 :is(.fit-kv > div, .fit-bar-row, .attr-res-layer, .attr-rc):has(> .fit-pulse) { position: relative; isolation: isolate; }
 .fit-pulse {
@@ -565,7 +625,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
   font-size: var(--fs-sm);
   color: var(--muted);
 }
-.fit-racknote.err { color: var(--danger); }
+.fit-racknote.err { color: var(--bad); }
 .fit-racknote-undo {
   font-family: var(--font-display);
   font-size: var(--fs-2xs);
@@ -581,7 +641,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
 }
 .fit-racknote-undo:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 @keyframes fit-refuse { 20%, 60% { translate: -4px 0; } 40%, 80% { translate: 4px 0; } }
-.fit-group > h4.refused { animation: fit-refuse 0.4s ease-in-out; color: var(--danger); }
+.fit-group > h4.refused { animation: fit-refuse 0.4s ease-in-out; color: var(--bad); }
 @media (prefers-reduced-motion: reduce) {
   .fit-vslot.landed, .fit-chip.landed, .fit-group > h4.refused { animation: none; }
   .fit-delta { animation: fit-delta-still 3.2s step-end forwards; }
@@ -589,7 +649,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
 }
 @keyframes fit-delta-still { to { opacity: 0; } }
 .fit-vslot.drop-ok {
-  border-color: var(--success);
+  border-color: var(--good);
   border-style: solid;
   box-shadow: 0 0 10px color-mix(in srgb, var(--ring-hi) 60%, transparent);
 }
@@ -598,7 +658,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
 /* Module quick-look tooltip, positioned by JS just outside the slot. */
 .fit-tip {
   position: absolute;
-  z-index: 60;
+  z-index: var(--z-pop);
   background: rgba(14, 14, 14, 0.96);
   border: 1px solid var(--accent);
   border-radius: var(--r-md);
@@ -618,8 +678,8 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
 .fit-tip-lines--plain .fit-tip-line { grid-template-columns: minmax(0, 1fr) auto; gap: 0 1rem; }
 .fit-tip-lines--plain .fit-tip-g { display: none; }
 .fit-tip-note { margin-top: 0.35rem; color: var(--gold); font-size: var(--fs-xs); overflow-wrap: anywhere; }
-/* Figure glyphs: the fg-* symbols in base.html, coloured by the kind
-   class around them (k-cpu); the kind colours and classes are in
+/* Figure glyphs: the fg-* symbols in base.html, colored by the kind
+   class around them (k-cpu); the kind colors and classes are in
    item_primitives.css. */
 .fit-tip-g, .fit-g {
   width: 0.95rem; height: 0.95rem; flex: none; vertical-align: -0.15em;
@@ -635,24 +695,15 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
 }
 .fit-tip-rc > span:last-child { position: relative; }
 .fit-tip-rbar { position: absolute; inset: 0 auto 0 0; background: currentColor; opacity: 0.28; }
-.fit-tip-rc.res-em { color: #6fb6ff; }
-.fit-tip-rc.res-th { color: #ff7a5c; }
-.fit-tip-rc.res-kin { color: #c9c2b8; }
-.fit-tip-rc.res-exp { color: #ffc266; }
 .fit-tip-k { color: var(--muted); }
 .fit-tip-v { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.fit-tip-v.good { color: var(--v-good, #7dc96f); }
-.fit-tip-v.bad { color: var(--v-bad, #ff7a6b); }
-.fit-tip-base { color: var(--muted); font-size: var(--fs-xs); font-weight: 400; }
+.fit-tip-v.good:where(:not([class*="res-"])) { color: var(--good); }
+.fit-tip-v.bad:where(:not([class*="res-"])) { color: var(--bad); }
 /* Resist rows wear their damage type's color (the resist bars' own);
    a bonus above or below the module's base adds an arrow instead of
    the green/red tint. */
-.fit-tip-v.res-em { color: #6fb6ff; }
-.fit-tip-v.res-th { color: #ff7a5c; }
-.fit-tip-v.res-kin { color: #c9c2b8; }
-.fit-tip-v.res-exp { color: #ffc266; }
-.fit-tip-v.good[class*="res-"]::after { content: " \25B2"; font-size: var(--fs-rel-glyph); color: var(--v-good, #7dc96f); }
-.fit-tip-v.bad[class*="res-"]::after { content: " \25BC"; font-size: var(--fs-rel-glyph); color: var(--v-bad, #ff7a6b); }
+.fit-tip-v.good[class*="res-"]::after { content: " \25B2"; font-size: var(--fs-rel-glyph); color: var(--good); }
+.fit-tip-v.bad[class*="res-"]::after { content: " \25BC"; font-size: var(--fs-rel-glyph); color: var(--bad); }
 .fit-tip-x {
   position: absolute;
   top: 0.1rem;
@@ -665,17 +716,10 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
   padding: 0.1rem 0.3rem;
 }
 .fit-tip-x:hover { color: var(--text); }
-.fit-tip-states { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.4rem; }
-.fit-tip-state {
-  background: #1c1c1c; border: 1px solid var(--hairline); border-radius: var(--r-xs);
-  color: var(--text); font: inherit; font-size: var(--fs-xs); line-height: 1;
-  padding: 0.25rem 0.7rem; cursor: pointer;
-}
-.fit-tip-state:hover { border-color: var(--accent); }
-.fit-tip-state.on {
-  border-color: var(--accent); color: #ffd9a8;
-  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent);
-}
+/* On one line: the tooltip's right padding is only for the close button
+   at the top, and the state switch may run into it. */
+.fit-tip-states { margin-top: 0.4rem; margin-right: -1.4rem; max-width: none; }
+.fit-tip-states > * { padding-inline: 0.4rem; }
 /* What follows the pointer mid-drag: the module's icon, its name
    and fitting cost, and why the spot under it will not take it. */
 /* A manual popover in the top layer (fitdrag.js), placed at the
@@ -689,7 +733,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
   gap: 0.5rem;
   max-width: 18rem;
   padding: 0.2rem 0.7rem 0.2rem 0.2rem;
-  border: 2px solid #ffb84d;
+  border: 2px solid var(--glyph);
   border-radius: var(--r-sm);
   background: rgba(10, 10, 10, 0.92);
   box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 70%, transparent);
@@ -700,7 +744,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
 .fit-ghost-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
 .fit-ghost-name { font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fit-ghost-cost { font-family: var(--font-num); font-size: var(--fs-xs); color: var(--muted); }
-.fit-ghost-why { font-size: var(--fs-xs); color: var(--danger); }
+.fit-ghost-why { font-size: var(--fs-xs); color: var(--bad); }
 .fit-drag-ghost.fit-ghost-off { border-color: var(--box-edge); box-shadow: none; }
 /* Module search: the panel above the workbench. The surface is
    the shared .searchpanel glass (the template carries both
@@ -734,7 +778,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
   padding: 0.5rem 0.7rem;
   margin: 0.6rem 0;
 }
-.fit-notice.err { border-color: var(--danger); background: rgba(198, 47, 16, 0.08); }
+.fit-notice.err { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 8%, transparent); }
 /* Unified search row: family chips + filters. */
 .fit-searchrow {
   display: flex;
@@ -743,39 +787,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
   align-items: center;
   margin: 0.6rem 0;
 }
-/* The slot filter is one row: the chips share it evenly and only
-   scroll sideways when they cannot fit, so no chip strands alone
-   on a second line. */
-.fit-famchips { display: flex; flex-wrap: nowrap; gap: 0.25rem; overflow-x: auto; scrollbar-width: none; }
-.fit-famchips::-webkit-scrollbar { display: none; }
-.fit-famchips button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--control-h);
-  background: var(--surface-raise);
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--r-sm);
-  color: var(--muted);
-  cursor: pointer;
-  font: inherit;
-  font-family: var(--font-display);
-  font-synthesis-weight: none;
-  font-weight: var(--fw-display);
-  font-size: var(--fs-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 0.25rem 0.45rem;
-  flex: 1 0 auto;
-  white-space: nowrap;
-  touch-action: manipulation;
-}
-.fit-famchips button[hidden] { display: none; }
-.fit-famchips button.on {
-  border-color: var(--sel-edge);
-  color: var(--text);
-  background: var(--sel-bg);
-}
+.fit-famchips > button { padding-inline: 0.55rem; }
 .fit-check {
   display: inline-flex;
   align-items: center;
@@ -785,7 +797,6 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
   cursor: pointer;
 }
 .fit-check.disabled { opacity: 0.45; cursor: default; }
-.fit-check select { font-size: var(--fs-xs); }
 /* Suggestion dropdown: kind groups, icons, keyboard nav. */
 .suggest li.sug-kind {
   font-size: var(--fs-xs);
@@ -824,13 +835,6 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
 }
 .suggest .sug-empty { color: var(--muted); cursor: default; }
 .suggest .sug-empty:hover { background: none; }
-.fit-picker-list .sug-icon {
-  width: 1.6rem;
-  height: 1.6rem;
-  border-radius: var(--r-sm);
-  flex: 0 0 auto;
-}
-.fit-picker-list li { align-items: center; }
 .fit-eftmodal textarea {
   width: 100%;
   border-radius: var(--r-sm);
@@ -853,21 +857,9 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
   align-items: flex-end;
   margin-top: 0.6rem;
 }
-.fit-meta-desc { flex: 2 1 16rem; }
-.fit-meta-tags { flex: 1 1 10rem; }
 .fit-meta label { display: flex; flex-direction: column; gap: 0.2rem; font-size: var(--fs-xs); color: var(--muted); }
 .fit-meta input[type="text"] { width: 100%; }
 .fit-saved { font-size: var(--fs-xs); color: var(--muted); }
-.fit-tag {
-  display: inline-block;
-  background: rgba(255, 184, 77, 0.1);
-  border: 1px solid #4a3d2c;
-  border-radius: var(--r-sm);
-  padding: 0.05rem 0.4rem;
-  margin-right: 0.25rem;
-  font-size: var(--fs-xs);
-  color: var(--success);
-}
 #fit-undo:disabled, #fit-redo:disabled { opacity: 0.35; cursor: default; }
 
 
@@ -888,7 +880,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
 .l-page .l-panel h2 {
   margin: 0 0 var(--space-3);
 }
-/* A fit's numbers (rating, views, price) as small labelled
+/* A fit's numbers (rating, views, price) as small labeled
    figures, at the head of its page. */
 .pb-nums { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: var(--space-2) 0 0; }
 .pb-nums > div { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
@@ -959,10 +951,10 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
 }
 .fit-switch input::before {
   content: ""; position: absolute; top: 0.12rem; left: 0.12rem; width: 0.75rem; height: 0.75rem;
-  border-radius: 50%; background: var(--muted); transition: transform 0.15s ease;
+  border-radius: 50%; background: var(--muted); transition: transform var(--t-quick) ease;
 }
-.fit-switch input:checked { background: color-mix(in srgb, var(--success) 35%, transparent); border-color: var(--success); }
-.fit-switch input:checked::before { transform: translateX(0.88rem); background: var(--success); }
+.fit-switch input:checked { background: color-mix(in srgb, var(--gold) 35%, transparent); border-color: var(--gold); }
+.fit-switch input:checked::before { transform: translateX(0.88rem); background: var(--gold); }
 .fit-switch input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fit-switch:has(input:checked) { color: var(--text); }
 /* The phone Tags and sharing modal: the tags and description across
@@ -1196,10 +1188,10 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
   letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); white-space: nowrap;
 }
 .fit-vcorner > b { font-size: var(--fs-xs); color: var(--text-bright); white-space: nowrap; }
-.fit-vcorner.fit-over > b { color: var(--v-bad, #ff7a5c); }
+.fit-vcorner.fit-over > b { color: var(--bad); }
 .fit-vc-gauge { position: absolute; left: 0.4rem; right: 0.4rem; bottom: 0.2rem; height: 3px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--text) 14%, transparent); }
 .fit-vc-gauge > span { display: block; height: 100%; background: var(--gold); }
-.fit-vcorner.fit-over .fit-vc-gauge > span { background: var(--v-bad, #ff7a5c); }
+.fit-vcorner.fit-over .fit-vc-gauge > span { background: var(--bad); }
 .fit-vc-tl { top: 0; left: 0; }
 .fit-vc-tr { top: 0; right: 0; align-items: flex-end; text-align: right; }
 .fit-vc-tr .fit-vc-head { flex-direction: row-reverse; }
@@ -1218,7 +1210,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
 }
 
 /* --- the bay windows: cargo, charges, implants, fleet boosts ---
-   Opened from the corner buttons, beside them (fit.js), centred
+   Opened from the corner buttons, beside them (fit.js), centered
    without JS. Cargo and charges stay open while the page is used, so
    items can be dragged in; implants and boosts close on a click
    outside. */
@@ -1252,7 +1244,7 @@ html.js .fit-win:not(.is-placed) { visibility: hidden; }
   letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-bright);
 }
 .fit-win-fig { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
-.fit-win-fig.fit-over { color: var(--v-bad, #ff7a5c); }
+.fit-win-fig.fit-over { color: var(--bad); }
 .fit-win:popover-open > .fit-group { margin: 0; padding: 0.6rem 0.75rem 0.8rem; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .fit-win:popover-open > .fit-group > h4 { display: none; }
 /* The drone window (drones and fighters) opens from its corner; on
@@ -1274,7 +1266,7 @@ html.js .fit-win-drone:not(:popover-open) { visibility: visible; }
 
 .fit-vfull-btn { display: inline-flex; align-items: center; justify-content: center; }
 .fit-vfull-btn svg { width: 45%; height: 45%; }
-.fit-vfull-btn[aria-pressed="true"] { border-color: var(--success); color: var(--gold); }
+.fit-vfull-btn[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
 .fw-anon { display: flex; flex-direction: column; gap: var(--space-2); }
 .fw-anon > p { margin: 0; }
 /* The share link is one long token: it wraps anywhere rather than
@@ -1348,7 +1340,7 @@ html.js .fit-win-drone:not(:popover-open) { visibility: visible; }
    script the stats stay in the page's flow. */
 .fit-vstats-btn { display: none; }
 /* The Stats button is the only way to the stats at this width, so it
-   reads as a labelled button, not one more round glyph: a pill with
+   reads as a labeled button, not one more round glyph: a pill with
    the accent fill, its icon and the word. */
 .fit-vstats-btn {
   width: auto; height: 1.9rem; gap: 0.35rem; padding: 0 0.85rem 0 0.65rem; border-radius: 999px;
@@ -1358,7 +1350,7 @@ html.js .fit-win-drone:not(:popover-open) { visibility: visible; }
 }
 .fit-vstats-btn > .fit-g { width: 1rem; height: 1rem; flex: none; }
 .fit-vstats-btn:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); }
-.fit-vstats-btn[aria-expanded="true"] { border-color: var(--success); background: color-mix(in srgb, var(--success) 18%, rgba(12, 10, 8, 0.85)); color: var(--gold); }
+.fit-vstats-btn[aria-expanded="true"] { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 18%, rgba(12, 10, 8, 0.85)); color: var(--gold); }
 @container page (min-width: 60rem) and (max-width: 63.99rem) {
   html.js #fit-editor:not(.fit-full) .fit-wb { grid-template-columns: minmax(16rem, 20rem) minmax(20rem, 1fr); }
   html.js #fit-editor:not(.fit-full) .fit-wb > .fit-center > .fit-visual { width: min(100%, 34rem); margin-inline: auto; }
@@ -1367,8 +1359,8 @@ html.js .fit-win-drone:not(:popover-open) { visibility: visible; }
     grid-column: 2; justify-self: end; z-index: 6;
     /* Under the ring's buttons, so Stats stays in reach. */
     margin-top: 2.4rem;
-    position: sticky; top: calc(var(--l-top, var(--sticky-top, 0px)) + var(--space-2));
-    width: min(30rem, 100%); max-height: calc(100dvh - var(--l-top, var(--sticky-top, 0px)) - var(--space-4) - 2.4rem);
+    position: sticky; top: calc(var(--l-top) + var(--space-2));
+    width: min(30rem, 100%); max-height: calc(100dvh - var(--l-top) - var(--space-4) - 2.4rem);
     overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
     background: var(--panel); box-shadow: var(--flyout-shadow);
   }
@@ -1396,42 +1388,10 @@ html.js .fit-win-drone:not(:popover-open) { visibility: visible; }
 /* --- My Loadouts --- */
 .lo { --l-gap: var(--space-3); }
 .lo-empty > p { margin: 0; }
-dialog.lo-delete-modal {
-  inset: 0;
-  margin: auto;
-  width: min(26rem, calc(100vw - 2rem));
-  max-width: calc(100vw - 2rem);
-  color: var(--text);
-}
-dialog.lo-delete-modal:modal { overscroll-behavior: contain; }
-dialog.lo-delete-modal::backdrop {
-  background: rgba(12, 8, 5, 0.84);
-  overflow: hidden;
-  overscroll-behavior: contain;
-}
-.modal-head .lo-delete-title {
-  margin: 0.1rem 0 0.6rem;
-  font-size: var(--fs-xl);
-  font-weight: var(--fw-display);
-  letter-spacing: 0.05em;
-}
-.lo-delete-msg { margin: var(--space-2) 0 var(--space-4); overflow-wrap: anywhere; }
-.lo-delete-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  margin: 0;
-}
 
 /* --- a public fit's page --- */
 .fp { --l-gap: var(--space-3); }
-.fp .fit-pubhead { gap: var(--space-3); margin: 0; align-items: stretch; }
-.fp .fit-pubmeta { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); align-items: flex-start; }
-.fp-ship {
-  flex: none; width: 96px; height: 96px; border-radius: var(--r-md);
-  border: 1px solid var(--hairline); background: var(--surface-pane);
-}
+.fp-head { align-items: flex-start; }
 .fp-id { flex: 1 1 16rem; min-width: 0; }
 .fp-id > * { margin: 0 0 var(--space-2); }
 .fp-id > :last-child { margin-bottom: 0; }
@@ -1442,7 +1402,7 @@ dialog.lo-delete-modal::backdrop {
 .fp-author-pic { flex: none; width: 2rem; height: 2rem; border-radius: 50%; border: 1px solid var(--glass-edge); }
 /* Share sits at the head's top right, beside the hull, and the
    details run under it, so the rating lines up with its right edge. */
-.fp-id > .fp-sharebtn { float: right; margin: 0 0 var(--space-2) var(--space-3); }
+.fp-id > .sharelink { float: right; margin-left: var(--space-3); }
 .fp-desc { color: var(--text); }
 /* Views and price at the left; the rating with the stars to give and
    Rate at the right, on one line, wrapping under the figures as one
@@ -1462,9 +1422,13 @@ dialog.lo-delete-modal::backdrop {
 
 /* --- shopping list --- */
 .sl { --l-gap: var(--space-3); }
-.sl-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.sl-table tfoot th { text-align: left; }
-.sl-list .tw { margin: 0 0 var(--space-3); }
+.sl-form { gap: var(--space-2) var(--space-4); }
+.sl-form label { display: inline-flex; align-items: center; gap: var(--space-2); }
+.sl-form input[type="number"] { width: 5.5rem; }
+.sl-list + .sl-list { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--hairline); }
+.sl-list :is(form, .tw) { margin: 0; }
+/* The hubs' tables line up under each other. */
+.sl-list th.num { width: 11%; }
 /* Bar rows (powergrid, CPU, calibration): the label and the figures
    share the top line, the bar runs the full width beneath, so every
    bar is the same length whatever its figures say. */
@@ -1501,7 +1465,7 @@ dialog.lo-delete-modal::backdrop {
 }
 .sug-info:hover, .sug-info:focus-visible, .fit-tip-acts > button:hover, .fit-tip-acts > button:focus-visible { border-color: var(--accent); color: var(--text); }
 .fit-tip-acts { display: flex; gap: 0.35rem; margin-top: 0.4rem; }
-.fit-tip-acts > .fit-tip-remove:hover, .fit-tip-acts > .fit-tip-remove:focus-visible { border-color: var(--danger); color: var(--danger); }
+.fit-tip-acts > .fit-tip-remove:hover, .fit-tip-acts > .fit-tip-remove:focus-visible { border-color: var(--bad); color: var(--bad); }
 
 /* The hull picture in the ring opens the hull's sheet. */
 .fit-vship-info {
@@ -1520,7 +1484,7 @@ dialog.lo-delete-modal::backdrop {
   box-shadow: 0 0 18px color-mix(in srgb, var(--holo) 22%, transparent);
 }
 /* The hologram: the centre of the ring is a projection field, deep
-   at the rim and lit from below in the theme's --holo colours. The
+   at the rim and lit from below in the theme's --holo colors. The
    server's line still shows first (and is all a page without
    JavaScript shows); fitholo.js fades its canvas in over it. */
 .fit-vship-holo .fit-vship-info {
@@ -1548,7 +1512,7 @@ dialog.lo-delete-modal::backdrop {
 .fit-holo {
   opacity: 0;
   transition: opacity 0.6s ease;
-  /* fitholo.js reads the three colours from here, resolved. */
+  /* fitholo.js reads the three colors from here, resolved. */
   color: var(--holo);
   border-color: var(--holo-hi);
   outline-color: var(--holo-lo);
@@ -1588,21 +1552,11 @@ dialog.lo-delete-modal::backdrop {
   display: flex; align-items: center; gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
 }
-/* Details / Compare: the drawer's two tabs, in the left column's
-   tab look. */
-.fit-info-tabs { display: flex; padding: 0 var(--space-4); }
-.fit-info-tabs[hidden] { display: none; }
-.fit-info-tabs > button {
-  flex: 1 1 0; padding: 0.45rem 0.6rem; background: none; border: 0;
-  border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer;
-  color: var(--muted); font-family: var(--font-display); font-weight: var(--fw-display);
-  font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.08em;
-}
-.fit-info-tabs > button:hover { color: var(--text); }
-.fit-info-tabs > button.on { color: var(--text-bright); border-bottom-color: var(--accent); }
+.fit-info-tabs { margin: 0; padding: 0 var(--space-4); }
+.fit-info-tabs > button { flex: 1 1 0; }
 .fit-info-body[hidden] { display: none; }
 .fit-info-wait, .fit-info-msg { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
-.fit-info-msg { color: var(--danger); }
+.fit-info-msg { color: var(--bad); }
 /* Compare needs the room of a table: the drawer widens for it. */
 .fit-info.is-wide { width: min(60rem, 100%); }
 .fit-info-cmp .is-vtable tbody th { min-width: 10rem; }
@@ -1657,7 +1611,7 @@ dialog.lo-delete-modal::backdrop {
 }
 .fbt-toggle::before {
   content: "\25B8"; flex: none; color: var(--muted); font-size: var(--fs-rel-small);
-  transition: transform 0.12s ease;
+  transition: transform var(--t-quick) ease;
 }
 .fbt-node[aria-expanded="true"] > .fbt-toggle::before { transform: rotate(90deg); }
 .fbt-toggle:hover { background: var(--row-hover); }
@@ -1690,19 +1644,19 @@ dialog.lo-delete-modal::backdrop {
 /* --- drag targets ---
    While something is dragged, the places that take it glow and
    the rest dim; the one under the pointer is marked. */
-.fit-group.drop-ok { outline: 1px dashed var(--success); outline-offset: 2px; }
-.fit-group.drop-over, .fit-chip.drop-over, .fit-slot-empty.drop-over, .fit-tube.drop-over { outline: 2px solid var(--success); outline-offset: 1px; }
-.fit-chip.drop-ok, .fit-slot-empty.drop-ok, .fit-tube.drop-ok { border-color: var(--success); }
+.fit-group.drop-ok { outline: 1px dashed var(--good); outline-offset: 2px; }
+.fit-group.drop-over, .fit-chip.drop-over, .fit-slot-empty.drop-over, .fit-tube.drop-over { outline: 2px solid var(--good); outline-offset: 1px; }
+.fit-chip.drop-ok, .fit-slot-empty.drop-ok, .fit-tube.drop-ok { border-color: var(--good); }
 .fit-chip.drop-dim, .fit-slot-empty.drop-dim { opacity: 0.45; }
 .fit-vslot.drop-over { box-shadow: 0 0 16px rgba(255, 184, 77, 0.9); }
 /* The closed cargo hold's corner button takes a drop like the open
    window does. */
-.fit-vcorner.drop-ok { outline: 1px dashed var(--success); outline-offset: 2px; }
-.fit-vcorner.drop-over { outline: 2px solid var(--success); outline-offset: 1px; background: color-mix(in srgb, var(--success) 14%, var(--panel)); box-shadow: 0 0 18px color-mix(in srgb, var(--success) 35%, transparent); }
+.fit-vcorner.drop-ok { outline: 1px dashed var(--good); outline-offset: 2px; }
+.fit-vcorner.drop-over { outline: 2px solid var(--good); outline-offset: 1px; background: color-mix(in srgb, var(--good) 14%, var(--panel)); box-shadow: 0 0 18px color-mix(in srgb, var(--good) 35%, transparent); }
 /* A new module over the ring's face: it lands in its own rack. */
 /* A figure's glyph before its label in the stats column's lists. */
 .fit-kv dt > .fit-g { margin-right: 0.35rem; }
-.fit-visual.drop-over { border-radius: 50%; box-shadow: 0 0 0 2px var(--success), 0 0 24px color-mix(in srgb, var(--success) 35%, transparent); }
+.fit-visual.drop-over { border-radius: 50%; box-shadow: 0 0 0 2px var(--good), 0 0 24px color-mix(in srgb, var(--good) 35%, transparent); }
 .fit-chip[data-fit-rowtype] { cursor: grab; }
 .fit-chip.drag-src, .fit-tube.drag-src { opacity: 0.4; }
 .suggest.fit-list-dragging { opacity: 0; pointer-events: none; }
@@ -1724,8 +1678,8 @@ html.fit-dragging, html.fit-dragging * { -webkit-user-select: none; user-select:
 .fit-chip-sub { display: flex; flex-wrap: wrap; gap: 0.1rem 0.8rem; }
 .fit-fig { display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
 .fit-fig > b { font-weight: 500; color: color-mix(in srgb, var(--k, var(--muted)) 70%, var(--text)); font-variant-numeric: tabular-nums; }
-.fit-fig > b.good { color: var(--success); }
-.fit-fig > b.bad { color: var(--danger); }
+.fit-fig > b.good { color: var(--good); }
+.fit-fig > b.bad { color: var(--bad); }
 /* One add line per rack for its free slots. */
 .fit-racks .fit-slot-empty { flex: 1 1 100%; text-align: left; }
 /* Glyphs beside the Fitting card's bar labels and the search rows' facts. */
@@ -1733,7 +1687,7 @@ html.fit-dragging, html.fit-dragging * { -webkit-user-select: none; user-select:
 .sug-fact[class*="k-"] { display: inline-flex; align-items: center; gap: 0.2rem; }
 .sug-fact[class*="k-"] > .fit-tip-g { width: 0.85rem; height: 0.85rem; }
 /* A charge's figures in the fit (DPS, reach, tracking or explosion
-   radius): the value in its kind's colour, a slash between them. */
+   radius): the value in its kind's color, a slash between them. */
 .sug-fig[class*="k-"] { color: color-mix(in srgb, var(--k) 70%, var(--text)); }
 .sug-fig + .sug-fig::before { content: "/"; color: var(--muted-2); margin-right: 0.35rem; }
 /* In the ammunition search they make the line under the name. */
@@ -1770,9 +1724,9 @@ html.fit-dragging, html.fit-dragging * { -webkit-user-select: none; user-select:
 
 /* --- damage at range ---
    The sparkline under the DPS headline opens the chart (fitrange.js):
-   a manual popover in the top layer, centred, the whole screen on a
-   phone. Series colours are a fixed order validated for colour-blind
-   separation on the panel surface; the total wears the text colour. */
+   a manual popover in the top layer, centered, the whole screen on a
+   phone. Series colors are a fixed order validated for color-blind
+   separation on the panel surface; the total wears the text color. */
 .fit-stats {
   --fr-1: #e0682f; --fr-2: #2b9f84; --fr-3: #9672e0; --fr-4: #b58f12;
 }
@@ -1893,10 +1847,7 @@ label.fit-range-wpn-head { cursor: pointer; }
 }
 .fit-boost-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: 0.35rem 0.5rem; }
 .fit-boost-fields label { display: grid; gap: 0.15rem; min-width: 0; }
-.fit-boost-fields select {
-  width: 100%; min-width: 0; padding: 0.3rem 0.4rem; font: inherit; font-size: var(--fs-sm);
-  color: var(--text); background: var(--input-bg); border: 1px solid var(--glass-edge); border-radius: var(--r-sm);
-}
+.fit-boost-fields select { width: 100%; min-width: 0; }
 .fit-boost-effects { margin: 0; font-size: var(--fs-sm); color: var(--text); }
 .fit-boost-remove { position: absolute; top: 0.4rem; right: 0.4rem; }
 .fit-boost-ro { margin: 0 0 0.3rem; font-size: var(--fs-sm); }
@@ -1929,10 +1880,7 @@ label.fit-range-wpn-head { cursor: pointer; }
 }
 .fit-env-pick { display: grid; gap: 0.15rem; }
 .fit-env-pick > span { font-size: var(--fs-xs); color: var(--muted-2); }
-.fit-env-pick select {
-  width: 100%; min-width: 0; padding: 0.3rem 0.4rem; font: inherit; font-size: var(--fs-sm);
-  color: var(--text); background: var(--input-bg); border: 1px solid var(--glass-edge); border-radius: var(--r-sm);
-}
+.fit-env-pick select { width: 100%; min-width: 0; }
 .fit-env-effects { margin-top: 0.4rem; }
 /* Fleet effects: modules other ships run on the fit, one row each
    (icon, name, how many, what they do, remove), then the picker. */
@@ -1953,7 +1901,7 @@ label.fit-range-wpn-head { cursor: pointer; }
   color: var(--text); background: var(--input-bg); border: 1px solid var(--glass-edge); border-radius: var(--r-sm);
 }
 .fit-proj-effect { grid-column: 2 / -1; grid-row: 2; font-size: var(--fs-xs); }
-.fit-proj-row.is-hostile { border-left: 2px solid var(--danger); }
+.fit-proj-row.is-hostile { border-left: 2px solid var(--bad); }
 
 /* --- fighters ---
    The Fighters bay states its limits under the heading (launch
@@ -1969,13 +1917,13 @@ label.fit-range-wpn-head { cursor: pointer; }
   letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
 }
 .fit-ftr-limit b { color: var(--text); font-family: var(--font-num); font-weight: var(--fw-num); letter-spacing: 0; }
-.fit-ftr-limit.full b { color: var(--gold); }
-.fit-ftr-limit.over { border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
-.fit-ftr-limit.over b { color: var(--danger); }
+.fit-ftr-limit.full b { color: var(--warn); }
+.fit-ftr-limit.over { border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
+.fit-ftr-limit.over b { color: var(--bad); }
 .fit-ftr { flex-basis: 100%; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; margin-top: 0.2rem; }
 .fit-ftr-note { font-size: var(--fs-xs); color: var(--prose); }
 .fit-ftr-note b { margin-left: 0.5rem; color: var(--text); font-family: var(--font-num); font-weight: var(--fw-num); }
-.fit-ftr-note.held { color: var(--danger); }
+.fit-ftr-note.held { color: var(--bad); }
 .fit-ftr-abil { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .fit-ftr-ab {
   appearance: none; min-height: 0; padding: 0.1rem 0.45rem;
@@ -2007,7 +1955,7 @@ span.fit-ftr-ab { cursor: default; }
   background: transparent; color: var(--muted); cursor: pointer;
   font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-2xs);
   letter-spacing: 0.06em; text-transform: uppercase;
-  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+  transition: border-color var(--t-quick) ease, background var(--t-quick) ease, color var(--t-quick) ease;
 }
 .fit-drone-toggle:hover, .fit-drone-toggle:focus-visible { border-color: var(--k-drones); color: var(--text); }
 .fit-drone-toggle.on {
@@ -2138,8 +2086,8 @@ span.fit-ftr-ab { cursor: default; }
   font-size: var(--fs-2xs); letter-spacing: 0.05em; text-transform: uppercase; line-height: 1.2;
 }
 .fit-tube-clear:hover, .fit-tube-clear:focus-visible {
-  color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent);
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent);
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
 }
 .fit-tube-main {
   display: flex; align-items: center; gap: 0.45rem; min-width: 0;
@@ -2171,7 +2119,7 @@ span.fit-ftr-ab { cursor: default; }
   border: 1px solid var(--box-edge); border-radius: var(--r-xs);
   background: var(--row-alt); color: var(--text); cursor: pointer;
   font-size: var(--fs-xs); text-align: left;
-  transition: border-color 0.14s ease, background 0.14s ease;
+  transition: border-color var(--t-quick) ease, background var(--t-quick) ease;
 }
 .fit-tube-pick.ftr-light { --tc: var(--ftr-light); }
 .fit-tube-pick.ftr-heavy { --tc: var(--ftr-heavy); }
@@ -2219,7 +2167,7 @@ span.fit-ftr-ab { cursor: default; }
 .fit-ftr-acts {
   margin-left: auto; display: inline-flex; align-items: center; gap: 0.3rem; flex: none;
 }
-.fit-ftr-launch, .fit-ftr-recall {
+.fit-ftr-launch {
   appearance: none; min-height: 0; padding: 0.14rem 0.5rem;
   border-radius: var(--r-xs); cursor: pointer;
   font-family: var(--font-display); font-weight: var(--fw-display);
@@ -2232,23 +2180,6 @@ span.fit-ftr-ab { cursor: default; }
 .fit-ftr-launch:hover, .fit-ftr-launch:focus-visible {
   border-color: var(--accent); background: color-mix(in srgb, var(--accent) 24%, transparent);
 }
-.fit-ftr-recall {
-  border: 1px solid var(--box-edge);
-  background: var(--surface-inset); color: var(--muted);
-}
-.fit-ftr-recall:hover, .fit-ftr-recall:focus-visible {
-  color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent);
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
-}
-
-/* --- unsaved changes popup ---
-   The shared modal, sized for a short question: the message, then
-   the safe choice (focused) and the one that drops the changes. */
-.modal.fit-leave { width: min(28rem, 100%); }
-.fit-leave-msg { margin: 0 0 1rem; color: var(--prose); }
-.fit-leave-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: flex-end; }
-.fit-leave .btn.fit-leave-go { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
-.fit-leave .btn.fit-leave-go:hover, .fit-leave .btn.fit-leave-go:focus-visible { color: var(--text-bright); border-color: var(--danger); background: color-mix(in srgb, var(--danger) 18%, transparent); }
 
 /* --- EFT import and copy popups ---
    The shared modal, wide enough for a fit's lines; the import's
@@ -2261,7 +2192,7 @@ span.fit-ftr-ab { cursor: default; }
 /* --- stats column: glance tiles and section headers ---
    The six figures a fitter checks first (damage, tank, capacitor,
    speed, lock range, signature) sit in equal tiles at the top of
-   the column, each edged in its kind's colour. Every section opens
+   the column, each edged in its kind's color. Every section opens
    on a header band, an accent wash fading into the panel, so the
    sections can be found at a glance. On the editor's phone layout
    the ship header carries the same figures (fit.css). */
@@ -2290,7 +2221,7 @@ span.fit-ftr-ab { cursor: default; }
   box-shadow:
     0 4px 14px rgba(0, 0, 0, 0.28),
     inset 0 1px 0 color-mix(in srgb, var(--k, var(--accent)) 35%, transparent);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--t-quick) ease, box-shadow var(--t-quick) ease;
 }
 .fit-gl::before {
   content: "";
@@ -2333,7 +2264,7 @@ span.fit-ftr-ab { cursor: default; }
   font-variant-numeric: tabular-nums;
 }
 .fit-gl-stat > .fit-g { width: 0.8rem; height: 0.8rem; opacity: 0.82; }
-.fit-gl.fit-over > b { color: var(--danger); }
+.fit-gl.fit-over > b { color: var(--bad); }
 /* The DPS tile's damage types, a glyph each in the bottom right
    corner: out of flow, so the tile never grows or wraps for them. */
 .fit-gl-mix {
@@ -2369,7 +2300,7 @@ span.fit-ftr-ab { cursor: default; }
 /* A DPS tile with a spool-up weapon reads start to full and opens
    the damage-over-time chart. */
 /* A tile that opens a chart says so: a small chart mark in its top
-   right corner, in its kind's colour, brighter on hover. */
+   right corner, in its kind's color, brighter on hover. */
 .fit-gl-btn { position: relative; font: inherit; text-align: left; color: inherit; cursor: pointer; padding-right: 1.4rem; }
 .fit-gl-btn::after {
   content: ""; position: absolute; top: 0.4rem; right: 0.4rem; z-index: 1; width: 0.8rem; height: 0.8rem;
@@ -2401,8 +2332,8 @@ span.fit-ftr-ab { cursor: default; }
    moment a module first runs dry. */
 .fit-cap-band { fill: color-mix(in srgb, var(--k-capacitor) 45%, transparent); stroke: none; }
 .fit-cap-peak { stroke: var(--k-capacitor); stroke-width: 1; stroke-dasharray: 4 4; opacity: 0.6; }
-.fit-cap-dry { stroke: var(--danger); }
-.fit-ramp-sum.fit-over { color: var(--danger); }
+.fit-cap-dry { stroke: var(--bad); }
+.fit-ramp-sum.fit-over { color: var(--bad); }
 .fit-cap-note { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
 .fit-cap-picks { grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); }
 /* Tank under fire (fittank.js): shield, armor and hull stacked in
@@ -2430,7 +2361,7 @@ span.fit-ftr-ab { cursor: default; }
 .fit-tank-layers tbody th.k-shield { color: var(--tk-shield); }
 .fit-tank-layers tbody th.k-armor { color: var(--tk-armor); }
 .fit-tank-layers tbody th.k-structure { color: var(--tk-hull); }
-.fit-tank-layers td.fit-over { color: var(--danger); }
+.fit-tank-layers td.fit-over { color: var(--bad); }
 /* Tank under fire's incoming damage: the rate and the one search
    share the width (each label on one line, an ammunition name in
    full), stacking where the window is narrow. */
@@ -2505,17 +2436,15 @@ html:not(.js) .fit-panel-more { display: none; }
 .fit-share-opts { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
 .fit-share-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; height: auto; padding: var(--space-2) var(--space-3); text-align: left; white-space: normal; }
 .fit-share-opt small { font-size: var(--fs-xs); text-transform: none; letter-spacing: 0; color: var(--muted); }
-.fit-share-err { margin: var(--space-2) 0 0; color: var(--v-bad, #ff7a5c); font-size: var(--fs-sm); }
+.fit-share-err { margin: var(--space-2) 0 0; color: var(--bad); font-size: var(--fs-sm); }
 
 /* The chip buttons (remove, info, steps) are tap and click targets
    first: a 1.75rem floor with the glyph centered and readable. The
    phone racks raise it further (fit.css). */
 .fw .fit-chip-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 1.75rem; min-height: 1.75rem; font-size: var(--fs-md); }
-/* The × that empties a slot or closes a window: the glyph sits small
+/* The × that empties a slot or closes the search: the glyph sits small
    in the display face, so it draws larger in its target. */
-.fw :is([data-fit-imp-clear], [data-fit-ammo-clear]),
-.fit-win .modal-close, .fit-range .modal-close, .fw .fit-modsearch-close { font-family: var(--font-prose); font-size: var(--fs-xl); line-height: 1; }
-.fit-win .modal-close, .fit-range .modal-close { display: inline-flex; align-items: center; justify-content: center; min-width: 1.75rem; min-height: 1.75rem; }
+.fw :is([data-fit-imp-clear], [data-fit-ammo-clear], .fit-modsearch-close) { font-family: var(--font-prose); font-size: var(--fs-xl); line-height: 1; }
 /* A weapon group's damage by type sits on its own line in the range
    chart's legend. */
 .fit-range-legend .fit-dmg-mix { font-size: var(--fs-xs); color: var(--muted-2); }

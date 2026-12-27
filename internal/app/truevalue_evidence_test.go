@@ -29,9 +29,6 @@ import (
 // netting module's swept typical is 1e8.
 // ---------------------------------------------------------------------------
 
-// seedTVCorpusContract stores one live item exchange in The
-// Forge's public-contract corpus, with its items, the way the
-// contract sweep leaves it, last seen at seen.
 // mirrorStatsToItemPrices copies the seeded Forge stats rows into the
 // unified price table (market_item_prices), the market input true values
 // read: Mark from the stats row's worth (else best sell), Sell from best
@@ -54,6 +51,9 @@ func mirrorStatsToItemPrices(t *testing.T, conn *sql.DB) {
 	}
 }
 
+// seedTVCorpusContract stores one live item exchange in The
+// Forge's public-contract corpus, with its items, the way the
+// contract sweep leaves it, last seen at seen.
 func seedTVCorpusContract(t *testing.T, conn *sql.DB, id int64, price float64, seen, expires time.Time, items []tvPublicContractItem) {
 	t.Helper()
 	ctx := context.Background()
@@ -351,15 +351,14 @@ func TestTrueValueVanishedListings(t *testing.T) {
 	}
 }
 
-// TestTrueValueFulfilledSales: finished contracts from a
-// linked character's own sync are recorded sales. Two of them
-// (one as issuer, one as acceptor, both fitted) set the
-// titan's estimated sell ahead of its live listings; a
-// finished contract between strangers, a deleted one, and one
-// whose item list was never warmed contribute nothing. (The
-// unwarmed one completed 20 days out: age alone no longer
-// excludes a sale -- ship fits weight it -- but a sale whose
-// shape cannot be judged is no sample at any age.)
+// TestTrueValueFulfilledSales: finished contracts from a linked
+// character's own sync are recorded sales. Two of them (one as issuer,
+// one as acceptor, both fitted) set the titan's estimated sell ahead of
+// its live listings; a finished contract between strangers, a deleted
+// one, and one whose item list was never warmed contribute nothing. (The
+// unwarmed one completed 20 days out: age alone does not exclude a sale,
+// since ship fits weight it, but a sale whose shape cannot be judged is
+// no sample at any age.)
 func TestTrueValueFulfilledSales(t *testing.T) {
 	now := time.Now().UTC()
 	expires := now.Add(10 * 24 * time.Hour)

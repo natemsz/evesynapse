@@ -1,17 +1,20 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
 	"net/http"
 	"net/url"
-	"sort"
+	"slices"
 	"strconv"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -54,7 +57,7 @@ type industryJobRow struct {
 	ProductTypeID   int64
 	Installer       string
 	InstallerID     int64
-	Facility        placeRef
+	Facility        module.PlaceRef
 	Runs            string // "5" or "3 / 5 successful" for finished invention-type runs
 	Status          string // humanized
 	Ends            string // end date + remaining time while active
@@ -69,7 +72,7 @@ type blueprintRow struct {
 	ME              string // "10%"
 	TE              string // "20%"
 	Runs            string // runs remaining; "∞" for originals
-	Location        placeRef
+	Location        module.PlaceRef
 	ProductName     string // what the blueprint produces
 	ProductTypeID   int64  // product type, when the SDE maps one (links to the build planner)
 	ProductCategory string // category of the produced item
@@ -117,11 +120,11 @@ type industryView struct {
 	CharacterName string
 	CharacterID   int64
 	All           bool // every character's blueprints, judged for the account
-	Blueprints    econSectionState
+	Blueprints    module.EconSectionState
 	BlueprintRows []blueprintRow
-	BPTiles       []jobTile
-	BPCats        []jobFilter // product categories, the directory
-	BPKinds       []jobFilter // originals, copies
+	BPTiles       []figureTile
+	BPCats        []typedLink      // product categories, the directory
+	BPKinds       []module.NavLink // originals, copies
 	BPInsp        *blueprintInspector
 	BPDepth       int
 	BPDirHref     string
@@ -165,7 +168,7 @@ func (app *Application) handleIndustry(w http.ResponseWriter, r *http.Request) {
 			links[i].Active = false
 		}
 	}
-	data.IndustryChars = append([]assetCharLink{{Name: "All characters", Href: "/industry/?character=all", Active: view.All}}, links...)
+	data.IndustryChars = append([]module.CharLink{{Name: "All characters", Href: "/industry/?character=all", Active: view.All}}, links...)
 	data.Industry = view
 
 	app.fillBlueprints(ctx, r, owners, view, app.blueprintPinSet(ctx, app.userID(ctx)))
@@ -176,49 +179,33 @@ func (app *Application) handleIndustry(w http.ResponseWriter, r *http.Request) {
 // handleIndustryJobs is the My Jobs page: the character's industry
 // jobs alone.
 func (app *Application) handleIndustryJobs(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	data := app.page(ctx)
-
-	characters, _, links, err := app.pickCharacter(ctx, r)
-	if err != nil {
-		logging.Errorf("industry jobs: list characters: %v", err)
-		data.Error = "Could not load industry data; check the server log."
-		app.render(ctx, w, http.StatusOK, "industry_jobs.html", data)
-		return
-	}
-	if links == nil {
-		app.render(ctx, w, http.StatusOK, "industry_jobs.html", data)
-		return
-	}
-	data.IndustryChars = links
-
-	data.JobsPage = app.buildJobsView(ctx, r, characters)
-
-	app.render(ctx, w, http.StatusOK, "industry_jobs.html", data)
+	app.industryListPage(w, r, "industry_jobs.html", func(data *pageData, characters []db.Character) {
+		data.JobsPage = app.buildJobsView(r.Context(), r, characters)
+	})
 }
 
 // handleIndustryMining is the Mining Ledger page: the character's
 // mining ledger alone.
 func (app *Application) handleIndustryMining(w http.ResponseWriter, r *http.Request) {
+	app.industryListPage(w, r, "industry_mining.html", func(data *pageData, characters []db.Character) {
+		data.MiningPage = app.buildMiningView(r.Context(), r, characters)
+	})
+}
+
+// industryListPage renders one industry page over the account's
+// characters; fill adds the page's own part once one is linked.
+func (app *Application) industryListPage(w http.ResponseWriter, r *http.Request, page string, fill func(data *pageData, characters []db.Character)) {
 	ctx := r.Context()
 	data := app.page(ctx)
-
 	characters, _, links, err := app.pickCharacter(ctx, r)
 	if err != nil {
-		logging.Errorf("industry mining: list characters: %v", err)
+		logging.Errorf("%s: list characters: %v", page, err)
 		data.Error = "Could not load industry data; check the server log."
-		app.render(ctx, w, http.StatusOK, "industry_mining.html", data)
-		return
+	} else if links != nil {
+		data.IndustryChars = links
+		fill(&data, characters)
 	}
-	if links == nil {
-		app.render(ctx, w, http.StatusOK, "industry_mining.html", data)
-		return
-	}
-	data.IndustryChars = links
-
-	data.MiningPage = app.buildMiningView(ctx, r, characters)
-
-	app.render(ctx, w, http.StatusOK, "industry_mining.html", data)
+	app.render(ctx, w, http.StatusOK, page, data)
 }
 
 // fillBlueprints loads the blueprint library snapshot and shapes
@@ -230,7 +217,7 @@ func (app *Application) fillBlueprints(ctx context.Context, r *http.Request, own
 	ownerOf := map[int64]db.Character{} // by item id
 	for i, ch := range owners {
 		var bps esi.Blueprints
-		st := app.econSection(ctx, ch.CharacterID, esi.SnapBlueprints, &bps)
+		st := app.EconSection(ctx, ch.CharacterID, esi.SnapBlueprints, &bps)
 		if i == 0 || (st.Loaded && !view.Blueprints.Loaded) {
 			view.Blueprints = st
 		}
@@ -279,11 +266,11 @@ func (app *Application) fillBlueprints(ctx context.Context, r *http.Request, own
 		return app.typeNameOrID(ctx, id)
 	}
 
-	// Memoize product -> group and location -> placeRef per render so
+	// Memoize product -> group and location -> module.PlaceRef per render so
 	// thousands of copies resolve each product and hangar once.
 	groupOf := map[int64]string{}
 	productCat := map[int64]string{}
-	placeMemo := map[int64]placeRef{}
+	placeMemo := map[int64]module.PlaceRef{}
 	rows := make([]blueprintRow, 0, len(blueprints))
 	for _, bp := range blueprints {
 		row := blueprintRow{
@@ -344,16 +331,13 @@ func (app *Application) fillBlueprints(ctx context.Context, r *http.Request, own
 			if ref, ok := placeMemo[bp.LocationID]; ok {
 				row.Location = ref
 			} else {
-				row.Location = app.linkPlaceMemo(ctx, placeMemo, bp.LocationID, app.econLocationTitle(ctx, bp.LocationID))
+				row.Location = app.LinkPlaceMemo(ctx, placeMemo, bp.LocationID, app.EconLocationTitle(ctx, bp.LocationID))
 			}
 		}
 		rows = append(rows, row)
 	}
-	sort.Slice(rows, func(i, j int) bool {
-		if rows[i].ProductCategory != rows[j].ProductCategory {
-			return rows[i].ProductCategory < rows[j].ProductCategory
-		}
-		return rows[i].Name < rows[j].Name
+	slices.SortFunc(rows, func(a, b blueprintRow) int {
+		return cmp.Or(cmp.Compare(a.ProductCategory, b.ProductCategory), cmp.Compare(a.Name, b.Name))
 	})
 	scope := strconv.FormatInt(view.CharacterID, 10)
 	if view.All {
@@ -404,9 +388,10 @@ func (app *Application) shapeBlueprints(ctx context.Context, r *http.Request, sc
 		}
 	}
 	view.BPTotal = len(rows)
-	view.BPTiles = []jobTile{
-		{Label: "Originals", Value: strconv.Itoa(originals), Sub: "unlimited runs", Href: href(cat, "bpo", 0, true), On: kind == "bpo"},
-		{Label: "Copies", Value: strconv.Itoa(copies), Sub: "limited runs", Href: href(cat, "bpc", 0, true), On: kind == "bpc"},
+	byKind := func(kind string) string { return href(cat, kind, 0, true) }
+	view.BPTiles = []figureTile{
+		figureTile{Label: "Originals", Value: strconv.Itoa(originals), Sub: "unlimited runs", Step: true}.filters(kind, "bpo", byKind),
+		figureTile{Label: "Copies", Value: strconv.Itoa(copies), Sub: "limited runs", Step: true}.filters(kind, "bpc", byKind),
 		{Label: "Fully researched", Value: strconv.Itoa(researched), Sub: "originals at ME 10 and TE 20"},
 		{Label: "Product groups", Value: strconv.Itoa(len(catOrder)), Sub: "what the library builds"},
 	}
@@ -422,12 +407,15 @@ func (app *Application) shapeBlueprints(ctx context.Context, r *http.Request, sc
 		if key == "" {
 			key = "-"
 		}
-		view.BPCats = append(view.BPCats, jobFilter{Label: label, Count: catCount[c], Href: href(key, kind, 0, true), On: cat == key, Icon: catIcon[c]})
+		view.BPCats = append(view.BPCats, typedLink{
+			NavLink: module.NavLink{Label: label, Count: esi.FormatInt(int64(catCount[c])), Href: href(key, kind, 0, true), Active: cat == key},
+			TypeID:  catIcon[c],
+		})
 	}
-	view.BPKinds = []jobFilter{
-		{Label: "All", Count: len(rows), Href: href(cat, "", 0, true), On: kind == ""},
-		{Label: "Originals", Count: originals, Href: href(cat, "bpo", 0, true), On: kind == "bpo"},
-		{Label: "Copies", Count: copies, Href: href(cat, "bpc", 0, true), On: kind == "bpc"},
+	view.BPKinds = []module.NavLink{
+		{Label: "All", Count: esi.FormatInt(int64(len(rows))), Href: href(cat, "", 0, true), Active: kind == ""},
+		{Label: "Originals", Count: esi.FormatInt(int64(originals)), Href: href(cat, "bpo", 0, true), Active: kind == "bpo"},
+		{Label: "Copies", Count: esi.FormatInt(int64(copies)), Href: href(cat, "bpc", 0, true), Active: kind == "bpc"},
 	}
 	var picked []blueprintRow
 	for _, row := range rows {
@@ -479,16 +467,13 @@ func (app *Application) blueprintInspectorFor(ctx context.Context, row blueprint
 		}
 		if bp.ManufacturingTimeSeconds > 0 {
 			base := time.Duration(bp.ManufacturingTimeSeconds) * time.Second
-			in.BaseTime = humanDuration(base)
-			in.TimePerRun = humanDuration(time.Duration(float64(base) * (1 - float64(row.TEValue)/100)))
+			in.BaseTime = humanize.Duration(base)
+			in.TimePerRun = humanize.Duration(time.Duration(float64(base) * (1 - float64(row.TEValue)/100)))
 		}
 	}
 	if mats, err := app.queries.ListSDEBlueprintMaterials(ctx, row.TypeID); err == nil {
 		for _, m := range mats {
-			per := int64(math.Ceil(float64(m.Quantity) * (1 - float64(row.MEValue)/100)))
-			if per < 1 {
-				per = 1
-			}
+			per := max(int64(math.Ceil(float64(m.Quantity)*(1-float64(row.MEValue)/100))), 1)
 			in.Materials = append(in.Materials, blueprintMaterial{TypeID: m.MaterialTypeID, Name: app.typeNameOrID(ctx, m.MaterialTypeID), Base: esi.FormatInt(m.Quantity), PerRun: esi.FormatInt(per)})
 		}
 	}

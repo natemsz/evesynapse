@@ -24,12 +24,13 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	json "github.com/goccy/go-json"
-	"github.com/klauspost/compress/gzip"
 	"math"
 	"net/http"
 	"strings"
 	"sync"
+
+	json "github.com/goccy/go-json"
+	"github.com/klauspost/compress/gzip"
 
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -151,7 +152,6 @@ type mineJumper struct {
 	ID      int64  `json:"id"`
 	Name    string `json:"name"`
 	JDC     int    `json:"jdc"`
-	JFC     int    `json:"jfc"`
 	Fatigue int64  `json:"fatigue,omitempty"` // when the fatigue wears off
 	Known   bool   `json:"known"`             // skills were read
 }
@@ -162,23 +162,21 @@ type mineBridge struct {
 	Name string `json:"name"`
 }
 
-// mineJumpers reads each character's jump skills and fatigue.
+// mineJumper reads each character's jump skills and fatigue.
 func (app *Application) mineJumper(ctx context.Context, id int64, name string) mineJumper {
 	j := mineJumper{ID: id, Name: name}
 	var skills esi.Skills
-	if _, ok := app.snapAt(ctx, id, esi.SnapSkills, &skills); ok {
+	if _, ok := app.loadSnapshotAt(ctx, id, esi.SnapSkills, &skills); ok {
 		j.Known = true
 		for _, s := range skills.Skills {
 			switch s.SkillID {
 			case skillJDC:
 				j.JDC = s.ActiveSkillLevel
-			case skillJFC:
-				j.JFC = s.ActiveSkillLevel
 			}
 		}
 	}
 	var fat esi.Fatigue
-	if _, ok := app.snapAt(ctx, id, esi.SnapFatigue, &fat); ok {
+	if _, ok := app.loadSnapshotAt(ctx, id, esi.SnapFatigue, &fat); ok {
 		j.Fatigue = unixOf(fat.JumpFatigueExpireDate)
 	}
 	return j

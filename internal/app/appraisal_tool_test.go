@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 )
 
@@ -169,7 +170,7 @@ Unknown Item XYZ x 3`}})
 	// The form rides the shared box kit with its label above the
 	// textarea.
 	mustContain(t, "anonymous appraisal form", body,
-		`<section class="l-panel l-focus ap-form">`, `<label class="ap-label" for="ap-items">Items to appraise</label>`,
+		`<section class="l-panel l-focus ap-form">`, `<label class="field-label" for="ap-items">Items to appraise</label>`,
 		`<section class="l-panel ap-result">`)
 	// The workbench's telemetry cards: every basis total (the
 	// appraisal's own basis highlighted), volume and coverage.
@@ -1184,9 +1185,10 @@ func TestAppraisalToolMultisellExport(t *testing.T) {
 	body, _, _ := postAnonAppraisal(t, app, url.Values{"items": {"Tritanium x 10\nPyerite x 10"}})
 	mustContain(t, "multisell export", body,
 		"Copy multi-sell list", "Tritanium 6.50", "Pyerite 9.25",
+		"Copy multi-buy list", "Tritanium\t10\nPyerite\t10",
 		// The export lives in the results panel's second tab,
 		// beside the itemized tab.
-		"Itemized appraisal (2)", `id="ap-panel-multisell"`)
+		`Itemized appraisal <span class="cnt">2</span>`, `id="ap-panel-multisell"`)
 }
 
 func TestAppraisalToolHubComparisonStrip(t *testing.T) {
@@ -1272,8 +1274,8 @@ func TestPublicFitEscapesUserText(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create fitting: %v", err)
 	}
-	app.refreshPublicFitPages(ctx)
-	code, body := getSwapPage(t, app, nil, publicFitsPath+"fit/"+strconv.FormatInt(row.ID, 10)+"/")
+	app.RefreshPublicFitPages(ctx)
+	code, body := getSwapPage(t, app, nil, module.PublicFitsPath+"fit/"+strconv.FormatInt(row.ID, 10)+"/")
 	if code != http.StatusOK {
 		t.Fatalf("public fit page: status %d, want 200", code)
 	}

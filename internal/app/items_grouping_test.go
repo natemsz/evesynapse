@@ -97,7 +97,7 @@ func TestItemsSearchKeepsCategorisation(t *testing.T) {
 			t.Errorf("published-only results missing %q", want)
 		}
 	}
-	// No flat list: no per-row Group/Category columns any more.
+	// No flat list: no per-row Group/Category columns.
 	if strings.Contains(body, "<th>Category</th>") {
 		t.Error("results still carry the flat Group/Category columns")
 	}

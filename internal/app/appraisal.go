@@ -107,25 +107,17 @@ func (app *Application) AppraiseLines(ctx context.Context, lines []module.Apprai
 	return app.AppraiseLinesWithBasis(ctx, lines, module.AppraisalBasis{Mode: module.AppraisalModeMark})
 }
 
-// SellOrderDepth implements module.Deps: the sell side of typeIDs'
-// books in regionID, lowest price first (held book in memory or
-// stored top orders in market_book_orders).
-func (app *Application) SellOrderDepth(ctx context.Context, regionID int64, typeIDs []int64) (map[int64][]module.BookLevel, error) {
+// SellBooks implements module.Deps: what is on sale of typeIDs in
+// regionID (held book in memory or stored top orders in
+// market_book_orders).
+func (app *Application) SellBooks(ctx context.Context, regionID int64, typeIDs []int64) (map[int64]pricing.SellBook, error) {
 	books, err := app.loadPricingBookSlices(ctx, regionID, typeIDs, false)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[int64][]module.BookLevel, len(books))
+	out := make(map[int64]pricing.SellBook, len(books))
 	for id, bk := range books {
-		levels := make([]module.BookLevel, 0, len(bk.orders))
-		for _, o := range bk.orders {
-			if o.Price > 0 && o.VolumeRemain > 0 {
-				levels = append(levels, module.BookLevel{Price: o.Price, Volume: o.VolumeRemain})
-			}
-		}
-		if len(levels) > 0 {
-			out[id] = levels
-		}
+		out[id] = pricing.SellBook{Orders: bk.orders, Cut: bk.cut()}
 	}
 	return out, nil
 }
@@ -182,7 +174,7 @@ func (app *Application) AppraiseLinesWithBasis(ctx context.Context, lines []modu
 	// A trade hub with no engine price of its own never borrows The
 	// Forge's (the engine's hub fallback serves regions without a hub):
 	// the line falls through the remaining tiers or stays unpriced.
-	if _, isHub := marketHubStations[regionID]; isHub && regionID != defaultMarketRegion {
+	if _, isHub := pricing.HubStations[regionID]; isHub && regionID != defaultMarketRegion {
 		for id, ip := range itemPrices {
 			if ip.Source == pricing.SourceHubMicrostructure {
 				delete(itemPrices, id)
@@ -275,10 +267,8 @@ func (app *Application) AppraiseLinesWithBasis(ctx context.Context, lines []modu
 				al.LineValue = u * float64(ln.Quantity)
 				al.AsOf = bp.UpdatedAt
 				al.Priced = true
-				al.SampleCount = int64(bp.Samples)
 				al.EstimateBasis = bp.Note
 				al.SellPrice = bp.Mark
-				al.MarkPrice = bp.Mark
 				al.Source = bp.Source
 				al.Confidence = bp.Confidence
 				al.Evidence = bp.Evidence
@@ -304,7 +294,6 @@ func (app *Application) AppraiseLinesWithBasis(ctx context.Context, lines []modu
 			al.AsOf = ab.ScoredAt.Time
 			al.Priced = true
 			al.SellPrice = ab.EstValue.Float64
-			al.MarkPrice = ab.EstValue.Float64
 			al.Source = pricing.SourceContractHistory
 			al.Confidence = pricing.ConfidenceFallback
 			al.Evidence = pricing.EvidenceEstimate
@@ -314,7 +303,6 @@ func (app *Application) AppraiseLinesWithBasis(ctx context.Context, lines []modu
 				// blended references.
 				al.BuyPrice = ip.Bid
 				al.SellPrice = ip.Ask
-				al.MarkPrice = ip.Mark
 				al.RawBestBuy = ip.RawBestBuy
 				al.RawBestSell = ip.RawBestSell
 				al.FlowAlpha = ip.FlowAlpha
@@ -344,7 +332,7 @@ func (app *Application) AppraiseLinesWithBasis(ctx context.Context, lines []modu
 					return base
 				}
 				across := fmt.Sprintf("%d %s", w.OrdersUsed, word)
-				if sl.storedCap && len(sl.orders) >= storedBookDepth {
+				if sl.cut() {
 					across = fmt.Sprintf("top %d stored %s", w.OrdersUsed, word)
 				}
 				rest := "unfilled"
@@ -386,6 +374,7 @@ func (app *Application) AppraiseLinesWithBasis(ctx context.Context, lines []modu
 					al.Tier = module.AppraisalTierSellDepth
 					al.AsOf = sl.asOf
 					al.Priced = true
+					al.Walk = w
 					al.SlippagePct = w.SlippagePct
 					al.DepthNote = formatWalkNote(w, sl, false)
 					if sl.sourceRegionID != 0 && sl.sourceRegionID != regionID {
@@ -525,7 +514,6 @@ func (app *Application) AppraiseLinesWithBasis(ctx context.Context, lines []modu
 			}
 			if tv, ok := tvMap[al.TypeID]; ok {
 				if tv.SellSamples >= 2 {
-					al.SampleCount = tv.SellSamples
 					// The engine's no-market note already names the
 					// contract basis; the line says it once.
 					if !strings.HasPrefix(al.DepthNote, pricing.NoMarketNote) {
@@ -744,7 +732,7 @@ func (app *Application) appraiseOnePublicContract(ctx context.Context, contractI
 	}
 	// Deal score compares the ask against the cost to buy the same items
 	// on the market (cost: walked sell orders, or the estimated value
-	// where there is no real market; Nate 2026-12-03); buyFloor records
+	// where there is no real market); buyFloor records
 	// what they sell for now beside it. Deal evidence is the weakest
 	// pricing evidence rank across the priced lines (included + wanted).
 	// Abyssal lines never weaken it: a contract whose only priced lines

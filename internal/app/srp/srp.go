@@ -2,22 +2,21 @@ package srp
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/humanize"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"math"
 	"net/http"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
 )
@@ -86,7 +85,7 @@ func (app *mod) srpLosses(ctx context.Context, characters []db.Character, now ti
 	var ids, mine []int64
 	for _, ch := range characters {
 		var refs []esi.KillmailRef
-		if !app.deps.LoadCorpSnapshot(ctx, ch.CharacterID, esi.SnapKillmails, &refs) {
+		if !app.deps.LoadSnapshot(ctx, ch.CharacterID, esi.SnapKillmails, &refs) {
 			continue
 		}
 		mine = append(mine, ch.CharacterID)
@@ -117,7 +116,7 @@ func (app *mod) srpLosses(ctx context.Context, characters []db.Character, now ti
 		}
 		out = append(out, srpLoss{km: km, hash: row.Hash, at: at})
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].at.After(out[j].at) })
+	slices.SortStableFunc(out, func(a, b srpLoss) int { return b.at.Compare(a.at) })
 	return out
 }
 
@@ -125,14 +124,6 @@ func (app *mod) srpLosses(ctx context.Context, characters []db.Character, now ti
 // time a fleet forms up before it and runs on after it.
 func srpDuring(op db.Op, at time.Time) bool {
 	return !op.CancelledAt.Valid && !at.Before(op.StartsAt.Add(-module.OpCaptureLead)) && !at.After(module.OpEnd(op).Add(module.OpCaptureTail))
-}
-
-// srpISK writes an amount in whole ISK; nothing where there is none.
-func srpISK(v float64) string {
-	if v <= 0 {
-		return ""
-	}
-	return esi.FormatInt(int64(v+0.5)) + " ISK"
 }
 
 // parseISK reads an amount typed by hand: "120,000,000", "120m",
@@ -180,6 +171,7 @@ type srpRow struct {
 	ShipTypeID  int64
 	System      string
 	LostAt      string
+	LostOn      string // LostAt as a sentence writes it
 	Op          string
 	OpURL       string
 	KillmailID  int64
@@ -236,9 +228,9 @@ type srpView struct {
 	OwnerOptions []module.OwnerOption
 	Corp         *srpCorpView // nil when the account belongs to no owner
 	Losses       []srpLossChoice
-	Outside      int // recent losses that were not during one of its fleets
-	Claimed      int // recent losses already asked for
-	Refused      int // losses during a fleet that its policy does not cover
+	Outside      int                  // recent losses that were not during one of its fleets
+	Refused      int                  // losses during a fleet that its policy does not cover
+	Lapsed       []module.NamedChoice // characters whose losses wait for a new EVE sign-in
 	Mine         []srpRow
 }
 
@@ -256,18 +248,18 @@ func (app *mod) srpRows(ctx context.Context, requests []db.SrpRequest, ops map[i
 			ID: req.ID, Pilot: app.srpPilot(ctx, req.CharacterID), PilotID: req.CharacterID,
 			Ship: app.deps.TypeNameOrID(ctx, req.ShipTypeID), ShipTypeID: req.ShipTypeID,
 			System: app.deps.LocationTitle(ctx, req.SolarSystemID, "solar_system"),
-			LostAt: req.LostAt.UTC().Format("2006-01-02 15:04"),
-			Op:     op.Title, OpURL: module.OpURL(req.OpID), KillmailID: req.KillmailID,
-			Value: srpISK(req.LossValue), Note: req.Note,
+			LostAt: req.LostAt.UTC().Format("2006-01-02 15:04"), LostOn: humanize.Moment(req.LostAt),
+			Op: op.Title, OpURL: module.OpURL(req.OpID), KillmailID: req.KillmailID,
+			Value: module.WholeISK(req.LossValue), Note: req.Note,
 			Open: req.Status == srpOpen, Paid: req.Status == srpPaid,
-			Payout: srpISK(req.Payout), HandlerNote: req.HandlerNote,
+			Payout: module.WholeISK(req.Payout), HandlerNote: req.HandlerNote,
 		}
 		if req.SuggestedPayout > 0 {
 			row.Suggested = esi.FormatInt(int64(req.SuggestedPayout + 0.5))
 		}
 		row.CanWithdraw = row.Open && !req.AnsweredAt.Valid
 		if req.PreviousPayout > 0 {
-			row.Earlier = "Already paid " + srpISK(req.PreviousPayout) + " before it was opened again."
+			row.Earlier = "Already paid " + module.WholeISK(req.PreviousPayout) + " before it was opened again."
 		}
 		if req.HandledAt.Valid {
 			row.HandledAt = req.HandledAt.Time.UTC().Format("2006-01-02 15:04")
@@ -326,9 +318,9 @@ func (app *mod) handleSRP(w http.ResponseWriter, r *http.Request) {
 	cv.Handles = app.deps.OwnerPermits(ctx, st, owner, permSRP)
 	cv.Keeps = app.deps.HoldsProgramme(ctx, st, owner, permSRP)
 	if cv.Keeps && owner.Kind != standing.OwnerCorporation {
-		cv.HandOver = standing.Address("/fleets/permissions/", owner.Key())
+		cv.HandOver = module.PermissionsAddress(owner)
 	}
-	view.OwnerOptions, view.Corp = options, cv
+	data.NavOwner, view.OwnerOptions, view.Corp = owner, options, cv
 	policies, err := app.queries.ListSRPPolicies(ctx, db.ListSRPPoliciesParams{OwnerKind: owner.Kind, OwnerID: owner.ID})
 	if err != nil {
 		logging.Errorf("srp: policies of %s: %v", owner.Key(), err)
@@ -347,7 +339,15 @@ func (app *mod) handleSRP(w http.ResponseWriter, r *http.Request) {
 	}
 	ops := map[int64]db.Op{}
 
-	characters, _ := app.queries.ListCharactersByUser(ctx, userID)
+	linked, _ := app.queries.ListCharactersByUser(ctx, userID)
+	characters := make([]db.Character, 0, len(linked))
+	for _, ch := range linked {
+		if module.CharacterSyncs(ch) {
+			characters = append(characters, ch)
+		} else {
+			view.Lapsed = append(view.Lapsed, module.NamedChoice{ID: ch.CharacterID, Name: ch.Name})
+		}
+	}
 	app.srpOffer(ctx, view, characters, owner, policies, now)
 
 	mine, err := app.queries.ListSRPRequestsByUserForOwner(ctx, db.ListSRPRequestsByUserForOwnerParams{
@@ -365,17 +365,17 @@ func (app *mod) handleSRP(w http.ResponseWriter, r *http.Request) {
 		}
 		cv.Open = app.srpRows(ctx, open, ops)
 		if totals, err := app.queries.CountOpenSRPRequests(ctx, db.CountOpenSRPRequestsParams{OwnerKind: owner.Kind, OwnerID: owner.ID}); err == nil {
-			cv.OpenCount, cv.OpenValue = totals.Requests, srpISK(totals.Owed)
+			cv.OpenCount, cv.OpenValue = totals.Requests, module.WholeISK(totals.Owed)
 		} else {
 			logging.Errorf("srp: open total of %s: %v", owner.Key(), err)
 		}
 		handled, _ := app.queries.ListHandledSRPRequests(ctx, db.ListHandledSRPRequestsParams{OwnerKind: owner.Kind, OwnerID: owner.ID, RowLimit: srpHandledShown})
 		cv.Handled = app.srpRows(ctx, handled, ops)
 		if paid, err := app.queries.SumSRPPaid(ctx, db.SumSRPPaidParams{OwnerKind: owner.Kind, OwnerID: owner.ID, Since: module.TimeSet(now.AddDate(0, 0, -srpPaidStatDays))}); err == nil {
-			cv.PaidCount, cv.PaidValue = paid.Requests, srpISK(paid.Paid)
+			cv.PaidCount, cv.PaidValue = paid.Requests, module.WholeISK(paid.Paid)
 		}
 		for _, ch := range characters {
-			if ch.LinkState == module.LinkStateOK && module.CharacterHasScope(ch, module.MailSendScope) {
+			if module.CharacterHasScope(ch, module.MailSendScope) {
 				cv.Mailers = append(cv.Mailers, module.NamedChoice{ID: ch.CharacterID, Name: ch.Name})
 			}
 		}
@@ -493,7 +493,6 @@ func (app *mod) srpOffer(ctx context.Context, view *srpView, characters []db.Cha
 	visible := app.deps.FleetsVisible(ctx, ops)
 	for _, loss := range losses {
 		if claimed[loss.km.KillmailID] {
-			view.Claimed++
 			continue
 		}
 		during, offered := false, false
@@ -543,7 +542,7 @@ func (app *mod) handleSRPRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	mine := func(id int64) bool {
 		ch, err := app.queries.GetCharacter(ctx, id)
-		return err == nil && ch.UserID == userID
+		return err == nil && ch.UserID == userID && module.CharacterSyncs(ch)
 	}
 	note := humanize.Clip(strings.TrimSpace(r.Form.Get("note")), srpNoteMax)
 	message, _ := app.fileClaim(ctx, op, killID, userID, mine, note, time.Now().UTC())

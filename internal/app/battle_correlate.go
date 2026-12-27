@@ -18,18 +18,21 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
-	"github.com/jackc/pgx/v5"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -100,15 +103,9 @@ func (app *Application) correlateFight(ctx context.Context, id int64) error {
 		}
 	}
 	if systemID == 0 {
-		if snap, err := app.queries.GetSnapshot(ctx, db.GetSnapshotParams{CharacterID: f.CharacterID, Kind: esi.SnapLocation}); err == nil {
-			d := snap.FetchedAt.Sub(f.EndedAt)
-			if d < 0 {
-				d = -d
-			}
-			var loc esi.Location
-			if d <= battleLocationFresh && json.Unmarshal([]byte(snap.Payload), &loc) == nil && loc.SolarSystemID > 0 {
-				systemID, systemFrom = loc.SolarSystemID, "location"
-			}
+		var loc esi.Location
+		if app.snapshotNear(ctx, f.CharacterID, esi.SnapLocation, f.EndedAt, &loc) && loc.SolarSystemID > 0 {
+			systemID, systemFrom = loc.SolarSystemID, "location"
 		}
 	}
 	if systemID == 0 && f.SystemFrom == "location" {
@@ -140,7 +137,7 @@ func (app *Application) correlateFight(ctx context.Context, id int64) error {
 			return err
 		}
 		for _, a := range atk {
-			name, ok := app.resolvedCharacterName(ctx, a.CharacterID)
+			name, ok := app.ResolvedCharacterName(ctx, a.CharacterID)
 			unsettled = unsettled || !ok
 			if ok && name != "" {
 				byName[strings.ToLower(name)] = onMail{a.CharacterID, a.ShipTypeID}
@@ -152,7 +149,7 @@ func (app *Application) correlateFight(ctx context.Context, id int64) error {
 		if m.VictimCharacterID == 0 {
 			continue
 		}
-		name, ok := app.resolvedCharacterName(ctx, m.VictimCharacterID)
+		name, ok := app.ResolvedCharacterName(ctx, m.VictimCharacterID)
 		unsettled = unsettled || !ok
 		if ok && name != "" {
 			victimName[m.KillmailID] = name
@@ -263,15 +260,9 @@ func (app *Application) correlateFight(ctx context.Context, id int64) error {
 		}
 	}
 	if hullID == 0 {
-		if snap, err := app.queries.GetSnapshot(ctx, db.GetSnapshotParams{CharacterID: f.CharacterID, Kind: esi.SnapShip}); err == nil {
-			d := snap.FetchedAt.Sub(f.EndedAt)
-			if d < 0 {
-				d = -d
-			}
-			var ship esi.Ship
-			if d <= battleLocationFresh && json.Unmarshal([]byte(snap.Payload), &ship) == nil && ship.ShipTypeID > 0 {
-				hullID, hullFrom = ship.ShipTypeID, "ship"
-			}
+		var ship esi.Ship
+		if app.snapshotNear(ctx, f.CharacterID, esi.SnapShip, f.EndedAt, &ship) && ship.ShipTypeID > 0 {
+			hullID, hullFrom = ship.ShipTypeID, "ship"
 		}
 	}
 	if hullID == 0 && f.HullFrom == "ship" {
@@ -373,7 +364,7 @@ func (app *Application) correlateFight(ctx context.Context, id int64) error {
 		SystemID: systemID, SystemFrom: systemFrom, HullTypeID: hullID, HullFrom: hullFrom, Kills: nKills, Losses: nLosses,
 		IskDestroyed: iskDestroyed, IskLost: iskLost, Outcome: outcome, SparkOut: sparkOut, SparkIn: sparkIn,
 		MergeDigest:  fightMergeDigest(systemID, hullID, systemFrom, hullFrom, kills, matched),
-		CorrelatedAt: timeSet(time.Now().UTC()), ID: id,
+		CorrelatedAt: module.TimeSet(time.Now().UTC()), ID: id,
 	}); err != nil {
 		return err
 	}
@@ -396,6 +387,13 @@ func fightMergeDigest(systemID, hullID int64, systemFrom, hullFrom string, kills
 		fmt.Fprintf(h, "p|%d|%d|%t|%d\n", p.Seq, p.CharacterID, p.Died, p.HullTypeID)
 	}
 	return hex.EncodeToString(h.Sum(nil))
+}
+
+// snapshotNear is LoadSnapshot for one read within battleLocationFresh of
+// the fight's end.
+func (app *Application) snapshotNear(ctx context.Context, characterID int64, kind string, end time.Time, out any) bool {
+	read, ok := app.loadSnapshotAt(ctx, characterID, kind, out)
+	return ok && read.Sub(end).Abs() <= battleLocationFresh
 }
 
 // correlateRecentFights is the worker's pass: every fight a late
@@ -505,7 +503,7 @@ func buildChartHover(s battleSeries, slices []battleSlice, parties []db.BattleFi
 	}
 	buckets := min(n, battleChartPoints)
 	out := make([]battleHoverPt, 0, buckets)
-	for i := 0; i < buckets; i++ {
+	for i := range buckets {
 		lo, hi := i*n/buckets, max((i+1)*n/buckets, i*n/buckets+1)
 		var pt battleHoverPt
 		for j := lo; j < hi && j < n; j++ {
@@ -566,11 +564,8 @@ func aggregateWeapons(ws []db.BattleFightWeapon) []battleWeaponAgg {
 			a.Quality[j] += q
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].Dir != out[j].Dir {
-			return out[i].Dir > out[j].Dir
-		}
-		return out[i].Damage > out[j].Damage
+	slices.SortStableFunc(out, func(a, b battleWeaponAgg) int {
+		return cmp.Or(cmp.Compare(b.Dir, a.Dir), cmp.Compare(b.Damage, a.Damage))
 	})
 	return out
 }
@@ -652,20 +647,14 @@ func buildSides(parties []db.BattleFightParty, weapons []db.BattleFightWeapon) (
 		for _, hl := range a.hulls {
 			a.side.Hulls = append(a.side.Hulls, *hl)
 		}
-		sort.Slice(a.side.Hulls, func(i, j int) bool {
-			if a.side.Hulls[i].Count != a.side.Hulls[j].Count {
-				return a.side.Hulls[i].Count > a.side.Hulls[j].Count
-			}
-			return a.side.Hulls[i].Name < a.side.Hulls[j].Name
+		slices.SortFunc(a.side.Hulls, func(a, b battleHull) int {
+			return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Name, b.Name))
 		})
 		for t, n := range a.tickers {
 			a.side.Tickers = append(a.side.Tickers, battleCount{t, n})
 		}
-		sort.Slice(a.side.Tickers, func(i, j int) bool {
-			if a.side.Tickers[i].Count != a.side.Tickers[j].Count {
-				return a.side.Tickers[i].Count > a.side.Tickers[j].Count
-			}
-			return a.side.Tickers[i].Name < a.side.Tickers[j].Name
+		slices.SortFunc(a.side.Tickers, func(a, b battleCount) int {
+			return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Name, b.Name))
 		})
 	}
 	return hostile, friendly
@@ -682,7 +671,7 @@ func indexSpark(v []int64, top float64) string {
 	const w, hgt, pts = 80.0, 20.0, 60
 	buckets := min(n, pts)
 	var b strings.Builder
-	for i := 0; i < buckets; i++ {
+	for i := range buckets {
 		lo, hi := i*n/buckets, max((i+1)*n/buckets, i*n/buckets+1)
 		val := 0.0
 		for j := lo; j < hi && j < n; j++ {
@@ -789,7 +778,7 @@ func buildBattleChart(s battleSeries, kills []db.BattleFightKill) battleChart {
 	for _, l := range lines {
 		var b strings.Builder
 		peak := 0.0
-		for i := 0; i < buckets; i++ {
+		for i := range buckets {
 			lo, hi := i*n/buckets, (i+1)*n/buckets
 			v := 0.0
 			for j := lo; j < max(hi, lo+1) && j < n; j++ {

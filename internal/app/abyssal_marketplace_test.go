@@ -73,9 +73,12 @@ func TestAbyssalMarketplaceBrowseAndSimilar(t *testing.T) {
 		`pick=950002`,
 		`pick=950003`,
 		`/contracts/search/98001/`,
-		"190.00\u00a0M ISK",
-		"Bundle Total: 999.00\u00a0M ISK",
-		"220.00\u00a0M ISK")
+		`<b class="abm-price">999.00`+"\u00a0M ISK</b>",
+		"Est. 190.00\u00a0M ISK",
+		"Bundle total",
+		`<b class="abm-price">220.00`+"\u00a0M ISK</b>")
+	_, list := getAnon(t, app, "/market/abyssal/?view=list")
+	mustContain(t, "abyssal market list", list, "abm-table", "Bundle Total: 999.00\u00a0M ISK")
 	if strings.Contains(body, "999,000,000") || strings.Contains(body, "190,000,000") {
 		t.Error("marketplace table showed untruncated prices")
 	}
@@ -105,14 +108,16 @@ func TestAbyssalMarketplaceBrowseAndSimilar(t *testing.T) {
 	_, allBody := getAnon(t, app, "/market/abyssal/?status=all")
 	mustContain(t, "abyssal market all", allBody, "3 rolled items", `pick=950001`, `pick=950002`, `pick=950003`)
 
-	// Exclude multi-item on All tab drops bundled 950003 while keeping single-item 950002 AND off-market 950001.
+	// Exclude multi-item on All tab drops bundled 950003 while keeping
+	// single-item 950002 AND off-market 950001.
 	_, exclAll := getAnon(t, app, "/market/abyssal/?status=all&exclude_multi=1")
 	mustContain(t, "abyssal market exclude_multi all", exclAll, "2 rolled items", `pick=950001`, `pick=950002`, "Exclude multi-item")
 	if strings.Contains(exclAll, `pick=950003`) {
 		t.Error("status=all&exclude_multi=1 included bundled item 950003")
 	}
 
-	// Inspecting off-market 950001 shows canonical model stats, holdout tooltip, full item link, and similar listed 950002.
+	// Inspecting off-market 950001 shows canonical model stats, holdout
+	// tooltip, full item link, and similar listed 950002.
 	_, inspBody := getAnon(t, app, "/market/abyssal/?status=all&pick=950001")
 	mustContain(t, "abyssal market inspector", inspBody,
 		`/items/abyssal/950001/`,

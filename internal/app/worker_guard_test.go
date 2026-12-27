@@ -27,23 +27,25 @@ func TestRunGuardedContainsPanic(t *testing.T) {
 
 func TestGuardedCycleReportsPanicAndRecovers(t *testing.T) {
 	app := &Application{}
-	ctx := context.Background()
+	run := func(cycle func(context.Context)) {
+		app.guardedSubWorkerCycle(context.Background(), "main", func(s *workerStatus) *subWorkerStatus { return &s.Main }, cycle)
+	}
 
-	app.guardedCycle(ctx, func(context.Context) {
-		app.updateWorkerStatus(func(s *workerStatus) { s.Warming = true })
+	run(func(context.Context) {
+		app.updateWorkerStatus(func(s *workerStatus) { s.Main.Warming, s.Warming = true, true })
 		panic("boom")
 	})
 	status := app.snapshotWorkerStatus()
-	if status.Warming {
+	if status.Warming || status.Main.Warming {
 		t.Fatal("a panicked cycle left the worker marked as still warming")
 	}
-	if !strings.Contains(status.Summary, "internal error") {
-		t.Fatalf("summary %q does not report the failed cycle", status.Summary)
+	if !strings.Contains(status.Main.Summary, "internal error") {
+		t.Fatalf("summary %q does not report the failed cycle", status.Main.Summary)
 	}
 
 	// The next cycle runs normally.
 	ran := false
-	app.guardedCycle(ctx, func(context.Context) { ran = true })
+	run(func(context.Context) { ran = true })
 	if !ran {
 		t.Fatal("the cycle after a panic did not run")
 	}

@@ -1,8 +1,9 @@
 package pricing
 
 import (
+	"cmp"
 	"math"
-	"sort"
+	"slices"
 	"time"
 )
 
@@ -72,10 +73,7 @@ func ComputeRollingDailySeries(regionID, typeID int32, bars []HistoryBar) []Dail
 	}
 	out := make([]DailyPricePoint, 0, len(active))
 	for i := range active {
-		start := i + 1 - HistoryWindowActiveDays
-		if start < 0 {
-			start = 0
-		}
+		start := max(i+1-HistoryWindowActiveDays, 0)
 		window := active[start : i+1]
 		barDate := truncateUTC(active[i].Date)
 		a := computeAnchorFromWindow(regionID, typeID, window, barDate.Add(12*time.Hour))
@@ -131,7 +129,7 @@ func filterAndSortActiveBars(bars []HistoryBar) []HistoryBar {
 		active = append(active, b)
 	}
 	if !sorted {
-		sort.Slice(active, func(i, j int) bool { return active[i].Date.Before(active[j].Date) })
+		slices.SortFunc(active, func(a, b HistoryBar) int { return a.Date.Compare(b.Date) })
 	}
 	return active
 }
@@ -171,10 +169,7 @@ func computeAnchorFromWindow(regionID, typeID int32, active []HistoryBar, now ti
 	decayRate := math.Ln2 / HistoryHalfLifeDays
 	barWeights := make([]float64, len(active))
 	for i, b := range active {
-		ageDays := lastDate.Sub(b.Date).Hours() / 24.0
-		if ageDays < 0 {
-			ageDays = 0
-		}
+		ageDays := max(lastDate.Sub(b.Date).Hours()/24.0, 0)
 		barWeights[i] = math.Exp(-decayRate * ageDays)
 	}
 
@@ -409,10 +404,7 @@ func computeCalendarDailyVolume14d(active []HistoryBar, now time.Time) float64 {
 		}
 	}
 	rate := winsorSum / float64(HistoryWindowActiveDays)
-	if rate > activeMed {
-		return activeMed
-	}
-	return rate
+	return min(rate, activeMed)
 }
 
 func computeFlowAlpha(last HistoryBar, hBuy, hSell float64) float64 {
@@ -485,7 +477,7 @@ func sliceMedian(vals []float64) float64 {
 	}
 	cp := make([]float64, n)
 	copy(cp, vals)
-	sort.Float64s(cp)
+	slices.Sort(cp)
 	mid := n / 2
 	if n%2 == 1 {
 		return cp[mid]
@@ -501,7 +493,7 @@ func weightedMedian(items []weightedVal) float64 {
 	if n == 1 {
 		return items[0].v
 	}
-	sort.Slice(items, func(i, j int) bool { return items[i].v < items[j].v })
+	slices.SortFunc(items, func(a, b weightedVal) int { return cmp.Compare(a.v, b.v) })
 	var total float64
 	for _, it := range items {
 		if it.w > 0 {
@@ -528,14 +520,9 @@ func weightedMedian(items []weightedVal) float64 {
 	return items[n-1].v
 }
 
-func clamp(v, lo, hi float64) float64 {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
+// clamp keeps v between lo and hi.
+func clamp[T int | float64](v, lo, hi T) T {
+	return min(max(v, lo), hi)
 }
 
 func truncateUTC(t time.Time) time.Time {

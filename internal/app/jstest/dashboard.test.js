@@ -17,16 +17,6 @@ test("a thread pings while recent and unopened", () => {
   assert.strictEqual(dash.shouldPing(row, {}, 1000 + 1800, 1800), false, "no longer recent");
 });
 
-test("row words", () => {
-  assert.strictEqual(dash.whatText({ n: 1 }), "1 hostile");
-  assert.strictEqual(dash.whatText({ n: 12 }), "12 hostiles");
-  assert.strictEqual(dash.whatText({ clear: true }), "Clear");
-  assert.strictEqual(dash.whatText({ count: 5, noun: "ship" }), "5 ships");
-  assert.strictEqual(dash.whatText({ count: 1, noun: "pilot" }), "1 pilot");
-  assert.strictEqual(dash.whatText({}), "Hostiles");
-  assert.strictEqual(dash.hhmm(Date.UTC(2026, 9, 27, 9, 5) / 1000), "09:05");
-});
-
 test("the ping settles from echo to pulses to a faint breath", () => {
   const echo = map.pingRing(0, false), pulse = map.pingRing(1600 + 10, false);
   const breath = map.pingRing(map.PING_SETTLE_MS + 10, false);

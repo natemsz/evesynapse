@@ -12,19 +12,19 @@
   <p class="prose">Set target stock levels for the items you trade. The planner compares each target against your open sell orders, shows the shortfall, and estimates the restock cost at the market sell prices of the region you pick.</p>
 </div>
 
-<div class="l-panel l-focus mk-filters">
+<div class="l-panel l-focus l-filterbar mk-filters">
   <div class="region-pick"><span class="field-label">Pricing region</span>{{template "regionselector" $s.Picker}}</div>
 </div>
 
 {{if $s.HasData}}
-<div class="l-tiles mk-tiles">
+<div class="l-split mk-tiles">
   <div class="l-stat"><span class="l-stat-label">Targets</span><span class="l-stat-value">{{len $s.Rows}}</span><span class="l-stat-sub">Items you keep stocked</span></div>
   <div class="l-stat{{if $s.Short}} warn{{else}} ok{{end}}"><span class="l-stat-label">Running short</span><span class="l-stat-value">{{$s.Short}}</span><span class="l-stat-sub">{{if $s.Short}}Listed below their target{{else}}Every target is listed{{end}}</span></div>
   <div class="l-stat"><span class="l-stat-label">Restock cost</span><span class="l-stat-value text">{{$s.TotalCost}}</span><span class="l-stat-sub">{{$s.RegionName}} sell prices{{if $s.AsOf}} · {{$s.AsOf}}{{end}}</span></div>
 </div>
 {{end}}
 
-<form method="post" action="/market/restock/save/" class="l-panel mk-filters mk-add">
+<form method="post" action="/market/restock/save/" class="l-panel l-filterbar mk-filters mk-add">
   <input type="hidden" name="region" value="{{$s.RegionID}}">
   <label class="mk-wide"><small>Item</small>
     <span class="searchwrap">
@@ -39,22 +39,22 @@
 </form>
 
 {{if $s.HasData}}
-<section class="l-panel mk-results">
+<section class="l-panel">
   <div class="mk-bar"><h2 class="mk-title">Targets <small>largest shortfall first · {{$s.RegionName}}{{if $s.AsOf}} · {{$s.AsOf}}{{end}}</small></h2></div>
   <div class="tw">
   <table class="mk-table" data-narrow="cards" data-rank="4">
-    <thead><tr><th data-col="title">Item</th><th class="mt-num">Target</th><th class="mt-num">Listed</th><th class="mt-num">Shortfall</th><th class="mt-num">Unit price</th><th class="mt-num">Est. cost</th><th>As of</th><th data-col="extra"><span class="visually-hidden">Remove</span></th></tr></thead>
+    <thead><tr><th data-col="title">Item</th><th class="num">Target</th><th class="num">Listed</th><th class="num">Shortfall</th><th class="num">Unit price</th><th class="num">Est. cost</th><th>As of</th><th data-col="extra"><span class="visually-hidden">Remove</span></th></tr></thead>
     <tbody>
     {{range $s.Rows}}
       <tr>
         <td>{{template "ui-item" ((itemRef .TypeID .Name).Link .URL)}}</td>
-        <td class="mt-num">{{.TargetQty}}</td>
-        <td class="mt-num">{{.ListedQty}}</td>
-        <td class="mt-num">{{.Shortfall}}</td>
-        <td class="mt-num">{{sparkFig .UnitPrice .Spark}}</td>
-        <td class="mt-num mk-gold">{{.EstCost}}</td>
+        <td class="num">{{.TargetQty}}</td>
+        <td class="num">{{.ListedQty}}</td>
+        <td class="num">{{.Shortfall}}</td>
+        <td class="num">{{sparkFig .UnitPrice .Spark}}</td>
+        <td class="num mk-gold">{{.EstCost}}</td>
         <td>{{if .PriceAsOf}}{{.PriceAsOf}}{{if .PriceSource}}<br><small>{{.PriceSource}}</small>{{end}}{{else}}-{{end}}</td>
-        <td class="mt-num">
+        <td class="num">
           <form method="post" action="/market/restock/delete/" class="inline-form">
             <input type="hidden" name="type_id" value="{{.TypeID}}">
             <input type="hidden" name="region" value="{{$s.RegionID}}">
@@ -68,7 +68,7 @@
   </div>
 </section>
 {{else}}
-<section class="l-panel mk-results">
+<section class="l-panel">
   <h2 class="mk-title">No targets yet</h2>
   <p class="prose">Add your first restock target above, for example the ammo or modules you sell regularly. The planner tracks your open sell orders against each target and shows what needs restocking.</p>
 </section>

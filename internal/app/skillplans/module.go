@@ -2,7 +2,6 @@ package skillplans
 
 import (
 	"context"
-	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
@@ -30,9 +29,7 @@ var Module = module.Module{
 		},
 	}},
 	Routes: func(r chi.Router, deps module.Deps) {
-		h := func(f func(*plans, http.ResponseWriter, *http.Request)) http.HandlerFunc {
-			return func(w http.ResponseWriter, req *http.Request) { f(newPlans(deps), w, req) }
-		}
+		h := module.Handlers(deps, newPlans)
 		r = r.With(deps.RequireAuth())
 		r.Get("/skills/plans", h((*plans).handleSkillPlans))
 		r.Get("/skills/plans/", h((*plans).handleSkillPlans)) // old links and bookmarks carry the slash
@@ -41,6 +38,7 @@ var Module = module.Module{
 		r.Post("/skills/plans/item-add", h((*plans).handleSkillPlanItemAdd))
 		r.Post("/skills/plans/items-add-bulk", h((*plans).handleSkillPlanItemsAddBulk))
 		r.Post("/skills/plans/item-remove", h((*plans).handleSkillPlanItemRemove))
+		r.Post("/skills/plans/item-level", h((*plans).handleSkillPlanItemLevel))
 		r.Post("/skills/plans/item-move", h((*plans).handleSkillPlanItemMove))
 		r.Post("/skills/plans/delete", h((*plans).handleSkillPlanDelete))
 		r.Post("/skills/plans/from-fit", h((*plans).handleSkillPlanFromFit))

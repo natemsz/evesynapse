@@ -1,6 +1,9 @@
 package piplan
 
-import "sort"
+import (
+	"cmp"
+	"slices"
+)
 
 // OptimizeLayout moves a colony's movable structures to the places
 // where its links cost the least CPU and power. The busiest
@@ -96,7 +99,7 @@ func OptimizeLayout(c *Colony) bool {
 		traffic[i] = pinTraffic(c.Pins[i])
 	}
 	order := append([]int(nil), movable...)
-	sort.SliceStable(order, func(a, b int) bool { return traffic[order[a]] > traffic[order[b]] })
+	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(traffic[b], traffic[a]) })
 	at := map[int]int{}   // pin -> cell
 	held := map[int]int{} // cell -> pin
 	place := func(i, k int) {

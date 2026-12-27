@@ -95,7 +95,7 @@ func (app *mod) parseSRPHulls(ctx context.Context, raw string) ([]srpHullPayout,
 	}
 	var lines []line
 	var names []string
-	for _, text := range strings.Split(raw, "\n") {
+	for text := range strings.SplitSeq(raw, "\n") {
 		text = strings.TrimSpace(text)
 		if text == "" {
 			continue

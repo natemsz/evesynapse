@@ -9,7 +9,6 @@
 (function () {
   "use strict";
 
-  var source = null, sourceURL = "";
   var fetching = false, again = false, waitTimer = null;
 
   function region() {
@@ -106,27 +105,11 @@
     t.textContent = hh + ":" + mm + " EVE";
   }
 
-  function closeLive() {
-    if (source) source.close();
-    source = null;
-    sourceURL = "";
-  }
-  function openLive() {
+  window.esLive.page(function () {
     var el = region();
     var url = el && el.getAttribute("data-fleet-stream");
-    if (!url || !window.esLive) { closeLive(); return; }
-    if (source && sourceURL === url) return;
-    closeLive();
-    sourceURL = url;
-    source = window.esLive.stream(url, document.querySelector(".fl-page [data-live-pill]"), { fleet: fetchFleet, read: readAt });
-    if (!source) return;
-    // A dropped stream may have missed a change: ask once on reconnect.
-    var first = true;
-    source.addEventListener("open", function () {
-      if (first) { first = false; return; }
-      fetchFleet();
-    });
-  }
+    return url ? { url: url, pill: document.querySelector(".fl-page [data-live-pill]"), on: { fleet: fetchFleet, read: readAt }, back: fetchFleet } : null;
+  });
 
   // The demo's sample fleet: a Save asks the server to redraw the fleet
   // with every change made on this page. Nothing is stored, so leaving
@@ -181,9 +164,6 @@
   }
 
   document.addEventListener("submit", trySave, true);
-  document.addEventListener("evesynapse:content-ready", openLive);
-  document.addEventListener("evesynapse:content-will-swap", closeLive);
-  openLive();
 })();
 
 // The planner: its start is written in EVE time (UTC) while the

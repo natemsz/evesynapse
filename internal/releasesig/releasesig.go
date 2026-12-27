@@ -13,11 +13,10 @@
 // every byte of the build.
 //
 // What that proves: the release was published by someone holding the
-// signing key, which in practice means by this repository's release
-// job. Being able to replace the files of a release is no longer
-// enough to get a build installed. It is no protection against
-// someone who controls the repository itself, since they control
-// what the release job signs.
+// signing key, which in practice means by this repository's release job.
+// Being able to replace the files of a release is not enough to get a
+// build installed. It is no protection against someone who controls the
+// repository itself, since they control what the release job signs.
 //
 // Keys are ordinary PEM (PKCS #8 private, PKIX public) and the
 // signatures plain Ed25519, so a release can be checked with OpenSSL

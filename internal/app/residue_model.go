@@ -42,17 +42,19 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	json "github.com/goccy/go-json"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/intelanalyze"
 	"evesynapse/internal/inteltag"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -265,7 +267,7 @@ func (app *Application) sweepResidueBacklog(ctx context.Context) {
 		return // fresh work is waiting; the backlog keeps
 	}
 	ids, err := app.queries.ListResidueBacklogReports(ctx, db.ListResidueBacklogReportsParams{
-		Limit: residueSweepBatch, NextAttemptAt: timeSet(time.Now().UTC()),
+		Limit: residueSweepBatch, NextAttemptAt: module.TimeSet(time.Now().UTC()),
 	})
 	if err != nil {
 		logging.Warnf("residue: backlog sweep: %v", err)
@@ -290,7 +292,7 @@ func (app *Application) residueEngine(_ context.Context) residueEngine {
 // field that is the word itself, trimmed of the punctuation
 // a paste drags with it.
 func mentionsGate(text string) bool {
-	for _, f := range strings.Fields(strings.ToLower(text)) {
+	for f := range strings.FieldsSeq(strings.ToLower(text)) {
 		if strings.Trim(f, ",.;:*!()[]?\"'") == "gate" {
 			return true
 		}
@@ -345,7 +347,7 @@ func (app *Application) processResidue(ctx context.Context, eng residueEngine, r
 		}
 		if err := app.queries.MarkResidueDead(ctx, db.MarkResidueDeadParams{
 			ReportID: reportID, TextHash: hash, Attempts: attempts,
-			LastAttemptAt: timeSet(now),
+			LastAttemptAt: module.TimeSet(now),
 			DeadReason:    "identical report text already read (sha256 " + hash[:12] + ")",
 		}); err != nil {
 			logging.Warnf("residue: mark duplicate report %d: %v", reportID, err)
@@ -513,12 +515,7 @@ func residueTextHash(text string) string {
 
 // residueBackoff is the wait after the nth failed pass.
 func residueBackoff(attempts int32) time.Duration {
-	if attempts < 1 {
-		attempts = 1
-	}
-	if attempts > 5 {
-		attempts = 5
-	}
+	attempts = min(max(attempts, 1), 5)
 	return residueBackoffBase << (attempts - 1)
 }
 
@@ -532,14 +529,11 @@ func (app *Application) recordResidueFailure(ctx context.Context, reportID int64
 	if prevErr == nil && prev.TextHash == hash {
 		attempts = prev.Attempts + 1
 	}
-	reason := passErr.Error()
-	if len(reason) > 300 {
-		reason = reason[:300]
-	}
+	reason := module.Clip(passErr.Error(), 300)
 	if attempts >= residueMaxAttempts {
 		if err := app.queries.MarkResidueDead(ctx, db.MarkResidueDeadParams{
 			ReportID: reportID, TextHash: hash, Attempts: attempts,
-			LastAttemptAt: timeSet(now), DeadReason: reason,
+			LastAttemptAt: module.TimeSet(now), DeadReason: reason,
 		}); err != nil {
 			logging.Warnf("residue: dead-letter report %d: %v", reportID, err)
 			return
@@ -549,7 +543,7 @@ func (app *Application) recordResidueFailure(ctx context.Context, reportID int64
 	}
 	if err := app.queries.UpsertResidueAttempt(ctx, db.UpsertResidueAttemptParams{
 		ReportID: reportID, TextHash: hash, Attempts: attempts,
-		LastAttemptAt: timeSet(now), NextAttemptAt: timeSet(now.Add(residueBackoff(attempts))),
+		LastAttemptAt: module.TimeSet(now), NextAttemptAt: module.TimeSet(now.Add(residueBackoff(attempts))),
 	}); err != nil {
 		logging.Warnf("residue: count failed pass for report %d: %v", reportID, err)
 	}
@@ -565,8 +559,7 @@ func (app *Application) recordResidueFailure(ctx context.Context, reportID int64
 // analysis, marked as model-read, so the map, the place pages
 // and the sentences use it like a deterministic one. A clear
 // the deterministic reading could not scope becomes the gate
-// clear it always said. Anything else the pass said stays a
-// note, exactly as before.
+// clear it always said. Anything else the pass said stays a note.
 func (app *Application) applyResidueGateReading(ctx context.Context, row db.IntelReport, a intelanalyze.Analysis, in residueInput, notes []residueNote) {
 	if a.Gate > 0 || !mentionsGate(row.Text) {
 		return
@@ -597,7 +590,6 @@ func (app *Application) applyResidueGateReading(ctx context.Context, row db.Inte
 		return
 	}
 	na.Gate = gate
-	na.GateModel = true
 	kind := fresh.Kind
 	if fresh.Clear && len(na.Pilots) == 0 && len(na.Ships) == 0 && na.Count == 0 {
 		kind = intelanalyze.KindClear
@@ -750,7 +742,7 @@ func validateResidueReply(in residueInput, raw string) []residueNote {
 				if e, ok := names[strings.ToLower(name)]; ok {
 					note = residueNote{Span: c.Span, Kind: c.Kind, EntityID: e.ID, EntityName: e.Name, N: boundN(c.N)}
 				} else {
-					note = residueNote{Span: c.Span, Kind: c.Kind, EntityName: capRunes(name, 128), N: boundN(c.N), Unconfirmed: true}
+					note = residueNote{Span: c.Span, Kind: c.Kind, EntityName: module.ClipRunes(name, 128), N: boundN(c.N), Unconfirmed: true}
 				}
 			}
 		case "count":
@@ -763,7 +755,7 @@ func validateResidueReply(in residueInput, raw string) []residueNote {
 			if name == "" {
 				continue
 			}
-			note = residueNote{Span: c.Span, Kind: c.Kind, EntityName: capRunes(name, 64), Unconfirmed: true}
+			note = residueNote{Span: c.Span, Kind: c.Kind, EntityName: module.ClipRunes(name, 64), Unconfirmed: true}
 		}
 		key := note.Span + "\x00" + note.Kind + "\x00" + strconv.FormatInt(note.EntityID, 10) + "\x00" + note.EntityName
 		if seen[key] {
@@ -774,13 +766,4 @@ func validateResidueReply(in residueInput, raw string) []residueNote {
 		notes = append(notes, note)
 	}
 	return notes
-}
-
-// capRunes bounds a stored name to n runes.
-func capRunes(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return string(r[:n])
 }

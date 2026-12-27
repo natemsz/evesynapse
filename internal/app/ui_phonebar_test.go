@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"evesynapse/internal/app/module"
 )
 
 // TestTabsMoreWrapperGuard pins the More wrapper's own [hidden]
@@ -179,7 +181,7 @@ func TestPhoneBottomBarRenders(t *testing.T) {
 		`<a class="phone-sheet-section" href="/intel/kills/" data-section="intel" data-pane-open="intel">`,
 		`<a class="phone-sheet-section" href="/items/" data-section="tools" data-pane-open="tools">`,
 		`<div class="phone-sheet-pane" data-pane="market" data-title="Market" hidden>`,
-		`<a class="phone-sheet-row" href="/orders/"><span class="phone-sheet-label">My Orders</span></a>`,
+		`<a class="phone-sheet-row" href="/contracts/"><span class="phone-sheet-label">My Contracts</span></a>`,
 		`Manage Characters</span>`,
 		`action="/auth/logout"`,
 	} {
@@ -244,7 +246,7 @@ func TestSheetSwitcherCap(t *testing.T) {
 	for _, tc := range []struct{ in, shown, more int }{
 		{0, 0, 0}, {3, 3, 0}, {6, 6, 0}, {7, 5, 2}, {8, 5, 3}, {12, 5, 7},
 	} {
-		entries := make([]switcherEntry, tc.in)
+		entries := make([]module.SwitcherEntry, tc.in)
 		got, more := sheetSwitcherCap(entries)
 		if len(got) != tc.shown || more != tc.more {
 			t.Errorf("cap(%d) = %d shown, %d more; want %d shown, %d more",
@@ -267,7 +269,7 @@ func TestPhoneSheetSwitcherGrid(t *testing.T) {
 		if err != nil {
 			t.Fatalf("create user: %v", err)
 		}
-		for i := 0; i < pilots; i++ {
+		for i := range pilots {
 			seedCharacter(t, q, user.ID, baseID+int64(i), "Grid Pilot")
 		}
 		cookie := sessionCookie(t, app, user.ID, baseID, "Grid Pilot")

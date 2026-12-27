@@ -6,11 +6,13 @@ import (
 	"html"
 	"html/template"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 func init() {
@@ -39,7 +41,7 @@ func init() {
 }
 
 // agendaKinds are what Coming Up lists, in its settings' order. Group
-// picks the timeline colour: four groups, one categorical colour each.
+// picks the timeline color: four groups, one categorical color each.
 var agendaKinds = []struct{ ID, Label, Group string }{
 	{"fleet", "Fleets", "event"},
 	{"calendar", "Calendar events", "event"},
@@ -50,7 +52,7 @@ var agendaKinds = []struct{ ID, Label, Group string }{
 	{"structure", "Structure fuel and timers", "due"},
 }
 
-// agendaGroups are the timeline's colours and their legend words.
+// agendaGroups are the timeline's colors and their legend words.
 var agendaGroups = []struct{ ID, Label, Slot string }{
 	{"event", "Fleets and events", "1"},
 	{"skill", "Skills", "2"},
@@ -93,7 +95,7 @@ const agendaMax = 40
 type agendaItem struct {
 	Kind   string
 	Group  string
-	Slot   string // the group's colour
+	Slot   string // the group's color
 	What   template.HTML
 	Who    template.HTML // the pilot or owner it belongs to; empty when the whole account
 	Href   string
@@ -143,7 +145,7 @@ func buildAgendaWidget(ctx context.Context, app *Application, in *widgetInput) a
 	v := &agendaView{Window: map[time.Duration]string{24 * time.Hour: "24 hours", 72 * time.Hour: "3 days", 7 * 24 * time.Hour: "7 days"}[span]}
 	v.Empty = wEmpty{Text: "Nothing coming up in the next " + v.Window + "."}
 	wants := map[string]bool{}
-	for _, k := range strings.Split(in.Opts.Get("kinds"), ",") {
+	for k := range strings.SplitSeq(in.Opts.Get("kinds"), ",") {
 		wants[k] = true
 	}
 	viewer := viewerChars(in.Chars)
@@ -154,9 +156,9 @@ func buildAgendaWidget(ctx context.Context, app *Application, in *widgetInput) a
 		}
 		raw := at.UTC().Format(time.RFC3339)
 		it := agendaItem{Kind: kind, Group: agendaGroupOf(kind), What: what, Who: who, Href: href,
-			AtRaw: raw, When: formatFinish(raw), at: at, charID: charID}
+			AtRaw: raw, When: humanize.MomentOf(raw), at: at, charID: charID}
 		if at.After(now) {
-			it.Left = "in " + humanDuration(at.Sub(now))
+			it.Left = "in " + humanize.Duration(at.Sub(now))
 		}
 		items = append(items, it)
 	}
@@ -166,12 +168,12 @@ func buildAgendaWidget(ctx context.Context, app *Application, in *widgetInput) a
 			if !f.Access.View {
 				continue
 			}
-			what := template.HTML(`<a href="` + template.HTMLEscapeString(opURL(f.Op.ID)) + `">` + template.HTMLEscapeString(f.Op.Title) + `</a>`)
+			what := template.HTML(`<a href="` + template.HTMLEscapeString(module.OpURL(f.Op.ID)) + `">` + template.HTMLEscapeString(f.Op.Title) + `</a>`)
 			at := f.Op.StartsAt
 			if f.Live {
 				at = now
 			}
-			add("fleet", at, what, template.HTML(template.HTMLEscapeString(f.Owner)), opURL(f.Op.ID), 0)
+			add("fleet", at, what, template.HTML(template.HTMLEscapeString(f.Owner)), module.OpURL(f.Op.ID), 0)
 			if f.Live {
 				items[len(items)-1].Live, items[len(items)-1].Left = true, "running now"
 			}
@@ -184,7 +186,7 @@ func buildAgendaWidget(ctx context.Context, app *Application, in *widgetInput) a
 		id := b.ch.CharacterID
 		if wants["calendar"] && b.calendarKnown && moduleCompiledIn("calendar") {
 			for _, ev := range b.calendar {
-				at, ok := parseRFC3339(ev.EventDate)
+				at, ok := module.ParseRFC3339(ev.EventDate)
 				if !ok || at.Before(now) {
 					continue
 				}
@@ -206,13 +208,13 @@ func buildAgendaWidget(ctx context.Context, app *Application, in *widgetInput) a
 		}
 		if wants["skill"] && b.queueKnown {
 			if head := queueHead(b.queue, now); head != nil {
-				if at, ok := parseRFC3339(head.FinishDate); ok && at.After(now) {
+				if at, ok := module.ParseRFC3339(head.FinishDate); ok && at.After(now) {
 					what := itemLink(head.SkillID, app.typeNameOrID(ctx, head.SkillID)) + template.HTML(" "+romanNumeral(int64(head.FinishedLevel))+" finishes")
 					add("skill", at, what, who, "/characters/", id)
 				}
 			}
 			if last, ok := in.Shared.QueueEnds()[id]; ok && last.After(now) {
-				add("skill", last, template.HTML("Skill queue runs out"), who, fmt.Sprintf("/character/%d/", id), id)
+				add("skill", last, template.HTML("Skill queue runs out"), who, fmt.Sprintf("/character/?character=%d&view=1", id), id)
 			}
 		}
 		if wants["industry"] && b.jobsKnown {
@@ -220,7 +222,7 @@ func buildAgendaWidget(ctx context.Context, app *Application, in *widgetInput) a
 				if jobState(j, now) != "active" {
 					continue
 				}
-				at, ok := parseRFC3339(j.EndDate)
+				at, ok := module.ParseRFC3339(j.EndDate)
 				if !ok {
 					continue
 				}
@@ -275,7 +277,7 @@ func buildAgendaWidget(ctx context.Context, app *Application, in *widgetInput) a
 		}
 	}
 
-	sort.SliceStable(items, func(i, j int) bool { return items[i].at.Before(items[j].at) })
+	slices.SortStableFunc(items, func(a, b agendaItem) int { return a.at.Compare(b.at) })
 	if len(items) > agendaMax {
 		items = items[:agendaMax]
 	}
@@ -346,10 +348,7 @@ func agendaByDay(items []agendaItem, now time.Time, span time.Duration) []agenda
 		}
 	}
 	for _, it := range items {
-		i := int(it.at.UTC().Truncate(24*time.Hour).Sub(today) / (24 * time.Hour))
-		if i < 0 {
-			i = 0
-		}
+		i := max(int(it.at.UTC().Truncate(24*time.Hour).Sub(today)/(24*time.Hour)), 0)
 		if i < n {
 			days[i].Items = append(days[i].Items, it)
 		}

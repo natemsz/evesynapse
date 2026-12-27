@@ -171,7 +171,7 @@ func updateProject() string {
 	return defaultUpdateProject
 }
 
-// updateAPIBase resolves the GitLab API root, honouring
+// updateAPIBase resolves the GitLab API root, honoring
 // EVESYNAPSE_UPDATE_API_URL for a self-hosted GitLab.
 func updateAPIBase() string {
 	if u := strings.TrimSpace(os.Getenv("EVESYNAPSE_UPDATE_API_URL")); u != "" {
@@ -628,7 +628,7 @@ func updateGitHubRepo() string {
 	return defaultUpdateProject
 }
 
-// githubAPIBase resolves the GitHub API root, honouring the
+// githubAPIBase resolves the GitHub API root, honoring the
 // same EVESYNAPSE_UPDATE_API_URL override as the gitlab
 // provider (an enterprise host names its own API root).
 func githubAPIBase() string {
@@ -732,7 +732,7 @@ func githubReleaseAssets(ctx context.Context, arch string, dev bool) (manifestUR
 var releaseForgejoBaseURL = "https://forge.natems.dev"
 
 // defaultForgejoProject is the project's path on that Forgejo:
-// the organisation and repository the releases live under.
+// the organization and repository the releases live under.
 const defaultForgejoProject = "EveSynapse/evesynapse"
 
 // updateForgejoRepo resolves the repository the forgejo
@@ -746,7 +746,7 @@ func updateForgejoRepo() string {
 	return defaultForgejoProject
 }
 
-// forgejoAPIBase resolves the Forgejo API root, honouring the
+// forgejoAPIBase resolves the Forgejo API root, honoring the
 // same EVESYNAPSE_UPDATE_API_URL override as the other
 // providers (a Forgejo hosted elsewhere names its own root,
 // API path included).
@@ -856,7 +856,7 @@ func forgejoReleaseAssets(ctx context.Context, arch string, dev bool) (manifestU
 // var so tests can point it at a local server.
 var releaseMirrorBaseURL = "https://cdn.synap6.io/evesynapse"
 
-// updateMirrorBase resolves the mirror's root, honouring
+// updateMirrorBase resolves the mirror's root, honoring
 // EVESYNAPSE_UPDATE_MIRROR_URL for a mirror served elsewhere.
 func updateMirrorBase() string {
 	if u := strings.TrimSpace(os.Getenv("EVESYNAPSE_UPDATE_MIRROR_URL")); u != "" {

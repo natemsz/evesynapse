@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/intelanalyze"
 )
@@ -217,7 +218,7 @@ func TestResidueBacklogSweep(t *testing.T) {
 	newer := seedResidueReport(t, q, cid, userID, withResidue)
 
 	ids, err := q.ListResidueBacklogReports(ctx, db.ListResidueBacklogReportsParams{
-		Limit: residueSweepBatch, NextAttemptAt: timeSet(time.Now().UTC()),
+		Limit: residueSweepBatch, NextAttemptAt: module.TimeSet(time.Now().UTC()),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -346,7 +347,7 @@ func TestResidueAttemptsDeadLetter(t *testing.T) {
 		t.Fatalf("attempt row after cap: %+v, want %d attempts with a dead reason", row, residueMaxAttempts)
 	}
 	ids, err := q.ListResidueBacklogReports(ctx, db.ListResidueBacklogReportsParams{
-		Limit: residueSweepBatch, NextAttemptAt: timeSet(time.Now().UTC()),
+		Limit: residueSweepBatch, NextAttemptAt: module.TimeSet(time.Now().UTC()),
 	})
 	if err != nil {
 		t.Fatal(err)

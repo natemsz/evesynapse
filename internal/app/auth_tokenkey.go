@@ -20,11 +20,10 @@ package app
 //          unwrapped at startup by KMS Decrypt, authenticated by
 //          the instance's own identity, no cloud credential is
 //          stored on the machine at all (internal/ocikms).
-//   none, no key; tokens are stored unencrypted, as before.
+//   none, no key; tokens are stored unencrypted.
 //
 // With no TOKEN_KEY_PROVIDER set, a configured TOKEN_ENCRYPTION_KEY
-// means env and no key means none, so existing installs behave
-// exactly as they did before providers existed.
+// means env and no key means none.
 //
 // The http and oci providers never block the start: the app
 // serves at once and a background loop retries the unwrap with
@@ -41,12 +40,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/logging"
 	"evesynapse/internal/ocikms"
@@ -234,8 +234,8 @@ func unwrapTokenSecret(ctx context.Context, cfg Config) (string, error) {
 }
 
 // unwrapViaKeyService asks the configured endpoint to unwrap one
-// blob, the token key's or a working credential's (phase 2,
-// auth_credentials.go); the protocol is the same two-call shape
+// blob, the token key's or a working credential's
+// (auth_credentials.go); the protocol is the same two-call shape
 // for any small secret. The answer is only ever returned to the
 // caller: never logged, never written anywhere.
 func unwrapViaKeyService(ctx context.Context, cfg Config, wrapped string) (string, error) {

@@ -22,9 +22,11 @@ import (
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/app/sectorheat"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
 )
@@ -146,11 +148,11 @@ func (app *Application) handleMarketBrowseFragment(w http.ResponseWriter, r *htt
 	ctx := r.Context()
 	region := defaultMarketRegion
 	if id, err := strconv.ParseInt(r.URL.Query().Get("region"), 10, 64); err == nil {
-		if _, ok := app.marketRegionName(ctx, id); ok {
+		if _, ok := app.MarketRegionName(ctx, id); ok {
 			region = id
 		}
 	}
-	app.renderFragment(w, "market.html", "market-browse-items", app.buildMarketBrowse(ctx, region, r.URL.Query()))
+	app.RenderFragment(w, "market.html", "market-browse-items", app.buildMarketBrowse(ctx, region, r.URL.Query()))
 }
 
 // marketBrowseChildren carries one level of the tree for the
@@ -160,7 +162,7 @@ type marketBrowseChildren struct {
 	Nodes  []marketBrowseNode
 }
 
-var marketBrowseChildrenCache = newViewCache[[]marketBrowseNode](5*time.Minute, 512)
+var marketBrowseChildrenCache = module.NewViewCache[[]marketBrowseNode](5*time.Minute, 512)
 
 // handleMarketBrowseChildren answers one tree level: the children
 // of one group, for market.js to unfold in place.
@@ -168,7 +170,7 @@ func (app *Application) handleMarketBrowseChildren(w http.ResponseWriter, r *htt
 	ctx := r.Context()
 	region := defaultMarketRegion
 	if id, err := strconv.ParseInt(r.URL.Query().Get("region"), 10, 64); err == nil {
-		if _, ok := app.marketRegionName(ctx, id); ok {
+		if _, ok := app.MarketRegionName(ctx, id); ok {
 			region = id
 		}
 	}
@@ -179,7 +181,7 @@ func (app *Application) handleMarketBrowseChildren(w http.ResponseWriter, r *htt
 	}
 	key := strconv.FormatInt(groupID, 10)
 	var nodes []marketBrowseNode
-	if cached, ok := marketBrowseChildrenCache.get(key); ok {
+	if cached, ok := marketBrowseChildrenCache.Get(key); ok {
 		nodes = *cached
 	} else {
 		parents, err := app.marketGroupParents(ctx)
@@ -189,9 +191,9 @@ func (app *Application) handleMarketBrowseChildren(w http.ResponseWriter, r *htt
 			return
 		}
 		nodes = app.buildMarketBrowseLevel(ctx, groupID, 1, region, map[int64]bool{}, 0, parents)
-		marketBrowseChildrenCache.put(key, &nodes)
+		marketBrowseChildrenCache.Put(key, &nodes)
 	}
-	app.renderFragment(w, "market.html", "market-browse-children", marketBrowseChildren{Region: region, Nodes: nodes})
+	app.RenderFragment(w, "market.html", "market-browse-children", marketBrowseChildren{Region: region, Nodes: nodes})
 }
 
 // marketGroupParents is the set of group IDs that have child groups.
@@ -326,13 +328,8 @@ func (v *marketBrowseView) ClearQueryHref() string {
 	})
 }
 
-var marketBrowseCache = newViewCache[marketBrowseView](30*time.Second, 256)
+var marketBrowseCache = module.NewViewCache[marketBrowseView](30*time.Second, 256)
 
-// buildMarketBrowse assembles the browser for one region from the
-// query: group, bq (name filter), minvol, sort, page. The view is a
-// pure function of the query over stored rows, so a built view is
-// reused for a few seconds: the subtree count and ranking under it
-// are the market's most expensive anonymous reads.
 func canonicalMarketBrowseQuery(q url.Values) url.Values {
 	out := url.Values{}
 	for _, k := range []string{"group", "bq", "minvol", "sort", "floors", "page"} {
@@ -343,10 +340,15 @@ func canonicalMarketBrowseQuery(q url.Values) url.Values {
 	return out
 }
 
+// buildMarketBrowse assembles the browser for one region from the
+// query: group, bq (name filter), minvol, sort, page. The view is a
+// pure function of the query over stored rows, so a built view is
+// reused for a few seconds: the subtree count and ranking under it
+// are the market's most expensive anonymous reads.
 func (app *Application) buildMarketBrowse(ctx context.Context, region int64, q url.Values) *marketBrowseView {
 	canon := canonicalMarketBrowseQuery(q)
 	key := fmt.Sprintf("%p:%d?%s", app, region, canon.Encode())
-	return marketBrowseCache.getOrBuild(key, func() (*marketBrowseView, bool) {
+	return marketBrowseCache.GetOrBuild(key, func() (*marketBrowseView, bool) {
 		view := app.buildMarketBrowseFresh(ctx, region, canon)
 		return view, len(view.Tree) > 0
 	})
@@ -354,7 +356,7 @@ func (app *Application) buildMarketBrowse(ctx context.Context, region int64, q u
 
 func (app *Application) buildMarketBrowseFresh(ctx context.Context, region int64, q url.Values) *marketBrowseView {
 	view := &marketBrowseView{Region: region, Sort: "name", Page: 1}
-	view.RegionName, _ = app.marketRegionName(ctx, region)
+	view.RegionName, _ = app.MarketRegionName(ctx, region)
 	view.GroupID, _ = strconv.ParseInt(q.Get("group"), 10, 64)
 	view.Query = strings.TrimSpace(q.Get("bq"))
 	if len([]rune(view.Query)) > 60 {
@@ -379,7 +381,7 @@ func (app *Application) buildMarketBrowseFresh(ctx context.Context, region int64
 			view.FloorsActive = true
 			minISK = float64(markethistory.DefaultMinISK(region))
 			minTrades = float64(markethistory.DefaultMinTrades)
-			view.MinISKLabel = iskCompact(minISK) + " ISK"
+			view.MinISKLabel = humanize.ISKCompact(minISK) + " ISK"
 			view.MinTrades = markethistory.DefaultMinTrades
 		}
 	}
@@ -479,7 +481,7 @@ func (app *Application) buildMarketBrowseFresh(ctx context.Context, region int64
 		return view
 	}
 	if total == 0 && search != "" {
-		if fix, ok := app.correctSearch(search); ok {
+		if fix, ok := app.CorrectSearch(search); ok {
 			fixLike, fixPrefix := patterns(fix)
 			if n, ferr := app.queries.CountMarketBrowseTypes(ctx, db.CountMarketBrowseTypesParams{
 				GroupID: view.GroupID, RegionID: region, NameLike: fixLike, MinVolume: float64(view.MinVolume),
@@ -548,7 +550,7 @@ func (app *Application) marketTopTraded(ctx context.Context, region int64) []mar
 		row := marketTopRow{
 			ID: r.TypeID, Name: r.Name,
 			Chg7:      newTrendFigure(r.Chg7d),
-			ISKTraded: iskCompact(r.IskTraded7d), ISKRaw: r.IskTraded7d,
+			ISKTraded: humanize.ISKCompact(r.IskTraded7d), ISKRaw: r.IskTraded7d,
 		}
 		if r.Mark > 0 {
 			row.Value = esi.FormatISK(r.Mark)

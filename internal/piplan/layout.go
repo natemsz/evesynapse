@@ -1,7 +1,10 @@
 package piplan
 
 import (
+	"cmp"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 )
 
@@ -266,8 +269,8 @@ func linkAndRoute(c *Colony) {
 	// grid) always settle the same way and a layout always links alike.
 	joined := []int{hub}
 	order := append([]int(nil), live...)
-	sort.SliceStable(order, func(a, b int) bool {
-		return Angle(c.Pins[order[a]].pos(), c.Pins[hub].pos()) < Angle(c.Pins[order[b]].pos(), c.Pins[hub].pos())
+	slices.SortStableFunc(order, func(a, b int) int {
+		return cmp.Compare(Angle(c.Pins[a].pos(), c.Pins[hub].pos()), Angle(c.Pins[b].pos(), c.Pins[hub].pos()))
 	})
 	for _, i := range order {
 		if i == hub {
@@ -276,7 +279,9 @@ func linkAndRoute(c *Colony) {
 		best, bestD := hub, math.Inf(1)
 		for _, j := range joined {
 			// Keep paths short: a pin may only hang off the hub or a
-			// pin hanging off the hub directly or one step out.
+			// pin hanging off the hub directly or one step out. The game
+			// drops an imported route through more than 7 structures;
+			// these pass at most 4.
 			if depth(parent, j) >= 2 {
 				continue
 			}
@@ -337,11 +342,7 @@ func linkAndRoute(c *Colony) {
 			}
 			cycH := float64(sch.CycleSec) / 3600
 			in := pathTo(i)
-			names := make([]string, 0, len(sch.Inputs))
-			for n := range sch.Inputs {
-				names = append(names, n)
-			}
-			sort.Strings(names)
+			names := slices.Sorted(maps.Keys(sch.Inputs))
 			for _, n := range names {
 				q := sch.Inputs[n]
 				c.Routes = append(c.Routes, Route{Path: in, Item: n, Qty: q})

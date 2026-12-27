@@ -16,21 +16,25 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -135,9 +139,9 @@ func (n *killNames) region(id int64) string {
 	return r.Name
 }
 
-// killRow is one kill in the feed. The JSON tags carry it over the
-// live feed (livefeed.go): the browser builds a new row from the
-// same fields the server renders.
+// killRow is one kill in the feed. The JSON tags carry it to the map,
+// over the live feed (livefeed.go) and in the recent kills it opens
+// with.
 type killRow struct {
 	ID                int64     `json:"id"`
 	ShipTypeID        int64     `json:"shipType"`
@@ -197,7 +201,7 @@ func (n *killNames) row(k db.Kill) killRow {
 		r.VictimName = r.ShipName
 	}
 	if k.ValueOurs.Valid {
-		r.Value = iskCompact(k.ValueOurs.Float64)
+		r.Value = humanize.ISKCompact(k.ValueOurs.Float64)
 		r.Big = k.ValueOurs.Float64 >= killBigValue
 	}
 	return r
@@ -217,7 +221,7 @@ type killboardView struct {
 	BaseQuery string // the scope part of the URL, for the filter chips
 	// The narrowing chips, and the scope pill's label and its
 	// clear link (which keeps the narrowing).
-	Chips      []killChip
+	Chips      []module.NavLink
 	ScopeLabel string
 	ClearHref  string
 	// ScopeProfileHref links the scope banner's name to the
@@ -240,12 +244,6 @@ type killboardView struct {
 	// Filtered: the list is narrowed beyond its scope, so the live
 	// stream carries the same filters.
 	Filtered bool
-}
-
-type killChip struct {
-	Label  string
-	Href   string
-	Active bool
 }
 
 var killScopeLabels = map[string]string{
@@ -402,7 +400,7 @@ func (app *Application) handleKillboard(w http.ResponseWriter, r *http.Request) 
 	if v.ScopeKind != "fight" {
 		v.Filter = killFilterViewFor(app.killSDE(ctx), names, v.ScopeKind, v.ScopeID, v.Big, v.Solo, f, time.Now().UTC())
 	}
-	v.Chips = []killChip{
+	v.Chips = []module.NavLink{
 		{Label: "All kills", Href: killHref(v.BaseQuery, false, false), Active: !v.Big && !v.Solo},
 		{Label: "Big kills", Href: killHref(v.BaseQuery, !v.Big, v.Solo), Active: v.Big},
 		{Label: "Solo", Href: killHref(v.BaseQuery, v.Big, !v.Solo), Active: v.Solo},
@@ -500,7 +498,7 @@ func (app *Application) killboardHeadline(ctx context.Context, names *killNames)
 		return st, killboardTop{}
 	}
 	st.KillsHour, st.KillsDay = h.KillsHour, h.KillsDay
-	st.ISKDay = iskCompact(h.IskDay)
+	st.ISKDay = humanize.ISKCompact(h.IskDay)
 	if h.BiggestKillmailID > 0 {
 		if k, err := app.queries.GetPublicKill(ctx, h.BiggestKillmailID); err == nil {
 			row := names.row(k)
@@ -510,7 +508,7 @@ func (app *Application) killboardHeadline(ctx context.Context, names *killNames)
 	var top killboardTop
 	if rows, err := app.queries.ListKillboardTop(ctx, db.ListKillboardTopParams{Kind: "alliance", MaxRows: 8}); err == nil {
 		for _, r := range rows {
-			top.Alliances = append(top.Alliances, killTopRow{ID: r.EntityID, Name: names.alliance(r.EntityID), Count: r.Kills, Note: iskCompact(r.Isk)})
+			top.Alliances = append(top.Alliances, killTopRow{ID: r.EntityID, Name: names.alliance(r.EntityID), Count: r.Kills, Note: humanize.ISKCompact(r.Isk)})
 		}
 	}
 	if rows, err := app.queries.ListKillboardTop(ctx, db.ListKillboardTopParams{Kind: "ship", MaxRows: 8}); err == nil {
@@ -593,7 +591,7 @@ func (app *Application) killboardScopedHeadline(ctx context.Context, names *kill
 			if s, err := app.queries.GetKillEntityStats(ctx, db.GetKillEntityStatsParams{Kind: kind, EntityID: id, Since: time.Unix(0, 0).UTC()}); err == nil {
 				st.Solo, st.HasSolo = s.Solo, true
 				if s.IskKilled > 0 {
-					st.ISKDestroyed = iskCompact(s.IskKilled)
+					st.ISKDestroyed = humanize.ISKCompact(s.IskKilled)
 				}
 			} else {
 				logging.Warnf("killboard scoped %s %d: stats: %v", kind, id, err)
@@ -606,7 +604,7 @@ func (app *Application) killboardScopedHeadline(ctx context.Context, names *kill
 		st.Kills, st.Solo, st.Losses = s.Kills, s.Solo, s.Losses
 		st.HasSolo = true
 		if s.IskKilled > 0 {
-			st.ISKDestroyed = iskCompact(s.IskKilled)
+			st.ISKDestroyed = humanize.ISKCompact(s.IskKilled)
 		}
 	} else {
 		logging.Warnf("killboard scoped %s %d: stats: %v", kind, id, err)
@@ -665,7 +663,7 @@ type killPageView struct {
 	Priced        bool
 	// BuildPriced: at least one retained line price came from
 	// the build-cost tier, so the page asterisks the value and
-	// labels it (my ruling, 2026-11-12).
+	// labels it.
 	BuildPriced bool
 	Slots       []killSlotGroup
 	Attackers   []killAttackerRow
@@ -755,9 +753,9 @@ func (app *Application) killPageFor(ctx context.Context, names *killNames, k db.
 	v.Damage = esi.FormatInt(k.DamageTaken)
 	if k.ValueOurs.Valid {
 		v.Priced = true
-		v.ValueFull = iskCompact(k.ValueOurs.Float64)
-		v.DroppedFull = iskCompact(k.ValueDroppedOurs.Float64)
-		v.DestroyedFull = iskCompact(k.ValueOurs.Float64 - k.ValueDroppedOurs.Float64)
+		v.ValueFull = humanize.ISKCompact(k.ValueOurs.Float64)
+		v.DroppedFull = humanize.ISKCompact(k.ValueDroppedOurs.Float64)
+		v.DestroyedFull = humanize.ISKCompact(k.ValueOurs.Float64 - k.ValueDroppedOurs.Float64)
 		if k.ValueOurs.Float64 > 0 {
 			v.DroppedPct = int(k.ValueDroppedOurs.Float64/k.ValueOurs.Float64*100 + 0.5)
 		}
@@ -770,7 +768,7 @@ func (app *Application) killPageFor(ctx context.Context, names *killNames, k db.
 			catID = grp.CategoryID
 		}
 		if itemCanHaveContracts(t, catID) {
-			v.ShipLinkHref = "/items/type/" + idString(k.ShipTypeID) + "/"
+			v.ShipLinkHref = "/items/type/" + module.IDString(k.ShipTypeID) + "/"
 		}
 	}
 	if payload, err := app.queries.GetKillDetail(ctx, k.KillmailID); err == nil {
@@ -809,7 +807,7 @@ func killFitEFT(names *killNames, ship string, items []killItem) string {
 			if len(ls) == 0 {
 				continue
 			}
-			sort.SliceStable(ls, func(a, c int) bool { return ls[a].qty < ls[c].qty })
+			slices.SortStableFunc(ls, func(a, b line) int { return cmp.Compare(a.qty, b.qty) })
 			b.WriteString(names.typeName(ls[0].id))
 			if len(ls) > 1 {
 				b.WriteString(", ")
@@ -914,7 +912,7 @@ func (app *Application) fillKillDetail(ctx context.Context, names *killNames, v 
 				row := killItemRow{TypeID: it.ItemTypeID, Name: names.typeName(it.ItemTypeID), Qty: part.qty,
 					Dropped: part.dropped, Depth: depth, Copy: it.Singleton == 2}
 				if p, ok := price[it.ItemTypeID]; ok && !row.Copy {
-					row.Value = iskCompact(p * float64(part.qty))
+					row.Value = humanize.ISKCompact(p * float64(part.qty))
 				}
 				add(f, row)
 			}
@@ -925,7 +923,7 @@ func (app *Application) fillKillDetail(ctx context.Context, names *killNames, v 
 	for _, g := range groups {
 		v.Slots = append(v.Slots, *g)
 	}
-	sort.Slice(v.Slots, func(i, j int) bool { return order[v.Slots[i].Label] < order[v.Slots[j].Label] })
+	slices.SortFunc(v.Slots, func(a, b killSlotGroup) int { return cmp.Compare(order[a.Label], order[b.Label]) })
 
 	atk := km.Attackers
 	sort.SliceStable(atk, func(i, j int) bool {

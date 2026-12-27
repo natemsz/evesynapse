@@ -1,10 +1,12 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"html/template"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -13,6 +15,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -122,8 +125,6 @@ func (app *Application) buildESIDetails(ctx context.Context, rangeKey string) *e
 	return v
 }
 
-// signedCount formats a window-over-window change the way the
-// strip shows it: always signed, thousands separated.
 // esiRouteRow is one ESI route's calls over the range: how many, how
 // many failed, and the answers ESI gave.
 type esiRouteRow struct {
@@ -204,7 +205,7 @@ func (b *analyticsBuild) routeSection(v *esiDetailsView) {
 		for st := range a.answers {
 			statuses = append(statuses, st)
 		}
-		sort.Slice(statuses, func(i, j int) bool { return a.answers[statuses[i]] > a.answers[statuses[j]] })
+		slices.SortFunc(statuses, func(x, y int32) int { return cmp.Compare(a.answers[y], a.answers[x]) })
 		parts := make([]string, 0, len(statuses))
 		for _, st := range statuses {
 			label := strconv.Itoa(int(st))
@@ -225,6 +226,8 @@ func (b *analyticsBuild) routeSection(v *esiDetailsView) {
 		len(byRoute), len(v.Routes))
 }
 
+// signedCount formats a window-over-window change the way the
+// strip shows it: always signed, thousands separated.
 func signedCount(n int64) string {
 	if n < 0 {
 		return "-" + esi.FormatInt(-n)
@@ -275,8 +278,8 @@ func (b *analyticsBuild) nowStrip(v *esiDetailsView) {
 	}
 	if any {
 		nDates := make([]string, 60)
-		for i := 0; i < 60; i++ {
-			nDates[i] = adminTipDate(from.Add(time.Duration(i) * time.Minute))
+		for i := range 60 {
+			nDates[i] = humanize.Moment(from.Add(time.Duration(i) * time.Minute))
 		}
 		nTicks := adminTimeTicks(from, from.Add(30*time.Minute), to, false)
 		v.NowChart = stackedBarsChartSVG([]adminBarSeries{
@@ -329,15 +332,11 @@ func (b *analyticsBuild) backlogTiles(v *esiDetailsView) {
 			tile.Delta = signedCount(latest.Depth-rs[len(rs)-2].Depth) + " since the previous cycle"
 		}
 		values := make([]float64, len(rs))
-		var max float64
 		for i, r := range rs {
 			values[i] = float64(r.Depth)
-			if values[i] > max {
-				max = values[i]
-			}
 		}
-		if max > 0 {
-			tile.Spark = areaChartSVG(values, max, "an-line-a", 260, 56, nil, "", "", "")
+		if most := slices.Max(values); most > 0 {
+			tile.Spark = areaChartSVG(values, most, "an-line-a", 260, 56, nil, "", "", "")
 		}
 		v.Backlogs = append(v.Backlogs, tile)
 	}

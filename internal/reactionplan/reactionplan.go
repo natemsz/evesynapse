@@ -77,7 +77,6 @@ type Material struct {
 
 // Formula is one reaction formula.
 type Formula struct {
-	FormulaTypeID   int64
 	ProductTypeID   int64
 	ProductQuantity int64 // units per run, >= 1
 	TimeSeconds     int64 // base seconds per run
@@ -250,16 +249,16 @@ func (f Facility) MaterialFactor() float64 {
 	return 1 - f.MERig.MaterialBonus()*f.Band.RigMultiplier()
 }
 
-// TimeFactor is hull x (1 - 4% per Reactions level) x (1 - rigTE x
-// band multiplier).
+// SkillTimeFactor is what the Reactions skill multiplies a job's time by:
+// 4% off per level.
+func SkillTimeFactor(reactionsLevel int) float64 {
+	return 1 - 0.04*float64(min(max(reactionsLevel, 0), 5))
+}
+
+// TimeFactor is hull x the Reactions skill x (1 - rigTE x band
+// multiplier).
 func (f Facility) TimeFactor(reactionsLevel int) float64 {
-	if reactionsLevel < 0 {
-		reactionsLevel = 0
-	}
-	if reactionsLevel > 5 {
-		reactionsLevel = 5
-	}
-	return f.HullTimeFactor() * (1 - 0.04*float64(reactionsLevel)) * (1 - f.TERig.TimeBonus()*f.Band.RigMultiplier())
+	return f.HullTimeFactor() * SkillTimeFactor(reactionsLevel) * (1 - f.TERig.TimeBonus()*f.Band.RigMultiplier())
 }
 
 // FeeRate is the job cost rate on EIV: SCI + facility tax + SCC.
@@ -279,10 +278,7 @@ func Quantity(base, runs int64, materialFactor float64) int64 {
 	if base <= 0 || runs <= 0 {
 		return 0
 	}
-	q := int64(math.Ceil(round2(float64(base) * float64(runs) * materialFactor)))
-	if q < runs {
-		q = runs
-	}
+	q := max(int64(math.Ceil(round2(float64(base)*float64(runs)*materialFactor))), runs)
 	return q
 }
 

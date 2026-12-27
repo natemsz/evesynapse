@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -122,7 +123,7 @@ func TestHomeOverviewMultiChar(t *testing.T) {
 	_ = dead
 	if err := q.SetCharacterLinkState(ctx, db.SetCharacterLinkStateParams{
 		LinkState:   linkStateTokenDead,
-		LinkStateAt: timeSet(now.Add(-2 * time.Hour)),
+		LinkStateAt: module.TimeSet(now.Add(-2 * time.Hour)),
 		CharacterID: 90000003,
 	}); err != nil {
 		t.Fatalf("park charlie: %v", err)
@@ -773,7 +774,7 @@ func layoutTilesGrid(items []homeLayoutItem) bool {
 		}
 	}
 	for r := 0; r < maxRow; r++ {
-		for c := 0; c < homeGridCols; c++ {
+		for c := range homeGridCols {
 			if !occ[cell{r, c}] {
 				return false
 			}
@@ -845,7 +846,7 @@ func TestHomePresetLayoutsTile(t *testing.T) {
 		}
 		check(strings.Join(choice, "+"), layout)
 	}
-	check("demo", presetWithHead(demoHomeBody))
+	check("demo", presetWithHead(homePresetHead, demoHomeBody))
 
 	for activity, pw := range playstyleWidgetsByActivity {
 		layout, ok := presetForActivities([]string{activity})
@@ -930,7 +931,7 @@ func TestHomeCustomizeSurface(t *testing.T) {
 		// The Customize menu: Done exits, Add a module, Theme and
 		// Reset live behind one settings button; nothing to save.
 		`aria-label="Customize settings"`, ">Done</a>", `id="add-module-btn"`, ">Add a module</a>",
-		"Reset to the default layout", `data-open-theme-modal`, `id="theme-modal"`, `data-scheme-row="soe"`,
+		"Reset to the default layout", `data-open-modal="theme-modal"`, `id="theme-modal"`, `data-scheme-row="soe"`,
 		// The pop-up: full catalog, name + plain description.
 		`id="add-module-modal"`, `data-add-widget="watchlist"`,
 		"The items you&#39;re watching",
@@ -1031,13 +1032,9 @@ func TestCharacterSheetFromSnapshots(t *testing.T) {
 		"Fleet Lead",    // corporation_title
 		"1,234",         // achievement_score
 		"4,242.25",      // wallet from snapshot
-		"105.53M SP",    // total SP, compact in the sheet head
-		"finishes",      // queue line's server-rendered finish
-		"Now training",
+		"105.53\u00a0M", "250,000 unallocated",
+		"<b>Type #3300 V</b>", "finishes", // what trains, and until when
 	)
-	if !strings.Contains(strings.ToLower(body), "training") {
-		t.Error("character page lost the training section")
-	}
 	if strings.Contains(body, "Still syncing") {
 		t.Error("character page stuck on warming with every snapshot seeded")
 	}

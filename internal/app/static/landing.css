@@ -371,7 +371,7 @@ body::after {
 .ld-finalcta { text-align: center; padding: 26px 0 74px; }
 .ld-finalcta .ld-ctas { justify-content: center; }
 
-.ld-footer { border-top: 1px solid rgba(255, 255, 255, 0.07); padding: 22px 0 30px; color: var(--faint, #8a7a66); font-size: var(--fs-xs); font-family: var(--font-body); }
+.ld-footer { border-top: 1px solid rgba(255, 255, 255, 0.07); padding: 22px 0 30px; color: #8a7a66; font-size: var(--fs-xs); font-family: var(--font-body); }
 .ld-footer a { color: var(--ld-dim); }
 .ld-legal { font-size: var(--fs-xs); margin-bottom: 10px; }
 .ld-version { margin-top: 8px; }
@@ -408,7 +408,7 @@ body::after {
 .ld-tm-group a:last-child { border-bottom: 0; }
 .ld-tm-group a strong { font-size: var(--fs-md); font-weight: 600; }
 .ld-tm-group a span { display: block; color: var(--ld-dim); font-size: var(--fs-xs); }
-.ld-tm-group a:hover strong { color: var(--amber, #ffb35c); }
+.ld-tm-group a:hover strong { color: var(--gold); }
 
 /* Gallery: a film reel. The focused image sits in the centre
    at full size with its neighbours smaller and dimmed on

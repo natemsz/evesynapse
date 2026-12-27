@@ -188,7 +188,7 @@ func TestAnalyzeGateNearMiss(t *testing.T) {
 	}
 }
 
-// The interpreted sentence a scan report carries is analysed
+// The interpreted sentence a scan report carries is analyzed
 // like any other report text when the report is stored: its
 // pilots and ships must chip, and its own scaffolding -- the
 // standings words, the grid clause, the anchor -- must not, even

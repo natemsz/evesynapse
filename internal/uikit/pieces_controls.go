@@ -29,7 +29,7 @@ var controlPieces = []Piece{
 	{
 		ID: "filter-rows", Name: "Filter rows", Group: Controls,
 		Says: "Things to narrow a list by, one to a row, with every value in sight as a chip and how many it would leave. They go in a Filters form. In a form with .l-filterbar--side the values are a plain list down the column, their counts at its right edge.",
-		Owns: []string{"l-filter-rows", "l-filter-row", "l-filter-choices", "l-filter-any", "l-filter-more", "l-filter-checks"},
+		Owns: []string{"l-filter-rows", "l-filter-row", "l-filter-choices", "l-filter-any", "l-filter-long", "l-filter-checks"},
 		Narrow: []Form{
 			{"", "Each row's name goes over its chips. On a phone the rows are in the Filters sheet."},
 		},
@@ -37,17 +37,29 @@ var controlPieces = []Piece{
 			{`{{template "filter-rows" .}}`, "draws a list of module.FilterRow as chips"},
 			{`{{template "filter-selects" .}}`, "draws the same list as pick lists, for values that need no count"},
 			{"Any", "on a row: the choice that takes the filter off. Without it each choice is its own yes or no"},
-			{"Fold(12)", "on a row: values past the first 12 go behind a more button"},
+			{"Many", "on a row: several values can be picked, each with a tick box, and Any is a link"},
+			{"Lead", "on a value: drawn before its name, such as a system's security"},
+			{"over 9 values", "the row scrolls in a box of its own; app.js keeps its place while people pick"},
 		},
 		Data: []module.FilterRow{
-			{Key: "hull", Title: "Ship class", Any: "Any", Choices: []module.FilterChoice{
+			{Key: "hull", Title: "Hull class", Any: "Any", Many: true, AnyURL: "#", Choices: []module.FilterChoice{
 				{Value: "Frigate", Label: "Frigate", Count: 14, Tally: true, On: true}, {Value: "Destroyer", Label: "Destroyer", Count: 6, Tally: true}, {Value: "Cruiser", Label: "Cruiser", Count: 9, Tally: true},
-			}, More: []module.FilterChoice{
-				{Value: "Battleship", Label: "Battleship", Count: 2, Tally: true}, {Value: "Logistics", Label: "Logistics", Count: 1, Tally: true},
 			}},
 			{Key: "only", Title: "Only", Choices: []module.FilterChoice{
 				{Key: "alpha", Value: "1", Label: "Alpha-friendly"}, {Key: "faction", Value: "none", Label: "No faction modules", On: true},
 			}},
+		},
+	},
+	{
+		ID: "group", Name: "Folding group", Group: Controls,
+		Says: "Rows that fold under a heading, in a pane of filters or a pop-up, so a long list opens as its few headings. It is a details element, so it works without JavaScript.",
+		Owns: []string{"l-group"},
+		Narrow: []Form{
+			{"", "It keeps its shape; its rows wrap as they would on their own."},
+		},
+		Marks: []Mark{
+			{"open", "on the group: it starts open, as it does when a row inside is set"},
+			{"small", "in the summary: how many rows it holds"},
 		},
 	},
 	{
@@ -60,24 +72,60 @@ var controlPieces = []Piece{
 		},
 		Marks: []Mark{
 			{`{{template "filter-chips" .}}`, "draws the filters in force, each with a cross that removes it"},
+			{`{{template "saved-views" .}}`, "draws the reader's own named views of the page and the chip that names the one shown, from a module.SavedViews"},
 			{".on", "on a chip: it is the one in force"},
 		},
 	},
 	{
 		ID: "switch", Name: "Switch", Group: Controls,
-		Says: "Two to five choices where one is always on, such as a time window. Each is a link, so it works without JavaScript.",
+		Says: "A few choices where one is always on, such as a view or a time window, joined in one box as tall as a field. Each is a link, so it works without JavaScript.",
+		Owns: []string{"l-seg", "l-seg--row"},
 		Narrow: []Form{
-			{"", "It stays on one line, and moves under its label when the two do not fit side by side."},
+			{"", "It moves under its label when the two do not fit side by side. With many choices it wraps, and each line fills its width."},
 		},
 		Marks: []Mark{
-			{".on", "on the choice in force, with aria-current=\"page\""},
+			{`{{template "switch" (switchOf "Slot" .Links)}}`, "draws it from a list of module.NavLink, the active one lit. The words are its name for screen readers, and classes for it can follow the list"},
+			{"Options.Links", "makes that list from a fixed list of choices (module.Options), given the one in force and what each choice's address is"},
+			{"Count", "on a link: a figure after its words, quieter and in the same face"},
+			{".l-seg--row", "on the switch: it keeps to one line, which scrolls inside the box"},
 			{".seg-row--end", "on the row: it sits at the right edge"},
+		},
+		Data: map[string][]module.NavLink{
+			"Window": module.Options{{Value: "1d", Label: "1 day"}, {Value: "7d", Label: "7 days"}, {Value: "30d", Label: "30 days"}}.
+				Links("7d", func(days string) string { return "#" + days }),
+			"Show": {
+				{Href: "#all", Label: "All", Count: "1,204", Active: true},
+				{Href: "#originals", Label: "Originals", Count: "310"},
+				{Href: "#copies", Label: "Copies", Count: "894"},
+			},
+		},
+	},
+	{
+		ID: "view-mode", Name: "View mode", Group: Controls,
+		Says: "One button that shows the same results the other way, such as a list for a grid. It goes at the right end of the row above them.",
+		Narrow: []Form{
+			{"", "It keeps its size and its words."},
+		},
+		Marks: []Mark{
+			{`{{template "view-mode" (viewMode "List" $href)}}`, "draws it. The name is Grid, List, Timeline, Table or Heatmap, and picks the picture. A number after $href is how many the other way shows, when that differs"},
+		},
+	},
+	{
+		ID: "show-all", Name: "Show all", Group: Controls,
+		Says: "The rest of a long list, behind one button under it. Without JavaScript the whole list shows.",
+		Narrow: []Form{
+			{"", "A list can start shorter on a phone, and the button is tall enough to press with a thumb."},
+		},
+		Marks: []Mark{
+			{"data-expand", "on the button: the id of the part it opens"},
+			{"data-less", "on the button: its words while that part is open"},
+			{"data-wmore", "on the part, which has the id: it starts closed"},
 		},
 	},
 	{
 		ID: "tabs", Name: "Tabs", Group: Controls,
 		Says: "Several views of one thing in the same place, one shown at a time. Without JavaScript they all show, each under its own heading.",
-		Owns: []string{"l-seg", "l-tab-h"},
+		Owns: []string{"l-tab-h", "l-tabbar"},
 		Narrow: []Form{
 			{"", "The tabs wrap onto more lines."},
 		},
@@ -85,6 +133,7 @@ var controlPieces = []Piece{
 			{"data-tabs", "on the list of tabs, with hidden: JavaScript shows it"},
 			{"aria-controls", "on a tab: the id of the panel it shows. The tab's own id is that id with -tab at the end"},
 			{".l-tab-h", "a panel's heading, left out while the tabs show"},
+			{".l-tabbar", "a page's own tabs, each a link with its own address (the ui-tabbar part): one line that scrolls sideways, faded at an end with more past it"},
 		},
 	},
 	{
@@ -105,9 +154,32 @@ var controlPieces = []Piece{
 	},
 	{
 		ID: "fields", Name: "Fields", Group: Controls,
-		Says: "A form's fields. Each is a label around its caption and its control. A plain select gets the site's own list by itself.",
+		Says: "A form's fields, each with its name over its control. A plain select gets the site's own list by itself.",
 		Narrow: []Form{
-			{"", "Two fields to a row, with the button across the whole width under them."},
+			{"", "The fields go under each other, each as wide as the form."},
+		},
+		Marks: []Mark{
+			{".form-grid", "holds the fields: as many to a row as fit"},
+			{".field", "a label around its name, its control and its hint"},
+			{".field.wide", "a field that takes the whole row"},
+			{".field-label", "the name"},
+			{".field-hint", "a short line under the control"},
+			{".check-row", "a label around a checkbox and its words"},
+			{".form-actions", "holds the buttons under the fields"},
+			{`{{template "options" .}}`, "inside a select: its choices, from module.Options. Pick marks the one in force, Known falls back to the first one"},
+		},
+		Data: module.Options{{Value: "jita", Label: "Jita"}, {Value: "amarr", Label: "Amarr"}}.Pick("amarr"),
+	},
+	{
+		ID: "settings", Name: "Settings", Group: Controls,
+		Says: "Choices that each need a sentence: what it is and what it does at the left, its control at the right. Use it for a page of settings, where Fields would leave the reader guessing. It measures itself, so it works in a panel or beside another one.",
+		Owns: []string{"l-settings", "l-setting", "l-setting--wide"},
+		Narrow: []Form{
+			{"", "The control moves under its words, as wide as the row."},
+		},
+		Marks: []Mark{
+			{".l-setting", "one row: a block with the label and a sentence, then the control. Point the control at its sentence with aria-describedby"},
+			{".l-setting--wide", "on a row: the control is always under its words, for a long text"},
 		},
 	},
 	{

@@ -28,7 +28,7 @@ type Profile struct {
 	// Lines are the secondary lines under the name (corporation,
 	// alliance), one each.
 	Lines []string
-	// Chips are short labelled facts under the lines (security
+	// Chips are short labeled facts under the lines (security
 	// status, birthday).
 	Chips []Stat
 	// Figures is the large tile row; Minor the smaller row under
@@ -44,7 +44,7 @@ type Profile struct {
 	HoursLabel string
 	Hours      []float64
 	HoursNote  string
-	// Facts are short labelled values in one row under the
+	// Facts are short labeled values in one row under the
 	// histogram, a column each.
 	Facts []Detail
 	// Foot is the address at the bottom left; Note the line at
@@ -194,8 +194,9 @@ func drawFramedPicture(img *image.RGBA, pic image.Image, x0, y0, side, r float64
 	}
 }
 
-// drawPicture fills a rounded square with a picture cropped to fill
-// it (panel colour where there is none).
+// drawPicture fills a rounded square with a picture cropped to fill it
+// (the panel's color where there is none). A small picture (a 64px item
+// icon) is not blown up past maxUpscale: it sits centered instead.
 func drawPicture(img *image.RGBA, pic image.Image, x0, y0, side, r float64, pal Palette) {
 	inner := roundRect(x0, y0, x0+side, y0+side, r)
 	if pic == nil {
@@ -214,7 +215,13 @@ func drawPicture(img *image.RGBA, pic image.Image, x0, y0, side, r float64, pal 
 	}
 	scaled := image.NewRGBA(image.Rect(0, 0, n, n))
 	xdraw.Draw(scaled, scaled.Bounds(), image.NewUniform(pal.Panel), image.Point{}, xdraw.Src)
-	xdraw.CatmullRom.Scale(scaled, scaled.Bounds(), pic, crop, xdraw.Over, nil)
+	dst := scaled.Bounds()
+	if s := crop.Dx(); s > 0 && float64(n)/float64(s) > maxUpscale {
+		d := int(float64(s) * maxUpscale)
+		off := (n - d) / 2
+		dst = image.Rect(off, off, off+d, off+d)
+	}
+	xdraw.CatmullRom.Scale(scaled, dst, pic, crop, xdraw.Over, nil)
 	ox, oy := int(x0), int(y0)
 	fill(img, inner, func(x, y float64) color.NRGBA {
 		px, py := int(x)-ox, int(y)-oy
@@ -226,7 +233,7 @@ func drawPicture(img *image.RGBA, pic image.Image, x0, y0, side, r float64, pal 
 	})
 }
 
-// drawChips sets labelled facts in rows of framed pills, wrapping
+// drawChips sets labeled facts in rows of framed pills, wrapping
 // to a new row at the right edge; a pill with no row left above
 // bottom is not drawn.
 func drawChips(img *image.RGBA, chips []Stat, x, y, right, bottom float64, pal Palette) {
@@ -296,7 +303,7 @@ func drawTiles(img *image.RGBA, stats []Stat, y0, h, figCap, right float64, pal 
 }
 
 // drawTile is one tile: a hairline frame on a faint fill, with a
-// wash of its colour from the top left and a solid left edge.
+// wash of its color from the top left and a solid left edge.
 func drawTile(img *image.RGBA, x0, y0, x1, y1 float64, k color.NRGBA, pal Palette) {
 	const r = 10.0
 	fill(img, roundRect(x0, y0, x1, y1, r), solid(alpha(pal.Text, .10)))
@@ -333,7 +340,7 @@ func drawShipPanel(img *image.RGBA, title string, rows []ProfileRow, x0, y0, x1,
 }
 
 // drawHoursPanel draws the 24-hour histogram, its axis and note,
-// then the labelled facts under it.
+// then the labeled facts under it.
 func drawHoursPanel(img *image.RGBA, p Profile, x0, y0, x1, y1 float64, pal Palette) {
 	drawPanelFrame(img, x0, y0, x1, y1, pal)
 	label := newText(display, 15, 3.5)

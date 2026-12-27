@@ -4,18 +4,21 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	discordmod "evesynapse/internal/app/discord"
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/standing"
 )
 
 // fakeDiscord stands in for Discord's API. It knows which account a
@@ -136,11 +139,7 @@ func (d *fakeDiscord) RoundTrip(req *http.Request) (*http.Response, error) {
 		if d.noList {
 			return respond(403, `{"message":"Missing Access"}`)
 		}
-		var ids []string
-		for id := range d.members[parts[1]] {
-			ids = append(ids, id)
-		}
-		sort.Strings(ids)
+		ids := slices.Sorted(maps.Keys(d.members[parts[1]]))
 		var out []string
 		for _, id := range ids {
 			joined, known := d.joined[parts[1]+" "+id]
@@ -214,7 +213,7 @@ func (d *fakeDiscord) held(guild, user string) string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	roles := append([]string(nil), d.members[guild][user]...)
-	sort.Strings(roles)
+	slices.Sort(roles)
 	return strings.Join(roles, ",")
 }
 
@@ -337,12 +336,12 @@ func (f *notifyFixture) joinCorp(characterID, corporationID int64, roles ...stri
 // in the alliance, and which corporation runs the alliance.
 func (f *notifyFixture) inAlliance(corporationID, allianceID, executor int64) {
 	f.t.Helper()
-	payload, _ := json.Marshal(corporationRecordPayload{
+	payload, _ := json.Marshal(module.CorporationRecordPayload{
 		Corp:     esi.Corporation{Name: "Corp", AllianceID: allianceID},
 		Alliance: esi.Alliance{Name: "The Alliance", ExecutorCorporationID: executor},
 	})
 	if err := f.q.SetCorporationRecord(f.ctx, db.SetCorporationRecordParams{
-		CorporationID: corporationID, Payload: string(payload), State: orgStateReady, FetchedAt: timeSet(notifyT0),
+		CorporationID: corporationID, Payload: string(payload), State: module.OrgStateReady, FetchedAt: module.TimeSet(notifyT0),
 	}); err != nil {
 		f.t.Fatal(err)
 	}
@@ -367,10 +366,10 @@ func (f *notifyFixture) setServer(cookie *http.Cookie, guild, linked, member, ch
 		f.t.Fatal(err)
 	}
 	if linked != "" {
-		f.addRule(cookie, guild, ruleLinked, linked)
+		f.addRule(cookie, guild, standing.RuleLinked, linked)
 	}
 	if member != "" {
-		f.addRule(cookie, guild, ruleMember, member)
+		f.addRule(cookie, guild, standing.RuleMember, member)
 	}
 	f.post(cookie, "/discord/servers/"+guild+"/save", url.Values{"ops_channel": {channel}})
 	_, body := getPage(f.t, f.app, cookie, "/discord/servers")
@@ -624,7 +623,7 @@ func TestDiscordServersAreSetUpByDirectors(t *testing.T) {
 		t.Fatal("a voice channel is offered for posting ops")
 	}
 	guild, err := f.q.GetDiscordGuild(f.ctx, discordCorpGuild)
-	if err != nil || guild.OwnerKind != ownerCorporation || guild.OwnerID != discordCorp || guild.AddedBy != f.userID {
+	if err != nil || guild.OwnerKind != standing.OwnerCorporation || guild.OwnerID != discordCorp || guild.AddedBy != f.userID {
 		t.Fatalf("stored server %+v, %v", guild, err)
 	}
 	// An ordinary "Connect Discord" return adds no server.
@@ -656,10 +655,10 @@ func TestDiscordServersAreSetUpByDirectors(t *testing.T) {
 		t.Fatalf("rules %q, want %q", rules(), want)
 	}
 	for name, bad := range map[string][2]string{
-		"a role of no server":         {ruleLinked, "300000000000000777"},
-		"the bot's own role":          {ruleMember, discordRoleBot},
-		"@everyone":                   {ruleLinked, discordCorpGuild},
-		"not an id":                   {ruleLinked, "@everyone"},
+		"a role of no server":         {standing.RuleLinked, "300000000000000777"},
+		"the bot's own role":          {standing.RuleMember, discordRoleBot},
+		"@everyone":                   {standing.RuleLinked, discordCorpGuild},
+		"not an id":                   {standing.RuleLinked, "@everyone"},
 		"a kind that does not exist":  {"admin", discordRoleMember},
 		"an in-game role made up":     {"eve_role:Emperor", discordRoleMember},
 		"another owner's corporation": {"corp:98000002", discordRoleMember},
@@ -679,7 +678,7 @@ func TestDiscordServersAreSetUpByDirectors(t *testing.T) {
 		}
 	}
 	// The same rule twice is one rule.
-	f.addRule(cookie, discordCorpGuild, ruleMember, discordRoleMember)
+	f.addRule(cookie, discordCorpGuild, standing.RuleMember, discordRoleMember)
 	if rules() != want {
 		t.Fatalf("a repeated rule was stored twice: %q", rules())
 	}
@@ -697,7 +696,7 @@ func TestDiscordServersAreSetUpByDirectors(t *testing.T) {
 		t.Fatal("another corporation's server is shown to an outsider")
 	}
 	f.post(theirs, "/discord/servers/"+discordCorpGuild+"/save", url.Values{"ops_channel": {""}})
-	f.post(theirs, "/discord/servers/"+discordCorpGuild+"/rules/add", url.Values{"who": {ruleLinked}, "role": {discordRoleMod}})
+	f.post(theirs, "/discord/servers/"+discordCorpGuild+"/rules/add", url.Values{"who": {standing.RuleLinked}, "role": {discordRoleMod}})
 	f.post(theirs, "/discord/servers/"+discordCorpGuild+"/rules/1/remove", url.Values{})
 	f.post(theirs, "/discord/servers/"+discordCorpGuild+"/remove", url.Values{})
 	if guild, err = f.q.GetDiscordGuild(f.ctx, discordCorpGuild); err != nil || guild.OpsChannel != discordOpsChannel || rules() != want {
@@ -723,7 +722,7 @@ func TestDiscordServersAreSetUpByDirectors(t *testing.T) {
 	// A director loses the role: the actions go with it.
 	f.joinCorp(f.ch.CharacterID, discordCorp)
 	f.post(cookie, "/discord/servers/"+discordCorpGuild+"/save", url.Values{"ops_channel": {""}})
-	f.post(cookie, "/discord/servers/"+discordCorpGuild+"/rules/add", url.Values{"who": {ruleLinked}, "role": {discordRoleMod}})
+	f.post(cookie, "/discord/servers/"+discordCorpGuild+"/rules/add", url.Values{"who": {standing.RuleLinked}, "role": {discordRoleMod}})
 	if guild, _ = f.q.GetDiscordGuild(f.ctx, discordCorpGuild); guild.OpsChannel != discordOpsChannel || rules() != want {
 		t.Fatal("a former director changed the server")
 	}
@@ -765,7 +764,7 @@ func TestDiscordAnnouncesNewOps(t *testing.T) {
 	}
 	mustContain(t, "the post", fake.messages[0],
 		discordOpsChannel+": ", "Structure @everyone bash", "Monday, Oct 12 19:00 EVE time", "Ferox",
-		"https://eve.example"+opURL(op))
+		"https://eve.example"+module.OpURL(op))
 	calls := fake.asked()
 	if n := discordmod.AnnounceOps(f.ctx, f.app, now.Add(2*time.Minute)); n != 0 || fake.asked() != calls {
 		t.Fatalf("second look posted %d and made %d more call(s)", n, fake.asked()-calls)
@@ -998,7 +997,7 @@ func TestDiscordServerRemoval(t *testing.T) {
 // plain page where the key is not one (the redirect the handlers
 // send back).
 func ownerAddress(path, key string) string {
-	if _, ok := parseOrgOwner(key); !ok {
+	if _, ok := standing.ParseOwner(key); !ok {
 		return path
 	}
 	return path + "?owner=" + url.QueryEscape(key)

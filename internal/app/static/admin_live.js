@@ -8,7 +8,6 @@
 (function () {
   "use strict";
 
-  var source = null, sourceURL = "";
   var fetching = false, again = false;
 
   function region() {
@@ -57,29 +56,9 @@
     });
   }
 
-  function closeLive() {
-    if (source) source.close();
-    source = null;
-    sourceURL = "";
-  }
-  function openLive() {
+  window.esLive.page(function () {
     var el = region();
     var url = el && el.getAttribute("data-admin-stream");
-    if (!url || !window.esLive) { closeLive(); return; }
-    if (source && sourceURL === url) return;
-    closeLive();
-    sourceURL = url;
-    source = window.esLive.stream(url, document.querySelector("h1 [data-live-pill]"), { sample: fetchBody });
-    if (!source) return;
-    // A dropped stream may have missed a sample: ask once on reconnect.
-    var first = true;
-    source.addEventListener("open", function () {
-      if (first) { first = false; return; }
-      fetchBody();
-    });
-  }
-
-  openLive();
-  document.addEventListener("evesynapse:content-ready", openLive);
-  document.addEventListener("evesynapse:content-will-swap", closeLive);
+    return url ? { url: url, pill: document.querySelector("h1 [data-live-pill]"), on: { sample: fetchBody }, back: fetchBody } : null;
+  });
 })();

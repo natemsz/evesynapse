@@ -29,7 +29,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sort"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -37,6 +37,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
@@ -110,12 +111,11 @@ const (
 	sweepBackoffMax  = 30 * time.Minute
 )
 
-// sweepRegionPace is one region's in-memory pacing state: its
-// failure backoff and its current page window. It lives on the
-// Application (sweepPace) in memory only, by design for this
-// hotfix: a restart forgets it and grants each region one fresh
-// attempt, which is harmless (the staged cursor on disk is what
-// protects progress).
+// sweepRegionPace is one region's in-memory pacing state: its failure
+// backoff and its current page window. It lives on the Application
+// (sweepPace) in memory only: a restart forgets it and grants each
+// region one fresh attempt, which is harmless (the staged cursor on disk
+// is what protects progress).
 type sweepRegionPace struct {
 	failures    int       // consecutive failed pages since the last success
 	nextAttempt time.Time // no fetch before this while failures > 0
@@ -287,9 +287,7 @@ const bookDiffChunk = 2000
 // writing only what differs from the stored rows: a row whose order
 // changed is upserted, a rank the book no longer fills and an item no
 // longer in the book are deleted, and an unchanged row is left as it
-// is. Readers date unchanged rows by the region's sweep stamp. (The
-// table was rewritten wholesale per changed item, about 806k rows an
-// hour on prod; Nate 2026-12-02: write only what changed.)
+// is. Readers date unchanged rows by the region's sweep stamp.
 func writeBookOrderDiff(ctx context.Context, tx pgx.Tx, regionID int64, full bool, changed, gone []int64, bookByType map[int64][]bookRow, now time.Time) (upserted, deleted int64, err error) {
 	for start := 0; start < len(changed); start += bookDiffChunk {
 		chunk := changed[start:min(start+bookDiffChunk, len(changed))]
@@ -502,7 +500,7 @@ func (app *Application) typicalAnchors(ctx context.Context, regionID int64, type
 			switch source {
 			case anchorTraded:
 				if app.historyMemOn() {
-					side.expect = tradedBand30d(app.histMem.get(marketKey{RegionID: regionID, TypeID: typeID}), today)
+					side.expect = tradedBand30d(app.histMem.get(module.MarketKey{RegionID: regionID, TypeID: typeID}), today)
 				}
 			case anchorValue:
 				side.expect = universeBand(universeBook, typeID, universe[typeID], buy)
@@ -559,10 +557,11 @@ func universeBand(book *hubBook, typeID int64, universe anchorFigures, buy bool)
 }
 
 // typeStations distills one item's book per place: bests, counts and
-// volumes on each side, over orders with a known place. A buy order whose min_volume exceeds the fill target (fill) counts in
-// the place's orders and volume but is never its best buy: the engine's
-// margin-scam rule (pricing.IsValidBuyOrder), so the scanner and the
-// item page read one best buy.
+// volumes on each side, over orders with a known place. A buy order
+// whose min_volume exceeds the fill target (fill) counts in the place's
+// orders and volume but is never its best buy: the engine's margin-scam
+// rule (pricing.IsValidBuyOrder), so the scanner and the item page read
+// one best buy.
 func typeStations(tb *typeBook, fill int64) map[int64]*stationAccum {
 	out := make(map[int64]*stationAccum)
 	for _, o := range tb.sells {
@@ -646,7 +645,7 @@ const pointTrendSeedKind = "point_trend_seed"
 
 // typicalTrimSeedKind prefixes the record of a region's one full
 // rewrite for its typicals: every typical became the trimmed median
-// (trimSide) and the rows gained far flags and expected ranges.
+// (trimSorted) and the rows gained far flags and expected ranges.
 const typicalTrimSeedKind = "typical_trim_seed"
 
 // pricingSeedKind prefixes the record of a region's one full rewrite
@@ -665,19 +664,19 @@ const pricingAnchorRewriteKind = "unified_pricing_anchor_rewrite_v1"
 // the watchlist and its alerts read them.
 const valueMovesSeedKind = "value_moves_seed_v3"
 
-// anchorsSeeded reports whether the one-time Layer 2 anchor seed has
-// run, remembered once seen.
-func (app *Application) anchorsSeeded(ctx context.Context) bool {
+// ranOnce reports whether a one-time job (pricingAnchorsSeedKind,
+// valueDailyBackfillKind) has run, remembered once seen.
+func (app *Application) ranOnce(ctx context.Context, kind string) bool {
 	app.regionSeededMu.Lock()
-	done := app.regionSeeded[pricingAnchorsSeedKind]
+	done := app.regionSeeded[kind]
 	app.regionSeededMu.Unlock()
 	if done {
 		return true
 	}
-	if _, err := app.queries.GetMarketFetchState(ctx, pricingAnchorsSeedKind); err != nil {
+	if _, err := app.queries.GetMarketFetchState(ctx, kind); err != nil {
 		return false
 	}
-	app.noteRegionSeeded(pricingAnchorsSeedKind)
+	app.noteRegionSeeded(kind)
 	return true
 }
 
@@ -710,7 +709,7 @@ func (app *Application) regionSeedDue(ctx context.Context, kind string, regionID
 // done.
 func (app *Application) markRegionSeeded(ctx context.Context, kind string, regionID int64) {
 	key := kind + "_" + strconv.FormatInt(regionID, 10)
-	app.recordMarketFetch(ctx, key, fetchStateOK, "")
+	app.recordMarketFetch(ctx, key, module.FetchStateOK, "")
 	app.noteRegionSeeded(key)
 }
 
@@ -742,8 +741,8 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 	pointSeed := app.regionSeedDue(ctx, pointTrendSeedKind, regionID)
 	trimSeed := app.regionSeedDue(ctx, typicalTrimSeedKind, regionID)
 	pricingSeed := app.regionSeedDue(ctx, pricingSeedKind, regionID)
-	anchorRewrite := app.anchorsSeeded(ctx) && app.regionSeedDue(ctx, pricingAnchorRewriteKind, regionID)
-	valueMovesSeed := app.valueDailyBackfilled(ctx) && app.regionSeedDue(ctx, valueMovesSeedKind, regionID)
+	anchorRewrite := app.ranOnce(ctx, pricingAnchorsSeedKind) && app.regionSeedDue(ctx, pricingAnchorRewriteKind, regionID)
+	valueMovesSeed := app.ranOnce(ctx, valueDailyBackfillKind) && app.regionSeedDue(ctx, valueMovesSeedKind, regionID)
 	anchorDirtySet := app.anchorStore.takeDirty(regionID)
 	if len(anchorDirtySet) > 0 {
 		defer func() {
@@ -769,8 +768,8 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 			}
 		}
 	}
-	sort.Slice(res.changed, func(i, j int) bool { return res.changed[i] < res.changed[j] })
-	sort.Slice(res.gone, func(i, j int) bool { return res.gone[i] < res.gone[j] })
+	slices.Sort(res.changed)
+	slices.Sort(res.gone)
 	res.written = len(res.changed)
 	if !res.full && len(res.changed) == 0 && len(res.gone) == 0 {
 		// Nothing moved, so no stats rewrite: the sweep still
@@ -781,7 +780,7 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 		}
 		app.noteRegionVerified(regionID, now)
 		res.sweptAt = now
-		app.recordMarketFetch(ctx, regionSweepKind(regionID), fetchStateOK, "")
+		app.recordMarketFetch(ctx, regionSweepKind(regionID), module.FetchStateOK, "")
 		return res, nil
 	}
 	touched := append(append([]int64(nil), res.changed...), res.gone...)
@@ -1287,7 +1286,7 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 	app.noteRegionVerified(regionID, now)
 	res.sweptAt = now
 	if heatWritten {
-		app.heatLive.publish(regionID, now)
+		app.publishHeatSweep(regionID, now)
 	}
 	if !moversAt.IsZero() {
 		app.noteMoversBuilt(regionID, moversAt)
@@ -1324,7 +1323,7 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 			app.hubConfirmMu.Unlock()
 		}
 	}
-	app.recordMarketFetch(ctx, regionSweepKind(regionID), fetchStateOK, "")
+	app.recordMarketFetch(ctx, regionSweepKind(regionID), module.FetchStateOK, "")
 	return res, nil
 }
 
@@ -1469,7 +1468,7 @@ func (app *Application) rebuildDirtyMovers(ctx context.Context, now time.Time) {
 		}
 	}
 	m.mu.Unlock()
-	sort.Slice(due, func(i, j int) bool { return due[i] < due[j] })
+	slices.Sort(due)
 	for _, regionID := range due {
 		if ctx.Err() != nil {
 			return

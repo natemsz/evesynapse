@@ -1,6 +1,7 @@
 package piplanner
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"database/sql"
@@ -10,7 +11,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -169,7 +170,7 @@ func HandleSolve(deps module.Deps) http.HandlerFunc {
 			return
 		}
 		deps.NoteActivity("pi_plan")
-		if r.Header.Get("X-Requested-With") == "XMLHttpRequest" {
+		if module.FromScript(r) {
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(map[string]string{"token": token, "url": "/industry/pi/?plan=" + token + "#plan"})
 			return
@@ -360,7 +361,7 @@ func existingColonies(ctx context.Context, deps module.Deps, chars []db.Characte
 	var ids []int64
 	for _, ch := range chars {
 		var colonies esi.Colonies
-		if !deps.LoadCorpSnapshot(ctx, ch.CharacterID, esi.SnapPlanets, &colonies) {
+		if !deps.LoadSnapshot(ctx, ch.CharacterID, esi.SnapPlanets, &colonies) {
 			continue
 		}
 		for _, c := range colonies {
@@ -384,7 +385,7 @@ func existingColonies(ctx context.Context, deps module.Deps, chars []db.Characte
 			continue
 		}
 		var layout esi.PlanetLayout
-		if !deps.LoadCorpSnapshot(ctx, o.ch.CharacterID, esi.PlanetLayoutKind(o.colony.PlanetID), &layout) {
+		if !deps.LoadSnapshot(ctx, o.ch.CharacterID, esi.PlanetLayoutKind(o.colony.PlanetID), &layout) {
 			continue
 		}
 		sh := shape[o.colony.PlanetID]
@@ -409,7 +410,7 @@ func existingColonies(ctx context.Context, deps module.Deps, chars []db.Characte
 			RadiusKm: radius, Existing: col, OwnerID: o.ch.CharacterID, Peak: peak,
 		})
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	slices.SortStableFunc(out, func(a, b piplan.Candidate) int { return cmp.Compare(a.Name, b.Name) })
 	return out
 }
 
@@ -444,7 +445,6 @@ type catalog struct {
 	Labels     map[piplan.PinKind]string   `json:"labels"`
 	Programs   []float64                   `json:"programs"`
 	MaxHeads   int                         `json:"maxHeads"`
-	MinSep     float64                     `json:"minSep"`
 	Step       float64                     `json:"step"`
 	PeakAssume float64                     `json:"peakAssume"`
 }
@@ -463,7 +463,7 @@ func buildCatalog() {
 	c := catalog{
 		Yields: piplan.PlanetYields, Recipes: map[string][]string{}, Tiers: map[string]string{},
 		Holds: map[string][]piplan.PinKind{}, Labels: map[piplan.PinKind]string{},
-		Programs: piplan.ProgramLengths, MaxHeads: piplan.MaxHeads, MinSep: piplan.MinPinSeparation,
+		Programs: piplan.ProgramLengths, MaxHeads: piplan.MaxHeads,
 		Step: 0.0125, PeakAssume: piplan.DefaultPeakPerHead,
 	}
 	for name, s := range piplan.Schematics {
@@ -471,7 +471,7 @@ func buildCatalog() {
 		c.Recipes[k] = append(c.Recipes[k], name)
 	}
 	for k := range c.Recipes {
-		sort.Strings(c.Recipes[k])
+		slices.Sort(c.Recipes[k])
 	}
 	for name, cm := range piplan.AllCommodities {
 		c.Tiers[name] = string(cm.Tier)

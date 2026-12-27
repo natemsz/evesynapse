@@ -3,9 +3,11 @@ package app
 import (
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 	"strconv"
 	"time"
+
+	"evesynapse/internal/humanize"
 )
 
 func init() {
@@ -100,9 +102,9 @@ func upkeepMeterFor(it upkeepItem, name string, now time.Time) upkeepMeter {
 	case it.Urgent || left <= 0:
 		m.Pct, m.Tone, m.Text = 0, "bad", it.Text+", past due"
 	case left < 48*time.Hour:
-		m.Tone, m.Text = "warn", it.Text+", "+humanDuration(left)+" left"
+		m.Tone, m.Text = "warn", it.Text+", "+humanize.Duration(left)+" left"
 	default:
-		m.Text = it.Text + ", " + humanDuration(left) + " left"
+		m.Text = it.Text + ", " + humanize.Duration(left) + " left"
 	}
 	if m.Pct > 100 {
 		m.Pct = 100
@@ -112,7 +114,7 @@ func upkeepMeterFor(it upkeepItem, name string, now time.Time) upkeepMeter {
 
 // sortUpkeepMeters puts the soonest deadline first.
 func sortUpkeepMeters(ms []upkeepMeter) {
-	sort.SliceStable(ms, func(i, j int) bool { return ms[i].at.Before(ms[j].at) })
+	slices.SortStableFunc(ms, func(a, b upkeepMeter) int { return a.at.Compare(b.at) })
 }
 
 // Soon is the wide form's deadlines: the soonest three.

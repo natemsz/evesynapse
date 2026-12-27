@@ -1,90 +1,56 @@
-/* Communities: the directory and one community's page. Layout comes
-   from the framework; this sheet styles the content inside it. */
+/* Communities: the directory, one community's page and its settings.
+   Layout comes from the framework; this sheet styles the content. */
 
-.cm-page { --l-side: 19rem; display: flex; flex-direction: column; gap: var(--space-4); }
-.cm-page .l-panel > h2 { margin: 0 0 var(--space-3); }
+.cm-page { --l-side: 19rem; }
+.cm-page .l-cards { --l-card: 17rem; }
 .cm-split { align-items: flex-start; }
-.cm-split > * { box-sizing: border-box; }
-.cm-about { margin: 0; max-width: 70ch; white-space: pre-line; overflow-wrap: anywhere; }
+.cm-about { max-width: 70ch; white-space: pre-line; overflow-wrap: anywhere; }
+.cm-card-about { margin: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
 
-.cm-empty { margin: 0; color: var(--muted); }
-.cm-sub { display: block; color: var(--muted); font-size: var(--fs-xs); }
-.cm-table-box { min-width: 0; overflow-x: auto; }
-.cm-table { width: 100%; }
-.cm-date { white-space: nowrap; }
-.cm-table td { vertical-align: top; }
+.cm-page .l-panel-head > search { flex: 0 1 24rem; min-width: 0; }
+.cm-search { display: flex; gap: var(--space-2); }
+.cm-search input[type="search"] { flex: 1 1 13rem; width: 100%; min-width: 0; }
 
-.cm-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-2); }
-.cm-search .field-label { grid-column: 1 / -1; }
-.cm-search input[type="search"] { width: 100%; min-width: 0; box-sizing: border-box; }
-
-.cm-mine { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: var(--space-2); }
-.cm-mine li { padding: var(--space-2) var(--space-3); background: var(--surface-inset); border: 1px solid var(--hairline); border-radius: var(--r-md); min-width: 0; overflow-wrap: anywhere; }
-.cm-mine li { display: flex; flex-direction: column; gap: 0.2rem; box-shadow: inset 3px 0 0 var(--accent); }
-.cm-mine-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-2); }
-.cm-mine-links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin-top: var(--space-1); font-size: var(--fs-sm); }
-
-.cm-side { display: flex; flex-direction: column; gap: var(--space-4); }
-.cm-settings > summary { cursor: pointer; }
-.cm-settings > summary h2 { display: inline; margin: 0; }
-.cm-settings[open] > summary { margin-bottom: var(--space-3); }
+/* The side of a community's page: your characters in it, its fleet
+   record and its doctrines. */
 .cm-next { display: flex; flex-direction: column; gap: var(--space-3); }
-.cm-next > h2 { margin-bottom: 0; }
-.cm-next p { margin: 0; }
+.cm-next > :is(h2, p) { margin: 0; }
 .cm-next .btn { text-align: center; }
-.cm-doctrines { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
-.cm-doctrines small { color: var(--muted); font-size: var(--fs-xs); }
-.cm-stack { display: flex; flex-direction: column; gap: var(--space-2); }
-.cm-stack form, .cm-stack .btn, .cm-stack button { width: 100%; box-sizing: border-box; }
-.cm-stack.cm-row { flex-direction: row; flex-wrap: wrap; margin-top: var(--space-3); }
-.cm-stack.cm-row > * { width: auto; }
-.cm-pilot { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--hairline); }
-
 .cm-place { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
 .cm-place small { display: block; color: var(--muted); font-size: var(--fs-xs); }
+.cm-doctrines { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.cm-doctrines small { color: var(--muted); font-size: var(--fs-xs); }
+.cm-pilot { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--hairline); }
+.cm-stack { display: flex; flex-direction: column; gap: var(--space-2); }
+.cm-stack :is(form, .btn) { width: 100%; }
 
-.cm-form { display: flex; flex-direction: column; gap: var(--space-3); max-width: 38rem; }
-.cm-form textarea { resize: vertical; }
+.cm-form { display: flex; flex-direction: column; gap: var(--space-3); }
 .cm-form > button { align-self: flex-start; }
-.cm-choices { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.cm-start-modal { width: min(36rem, 100%); }
+.cm-start-modal .cm-form { padding: 0; }
+.cm-choices { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
 .cm-choices label, .cm-check { display: flex; align-items: flex-start; gap: var(--space-2); cursor: pointer; }
 .cm-choices input, .cm-check input { flex: none; margin-top: 0.2em; accent-color: var(--accent); }
 .cm-choices small { display: block; color: var(--muted); font-size: var(--fs-xs); }
+.cm-link { display: flex; gap: var(--space-2); }
+.cm-link input { flex: 1 1 0; min-width: 0; }
 
 .cm-managers { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
 .cm-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); }
-.cm-tools search { flex: 0 1 24rem; min-width: 0; }
-
-.cm-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-.cm-actions form { margin: 0; }
-.cm-table td > .cm-actions { flex-wrap: nowrap; }
-.cm-table.is-narrow td > .cm-actions { flex-wrap: wrap; }
-.cm-manage > summary { cursor: pointer; color: var(--gold); }
-.cm-manage[open] > summary { margin-bottom: var(--space-2); }
-
-.cm-invite { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2); margin-top: var(--space-3); max-width: 38rem; }
-.cm-invite .field { flex: 1 1 18rem; }
-
-/* The directory: listed communities as cards, the head holding the
-   search and the way to start one. */
-.cm-page .l-head-act search { flex: 0 1 18rem; min-width: 11rem; }
-.cm-page .l-head-act > .btn { flex: none; }
-.cm-note { margin: 0; color: var(--muted); }
-.cm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
-.cm-card { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--r-xs); background: var(--surface-inset); }
-.cm-card-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-2); }
-.cm-card-name { overflow-wrap: anywhere; }
-.cm-card-about { margin: 0; color: var(--text); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
-.cm-start-modal { width: min(36rem, 100%); }
-.cm-start-modal .cm-form { padding: 0; }
-.cm-jump { margin: 0 0 var(--space-3); }
+.cm-tools search { flex: 1 1 16rem; max-width: 24rem; min-width: 0; }
 
 /* The member list keeps its columns where they are when a row's Manage
    opens: the widths are set, and the actions wrap inside their cell, so
    the row only grows taller. */
-.cm-members { table-layout: fixed; min-width: 38rem; }
-.cm-members td { overflow-wrap: anywhere; }
+.cm-members { table-layout: fixed; width: 100%; min-width: 38rem; }
+.cm-members td { vertical-align: middle; overflow-wrap: anywhere; }
 .cm-col-place { width: 7.5rem; }
 .cm-col-date { width: 7rem; }
 .cm-col-manage { width: 12rem; }
-.cm-members .cm-manage .cm-actions { flex-wrap: wrap; }
+.cm-date { white-space: nowrap; }
+.cm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-1); }
+.cm-actions form { margin: 0; }
+.cm-manage { text-align: right; }
+.cm-manage > summary { list-style: none; }
+.cm-manage > summary::-webkit-details-marker { display: none; }
+.cm-manage[open] > summary { margin-bottom: var(--space-2); }

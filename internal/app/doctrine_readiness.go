@@ -1,19 +1,21 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/fitview"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // Doctrine readiness: for every account, which of its
@@ -95,7 +97,7 @@ func fitTypes(shipTypeID int64, doc fitview.FitDoc) []int64 {
 	for _, id := range doc.Implants {
 		add(id)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	slices.Sort(out)
 	return out
 }
 
@@ -139,20 +141,14 @@ func pilotGap(p readinessPilot, need map[int64]int64, rank map[int64]float64, sk
 		if r <= 0 {
 			r = 1
 		}
-		left := spAtLevel(r, lvl) - p.SP[skill]
-		if left < 0 {
-			left = 0
-		}
+		left := max(spAtLevel(r, lvl)-p.SP[skill], 0)
 		g.SP += left
 		misses = append(misses, miss{name: skillName(skill) + " " + esi.RomanLevel(int(lvl)), sp: left})
 	}
 	g.MissingN = len(misses)
 	// The biggest gaps first: what the pilot would train longest.
-	sort.Slice(misses, func(i, j int) bool {
-		if misses[i].sp != misses[j].sp {
-			return misses[i].sp > misses[j].sp
-		}
-		return misses[i].name < misses[j].name
+	slices.SortFunc(misses, func(a, b miss) int {
+		return cmp.Or(cmp.Compare(b.sp, a.sp), cmp.Compare(a.name, b.name))
 	})
 	names := make([]string, 0, readinessMissingShown)
 	for i, m := range misses {
@@ -259,13 +255,13 @@ func (app *Application) refreshDoctrineReadiness(ctx context.Context, userID int
 	for i, c := range chars {
 		charIDs[i] = c.CharacterID
 	}
-	sort.Slice(charIDs, func(i, j int) bool { return charIDs[i] < charIDs[j] })
+	slices.Sort(charIDs)
 	owners := app.DoctrineOwners(ctx, userID)
 	keys := make([]string, 0, len(owners))
 	for _, o := range owners {
 		keys = append(keys, o.Kind+":"+strconv.FormatInt(o.ID, 10))
 	}
-	sort.Strings(keys)
+	slices.Sort(keys)
 	fp, err := app.queries.DoctrineFitsFingerprint(ctx, keys)
 	if err != nil {
 		logging.Errorf("worker: doctrine readiness fits of user %d: %v", userID, err)

@@ -2,18 +2,19 @@ package app
 
 import (
 	"errors"
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/humanize"
 	"html/template"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -76,9 +77,6 @@ type adminView struct {
 	Characters   string
 	Parked       string
 	AnyParked    bool
-	// Analytics is the first-party analytics section
-	// (admin_analytics.go), built on every admin page load.
-	Analytics *analyticsView
 	// The anonymous-market switch (market_anon.go): its live
 	// state, and whether a stored setting (rather than the
 	// MARKET_ANON boot default) is what decides it.
@@ -154,7 +152,7 @@ func (app *Application) handleAdmin(w http.ResponseWriter, r *http.Request) {
 	data.AdminOverview.Live = newAdminLive("/admin/", data.AdminOverview.Range, rev)
 	if isAdminLivePoll(r) {
 		w.Header().Set("Cache-Control", "no-store")
-		app.renderFragment(w, "admin.html", "admin-overview-live", data)
+		app.RenderFragment(w, "admin.html", "admin-overview-live", data)
 		return
 	}
 	data.SectionTabs = adminTabs("overview")
@@ -184,7 +182,7 @@ func (app *Application) handleAdminAccounts(w http.ResponseWriter, r *http.Reque
 		data.Error = "Could not load admin data; check the server log."
 	} else {
 		for _, row := range rows {
-			view.Newest = append(view.Newest, adminAccountRow{ID: row.ID, Created: rfc3339(row.CreatedAt), LastSeen: rfc3339(row.LastSeenAt), Characters: row.Characters})
+			view.Newest = append(view.Newest, adminAccountRow{ID: row.ID, Created: module.RFC3339(row.CreatedAt), LastSeen: module.RFC3339(row.LastSeenAt), Characters: row.Characters})
 		}
 	}
 
@@ -198,9 +196,9 @@ func (app *Application) handleAdminAccounts(w http.ResponseWriter, r *http.Reque
 			rows, view.EmptyMore = rows[:adminEmptyListed], true
 		}
 		for _, row := range rows {
-			acct := adminAccountRow{ID: row.ID, Created: rfc3339(row.CreatedAt), LastSeen: rfc3339(row.LastSeenAt)}
+			acct := adminAccountRow{ID: row.ID, Created: module.RFC3339(row.CreatedAt), LastSeen: module.RFC3339(row.LastSeenAt)}
 			if row.DeleteAfter.Valid {
-				acct.DeleteAfter = rfc3339(row.DeleteAfter.Time)
+				acct.DeleteAfter = module.RFC3339(row.DeleteAfter.Time)
 			}
 			view.Empty = append(view.Empty, acct)
 		}
@@ -230,13 +228,13 @@ func (app *Application) handleAdminAccounts(w http.ResponseWriter, r *http.Reque
 			logging.Errorf("admin: account %d: %v %v", accountID, uerr, cerr)
 			data.Error = "Could not load that account; check the server log."
 		default:
-			account := &adminAccountView{ID: user.ID, Created: rfc3339(user.CreatedAt), LastSeen: rfc3339(user.LastSeenAt), Own: user.ID == app.userID(ctx), Admin: app.adminAmong(characters)}
+			account := &adminAccountView{ID: user.ID, Created: module.RFC3339(user.CreatedAt), LastSeen: module.RFC3339(user.LastSeenAt), Own: user.ID == app.userID(ctx), Admin: app.adminAmong(characters)}
 			for _, ch := range characters {
 				row := adminCharacterRow{
 					ID: ch.CharacterID, Name: ch.Name, Found: ch.CharacterID == foundID,
 					TokenExpiry: rfc3339Or(ch.TokenExpiry, "—"), Scopes: strings.Fields(ch.Scopes),
 				}
-				if characterSyncs(ch) {
+				if module.CharacterSyncs(ch) {
 					row.Tier = app.tierOf(ch, now).String()
 				} else {
 					row.Parked = linkStateWords(ch.LinkState)

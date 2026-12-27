@@ -1,23 +1,24 @@
 package contracts
 
 import (
+	"cmp"
 	"context"
 	"errors"
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/humanize"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"math"
 	"net/http"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
 
-	"evesynapse/internal/esi"
-	"evesynapse/internal/logging"
+	json "github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
+	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
+	"evesynapse/internal/logging"
 )
 
 // ---------------------------------------------------------------------------
@@ -72,7 +73,7 @@ type contractRow struct {
 	ID   int64
 	Href string // this contract in the inspector
 	On   bool
-	// Tone colours the status pill: good while outstanding, info
+	// Tone colors the status pill: good while outstanding, info
 	// while a courier is in progress, bad once expired or failed,
 	// "" when finished.
 	Tone string
@@ -102,14 +103,6 @@ type contractRow struct {
 	MoreItems int
 }
 
-// contractFilter is one filter chip over the list.
-type contractFilter struct {
-	Label string
-	Href  string
-	Count int
-	On    bool
-}
-
 // contractsView is the Contracts page body.
 type contractsView struct {
 	CharacterName string
@@ -125,8 +118,8 @@ type contractsView struct {
 
 	// Kinds and Whose are the filter chips (?kind=, ?whose=); Total
 	// is every contract shown before a filter.
-	Kinds []contractFilter
-	Whose []contractFilter
+	Kinds []module.NavLink
+	Whose []module.NavLink
 	Total int
 }
 
@@ -173,15 +166,11 @@ func contractShows(row contractRow) []string {
 	return keys
 }
 
-func containsShow(keys []string, show string) bool {
-	return slices.Contains(keys, show)
-}
-
 // contractFilters builds the chips: All plus every type, then every
 // whose-filter, each with its count. A chip with nothing behind it
 // stays off the bar unless it is the one in force.
-func contractFilters(base, show string, total int, counts map[string]int, party contractParty) (kinds, whose []contractFilter) {
-	kinds = append(kinds, contractFilter{Label: "All", Href: base, Count: total, On: show == ""})
+func contractFilters(base, show string, total int, counts map[string]int, party contractParty) (kinds, whose []module.NavLink) {
+	kinds = append(kinds, module.NavLink{Label: "All", Href: base, Count: esi.FormatInt(int64(total)), Active: show == ""})
 	for i, s := range contractShowOrder {
 		if counts[s.key] == 0 && show != s.key {
 			continue
@@ -190,7 +179,7 @@ func contractFilters(base, show string, total int, counts map[string]int, party 
 		if party.CorpID > 0 {
 			label = strings.Replace(label, "you", "the corporation", 1)
 		}
-		f := contractFilter{Label: label, Href: base + "&show=" + s.key, Count: counts[s.key], On: show == s.key}
+		f := module.NavLink{Label: label, Href: base + "&show=" + s.key, Count: esi.FormatInt(int64(counts[s.key])), Active: show == s.key}
 		if i < 4 {
 			kinds = append(kinds, f)
 		} else {
@@ -297,7 +286,7 @@ func (app *mod) handleCorpContracts(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := &PageData{ShellData: app.deps.PageShell(ctx)}
 
-	sel, ok, err := app.deps.PickCorpPage(ctx, r)
+	sel, ok, err := app.deps.PickCorpPage(ctx, r, esi.SnapCorpContracts)
 	if err != nil {
 		logging.Errorf("corp contracts: pick character: %v", err)
 		data.Error = "Could not load corporation data; check the server log."
@@ -308,7 +297,7 @@ func (app *mod) handleCorpContracts(w http.ResponseWriter, r *http.Request) {
 		app.deps.Render(ctx, w, http.StatusOK, "corp_contracts.html", data)
 		return
 	}
-	data.CorpChars = sel.Links
+	data.CorpOptions = sel.Corps
 	head := &corpContractsView{CorpViewBase: sel.Base}
 	data.CorpContracts = head
 
@@ -359,7 +348,7 @@ func (p contractParty) whose(c esi.Contract) (mine, toMe, forCorp bool) {
 // filter in force.
 func (app *mod) fillContracts(ctx context.Context, view *contractsView, contracts esi.Contracts, party contractParty, base, show string, picked int64) {
 	// Newest issued first.
-	sort.SliceStable(contracts, func(i, j int) bool { return contracts[i].DateIssued > contracts[j].DateIssued })
+	slices.SortStableFunc(contracts, func(a, b esi.Contract) int { return cmp.Compare(b.DateIssued, a.DateIssued) })
 	if len(contracts) > maxContractsShown {
 		view.Cut = len(contracts) - maxContractsShown
 		contracts = contracts[:maxContractsShown]
@@ -448,7 +437,7 @@ func (app *mod) fillContracts(ctx context.Context, view *contractsView, contract
 		for _, key := range contractShows(row) {
 			counts[key]++
 		}
-		if show != "" && !containsShow(contractShows(row), show) {
+		if show != "" && !slices.Contains(contractShows(row), show) {
 			continue
 		}
 		row.Href = view.ListHref + "&contract=" + strconv.FormatInt(c.ContractID, 10)

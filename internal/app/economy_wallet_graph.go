@@ -2,13 +2,16 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/balancechart"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"time"
 
+	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/app/module"
+	"evesynapse/internal/balancechart"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
 )
@@ -52,15 +55,7 @@ type walletGraphView struct {
 	CharID  int64
 	PollURL string // set only while pending
 	Range   string // the active range key ("" = all recorded history)
-	Ranges  []walletGraphRange
-}
-
-// walletGraphRange is one range choice on the balance-history chart.
-type walletGraphRange struct {
-	Key   string
-	Label string
-	Href  string
-	On    bool
+	Ranges  []module.NavLink
 }
 
 // walletRangeCutoff resolves a range key to its window start;
@@ -78,29 +73,28 @@ func walletRangeCutoff(key string, now time.Time) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-func walletGraphRanges(characterID int64, active string) []walletGraphRange {
+func walletGraphRanges(characterID int64, active string) []module.NavLink {
 	href := func(key string) string {
 		if key == "" {
 			return fmt.Sprintf("/wallet/?character=%d", characterID)
 		}
 		return fmt.Sprintf("/wallet/?character=%d&range=%s", characterID, key)
 	}
-	out := make([]walletGraphRange, 0, 4)
-	for _, r := range []struct{ key, label string }{
-		{"30d", "30 days"}, {"12w", "12 weeks"}, {"ytd", "Year to date"}, {"", "All"},
-	} {
-		out = append(out, walletGraphRange{Key: r.key, Label: r.label, Href: href(r.key), On: r.key == active})
-	}
-	return out
+	return module.Options{
+		{Value: "30d", Label: "30 days"},
+		{Value: "12w", Label: "12 weeks"},
+		{Value: "ytd", Label: "Year to date"},
+		{Value: "", Label: "All"},
+	}.Links(active, href)
 }
 
-// attachWalletGraph builds the section from stored rows: the
+// AttachWalletGraph builds the section from stored rows: the
 // journal snapshot the page already decoded, the character's
 // daily samples, and the current wallet snapshot as the "now"
 // point. journalLoaded says the journal snapshot itself landed;
 // a recorded journal fetch failure also settles the section (the
 // pending state must not poll forever behind a dead scope).
-func (app *Application) attachWalletGraph(ctx context.Context, userID, characterID int64, journal esi.WalletJournal, journalLoaded bool, rangeKey string) *walletGraphView {
+func (app *Application) AttachWalletGraph(ctx context.Context, userID, characterID int64, journal esi.WalletJournal, journalLoaded bool, rangeKey string) any {
 	now := time.Now()
 	cutoff, bounded := walletRangeCutoff(rangeKey, now)
 	if !bounded {
@@ -222,8 +216,8 @@ func newKPITrend(now, then float64, since string) *kpiTrend {
 	}
 	return &kpiTrend{
 		Up:    pct > 0,
-		Delta: fmt.Sprintf("%s (%+.1f%%)", iskCompactSigned(now-then), pct),
-		Text:  fmt.Sprintf("%s ISK (%+.1f%%) over %s", iskCompactSigned(now-then), pct, since),
+		Delta: fmt.Sprintf("%s (%+.1f%%)", humanize.ISKCompactSigned(now-then), pct),
+		Text:  fmt.Sprintf("%s ISK (%+.1f%%) over %s", humanize.ISKCompactSigned(now-then), pct, since),
 		Since: since,
 	}
 }

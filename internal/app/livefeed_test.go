@@ -27,11 +27,11 @@ func TestLiveFeedHubPinsNonBlockingPublishAndScope(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	all, ok := app.killLive.subscribe("", 0, false, false, nil)
+	all, ok := app.killLive.subscribe("", maxLiveFeedSubscribers, killWatch{})
 	if !ok {
 		t.Fatal("unscoped subscribe refused")
 	}
-	other, ok := app.killLive.subscribe("system", 30000144, false, false, nil)
+	other, ok := app.killLive.subscribe("", maxLiveFeedSubscribers, killWatch{kind: "system", id: 30000144})
 	if !ok {
 		t.Fatal("scoped subscribe refused")
 	}
@@ -42,13 +42,16 @@ func TestLiveFeedHubPinsNonBlockingPublishAndScope(t *testing.T) {
 	}
 	select {
 	case frame := <-all.ch:
-		var row killRow
+		var row killLiveEvent
 		data := strings.TrimSpace(string(frame[len("event:kill\ndata:"):]))
 		if err := json.Unmarshal([]byte(data), &row); err != nil {
-			t.Fatalf("kill event is not a killRow: %v", err)
+			t.Fatalf("kill event is not a killLiveEvent: %v", err)
 		}
 		if row.ID != 700011 || row.SystemName != "Jita" {
 			t.Errorf("kill event row id=%d system=%q, want 700011 in Jita", row.ID, row.SystemName)
+		}
+		if !strings.Contains(row.HTML, `data-kill-id="700011"`) {
+			t.Errorf("kill event carries no list row: %q", row.HTML)
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("no kill event on the unscoped stream within 5s")
@@ -63,11 +66,11 @@ func TestLiveFeedHubPinsNonBlockingPublishAndScope(t *testing.T) {
 	// fill its channel, then ingest again and require the ingest
 	// to finish. The kill is dropped for that subscriber, not
 	// queued behind it.
-	slow, ok := app.killLive.subscribe("", 0, false, false, nil)
+	slow, ok := app.killLive.subscribe("", maxLiveFeedSubscribers, killWatch{})
 	if !ok {
 		t.Fatal("slow subscribe refused")
 	}
-	for i := 0; i < liveFeedChanCap; i++ {
+	for range liveFeedChanCap {
 		slow.ch <- []byte("x")
 	}
 	done := make(chan error, 1)
@@ -91,7 +94,7 @@ func TestLiveFeedHubPinsNonBlockingPublishAndScope(t *testing.T) {
 	// at insert time: the value is unknown until the appraisal
 	// lands, so the insert publishes nothing to it and the pricing
 	// publishes the whole kill.
-	bigSub, ok := app.killLive.subscribe("", 0, true, false, nil)
+	bigSub, ok := app.killLive.subscribe("", maxLiveFeedSubscribers, killWatch{big: true})
 	if !ok {
 		t.Fatal("big subscribe refused")
 	}
@@ -120,7 +123,7 @@ func TestLiveFeedHubPinsNonBlockingPublishAndScope(t *testing.T) {
 	app.killLive.unsubscribe(other)
 	app.killLive.unsubscribe(slow)
 	app.killLive.unsubscribe(bigSub)
-	if n := app.killLive.count(); n != 0 {
+	if n := app.killLive.Subscribers(); n != 0 {
 		t.Errorf("hub holds %d subscribers after unsubscribe, want 0", n)
 	}
 }

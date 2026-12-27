@@ -118,7 +118,7 @@ function install(opts) {
       search: "",
       set href(v) { net.navigated.push(v); }
     },
-    history: { replaceState(_s, _t, url) { net.replaced.push(url); } },
+    EveSynapseContent: { keepScroll(url) { net.replaced.push(url); } },
     fetch(url) {
       net.fetches.push(url);
       return Promise.resolve({ ok: true, text() { return Promise.resolve("PAGE"); } });

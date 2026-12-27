@@ -33,7 +33,7 @@
   </div>
 
   {{if .Tiles}}
-  <div class="l-tiles sov-tiles l-root">
+  <div class="l-split l-focus sov-tiles l-root">
     {{range .Tiles}}<a class="l-stat{{if .Tone}} {{.Tone}}{{end}}" href="{{.Href}}"><span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span><span class="l-stat-sub">{{.Sub}}</span></a>{{end}}
   </div>
   {{end}}
@@ -47,19 +47,19 @@
          contest. */}}
     <section class="l-panel sov-panel" id="sov-contests" aria-labelledby="sov-contests-h" data-sov-fights{{if .Contests}} data-live{{end}}>
       <div class="sov-ph">
-        <h2 id="sov-contests-h">Live contests{{if .ContestTotal}} <span class="sov-count">{{.ContestTotal}}</span>{{end}}</h2>
+        <h2 id="sov-contests-h">Live contests{{if .ContestTotal}} <span class="cnt">{{.ContestTotal}}</span>{{end}}</h2>
         <span class="badge kill sov-live-pill" data-live-pill role="status" hidden>Live</span>
         {{if gt .ContestTotal 3}}<input class="sov-search" type="search" placeholder="Filter by system, region or alliance" aria-label="Filter live contests" data-table-filter="sov-contests-t" data-row-class="sov-row">{{end}}
       </div>
       {{if .Contests}}
       <div class="tw sov-tw" tabindex="0" role="region" aria-labelledby="sov-contests-h">
       <table id="sov-contests-t" class="sov-t" data-narrow="cards">
-        <thead><tr><th>System</th><th>Defender</th><th>ADM</th><th data-col="figure">Defender vs attackers</th><th data-col="figure">Fight</th><th data-col="figure">Timer</th></tr></thead>
+        <thead><tr><th>System</th><th>Defender</th><th>ADM</th><th>Defender vs attackers</th><th>Fight</th><th data-col="figure">Timer</th></tr></thead>
         <tbody>{{range .Contests}}{{template "sov-contest" .}}{{end}}</tbody>
         {{if .ContestsMore}}<tbody id="sov-contests-more" data-wmore>{{range .ContestsMore}}{{template "sov-contest" .}}{{end}}</tbody>{{end}}
       </table>
       </div>
-      {{if .ContestsMore}}<button type="button" class="btn btn-quiet sov-more" data-expand="sov-contests-more"><span class="sov-more-c">Show all {{.ContestTotal}}</span><span class="sov-more-o">Show fewer</span></button>{{end}}
+      {{if .ContestsMore}}<button type="button" class="btn btn-quiet" data-expand="sov-contests-more" data-less="Show fewer">Show all {{.ContestTotal}}</button>{{end}}
       <p class="sov-note">A contest ends when one side reaches 100%. Fight counts the kills the defending alliance took part in, in the contested constellation, from an hour before the timer: open it to see them.</p>
       {{else}}
       <p class="sov-empty">No sovereignty contests are under way{{if or $.Sov.RegionID $.Sov.AllianceID}} for this filter{{end}}.</p>
@@ -68,8 +68,8 @@
 
     <section class="l-panel sov-panel" id="sov-vuln" aria-labelledby="sov-vuln-h">
       <div class="sov-ph">
-        <h2 id="sov-vuln-h">Vulnerability windows{{if .VulnTotal}} <span class="sov-count">{{.VulnTotal}}</span>{{end}}</h2>
-        <div class="fchips sov-chips">{{range .VulnChips}}<a class="fchip{{if .On}} on{{end}}" href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</div>
+        <h2 id="sov-vuln-h">Vulnerability windows{{if .VulnTotal}} <span class="cnt">{{.VulnTotal}}</span>{{end}}</h2>
+        {{template "switch" (switchOf "Which windows to show" .VulnChips)}}
         {{if gt .VulnTotal 3}}<input class="sov-search" type="search" placeholder="Filter" aria-label="Filter vulnerability windows" data-table-filter="sov-vuln-t" data-row-class="sov-row">{{end}}
       </div>
       {{if .Vuln}}
@@ -80,7 +80,7 @@
         {{if .VulnMore}}<tbody id="sov-vuln-more" data-wmore>{{range .VulnMore}}{{template "sov-vuln" .}}{{end}}</tbody>{{end}}
       </table>
       </div>
-      {{if .VulnMore}}<button type="button" class="btn btn-quiet sov-more" data-expand="sov-vuln-more"><span class="sov-more-c">Show all {{.VulnTotal}}</span><span class="sov-more-o">Show fewer</span></button>{{end}}
+      {{if .VulnMore}}<button type="button" class="btn btn-quiet" data-expand="sov-vuln-more" data-less="Show fewer">Show all {{.VulnTotal}}</button>{{end}}
       <p class="sov-note">ADM, the activity defense multiplier, runs from 1 to 6: the lower it is, the shorter an attacker's timer.</p>
       {{else}}
       <p class="sov-empty">No windows match{{if or $.Sov.RegionID $.Sov.AllianceID}} this filter{{end}} in the next 24 hours.</p>
@@ -89,18 +89,18 @@
 
     <section class="l-panel sov-panel" id="sov-fights" aria-labelledby="sov-fights-h">
       <div class="sov-ph">
-        <h2 id="sov-fights-h">Ended contests, 7 days{{if .FightTotal}} <span class="sov-count">{{.FightTotal}}</span>{{end}}</h2>
+        <h2 id="sov-fights-h">Ended contests, 7 days{{if .FightTotal}} <span class="cnt">{{.FightTotal}}</span>{{end}}</h2>
         {{if gt .FightTotal 3}}<input class="sov-search" type="search" placeholder="Filter" aria-label="Filter ended contests" data-table-filter="sov-fights-t" data-row-class="sov-row">{{end}}
       </div>
       {{if .Fights}}
       <div class="tw sov-tw" tabindex="0" role="region" aria-labelledby="sov-fights-h">
       <table id="sov-fights-t" class="sov-t">
-        <thead><tr><th>System</th><th>Defender</th><th>Held by now</th><th data-col="figure">Fight</th><th data-col="figure">Ended</th></tr></thead>
+        <thead><tr><th>System</th><th>Defender</th><th>Held by now</th><th>Fight</th><th data-col="figure">Ended</th></tr></thead>
         <tbody>{{range .Fights}}{{template "sov-ended" .}}{{end}}</tbody>
         {{if .FightsMore}}<tbody id="sov-fights-more" data-wmore>{{range .FightsMore}}{{template "sov-ended" .}}{{end}}</tbody>{{end}}
       </table>
       </div>
-      {{if .FightsMore}}<button type="button" class="btn btn-quiet sov-more" data-expand="sov-fights-more"><span class="sov-more-c">Show all {{.FightTotal}}</span><span class="sov-more-o">Show fewer</span></button>{{end}}
+      {{if .FightsMore}}<button type="button" class="btn btn-quiet" data-expand="sov-fights-more" data-less="Show fewer">Show all {{.FightTotal}}</button>{{end}}
       {{else}}
       <p class="sov-empty">No contest ended in the last 7 days{{if or $.Sov.RegionID $.Sov.AllianceID}} for this filter{{end}}.</p>
       {{end}}
@@ -108,7 +108,7 @@
 
     <section class="l-panel sov-panel" id="sov-changes" aria-labelledby="sov-changes-h">
       <div class="sov-ph">
-        <h2 id="sov-changes-h">Changed hands, 7 days{{if .ClaimTotal}} <span class="sov-count">{{.ClaimTotal}}</span>{{end}}</h2>
+        <h2 id="sov-changes-h">Changed hands, 7 days{{if .ClaimTotal}} <span class="cnt">{{.ClaimTotal}}</span>{{end}}</h2>
         {{if gt .ClaimTotal 3}}<input class="sov-search" type="search" placeholder="Filter" aria-label="Filter changed systems" data-table-filter="sov-claims-t" data-row-class="sov-row">{{end}}
       </div>
       {{if .Claims}}
@@ -119,7 +119,7 @@
         {{if .ClaimsMore}}<tbody id="sov-claims-more" data-wmore>{{range .ClaimsMore}}{{template "sov-claim" .}}{{end}}</tbody>{{end}}
       </table>
       </div>
-      {{if .ClaimsMore}}<button type="button" class="btn btn-quiet sov-more" data-expand="sov-claims-more"><span class="sov-more-c">Show all {{.ClaimTotal}}</span><span class="sov-more-o">Show fewer</span></button>{{end}}
+      {{if .ClaimsMore}}<button type="button" class="btn btn-quiet" data-expand="sov-claims-more" data-less="Show fewer">Show all {{.ClaimTotal}}</button>{{end}}
       {{else}}
       <p class="sov-empty">No system changed hands in the last 7 days{{if or $.Sov.RegionID $.Sov.AllianceID}} for this filter{{end}}.</p>
       {{end}}
@@ -132,7 +132,7 @@
         {{if .LossesMore}}<tbody id="sov-losses-more" data-wmore>{{range .LossesMore}}{{template "sov-loss" .}}{{end}}</tbody>{{end}}
       </table>
       </div>
-      {{if .LossesMore}}<button type="button" class="btn btn-quiet sov-more" data-expand="sov-losses-more"><span class="sov-more-c">Show all {{.LossTotal}}</span><span class="sov-more-o">Show fewer</span></button>{{end}}
+      {{if .LossesMore}}<button type="button" class="btn btn-quiet" data-expand="sov-losses-more" data-less="Show fewer">Show all {{.LossTotal}}</button>{{end}}
       {{end}}
       <p class="sov-note">{{if .LogSince}}Who held a system before is recorded from {{.LogSince}} on.{{else}}Who held a system before is recorded from now on: EVE keeps no history of past holders.{{end}}</p>
     </section>
@@ -165,7 +165,7 @@
 </div>
 {{end}}
 
-{{define "sov-contest"}}<tr class="sov-row{{if eq .Leading "attackers"}} sov-edge{{end}}" data-search="{{.Search}}" data-campaign="{{.CampaignID}}">
+{{define "sov-contest"}}<tr class="sov-row{{if eq .Leading "attackers"}} sov-edge{{end}}" data-search="{{.Search}}">
   <th scope="row">{{template "sov-system" .System}}{{if .Event}} <span class="badge">{{.Event}}</span>{{end}}</th>
   <td>{{template "sov-org" .Defender}}</td>
   <td data-sort="{{.ADM}}">{{template "sov-adm" .}}</td>
@@ -197,7 +197,7 @@
 
 {{define "sov-adm"}}<span class="sov-adm sov-adm-{{.ADMTier}}">{{.ADM}}</span>{{template "meter" .ADMPct}}{{end}}
 
-{{define "sov-system"}}<span class="sov-sys">{{placeLink .Place}}<span class="sec-pill sec-{{.SecTier}}">{{.SecText}}</span>{{mapJump .Place.SystemID .Place.Name}}{{if .Region}}<span class="sov-region-n">{{.Region}}</span>{{end}}</span>{{end}}
+{{define "sov-system"}}<span class="sov-sys">{{secBadge .SecText .SecTier}} {{placeLink .Place}}{{mapJump .Place.SystemID .Place.Name}}{{if .Region}}<span class="sov-region-n">{{.Region}}</span>{{end}}</span>{{end}}
 
 {{define "sov-org"}}{{if .Faction}}<span class="sov-dim">{{.Name}}</span>{{else if .ID}}<a class="sov-org" href="{{.Href}}"><img src="https://images.evetech.net/alliances/{{.ID}}/logo?size=32" alt="" width="20" height="20" loading="lazy"><span>{{.Name}}</span></a>{{else}}<span class="sov-dim">—</span>{{end}}{{end}}
 
@@ -219,7 +219,7 @@
   <span class="sov-fk-v"><b data-kill-value>{{if .Kill.Value}}{{.Kill.Value}}{{else}}pricing…{{end}}</b><time class="sov-dim" datetime="{{rfc3339 .Kill.Time}}">{{.Kill.Ago}}</time></span>
 </li>{{end}}
 
-{{define "sov-ended"}}<tr class="sov-row" data-search="{{.Search}}" data-campaign="{{.Fight.ID}}">
+{{define "sov-ended"}}<tr class="sov-row" data-search="{{.Search}}">
   <th scope="row">{{template "sov-system" .System}}{{if ne .Event "Sovereignty hub"}} <span class="badge">{{.Event}}</span>{{end}}</th>
   <td>{{template "sov-org" .Defender}}</td>
   <td>{{template "sov-org" .Holder}}{{if .Held}} <span class="sov-dim">held</span>{{end}}</td>

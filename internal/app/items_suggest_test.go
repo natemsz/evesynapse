@@ -3,7 +3,7 @@ package app
 // Hermetic tests for the market toolkit: the /market/suggest
 // endpoint (marketable-only, prefix-first, graceful on an empty
 // SDE), the /items/ category explorer (all levels + empty state),
-// and the layout/typography invariants this build ships (fluid
+// and the layout and typography rules every page keeps (fluid
 // width, the shared 0/50/100 gradient ramp, condensed header
 // face, portable-table pinning, the search-suggestion markup).
 
@@ -14,8 +14,6 @@ import (
 	"strings"
 	"testing"
 )
-
-// seedSDEFixture data is planted inline below via conn.ExecContext.
 
 func TestMarketSuggestAndItemsExplorer(t *testing.T) {
 	transport := &countingTransport{}

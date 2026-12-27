@@ -1,15 +1,14 @@
-// Package orders is the Orders module: the character market orders page: open orders, history and order lifecycle. It reads the
-// snapshots core keeps fetched; the fetch itself is core's.
+// Package orders is the Orders module: the character market orders page: open
+// orders, history and order lifecycle. It reads the snapshots core keeps
+// fetched; the fetch itself is core's.
 package orders
 
 import (
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/esi"
-	"net/http"
-
 	"github.com/go-chi/chi/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/esi"
 )
 
 // Module is the Orders module's registration.
@@ -28,20 +27,18 @@ var Module = module.Module{
 	BriefingTopics: []module.BriefingTopicDecl{{ID: "orders", Title: "Order expiries and undercuts"}},
 	Activities:     []string{"market"},
 	Nav: []module.NavSection{{
-		Section: "market",
+		Section: "pilot",
 		Entries: []module.NavEntry{
-			{Href: "/orders/", Label: "My Orders", Pages: []string{"orders.html"}},
+			{Href: "/orders/", Label: "My Orders", Pages: []string{"orders.html"}, After: "/assets/"},
 		},
 	}},
 	Routes: func(r chi.Router, deps module.Deps) {
-		h := func(f func(*mod, http.ResponseWriter, *http.Request)) http.HandlerFunc {
-			return func(w http.ResponseWriter, req *http.Request) { f(newMod(deps), w, req) }
-		}
+		h := module.Handlers(deps, newMod)
 		auth := r.With(deps.RequireAuth())
 		auth.Get("/orders/", h((*mod).handleOrders))
 	},
 	Pages: []module.Page{
-		{Template: "orders.html", Section: "market"},
+		{Template: "orders.html", Section: "pilot"},
 	},
 }
 

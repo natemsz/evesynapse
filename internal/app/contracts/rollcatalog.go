@@ -1,11 +1,13 @@
 package contracts
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"net/http"
 	"reflect"
@@ -443,7 +445,7 @@ type abyssalRollControls struct {
 	CategorySlug        string
 	CategoryLabel       string
 	Sizes               []string
-	MetaGroups          []metaGroupOption
+	MetaGroups          []module.Option
 	MetaLevels          []int
 	SourceMods          []string
 	RollSliders         []rollSlider
@@ -455,10 +457,6 @@ type abyssalRollControls struct {
 	UseSizeAsSrc        bool
 }
 
-// buildAbyssalRollControls prunes invalid attribute IDs from rollMin and
-// rollMax, computes the per-category/size/meta variant metadata and cached JSON
-// catalog, resolves the clean SQL filters for the chosen category/size/meta,
-// and builds the ordered roll sliders for contracts.js.
 type rollCatRecord struct {
 	Slug        string
 	Label       string
@@ -521,7 +519,7 @@ func buildRollAttrMeta(attrID int64, a *rollAttrAccum, names map[int64]string) *
 	if a == nil || len(a.variants) == 0 {
 		return nil
 	}
-	unit := attrUnitSymbol(attrID, a.unitID, a.sdeName)
+	unit := attrUnitSymbol(attrID, a.unitID)
 	attrName := names[attrID]
 	if attrName == "" {
 		attrName = attrDisplayName(attrID, a.sdeName)
@@ -581,7 +579,7 @@ func buildRollAttrMeta(attrID int64, a *rollAttrAccum, names map[int64]string) *
 			}
 		}
 	}
-	sort.Ints(markPcts)
+	slices.Sort(markPcts)
 	var marks []rollMetaMark
 	for _, pct := range markPcts {
 		marks = append(marks, *markMap[pct])
@@ -779,8 +777,8 @@ func (app *mod) summarizeRollCatalogVariants(ctx context.Context, family, size, 
 						MetaLevel: sm.metaLevel,
 					})
 				}
-				sort.Strings(list)
-				sort.Slice(metaList, func(i, j int) bool { return metaList[i].Name < metaList[j].Name })
+				slices.Sort(list)
+				slices.SortFunc(metaList, func(a, b rollModuleMeta) int { return cmp.Compare(a.Name, b.Name) })
 				sum.familyModules[fam][sz] = list
 				sum.familyModuleMeta[fam][sz] = metaList
 			}
@@ -875,11 +873,8 @@ func (app *mod) loadRollAttrsByFamily(ctx context.Context) map[string][]int64 {
 		for id, w := range wMap {
 			list = append(list, attrWeight{id: id, weight: w})
 		}
-		sort.Slice(list, func(i, j int) bool {
-			if list[i].weight != list[j].weight {
-				return list[i].weight > list[j].weight
-			}
-			return list[i].id < list[j].id
+		slices.SortFunc(list, func(a, b attrWeight) int {
+			return cmp.Or(cmp.Compare(b.weight, a.weight), cmp.Compare(a.id, b.id))
 		})
 		ids := make([]int64, len(list))
 		for i, aw := range list {
@@ -917,8 +912,8 @@ func (s *rollCatalogSummary) applyMetaFilters(out *abyssalRollControls, family, 
 	}
 	for _, spec := range abyssalMetaGroupSpecs {
 		if mgPresent[spec.Slug] {
-			out.MetaGroups = append(out.MetaGroups, metaGroupOption{
-				Slug:     spec.Slug,
+			out.MetaGroups = append(out.MetaGroups, module.Option{
+				Value:    spec.Slug,
 				Label:    spec.Label,
 				Selected: spec.Slug == metaGroup,
 			})
@@ -927,7 +922,7 @@ func (s *rollCatalogSummary) applyMetaFilters(out *abyssalRollControls, family, 
 	for ml := range mlPresent {
 		out.MetaLevels = append(out.MetaLevels, ml)
 	}
-	sort.Ints(out.MetaLevels)
+	slices.Sort(out.MetaLevels)
 	if metaGroup != "" || metaLevel >= 0 {
 		if len(matchedSrcIDs) == 0 {
 			out.FilterSourceTypeIDs = []int64{-1}
@@ -936,16 +931,12 @@ func (s *rollCatalogSummary) applyMetaFilters(out *abyssalRollControls, family, 
 			out.FilterSourceTypeIDs = matchedSrcIDs
 		}
 	}
-	sort.Strings(matchedNames)
+	slices.Sort(matchedNames)
 	out.SourceMods = matchedNames
 }
 
 func (s *rollCatalogSummary) buildCatalogGroups(byFamily map[string][]int64) []rollFamilyGroup {
-	famSlugs := make([]string, 0, len(byFamily))
-	for slug := range byFamily {
-		famSlugs = append(famSlugs, slug)
-	}
-	sort.Strings(famSlugs)
+	famSlugs := slices.Sorted(maps.Keys(byFamily))
 	catalog := make([]rollFamilyGroup, 0, len(famSlugs))
 	for _, slug := range famSlugs {
 		var metas []rollAttrMeta
@@ -1017,6 +1008,10 @@ func (s *rollCatalogSummary) sliderFor(id int64, family, size string, names map[
 	return sl
 }
 
+// buildAbyssalRollControls prunes invalid attribute IDs from rollMin and
+// rollMax, computes the per-category/size/meta variant metadata and cached JSON
+// catalog, resolves the clean SQL filters for the chosen category/size/meta,
+// and builds the ordered roll sliders for contracts.js.
 func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size, rawMetaGroup string, metaLevel int, rollMin, rollMax map[int64]float64) abyssalRollControls {
 	var out abyssalRollControls
 	family := normalizeAbyssalCategorySlug(rawFamily)
@@ -1065,7 +1060,7 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size, r
 			for _, list := range sum.familyModules[family] {
 				allMods = append(allMods, list...)
 			}
-			sort.Strings(allMods)
+			slices.Sort(allMods)
 			out.SourceMods = allMods
 		}
 	}

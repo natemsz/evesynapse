@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html/template"
 	"net/http"
 	"strconv"
@@ -13,10 +12,14 @@ import (
 	"time"
 	"unicode/utf8"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/htmlsanitize"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -183,7 +186,7 @@ func withHiddenNotices(ctx context.Context, r *http.Request) context.Context {
 		return ctx
 	}
 	hidden := map[int64]bool{}
-	for _, part := range strings.Split(c.Value, ".") {
+	for part := range strings.SplitSeq(c.Value, ".") {
 		if len(hidden) >= noticeHiddenMax {
 			break
 		}
@@ -341,7 +344,7 @@ func (app *Application) handleAdminNotices(w http.ResponseWriter, r *http.Reques
 		default:
 			view.Form = noticeFormView{ID: row.ID, Title: row.Title, Severity: row.Severity, Body: row.BodyMd, Ends: row.EndsAt.UTC().Format(noticeEndsLayout)}
 			if row.UrgentSentAt.Valid {
-				view.Form.UrgentSent = row.UrgentSentAt.Time.UTC().Format("Jan 2, 15:04") + " UTC"
+				view.Form.UrgentSent = humanize.Moment(row.UrgentSentAt.Time)
 			}
 		}
 	}
@@ -354,7 +357,7 @@ func (app *Application) handleAdminNotices(w http.ResponseWriter, r *http.Reques
 			label, _ := noticeSeverityLabel(row.Severity)
 			ar := noticeAdminRow{
 				ID: row.ID, Title: row.Title, Severity: row.Severity, Label: label,
-				Ends: row.EndsAt.UTC().Format("Jan 2, 15:04") + " UTC", Created: row.CreatedAt.UTC().Format("Jan 2, 15:04") + " UTC",
+				Ends: humanize.Moment(row.EndsAt), Created: humanize.Moment(row.CreatedAt),
 				By: row.CreatedBy, HasPost: strings.TrimSpace(row.BodyMd) != "",
 			}
 			switch {
@@ -369,7 +372,7 @@ func (app *Application) handleAdminNotices(w http.ResponseWriter, r *http.Reques
 				view.LiveCount++
 			}
 			if row.UrgentSentAt.Valid {
-				ar.Urgent = "Sent " + row.UrgentSentAt.Time.UTC().Format("Jan 2, 15:04") + " UTC"
+				ar.Urgent = "Sent " + humanize.Moment(row.UrgentSentAt.Time)
 			}
 			view.Rows = append(view.Rows, ar)
 		}
@@ -379,7 +382,7 @@ func (app *Application) handleAdminNotices(w http.ResponseWriter, r *http.Reques
 	} else {
 		for _, row := range rows {
 			view.Audit = append(view.Audit, noticeAuditRow{
-				At: row.At.UTC().Format("Jan 2, 15:04") + " UTC", Action: noticeAuditWords[row.Action],
+				At: humanize.Moment(row.At), Action: noticeAuditWords[row.Action],
 				NoticeID: row.NoticeID, Title: row.Title, Account: row.UserID, Character: row.CharacterName,
 			})
 		}
@@ -537,7 +540,7 @@ func (app *Application) handleAdminNoticeSave(w http.ResponseWriter, r *http.Req
 			// An edit never sends; the toggle belongs to publishing.
 			in.Urgent = false
 		} else {
-			sent, err := app.queries.CountGlobalNoticeUrgentSince(ctx, timeSet(now.Add(-noticeUrgentWindow)))
+			sent, err := app.queries.CountGlobalNoticeUrgentSince(ctx, module.TimeSet(now.Add(-noticeUrgentWindow)))
 			if err != nil {
 				logging.Errorf("notices: count urgent: %v", err)
 				back("Nothing was saved: the app notification limit could not be checked.")
@@ -583,7 +586,7 @@ func (app *Application) handleAdminNoticeSave(w http.ResponseWriter, r *http.Req
 	}
 	if err == nil && sendUrgent {
 		audit.Action = "urgent"
-		if err = q.MarkGlobalNoticeUrgentSent(ctx, db.MarkGlobalNoticeUrgentSentParams{ID: id, Now: timeSet(now)}); err == nil {
+		if err = q.MarkGlobalNoticeUrgentSent(ctx, db.MarkGlobalNoticeUrgentSentParams{ID: id, Now: module.TimeSet(now)}); err == nil {
 			err = q.InsertGlobalNoticeAudit(ctx, audit)
 		}
 	}
@@ -641,7 +644,7 @@ func (app *Application) handleAdminNoticeRetire(w http.ResponseWriter, r *http.R
 	}
 	defer tx.Rollback(ctx)
 	q := app.queries.WithTx(tx)
-	n, err := q.RetireGlobalNotice(ctx, db.RetireGlobalNoticeParams{ID: id, Now: timeSet(now)})
+	n, err := q.RetireGlobalNotice(ctx, db.RetireGlobalNoticeParams{ID: id, Now: module.TimeSet(now)})
 	if err == nil && n == 0 {
 		back("Nothing changed: that notice was already retired.")
 		return
@@ -703,7 +706,7 @@ func (app *Application) sendNoticeNotifications(noticeID int64, title string) {
 		logging.Errorf("notices: recipients for %d: %v", noticeID, err)
 		return
 	}
-	ev := notifyEvent{Kind: notifyNotice, Key: fmt.Sprintf("%s|%d", notifyNotice, noticeID), Title: clip(title, notifyTitleMax), URL: "/"}
+	ev := notifyEvent{Kind: notifyNotice, Key: fmt.Sprintf("%s|%d", notifyNotice, noticeID), Title: module.Clip(title, notifyTitleMax), URL: "/"}
 	sent := 0
 	for _, userID := range users {
 		if ctx.Err() != nil {

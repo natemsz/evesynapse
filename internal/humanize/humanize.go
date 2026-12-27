@@ -5,6 +5,7 @@ package humanize
 import (
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -45,16 +46,36 @@ func Rank(rank float64) string {
 	return fmt.Sprintf("%.1fx", rank)
 }
 
-// Finish writes an ESI timestamp the way pages show times: "2006-01-02
-// 15:04 UTC", the input unchanged when it is not a timestamp, "" when empty.
+// Finish writes an ESI timestamp for a table's column, where the figures
+// line up: "2006-01-02 15:04 UTC". Anywhere else a time is a Moment. What is
+// not a timestamp comes back unchanged.
 func Finish(raw string) string {
-	if raw == "" {
-		return ""
+	t, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		return raw
 	}
-	if t, err := time.Parse(time.RFC3339, raw); err == nil {
-		return t.UTC().Format("2006-01-02 15:04 UTC")
+	return t.UTC().Format("2006-01-02 15:04 UTC")
+}
+
+// MomentOf is Moment for an ESI timestamp. What is not one comes back
+// unchanged.
+func MomentOf(raw string) string {
+	t, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		return raw
 	}
-	return raw
+	return Moment(t)
+}
+
+// Moment says when something happened or a figure was taken, in a sentence
+// or beside a label: "Jan 2, 15:04 UTC", with the year when it is not this
+// one.
+func Moment(t time.Time) string {
+	t = t.UTC()
+	if t.Year() == time.Now().UTC().Year() {
+		return t.Format("Jan 2, 15:04 UTC")
+	}
+	return t.Format("Jan 2, 2006, 15:04 UTC")
 }
 
 // Clip cuts a string to at most max characters, adding an ellipsis.
@@ -66,12 +87,21 @@ func Clip(s string, max int) string {
 	return string(r[:max]) + "…"
 }
 
-// Plural is "1 order", "2 orders": the count and the word, pluralised.
+// Plural is "1 order", "2 orders": the count and the word, pluralized.
 func Plural(n int, word string) string {
 	if n == 1 {
 		return fmt.Sprintf("%d %s", n, word)
 	}
 	return fmt.Sprintf("%d %ss", n, word)
+}
+
+// List says words in a sentence, with word before the last: "A", "A and B",
+// "A, B and C".
+func List(items []string, word string) string {
+	if len(items) < 2 {
+		return strings.Join(items, "")
+	}
+	return strings.Join(items[:len(items)-1], ", ") + " " + word + " " + items[len(items)-1]
 }
 
 // ISKCompact writes an ISK amount short, the one compact form every

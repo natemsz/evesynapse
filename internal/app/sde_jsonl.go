@@ -787,10 +787,7 @@ func parseJSONLBlueprints(r io.Reader, parsed *parsedSDE) error {
 		if mainAct != nil {
 			parsed.indTime[id] = mainAct.Time
 			if len(mainAct.Products) > 0 {
-				qty := mainAct.Products[0].Quantity
-				if qty < 1 {
-					qty = 1
-				}
+				qty := max(mainAct.Products[0].Quantity, 1)
 				parsed.indProduct[id] = sdeIndustryProduct{productTypeID: mainAct.Products[0].TypeID, quantity: qty}
 			}
 			for _, mat := range mainAct.Materials {

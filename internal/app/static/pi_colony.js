@@ -58,7 +58,7 @@
   }
   function mul(a, k) { return [a[0] * k, a[1] * k, a[2] * k]; }
   function band(t, lo, hi) { return Math.max(0, Math.min(1, (t - lo) / (hi - lo))); }
-  // The colour of one surface texel: f is broad fbm, r ridged fbm (thin
+  // The color of one surface texel: f is broad fbm, r ridged fbm (thin
   // lines where it peaks), v the vertical position for banded worlds.
   function shade(type, base, f, r, v) {
     switch (type) {
@@ -202,7 +202,7 @@
     var name = cardName ? cardName.textContent : pc.planetName;
     document.getElementById("pi-view-title").textContent = name + (pc.planetId ? " (" + pc.planetType + ")" : "");
     document.getElementById("pi-view-cc").value = String(this.colony.ccLevel);
-    if (history.replaceState) history.replaceState(null, "", location.pathname + location.search + "#colony-" + i);
+    window.EveSynapseContent.keepScroll(location.pathname + location.search + "#colony-" + i);
     this.resize();
     this.fitView();
     this.toolbar();
@@ -724,7 +724,7 @@
     }
     if (!t) { this.say("No template for this colony."); return; }
     var self = this;
-    this.copyText(t, function () { self.say("Copied. In game: Templates, Import, Load from clipboard."); });
+    window.EveSynapseContent.copyText(t, function () { self.say("Copied. In game: Templates, Import, Load from clipboard."); });
   };
 
   // copyCardTemplate copies a plan card's game template (the card's
@@ -733,28 +733,7 @@
     var ta = this.root.querySelector('[data-template="' + btn.getAttribute("data-copy-card-template") + '"]');
     var t = ta ? ta.value : "";
     if (!t) return;
-    this.copyText(t, function () { btn.textContent = "Copied"; });
-  };
-
-  View.prototype.copyText = function (t, done) {
-    if (window.EveSynapseContent && window.EveSynapseContent.copyText) {
-      window.EveSynapseContent.copyText(t, done);
-      return;
-    }
-    var fb = function () {
-      var ta = document.createElement("textarea");
-      ta.value = t;
-      ta.setAttribute("readonly", "");
-      ta.className = "pi-copy-buffer";
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand("copy"); } catch (e) { /* nothing more to try */ }
-      ta.remove();
-      done();
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(t).then(done, fb);
-    } else { fb(); }
+    window.EveSynapseContent.copyText(t, function () { btn.textContent = "Copied"; });
   };
 
   View.prototype.replan = function () {
@@ -1021,11 +1000,11 @@
       ctx.fillText(KIND_GLYPH[p.kind] || "?", q.x, q.y + 1);
       // Change marks.
       if (p.change === "add" || p.change === "retool") {
-        ctx.fillStyle = css(self.panel, p.change === "add" ? "--kept" : "--gold", "#7c7");
+        ctx.fillStyle = css(self.panel, p.change === "add" ? "--good" : "--gold", "#7c7");
         ctx.beginPath(); ctx.arc(q.x + R * 0.8, q.y - R * 0.8, R * 0.3, 0, TAU); ctx.fill();
       }
       if (self.crowded && self.crowded[i]) {
-        ctx.strokeStyle = css(self.panel, "--danger", "#f55");
+        ctx.strokeStyle = css(self.panel, "--bad", "#f55");
         ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(q.x, q.y, R * 1.35, 0, TAU); ctx.stroke();
       }

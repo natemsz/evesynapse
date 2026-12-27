@@ -1,22 +1,24 @@
 package corpdata
 
 import (
+	"cmp"
 	"context"
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/balancechart"
-	"evesynapse/internal/humanize"
-	"evesynapse/internal/standing"
 	"fmt"
 	"html/template"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
+	"evesynapse/internal/balancechart"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/standing"
 )
 
 // ---------------------------------------------------------------------------
@@ -26,9 +28,6 @@ import (
 // and local tables only. Role-gated datasets render their recorded
 // "needs the role" state.
 // ---------------------------------------------------------------------------
-
-// humanizeEnum renders an ESI snake_case enum readably
-// ("armor_reinforce" to "armor reinforce").
 
 // ---------------------------------------------------------------------------
 // Members roster + member tracking.
@@ -67,7 +66,7 @@ func (app *mod) handleCorpMembers(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := &PageData{ShellData: app.deps.PageShell(ctx)}
 
-	sel, ok, err := app.deps.PickCorpPage(ctx, r)
+	sel, ok, err := app.deps.PickCorpPage(ctx, r, esi.SnapCorpMembers)
 	if err != nil {
 		logging.Errorf("corp members: pick character: %v", err)
 		data.Error = "Could not load corporation data; check the server log."
@@ -78,7 +77,7 @@ func (app *mod) handleCorpMembers(w http.ResponseWriter, r *http.Request) {
 		app.deps.Render(ctx, w, http.StatusOK, "corp_members.html", data)
 		return
 	}
-	data.CorpChars = sel.Links
+	data.CorpOptions = sel.Corps
 
 	view := &corpMembersView{CorpViewBase: sel.Base}
 	data.CorpMembers = view
@@ -131,7 +130,7 @@ func (app *mod) handleCorpMembers(w http.ResponseWriter, r *http.Request) {
 		}
 		view.Rows = append(view.Rows, row)
 	}
-	sort.Slice(view.Rows, func(i, j int) bool { return view.Rows[i].Name < view.Rows[j].Name })
+	slices.SortFunc(view.Rows, func(a, b corpMemberRow) int { return cmp.Compare(a.Name, b.Name) })
 	app.memberGroups(ctx, app.deps.UserID(ctx), view)
 	for _, row := range view.Rows {
 		if row.Linked {
@@ -163,7 +162,6 @@ type corpJournalRow struct {
 	Amount  string // signed, esi.FormatISK
 	Balance string
 	Desc    string
-	In      bool // money into the division
 }
 
 // corpTxnRow is one transaction line of the selected division.
@@ -221,7 +219,7 @@ func (app *mod) handleCorpWallets(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := &PageData{ShellData: app.deps.PageShell(ctx)}
 
-	sel, ok, err := app.deps.PickCorpPage(ctx, r)
+	sel, ok, err := app.deps.PickCorpPage(ctx, r, esi.SnapCorpWallets)
 	if err != nil {
 		logging.Errorf("corp wallets: pick character: %v", err)
 		data.Error = "Could not load corporation data; check the server log."
@@ -232,7 +230,7 @@ func (app *mod) handleCorpWallets(w http.ResponseWriter, r *http.Request) {
 		app.deps.Render(ctx, w, http.StatusOK, "corp_wallets.html", data)
 		return
 	}
-	data.CorpChars = sel.Links
+	data.CorpOptions = sel.Corps
 
 	view := &corpWalletsView{CorpViewBase: sel.Base}
 	data.CorpWallets = view
@@ -316,7 +314,6 @@ func (app *mod) handleCorpWallets(w http.ResponseWriter, r *http.Request) {
 				Amount:  esi.FormatISK(e.Amount),
 				Balance: esi.FormatISK(e.Balance),
 				Desc:    e.Description,
-				In:      e.Amount > 0,
 			})
 		}
 	case journalState.Forbidden:
@@ -379,8 +376,7 @@ func (app *mod) handleCorpWallets(w http.ResponseWriter, r *http.Request) {
 // Corporation orders (open).
 // ---------------------------------------------------------------------------
 
-// corpOrdersRow is one open-order line of the Corporation Orders
-// page (renamed from the earlier corpOrderRow sketch).
+// corpOrderRow is one open-order line of the Corporation Orders page.
 type corpOrderRow struct {
 	Item     string
 	TypeID   int64
@@ -403,7 +399,7 @@ type corpOrderRow struct {
 	Spark    template.HTML
 	// Line is the same stored line drawn in the trend column.
 	Line template.HTML
-	// Tone colours Status: bad, warn or good (module.OrderHealthTone).
+	// Tone colors Status: bad, warn or good (module.OrderHealthTone).
 	Tone string
 	// Heat: how competitive the item is at the order's station (the
 	// pilot page's words, module.HeatWord), from the stored counts.
@@ -435,7 +431,7 @@ func (app *mod) handleCorpOrders(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := &PageData{ShellData: app.deps.PageShell(ctx)}
 
-	sel, ok, err := app.deps.PickCorpPage(ctx, r)
+	sel, ok, err := app.deps.PickCorpPage(ctx, r, esi.SnapCorpOrders)
 	if err != nil {
 		logging.Errorf("corp orders: pick character: %v", err)
 		data.Error = "Could not load corporation data; check the server log."
@@ -446,7 +442,7 @@ func (app *mod) handleCorpOrders(w http.ResponseWriter, r *http.Request) {
 		app.deps.Render(ctx, w, http.StatusOK, "corp_orders.html", data)
 		return
 	}
-	data.CorpChars = sel.Links
+	data.CorpOptions = sel.Corps
 
 	view := &corpOrdersView{CorpViewBase: sel.Base}
 	now := time.Now()
@@ -623,7 +619,7 @@ func (app *mod) handleCorpAssets(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := &PageData{ShellData: app.deps.PageShell(ctx)}
 
-	sel, ok, err := app.deps.PickCorpPage(ctx, r)
+	sel, ok, err := app.deps.PickCorpPage(ctx, r, esi.SnapCorpAssets)
 	if err != nil {
 		logging.Errorf("corp assets: pick character: %v", err)
 		data.Error = "Could not load corporation data; check the server log."
@@ -634,7 +630,7 @@ func (app *mod) handleCorpAssets(w http.ResponseWriter, r *http.Request) {
 		app.deps.Render(ctx, w, http.StatusOK, "corp_assets.html", data)
 		return
 	}
-	data.CorpChars = sel.Links
+	data.CorpOptions = sel.Corps
 
 	view := &corpAssetsView{CorpViewBase: sel.Base}
 	data.CorpAssets = view
@@ -731,7 +727,7 @@ func (app *mod) handleCorpStructures(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := &PageData{ShellData: app.deps.PageShell(ctx)}
 
-	sel, ok, err := app.deps.PickCorpPage(ctx, r)
+	sel, ok, err := app.deps.PickCorpPage(ctx, r, esi.SnapCorpStructures)
 	if err != nil {
 		logging.Errorf("corp structures: pick character: %v", err)
 		data.Error = "Could not load corporation data; check the server log."
@@ -742,7 +738,7 @@ func (app *mod) handleCorpStructures(w http.ResponseWriter, r *http.Request) {
 		app.deps.Render(ctx, w, http.StatusOK, "corp_structures.html", data)
 		return
 	}
-	data.CorpChars = sel.Links
+	data.CorpOptions = sel.Corps
 
 	view := &corpStructuresView{CorpViewBase: sel.Base}
 	data.CorpStructs = view
@@ -775,7 +771,7 @@ func (app *mod) handleCorpStructures(w http.ResponseWriter, r *http.Request) {
 		}
 		row.System = app.deps.LocationTitle(ctx, s.SystemID, "solar_system")
 		if s.FuelExpires != "" {
-			row.Fuel = humanize.Finish(s.FuelExpires)
+			row.Fuel = humanize.MomentOf(s.FuelExpires)
 			if t, err := time.Parse(time.RFC3339, s.FuelExpires); err == nil {
 				left := time.Until(t)
 				if left > 0 {
@@ -797,7 +793,7 @@ func (app *mod) handleCorpStructures(w http.ResponseWriter, r *http.Request) {
 		}
 		reinforced := strings.HasSuffix(s.State, "_reinforce")
 		if reinforced && s.StateTimerEnd != "" {
-			row.Timer = humanize.Finish(s.StateTimerEnd)
+			row.Timer = humanize.MomentOf(s.StateTimerEnd)
 			row.TimerAt = s.StateTimerEnd
 		}
 		switch {
@@ -810,7 +806,7 @@ func (app *mod) handleCorpStructures(w http.ResponseWriter, r *http.Request) {
 			view.Reinforced++
 		}
 		if s.UnanchorsAt != "" {
-			row.Unanchors = humanize.Finish(s.UnanchorsAt)
+			row.Unanchors = humanize.MomentOf(s.UnanchorsAt)
 			row.StateTone = "bad"
 		}
 		if s.ReinforceHour != nil {
@@ -825,7 +821,7 @@ func (app *mod) handleCorpStructures(w http.ResponseWriter, r *http.Request) {
 		}
 		rows = append(rows, row)
 	}
-	sort.Slice(rows, func(i, j int) bool { return rows[i].Name < rows[j].Name })
+	slices.SortFunc(rows, func(a, b corpStructureRow) int { return cmp.Compare(a.Name, b.Name) })
 	view.Rows = rows
 
 	app.deps.Render(ctx, w, http.StatusOK, "corp_structures.html", data)

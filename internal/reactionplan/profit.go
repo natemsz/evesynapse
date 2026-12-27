@@ -34,7 +34,6 @@ type Economics struct {
 	ISKPerSlotDay float64
 	InputM3       float64
 	OutputM3      float64
-	Compression   float64 // input m3 over output m3
 	ExcessValue   float64 // excess intermediates at input prices
 	Missing       []int64 // inputs or output without a price
 }
@@ -74,9 +73,6 @@ func evaluate(p *Plan, pr Pricing) Economics {
 	e.Revenue = float64(e.OutputUnits) * out
 	e.SalesFees = e.Revenue - tradefees.SellProceeds(e.Revenue, pr.OutputBroker, pr.SalesTax)
 	e.OutputM3 = float64(e.OutputUnits) * pr.Volume[p.Root]
-	if e.OutputM3 > 0 {
-		e.Compression = e.InputM3 / e.OutputM3
-	}
 	e.Hauling = pr.ISKPerM3 * (e.InputM3 + e.OutputM3)
 	e.SlotSeconds = p.SlotSeconds
 	return e
@@ -105,7 +101,6 @@ func Price(p *Plan, fac Facility, pr Pricing) Economics {
 
 // Demand is how a batch compares with the market's traded volume.
 type Demand struct {
-	DaysOfVolume float64 // batch units over average daily volume (7d)
 	ShareOf7dPct float64 // batch units over seven days' volume, percent
 	Known        bool
 }
@@ -117,7 +112,7 @@ func DemandOf(units int64, avgDailyVolume7d float64) Demand {
 		return Demand{}
 	}
 	d := float64(units) / avgDailyVolume7d
-	return Demand{DaysOfVolume: d, ShareOf7dPct: d / 7 * 100, Known: true}
+	return Demand{ShareOf7dPct: d / 7 * 100, Known: true}
 }
 
 // BuyAll is the screener's choice: every input is bought.

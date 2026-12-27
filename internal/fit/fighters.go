@@ -2,7 +2,7 @@ package fit
 
 import (
 	"math"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -95,7 +95,7 @@ var fighterPropulsion = map[string]bool{
 }
 
 // FighterAbilities lists the abilities a fighter type has, in
-// catalogue order; nil for a type that is not a fighter.
+// catalog order; nil for a type that is not a fighter.
 func FighterAbilities(snap *Snapshot, typeID int64) []FighterAbility {
 	if snap == nil || snap.Attrs[typeID][AttrFighterSquadronMaxSize] <= 0 {
 		return nil
@@ -113,7 +113,7 @@ func FighterAbilities(snap *Snapshot, typeID int64) []FighterAbility {
 // switched on: the type's defaults, plus on, minus off. Keys the
 // type does not have are ignored, and at most one propulsion
 // ability stays on (the last one named in on wins). The result is
-// in catalogue order.
+// in catalog order.
 func FighterAbilitiesOn(snap *Snapshot, typeID int64, on, off []string) []string {
 	has := FighterAbilities(snap, typeID)
 	set := make(map[string]bool, len(has))
@@ -175,7 +175,7 @@ type FighterLine struct {
 	Squadrons    int // launched
 	Launched     int // fighters in the launched squadrons
 	Held         string
-	Abilities    []string // switched on, catalogue order
+	Abilities    []string // switched on, catalog order
 	DPS          float64
 	Volley       float64
 }
@@ -203,7 +203,7 @@ func fighterClass(base map[int64]float64) (class string, standup bool) {
 // different abilities apart.
 func fighterAbilityKey(on []string) string {
 	keys := append([]string(nil), on...)
-	sort.Strings(keys)
+	slices.Sort(keys)
 	return strings.Join(keys, ",")
 }
 

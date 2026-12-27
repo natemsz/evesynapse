@@ -15,7 +15,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"evesynapse/internal/fitview"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -27,6 +26,7 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/fit"
+	"evesynapse/internal/fitview"
 )
 
 const (
@@ -251,7 +251,7 @@ func TestFitEFTRoundTrip(t *testing.T) {
 		"Fixture Charge S x100\n" +
 		"Fixture Plate x2\n" +
 		"Not A Real Module\n"
-	doc, notes := app.fitBuilder().ParseEFT(ctx, text)
+	doc, notes := app.FitBuilder().ParseEFT(ctx, text)
 	if doc.ShipTypeID != fitShipID || doc.Name != "Test Fit" {
 		t.Fatalf("parsed header = ship %d name %q", doc.ShipTypeID, doc.Name)
 	}
@@ -276,7 +276,7 @@ func TestFitEFTRoundTrip(t *testing.T) {
 		t.Fatalf("plates in cargo = %d, want 2 (held %v)", held[fitPlateID], held)
 	}
 
-	out := app.fitBuilder().FormatEFT(ctx, doc)
+	out := app.FitBuilder().FormatEFT(ctx, doc)
 	for _, want := range []string{
 		"[Fixture Frigate, Test Fit]", "Fixture Plate",
 		"Fixture Blaster, Fixture Charge S", "Fixture Drone x3", "Fixture Charge S x100", "Fixture Plate x2",
@@ -287,7 +287,7 @@ func TestFitEFTRoundTrip(t *testing.T) {
 	}
 
 	// Parse the export back: the documents must agree.
-	doc2, notes2 := app.fitBuilder().ParseEFT(ctx, out)
+	doc2, notes2 := app.FitBuilder().ParseEFT(ctx, out)
 	if len(notes2) != 0 {
 		t.Fatalf("re-parse notes = %v", notes2)
 	}
@@ -397,7 +397,7 @@ func TestFitBuildVisual(t *testing.T) {
 	familyOf := map[int64]string{fitBlasterID: fitview.FitFamilyHigh, fitPlateID: fitview.FitFamilyLow}
 	nameOf := func(id int64) string { return "Type " + strconv.FormatInt(id, 10) }
 
-	v := fitview.FitBuildVisual(res, doc, nil, familyOf, nameOf, false)
+	v := fitview.FitBuildVisual(res, doc, nil, familyOf, nameOf, false, nil)
 	if v.ShipID != fitShipID {
 		t.Errorf("ShipID = %d, want %d", v.ShipID, fitShipID)
 	}
@@ -508,7 +508,7 @@ func TestFitBuildVisualTooltips(t *testing.T) {
 	names := map[int64]string{gunID: "Fixture Blaster", 4001: "Fixture Charge S"}
 	nameOf := func(id int64) string { return names[id] }
 
-	v := fitview.FitBuildVisual(res, doc, snap, familyOf, nameOf, false)
+	v := fitview.FitBuildVisual(res, doc, snap, familyOf, nameOf, false, nil)
 	var slot *fitview.FitVisualSlot
 	for i := range v.Slots {
 		if v.Slots[i].Filled && v.Slots[i].TypeID == gunID {

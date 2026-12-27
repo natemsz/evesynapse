@@ -22,6 +22,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 const (
@@ -126,7 +127,7 @@ func TestAssetsMatrixFilesShipsAndCans(t *testing.T) {
 	}
 	mustContain(t, "/assets/", body,
 		"Jita IV - Moon 4 - Caldari Navy Assembly Plant",
-		"6753 items · 1 locations",
+		"6,753 items · 1 location",
 		// No prices are seeded, so every stack says so instead of
 		// reading as worth zero.
 		"7 unpriced",
@@ -140,7 +141,7 @@ func TestAssetsMatrixFilesShipsAndCans(t *testing.T) {
 		// The strip's grid and the name each card carries.
 		`id="assets-cangrid"`,
 		`data-name="Small Secure Container`,
-		// The strip's expander control, labelled with the count;
+		// The strip's expander control, labeled with the count;
 		// the script only reveals it when the cans overflow the
 		// compact strip.
 		`id="assets-cantoggle"`,
@@ -226,6 +227,15 @@ func TestAssetsScopeSelectorChecklist(t *testing.T) {
 	_, body = getPage(t, f.app, cookie, "/assets/")
 	mustContain(t, "saved filter scope", body,
 		`<a class="fchip" href="/assets/?scope=90000002,90000001">Pair</a>`)
+	// A list that cannot be read is not replaced by the next save.
+	ctx, kept := context.Background(), `{"filters": "unreadable"}`
+	if _, err := f.app.db.ExecContext(ctx, `UPDATE widget_configs SET config = $1 WHERE widget_id = $2`, kept, assetsFiltersConfigID); err != nil {
+		t.Fatal(err)
+	}
+	doReq(t, f.app, http.MethodPost, "/assets/filters", url.Values{"name": {"Next"}}, cookie)
+	if got, err := f.app.queries.GetWidgetConfig(ctx, db.GetWidgetConfigParams{UserID: f.userID, WidgetID: assetsFiltersConfigID}); err != nil || got != kept {
+		t.Errorf("an unreadable list after a save: %q, %v", got, err)
+	}
 
 	// One character: the button names them, and only their
 	// place is on the page.
@@ -429,7 +439,7 @@ func TestAssetNamesBackOffAfterAFailure(t *testing.T) {
 	f := &assetsFixture{app: app, q: q, userID: user.ID, ch: seedCharacter(t, q, user.ID, fixtureCharA, "Fixture Ceo")}
 	seedNestedAssets(t, f)
 
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		if stored, _ := app.warmCharacterAssetNames(ctx, f.ch); stored != 0 {
 			t.Fatalf("stored %d name(s) from a refused call", stored)
 		}
@@ -538,8 +548,9 @@ func TestAssetsSortingReversesAndPaginatesFullList(t *testing.T) {
 	seedSnapshot(t, f.q, fixtureCharA, esi.SnapAssets, assets)
 	cookie := sessionCookie(t, f.app, f.userID, f.ch.CharacterID, f.ch.Name)
 
-	// Default sort is Est. value descending (item 53 = 5300 * 53 = 280,900 max; item 1 = 100 * 105 = 10,500 min).
-	// Wait: i*(106-i) peaks at i=53 (280,900 ISK) and is lowest at i=1 (10,500) and i=105 (10,500).
+	// Default sort is Est. value descending (item 53 = 5300 * 53 = 280,900
+	// max; item 1 = 100 * 105 = 10,500 min). Wait: i*(106-i) peaks at i=53
+	// (280,900 ISK) and is lowest at i=1 (10,500) and i=105 (10,500).
 	code, descP1 := getPage(t, f.app, cookie, "/assets/?scope=90000001")
 	if code != http.StatusOK {
 		t.Fatalf("GET /assets/ = %d", code)
@@ -745,8 +756,8 @@ func TestAssetsInspectorShowsLinksAndBasicStats(t *testing.T) {
 	mustContain(t, "assets search fitted inspector prices whole ship", fittedBody,
 		`matching "abyssal"`,
 		`Warp Scrambler II`,
-		assetISK(15000000),
-		assetISK(210000000),
+		humanize.ISKCompact(15000000),
+		humanize.ISKCompact(210000000),
 	)
 	if strings.Contains(fittedBody, "no price") {
 		t.Error("search ship inspector left fitted stacks unpriced")

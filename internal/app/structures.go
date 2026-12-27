@@ -2,8 +2,8 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/logging"
 )
 
@@ -14,7 +14,7 @@ import (
 // come from a background lookup, pages must never wait on one.
 // The queue lives in the structure_names table: worker-computed
 // views and the market book view note the structure ids they meet
-// (noteStructureIDs), the worker resolves the due ones in the
+// (NoteStructureIDs), the worker resolves the due ones in the
 // background (resolveStructureNames), and every "Structure #<id>"
 // fallback in the render layer reads the cache first. Resolved
 // names re-check after 30 days (structures can be renamed);
@@ -43,10 +43,6 @@ import (
 // ---------------------------------------------------------------------------
 
 const (
-	// structureIDThreshold separates player structure ids (11+,
-	// e.g. 1044752365771) from stations (~6×10⁷) and systems
-	// (~3×10⁷) in location-id fields that don't carry a kind.
-	structureIDThreshold = module.StructureIDThreshold
 	// maxStructureResolutionsPerCycle bounds structure lookups
 	// per worker cycle; a cold backlog converges over a few
 	// cycles instead of bursting.
@@ -66,24 +62,18 @@ const (
 	// the owner is unknown): a refusal costs error budget, and a
 	// stranger to the structure is almost always refused.
 	maxStructureFallbackResolvers = 2
-	// structureRenameWindow is how long a resolved name is
-	// trusted before the worker re-asks.
-	structureRenameWindow = module.StructureRenameWindow
-	// structureMissingWindow is how long a 403/404 answer is
-	// trusted before the worker re-asks.
-	structureMissingWindow = module.StructureMissingWindow
 )
 
 // isStructureID reports whether a bare location id is in the
 // player-structure range (as opposed to a station or system id).
-func isStructureID(id int64) bool { return id > structureIDThreshold }
+func isStructureID(id int64) bool { return id > module.StructureIDThreshold }
 
-// noteStructureIDs records structure ids a view encountered so
+// NoteStructureIDs records structure ids a view encountered so
 // the worker resolves them in the background. Each id is written
 // once per process, in one statement per call; idempotent (ON
 // CONFLICT DO NOTHING) and best-effort: it's a queue hint, never
 // worth failing the view that produced it.
-func (app *Application) noteStructureIDs(ctx context.Context, ids ...int64) {
+func (app *Application) NoteStructureIDs(ctx context.Context, ids ...int64) {
 	var fresh []int64
 	for _, id := range ids {
 		if !isStructureID(id) {
@@ -105,9 +95,9 @@ func (app *Application) noteStructureIDs(ctx context.Context, ids ...int64) {
 	}
 }
 
-// resolvedStructureTitle is the render tier: the structure's
+// ResolvedStructureTitle is the render tier: the structure's
 // cached name when the worker has resolved it, "" otherwise.
-func (app *Application) resolvedStructureTitle(ctx context.Context, structureID int64) string {
+func (app *Application) ResolvedStructureTitle(ctx context.Context, structureID int64) string {
 	name, _ := app.esi.CachedStructureName(ctx, structureID)
 	return name
 }
@@ -119,7 +109,7 @@ func (app *Application) resolvedStructureTitle(ctx context.Context, structureID 
 // "Structure #<id>" stays text rather than pointing at a page
 // that would only say "not yet". Cache-only.
 func (app *Application) structureLinkable(ctx context.Context, structureID int64) bool {
-	if name := app.resolvedStructureTitle(ctx, structureID); name != "" {
+	if name := app.ResolvedStructureTitle(ctx, structureID); name != "" {
 		return true
 	}
 	_, err := app.queries.GetStructureContext(ctx, structureID)

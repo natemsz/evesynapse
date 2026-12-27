@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -193,7 +194,7 @@ func TestItemsGlobalSearchAndPublishedOnly(t *testing.T) {
 	}
 }
 
-// Hermetic tests for Next-1 (search & findability): the Items DB
+// Hermetic tests for search: the Items DB
 // global search and its published-only filter semantics, the
 // shared suggestion feed behind every autocomplete box, the top
 // banner search (items / own characters / warmed pilots), the
@@ -578,7 +579,7 @@ func TestTopbarSearchRecordNameWindow(t *testing.T) {
 
 	// 105 noise pilots whose payloads mention "pro" outside the
 	// name field (their corporation), with IDs below the target.
-	for i := 0; i < 105; i++ {
+	for i := range 105 {
 		payload, err := json.Marshal(pilotPayload{
 			Profile: esi.Character{Name: "Noise Pilot"},
 			Corp:    esi.Corporation{Name: "Pro Noise Corp"},
@@ -607,13 +608,13 @@ func TestTopbarSearchRecordNameWindow(t *testing.T) {
 
 	// Both stored corporation shapes: the wrapped record and a
 	// bare ESI corporation as a peer would share it.
-	wrapped, err := json.Marshal(corporationRecordPayload{Corp: esi.Corporation{Name: "Pro Holdings", Ticker: "PROH"}})
+	wrapped, err := json.Marshal(module.CorporationRecordPayload{Corp: esi.Corporation{Name: "Pro Holdings", Ticker: "PROH"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := q.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
 		CorporationID: 92000001, Payload: string(wrapped),
-		State: orgStateReady, FetchedAt: fetched,
+		State: module.OrgStateReady, FetchedAt: fetched,
 	}); err != nil {
 		t.Fatalf("seed wrapped corp record: %v", err)
 	}
@@ -623,7 +624,7 @@ func TestTopbarSearchRecordNameWindow(t *testing.T) {
 	}
 	if err := q.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
 		CorporationID: 92000002, Payload: string(bare),
-		State: orgStateReady, FetchedAt: fetched,
+		State: module.OrgStateReady, FetchedAt: fetched,
 	}); err != nil {
 		t.Fatalf("seed bare corp record: %v", err)
 	}

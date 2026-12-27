@@ -1,15 +1,14 @@
-// Package mail is the Mail module: the character mail pages: inbox, reading, composing and sending in game. It reads the
-// snapshots core keeps fetched; the fetch itself is core's.
+// Package mail is the Mail module: the character mail pages: inbox, reading,
+// composing and sending in game. It reads the snapshots core keeps fetched;
+// the fetch itself is core's.
 package mail
 
 import (
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/esi"
-	"net/http"
-
 	"github.com/go-chi/chi/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/esi"
 )
 
 // Module is the Mail module's registration.
@@ -36,12 +35,11 @@ var Module = module.Module{
 		},
 	}},
 	Routes: func(r chi.Router, deps module.Deps) {
-		h := func(f func(*mod, http.ResponseWriter, *http.Request)) http.HandlerFunc {
-			return func(w http.ResponseWriter, req *http.Request) { f(newMod(deps), w, req) }
-		}
+		h := module.Handlers(deps, newMod)
 		auth := r.With(deps.RequireAuth())
 		auth.Get("/mail/", h((*mod).handleMail))
 		auth.Post("/mail/read/", h((*mod).handleMailMarkRead))
+		auth.Get("/mail/suggest", h((*mod).handleMailSuggest))
 		auth.Get("/mail/compose/", h((*mod).handleMailCompose))
 		auth.Post("/mail/send/", h((*mod).handleMailSend))
 	},

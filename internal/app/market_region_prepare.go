@@ -1,9 +1,11 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"time"
 
 	db "evesynapse/internal/db/sqlc"
@@ -32,9 +34,7 @@ func (app *Application) loadRegionBookVolumes(ctx context.Context, regionID int6
 		}
 	}
 	if len(gained) > 0 && app.historyMemOn() {
-		for typeID, v := range app.histMem.avgDailyVolumes(regionID, gained) {
-			nb.avgVolume[typeID] = v
-		}
+		maps.Copy(nb.avgVolume, app.histMem.avgDailyVolumes(regionID, gained))
 	} else if len(gained) > 0 {
 		newRows, err := app.queries.ListMarketAvgDailyVolumesForTypes(ctx, db.ListMarketAvgDailyVolumesForTypesParams{RegionID: regionID, TypeIds: gained})
 		if err != nil {
@@ -126,7 +126,7 @@ func (app *Application) prepareRegionBook(ctx context.Context, regionID int64, n
 	// History carry-forward for items traded within the history's life
 	// (MaxAnchorCarryDays) that currently have no live orders (a buyout, a
 	// rare item between listings): their own record of real trades keeps
-	// speaking, ahead of any outside aggregate (Nate 2026-12-03).
+	// speaking, ahead of any outside aggregate.
 	carryTypes := res.gone
 	if res.full {
 		carryTypes = make([]int64, 0)
@@ -154,11 +154,8 @@ func (app *Application) prepareRegionBook(ctx context.Context, regionID int64, n
 	for k := range stations {
 		stationKeys = append(stationKeys, k)
 	}
-	sort.Slice(stationKeys, func(i, j int) bool {
-		if stationKeys[i].LocationID != stationKeys[j].LocationID {
-			return stationKeys[i].LocationID < stationKeys[j].LocationID
-		}
-		return stationKeys[i].TypeID < stationKeys[j].TypeID
+	slices.SortFunc(stationKeys, func(a, b stationKey) int {
+		return cmp.Or(cmp.Compare(a.LocationID, b.LocationID), cmp.Compare(a.TypeID, b.TypeID))
 	})
 
 	leaderAcc, leaderKeys := app.prepareStationLeaderboard(ctx, regionID, nb, priceByType, regionAnchors, forgeAnchors)
@@ -322,10 +319,6 @@ func (app *Application) prepareStationLeaderboard(ctx context.Context, regionID 
 			}
 		}
 	}
-	leaderKeys := make([]int64, 0, len(leaderAcc))
-	for loc := range leaderAcc {
-		leaderKeys = append(leaderKeys, loc)
-	}
-	sort.Slice(leaderKeys, func(i, j int) bool { return leaderKeys[i] < leaderKeys[j] })
+	leaderKeys := slices.Sorted(maps.Keys(leaderAcc))
 	return leaderAcc, leaderKeys
 }

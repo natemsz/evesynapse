@@ -13,10 +13,11 @@ import (
 	"context"
 	"math"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/tradefees"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // priceTick is the smallest step a price may move by: EVE keeps four

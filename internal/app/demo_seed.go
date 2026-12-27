@@ -22,25 +22,28 @@ package app
 // keeps a daily-restored demo from ever looking abandoned.
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha1"
 	"database/sql"
 	"encoding/hex"
 	"errors"
-	"evesynapse/internal/app/module"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"math"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/piplan"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
+	"evesynapse/internal/standing"
 )
 
 // The invented people around the demo pilots: correspondents,
@@ -91,12 +94,7 @@ const demoItemBase = int64(900000000000)
 var skillSP = []int64{0, 250, 1414, 8000, 45255, 256000}
 
 func spAtLevel(rank float64, level int64) int64 {
-	if level < 0 {
-		level = 0
-	}
-	if level > 5 {
-		level = 5
-	}
+	level = min(max(level, 0), 5)
 	return int64(math.Round(float64(skillSP[level]) * rank))
 }
 
@@ -114,7 +112,7 @@ type demoSeed struct {
 	jitaStationID, amarrStationID, dodixieStationID, hekStationID int64
 	jitaSystemID, amarrSystemID, tamaSystemID                     int64
 	kedamaSystemID, sujaSystemID                                  int64 // lowsec beside Tama; Tama when unknown
-	forgeRegionID, domainRegionID, sinqRegionID                   int64
+	forgeRegionID, domainRegionID                                 int64
 
 	// pendingColonies gathers each pilot's colonies while her
 	// writeColony calls run, for writeColonies to store.
@@ -347,9 +345,6 @@ func (s *demoSeed) resolve(ctx context.Context) error {
 	if s.sujaSystemID == 0 {
 		s.sujaSystemID = s.tamaSystemID
 	}
-	if row, err := q.GetSDESystemByName(ctx, "Dodixie"); err == nil {
-		s.sinqRegionID = row.RegionID
-	}
 	return nil
 }
 
@@ -399,6 +394,10 @@ func (s *demoSeed) wipe(ctx context.Context) error {
 		func() error { return q.DeleteDemoBlueprintPins(ctx, s.userID) },
 		func() error {
 			_, err := s.app.db.ExecContext(ctx, "DELETE FROM user_industry_facilities WHERE user_id = $1", s.userID)
+			return err
+		},
+		func() error {
+			_, err := s.app.db.ExecContext(ctx, "DELETE FROM user_reaction_prefs WHERE user_id = $1", s.userID)
 			return err
 		},
 		func() error {
@@ -673,6 +672,9 @@ func (app *Application) seedDemoData(ctx context.Context, now time.Time) error {
 	if err := s.writeDemoFleets(ctx); err != nil {
 		return err
 	}
+	if err := app.writeDemoIntel(ctx, userID, s.now); err != nil {
+		return fmt.Errorf("demo seed: %w", err)
+	}
 	// The worker folds a real pilot's snapshots into the profit
 	// ledger after each warm; the demo pilots never warm, so the
 	// seed folds theirs itself. Without this the Profit pages
@@ -724,7 +726,7 @@ func (app *Application) seedDemoData(ctx context.Context, now time.Time) error {
 	return nil
 }
 
-// journalBalance walks newest-first journal entries back from
+// journalBalances walks newest-first journal entries back from
 // the wallet's current balance, filling each entry's Balance
 // with the balance just after it landed.
 func journalBalances(entries []esi.WalletJournalEntry, current float64) {
@@ -1064,7 +1066,7 @@ func (s *demoSeed) writePilotOne(ctx context.Context) error {
 		book.journalLine(line.daysAgo, line.entry)
 	}
 	journal = append(journal, book.journal...)
-	sort.SliceStable(journal, func(i, j int) bool { return journal[i].Date > journal[j].Date })
+	slices.SortStableFunc(journal, func(a, b esi.WalletJournalEntry) int { return cmp.Compare(b.Date, a.Date) })
 	journalBalances(journal, wallet)
 	if err := s.snap(ctx, id, esi.SnapWalletJournal, esi.WalletJournal(journal)); err != nil {
 		return err
@@ -1082,7 +1084,7 @@ func (s *demoSeed) writePilotOne(ctx context.Context) error {
 		{TransactionID: 7700001007, Date: s.rfc(now.Add(-9 * day)), TypeID: s.typeID("Pyerite"), LocationID: s.jitaStationID, UnitPrice: 10.85, Quantity: 1200000, ClientID: demoCharDario, IsBuy: true, IsPersonal: true, JournalRefID: 8800001013},
 	}
 	txns = append(txns, book.txns...)
-	sort.SliceStable(txns, func(i, j int) bool { return txns[i].Date > txns[j].Date })
+	slices.SortStableFunc(txns, func(a, b esi.WalletTransaction) int { return cmp.Compare(b.Date, a.Date) })
 	if err := s.snap(ctx, id, esi.SnapWalletTxns, esi.WalletTransactions(txns)); err != nil {
 		return err
 	}
@@ -1133,7 +1135,7 @@ func (s *demoSeed) writePilotOneMarkets(ctx context.Context) error {
 		if err := q.UpsertOrderLifecycle(ctx, db.UpsertOrderLifecycleParams{
 			CharacterID: id, OrderID: hRow.order.OrderID, TypeID: hRow.order.TypeID,
 			LocationID: hRow.order.LocationID, RegionID: hRow.order.RegionID,
-			IsBuyOrder: boolToInt(hRow.order.IsBuyOrder), ListedPrice: hRow.order.Price,
+			IsBuyOrder: boolInt(hRow.order.IsBuyOrder), ListedPrice: hRow.order.Price,
 			VolumeTotal: hRow.order.VolumeTotal, VolumeRemainLast: hRow.order.VolumeRemain,
 			FirstSeenAt: now.Add(-3 * day), LastSeenAt: now,
 		}); err != nil {
@@ -1182,7 +1184,7 @@ func (s *demoSeed) writePilotOneMarkets(ctx context.Context) error {
 		if err := q.UpsertOrderLifecycle(ctx, db.UpsertOrderLifecycleParams{
 			CharacterID: id, OrderID: hRow.OrderID, TypeID: hRow.TypeID,
 			LocationID: hRow.LocationID, RegionID: hRow.RegionID,
-			IsBuyOrder: boolToInt(hRow.IsBuyOrder), ListedPrice: hRow.Price,
+			IsBuyOrder: boolInt(hRow.IsBuyOrder), ListedPrice: hRow.Price,
 			VolumeTotal: hRow.VolumeTotal, VolumeRemainLast: hRow.VolumeRemain,
 			FirstSeenAt: now.Add(-8 * day), LastSeenAt: now.Add(-2 * day),
 		}); err != nil {
@@ -1232,13 +1234,6 @@ func (s *demoSeed) writePilotOneMarkets(ctx context.Context) error {
 		}
 	}
 	return nil
-}
-
-func boolToInt(b bool) int64 {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // writePilotOneIndustry seeds Sable's jobs, blueprints and
@@ -1585,7 +1580,7 @@ func (s *demoSeed) writePilotOneAssets(ctx context.Context) error {
 	return nil
 }
 
-// demoKillmailHashes are the invented hashes for the demo's two
+// The invented hashes for the demo's two
 // killmail details; they unlock nothing, they only have to look
 // like the real thing next to the IDs.
 const (
@@ -2163,7 +2158,7 @@ func (s *demoSeed) writePilotTwo(ctx context.Context) error {
 		book.journalLine(line.daysAgo, line.entry)
 	}
 	journal = append(journal, book.journal...)
-	sort.SliceStable(journal, func(i, j int) bool { return journal[i].Date > journal[j].Date })
+	slices.SortStableFunc(journal, func(a, b esi.WalletJournalEntry) int { return cmp.Compare(b.Date, a.Date) })
 	journalBalances(journal, wallet)
 	if err := s.snap(ctx, id, esi.SnapWalletJournal, esi.WalletJournal(journal)); err != nil {
 		return err
@@ -2175,7 +2170,7 @@ func (s *demoSeed) writePilotTwo(ctx context.Context) error {
 		{TransactionID: 7700002001, Date: s.rfc(now.Add(-6 * day)), TypeID: s.typeID("Tritanium"), LocationID: s.amarrStationID, UnitPrice: 5.95, Quantity: 500000, ClientID: demoCharMarcus, IsBuy: true, IsPersonal: true, JournalRefID: 8800002016},
 	}
 	txns = append(txns, book.txns...)
-	sort.SliceStable(txns, func(i, j int) bool { return txns[i].Date > txns[j].Date })
+	slices.SortStableFunc(txns, func(a, b esi.WalletTransaction) int { return cmp.Compare(b.Date, a.Date) })
 	if err := s.snap(ctx, id, esi.SnapWalletTxns, esi.WalletTransactions(txns)); err != nil {
 		return err
 	}
@@ -2738,7 +2733,7 @@ func (s *demoSeed) writeOrgRows(ctx context.Context) error {
 	doctrineIDs := map[string]int64{}
 	for _, d := range doctrines {
 		docID, err := q.CreateDoctrine(ctx, db.CreateDoctrineParams{
-			CorporationID: demoCorpID, OwnerKind: ownerCorporation, OwnerID: demoCorpID, Visibility: module.DoctrineMembers,
+			CorporationID: demoCorpID, OwnerKind: standing.OwnerCorporation, OwnerID: demoCorpID, Visibility: module.DoctrineMembers,
 			Name: d.name, Category: d.category, Description: d.description, Tags: d.tags, CreatedBy: demoCharacterID, CreatedAt: now.Add(-d.created),
 		})
 		if err != nil {
@@ -2789,7 +2784,7 @@ func (s *demoSeed) writeOrgRows(ctx context.Context) error {
 	// The corporation's written policy is its default SRP policy's
 	// text, as its settings page stores it.
 	if err := q.SetDefaultSRPPolicyText(ctx, db.SetDefaultSRPPolicyTextParams{
-		OwnerKind: ownerCorporation, OwnerID: demoCorpID, NewName: "Standard",
+		OwnerKind: standing.OwnerCorporation, OwnerID: demoCorpID, NewName: "Standard",
 		PolicyText: "T1 frigates and destroyers flown in the Tama Frigates doctrine on a corp op are covered at hull plus fit. Claim within seven days with the killmail; a director pays out on Sundays.",
 		UpdatedBy:  demoCharacterID, UpdatedAt: now.Add(-40 * day),
 	}); err != nil {
@@ -2816,7 +2811,7 @@ func (s *demoSeed) writeOrgRows(ctx context.Context) error {
 			continue
 		}
 		reqID, err := q.CreateSRPRequest(ctx, db.CreateSRPRequestParams{
-			CorporationID: demoCorpID, OwnerKind: ownerCorporation, OwnerID: demoCorpID,
+			CorporationID: demoCorpID, OwnerKind: standing.OwnerCorporation, OwnerID: demoCorpID,
 			OpID: opIDs[c.op], KillmailID: c.killmail, KillmailHash: c.hash, SuggestedPayout: c.value,
 			CharacterID: demoCharacterID, UserID: s.userID, ShipTypeID: t(c.ship), SolarSystemID: c.system,
 			LostAt: now.Add(-c.lostAgo), LossValue: c.value, Note: c.note, CreatedAt: now.Add(-c.lostAgo + 3*hour),
@@ -2989,10 +2984,7 @@ func (s *demoSeed) writeDemoWalletHistory(ctx context.Context, ch db.Character) 
 		// Prices move what the pilot holds, not the ISK sitting
 		// in the wallet, so the day's drift is on the next day's
 		// holdings: its worth less its balance.
-		holdings := worth - balanceOn(day.AddDate(0, 0, 1))
-		if holdings < 0 {
-			holdings = 0
-		}
+		holdings := max(worth-balanceOn(day.AddDate(0, 0, 1)), 0)
 		worth -= attr[next] + demoDrift(ch.CharacterID, next, holdings)
 		charIDs = append(charIDs, ch.CharacterID)
 		days = append(days, day.Format("2006-01-02"))

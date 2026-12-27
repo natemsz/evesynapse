@@ -17,15 +17,17 @@ package app
 // never stored and never reach another.
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"math"
 	"math/rand"
 	"net/http"
-	"sort"
+	"slices"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -33,6 +35,7 @@ import (
 	"evesynapse/internal/fitview"
 	"evesynapse/internal/gamelog"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/standing"
 )
 
 const (
@@ -215,6 +218,11 @@ func demoCastCorp(id int64) int64 {
 			return c.Corp
 		}
 	}
+	for _, c := range demoFictionalChars {
+		if c.ID == id {
+			return c.Corp
+		}
+	}
 	return demoCorpID
 }
 
@@ -228,7 +236,7 @@ func (s *demoSeed) demoMailHands(m *fleetMail, ships map[int64]string, rng *rand
 		}
 		m.Hands = append(m.Hands, h)
 	}
-	sort.SliceStable(m.Hands, func(i, j int) bool { return m.Hands[i].Damage > m.Hands[j].Damage })
+	slices.SortStableFunc(m.Hands, func(a, b fleetMailHandRow) int { return cmp.Compare(b.Damage, a.Damage) })
 	if len(m.Hands) > 0 {
 		m.Hands[rng.Intn(len(m.Hands))].FinalBlow = true
 	}
@@ -465,7 +473,7 @@ func (s *demoSeed) demoNanoFits() []demoDoctrineFit {
 // isDemoFleet: this fleet belongs to the demo's group, so nothing reads
 // it from ESI and the worker does not rebuild its report.
 func isDemoFleet(op db.Op) bool {
-	return op.OwnerKind == ownerCommunity && op.OwnerID == demoCommunityID
+	return op.OwnerKind == standing.OwnerCommunity && op.OwnerID == demoCommunityID
 }
 
 // keepDemoFleetLive moves the live demo fleet's clock along, so it is
@@ -517,7 +525,7 @@ func (s *demoSeed) writeDemoFleets(ctx context.Context) error {
 		return err
 	}
 	policyID, err := q.CreateSRPPolicy(ctx, db.CreateSRPPolicyParams{
-		OwnerKind: ownerCommunity, OwnerID: demoCommunityID, Name: "Doctrine losses", Mode: "percent_of_loss", Percent: 80,
+		OwnerKind: standing.OwnerCommunity, OwnerID: demoCommunityID, Name: "Doctrine losses", Mode: "percent_of_loss", Percent: 80,
 		RequiresDoctrine: true, RequiresAttendance: true, ClaimWindowHours: 168, LedgerVisibility: "members",
 		PolicyText: "Doctrine hulls lost on a group fleet are covered at 80 percent. Claim within a week of the fleet.",
 		IsDefault:  true, UpdatedBy: demoCharacterID, UpdatedAt: s.now.Add(-60 * 24 * time.Hour),
@@ -577,7 +585,7 @@ func (s *demoSeed) writeDemoCorpReports(ctx context.Context) error {
 			return fmt.Errorf("%q: %w", f.title, err)
 		}
 		f.seats[0].Wing, f.seats[0].Squad, f.seats[0].Position = -1, -1, "fleet_commander"
-		start, end := op.StartsAt.UTC(), opEnd(op).UTC()
+		start, end := op.StartsAt.UTC(), module.OpEnd(op).UTC()
 		for _, seenAt := range []time.Time{start.Add(3 * time.Minute), end.Add(-4 * time.Minute)} {
 			if _, err := q.UpsertFleetAttendance(ctx, s.demoSeatsParams(op.ID, f.seats, []int64{f.system}, seenAt)); err != nil {
 				return err
@@ -664,7 +672,7 @@ func (s *demoSeed) writeDemoCommunity(ctx context.Context) error {
 		{"Chain scouts", "Keep the chain mapped and call new signatures.", []int64{demoCharacter2ID, demoPilotTova, demoPilotQuinn}},
 	} {
 		groupID, err := q.CreateOrgGroup(ctx, db.CreateOrgGroupParams{
-			OwnerKind: ownerCommunity, OwnerID: demoCommunityID, Name: g.name, Description: g.description,
+			OwnerKind: standing.OwnerCommunity, OwnerID: demoCommunityID, Name: g.name, Description: g.description,
 			CreatedBy: demoCharacterID, CreatedAt: s.now.Add(-time.Duration(300-i*40) * day),
 		})
 		if err != nil {
@@ -686,7 +694,7 @@ func (s *demoSeed) writeDemoDoctrine(ctx context.Context) (int64, error) {
 	q := s.app.queries
 	created := s.now.Add(-70 * 24 * time.Hour)
 	doctrineID, err := q.CreateDoctrine(ctx, db.CreateDoctrineParams{
-		OwnerKind: ownerCommunity, OwnerID: demoCommunityID, Visibility: module.DoctrineMembers,
+		OwnerKind: standing.OwnerCommunity, OwnerID: demoCommunityID, Visibility: module.DoctrineMembers,
 		Name: demoNanoDoctrine, Category: "Wormhole", Tags: "wormhole,t3,nano,shield",
 		Description: "Fast shield strategic cruisers with Scimitar and Basilisk logistics, heavy tackle, links and a scout on the chain.",
 		CreatedBy:   demoCharacterID, CreatedAt: created,
@@ -737,7 +745,7 @@ func (s *demoSeed) createDemoFleet(ctx context.Context, title, description strin
 		mode, doctrine = doctrineRequired, demoNanoDoctrine
 	}
 	id, err := q.CreateFleet(ctx, db.CreateFleetParams{
-		OwnerKind: ownerCommunity, OwnerID: demoCommunityID, FleetType: "community",
+		OwnerKind: standing.OwnerCommunity, OwnerID: demoCommunityID, FleetType: "community",
 		Visibility: fleetRestricted, JoinGate: joinByRule, ShareToken: sql.NullString{String: token, Valid: true},
 		Title: title, Description: description, StartsAt: start, DurationMinutes: minutes,
 		Doctrine: doctrine, DoctrineID: doctrineID, DoctrineMode: mode, FormUp: "Home citadel, J164430",
@@ -1023,13 +1031,10 @@ func demoCastName(id int64) string {
 			return p.Name
 		}
 	}
-	switch id {
-	case demoCharSera:
-		return "Sera Voss"
-	case demoCharDario:
-		return "Dario Fenn"
-	case demoCharMina:
-		return "Mina Okafor"
+	for _, c := range demoFictionalChars {
+		if c.ID == id {
+			return c.Name
+		}
 	}
 	return ""
 }
@@ -1183,7 +1188,7 @@ func (s *demoSeed) writeDemoFleetClaims(ctx context.Context, op db.Op, policyID 
 		}
 		payout := m.Value.Float64 * 0.8
 		id, err := q.CreateSRPRequest(ctx, db.CreateSRPRequestParams{
-			OwnerKind: ownerCommunity, OwnerID: demoCommunityID, PolicyID: sql.NullInt64{Int64: policyID, Valid: true},
+			OwnerKind: standing.OwnerCommunity, OwnerID: demoCommunityID, PolicyID: sql.NullInt64{Int64: policyID, Valid: true},
 			OpID: op.ID, KillmailID: m.ID, KillmailHash: demoKillmailHash(m.ID), CharacterID: m.Victim, UserID: userID,
 			ShipTypeID: m.Ship, SolarSystemID: m.System, LostAt: m.At, LossValue: m.Value.Float64, SuggestedPayout: payout,
 			Note: "Lost on the fleet, in doctrine.", CreatedAt: end.Add(time.Hour),
@@ -1352,7 +1357,7 @@ func (app *Application) handleFleetExample(w http.ResponseWriter, r *http.Reques
 		fits[i].Href = ""
 	}
 	page := &fleetExampleView{
-		Live: view, Title: op.Title, Owner: app.ownerName(ctx, opOwner(op)),
+		Live: view, Title: op.Title, Owner: app.OwnerName(ctx, opOwner(op)),
 		Doctrine: op.Doctrine, FormUp: op.FormUp, About: op.Description, Fits: fits,
 	}
 	w.Header().Set("X-Robots-Tag", "noindex")

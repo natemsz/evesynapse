@@ -36,22 +36,15 @@ var sizes = []struct{ Key, Label string }{
 	{"equal", "Equal size"},
 }
 
-// Choice is one option of a page control, its link and whether it is on.
-type Choice struct {
-	Key, Label, Href string
-	Active           bool
-}
-
 // View is the /market/heatmap/ page body. The map fields (Sectors,
 // ColorLabel, Limit) feed the shared "sectorheat-map" partial.
 type View struct {
 	RegionID   int64
 	RegionName string
 	Picker     module.RegionPicker
-	Colors     []Choice
-	Sizes      []Choice
-	Presets    []Choice
-	Views      []Choice
+	Colors     []module.NavLink
+	Sizes      []module.NavLink
+	Presets    []module.NavLink
 	ColorLabel string
 	Limit      string // the legend's ends: "15%" or "3.5 sigma"
 	SizeLabel  string
@@ -60,6 +53,8 @@ type View struct {
 	Size       string
 	Preset     string
 	ViewMode   string // map or table
+	OtherView  string // the view the page's button leads to, and its address
+	OtherHref  string
 	Zoom       string // the zoomed sector's label, "" on the full map
 	ZoomKey    string
 	FullHref   string // back to the full map
@@ -192,10 +187,10 @@ func (p *page) buildView(ctx context.Context, q map[string][]string) *View {
 	metric := sectorheat.MetricByKey(v.Color)
 	v.ColorLabel, v.Limit = metric.Label, metric.LimitText()
 	for _, m := range sectorheat.Metrics {
-		v.Colors = append(v.Colors, Choice{Key: m.Key, Label: m.Label, Href: set("color", m.Key, "7d"), Active: m.Key == v.Color})
+		v.Colors = append(v.Colors, module.NavLink{Label: m.Label, Href: set("color", m.Key, "7d"), Active: m.Key == v.Color})
 	}
 	for _, s := range sizes {
-		v.Sizes = append(v.Sizes, Choice{Key: s.Key, Label: s.Label, Href: set("size", s.Key, "isk"), Active: s.Key == v.Size})
+		v.Sizes = append(v.Sizes, module.NavLink{Label: s.Label, Href: set("size", s.Key, "isk"), Active: s.Key == v.Size})
 		if s.Key == v.Size {
 			v.SizeLabel = s.Label
 		}
@@ -205,7 +200,7 @@ func (p *page) buildView(ctx context.Context, q map[string][]string) *View {
 			continue
 		}
 		key := pr.Key
-		v.Presets = append(v.Presets, Choice{Key: key, Label: pr.Label, Active: key == v.Preset, Href: link(func(s url.Values) {
+		v.Presets = append(v.Presets, module.NavLink{Label: pr.Label, Active: key == v.Preset, Href: link(func(s url.Values) {
 			s.Del("sector")
 			if key == "all" {
 				s.Del("set")
@@ -214,9 +209,9 @@ func (p *page) buildView(ctx context.Context, q map[string][]string) *View {
 			}
 		})})
 	}
-	v.Views = []Choice{
-		{Key: "map", Label: "Map", Href: set("view", "map", "map"), Active: v.ViewMode == "map"},
-		{Key: "table", Label: "Table", Href: set("view", "table", "map"), Active: v.ViewMode == "table"},
+	v.OtherView, v.OtherHref = "Table", set("view", "table", "map")
+	if v.ViewMode == "table" {
+		v.OtherView, v.OtherHref = "Heatmap", set("view", "map", "map")
 	}
 	v.FullHref = set("sector", "", "")
 	v.SettingsHref = set("settings", "1", "")
@@ -245,7 +240,7 @@ func (p *page) buildView(ctx context.Context, q map[string][]string) *View {
 	inputs, asOf := p.readInputs(ctx, regionID, userID, v)
 	v.HasData = len(inputs) > 0 || v.Preset == "watch"
 	if !asOf.IsZero() {
-		v.AsOf = "Figures as of " + asOf.UTC().Format("Jan 2, 15:04") + " UTC"
+		v.AsOf = "Figures as of " + humanize.Moment(asOf)
 	}
 
 	needle := strings.ToLower(v.Query)

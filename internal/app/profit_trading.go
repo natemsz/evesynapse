@@ -85,7 +85,7 @@ func (app *Application) attachTradeItems(ctx context.Context, view *profitView, 
 		row := profitItemRow{
 			TypeID: r.TypeID, Name: app.typeNameOrID(ctx, r.TypeID),
 			Sold: esi.FormatInt(r.Units), Revenue: esi.FormatISK(r.Revenue),
-			Margin: signedISK(net), MarginDir: dirOf(net),
+			Margin:        signedISK(net),
 			Covered:       r.Units > 0 && r.CovUnits >= r.Units,
 			CanEnterBasis: view.BasisPool != "" && r.GapNoBuy > 0,
 		}
@@ -125,7 +125,6 @@ func (app *Application) attachTradeItems(ctx context.Context, view *profitView, 
 	}
 	if sum.Units > 0 {
 		view.ItemsCoverage = fmt.Sprintf("%.0f%%", math.Floor(float64(sum.CovUnits)/float64(sum.Units)*100))
-		view.ItemsUnits, view.ItemsCovUnits = sum.Units, sum.CovUnits
 		view.CoveragePct = view.ItemsCoverage
 		if u := sum.Units - sum.CovUnits; u > 0 {
 			if u == 1 {
@@ -172,7 +171,7 @@ func (app *Application) attachTradeItems(ctx context.Context, view *profitView, 
 func (app *Application) handleProfitPrefs(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := app.userID(ctx)
-	back := app.flashBack(w, r, "/profit/")
+	back := app.profitBack(w, r, "")
 	if userID == 0 || r.ParseForm() != nil {
 		back("That form didn't come through. Try again.")
 		return
@@ -220,7 +219,7 @@ func (app *Application) handleProfitPrefs(w http.ResponseWriter, r *http.Request
 func (app *Application) handleProfitBasis(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := app.userID(ctx)
-	back := app.flashBack(w, r, "/profit/")
+	back := app.profitBack(w, r, "#items")
 	if userID == 0 || r.ParseForm() != nil {
 		back("That form didn't come through. Try again.")
 		return
@@ -244,7 +243,7 @@ func (app *Application) handleProfitBasis(w http.ResponseWriter, r *http.Request
 	}
 	if err := app.queries.InsertManualCostBasis(ctx, db.InsertManualCostBasisParams{
 		PoolKind: kind, PoolID: poolID, TypeID: typeID, At: at.Add(-time.Second), Quantity: qty, UnitCost: unit,
-		Note: clip(strings.TrimSpace(r.Form.Get("note")), 200),
+		Note: module.Clip(strings.TrimSpace(r.Form.Get("note")), 200),
 	}); err != nil {
 		logging.Errorf("profit: manual basis for user %d: %v", userID, err)
 		back("Couldn't save that right now.")

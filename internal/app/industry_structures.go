@@ -38,12 +38,11 @@ type industryStructuresView struct {
 	SignedIn     bool
 	ComplexRows  []industryStructRow
 	RefineryRows []industryStructRow
-	HasRows      bool
 	Form         industryStructForm
 	Fits         []industryStructFit // the account's saved fits of these hulls
-	Hulls        []industryStructChoice
-	MERigs       []industryStructChoice
-	TERigs       []industryStructChoice
+	Hulls        []module.Option
+	MERigs       []module.Option
+	TERigs       []module.Option
 	Full         bool
 }
 
@@ -52,12 +51,6 @@ type industryStructuresView struct {
 type industryStructFit struct {
 	Name, Hull, Href string
 	On               bool
-}
-
-type industryStructChoice struct {
-	Key   string
-	Label string
-	On    bool
 }
 
 type industryStructRow struct {
@@ -214,7 +207,7 @@ func (app *Application) buildIndustryStructuresView(ctx context.Context, userID 
 			v.Form.StructureID = fromStructID
 			if rawName := strings.TrimSpace(q.Get("name")); rawName != "" {
 				v.Form.Name = rawName
-			} else if title := app.econLocationTitle(ctx, fromStructID); title != "" && !strings.HasPrefix(title, "Structure #") {
+			} else if title := app.EconLocationTitle(ctx, fromStructID); title != "" && !strings.HasPrefix(title, "Structure #") {
 				v.Form.Name = title
 			}
 			if sc, err := app.queries.GetStructureContext(ctx, fromStructID); err == nil {
@@ -246,10 +239,9 @@ func (app *Application) buildIndustryStructuresView(ctx context.Context, userID 
 		v.Fits = app.industryStructFits(ctx, userID, fromFit)
 	}
 
-	v.HasRows = len(v.ComplexRows) > 0 || len(v.RefineryRows) > 0
 	v.Full = savedCount >= maxSavedStructures && v.Form.ID == 0
 	for _, h := range industryHullChoices {
-		v.Hulls = append(v.Hulls, industryStructChoice{Key: strconv.FormatInt(h.id, 10), Label: h.label, On: h.id == formHull})
+		v.Hulls = append(v.Hulls, module.Option{Value: strconv.FormatInt(h.id, 10), Label: h.label, Selected: h.id == formHull})
 	}
 	rigs := []struct {
 		r  reactionplan.RigTier
@@ -261,8 +253,8 @@ func (app *Application) buildIndustryStructuresView(ctx context.Context, userID 
 		{reactionplan.RigT2, "T2 ME rig (2.4% base)", "T2 TE rig (24% base)"},
 	}
 	for _, r := range rigs {
-		v.MERigs = append(v.MERigs, industryStructChoice{Key: string(r.r), Label: r.me, On: r.r == formME})
-		v.TERigs = append(v.TERigs, industryStructChoice{Key: string(r.r), Label: r.te, On: r.r == formTE})
+		v.MERigs = append(v.MERigs, module.Option{Value: string(r.r), Label: r.me, Selected: r.r == formME})
+		v.TERigs = append(v.TERigs, module.Option{Value: string(r.r), Label: r.te, Selected: r.r == formTE})
 	}
 	return v
 }

@@ -1,7 +1,6 @@
 package app
 
 import (
-	"bytes"
 	"context"
 	"net/http"
 
@@ -35,15 +34,9 @@ func (app *Application) buildLanding() landingData {
 
 func (app *Application) renderLanding(ctx context.Context, w http.ResponseWriter, data landingData) {
 	app.fillShell(ctx, &data.ShellData, "landing.html")
-	ts, err := parsedTemplate(&pageTemplates, "landing", "landing.html", "templates/wordmark.html", "templates/noticebanners.html")
+	buf, err := drawTemplate("landing.html", "landing", data)
 	if err != nil {
-		logging.Errorf("parse template landing.html: %v", err)
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
-	buf := new(bytes.Buffer)
-	if err := ts.ExecuteTemplate(buf, "landing", data); err != nil {
-		logging.Errorf("execute template landing.html: %v", err)
+		logging.Errorf("%v", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}

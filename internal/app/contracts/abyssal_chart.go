@@ -2,8 +2,9 @@ package contracts
 
 import (
 	"fmt"
+	"maps"
 	"math"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -228,11 +229,7 @@ func buildAbyssalChart(days []abyssalChartDay, asks []abyssalChartAsk, now time.
 			add(a.At, [3]string{"Listed at", isk(a.Price), "ai-sw-ask"})
 		}
 	}
-	keys := make([]string, 0, len(byDay))
-	for k := range byDay {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
+	keys := slices.Sorted(maps.Keys(byDay))
 	centers := make([]int, len(keys))
 	for i, k := range keys {
 		centers[i] = x(byDay[k].at)

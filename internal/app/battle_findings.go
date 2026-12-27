@@ -9,8 +9,9 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 
 	db "evesynapse/internal/db/sqlc"
@@ -77,7 +78,7 @@ func battleFindings(x battleFacts) []battleFinding {
 				shooters = append(shooters, p)
 			}
 		}
-		sort.SliceStable(shooters, func(i, j int) bool { return shooters[i].DamageIn > shooters[j].DamageIn })
+		slices.SortStableFunc(shooters, func(a, b db.BattleFightParty) int { return cmp.Compare(b.DamageIn, a.DamageIn) })
 		if len(shooters) > 0 {
 			top := shooters[0]
 			if len(shooters) == 1 {
@@ -113,7 +114,7 @@ func battleFindings(x battleFacts) []battleFinding {
 			poors = append(poors, poor{w, bad})
 		}
 	}
-	sort.SliceStable(poors, func(i, j int) bool { return poors[i].w.Shots > poors[j].w.Shots })
+	slices.SortStableFunc(poors, func(a, b poor) int { return cmp.Compare(b.w.Shots, a.w.Shots) })
 	for i, p := range poors {
 		if i == findApplicationMaxRows {
 			break
@@ -142,7 +143,7 @@ func battleFindings(x battleFacts) []battleFinding {
 		}
 	}
 	if named && wasted >= findWastedMinDamage && x.Fight.DamageOut > 0 {
-		sort.SliceStable(survivors, func(i, j int) bool { return survivors[i].DamageOut > survivors[j].DamageOut })
+		slices.SortStableFunc(survivors, func(a, b db.BattleFightParty) int { return cmp.Compare(b.DamageOut, a.DamageOut) })
 		add("wasted", "%s of your %s damage (%d%%) went into pilots no matched killmail shows dying, %s %s of it.",
 			battleNum(wasted), battleNum(x.Fight.DamageOut), pct(wasted, x.Fight.DamageOut),
 			partyLabel(survivors[0]), battleNum(survivors[0].DamageOut))
@@ -195,8 +196,8 @@ func battleFindings(x battleFacts) []battleFinding {
 			mine = append(mine, k)
 		}
 	}
-	sort.SliceStable(mine, func(i, j int) bool {
-		return pct(mine[i].MyDamage, mine[i].DamageTaken) > pct(mine[j].MyDamage, mine[j].DamageTaken)
+	slices.SortStableFunc(mine, func(a, b db.BattleFightKill) int {
+		return cmp.Compare(pct(b.MyDamage, b.DamageTaken), pct(a.MyDamage, a.DamageTaken))
 	})
 	if len(mine) > findContributionRows {
 		lo, hi := pct(mine[len(mine)-1].MyDamage, mine[len(mine)-1].DamageTaken), pct(mine[0].MyDamage, mine[0].DamageTaken)

@@ -219,9 +219,6 @@ func TestIntelReportGroups(t *testing.T) {
 	if tallies["Sabre"] != 1 || tallies["Guardian"] != 1 {
 		t.Errorf("composite tallies = %v, want the newest d-scan's {Sabre:1, Guardian:1}", tallies)
 	}
-	if comp.DScanFrom != r3 {
-		t.Errorf("composite d-scan from report %d, want the newest, %d", comp.DScanFrom, r3)
-	}
 	if comp.Local == nil || len(comp.Local.Pilots) != 3 {
 		t.Errorf("composite local = %+v, want the union of 3 pilots", comp.Local)
 	}
@@ -296,9 +293,9 @@ func TestWorkbenchGroupRail(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := accessChannel{ListAccessibleChannelsRow: db.ListAccessibleChannelsRow{ID: f.chanA, Name: "Group A", CanPost: true}}
-	v := f.app.buildWorkbench(ctx, rep2, c)
+	v := f.app.buildWorkbench(ctx, rep2, c, feedPick{})
 	if !v.Grouped {
-		t.Fatal("the workbench does not render the group picture")
+		t.Fatal("the workbench does not add the group together")
 	}
 	if v.Hulls != 2 || v.PilotsN != 3 {
 		t.Errorf("composite faces: %d hulls, %d pilots, want 2 and 3", v.Hulls, v.PilotsN)
@@ -346,7 +343,7 @@ func TestWorkbenchGroupRail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	vs := f.app.buildWorkbench(ctx, repSolo, c)
+	vs := f.app.buildWorkbench(ctx, repSolo, c, feedPick{})
 	if vs.Grouped || len(vs.Rail) != 0 {
 		t.Errorf("a singleton renders grouped: %+v", vs.Rail)
 	}

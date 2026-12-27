@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/gamelog"
 	"evesynapse/internal/logging"
@@ -38,7 +39,7 @@ var errFleetFightGone = errors.New("a fight was removed during the build")
 
 // fleetReportWindow is the time a fleet's logs and mails can fall in.
 func fleetReportWindow(op db.Op) (time.Time, time.Time) {
-	return op.StartsAt.UTC().Add(-opCaptureLead), opEnd(op).UTC().Add(opCaptureTail)
+	return op.StartsAt.UTC().Add(-opCaptureLead), module.OpEnd(op).UTC().Add(opCaptureTail)
 }
 
 // refreshFleetReports is the worker's pass. Local reads only; no ESI
@@ -118,7 +119,7 @@ func (app *Application) buildFleetReport(ctx context.Context, opID, seq int64, n
 	// The demo's reports are built by its seed from logs that are not
 	// stored, so a rebuild here would empty them.
 	if isDemoFleet(op) {
-		return true, app.queries.ClearFleetReportDirty(ctx, db.ClearFleetReportDirtyParams{DirtySeq: seq, ComputedAt: timeSet(now), OpID: op.ID})
+		return true, app.queries.ClearFleetReportDirty(ctx, db.ClearFleetReportDirtyParams{DirtySeq: seq, ComputedAt: module.TimeSet(now), OpID: op.ID})
 	}
 	build := &fleetReportBuild{}
 	if !op.CancelledAt.Valid {
@@ -346,7 +347,7 @@ func (app *Application) fleetRosterNames(ctx context.Context, roster []int64) (m
 	out := make(map[string]int64, len(roster))
 	ready := true
 	for _, id := range roster {
-		name, settled := app.resolvedCharacterName(ctx, id)
+		name, settled := app.ResolvedCharacterName(ctx, id)
 		if !settled {
 			ready = false
 			app.notePageWant(ctx, pageWantCharacter, id, 0)
@@ -570,7 +571,7 @@ func (app *Application) storeFleetReport(ctx context.Context, opID, seq int64, b
 			return err
 		}
 	}
-	if err := q.ClearFleetReportDirty(ctx, db.ClearFleetReportDirtyParams{DirtySeq: seq, ComputedAt: timeSet(now), OpID: opID}); err != nil {
+	if err := q.ClearFleetReportDirty(ctx, db.ClearFleetReportDirtyParams{DirtySeq: seq, ComputedAt: module.TimeSet(now), OpID: opID}); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

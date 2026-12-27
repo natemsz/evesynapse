@@ -4,13 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"evesynapse/internal/app/module"
 	"net/http"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -29,11 +29,11 @@ func TestPublicRecordsAnonymous(t *testing.T) {
 	const held, staged, unknown = int64(98000001), int64(98000002), int64(98000003)
 
 	payload := func(name, ticker string) string {
-		raw, _ := json.Marshal(corporationRecordPayload{Corp: esi.Corporation{Name: name, Ticker: ticker}})
+		raw, _ := json.Marshal(module.CorporationRecordPayload{Corp: esi.Corporation{Name: name, Ticker: ticker}})
 		return string(raw)
 	}
 	if err := q.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
-		CorporationID: held, Payload: payload("Held Holdings", "HELD"), State: orgStateReady,
+		CorporationID: held, Payload: payload("Held Holdings", "HELD"), State: module.OrgStateReady,
 		FetchedAt: sql.NullTime{Time: now.Add(-time.Hour), Valid: true},
 	}); err != nil {
 		t.Fatalf("seed record: %v", err)

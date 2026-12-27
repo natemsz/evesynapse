@@ -64,6 +64,7 @@ func (q *Queries) CountFitsSavedWindow(ctx context.Context, arg CountFitsSavedWi
 const countIntelReportsWindow = `-- name: CountIntelReportsWindow :one
 SELECT count(*)::bigint AS n FROM intel_reports
 WHERE created_at >= $1::timestamptz AND created_at < $2::timestamptz
+  AND author_user_id NOT IN (SELECT id FROM users WHERE is_demo <> 0)
 `
 
 type CountIntelReportsWindowParams struct {
@@ -1550,6 +1551,7 @@ func (q *Queries) StatsHostSeriesHours(ctx context.Context, arg StatsHostSeriesH
 
 const statsIntelLatest = `-- name: StatsIntelLatest :one
 SELECT max(created_at) AS latest FROM intel_reports
+WHERE author_user_id NOT IN (SELECT id FROM users WHERE is_demo <> 0)
 `
 
 func (q *Queries) StatsIntelLatest(ctx context.Context) (interface{}, error) {

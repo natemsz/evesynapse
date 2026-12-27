@@ -24,8 +24,6 @@ func TestAbyssalFamilyModelFingerprintIsolation(t *testing.T) {
 }
 
 func TestAbyssalViewTriggerLimitsAndFreshness(t *testing.T) {
-	prevTrust := trustCFConnectingIP.Swap(true)
-	t.Cleanup(func() { trustCFConnectingIP.Store(prevTrust) })
 	baseCtx := context.Background()
 	app, conn, q := buildCorpTestApp(t, &openWindowTransport{})
 	anonCtx, err := app.sessions.Load(baseCtx, "")
@@ -116,7 +114,7 @@ func TestAbyssalViewTriggerLimitsAndFreshness(t *testing.T) {
 		t.Errorf("anonymous view trigger queued %d items, want burst cap %d", queuedCount, anonAbyssalViewBurst)
 	}
 	// Verify anonPageThrottle was untouched for this IP.
-	if ok, _ := pages.peek("203.0.113.10"); !ok {
+	if ok, _ := pages.Peek("203.0.113.10"); !ok {
 		t.Error("view-trigger rate limit affected anonPageThrottle")
 	}
 

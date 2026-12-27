@@ -49,7 +49,7 @@ func (ref *abyssalTypeRef) predict(learned *abyssalLearned, rolls map[int64]floa
 		}
 		margin := 0.0
 		if learned.Spec.HasFamilyPrior && learned.familyPrior != nil {
-			px := abyssalExtractFeatures(learned.familyPrior.Spec, rolls, ref.canonBase, zL, zRec, 0, logM)
+			px := abyssalExtractFeatures(learned.familyPrior.Spec, rolls, ref.canonBase, zL, zRec, logM)
 			if lp, ok := learned.familyPrior.PredictRawMean(px, 0); ok {
 				w := learned.priorWeight
 				if w <= 0 {
@@ -60,7 +60,7 @@ func (ref *abyssalTypeRef) predict(learned *abyssalLearned, rolls map[int64]floa
 				margin = zL
 			}
 		}
-		x := abyssalExtractFeatures(learned.Spec, rolls, ref.canonBase, zL, zRec, 0, logM)
+		x := abyssalExtractFeatures(learned.Spec, rolls, ref.canonBase, zL, zRec, logM)
 		if v, lo, hi, ok := learned.Predict(x, zL, zRec, margin, ref.mType); ok {
 			value, low, high = v, lo, hi
 		}

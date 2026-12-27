@@ -111,7 +111,7 @@ func TestStatPackMemorySnapshotPinsServingAndLowRAM(t *testing.T) {
 	}
 	sweepUntilIdle(t, app)
 
-	// Memory was refreshed by completeRegionSweep -> refreshStatPackRegion
+	// The sweep refreshed the held stat packs (refreshStatPackRegion).
 	refreshedPacks, err := app.loadStatPacks(ctx, 10000002, []int64{34, 35})
 	if err != nil {
 		t.Fatalf("loadStatPacks after sweep: %v", err)

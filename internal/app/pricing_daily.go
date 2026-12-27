@@ -14,11 +14,13 @@ package app
 import (
 	"context"
 	"errors"
-	"sort"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/pricing"
@@ -100,7 +102,7 @@ func (app *Application) maybeSnapshotItemPricesDaily(ctx context.Context, now ti
 		logging.Errorf("pricing: daily snapshot %s: %v", dayStr, err)
 		return
 	}
-	app.recordMarketFetch(ctx, key, fetchStateOK, "")
+	app.recordMarketFetch(ctx, key, module.FetchStateOK, "")
 	app.dailySnapshotOn.Store(dayNum)
 	if n > 0 {
 		logging.Infof("pricing: daily immutable snapshot %s wrote %d rows", dayStr, n)
@@ -143,14 +145,14 @@ func (app *Application) maybeSeedAnchorsAndBackfillDaily(ctx context.Context, no
 	}
 
 	if needAnchors {
-		app.recordMarketFetch(ctx, pricingAnchorsSeedKind, fetchStateOK, "")
+		app.recordMarketFetch(ctx, pricingAnchorsSeedKind, module.FetchStateOK, "")
 		app.noteRegionSeeded(pricingAnchorsSeedKind)
 		if app.anchorStore != nil {
 			app.anchorStore.loaded.Store(true)
 		}
 	}
 	if needDaily {
-		app.recordMarketFetch(ctx, itemPriceDailyBackfillKind, fetchStateOK, "")
+		app.recordMarketFetch(ctx, itemPriceDailyBackfillKind, module.FetchStateOK, "")
 	}
 }
 
@@ -182,26 +184,10 @@ func (app *Application) maybeSeedOutsideFallbackPrices(ctx context.Context, now 
 		}
 		n += len(items)
 	}
-	app.recordMarketFetch(ctx, outsideFallbackSeedKind, fetchStateOK, "")
+	app.recordMarketFetch(ctx, outsideFallbackSeedKind, module.FetchStateOK, "")
 	if n > 0 {
 		logging.Infof("pricing: outside fallback seed wrote %d rows", n)
 	}
-}
-
-// valueDailyBackfilled reports whether the one value daily backfill has
-// run; a done answer is kept in memory.
-func (app *Application) valueDailyBackfilled(ctx context.Context) bool {
-	app.regionSeededMu.Lock()
-	done := app.regionSeeded[valueDailyBackfillKind]
-	app.regionSeededMu.Unlock()
-	if done {
-		return true
-	}
-	if _, err := app.queries.GetMarketFetchState(ctx, valueDailyBackfillKind); err != nil {
-		return false
-	}
-	app.noteRegionSeeded(valueDailyBackfillKind)
-	return true
 }
 
 // maybeBackfillDailyValues fills the estimated value's daily close
@@ -213,7 +199,7 @@ func (app *Application) valueDailyBackfilled(ctx context.Context) bool {
 // the hubs' cold-start snapshots came from. History is read in bounded
 // type chunks from the table, so it runs the same in LOW_RAM_MODE.
 func (app *Application) maybeBackfillDailyValues(ctx context.Context, now time.Time) {
-	if app.valueDailyBackfilled(ctx) {
+	if app.ranOnce(ctx, valueDailyBackfillKind) {
 		return
 	}
 	regions, err := app.queries.ListStatsDailyRegions(ctx)
@@ -238,7 +224,7 @@ func (app *Application) maybeBackfillDailyValues(ctx context.Context, now time.T
 		}
 		filled += n
 	}
-	app.recordMarketFetch(ctx, valueDailyBackfillKind, fetchStateOK, "")
+	app.recordMarketFetch(ctx, valueDailyBackfillKind, module.FetchStateOK, "")
 	app.noteRegionSeeded(valueDailyBackfillKind)
 	logging.Infof("pricing: value daily backfill filled %d daily rows in %d regions", filled, len(regions))
 }
@@ -338,7 +324,7 @@ func (app *Application) seedAndBackfillFromMem(ctx context.Context, regions []in
 	for _, r := range regions {
 		regSet[r] = true
 	}
-	byRegion := make(map[int64][]marketKey, len(regions))
+	byRegion := make(map[int64][]module.MarketKey, len(regions))
 	app.histMem.mu.RLock()
 	for k, days := range app.histMem.series {
 		if len(days) == 0 {
@@ -350,11 +336,7 @@ func (app *Application) seedAndBackfillFromMem(ctx context.Context, regions []in
 	}
 	app.histMem.mu.RUnlock()
 
-	regIDs := make([]int64, 0, len(byRegion))
-	for r := range byRegion {
-		regIDs = append(regIDs, r)
-	}
-	sort.Slice(regIDs, func(i, j int) bool { return regIDs[i] < regIDs[j] })
+	regIDs := slices.Sorted(maps.Keys(byRegion))
 
 	for _, regionID := range regIDs {
 		if ctx.Err() != nil {

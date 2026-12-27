@@ -2,38 +2,34 @@ package buildplanner
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
 	"evesynapse/internal/buildplan"
 	db "evesynapse/internal/db/sqlc"
-	"evesynapse/internal/esi"
 )
 
-// TestPlanMESummary: the ME wall compresses to one line, the
-// all-default count, otherwise each non-default blueprint with
-// the rest in one tail.
-func TestPlanMESummary(t *testing.T) {
-	if got := planMESummary(nil); got != "" {
-		t.Errorf("empty = %q, want empty", got)
+// TestPlanBlueprintGroups: each researchable blueprint is listed once
+// under what it makes, the product's own first, formulas left out, and a
+// group holding a set figure opens.
+func TestPlanBlueprintGroups(t *testing.T) {
+	part := func(id int64, reaction bool, kids ...*buildplan.Node) *buildplan.Node {
+		return &buildplan.Node{TypeID: id, Children: kids,
+			Blueprint: &buildplan.Blueprint{BlueprintTypeID: id + 1000, Reaction: reaction}}
 	}
-	def := []planMEInput{
-		{Label: "A", Value: 0, Source: "assumed"},
-		{Label: "B", Value: 0, Source: "assumed"},
+	root := part(1, false, part(3, false), part(2, false, part(3, false), part(4, true)))
+	own := buildplan.OwnedBlueprint{ME: 9, TE: 18}
+	in := buildplan.Input{Owned: map[int64]buildplan.OwnedBlueprint{1001: own}, MEOverride: map[int64]int{1002: 8}}
+	groups := map[int64]string{1: "Hull", 2: "Component", 3: "Fuel Block", 4: "Composite"}
+	got, anyOwned := planBlueprintGroups(root, groups, in, planFixtureName)
+	want := []planBlueprintGroup{
+		{Open: true, Rows: []planBlueprint{{ID: 1001, Product: "Type 1", Owned: true, Own: own}}},
+		{Open: true, Name: "Component", Rows: []planBlueprint{{ID: 1002, Product: "Type 2"}}},
+		{Open: true, Name: "Fuel Block", Rows: []planBlueprint{{ID: 1003, Product: "Type 3"}}},
 	}
-	if got := planMESummary(def); got != "2 components at ME0 (assumed)" {
-		t.Errorf("default = %q, want the count line", got)
-	}
-	solo := []planMEInput{{Label: "A", Value: 0, Source: "assumed"}}
-	if got := planMESummary(solo); got != "1 component at ME0 (assumed)" {
-		t.Errorf("solo = %q, want singular", got)
-	}
-	mixed := []planMEInput{
-		{Label: "Fixture Component", Value: 8, Source: "owned"},
-		{Label: "Fixture Widget", Value: 0, Source: "assumed"},
-	}
-	if got := planMESummary(mixed); got != "Fixture Component at ME8 (owned), 1 at ME0 (assumed)" {
-		t.Errorf("mixed = %q, want non-default listed with tail", got)
+	if !reflect.DeepEqual(got, want) || !anyOwned {
+		t.Errorf("groups = %+v, any owned %v, want %+v, true", got, anyOwned, want)
 	}
 }
 
@@ -54,19 +50,12 @@ func TestDefaultJudgeParam(t *testing.T) {
 	}
 }
 
-// An empty preset (the mask buys the finished product, or stock
-// covers everything) must marshal its lists as [], never null,
+// An empty preset (stock covers everything) must marshal its lists as [], never null,
 // the client dereferences both on first load, and a null shopping
 // list is what blanked capital plans until a preset was clicked.
 func TestPlannerEmptyPresetMarshalsLists(t *testing.T) {
-	r := &planRollup{preset: planPresetOptimized, shop: make(map[int64]int64)}
-	r.tot.Complete = true
-	r.tot.FeesKnown = true
-	root := &buildplan.Node{TypeID: 999, ProducedQty: 1}
-	planFinishPreset(r, root, map[int64]esi.MarketPrice{}, nil, planSlotCount{Mfg: 1, Rx: 1},
-		func(int64) string { return "X" },
-		func(int64) (float64, bool) { return 0, false })
-	raw, err := json.Marshal(r.tot)
+	covered := &buildplan.Node{TypeID: 999, ProducedQty: 1}
+	raw, err := json.Marshal(planTotalsFor(covered, nil, planCrew{Pilots: []planPilot{{Mfg: 1, Rx: 1}}}, planFixtureName))
 	if err != nil {
 		t.Fatalf("marshal totals: %v", err)
 	}

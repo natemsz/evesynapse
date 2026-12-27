@@ -24,7 +24,7 @@
   {{else}}
   <div class="w-set-field">
     <label><small>{{.Label}}</small>
-      <select name="{{.Key}}">{{range .Choices}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+      <select name="{{.Key}}">{{template "options" .Choices}}</select>
     </label>
     {{if .Hint}}<small class="field-hint">{{.Hint}}</small>{{end}}
   </div>

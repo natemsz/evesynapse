@@ -29,24 +29,26 @@ package app
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
-	"github.com/klauspost/compress/gzip"
 	"io"
 	"math"
 	"net/http"
-	"sort"
+	"slices"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+	"github.com/klauspost/compress/gzip"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // universeMapVersion is the builder's version: bump it when the
@@ -488,8 +490,10 @@ type mapPageView struct {
 	// LayersURL is the live layers payload's hashed URL ("" until
 	// the worker has built one).
 	LayersURL string
-	Systems   int
-	Regions   []mapRegionLink
+	// IntelURL is where the map asks for the reader's intel reports.
+	IntelURL string
+	Systems  int
+	Regions  []mapRegionLink
 	// Route is the reader's side of routing (map_route.go).
 	Route mapRouteView
 }
@@ -497,7 +501,7 @@ type mapPageView struct {
 // loadMapPageView reads the stored payload's meta and the region
 // list; nothing is computed here.
 func (app *Application) loadMapPageView(ctx context.Context) *mapPageView {
-	v := &mapPageView{}
+	v := &mapPageView{IntelURL: "/map/intel.json"}
 	if meta, err := app.queries.GetMapUniverseMeta(ctx); err == nil {
 		v.Ready = true
 		v.PayloadURL = "/map/universe.json?v=" + meta.Etag
@@ -510,7 +514,7 @@ func (app *Application) loadMapPageView(ctx context.Context) *mapPageView {
 		for _, r := range rows {
 			v.Regions = append(v.Regions, mapRegionLink{ID: r.RegionID, Name: r.Name})
 		}
-		sort.Slice(v.Regions, func(i, j int) bool { return v.Regions[i].Name < v.Regions[j].Name })
+		slices.SortFunc(v.Regions, func(a, b mapRegionLink) int { return cmp.Compare(a.Name, b.Name) })
 	}
 	v.Route = app.loadMapRouteView(ctx)
 	return v

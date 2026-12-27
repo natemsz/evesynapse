@@ -85,7 +85,7 @@ func (app *Application) handleHomeWidget(w http.ResponseWriter, r *http.Request)
 	if v := q.Get("since"); v != "" {
 		shared.pinBriefingSince(v)
 	}
-	ts, err := homeTemplateSet()
+	ts, err := pageTemplate("home.html")
 	if err != nil {
 		logging.Errorf("home widget: parse templates: %v", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
@@ -119,7 +119,7 @@ func (app *Application) handleHomeWidgets(w http.ResponseWriter, r *http.Request
 		return
 	}
 	view := app.buildHomeView(ctx, false, false, r.URL.Query().Get("since"))
-	ts, err := homeTemplateSet()
+	ts, err := pageTemplate("home.html")
 	if err != nil {
 		logging.Errorf("home widgets: parse templates: %v", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)

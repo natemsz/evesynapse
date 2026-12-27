@@ -11,6 +11,25 @@ import (
 	"time"
 )
 
+const clearDemoIntel = `-- name: ClearDemoIntel :exec
+WITH reports AS (
+    DELETE FROM intel_reports r WHERE r.channel_id = $1::bigint
+    RETURNING r.scan_id
+), pictures AS (
+    DELETE FROM intel_group_composites g WHERE g.channel_id = $1::bigint
+), gangs AS (
+    DELETE FROM intel_gangs t WHERE t.channel_id = $1::bigint
+)
+DELETE FROM scans s USING reports WHERE s.id = reports.scan_id
+`
+
+// The demo channel's reports, with the scans, group pictures and gangs
+// made from them. The channel and its known hostiles stay.
+func (q *Queries) ClearDemoIntel(ctx context.Context, channelID int64) error {
+	_, err := q.db.Exec(ctx, clearDemoIntel, channelID)
+	return err
+}
+
 const deleteDemoAppraisals = `-- name: DeleteDemoAppraisals :exec
 DELETE FROM user_appraisals WHERE user_id = $1
 `
@@ -340,6 +359,34 @@ DELETE FROM widget_configs WHERE user_id = $1
 func (q *Queries) DeleteDemoWidgetConfigs(ctx context.Context, userID int64) error {
 	_, err := q.db.Exec(ctx, deleteDemoWidgetConfigs, userID)
 	return err
+}
+
+const getDemoIntelChannel = `-- name: GetDemoIntelChannel :one
+SELECT c.id, COALESCE(MAX(r.seen_at), 'epoch'::timestamptz)::timestamptz AS newest_at
+FROM intel_channels c
+LEFT JOIN intel_reports r ON r.channel_id = c.id
+WHERE c.owner_user_id = $1 AND c.name = $2
+GROUP BY c.id
+ORDER BY c.id
+LIMIT 1
+`
+
+type GetDemoIntelChannelParams struct {
+	UserID int64  `json:"user_id"`
+	Name   string `json:"name"`
+}
+
+type GetDemoIntelChannelRow struct {
+	ID       int64     `json:"id"`
+	NewestAt time.Time `json:"newest_at"`
+}
+
+// The demo's own intel channel and how recent its newest report is.
+func (q *Queries) GetDemoIntelChannel(ctx context.Context, arg GetDemoIntelChannelParams) (GetDemoIntelChannelRow, error) {
+	row := q.db.QueryRow(ctx, getDemoIntelChannel, arg.UserID, arg.Name)
+	var i GetDemoIntelChannelRow
+	err := row.Scan(&i.ID, &i.NewestAt)
+	return i, err
 }
 
 const getDemoLastReset = `-- name: GetDemoLastReset :one

@@ -29,17 +29,18 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"math/rand/v2"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // Trust arithmetic: a new signer starts at 0.9 (the 9-to-1
@@ -272,12 +273,7 @@ func SwarmCheckDraw(trust float64, total int64, r float64) bool {
 		return true
 	}
 	p := 1 - trust
-	if p < SwarmSampleMin {
-		p = SwarmSampleMin
-	}
-	if p > SwarmSampleMax {
-		p = SwarmSampleMax
-	}
+	p = min(max(p, SwarmSampleMin), SwarmSampleMax)
 	return r < p
 }
 
@@ -735,7 +731,7 @@ func (app *Mod) SwarmLearnMembers(ctx context.Context, members []SwarmMember, si
 		// A loopback address is only ever one this instance was
 		// told to dial itself (a seed or a hand-added address in
 		// local development). A member list cannot introduce one.
-		if u, err := ParseSwarmURL(m.BaseURL); err == nil && SwarmHostIsLoopback(u.Host) &&
+		if u, err := ParseSwarmURL(m.BaseURL); err == nil && module.HostIsLocal(u.Host) &&
 			strings.TrimSuffix(m.BaseURL, "/") != strings.TrimSuffix(dialURL, "/") {
 			continue
 		}

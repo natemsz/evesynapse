@@ -263,7 +263,7 @@ func TestOrderLifecyclePruneBound(t *testing.T) {
 	old := now.AddDate(-2, 0, 0) // >365 days ago
 	recent := now.AddDate(0, -1, 0)
 	// 600 old closed rows + 5 recent closed rows, written directly.
-	for i := 0; i < 605; i++ {
+	for i := range 605 {
 		orderID := int64(10000 + i)
 		if err := q.UpsertOrderLifecycle(ctx, db.UpsertOrderLifecycleParams{
 			CharacterID: fixtureCharA, OrderID: orderID, TypeID: 34,

@@ -23,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -388,7 +389,7 @@ func TestDemoPilotsNeverSync(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !characterSyncs(demo) {
+	if !module.CharacterSyncs(demo) {
 		t.Fatal("the demo pilot's link state should read healthy; the demo gate is separate")
 	}
 	if app.characterMaySync(ctx, demo) {
@@ -463,7 +464,7 @@ func TestDemoSignInAndPagesRender(t *testing.T) {
 		{"/industry/", []string{"Rifter", "Damage Control II"}},
 		{"/contracts/", []string{"Fitted Rifter, ready to undock"}},
 		{"/corporations/", []string{"Test Pilot Collective"}},
-		{"/fleets/reports/?owner=corporation:2900001001", []string{demoCampFleet, "Tama roam", "Kedama roam"}},
+		{"/fleets/history/?owner=corporation:2900001001", []string{demoCampFleet, "Tama roam", "Kedama roam"}},
 		{"/corporations/members/", []string{"Sera Voss", "Juno Park"}},
 		{"/planets/", []string{"Jita III"}},
 		{"/killmails/", []string{"Thrasher"}},
@@ -473,7 +474,10 @@ func TestDemoSignInAndPagesRender(t *testing.T) {
 		// status, and the seeded activity profile backs the
 		// activity figures.
 		{"/pilot/?character=2900000102", []string{"Ilya Sorin", "Hale Freight Services [HALE]", "1.20",
-			"Every recorded kill and loss", "Merlin", "1 final blows"}},
+			"Every recorded kill and loss", "Merlin", "1 final blow"}},
+		// A known hostile's record in the workbench's inspector: the
+		// kills agree with the ones their local list shows.
+		{"/intel/workbench/pilot/2900000223", []string{"Known hostile in", demoIntelChannel, "<dt>Kills</dt><dd>9</dd>", "Most active"}},
 	}
 	for _, page := range pages {
 		rec := get(app, cookie, page.path)

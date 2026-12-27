@@ -1637,12 +1637,7 @@ SELECT *
 FROM order_lifecycle
 WHERE character_id = $1 AND closed_at IS NULL
 ORDER BY order_id;
--- name: ListOrderLifecycleByUser :many
-SELECT ol.*
-FROM order_lifecycle ol
-JOIN characters c ON c.character_id = ol.character_id
-WHERE c.user_id = $1
-ORDER BY ol.closed_at DESC NULLS LAST, ol.first_seen_at DESC, ol.order_id DESC;
+
 -- name: GetOrderLifecycleSummary :one
 -- One character's lifecycle summary strip in one aggregate: orders
 -- tracked, outbid events, closed orders filled and ended, and the
@@ -2001,7 +1996,7 @@ SELECT p.region_id, p.type_id,
        CASE WHEN p.bid_best >= 0.1 * COALESCE(NULLIF(p.mark, 0), p.ask_best) AND p.bid_best > 0 AND r.d7_bid > 0 THEN (p.bid_best - r.d7_bid) / r.d7_bid * 100.0 END,
        CASE WHEN p.bid_best >= 0.1 * COALESCE(NULLIF(p.mark, 0), p.ask_best) AND p.bid_best > 0 AND r.d30_bid > 0 THEN (p.bid_best - r.d30_bid) / r.d30_bid * 100.0 END,
        -- Single-source signal verdict (matching pricing.ItemPrice.SpotPrice +
-       -- markethistory.ReadValueTrend): credibility-weighted book price
+       -- markethistory.ValueTrend): credibility-weighted book price
        -- (book_price, fallback mark) against 7d VWAP, judged against the
        -- 2-sigma band GREATEST(2%, 2 * volatility_30d) (or 5% when volatility
        -- is unavailable) and paired with 7d-vs-30d VWAP trend.

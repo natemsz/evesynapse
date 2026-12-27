@@ -255,8 +255,8 @@ func IsAskSpike(p ItemPrice) bool {
 	return ref > 0 && p.AskBest > ref*(1+askSpikeFraction)
 }
 
-// NoRealMarket is the one rule for "this item has no real market here"
-// (Nate 2026-12-03): it does not trade (zero median daily volume over 14
+// NoRealMarket is the one rule for "this item has no real market here":
+// it does not trade (zero median daily volume over 14
 // days) and fewer than 2 sell orders compete near the best ask. Rare hulls
 // skip the market (the fee is not paid without a buyer lined up), so an
 // empty or lowball book is normal for them and says nothing about value;
@@ -427,10 +427,4 @@ func IsSellTrap(p ItemPrice) bool {
 		return true
 	}
 	return p.SellNearOrders < 2 && p.SellTrust < 0.25
-}
-
-// IsBuyDumpHeavy reports whether latest flow indicates heavy selling into buy
-// orders (FlowAlpha < 0.25).
-func IsBuyDumpHeavy(p ItemPrice) bool {
-	return p.FlowAlpha < 0.25 && (p.HSell > 0 || p.HBuy > 0)
 }

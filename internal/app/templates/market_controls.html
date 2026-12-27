@@ -45,8 +45,8 @@
           <span class="cs-roll-mark-tip">{{.Label}}: {{.Formatted}}</span>
         </button>{{end}}
       </div>
-      <input type="range" class="cs-rollslider cs-rollslider-min" min="0" max="100" step="1" value="{{if .MinSet}}{{.Min}}{{else}}0{{end}}" data-slider-for="cs-rollmin-{{.ID}}" data-slider-rest="0" data-attr-id="{{.ID}}" data-role="min" aria-label="{{.Name}} minimum"{{if not .Visible}} disabled{{end}}>
-      <input type="range" class="cs-rollslider cs-rollslider-max" min="0" max="100" step="1" value="{{if .MaxSet}}{{.Max}}{{else}}100{{end}}" data-slider-for="cs-rollmax-{{.ID}}" data-slider-rest="100" data-attr-id="{{.ID}}" data-role="max" aria-label="{{.Name}} maximum"{{if not .Visible}} disabled{{end}}>
+      <input type="range" class="cs-rollslider cs-rollslider-min" min="0" max="100" step="1" value="{{if .MinSet}}{{.Min}}{{else}}0{{end}}" data-slider-for="cs-rollmin-{{.ID}}" data-slider-rest="0" aria-label="{{.Name}} minimum"{{if not .Visible}} disabled{{end}}>
+      <input type="range" class="cs-rollslider cs-rollslider-max" min="0" max="100" step="1" value="{{if .MaxSet}}{{.Max}}{{else}}100{{end}}" data-slider-for="cs-rollmax-{{.ID}}" data-slider-rest="100" aria-label="{{.Name}} maximum"{{if not .Visible}} disabled{{end}}>
     </div>
     <div class="cs-roll-ticks" data-ticks-for="{{.ID}}">
       {{range .Ticks}}<span class="cs-roll-tick{{if .Tone}} is-{{.Tone}}{{end}}">{{.Label}}</span>{{end}}

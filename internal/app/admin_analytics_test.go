@@ -419,7 +419,7 @@ func TestESIDetailsBacklogTiles(t *testing.T) {
 		"995", "&#43;505", "-5")
 }
 
-// classifyUsageAudience separates signed-up humans, public humans, and
+// TestUsageAudienceClassification separates signed-up humans, public humans, and
 // bots/Ranvia blocks while excluding static, API, admin, and prefetch noise.
 func TestUsageAudienceClassification(t *testing.T) {
 	req := func(path, ua string) *http.Request {

@@ -141,9 +141,7 @@ func TestProfitPulseWidgetSizes(t *testing.T) {
 		{`[{"id":"profitpulse","w":1,"h":1}]`, []string{"Kept as profit", "850.00\u00a0K", "w-barchart"}},
 		{`[{"id":"profitpulse"}]`, []string{"Gross in", "Best margins", "Tritanium", "w-barchart"}},
 		{`[{"id":"profitpulse","w":3,"h":3}]`, []string{"Where the ISK went", "was kept as profit", "COGS", "Net earned", "By activity",
-			// The chart labels position by pf-x/pf-y classes, as on
-			// the Profit page; inline styles are blocked by the CSP.
-			"pf-x-", "pf-y-"}},
+			"pf-wf-values"}},
 	} {
 		setHomeLayout(t, q, user.ID, c.layout)
 		code, body := getPage(t, app, cookie, "/")

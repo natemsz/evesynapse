@@ -5,28 +5,26 @@
    table and the skill tree. One column on narrow pages; the pairs
    and the attribute sections go side by side once the page has the
    room. */
-/* The slot strip: eight small counts, as many across as fit. */
-.is-slots { --l-tile: 8.5rem; }
-/* Every tile in the strip has the same width, so the labels shrink
-   together with it (container units, down to the smallest step) and
-   stay on one line: "Fighter squadrons" and "Maintenance bay" never
-   wrap. A rare longer name ends in an ellipsis, whole in its title. */
-.l-tiles.is-slots .l-stat-label {
+/* The slot card. In the info drawer the hull's picture (items_sheet.go
+   ShipPic) stands beside it: the render, or the line drawing in the
+   hologram colors where the page's fitting tool has the 3D ship off
+   (fit-wb[data-ship-stills]). The counts are small, so the names
+   shrink with their cell and stay on one line; a rare longer one ends
+   in an ellipsis, whole in its title. */
+.is-slots { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.is-slots:has(.is-ship-pic) { grid-template-columns: min(9rem, 34%) minmax(0, 1fr); }
+.is-slots .l-stat { --fs-stat: var(--fs-lg); }
+.is-slots .l-stat-label {
   font-size: clamp(var(--fs-2xs), 10.4cqw, var(--fs-xs));
   letter-spacing: 0.04em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* A hull's picture in the info drawer (items_sheet.go ShipPic): the
-   first tile, two rows tall, so the counts beside it even out. The
-   render shows, or the line drawing in the hologram colours where the
-   page's fitting tool has the 3D ship off (fit-wb[data-ship-stills]). */
-.l-tiles.is-slots > .is-ship-pic {
-  grid-row: span 2;
+.is-ship-pic {
   position: relative;
   min-block-size: 7rem;
-  padding: 0;
+  border-radius: var(--r-md);
   overflow: hidden;
   background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--holo-lo) 14%, #0a0d11) 0%, #050608 80%);
 }
@@ -57,10 +55,10 @@ body:has(.fit-wb[data-ship-stills]) .is-ship-pic:has(> .is-ship-still) > img { d
 }
 :is(.is-bonuses, .is-fits, .is-attrs, .is-skills) h3 + :is(h4, div > h4:first-child), .is-sec > h4:first-child { margin-top: 0; }
 
-/* Bonuses: the figure in the highlight colour, then the game's text. */
+/* Bonuses: the figure in the highlight color, then the game's text. */
 .is-bonus ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
 .is-bonus li { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); gap: var(--space-2); align-items: baseline; line-height: 1.45; }
-.is-fig { color: var(--gold); font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.is-fig { color: var(--text-bright); font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 
 /* The Defense grid and the attribute rows are the shared partials
    (ui-resists, ui-attr-row in item_components.html). */
@@ -90,12 +88,11 @@ body:has(.fit-wb[data-ship-stills]) .is-ship-pic:has(> .is-ship-still) > img { d
 .is-vtable { width: 100%; font-size: var(--fs-sm); }
 .is-vtable th[scope="col"] { white-space: normal; vertical-align: bottom; font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-2xs); letter-spacing: 0.08em; text-transform: uppercase; }
 .is-vtable tbody th { text-align: left; font-weight: 500; }
-.is-vtable .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .is-vtable .num small { display: block; color: var(--muted); font-size: var(--fs-xs); }
 .is-vtable tr.is-cur { background: var(--row-hover); }
 .is-vtable tr.is-cur th a { color: var(--gold); }
-.is-vtable td.is-better { color: var(--success); }
-.is-vtable td.is-worse { color: var(--danger); }
+.is-vtable td.is-better { color: var(--good); }
+.is-vtable td.is-worse { color: var(--bad); }
 
 /* Skill tree: indented by depth; a signed-in pilot's marks. */
 .is-tree { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.2rem; font-size: var(--fs-sm); }
@@ -106,8 +103,8 @@ body:has(.fit-wb[data-ship-stills]) .is-ship-pic:has(> .is-ship-still) > img { d
 .is-tree .is-d4, .is-tree .is-d5 { padding-left: 5rem; }
 .is-lvl { color: var(--muted); font-family: var(--font-num); }
 .is-mark { font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-2xs); letter-spacing: 0.06em; text-transform: uppercase; }
-.is-ok .is-mark { color: var(--kept); }
-.is-short .is-mark { color: var(--lost); }
+.is-ok .is-mark { color: var(--good); }
+.is-short .is-mark { color: var(--bad); }
 .is-prereqs { margin-block-start: var(--space-2); padding-block-start: var(--space-2); border-top: 1px solid var(--hairline); }
 .is-prereqs > summary { cursor: pointer; color: var(--gold); font-size: var(--fs-sm); min-height: var(--tap); display: flex; align-items: center; }
 .is-prereqs[open] > summary { margin-block-end: var(--space-2); }

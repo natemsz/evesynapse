@@ -77,8 +77,8 @@ func TestRateLimitedCharacterDoesNotStopTheCycle(t *testing.T) {
 	if until := app.esi.RateLimitedUntil(fixtureCharA, time.Now()); until.IsZero() {
 		t.Fatal("the character is not being held")
 	}
-	if view := workerTimingViewFor(app.snapshotWorkerStatus()); !strings.Contains(view.Last, "1 character left alone at ESI's request") {
-		t.Fatalf("the Sync page does not say so: %q", view.Last)
+	if view := workerTimingViewFor(app.snapshotWorkerStatus()); !strings.Contains(statText(view.LastRows), "Left alone at ESI's request: 1 character") {
+		t.Fatalf("the Sync page does not say so: %q", statText(view.LastRows))
 	}
 
 	// The next cycle, inside the wait: not asked at all. The other still is.

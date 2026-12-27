@@ -5,12 +5,15 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 // The My Jobs page: every industry job across the characters in
@@ -110,23 +113,32 @@ func jobOccupiesSlot(state string) bool {
 	return state == "active" || state == "ready" || state == "paused"
 }
 
-type jobFilter struct {
-	Key   string // its value in the address, "" for all
-	Label string
-	Count int
-	Href  string
-	On    bool
-	Icon  int64 // an item whose picture stands for it, 0 for none
+// countedOption is a filter's option with how many jobs it holds.
+func countedOption(value, label string, n int, picked string) module.Option {
+	return module.Option{Value: value, Label: fmt.Sprintf("%s (%s)", label, esi.FormatInt(int64(n))), Selected: value == picked}
 }
 
-type jobTile struct {
+// figureTile is one figure of the split card a list opens with (the
+// "figure" part).
+type figureTile struct {
 	Label string
 	Value string
 	Sub   string
-	Href  string // the tile filters the list, when set
-	On    bool
-	Tone  string // "ok" | "warn" | ""
-	Until string // RFC3339: the value counts down to it
+	Href  string // where it leads: the list it filters, one thing on it
+	On    bool   // its filter is in force
+	Tone  string // the class that colors the figure: "todo", "km-stat-ok"
+	Until string // RFC3339: the note counts down to it
+	Step  bool   // on a narrow page it opens the list, a console's next step
+}
+
+// filters makes the tile a filter: a press sets it to value, or clears it
+// when that is the one in force.
+func (t figureTile) filters(current, value string, href func(string) string) figureTile {
+	if t.On = current == value; t.On {
+		value = ""
+	}
+	t.Href = href(value)
+	return t
 }
 
 type jobFacility struct {
@@ -165,8 +177,8 @@ type jobInspector struct {
 	Licensed    string
 	Successful  string
 	Probability string
-	BlueprintAt placeRef
-	OutputAt    placeRef
+	BlueprintAt module.PlaceRef
+	OutputAt    module.PlaceRef
 	CloseHref   string
 	// ReplanHref opens a reaction job's formula in the Reaction
 	// Planner at the same runs; empty for other jobs or when the
@@ -176,13 +188,12 @@ type jobInspector struct {
 
 type jobsView struct {
 	Selector   assetScopeSelector
-	ScopeCount int
 	Warming    []string // characters whose job snapshot has not landed
 	Notes      []string // "Name: why the jobs are missing" (a missing scope, a refused fetch)
-	Tiles      []jobTile
+	Tiles      []figureTile
 	Facilities []jobFacility
-	Activities []jobFilter
-	States     []jobFilter
+	Activities []module.Option
+	States     []module.Option
 	Rows       []jobListRow // the list view's table
 	Cut        int
 	Any        bool // any jobs at all in scope, before the filters
@@ -256,7 +267,7 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 		}
 		scoped = append(scoped, ch)
 		var jobs esi.IndustryJobs
-		if st := app.econSection(ctx, ch.CharacterID, esi.SnapIndustryJobs, &jobs); !st.Loaded {
+		if st := app.EconSection(ctx, ch.CharacterID, esi.SnapIndustryJobs, &jobs); !st.Loaded {
 			if st.Note != "" {
 				view.Notes = append(view.Notes, ch.Name+": "+st.Note)
 			} else {
@@ -267,7 +278,7 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 			all = append(all, scopedJob{IndustryJob: j, owner: ch, state: jobState(j, now)})
 		}
 		var skills esi.Skills
-		if app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapSkills, &skills) {
+		if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapSkills, &skills) {
 			levels := map[int64]int{}
 			for _, s := range skills.Skills {
 				levels[s.SkillID] = s.ActiveSkillLevel
@@ -276,7 +287,6 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 			slotKnown[ch.CharacterID] = true
 		}
 	}
-	view.ScopeCount = len(scoped)
 	view.Any = len(all) > 0
 
 	// Tiles: what is running against the slots, what is ready, what
@@ -316,17 +326,18 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 			runSub += " known so far"
 		}
 	}
-	view.Tiles = []jobTile{
-		{Label: "Running", Value: strconv.Itoa(running), Sub: runSub, Href: jq.href(map[string]string{"state": "active", "job": ""}), On: jq.state == "active"},
-		{Label: "Ready to deliver", Value: strconv.Itoa(ready), Sub: "finished, waiting for delivery", Href: jq.href(map[string]string{"state": "ready", "job": ""}), On: jq.state == "ready", Tone: map[bool]string{true: "warn", false: ""}[ready > 0]},
-		{Label: "Install cost, 30 days", Value: iskCompact(cost30) + " ISK", Sub: "jobs started in the last 30 days"},
+	byState := func(state string) string { return jq.href(map[string]string{"state": state, "job": ""}) }
+	view.Tiles = []figureTile{
+		figureTile{Label: "Running", Value: strconv.Itoa(running), Sub: runSub}.filters(jq.state, "active", byState),
+		figureTile{Label: "Ready to deliver", Value: strconv.Itoa(ready), Sub: "finished, waiting for delivery", Tone: map[bool]string{true: "todo", false: ""}[ready > 0]}.filters(jq.state, "ready", byState),
+		{Label: "Install cost, 30 days", Value: humanize.ISKCompact(cost30) + " ISK", Sub: "jobs started in the last 30 days"},
 	}
 	if next != nil {
 		name := app.typeNameOrID(ctx, next.ProductTypeID)
 		if next.ProductTypeID == 0 {
 			name = app.typeNameOrID(ctx, next.BlueprintTypeID)
 		}
-		view.Tiles = append(view.Tiles, jobTile{Label: "Next to finish", Value: name, Sub: next.owner.Name + ", " + formatFinish(next.EndDate), Until: next.EndDate,
+		view.Tiles = append(view.Tiles, figureTile{Label: "Next to finish", Value: name, Sub: next.owner.Name + ", " + humanize.MomentOf(next.EndDate), Until: next.EndDate,
 			Href: jq.href(map[string]string{"job": strconv.FormatInt(next.JobID, 10)})})
 	}
 
@@ -340,7 +351,7 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 		}
 		f := byFac[id]
 		if f == nil {
-			f = &jobFacility{ID: id, Title: app.econLocationTitle(ctx, id)}
+			f = &jobFacility{ID: id, Title: app.EconLocationTitle(ctx, id)}
 			byFac[id] = f
 			facOrder = append(facOrder, id)
 		}
@@ -372,7 +383,7 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 	})
 	for _, id := range facOrder {
 		f := byFac[id]
-		f.CostText = iskCompact(facCost[id])
+		f.CostText = humanize.ISKCompact(facCost[id])
 		f.On = id != 0 && jq.facility == id
 		view.Facilities = append(view.Facilities, *f)
 	}
@@ -390,10 +401,8 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 	}
 	activityOf := func(id int64) string {
 		for _, t := range jobActivityTabs {
-			for _, a := range t.ids {
-				if a == id {
-					return t.key
-				}
+			if slices.Contains(t.ids, id) {
+				return t.key
 			}
 		}
 		return ""
@@ -409,19 +418,19 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 		actCount[activityOf(j.ActivityID)]++
 		stateCount[j.state]++
 	}
-	view.Activities = append(view.Activities, jobFilter{Label: "All activities", Count: facTotal, On: jq.activity == ""})
+	view.Activities = append(view.Activities, countedOption("", "All activities", facTotal, jq.activity))
 	for _, t := range jobActivityTabs {
 		if actCount[t.key] == 0 && jq.activity != t.key {
 			continue
 		}
-		view.Activities = append(view.Activities, jobFilter{Key: t.key, Label: t.label, Count: actCount[t.key], On: jq.activity == t.key})
+		view.Activities = append(view.Activities, countedOption(t.key, t.label, actCount[t.key], jq.activity))
 	}
-	view.States = append(view.States, jobFilter{Label: "All states", Count: facTotal, On: jq.state == ""})
+	view.States = append(view.States, countedOption("", "All states", facTotal, jq.state))
 	for _, t := range jobStateTabs {
 		if stateCount[t.key] == 0 && jq.state != t.key {
 			continue
 		}
-		view.States = append(view.States, jobFilter{Key: t.key, Label: t.label, Count: stateCount[t.key], On: jq.state == t.key})
+		view.States = append(view.States, countedOption(t.key, t.label, stateCount[t.key], jq.state))
 	}
 
 	// The list: filtered, running and ready first by end, then the
@@ -492,9 +501,9 @@ func (app *Application) jobRow(ctx context.Context, j esi.IndustryJob) industryJ
 		Blueprint:       app.typeNameOrID(ctx, j.BlueprintTypeID),
 		BlueprintTypeID: j.BlueprintTypeID,
 		ProductTypeID:   j.ProductTypeID,
-		Installer:       app.displayCharacter(ctx, j.InstallerID),
+		Installer:       app.DisplayCharacter(ctx, j.InstallerID),
 		InstallerID:     j.InstallerID,
-		Status:          humanizeEnum(j.Status),
+		Status:          module.HumanizeEnum(j.Status),
 		Cost:            esi.FormatISK(j.Cost),
 	}
 	if j.ProductTypeID > 0 {
@@ -505,24 +514,24 @@ func (app *Application) jobRow(ctx context.Context, j esi.IndustryJob) industryJ
 		facilityID = j.StationID
 	}
 	if facilityID > 0 {
-		row.Facility = app.linkPlace(ctx, facilityID, app.econLocationTitle(ctx, facilityID))
+		row.Facility = app.LinkPlace(ctx, facilityID, app.EconLocationTitle(ctx, facilityID))
 	}
 	if j.SuccessfulRuns > 0 || j.Status == "delivered" {
 		row.Runs = fmt.Sprintf("%d / %s", j.SuccessfulRuns, esi.FormatInt(j.Runs))
 	} else {
 		row.Runs = esi.FormatInt(j.Runs)
 	}
-	row.Ends = formatFinish(j.EndDate)
+	row.Ends = humanize.Finish(j.EndDate)
 	return row
 }
 
 func (app *Application) jobInspectorFor(ctx context.Context, j scopedJob, stateText, closeHref string, now time.Time) *jobInspector {
 	in := &jobInspector{
 		Row:       jobListRow{industryJobRow: app.jobRow(ctx, j.IndustryJob), JobID: j.JobID, State: j.state, StateText: stateText},
-		Start:     formatFinish(j.StartDate),
-		End:       formatFinish(j.EndDate),
+		Start:     humanize.MomentOf(j.StartDate),
+		End:       humanize.MomentOf(j.EndDate),
 		EndRaw:    j.EndDate,
-		Duration:  humanDuration(time.Duration(j.Duration) * time.Second),
+		Duration:  humanize.Duration(time.Duration(j.Duration) * time.Second),
 		CloseHref: closeHref,
 	}
 	start, end := jobTime(j.StartDate), jobTime(j.EndDate)
@@ -532,12 +541,7 @@ func (app *Application) jobInspectorFor(ctx context.Context, j scopedJob, stateT
 			done = span
 		}
 		pct := float64(done) / float64(span) * 100
-		if pct < 0 {
-			pct = 0
-		}
-		if pct > 100 {
-			pct = 100
-		}
+		pct = min(max(pct, 0), 100)
 		in.ProgressPct = strconv.FormatFloat(pct, 'f', 1, 64)
 		in.Progress = strconv.Itoa(int(pct)) + "%"
 	}
@@ -551,10 +555,10 @@ func (app *Application) jobInspectorFor(ctx context.Context, j scopedJob, stateT
 		in.Probability = strconv.Itoa(int(j.Probability*100+0.5)) + "%"
 	}
 	if j.BlueprintLocationID > 0 {
-		in.BlueprintAt = app.linkPlace(ctx, j.BlueprintLocationID, app.econLocationTitle(ctx, j.BlueprintLocationID))
+		in.BlueprintAt = app.LinkPlace(ctx, j.BlueprintLocationID, app.EconLocationTitle(ctx, j.BlueprintLocationID))
 	}
 	if j.OutputLocationID > 0 {
-		in.OutputAt = app.linkPlace(ctx, j.OutputLocationID, app.econLocationTitle(ctx, j.OutputLocationID))
+		in.OutputAt = app.LinkPlace(ctx, j.OutputLocationID, app.EconLocationTitle(ctx, j.OutputLocationID))
 	}
 	if (j.ActivityID == 9 || j.ActivityID == 11) && j.ProductTypeID > 0 && app.ModuleEnabled("reactions") {
 		in.ReplanHref = "/industry/reactions/plan/?target=" + strconv.FormatInt(j.ProductTypeID, 10) +

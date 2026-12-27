@@ -1,10 +1,12 @@
 package contracts
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -91,7 +93,7 @@ func (app *mod) leadFor(ctx context.Context, memo map[int64]module.PlaceRef, row
 		}
 	}
 	offered, wanted = mergeStacks(offered, abData), mergeStacks(wanted, abData)
-	sort.SliceStable(offered, func(i, j int) bool { return offered[i].LineValue.Float64 > offered[j].LineValue.Float64 })
+	slices.SortStableFunc(offered, func(a, b db.PubContractItem) int { return cmp.Compare(b.LineValue.Float64, a.LineValue.Float64) })
 	if len(offered) == 0 {
 		offered, wanted, out.Wanted = wanted, nil, true
 	}

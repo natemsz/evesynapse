@@ -393,7 +393,7 @@ func (app *Application) markSheetSkills(ctx context.Context, v *itemSheetView) {
 	}
 	pilot := app.actingCharacterID(ctx, chars)
 	var skills esi.Skills
-	if pilot == 0 || !app.loadCorpSnapshot(ctx, pilot, esi.SnapSkills, &skills) {
+	if pilot == 0 || !app.LoadSnapshot(ctx, pilot, esi.SnapSkills, &skills) {
 		return
 	}
 	levels := fitview.ActiveSkillLevels(skills)
@@ -525,7 +525,7 @@ type itemSheetJSON struct {
 type itemSheetTopRow struct {
 	Label     string   `json:"k"`
 	Value     string   `json:"v"`
-	Section   string   `json:"s,omitempty"` // the sheet section, for the row's glyph and colour
+	Section   string   `json:"s,omitempty"` // the sheet section, for the row's glyph and color
 	Layer     string   `json:"l,omitempty"` // a folded resist line: structure, armor, shield or bonus
 	Res       []string `json:"r,omitempty"` // its EM, thermal, kinetic, explosive figures
 	BaseRes   []string `json:"-"`           // base resist figures when an overlay changed any cell
@@ -535,10 +535,6 @@ type itemSheetTopRow struct {
 	Good      bool     `json:"-"`
 }
 
-// handleItemSheetJSON serves GET /items/sheet/{typeID}.json. The
-// sheet comes from the static data only, so it is the same for every
-// reader until the next SDE import or release: the ETag names both,
-// and browsers keep it a day.
 // itemSheetAbout is the info drawer's last panel: a type's physical
 // facts and its description, so a type with no stats still says
 // what it is.
@@ -547,6 +543,10 @@ type itemSheetAbout struct {
 	Description template.HTML
 }
 
+// handleItemSheetJSON serves GET /items/sheet/{typeID}.json. The
+// sheet comes from the static data only, so it is the same for every
+// reader until the next SDE import or release: the ETag names both,
+// and browsers keep it a day.
 func (app *Application) handleItemSheetJSON(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	typeID, err := strconv.ParseInt(strings.TrimSuffix(chi.URLParam(r, "file"), ".json"), 10, 64)
@@ -767,7 +767,7 @@ type itemSheetSection struct {
 }
 
 // itemSheetRow is one attribute row and its kind: the glyph and
-// colour (fg-*, k-*) it wears in the sheet, its tooltip rows and the
+// color (fg-*, k-*) it wears in the sheet, its tooltip rows and the
 // inspectors (itemsheet.RowKind).
 type itemSheetRow struct {
 	itemsheet.Row

@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -24,8 +25,8 @@ import (
 //	active   the character somebody is looking at: the one selected
 //	         in an account that has the site open (a request in the
 //	         last ten minutes; an open, visible page checks in every
-//	         half minute), or one a page was opened for. Everything
-//	         as often as ESI allows, as before.
+// half minute), or one a page was opened for. Everything as often as ESI
+// allows.
 //	watched  the other characters of an account that has the site
 //	         open. Where they are: every 2 minutes, which keeps the
 //	         fleet overview current. The rest: every 5.
@@ -202,13 +203,19 @@ func (a *activityLog) noteTier(characterID int64, active bool) (was bool) {
 // noteActivity records a request by an account. It reports whether the
 // account was not active until now: it has just come back.
 func (a *activityLog) noteActivity(userID int64, now time.Time) (returned bool) {
+	return a.note(&a.seen, userID, now)
+}
+
+// note marks id in one of the log's times and reports whether it had no
+// mark within the active window.
+func (a *activityLog) note(times *map[int64]time.Time, id int64, now time.Time) (fresh bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.seen == nil {
-		a.seen = map[int64]time.Time{}
+	if *times == nil {
+		*times = map[int64]time.Time{}
 	}
-	last, known := a.seen[userID]
-	a.seen[userID] = now
+	last, known := (*times)[id]
+	(*times)[id] = now
 	return !known || now.Sub(last) > tierActiveWindow
 }
 
@@ -230,14 +237,7 @@ func (a *activityLog) tier(userID int64, now time.Time) warmTier {
 // noteViewed records that a page was about a character. It reports
 // whether the character was not being looked at until now.
 func (a *activityLog) noteViewed(characterID int64, now time.Time) (fresh bool) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.viewed == nil {
-		a.viewed = map[int64]time.Time{}
-	}
-	last, known := a.viewed[characterID]
-	a.viewed[characterID] = now
-	return !known || now.Sub(last) > tierActiveWindow
+	return a.note(&a.viewed, characterID, now)
 }
 
 // isViewed reports whether a page was about the character lately.
@@ -373,7 +373,7 @@ const (
 // parseWorkerFetches reads WORKER_FETCHES_PER_CYCLE: 0 (use the
 // default) when unset or unreadable, else the number kept in bounds.
 func parseWorkerFetches(raw string) int {
-	return intSetting("WORKER_FETCHES_PER_CYCLE", raw, minFetchesPerCycle, mostFetchesPerCycle, 0)
+	return module.IntSetting("WORKER_FETCHES_PER_CYCLE", raw, minFetchesPerCycle, mostFetchesPerCycle, 0)
 }
 
 // fetchesPerCycle is the character pass's fetch allowance for a cycle:

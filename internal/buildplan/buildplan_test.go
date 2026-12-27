@@ -7,10 +7,9 @@ package buildplan
 // honesty (a missing price is an unknown, never an invented zero).
 
 import (
+	"errors"
 	"math"
 	"testing"
-
-	"evesynapse/internal/esi"
 )
 
 // ---------------------------------------------------------------------------
@@ -101,11 +100,10 @@ func TestMaterialForRunsFormula(t *testing.T) {
 }
 
 func TestPlanExpansionMath(t *testing.T) {
-	res, err := Build(fixtureRecipes(), 1001, Input{Runs: 1})
+	root, err := Build(fixtureRecipes(), 1001, Input{Runs: 1})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	root := res.Root
 	if root.Runs != 1 || root.ProducedQty != 1 {
 		t.Errorf("root: runs %d produced %d, want 1/1", root.Runs, root.ProducedQty)
 	}
@@ -117,12 +115,8 @@ func TestPlanExpansionMath(t *testing.T) {
 	if req, buy := leafQty(root, 34); req != 20 || buy != 20 {
 		t.Errorf("mineral: required %d to-buy %d, want 20/20", req, buy)
 	}
-	// Total time: root 600 + component 2×300 = 1200s sequential.
-	if res.TotalSeconds != 1200 {
-		t.Errorf("total seconds: got %d, want 1200", res.TotalSeconds)
-	}
-	if len(res.Shopping) != 1 || res.Shopping[0].TypeID != 34 || res.Shopping[0].Quantity != 20 {
-		t.Errorf("shopping: %+v, want one 20× Mineral line", res.Shopping)
+	if root.TimeSeconds != 600 || comp.TimeSeconds != 600 {
+		t.Errorf("job times: root %d, component %d, want 600 and 2×300", root.TimeSeconds, comp.TimeSeconds)
 	}
 }
 
@@ -148,7 +142,7 @@ func TestMaterialForRunsFactored(t *testing.T) {
 func TestPlanFacilityFactors(t *testing.T) {
 	// Raitaru role bonus with T1 rigs at hisec multipliers:
 	// materials ×0.99×0.98, time ×0.85×0.80, cost ×0.97.
-	res, err := Build(fixtureRecipes(), 1001, Input{
+	root, err := Build(fixtureRecipes(), 1001, Input{
 		Runs:               1,
 		FacilityMatFactor:  0.99 * 0.98,
 		FacilityTimeFactor: 0.85 * 0.80,
@@ -161,10 +155,10 @@ func TestPlanFacilityFactors(t *testing.T) {
 	// 5 × 2 × 0.9702 → 10 (ceil 9.702). Total 20, the ceiling
 	// eats the bonus at this scale, so drop runs up: at 10 runs
 	// the widget needs ceil(100 × 0.9702) = 98, not 100.
-	if req, _ := leafQty(res.Root, 34); req != 20 {
+	if req, _ := leafQty(root, 34); req != 20 {
 		t.Errorf("mineral at 1 run: got %d, want 20", req)
 	}
-	res, err = Build(fixtureRecipes(), 1001, Input{
+	root, err = Build(fixtureRecipes(), 1001, Input{
 		Runs:              10,
 		FacilityMatFactor: 0.99 * 0.98,
 	})
@@ -173,19 +167,19 @@ func TestPlanFacilityFactors(t *testing.T) {
 	}
 	// Widget: ceil(10×10 × 0.9702) = 98; component: ceil(5×20 ×
 	// 0.9702) = 98. Total 196.
-	if req, _ := leafQty(res.Root, 34); req != 196 {
+	if req, _ := leafQty(root, 34); req != 196 {
 		t.Errorf("mineral at 10 runs: got %d, want 196", req)
 	}
-	// Time at the factored rate: (600 + 2×300) × 0.68 = 816.
-	res, err = Build(fixtureRecipes(), 1001, Input{
+	// Time at the factored rate: 600 × 0.68 = 408.
+	root, err = Build(fixtureRecipes(), 1001, Input{
 		Runs:               1,
 		FacilityTimeFactor: 0.85 * 0.80,
 	})
 	if err != nil {
 		t.Fatalf("buildPlan time: %v", err)
 	}
-	if res.TotalSeconds != 816 {
-		t.Errorf("total seconds: got %d, want 816", res.TotalSeconds)
+	if root.TimeSeconds != 408 {
+		t.Errorf("job seconds: got %d, want 408", root.TimeSeconds)
 	}
 }
 
@@ -200,18 +194,18 @@ func TestPlanReactionNodes(t *testing.T) {
 		1003: {BlueprintTypeID: 2003, ProductTypeID: 1003, ProductQuantity: 200, TimeSeconds: 10800, Reaction: true,
 			Materials: []Material{{TypeID: 35, Quantity: 100}, {TypeID: 36, Quantity: 5}}},
 	}
-	res, err := Build(src, 1001, Input{
+	root, err := Build(src, 1001, Input{
 		Runs:              100,
 		MEOverride:        map[int64]int{2003: 10},
 		FacilityMatFactor: 0.9702,
-		CostIndex:         0.02,
+		CostIndex:         new(0.02),
 		Adjusted:          map[int64]float64{35: 1000, 36: 10000, 1003: 50000},
-		Reaction:          ReactionFacility{MatFactor: 0.9736, TimeFactor: 0.4416, CostIndex: 0.05, Tax: 0.01},
+		Reaction:          ReactionFacility{MatFactor: 0.9736, TimeFactor: 0.4416, CostIndex: new(0.05), Tax: 0.01},
 	})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	rx := findPlanNode(res.Root, 1003)
+	rx := findPlanNode(root, 1003)
 	if rx == nil || rx.Blueprint == nil {
 		t.Fatal("reaction node not built")
 	}
@@ -220,7 +214,7 @@ func TestPlanReactionNodes(t *testing.T) {
 	if rx.RequiredQty != 195 || rx.Runs != 1 || rx.ME != 0 || rx.MESource != "reaction" {
 		t.Errorf("reaction node need/runs/ME/source = %d/%d/%d/%q, want 195/1/0/reaction", rx.RequiredQty, rx.Runs, rx.ME, rx.MESource)
 	}
-	if req, _ := leafQty(res.Root, 35); req != 98 {
+	if req, _ := leafQty(root, 35); req != 98 {
 		t.Errorf("moon material = %d, want 98 (ceil 100 x 0.9736)", req)
 	}
 	if rx.TimeSeconds != 4770 {
@@ -237,47 +231,47 @@ func TestPlanReactionNodes(t *testing.T) {
 func TestPlanMEOverridesAtConsumingNode(t *testing.T) {
 	// ME 10 on the Widget blueprint: component need ceil(2×0.9)=2,
 	// mineral need ceil(10×0.9)=9, component branch unchanged.
-	res, err := Build(fixtureRecipes(), 1001, Input{
+	root, err := Build(fixtureRecipes(), 1001, Input{
 		Runs:       1,
 		MEOverride: map[int64]int{2001: 10},
 	})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	comp := findPlanNode(res.Root, 1002)
+	comp := findPlanNode(root, 1002)
 	if comp.RequiredQty != 2 {
 		t.Errorf("component required: got %d, want 2 (ceil of 1.8)", comp.RequiredQty)
 	}
-	if req, _ := leafQty(res.Root, 34); req != 19 { // 9 direct + 10 under component
+	if req, _ := leafQty(root, 34); req != 19 { // 9 direct + 10 under component
 		t.Errorf("mineral required: got %d, want 19", req)
 	}
 
 	// ME 10 on the Component blueprint instead: its mineral need
 	// becomes ceil(5×2×0.9)=9; the root's direct 10 stays.
-	res, err = Build(fixtureRecipes(), 1001, Input{
+	root, err = Build(fixtureRecipes(), 1001, Input{
 		Runs:       1,
 		MEOverride: map[int64]int{2002: 10},
 	})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	if req, _ := leafQty(res.Root, 34); req != 19 { // 10 direct + 9 under component
+	if req, _ := leafQty(root, 34); req != 19 { // 10 direct + 9 under component
 		t.Errorf("mineral required: got %d, want 19", req)
 	}
-	if comp := findPlanNode(res.Root, 1002); comp.ME != 10 || comp.MESource != "override" {
-		t.Errorf("component ME/source: %d/%q, want 10/override", comp.ME, comp.MESource)
+	if comp := findPlanNode(root, 1002); comp.ME != 10 || comp.MESource != "override" || comp.TESource != "assumed" {
+		t.Errorf("component ME/sources: %d/%q/%q, want 10/override/assumed", comp.ME, comp.MESource, comp.TESource)
 	}
 }
 
 func TestPlanOwnedBlueprintAutofillAndOverridePrecedence(t *testing.T) {
-	res, err := Build(fixtureRecipes(), 1001, Input{
+	root, err := Build(fixtureRecipes(), 1001, Input{
 		Runs:  1,
 		Owned: map[int64]OwnedBlueprint{2002: {ME: 8, TE: 12}},
 	})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	comp := findPlanNode(res.Root, 1002)
+	comp := findPlanNode(root, 1002)
 	if comp.ME != 8 || comp.TE != 12 || comp.MESource != "owned" {
 		t.Fatalf("component ME/TE/source: %d/%d/%q, want 8/12/owned", comp.ME, comp.TE, comp.MESource)
 	}
@@ -287,19 +281,25 @@ func TestPlanOwnedBlueprintAutofillAndOverridePrecedence(t *testing.T) {
 		t.Errorf("component time: got %d, want 528", comp.TimeSeconds)
 	}
 
-	// An explicit ME override beats the owned copy's ME but keeps
-	// its TE (same physical blueprint).
-	res, err = Build(fixtureRecipes(), 1001, Input{
+	// A figure set for one blueprint beats the one set for them all,
+	// which beats the owned copy's.
+	me, te := 10, 20
+	root, err = Build(fixtureRecipes(), 1001, Input{
 		Runs:       1,
 		Owned:      map[int64]OwnedBlueprint{2002: {ME: 8, TE: 12}},
 		MEOverride: map[int64]int{2002: 3},
+		MEAll:      &me,
+		TEAll:      &te,
 	})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	comp = findPlanNode(res.Root, 1002)
-	if comp.ME != 3 || comp.TE != 12 || comp.MESource != "override" {
-		t.Errorf("override: ME/TE/source %d/%d/%q, want 3/12/override", comp.ME, comp.TE, comp.MESource)
+	comp = findPlanNode(root, 1002)
+	if comp.ME != 3 || comp.TE != 20 || comp.MESource != "override" {
+		t.Errorf("override: ME/TE/source %d/%d/%q, want 3/20/override", comp.ME, comp.TE, comp.MESource)
+	}
+	if r := root; r.ME != 10 || r.TE != 20 || r.MESource != "override" {
+		t.Errorf("set for all: ME/TE/source %d/%d/%q, want 10/20/override", r.ME, r.TE, r.MESource)
 	}
 }
 
@@ -307,35 +307,35 @@ func TestPlanStockpileSingleAllocation(t *testing.T) {
 	// 15 Mineral on hand: the root's own line (materials walk in
 	// type-ID order) claims 10, the component's line gets the
 	// remaining 5, the stockpile is never promised twice.
-	res, err := Build(fixtureRecipes(), 1001, Input{
+	root, err := Build(fixtureRecipes(), 1001, Input{
 		Runs:  1,
 		Stock: map[int64]int64{34: 15, 1002: 1},
 	})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	comp := findPlanNode(res.Root, 1002)
+	comp := findPlanNode(root, 1002)
 	if comp.Have != 1 || comp.Shortfall != 1 || comp.Runs != 1 {
 		t.Errorf("component: have %d shortfall %d runs %d, want 1/1/1", comp.Have, comp.Shortfall, comp.Runs)
 	}
 	totalHave := int64(0)
-	Walk(res.Root, func(n *Node) { totalHave += n.Have })
+	Walk(root, func(n *Node) { totalHave += n.Have })
 	if totalHave != 16 { // 15 mineral + 1 component, never more
 		t.Errorf("allocated %d units from a 16-unit stockpile set", totalHave)
 	}
-	if req, buy := leafQty(res.Root, 34); req != 15 || buy != 0 {
+	if req, buy := leafQty(root, 34); req != 15 || buy != 0 {
 		t.Errorf("mineral: required %d to-buy %d, want 15/0 (10 at the root, 5 under the single component run the stock leaves; all covered)", req, buy)
 	}
 
 	// Fully stocked component: no runs, no subtree expansion.
-	res, err = Build(fixtureRecipes(), 1001, Input{
+	root, err = Build(fixtureRecipes(), 1001, Input{
 		Runs:  1,
 		Stock: map[int64]int64{1002: 2},
 	})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	comp = findPlanNode(res.Root, 1002)
+	comp = findPlanNode(root, 1002)
 	if comp.Blueprint != nil || comp.Shortfall != 0 || len(comp.Children) != 0 {
 		t.Errorf("stocked component should be an unexpanded have-leaf: %+v", comp)
 	}
@@ -344,41 +344,41 @@ func TestPlanStockpileSingleAllocation(t *testing.T) {
 func TestPlanWholeRunChildProduction(t *testing.T) {
 	// Bulk Thing needs 250 Bulk Parts; the part blueprint makes
 	// 100 per run, so 3 runs / 300 produced / 50 surplus.
-	res, err := Build(fixtureRecipes(), 1006, Input{Runs: 1})
+	root, err := Build(fixtureRecipes(), 1006, Input{Runs: 1})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	part := findPlanNode(res.Root, 1005)
+	part := findPlanNode(root, 1005)
 	if part == nil || part.Runs != 3 || part.ProducedQty != 300 || part.SurplusQty != 50 {
 		t.Fatalf("bulk part node: %+v, want 3 runs / 300 / 50 surplus", part)
 	}
 	// Each part run eats 1 Mineral (base-1 floor holds at 3).
-	if req, _ := leafQty(res.Root, 34); req != 3 {
+	if req, _ := leafQty(root, 34); req != 3 {
 		t.Errorf("mineral: got %d, want 3", req)
 	}
 
 	// Solo at 100 runs, ME 10: base-1 floor keeps the need at 100.
-	res, err = Build(fixtureRecipes(), 1009, Input{
+	root, err = Build(fixtureRecipes(), 1009, Input{
 		Runs:       100,
 		MEOverride: map[int64]int{2008: 10},
 	})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	if req, _ := leafQty(res.Root, 34); req != 100 {
+	if req, _ := leafQty(root, 34); req != 100 {
 		t.Errorf("base-1 floor: got %d, want 100", req)
 	}
 }
 
 func TestPlanCycleGuard(t *testing.T) {
-	res, err := Build(fixtureRecipes(), 1007, Input{Runs: 1})
+	root, err := Build(fixtureRecipes(), 1007, Input{Runs: 1})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
 	// Root A builds B; B's own A requirement loops back and must
 	// come out as a flagged buy leaf, not infinite recursion.
 	var cyc *Node
-	Walk(res.Root, func(n *Node) {
+	Walk(root, func(n *Node) {
 		if n.Cycle {
 			cyc = n
 		}
@@ -425,23 +425,14 @@ func capitalScaleSource() fixturePlannerSource {
 }
 
 func TestPlanCapitalScaleBuilds(t *testing.T) {
-	res, err := Build(capitalScaleSource(), 10001, Input{Runs: 1})
+	root, err := Build(capitalScaleSource(), 10001, Input{Runs: 1})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	if res.TooLarge {
-		t.Fatal("capital-scale tree tripped the node cap")
-	}
-	if res.Root == nil {
-		t.Fatal("capital-scale tree has no root")
-	}
 	nodes := 0
-	Walk(res.Root, func(n *Node) { nodes++ })
+	Walk(root, func(n *Node) { nodes++ })
 	if nodes != 5441 {
 		t.Errorf("capital-scale nodes: got %d, want 5441", nodes)
-	}
-	if len(res.Shopping) == 0 {
-		t.Error("capital-scale tree aggregated no shopping")
 	}
 }
 
@@ -457,38 +448,30 @@ func TestPlanAbsurdScaleStillTripsCap(t *testing.T) {
 	}
 	src[10001] = &Blueprint{BlueprintTypeID: 20001, ProductTypeID: 10001,
 		ProductQuantity: 1, TimeSeconds: 1, Materials: wide}
-	res, err := Build(src, 10001, Input{Runs: 1})
-	if err != nil {
-		t.Fatalf("buildPlan: %v", err)
-	}
-	if !res.TooLarge {
-		t.Error("absurd-scale tree should still trip the node cap")
+	if _, err := Build(src, 10001, Input{Runs: 1}); !errors.Is(err, ErrTooLarge) {
+		t.Errorf("absurd-scale tree should still trip the node cap: %v", err)
 	}
 }
 
 func TestPlanPriceHonesty(t *testing.T) {
 	// No prices at all: costs stay unknown, quantities don't.
-	res, err := Build(fixtureRecipes(), 1001, Input{Runs: 1})
+	root, err := Build(fixtureRecipes(), 1001, Input{Runs: 1})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	if res.UnpricedLines != 1 || res.Shopping[0].PriceKnown {
-		t.Errorf("unpriced shopping line not flagged: %+v", res.Shopping)
-	}
-	if res.Root.CostComplete {
+	if root.CostComplete {
 		t.Error("root cost must be incomplete when a price is missing")
 	}
 
-	// Adjusted price stands in when the average is absent.
-	res, err = Build(fixtureRecipes(), 1001, Input{
+	root, err = Build(fixtureRecipes(), 1001, Input{
 		Runs:   1,
-		Prices: map[int64]esi.MarketPrice{34: {TypeID: 34, AdjustedPrice: 3.5}},
+		Prices: map[int64]float64{34: 3.5},
 	})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	if !res.Root.CostComplete || res.Root.LineCost != 70 { // 20 × 3.5
-		t.Errorf("root line cost: got %v (complete %v), want 70/true", res.Root.LineCost, res.Root.CostComplete)
+	if !root.CostComplete || root.LineCost != 70 { // 20 × 3.5
+		t.Errorf("root line cost: got %v (complete %v), want 70/true", root.LineCost, root.CostComplete)
 	}
 }
 
@@ -527,23 +510,23 @@ func TestPlanJobFees(t *testing.T) {
 	// adjusted; index 5%, NPC station. Root's blueprint lists 2
 	// components + 10 mineral: EIV = 2x100 + 10x12 = 320, and
 	// the fee is 320 x (0.05 + 0.0025 + 0.04) = 29.6.
-	prices := map[int64]esi.MarketPrice{34: {TypeID: 34, AveragePrice: 10}}
+	prices := map[int64]float64{34: 10}
 	adjusted := map[int64]float64{34: 12, 1002: 100}
-	in := Input{Runs: 1, Prices: prices, Adjusted: adjusted, CostIndex: 0.05, FacilityTax: NPCFacilityTax}
-	res, err := Build(fixtureRecipes(), 1001, in)
+	in := Input{Runs: 1, Prices: prices, Adjusted: adjusted, CostIndex: new(0.05), FacilityTax: NPCFacilityTax}
+	root, err := Build(fixtureRecipes(), 1001, in)
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	if !res.Root.JobKnown || !near(res.Root.JobCost, 29.6) {
-		t.Errorf("root fee: got %v (known %v), want 29.6/true", res.Root.JobCost, res.Root.JobKnown)
+	if !root.JobKnown || !near(root.JobCost, 29.6) {
+		t.Errorf("root fee: got %v (known %v), want 29.6/true", root.JobCost, root.JobKnown)
 	}
 	// Component runs twice, 5 mineral a run: EIV 10x12 = 120.
-	comp := findPlanNode(res.Root, 1002)
+	comp := findPlanNode(root, 1002)
 	if !comp.JobKnown || !near(comp.JobCost, 120*0.0925) {
 		t.Errorf("component fee: got %v (known %v), want 11.1/true", comp.JobCost, comp.JobKnown)
 	}
 	// Leaves run no job.
-	Walk(res.Root, func(n *Node) {
+	Walk(root, func(n *Node) {
 		if n.Blueprint == nil && (!n.JobKnown || n.JobCost != 0) {
 			t.Errorf("leaf %d fee: got %v (known %v), want 0/true", n.TypeID, n.JobCost, n.JobKnown)
 		}
@@ -559,8 +542,8 @@ func TestPlanJobFees(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	if !near(lean.Root.JobCost, res.Root.JobCost) {
-		t.Errorf("fee at ME10 with a material rig: %v, want the same %v as at ME0", lean.Root.JobCost, res.Root.JobCost)
+	if !near(lean.JobCost, root.JobCost) {
+		t.Errorf("fee at ME10 with a material rig: %v, want the same %v as at ME0", lean.JobCost, root.JobCost)
 	}
 	// An Alpha clone pays its 0.25% on the same base.
 	alpha := in
@@ -569,34 +552,61 @@ func TestPlanJobFees(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	if !near(taxed.Root.JobCost, 320*(0.0925+AlphaCloneTax)) {
-		t.Errorf("Alpha fee: got %v, want %v", taxed.Root.JobCost, 320*(0.0925+AlphaCloneTax))
+	if !near(taxed.JobCost, 320*(0.0925+AlphaCloneTax)) {
+		t.Errorf("Alpha fee: got %v, want %v", taxed.JobCost, 320*(0.0925+AlphaCloneTax))
 	}
 }
 
 func TestPlanJobFeesUnknown(t *testing.T) {
 	// No adjusted map: the fee stays unknown, never a zero.
-	res, err := Build(fixtureRecipes(), 1001, Input{
+	root, err := Build(fixtureRecipes(), 1001, Input{
 		Runs:      1,
-		Prices:    map[int64]esi.MarketPrice{34: {TypeID: 34, AveragePrice: 10}},
-		CostIndex: 0.05,
+		Prices:    map[int64]float64{34: 10},
+		CostIndex: new(0.05),
 	})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	if res.Root.JobKnown || res.Root.JobCost != 0 {
-		t.Errorf("root fee: got %v (known %v), want 0/false", res.Root.JobCost, res.Root.JobKnown)
+	if root.JobKnown || root.JobCost != 0 {
+		t.Errorf("root fee: got %v (known %v), want 0/false", root.JobCost, root.JobKnown)
+	}
+	// One input without an adjusted price adds nothing to the base;
+	// the rest is still charged: 10 mineral at 12, 9%.
+	root, err = Build(fixtureRecipes(), 1001, Input{
+		Runs:      1,
+		Prices:    map[int64]float64{34: 10},
+		Adjusted:  map[int64]float64{34: 12},
+		CostIndex: new(0.05),
+	})
+	if err != nil {
+		t.Fatalf("buildPlan: %v", err)
+	}
+	if !root.JobKnown || !near(root.JobCost, 10*12*0.09) {
+		t.Errorf("root fee without one adjusted price: got %v (known %v), want 10.8/true", root.JobCost, root.JobKnown)
+	}
+	// An index of zero is a known one: the surcharge is still charged.
+	root, err = Build(fixtureRecipes(), 1001, Input{
+		Runs:      1,
+		Prices:    map[int64]float64{34: 10},
+		Adjusted:  map[int64]float64{34: 12},
+		CostIndex: new(0.0),
+	})
+	if err != nil {
+		t.Fatalf("buildPlan: %v", err)
+	}
+	if !root.JobKnown || !near(root.JobCost, 10*12*SCCSurcharge) {
+		t.Errorf("root fee at a zero index: got %v (known %v), want the surcharge alone", root.JobCost, root.JobKnown)
 	}
 	// No index at all: unknown too, even with adjusted prices.
-	res, err = Build(fixtureRecipes(), 1001, Input{
+	root, err = Build(fixtureRecipes(), 1001, Input{
 		Runs:     1,
-		Prices:   map[int64]esi.MarketPrice{34: {TypeID: 34, AveragePrice: 10}},
+		Prices:   map[int64]float64{34: 10},
 		Adjusted: map[int64]float64{34: 12, 1002: 100},
 	})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	if res.Root.JobKnown {
+	if root.JobKnown {
 		t.Error("root fee known without an index")
 	}
 }
@@ -606,27 +616,27 @@ func TestPlanResearchSaving(t *testing.T) {
 	// 9 at ME10, saving 10; the 2 components already round to 2
 	// either way. The component branch saves the same 10 under
 	// its own runs.
-	prices := map[int64]esi.MarketPrice{34: {TypeID: 34, AveragePrice: 10}}
-	res, err := Build(fixtureRecipes(), 1001, Input{Runs: 1, Prices: prices})
+	prices := map[int64]float64{34: 10}
+	root, err := Build(fixtureRecipes(), 1001, Input{Runs: 1, Prices: prices})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	if !res.Root.ResearchKnown || res.Root.ResearchSaving != 10 {
-		t.Errorf("root saving: got %v (known %v), want 10/true", res.Root.ResearchSaving, res.Root.ResearchKnown)
+	if !root.ResearchKnown || root.ResearchSaving != 10 {
+		t.Errorf("root saving: got %v (known %v), want 10/true", root.ResearchSaving, root.ResearchKnown)
 	}
-	comp := findPlanNode(res.Root, 1002)
+	comp := findPlanNode(root, 1002)
 	if !comp.ResearchKnown || comp.ResearchSaving != 10 {
 		t.Errorf("component saving: got %v (known %v), want 10/true", comp.ResearchSaving, comp.ResearchKnown)
 	}
 	// Already at ME10: nothing left to save, still known.
-	res, err = Build(fixtureRecipes(), 1001, Input{
+	root, err = Build(fixtureRecipes(), 1001, Input{
 		Runs: 1, Prices: prices, MEOverride: map[int64]int{2001: 10},
 	})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	if !res.Root.ResearchKnown || res.Root.ResearchSaving != 0 {
-		t.Errorf("researched root saving: got %v (known %v), want 0/true", res.Root.ResearchSaving, res.Root.ResearchKnown)
+	if !root.ResearchKnown || root.ResearchSaving != 0 {
+		t.Errorf("researched root saving: got %v (known %v), want 0/true", root.ResearchSaving, root.ResearchKnown)
 	}
 	// A fully researched blueprint in a rigged structure: ten runs
 	// consume ceil(100 x 0.9 x 0.958) = 87 mineral and 18
@@ -636,32 +646,32 @@ func TestPlanResearchSaving(t *testing.T) {
 	rigged := Input{
 		Runs: 10, Prices: prices, MEOverride: map[int64]int{2001: 10}, FacilityMatFactor: 0.958,
 	}
-	res, err = Build(fixtureRecipes(), 1001, rigged)
+	root, err = Build(fixtureRecipes(), 1001, rigged)
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	if !res.Root.ResearchKnown || res.Root.ResearchSaving != 0 {
-		t.Errorf("ME10 root in a rigged structure: saving %v (known %v), want 0/true", res.Root.ResearchSaving, res.Root.ResearchKnown)
+	if !root.ResearchKnown || root.ResearchSaving != 0 {
+		t.Errorf("ME10 root in a rigged structure: saving %v (known %v), want 0/true", root.ResearchSaving, root.ResearchKnown)
 	}
 	// The unresearched component under it runs 18 times in the
 	// same structure: ceil(90 x 0.958) = 87 mineral now,
 	// ceil(90 x 0.9 x 0.958) = 78 at ME10, so research saves nine
 	// units, 90 ISK.
-	comp = findPlanNode(res.Root, 1002)
+	comp = findPlanNode(root, 1002)
 	if !comp.ResearchKnown || comp.ResearchSaving != 90 {
 		t.Errorf("ME0 component in a rigged structure: saving %v (known %v), want 90/true", comp.ResearchSaving, comp.ResearchKnown)
 	}
-	Walk(res.Root, func(n *Node) {
+	Walk(root, func(n *Node) {
 		if n.ResearchSaving < 0 {
 			t.Errorf("node %d: negative research saving %v", n.TypeID, n.ResearchSaving)
 		}
 	})
 	// No prices: the saving is unknown, never a zero.
-	res, err = Build(fixtureRecipes(), 1001, Input{Runs: 1})
+	root, err = Build(fixtureRecipes(), 1001, Input{Runs: 1})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	if res.Root.ResearchKnown {
+	if root.ResearchKnown {
 		t.Error("root saving known without prices")
 	}
 }
@@ -677,19 +687,19 @@ func TestPlanBuyVsBuildIncludesJobFeesAndOptimalChildren(t *testing.T) {
 	// Component market buy = 55 each (110 ISK total): cheaper in materials (100 < 110),
 	// BUT with a 17% system cost index + 4% SCC (21% fee) on adjusted EIV = 100,
 	// component JobCost = 21 ISK -> true build cost = 121 ISK > 110 ISK buy!
-	prices := map[int64]esi.MarketPrice{
-		34:   {TypeID: 34, AveragePrice: 10},
-		1002: {TypeID: 1002, AveragePrice: 55},
-		1001: {TypeID: 1001, AveragePrice: 250},
+	prices := map[int64]float64{
+		34:   10,
+		1002: 55,
+		1001: 250,
 	}
 	adjusted := map[int64]float64{34: 10, 1002: 55}
-	res, err := Build(fixtureRecipes(), 1001, Input{
-		Runs: 1, Prices: prices, Adjusted: adjusted, CostIndex: 0.17,
+	root, err := Build(fixtureRecipes(), 1001, Input{
+		Runs: 1, Prices: prices, Adjusted: adjusted, CostIndex: new(0.17),
 	})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
-	comp := findPlanNode(res.Root, 1002)
+	comp := findPlanNode(root, 1002)
 	if comp == nil {
 		t.Fatal("component node missing")
 	}
@@ -703,11 +713,11 @@ func TestPlanBuyVsBuildIncludesJobFeesAndOptimalChildren(t *testing.T) {
 	// Root uses component's optimal BUY cost (110) + 10x mineral (100) + root job fee
 	// (EIV = 2*55 + 10*10 = 210, 21% fee = 44.10) = 254.10 vs 250 buy -> delta = -4.10.
 	wantRootBuild := 110.0 + 100.0 + 210.0*0.21
-	if !near(res.Root.BuildCost, wantRootBuild) {
-		t.Errorf("root BuildCost = %v, want %v (uses optimal bought child + root fee)", res.Root.BuildCost, wantRootBuild)
+	if !near(root.BuildCost, wantRootBuild) {
+		t.Errorf("root BuildCost = %v, want %v (uses optimal bought child + root fee)", root.BuildCost, wantRootBuild)
 	}
-	if !near(res.Root.BvBDelta, 250-wantRootBuild) {
-		t.Errorf("root BvBDelta = %v, want %v", res.Root.BvBDelta, 250-wantRootBuild)
+	if !near(root.BvBDelta, 250-wantRootBuild) {
+		t.Errorf("root BvBDelta = %v, want %v", root.BvBDelta, 250-wantRootBuild)
 	}
 }
 
@@ -731,13 +741,12 @@ func TestPlanDiamondDAGNoFalseCycleAndTrueCycle(t *testing.T) {
 		1008: {BlueprintTypeID: 2007, ProductTypeID: 1008, ProductQuantity: 1, TimeSeconds: 10,
 			Materials: []Material{{TypeID: 1007, Quantity: 1}}},
 	}
-	prices := map[int64]esi.MarketPrice{34: {AveragePrice: 10}}
+	prices := map[int64]float64{34: 10}
 
-	res, err := Build(src, 3001, Input{Runs: 1, Prices: prices})
+	root, err := Build(src, 3001, Input{Runs: 1, Prices: prices})
 	if err != nil {
 		t.Fatalf("Build diamond: %v", err)
 	}
-	root := res.Root
 	sharedNodes := 0
 	Walk(root, func(n *Node) {
 		if n.Cycle {
@@ -755,11 +764,10 @@ func TestPlanDiamondDAGNoFalseCycleAndTrueCycle(t *testing.T) {
 	}
 
 	// True cycle: 1007 -> 1008 -> 1007 must still set Cycle = true.
-	cycRes, err := Build(src, 1007, Input{Runs: 1, Prices: prices})
+	cycRoot, err := Build(src, 1007, Input{Runs: 1, Prices: prices})
 	if err != nil {
 		t.Fatalf("Build cycle: %v", err)
 	}
-	cycRoot := cycRes.Root
 	sawCycle := false
 	Walk(cycRoot, func(n *Node) {
 		if n.TypeID == 1007 && n.Cycle {

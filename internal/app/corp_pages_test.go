@@ -29,6 +29,7 @@ import (
 	"github.com/alexedwards/scs/pgxstore"
 	"github.com/alexedwards/scs/v2"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/pgtest"
@@ -312,6 +313,18 @@ func TestCorpListsGoWhenTheLoginLapses(t *testing.T) {
 	}
 	_, body := getPage(t, app, sessionCookie(t, app, user.ID, fixtureCharA, "Fixture Ceo"), "/corporations/assets/")
 	mustContain(t, "assets with a lapsed login", body, "EVE sign-in has expired or was revoked", `href="/auth/eve?character=90000001"`)
+
+	// With a colleague on the account who holds a copy, the page reads
+	// that one, even when the last fetch through this character worked.
+	for _, id := range []int64{fixtureCharA, working} {
+		if err := q.UpsertCharacterCorporation(ctx, db.UpsertCharacterCorporationParams{CharacterID: id, CorporationID: fixtureCorpA, UpdatedAt: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app.recordCorpFetchState(ctx, fixtureCharA, esi.SnapCorpAssets, "ok", "")
+	if _, body = getPage(t, app, sessionCookie(t, app, user.ID, fixtureCharA, "Fixture Ceo"), "/corporations/assets/"); strings.Contains(body, "expired or was revoked") {
+		t.Error("the page asks for a sign-in while another character holds the list")
+	}
 }
 
 // TestCorpPagesRenderFromSnapshots is the render-layer proof:
@@ -523,7 +536,8 @@ func TestCorpPagesRenderFromSnapshots(t *testing.T) {
 		t.Fatalf("members page (B): status %d", code)
 	}
 	mustContain(t, "/corporations/members/ (B)", body,
-		"Other Corp [OTHR]", "Second Pilot", "Member tracking needs the Director role in-game")
+		"Other Corp [OTHR]", "Second Pilot", "Member tracking needs the Director role in-game",
+		`aria-label="Select corporation"`, `href="?character=90000001" class="charselector-option"`)
 
 	code, body = getPage(t, app, cookie, "/corporations/wallets/?character=90000002")
 	if code != http.StatusOK {
@@ -641,7 +655,7 @@ func TestRefreshCorpSnapshotsRoleMissing(t *testing.T) {
 	// Even a stored copy does not outrank the refusal.
 	seedSnapshot(t, q, fixtureCharA, esi.SnapCorpMemberTracking, "[]")
 	var tracking []esi.CorpMemberTracking
-	if st := app.corpSection(ctx, fixtureCharA, esi.SnapCorpMemberTracking, &tracking); st.Loaded || !st.Forbidden || st.RoleMissing != "Director" {
+	if st := app.CorpSection(ctx, fixtureCharA, esi.SnapCorpMemberTracking, &tracking); st.Loaded || !st.Forbidden || st.RoleMissing != "Director" {
 		t.Fatalf("membertracking section after a 403: %+v, want refused for want of Director", st)
 	}
 
@@ -651,7 +665,7 @@ func TestRefreshCorpSnapshotsRoleMissing(t *testing.T) {
 			t.Errorf("snapshot %s missing after pass: %v", kind, err)
 		}
 	}
-	if st, err := q.GetSnapshotFetchState(ctx, db.GetSnapshotFetchStateParams{CharacterID: fixtureCharA, Kind: esi.SnapCorpMembers}); err != nil || st.State != fetchStateOK {
+	if st, err := q.GetSnapshotFetchState(ctx, db.GetSnapshotFetchStateParams{CharacterID: fixtureCharA, Kind: esi.SnapCorpMembers}); err != nil || st.State != module.FetchStateOK {
 		t.Errorf("members fetch state: %+v, %v; want ok", st, err)
 	}
 

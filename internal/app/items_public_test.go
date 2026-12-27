@@ -97,7 +97,7 @@ func TestPublicToolsAnonymous(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("GET /planner/ (anonymous): status %d, want 200", code)
 	}
-	mustContain(t, "/planner/ (anonymous)", body, "Can an All V pilot build this?", `value="All V pilot"`)
+	mustContain(t, "/planner/ (anonymous)", body, "Can an All V pilot build this?", `<option value="allv" selected>All V pilot</option>`)
 
 	// None of it asked ESI, and the only work queued is market
 	// wants: the pending market item view, the market search

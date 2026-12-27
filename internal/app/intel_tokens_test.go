@@ -14,16 +14,13 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 )
 
-// TestAxonLinks pins the address and downloads the site offers for
-// Axon: the link that opens its window (the URL scheme it registers)
-// and the axon repo's release assets.
+// TestAxonLinks pins the downloads the site offers for Axon: the axon
+// repo's release assets.
 func TestAxonLinks(t *testing.T) {
-	if AxonOpenURL != "evesynapse-axon://open" {
-		t.Errorf("AxonOpenURL %q, want the link Axon registers, evesynapse-axon://open", AxonOpenURL)
-	}
 	if len(axonDownloads) == 0 || axonDownloads[0].File != "axon-windows-amd64.exe" {
 		t.Errorf("first download should be the Windows program (its own installer): %v", axonDownloads)
 	}
@@ -102,7 +99,7 @@ func TestIntelTokens(t *testing.T) {
 	if rec := pair("XXXX-XXXX", "Test PC", pub); rec.Code != http.StatusUnauthorized {
 		t.Errorf("an invented pairing code works: %d", rec.Code)
 	}
-	if _, body := getPage(t, app, cookie, "/intel/channels/"); !strings.Contains(body, `href="`+AxonOpenURL+`"`) || !strings.Contains(body, "Home PC") {
+	if _, body := getPage(t, app, cookie, "/intel/channels/"); !strings.Contains(body, `href="evesynapse-axon://open"`) || !strings.Contains(body, "Home PC") {
 		t.Errorf("a paired account is offered the Axon link and its device list")
 	}
 
@@ -248,7 +245,7 @@ func TestIntelPairCapAtRedemption(t *testing.T) {
 	ctx := context.Background()
 	u, _ := q.CreateUser(ctx)
 
-	for i := 0; i < intelMaxTokens; i++ {
+	for i := range intelMaxTokens {
 		full, err := newIntelToken()
 		if err != nil {
 			t.Fatal(err)
@@ -319,7 +316,7 @@ func TestPairingCodePurge(t *testing.T) {
 	}
 	mint("expired-code", now.Add(-time.Minute))
 	used := mint("used-code", now.Add(pairingCodeTTL))
-	if _, err := q.UseIntelPairingCode(ctx, db.UseIntelPairingCodeParams{ID: used, At: timeSet(now)}); err != nil {
+	if _, err := q.UseIntelPairingCode(ctx, db.UseIntelPairingCodeParams{ID: used, At: module.TimeSet(now)}); err != nil {
 		t.Fatal(err)
 	}
 	mint("live-code", now.Add(pairingCodeTTL))
@@ -369,33 +366,5 @@ func TestPairEndpointThrottled(t *testing.T) {
 	}
 	if !throttled {
 		t.Error("90 pairing attempts from one address were never throttled")
-	}
-}
-
-// TestIntelLimiterForgetsIdleTokens pins the limiter's memory:
-// a token whose window has fully lapsed leaves the map, by the
-// sweep or by its own next call.
-func TestIntelLimiterForgetsIdleTokens(t *testing.T) {
-	l := &intelLimiter{seen: map[int64][]time.Time{}}
-	t0 := time.Now()
-	l.allow(1, t0)
-	l.allow(2, t0)
-	if len(l.seen) != 2 {
-		t.Fatalf("two active tokens tracked, got %v", l.seen)
-	}
-	// A minute on, both windows have lapsed; another token's
-	// call sweeps the idle pair out of the map entirely.
-	l.allow(3, t0.Add(61*time.Second))
-	if len(l.seen) != 1 {
-		t.Fatalf("idle tokens kept in the map: %v", l.seen)
-	}
-	if _, ok := l.seen[3]; !ok {
-		t.Fatalf("the calling token is not tracked: %v", l.seen)
-	}
-	// And a token returning after its own window lapsed starts
-	// with just the new request counted.
-	l.allow(3, t0.Add(2*time.Minute+2*time.Second))
-	if got := len(l.seen[3]); got != 1 {
-		t.Errorf("a returned token carries %d stamps, want 1", got)
 	}
 }

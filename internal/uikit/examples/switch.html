@@ -1,10 +1,10 @@
 <div class="seg-row">
   <div class="seg-group">
-    <span class="seg-label" id="window-label">Window</span>
-    <nav class="seg" aria-labelledby="window-label">
-      <a class="on" href="#1d" aria-current="page">1 day</a>
-      <a href="#7d">7 days</a>
-      <a href="#30d">30 days</a>
-    </nav>
+    <span class="seg-label">Window</span>
+    {{template "switch" (switchOf "Window" .Data.Window)}}
+  </div>
+  <div class="seg-group">
+    <span class="seg-label">Show</span>
+    {{template "switch" (switchOf "Show" .Data.Show)}}
   </div>
 </div>

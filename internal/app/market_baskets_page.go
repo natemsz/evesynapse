@@ -19,13 +19,14 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
-	"github.com/jackc/pgx/v5"
 )
 
 type marketBasketListRow struct {
@@ -88,7 +89,7 @@ type marketBasketView struct {
 	MaxQty        int64 // the largest quantity a basket line holds (basketMaxQuantity)
 	RegionID      int64
 	Period        int
-	Periods       []marketTrendChoice
+	Periods       []module.NavLink
 	Value         string
 	ValueBuy      string
 	Chg1          trendFigure
@@ -108,7 +109,6 @@ type marketBasketView struct {
 	Outside       []marketBasketMover
 	// OutsideMeasure names what Outside's change shows for the period.
 	OutsideMeasure string
-	EditText       string
 }
 
 func (app *Application) handleMarketBaskets(w http.ResponseWriter, r *http.Request) {
@@ -116,7 +116,7 @@ func (app *Application) handleMarketBaskets(w http.ResponseWriter, r *http.Reque
 	data := app.publicPage(ctx)
 	userID := app.userID(ctx)
 	view := &marketBasketView{SignedIn: userID != 0}
-	hubPicks := app.regionPicks(ctx, marketHubRegionIDs(), defaultMarketRegion, nil)
+	hubPicks := app.RegionPicks(ctx, marketHubRegionIDs(), defaultMarketRegion, nil)
 	view.Picker = module.RegionPicker{Field: "region", Value: defaultMarketRegion, Label: "Priced in", Picks: hubPicks}
 	view.BuilderPicker = module.RegionPicker{Field: "region", FieldID: "mbk-region", Value: defaultMarketRegion, Label: "Priced in", Picks: hubPicks}
 	rows, err := app.queries.ListMarketBasketsFor(ctx, userID)
@@ -125,10 +125,10 @@ func (app *Application) handleMarketBaskets(w http.ResponseWriter, r *http.Reque
 	}
 	own := 0
 	for _, b := range rows {
-		row := app.basketListRow(ctx, b.ID, b.Name, b.RegionID, !b.UserID.Valid, b.ItemCount)
+		row := app.basketListRow(b.ID, b.Name, b.RegionID, !b.UserID.Valid, b.ItemCount)
 		if b.ValueDay != "" {
 			row.Value = esi.FormatISK(b.ValueSell)
-			row.ValueShort = iskCompact(b.ValueSell)
+			row.ValueShort = humanize.ISKCompact(b.ValueSell)
 			row.Partial = b.PricedItems < b.ItemCount
 		}
 		if b.UserID.Valid {
@@ -171,7 +171,7 @@ func (app *Application) handleMarketBaskets(w http.ResponseWriter, r *http.Reque
 	app.render(ctx, w, http.StatusOK, "market_baskets.html", data)
 }
 
-func (app *Application) basketListRow(ctx context.Context, id int64, name string, regionID int64, preset bool, items int64) marketBasketListRow {
+func (app *Application) basketListRow(id int64, name string, regionID int64, preset bool, items int64) marketBasketListRow {
 	regionName, _ := marketStaticRegionName(regionID)
 	return marketBasketListRow{ID: id, Name: name, RegionName: regionName, Preset: preset, Items: items}
 }
@@ -225,12 +225,12 @@ func (app *Application) buildBasketView(ctx context.Context, b db.MarketBasket, 
 	case "30":
 		view.Period = 30
 	}
-	view.Picker = module.RegionPicker{Field: "region", Value: b.RegionID, Label: "Priced in", Picks: app.regionPicks(ctx, marketHubRegionIDs(), b.RegionID, nil)}
+	view.Picker = module.RegionPicker{Field: "region", Value: b.RegionID, Label: "Priced in", Picks: app.RegionPicks(ctx, marketHubRegionIDs(), b.RegionID, nil)}
 	for _, p := range []struct {
 		days  int
 		label string
 	}{{1, "1 day"}, {7, "7 days"}, {30, "30 days"}} {
-		view.Periods = append(view.Periods, marketTrendChoice{
+		view.Periods = append(view.Periods, module.NavLink{
 			Label: p.label, Href: fmt.Sprintf("/market/baskets/%d/?period=%d", b.ID, p.days), Active: p.days == view.Period,
 		})
 	}
@@ -238,7 +238,7 @@ func (app *Application) buildBasketView(ctx context.Context, b db.MarketBasket, 
 	if err != nil {
 		logging.Errorf("baskets: items of %d: %v", b.ID, err)
 	}
-	row := app.basketListRow(ctx, b.ID, b.Name, b.RegionID, !b.UserID.Valid, int64(len(items)))
+	row := app.basketListRow(b.ID, b.Name, b.RegionID, !b.UserID.Valid, int64(len(items)))
 	view.Basket = &row
 
 	// The stored figures: worth, changes and deltas.
@@ -247,7 +247,7 @@ func (app *Application) buildBasketView(ctx context.Context, b db.MarketBasket, 
 	} else if len(sums) == 1 && sums[0].ItemCount > 0 {
 		s := sums[0]
 		view.Value, view.ValueBuy = esi.FormatISK(s.ValueSell), esi.FormatISK(s.ValueBuy)
-		view.ValueShort, view.ValueBuyShort = iskCompact(s.ValueSell), iskCompact(s.ValueBuy)
+		view.ValueShort, view.ValueBuyShort = humanize.ISKCompact(s.ValueSell), humanize.ISKCompact(s.ValueBuy)
 		row.Partial = s.PricedItems < s.ItemCount
 		view.Chg1, view.Chg7, view.Chg30 = newTrendFigure(s.Chg1d), newTrendFigure(s.Chg7d), newTrendFigure(s.Chg30d)
 		view.Delta1, view.Delta7, view.Delta30 = signedISKShort(s.Delta1d), signedISKShort(s.Delta7d), signedISKShort(s.Delta30d)
@@ -271,12 +271,9 @@ func (app *Application) buildBasketView(ctx context.Context, b db.MarketBasket, 
 
 	// Items, worth first, and the movers in: their stored figures.
 	qty := make(map[int64]int64, len(items))
-	var editLines []string
 	for _, it := range items {
 		qty[it.TypeID] = it.Quantity
-		editLines = append(editLines, fmt.Sprintf("%s %d", app.typeNameOrID(ctx, it.TypeID), it.Quantity))
 	}
-	view.EditText = strings.Join(editLines, "\n")
 	stats, err := app.queries.ListMarketBasketItemStats(ctx, b.ID)
 	if err != nil {
 		logging.Errorf("baskets: item figures of %d: %v", b.ID, err)
@@ -295,7 +292,7 @@ func (app *Application) buildBasketView(ctx context.Context, b db.MarketBasket, 
 		if s.Priced {
 			line.priced, line.value = true, s.Value
 			line.Unit, line.Value = esi.FormatISK(s.Unit), esi.FormatISK(s.Value)
-			line.UnitShort, line.ValueShort = iskCompact(s.Unit), iskCompact(s.Value)
+			line.UnitShort, line.ValueShort = humanize.ISKCompact(s.Unit), humanize.ISKCompact(s.Value)
 			line.Share = fmt.Sprintf("%.1f%%", s.SharePct)
 			line.SharePct = strconv.FormatFloat(math.Round(s.SharePct), 'f', 0, 64)
 			line.Chg = newTrendFigure(pick(s.Chg1d, s.Chg7d, s.Chg30d))
@@ -303,7 +300,7 @@ func (app *Application) buildBasketView(ctx context.Context, b db.MarketBasket, 
 				line.impact = imp.Float64
 				line.Impact = esi.FormatISK(math.Abs(imp.Float64))
 				line.ImpactUp = imp.Float64 >= 0
-				line.ImpactShort = iskCompact(math.Abs(imp.Float64))
+				line.ImpactShort = humanize.ISKCompact(math.Abs(imp.Float64))
 			}
 		} else {
 			view.Unpriced++
@@ -318,7 +315,7 @@ func (app *Application) buildBasketView(ctx context.Context, b db.MarketBasket, 
 		}
 		for _, m := range movers {
 			mv := marketBasketMover{TypeID: m.TypeID, Name: app.typeNameOrID(ctx, m.TypeID), Unit: esi.FormatISK(m.Unit), Chg: newTrendFigure(sql.NullFloat64{Float64: m.Chg, Valid: !math.IsNaN(m.Chg)}),
-				Impact: iskCompact(math.Abs(m.Impact)), Qty: esi.FormatInt(qty[m.TypeID])}
+				Impact: humanize.ISKCompact(math.Abs(m.Impact)), Qty: esi.FormatInt(qty[m.TypeID])}
 			if sign > 0 {
 				view.MoversUp = append(view.MoversUp, mv)
 			} else {
@@ -383,7 +380,7 @@ func signedISKShort(d sql.NullFloat64) string {
 	if !d.Valid {
 		return ""
 	}
-	return iskCompactSigned(d.Float64)
+	return humanize.ISKCompactSigned(d.Float64)
 }
 
 // basketChangeBase finds the two worths a change compares: the
@@ -432,7 +429,7 @@ func (app *Application) handleMarketBasketCreate(w http.ResponseWriter, r *http.
 		return
 	}
 	name := basketName(r.Form.Get("name"))
-	regionID := app.basketRegion(ctx, r.Form.Get("region"))
+	regionID := app.basketRegion(r.Form.Get("region"))
 	lines := parseBasketLines(r.Form.Get("items"))
 	if from := r.Form.Get("from"); from != "" {
 		src, ok := app.loadBasketFor(ctx, from, userID)
@@ -511,7 +508,7 @@ func (app *Application) handleMarketBasketEdit(w http.ResponseWriter, r *http.Re
 		}
 	}
 	if err := app.queries.UpdateMarketBasket(ctx, db.UpdateMarketBasketParams{
-		ID: b.ID, UserID: b.UserID, Name: name, RegionID: app.basketRegion(ctx, r.Form.Get("region")),
+		ID: b.ID, UserID: b.UserID, Name: name, RegionID: app.basketRegion(r.Form.Get("region")),
 	}); err != nil {
 		logging.Errorf("baskets: update %d: %v", b.ID, err)
 		back("Couldn't save the basket right now.")
@@ -520,7 +517,7 @@ func (app *Application) handleMarketBasketEdit(w http.ResponseWriter, r *http.Re
 	if !hasItems {
 		// A new region reprices the basket: its values and figures
 		// are rebuilt from that region's stored rows.
-		if region := app.basketRegion(ctx, r.Form.Get("region")); region != b.RegionID {
+		if region := app.basketRegion(r.Form.Get("region")); region != b.RegionID {
 			if err := app.rebuildBasketValues(ctx, b.ID); err != nil {
 				logging.Errorf("baskets: reprice %d: %v", b.ID, err)
 			}
@@ -670,7 +667,7 @@ func basketName(raw string) string {
 	return name
 }
 
-func (app *Application) basketRegion(ctx context.Context, raw string) int64 {
+func (app *Application) basketRegion(raw string) int64 {
 	if id, err := strconv.ParseInt(raw, 10, 64); err == nil {
 		if _, ok := marketStaticRegionName(id); ok {
 			return id

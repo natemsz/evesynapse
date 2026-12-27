@@ -3,9 +3,10 @@ package app
 import (
 	"context"
 	"errors"
-	"sort"
+	"slices"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -79,7 +80,7 @@ func (app *Application) nameableAssets(ctx context.Context, items []esi.Asset) [
 			out = append(out, it.ItemID)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	slices.Sort(out)
 	return out
 }
 
@@ -148,7 +149,7 @@ func (app *Application) warmCharacterAssetNames(ctx context.Context, ch db.Chara
 		return 0, false
 	}
 	if refresh {
-		app.recordCorpFetchState(ctx, ch.CharacterID, charAssetNamesKind, fetchStateOK, "")
+		app.recordCorpFetchState(ctx, ch.CharacterID, charAssetNamesKind, module.FetchStateOK, "")
 	}
 
 	answered := make(map[int64]string, len(names))

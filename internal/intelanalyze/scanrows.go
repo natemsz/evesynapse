@@ -276,7 +276,7 @@ func isTickerTok(s string) bool {
 // locationSpanAt reads a structure name running to a distance
 // with no type column left in it: "<system> - <name>", the words
 // from toks[i] to a distance, consumed as one location. The
-// span must open on a capitalised word, hold its dash, run to
+// span must open on a capitalized word, hold its dash, run to
 // at most maxNameToks tokens, and hold no known pilot: a span
 // a pilot stands in is a report about them, not a place. A
 // type at the span's tail is the structure's own, and is read

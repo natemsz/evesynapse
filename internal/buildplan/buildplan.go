@@ -7,12 +7,14 @@
 package buildplan
 
 import (
+	"cmp"
 	"errors"
-	"evesynapse/internal/reactionplan"
 	"math"
-	"sort"
+	"slices"
+	"strconv"
 
-	"evesynapse/internal/esi"
+	"evesynapse/internal/pricing"
+	"evesynapse/internal/reactionplan"
 )
 
 // ---------------------------------------------------------------------------
@@ -29,14 +31,15 @@ import (
 //   - ME applies at the node whose blueprint consumes the
 //     material; child output comes in whole runs, so a child's
 //     runs are ceil(shortfall / units-per-run) and the excess is
-//     surplus, never fractional runs;
-//   - job time: ceil(baseSeconds × runs × (1 − TE/100)).
+//     surplus, which the next place that needs the part uses up;
+//   - job time: ceil(baseSeconds × runs × (1 − TE/100)), times the
+//     facility's and the installer's skills' factors.
 // ---------------------------------------------------------------------------
 
 // nodeCap bounds one expansion; past it the plan reports
-// "too large" instead of grinding. Shared subtrees expand
-// under every parent, so a capital tree reaches several
-// thousand nodes; the cap clears that with room for supers.
+// "too large" instead of grinding. A shared part expands under
+// each place its spare units do not cover, so a capital tree reaches
+// several thousand nodes; the cap clears that with room for supers.
 const nodeCap = 12000
 
 // maxDepth stops absurd nesting even below the node cap
@@ -46,6 +49,9 @@ const maxDepth = 32
 // ErrNotManufacturable marks a root product with no
 // manufacturing blueprint in the local SDE.
 var ErrNotManufacturable = errors.New("product has no manufacturing blueprint")
+
+// ErrTooLarge marks a plan with more parts than a page can lay out.
+var ErrTooLarge = errors.New("plan is too large to lay out")
 
 // Blueprint is one manufacturable product's recipe: the
 // schema-011 blueprint row plus its materials and required skills.
@@ -83,10 +89,12 @@ type Source interface {
 }
 
 // OwnedBlueprint is the best owned copy of one blueprint type: ME
-// and TE percentages as ESI reports them (ME 0-10, TE 0-20).
+// and TE percentages as ESI reports them (ME 0-10, TE 0-20), and how
+// many of the type are owned in all.
 type OwnedBlueprint struct {
-	ME int
-	TE int
+	ME     int
+	TE     int
+	Copies int64
 }
 
 // Input is everything Build needs besides the recipe
@@ -94,16 +102,26 @@ type OwnedBlueprint struct {
 // user's characters; Build copies it before allocating (the
 // caller's map is never mutated).
 type Input struct {
-	Runs       int64
-	MEOverride map[int64]int // blueprint type ID → ME 0-10
-	Owned      map[int64]OwnedBlueprint
-	Stock      map[int64]int64
-	Prices     map[int64]esi.MarketPrice // market-guide cache; nil = no prices at all
+	Runs int64
+	// MEOverride and TEOverride are figures set by hand, by blueprint
+	// type ID; MEAll and TEAll one set by hand for all the others, nil
+	// for none. What is not set comes from the blueprint in Owned, and
+	// one that is not owned counts as unresearched.
+	MEOverride   map[int64]int
+	TEOverride   map[int64]int
+	MEAll, TEAll *int
+	Owned        map[int64]OwnedBlueprint
+	Stock        map[int64]int64
+	Prices       map[int64]float64 // one unit of each type; a type without one has no price
+	// Orders is what is on sale of each type. The plan buys the cheapest
+	// first, each place after the ones before it. A type with nothing on
+	// sale, or a nil map, costs its unit price.
+	Orders map[int64]pricing.SellBook
 	// CostIndex is the build system's manufacturing index
-	// (0 = unknown: job fees stay unknown, never zero-filled).
+	// (nil = unknown: job fees stay unknown, never zero-filled).
 	// Adjusted prices the job-fee base per type; a type without
-	// one leaves its node's fee unknown.
-	CostIndex float64
+	// one adds nothing to it.
+	CostIndex *float64
 	Adjusted  map[int64]float64
 	// Facility factors are the build structure's bonuses
 	// (engineering-complex role bonus × rig bonus, the caller
@@ -123,16 +141,27 @@ type Input struct {
 	// Reaction is the refinery reaction formulas run in, a second
 	// facility beside the build structure.
 	Reaction ReactionFacility
+	// SkillTime is what the installer's skills multiply a blueprint's
+	// job time by; nil means no skills. A reaction's time already
+	// carries its skill (ReactionFacility).
+	SkillTime func(*Blueprint) float64
+	// Buy says which parts the plan buys although they could be built;
+	// nil builds them all. It is asked with the part's figures filled
+	// in. The product itself is always built.
+	Buy func(*Node) bool
+	// Jobs is how many jobs a part's runs are split over, by the part's
+	// Node.Place. One that is not in it runs as a single job.
+	Jobs map[string]int64
 }
 
 // ReactionFacility is the refinery a plan's reaction nodes run in:
 // its material and time factors (the time factor carries the
-// Reactions skill), the system's reaction cost index (0 = unknown:
+// Reactions skill), the system's reaction cost index (nil = unknown:
 // fees stay unknown) and the facility tax, a fraction.
 type ReactionFacility struct {
 	MatFactor  float64
 	TimeFactor float64
-	CostIndex  float64
+	CostIndex  *float64
 	Tax        float64
 }
 
@@ -140,36 +169,47 @@ type ReactionFacility struct {
 // needs, either built (Blueprint set) or bought (a leaf).
 type Node struct {
 	TypeID      int64
+	Place       string // the product is "0", its materials "0.0", "0.1" and so on
 	Depth       int
 	BasePerRun  int64 // per-run qty in the consuming blueprint (0 for the root)
 	RequiredQty int64 // units the plan needs here (root: the target output)
 	Have        int64 // allocated from stock (0 for the root)
-	Shortfall   int64 // RequiredQty − Have (leaf: to buy; build: to produce)
+	Spare       int64 // left over by SpareFrom, a job for another place in the plan
+	Shortfall   int64 // RequiredQty − Have − Spare (leaf: to buy; build: to produce)
+	SpareFrom   *Node
 
 	Blueprint   *Blueprint // nil → buy leaf
 	Runs        int64      // build runs (build nodes)
+	Jobs        int64      // the jobs those runs are split over (JobRuns)
 	ProducedQty int64      // Runs × units per run (build nodes)
 	SurplusQty  int64      // ProducedQty − Shortfall
 	ME          int
 	TE          int
-	MESource    string // "override" | "owned" | "assumed"
-	TimeSeconds int64  // build nodes: total job seconds for its runs
+	Copies      int64  // how many of the blueprint are owned
+	MESource    string // "override" | "owned" | "assumed" | "reaction"
+	TESource    string // the same, for TE
+	TimeSeconds int64  // build nodes: what the longest of its jobs takes
 	Cycle       bool   // this item already appears above it: shown as a buy leaf
-	DepthCapped bool   // expansion stopped at the depth cap
+	// Bought: the plan buys this part (Input.Buy). It has no children,
+	// and its build figures say what building it would take.
+	Bought bool
 
-	UnitPrice    float64
+	UnitPrice    float64 // what a unit of Shortfall costs to buy, on average
 	PriceKnown   bool
-	LineCost     float64 // leaf: Shortfall × unit price; build: rolled-up buy cost beneath
+	Missing      int64   // units of Shortfall that nobody has on sale
+	LineCost     float64 // what the plan buys here and beneath it
 	CostComplete bool    // false when some price beneath is unknown
 
 	// Per-node buy-vs-build. BuildCost
 	// is the recursive material cost (LineCost); the landed
-	// cost adds JobCost beside it. BuyCost is Shortfall × unit
-	// price; BvBDelta = BuyCost − BuildCost (positive =
-	// building is cheaper). BvBApplicable is false for
-	// blueprint-type products (ESI lists BPO prices, not BPC
-	// contract prices).
+	// cost adds JobCost beside it. BuyCost is what buying the
+	// Shortfall costs (Input.Orders); BvBDelta = BuyCost −
+	// BuildCost (positive = building is cheaper). BvBApplicable
+	// is false for blueprint-type products (ESI lists BPO
+	// prices, not BPC contract prices).
 	BuildCost     float64
+	PlanCost      float64 // BuildCost with each part beneath bought or built as the plan has it
+	FeesKnown     bool    // every job fee in PlanCost is known
 	BuyCost       float64
 	BvBDelta      float64
 	BvBApplicable bool
@@ -177,8 +217,8 @@ type Node struct {
 	// JobCost is the installation fee for this node's runs:
 	// ME-discounted direct materials at adjusted price times
 	// the system index. JobKnown is false when the index is
-	// unknown or any direct material lacks an adjusted price,
-	// then JobCost is incomplete, never a real zero.
+	// unknown or there is no price list, then JobCost is missing,
+	// never a real zero.
 	// ResearchSaving is what researching this node's blueprint
 	// to ME10 would save on its direct materials at current
 	// prices; ResearchKnown is false when any direct material
@@ -191,23 +231,10 @@ type Node struct {
 	Children []*Node
 }
 
-// ShopLine is one aggregated shopping-list entry: a leaf type
-// the plan still has to buy, summed across the whole tree.
-type ShopLine struct {
-	TypeID     int64
-	Quantity   int64
-	UnitPrice  float64
-	PriceKnown bool
-	LineCost   float64
-}
-
-// Result is a finished expansion plus its totals.
-type Result struct {
-	Root          *Node
-	TooLarge      bool
-	TotalSeconds  int64 // sum of every build node's job time (sequential)
-	Shopping      []ShopLine
-	UnpricedLines int // shopping lines with no price data
+// JobRuns is how many of the runs the nth of a number of jobs makes, from
+// 0: they share the runs evenly, the first ones taking what is left over.
+func JobRuns(runs, jobs, nth int64) int64 {
+	return (runs + jobs - 1 - nth) / jobs
 }
 
 // MaterialForRuns is the EVE material formula: the runs-adjusted,
@@ -218,12 +245,7 @@ func MaterialForRuns(baseQty, runs int64, me int) int64 {
 	if baseQty <= 0 || runs <= 0 {
 		return 0
 	}
-	if me < 0 {
-		me = 0
-	}
-	if me > 10 {
-		me = 10
-	}
+	me = min(max(me, 0), 10)
 	need := (baseQty*runs*int64(100-me) + 99) / 100
 	if baseQty == 1 && need < runs {
 		need = runs
@@ -243,12 +265,7 @@ func MaterialForRunsFactored(baseQty, runs int64, me int, factor float64) int64 
 	if baseQty <= 0 || runs <= 0 {
 		return 0
 	}
-	if me < 0 {
-		me = 0
-	}
-	if me > 10 {
-		me = 10
-	}
+	me = min(max(me, 0), 10)
 	need := int64(math.Ceil(float64(baseQty) * float64(runs) * float64(100-me) / 100 * factor))
 	if baseQty == 1 && need < runs {
 		need = runs
@@ -261,31 +278,8 @@ func JobSeconds(baseSeconds, runs int64, te int) int64 {
 	if baseSeconds <= 0 || runs <= 0 {
 		return 0
 	}
-	if te < 0 {
-		te = 0
-	}
-	if te > 20 {
-		te = 20
-	}
+	te = min(max(te, 0), 20)
 	return (baseSeconds*runs*int64(100-te) + 99) / 100
-}
-
-// UnitPrice picks the market-guide price for one type: the average
-// price when usable, the adjusted price behind it. ok=false when
-// the cache has nothing usable, callers say "no price data" and
-// never price at an invented zero.
-func UnitPrice(prices map[int64]esi.MarketPrice, typeID int64) (price float64, ok bool) {
-	p, hit := prices[typeID]
-	if !hit {
-		return 0, false
-	}
-	if p.AveragePrice > 0 {
-		return p.AveragePrice, true
-	}
-	if p.AdjustedPrice > 0 {
-		return p.AdjustedPrice, true
-	}
-	return 0, false
 }
 
 // The fixed terms of a manufacturing job's cost (EVE University,
@@ -326,8 +320,10 @@ func JobFee(eiv, systemIndex, structureFactor, facilityTax float64, alphaClone b
 // Build expands the recipe for rootProductTypeID into a full
 // plan. Allocation walks the tree pre-order (a node's own stock is
 // claimed before its children are planned, materials in type-ID
-// order), so a shared stockpile is never promised twice.
-func Build(src Source, rootProductTypeID int64, in Input) (*Result, error) {
+// order), so a shared stockpile is never promised twice. A job makes
+// whole runs; what is left over goes to the next place that needs the
+// part, so a shared part never runs more than all its places need.
+func Build(src Source, rootProductTypeID int64, in Input) (*Node, error) {
 	rootBP, ok := src.BlueprintForProduct(rootProductTypeID)
 	if !ok || rootBP == nil {
 		return nil, ErrNotManufacturable
@@ -335,12 +331,21 @@ func Build(src Source, rootProductTypeID int64, in Input) (*Result, error) {
 	runs := max(in.Runs, 1)
 	b := &builder{
 		src:       src,
-		overrides: in.MEOverride,
+		meSet:     in.MEOverride,
+		teSet:     in.TEOverride,
 		owned:     in.Owned,
+		meAll:     in.MEAll,
+		teAll:     in.TEAll,
 		stock:     make(map[int64]int64, len(in.Stock)),
+		spare:     make(map[int64]spare),
+		bought:    make(map[int64]int64),
 		prices:    in.Prices,
+		orders:    in.Orders,
 		costIndex: in.CostIndex,
 		adjusted:  in.Adjusted,
+		skillTime: in.SkillTime,
+		buy:       in.Buy,
+		jobs:      in.Jobs,
 	}
 	b.matFactor = in.FacilityMatFactor
 	if b.matFactor <= 0 {
@@ -354,10 +359,7 @@ func Build(src Source, rootProductTypeID int64, in Input) (*Result, error) {
 	if b.costFactor <= 0 {
 		b.costFactor = 1
 	}
-	b.facilityTax = in.FacilityTax
-	if b.facilityTax < 0 {
-		b.facilityTax = 0
-	}
+	b.facilityTax = max(in.FacilityTax, 0)
 	b.alphaClone = in.AlphaClone
 	b.reaction = in.Reaction
 	if b.reaction.MatFactor <= 0 {
@@ -372,41 +374,11 @@ func Build(src Source, rootProductTypeID int64, in Input) (*Result, error) {
 		}
 	}
 
-	res := &Result{}
-	root := b.expand(rootProductTypeID, rootBP, 0, 0, runs*QuantityPerRun(rootBP), true, nil)
-	res.Root = root
+	root := b.expand(rootProductTypeID, rootBP, 0, 0, runs*QuantityPerRun(rootBP), "0", nil)
 	if b.tooLarge {
-		res.TooLarge = true
-		return res, nil
+		return nil, ErrTooLarge
 	}
-
-	// Totals + shopping aggregator: one walk collects job time
-	// and the per-type buy sums.
-	shop := make(map[int64]*ShopLine)
-	res.TotalSeconds = 0
-	Walk(root, func(n *Node) {
-		res.TotalSeconds += n.TimeSeconds
-		if n.Blueprint == nil && n.Shortfall > 0 {
-			line, ok := shop[n.TypeID]
-			if !ok {
-				line = &ShopLine{TypeID: n.TypeID, PriceKnown: true}
-				shop[n.TypeID] = line
-			}
-			line.Quantity += n.Shortfall
-		}
-	})
-	for _, line := range shop {
-		if p, ok := UnitPrice(in.Prices, line.TypeID); ok {
-			line.UnitPrice = p
-			line.LineCost = p * float64(line.Quantity)
-		} else {
-			line.PriceKnown = false
-			res.UnpricedLines++
-		}
-		res.Shopping = append(res.Shopping, *line)
-	}
-	sort.Slice(res.Shopping, func(i, j int) bool { return res.Shopping[i].TypeID < res.Shopping[j].TypeID })
-	return res, nil
+	return root, nil
 }
 
 // Walk visits every node pre-order.
@@ -431,11 +403,18 @@ func QuantityPerRun(bp *Blueprint) int64 {
 // builder carries one expansion's mutable state.
 type builder struct {
 	src       Source
-	overrides map[int64]int
+	meSet     map[int64]int
+	teSet     map[int64]int
 	owned     map[int64]OwnedBlueprint
+	meAll     *int
+	teAll     *int
 	stock     map[int64]int64 // remaining on-hand per type
-	prices    map[int64]esi.MarketPrice
-	costIndex float64
+	spare     map[int64]spare // what the plan's jobs have left over per type
+	bought    map[int64]int64 // what the plan already buys per type
+	undo      []func()        // the claims made so far, for a part that ends up bought
+	prices    map[int64]float64
+	orders    map[int64]pricing.SellBook
+	costIndex *float64
 	adjusted  map[int64]float64
 	// Facility multipliers, normalized so 1 = no facility.
 	matFactor  float64
@@ -446,45 +425,96 @@ type builder struct {
 	facilityTax float64
 	alphaClone  bool
 	reaction    ReactionFacility
+	skillTime   func(*Blueprint) float64
+	buy         func(*Node) bool
+	jobs        map[string]int64
 	nodes       int
 	tooLarge    bool
 }
 
-// resolveME picks a node's ME/TE: an explicit override wins on ME,
-// an owned copy supplies both otherwise, and the fallback is an
-// unresearched blueprint (ME 0 / TE 0, "assumed"). An override over
-// an owned copy keeps the copy's TE, it is the same physical
-// blueprint, only hand-tuned.
-func (b *builder) resolveME(bp *Blueprint) (me, te int, source string) {
-	source = "assumed"
-	if ob, ok := b.owned[bp.BlueprintTypeID]; ok {
-		me, te, source = ob.ME, ob.TE, "owned"
+// spare is what a job made beyond what its own place needed.
+type spare struct {
+	qty  int64
+	from *Node
+}
+
+// claim sets how much of a type is left in stock or spare, or already
+// bought, and notes how to take that back.
+func claim[V any](b *builder, m map[int64]V, typeID int64, left V) {
+	was := m[typeID]
+	b.undo = append(b.undo, func() { m[typeID] = was })
+	m[typeID] = left
+}
+
+// release takes back every claim made since the mark.
+func (b *builder) release(mark int) {
+	for i := len(b.undo) - 1; i >= mark; i-- {
+		b.undo[i]()
 	}
-	if ov, ok := b.overrides[bp.BlueprintTypeID]; ok {
-		me, source = ov, "override"
+	b.undo = b.undo[:mark]
+}
+
+// price works out what buying a node's shortfall costs: the cheapest
+// units on sale after the ones the plan already buys. Units nobody has on
+// sale are counted as Missing and cost what the last ones on sale do.
+func (b *builder) price(n *Node) {
+	n.UnitPrice, n.PriceKnown = b.prices[n.TypeID]
+	n.BuyCost = n.UnitPrice * float64(n.Shortfall)
+	if b.orders == nil {
+		return
 	}
-	if me < 0 {
-		me = 0
+	book := b.orders[n.TypeID]
+	first := func(units int64) (cost float64, missing int64) {
+		w := pricing.WalkBook(book.Orders, "sell", units)
+		return w.TotalISK + float64(w.UnfilledQty)*w.WorstUnitPrice, w.UnfilledQty
 	}
-	if me > 10 {
-		me = 10
+	before, missed := first(b.bought[n.TypeID])
+	after, missing := first(b.bought[n.TypeID] + n.Shortfall)
+	if !book.Cut {
+		n.Missing = missing - missed
 	}
-	if te < 0 {
-		te = 0
+	if len(book.Orders) > 0 {
+		n.BuyCost, n.PriceKnown = after-before, true
+		n.UnitPrice = n.BuyCost / float64(n.Shortfall)
 	}
-	if te > 20 {
-		te = 20
+}
+
+// take marks a node's shortfall as bought: the next place that needs the
+// type pays for the units after these.
+func (b *builder) take(n *Node) {
+	claim(b, b.bought, n.TypeID, b.bought[n.TypeID]+n.Shortfall)
+}
+
+// resolveME picks a node's ME and TE, each on its own: the figure set by
+// hand for the blueprint, the one set for them all, the owned blueprint's.
+func (b *builder) resolveME(bp *Blueprint) (me int, meSource string, te int, teSource string) {
+	from, owned := b.owned[bp.BlueprintTypeID]
+	pick := func(figure, most int, set map[int64]int, all *int) (int, string) {
+		source := "assumed"
+		if owned {
+			source = "owned"
+		}
+		if v, ok := set[bp.BlueprintTypeID]; ok {
+			figure, source = v, "override"
+		} else if all != nil {
+			figure, source = *all, "override"
+		}
+		return min(max(figure, 0), most), source
 	}
-	return me, te, source
+	me, meSource = pick(from.ME, 10, b.meSet, b.meAll)
+	te, teSource = pick(from.TE, 20, b.teSet, b.teAll)
+	return me, meSource, te, teSource
 }
 
 // expand plans one node: typeID is needed in requiredQty units.
 // bp is the type's blueprint when already resolved by the caller
-// (nil = resolve here); path holds the ancestor product types for
-// the cycle guard. Stock is claimed before children are planned.
-func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, requiredQty int64, isRoot bool, path map[int64]bool) *Node {
+// (nil = resolve here); place is Node.Place; path holds the ancestor
+// product types for the cycle guard. Stock is claimed before children
+// are planned.
+func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, requiredQty int64, place string, path map[int64]bool) *Node {
 	node := &Node{
 		TypeID:       typeID,
+		Place:        place,
 		Depth:        depth,
 		BasePerRun:   basePerRun,
 		RequiredQty:  requiredQty,
@@ -496,16 +526,17 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 		return node
 	}
 
-	if !isRoot {
-		if have := b.stock[typeID]; have > 0 {
-			if have > requiredQty {
-				have = requiredQty
-			}
+	if depth > 0 {
+		if have := min(b.stock[typeID], requiredQty); have > 0 {
 			node.Have = have
-			b.stock[typeID] -= have
+			claim(b, b.stock, typeID, b.stock[typeID]-have)
+		}
+		if left := b.spare[typeID]; left.qty > 0 && node.Have < requiredQty {
+			node.Spare, node.SpareFrom = min(left.qty, requiredQty-node.Have), left.from
+			claim(b, b.spare, typeID, spare{left.qty - node.Spare, left.from})
 		}
 	}
-	node.Shortfall = requiredQty - node.Have
+	node.Shortfall = requiredQty - node.Have - node.Spare
 
 	if bp == nil {
 		resolved, ok := b.src.BlueprintForProduct(typeID)
@@ -517,24 +548,14 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 	}
 
 	// Leaf outcomes: no blueprint, fully covered by stock, a
-	// cycle back to an ancestor, or the depth safety cap. A leaf
-	// prices its shortfall at the market guide. Leaves run no
+	// cycle back to an ancestor, or the depth safety cap. Leaves
+	// cannot be built, so buy-vs-build does not apply; they run no
 	// job and research nothing: zeros, known.
 	leaf := func() *Node {
 		node.JobKnown, node.ResearchKnown = true, true
-		if p, ok := UnitPrice(b.prices, typeID); ok {
-			node.UnitPrice = p
-			node.PriceKnown = true
-			node.LineCost = p * float64(node.Shortfall)
-			node.BuyCost = node.LineCost
-			// Leaves can't be built; BvB not applicable.
-			// The blueprint guard: if this leaf IS a
-			// blueprint type, market prices are BPO not BPC, BvB
-			// would be meaningless, so mark inapplicable.
-			node.BvBApplicable = false
-		} else {
-			node.CostComplete = false
-		}
+		b.price(node)
+		b.take(node)
+		node.LineCost, node.CostComplete = node.BuyCost, node.PriceKnown
 		return node
 	}
 	switch {
@@ -548,33 +569,43 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 		node.Cycle = true
 		return leaf()
 	case depth >= maxDepth:
-		node.DepthCapped = true
 		return leaf()
 	}
 
 	// Build node.
-	node.Blueprint = bp
+	node.Blueprint, node.Copies = bp, b.owned[bp.BlueprintTypeID].Copies
 	perRun := QuantityPerRun(bp)
 	node.Runs = (node.Shortfall + perRun - 1) / perRun
+	node.Jobs = min(max(b.jobs[place], 1), node.Runs)
 	node.ProducedQty = node.Runs * perRun
 	node.SurplusQty = node.ProducedQty - node.Shortfall
+	longest := JobRuns(node.Runs, node.Jobs, 0)
 	if bp.Reaction {
-		node.MESource = "reaction"
-		node.TimeSeconds = reactionplan.Seconds(bp.TimeSeconds, node.Runs, b.reaction.TimeFactor)
+		node.MESource, node.TESource = "reaction", "reaction"
+		node.TimeSeconds = reactionplan.Seconds(bp.TimeSeconds, longest, b.reaction.TimeFactor)
 	} else {
-		node.ME, node.TE, node.MESource = b.resolveME(bp)
-		node.TimeSeconds = JobSeconds(bp.TimeSeconds, node.Runs, node.TE)
-		if b.timeFactor != 1 && node.TimeSeconds > 0 {
-			node.TimeSeconds = max(int64(math.Round(float64(node.TimeSeconds)*b.timeFactor)), 1)
+		node.ME, node.MESource, node.TE, node.TESource = b.resolveME(bp)
+		node.TimeSeconds = JobSeconds(bp.TimeSeconds, longest, node.TE)
+		factor := b.timeFactor
+		if b.skillTime != nil {
+			factor *= b.skillTime(bp)
+		}
+		if factor != 1 && node.TimeSeconds > 0 {
+			node.TimeSeconds = max(int64(math.Round(float64(node.TimeSeconds)*factor)), 1)
 		}
 	}
-	// need is a material's units for this node's runs: the build
-	// structure's rounding, or a refinery's per-job reaction rounding.
-	need := func(base int64, me int) int64 {
-		if bp.Reaction {
-			return reactionplan.Quantity(base, node.Runs, b.reaction.MatFactor)
+	// need is a material's units for this node's jobs, each rounded up on
+	// its own: the build structure's rounding, or a refinery's.
+	need := func(base int64, me int) (units int64) {
+		for nth := range node.Jobs {
+			runs := JobRuns(node.Runs, node.Jobs, nth)
+			if bp.Reaction {
+				units += reactionplan.Quantity(base, runs, b.reaction.MatFactor)
+			} else {
+				units += MaterialForRunsFactored(base, runs, me, b.matFactor)
+			}
 		}
-		return MaterialForRunsFactored(base, node.Runs, me, b.matFactor)
+		return units
 	}
 
 	if path == nil {
@@ -583,15 +614,15 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 	path[typeID] = true
 	defer delete(path, typeID)
 
+	mark := len(b.undo)
 	mats := append([]Material(nil), bp.Materials...)
-	sort.Slice(mats, func(i, j int) bool { return mats[i].TypeID < mats[j].TypeID })
-	for _, m := range mats {
-		child := b.expand(m.TypeID, nil, depth+1, m.Quantity, need(m.Quantity, node.ME), false, path)
+	slices.SortFunc(mats, func(a, b Material) int { return cmp.Compare(a.TypeID, b.TypeID) })
+	for i, m := range mats {
+		child := b.expand(m.TypeID, nil, depth+1, m.Quantity, need(m.Quantity, node.ME), place+"."+strconv.Itoa(i), path)
 		node.Children = append(node.Children, child)
-		node.LineCost += child.LineCost
-		if !child.CostComplete {
-			node.CostComplete = false
-		}
+		cost, known := child.materials()
+		node.LineCost += cost
+		node.CostComplete = node.CostComplete && known
 		if b.tooLarge {
 			break
 		}
@@ -602,33 +633,32 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 	// no facility bonus) at adjusted price, never the reduced
 	// quantities the job consumes (see JobFee). The saving
 	// reprices the consumed materials at ME10 through each
-	// child's effective unit cost. Either stays unknown while any
-	// input it needs is unknown. Children align with mats unless
-	// the node cap cut the loop short.
+	// child's effective unit cost, and stays unknown while any of
+	// those is. The list comes whole and gives half its types an
+	// adjusted price of 0: the game charges nothing for those.
+	// Children align with mats unless the node cap cut the loop
+	// short.
 	costIndex := b.costIndex
 	if bp.Reaction {
 		costIndex = b.reaction.CostIndex
 	}
-	node.JobKnown, node.ResearchKnown = costIndex > 0, true
+	node.ResearchKnown = true
 	var eiv float64
 	for i, child := range node.Children {
 		if i >= len(mats) {
 			break
 		}
 		qty := need(mats[i].Quantity, node.ME)
-		if adj, ok := b.adjusted[mats[i].TypeID]; ok {
-			eiv += float64(mats[i].Quantity) * float64(node.Runs) * adj
-		} else {
-			node.JobKnown = false
-		}
+		eiv += float64(mats[i].Quantity) * float64(node.Runs) * b.adjusted[mats[i].TypeID]
 		if bp.Reaction {
 			continue // a formula cannot be researched: no saving
 		}
-		if !child.CostComplete || child.RequiredQty <= 0 {
+		cost, known := child.materials()
+		if !known || child.RequiredQty <= 0 {
 			node.ResearchKnown = false
 			continue
 		}
-		unit := child.LineCost / float64(child.RequiredQty)
+		unit := cost / float64(child.RequiredQty)
 		// Both sides of the comparison are what this facility
 		// would consume: the quantity at the blueprint's ME and
 		// at ME10, each under the same structure and rig bonus.
@@ -636,22 +666,30 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 		// made a fully researched blueprint in a rigged
 		// structure show a negative saving.) Research never
 		// costs materials, so a line cannot save less than zero.
-		if spare := qty - MaterialForRunsFactored(mats[i].Quantity, node.Runs, 10, b.matFactor); spare > 0 {
+		if spare := qty - need(mats[i].Quantity, 10); spare > 0 {
 			node.ResearchSaving += float64(spare) * unit
 		}
 	}
+	node.JobKnown = costIndex != nil && len(b.adjusted) > 0
 	if node.JobKnown {
 		if bp.Reaction {
-			node.JobCost = JobFee(eiv, costIndex, 1, b.reaction.Tax, false)
+			node.JobCost = JobFee(eiv, *costIndex, 1, b.reaction.Tax, false)
 		} else {
-			node.JobCost = JobFee(eiv, costIndex, b.costFactor, b.facilityTax, b.alphaClone)
+			node.JobCost = JobFee(eiv, *costIndex, b.costFactor, b.facilityTax, b.alphaClone)
 		}
 	}
 	// Per-node buy-vs-build. BuildCost is the optimal cost to build this
 	// node: each child's cheaper choice (buy vs optimal build) plus this
 	// node's installation fee (JobCost). Delta positive = building saves money.
-	var optChildren float64
+	var optChildren, planChildren float64
+	node.FeesKnown = node.JobKnown
 	for _, child := range node.Children {
+		if child.Blueprint != nil && !child.Bought {
+			planChildren += child.PlanCost
+			node.FeesKnown = node.FeesKnown && child.FeesKnown
+		} else {
+			planChildren += child.BuyCost
+		}
 		if child.Blueprint != nil && child.BvBApplicable && child.BvBDelta < 0 && child.PriceKnown {
 			optChildren += child.BuyCost
 		} else if child.Blueprint != nil {
@@ -661,17 +699,37 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 		}
 	}
 	node.BuildCost = optChildren + node.JobCost
-	if p, ok := UnitPrice(b.prices, typeID); ok {
-		node.UnitPrice = p
-		node.PriceKnown = true
-		node.BuyCost = p * float64(node.Shortfall)
+	node.PlanCost = planChildren + node.JobCost
+	if b.price(node); node.PriceKnown {
 		node.BvBDelta = node.BuyCost - node.BuildCost
-		// The blueprint guard: blueprint-type products are excluded
-		// from BvB (ESI lists BPO prices, not BPC contract prices).
 		// A product with a blueprint is not itself a blueprint, so
-		// BvB applies here; the guard matters for leaf materials
-		// that ARE blueprint types (handled in leaf()).
+		// BvB applies here.
 		node.BvBApplicable = true
 	}
+	switch {
+	case depth > 0 && b.buy != nil && b.buy(node):
+		// Bought after all: what its parts claimed is free again.
+		node.Bought, node.Children = true, nil
+		b.release(mark)
+		b.take(node)
+	case node.SurplusQty > 0:
+		claim(b, b.spare, typeID, spare{node.SurplusQty, node})
+	}
 	return node
+}
+
+// materials is what the plan buys for a node, and whether every price
+// in it is known.
+func (n *Node) materials() (cost float64, known bool) {
+	if n.Bought {
+		return n.BuyCost, n.PriceKnown
+	}
+	return n.LineCost, n.CostComplete
+}
+
+// Saves is what building a node the way the plan has it saves against
+// buying its shortfall, below zero when buying costs less. known is false
+// while a price or a fee in it is missing.
+func (n *Node) Saves() (isk float64, known bool) {
+	return n.BuyCost - n.PlanCost, n.BvBApplicable && n.CostComplete && n.FeesKnown
 }

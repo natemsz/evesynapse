@@ -31,7 +31,7 @@
     </label>
     <input type="hidden" name="home_id" id="pi-home-id" value="{{if .Form.HomeID}}{{.Form.HomeID}}{{end}}">
     <label class="pi-field pi-f-num"><span>Reach</span>
-      <select name="jumps">{{range .JumpChoice}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+      <select name="jumps">{{template "options" .JumpChoice}}</select>
     </label>
     <button type="submit" class="btn pi-goal-go">Plan colonies</button>
   </div>
@@ -52,7 +52,7 @@
     <input type="hidden" name="source" value="pilots">
     <label class="pi-field"><span>Pilots</span><input type="number" name="pilots" value="{{.Form.Pilots}}" min="1" max="20" inputmode="numeric"></label>
     <label class="pi-field"><span>Planets each</span><input type="number" name="planets_each" value="{{.Form.PlanetsEach}}" min="1" max="6" inputmode="numeric"></label>
-    <label class="pi-field"><span>Command center</span><select name="cc">{{range .CCChoice}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+    <label class="pi-field"><span>Command center</span><select name="cc">{{template "options" .CCChoice}}</select></label>
   </fieldset>
   {{end}}
   <fieldset class="pi-goal-row pi-buy">
@@ -65,8 +65,8 @@
   <details class="pi-goal-more">
     <summary>Schedule, taxes and yields</summary>
     <div class="pi-fields">
-      <label class="pi-field"><span>Reset extractors</span><select name="reset">{{range .ResetChoice}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
-      <label class="pi-field"><span>Collect and deliver</span><select name="haul">{{range .HaulChoice}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+      <label class="pi-field"><span>Reset extractors</span><select name="reset">{{template "options" .ResetChoice}}</select></label>
+      <label class="pi-field"><span>Collect and deliver</span><select name="haul">{{template "options" .HaulChoice}}</select></label>
       <label class="pi-field"><span>Customs tax, %</span><input type="number" name="tax" value="{{.Form.TaxPct}}" min="0" max="100" step="0.5" inputmode="decimal"></label>
       <label class="pi-field"><span>Yield per head per hour</span><input type="number" name="peak" value="{{.Form.Peak}}" min="50" step="50" inputmode="numeric"></label>
     </div>
@@ -76,7 +76,7 @@
 {{end}}
 
 <div class="pi-tabs">
-<div class="l-seg" role="tablist" aria-label="PI Planner views" data-tabs hidden>
+<div class="l-seg" role="tablist" aria-label="PI Planner views" data-tabs="served" hidden>
   <button type="button" role="tab" id="pi-colonies-tab" aria-controls="pi-colonies" aria-selected="{{if .PlanTab}}true{{else}}false{{end}}">Colony plan</button>
   <button type="button" role="tab" id="pi-plan-tab" aria-controls="pi-plan" aria-selected="{{if .PlanTab}}false{{else}}true{{end}}">Chain and costs</button>
   <button type="button" role="tab" id="pi-map-tab" aria-controls="pi-map" aria-selected="false">Production map</button>
@@ -106,10 +106,10 @@
 <div class="l-grid">
 <div class="s8 l-stack">
   {{if .HasPlan}}
-  <div class="l-tiles">
+  <div class="l-tiles l-tiles--money l-focus">
     <div class="l-stat"><span class="l-stat-label">Sell value</span><span class="l-stat-value">{{.Revenue}}</span><span class="l-stat-sub">{{.AmountStr}} &times; {{.Target}}{{if .RevenueBuy}} · Instant buy {{.RevenueBuy}}{{end}}</span></div>
     <div class="l-stat"><span class="l-stat-label">Raw cost</span><span class="l-stat-value">{{.RawCost}}</span><span class="l-stat-sub">every R0 in the chain, bought</span></div>
-    <div class="l-stat{{if eq .ProfitWholeCls "pos"}} ok{{else if eq .ProfitWholeCls "neg"}} hot{{end}}"><span class="l-stat-label">Whole-chain profit</span><span class="l-stat-value">{{.ProfitWhole}}</span><span class="l-stat-sub">{{.MarginWhole}} margin, after POCO taxes{{if .ProfitWholeBuy}} · Instant {{.ProfitWholeBuy}} ({{.MarginWholeBuy}}){{end}}</span></div>
+    <div class="l-stat{{with signClass .ProfitWhole}}{{if eq . "neg"}} hot{{else}} ok{{end}}{{end}}"><span class="l-stat-label">Whole-chain profit</span><span class="l-stat-value">{{.ProfitWhole}}</span><span class="l-stat-sub"><span class="{{signClass .MarginWhole}}">{{.MarginWhole}}</span> margin, after POCO taxes{{if .ProfitWholeBuy}} · Instant {{.ProfitWholeBuy}} ({{.MarginWholeBuy}}){{end}}</span></div>
     <div class="l-stat"><span class="l-stat-label">POCO taxes</span><span class="l-stat-value">{{.ExportTax}}</span><span class="l-stat-sub">exporting the product; importing about {{.ImportTax}}</span></div>
   </div>
 
@@ -126,7 +126,7 @@
     </table>
     </div>
     <p class="prose">Factories is how many run side by side to finish the batch inside 24 hours of continuous running. Halve the window and the counts roughly double; extractor ECUs scale with your yield setting.</p>
-    <p><small>Buying only the target's direct inputs instead costs {{.StepCost}} (profit {{.ProfitStep}} after POCO taxes, {{.MarginStep}}). Whole-chain prices every raw at market; the direct-input check prices one tier. Neither counts hauling or what the extractors could make instead, so compare both before committing planets.</small></p>
+    <p><small>Buying only the target's direct inputs instead costs {{.StepCost}} (profit {{.ProfitStep}} after POCO taxes, <span class="{{signClass .MarginStep}}">{{.MarginStep}}</span>). Whole-chain prices every raw at market; the direct-input check prices one tier. Neither counts hauling or what the extractors could make instead, so compare both before committing planets.</small></p>
   </section>
   {{end}}
 </div>
@@ -169,7 +169,7 @@
     <div class="tw">
     <table data-narrow="scroll">
       <thead><tr><th>Product</th><th>Margin</th><th>Profit</th></tr></thead>
-      <tbody>{{range .Profitable}}<tr{{if .On}} class="yours"{{end}}><td><a href="{{.URL}}">{{.Name}}</a></td><td><span class="pi-margin">{{if .BarPct}}{{template "meter" .BarPct}}{{end}}<span class="{{.Class}}">{{.Margin}}</span></span></td><td class="{{.Class}}">{{.Profit}}</td></tr>{{end}}</tbody>
+      <tbody>{{range .Profitable}}<tr{{if .On}} class="yours"{{end}}><td><a href="{{.URL}}">{{.Name}}</a></td><td><span class="pi-margin">{{if .BarPct}}{{template "meter" .BarPct}}{{end}}<span class="{{signClass .Margin}}">{{.Margin}}</span></span></td><td class="{{signClass .Profit}}">{{.Profit}}</td></tr>{{end}}</tbody>
     </table>
     </div>
     <p><small>Whole-chain margin with every raw bought, before hauling. Pick one to plan it.</small></p>
@@ -210,9 +210,9 @@
 {{define "pi-colonies"}}
 {{with .Plan}}
 <div class="pi-board-wrap" id="pi-board" data-plan="{{.Token}}">
-  <div class="l-tiles">
+  <div class="l-tiles l-tiles--money l-focus">
     <div class="l-stat"><span class="l-stat-label">Makes</span><span class="l-stat-value">{{.PerDay}}</span><span class="l-stat-sub">{{if .TypeID}}{{itemLink .TypeID .Target}}{{else}}{{.Target}}{{end}} a day</span></div>
-    <div class="l-stat {{.ProfitCls}}"><span class="l-stat-label">Profit a day</span><span class="l-stat-value">{{.Profit}}</span><span class="l-stat-sub">sales {{.Revenue}}, taxes {{.Taxes}}</span></div>
+    <div class="l-stat{{if eq .ProfitCls "pos"}} ok{{else if eq .ProfitCls "neg"}} hot{{end}}"><span class="l-stat-label">Profit a day</span><span class="l-stat-value">{{.Profit}}</span><span class="l-stat-sub">sales {{.Revenue}}, taxes {{.Taxes}}</span></div>
     <div class="l-stat"><span class="l-stat-label">Planets</span><span class="l-stat-value">{{.Slots}}</span><span class="l-stat-sub">{{.ResetText}}</span></div>
     <div class="l-stat"><span class="l-stat-label">Hauling</span><span class="l-stat-value">{{.Haul}}</span><span class="l-stat-sub">a day, between planets and to market</span></div>
   </div>
@@ -266,7 +266,7 @@
       <div class="pi-view-head">
         <button type="button" class="btn btn-quiet pi-view-back" data-colony-back>Back to the plan</button>
         <h3 class="pi-view-title" id="pi-view-title">Colony</h3>
-        <label class="pi-field pi-view-cc"><span>Command center</span><select id="pi-view-cc">{{range $.Goal.CCChoice}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></label>
+        <label class="pi-field pi-view-cc"><span>Command center</span><select id="pi-view-cc">{{template "options" $.Goal.CCChoice}}</select></label>
       </div>
       <div class="pi-view-fit" id="pi-view-fit" aria-live="polite"></div>
       <div class="pi-stage">

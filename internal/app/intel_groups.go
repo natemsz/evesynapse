@@ -24,15 +24,17 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	json "github.com/goccy/go-json"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/humanize"
@@ -118,7 +120,6 @@ type intelComposite struct {
 	LatestAt   time.Time                    `json:"latest_at"`
 	Members    []compMember                 `json:"members"`
 	DScan      *dscanReading                `json:"dscan,omitempty"`
-	DScanFrom  int64                        `json:"dscan_from,omitempty"`
 	DScanRows  []scan.DScanRow              `json:"dscan_rows,omitempty"`
 	Local      *localReading                `json:"local,omitempty"`
 	Pilots     []intelanalyze.Pilot         `json:"pilots,omitempty"` // analysis union, the no-local fallback
@@ -475,7 +476,7 @@ func (app *Application) buildGroupComposite(ctx context.Context, members []db.In
 				cm.PilotIDs = append(cm.PilotIDs, id)
 			}
 		}
-		sort.Slice(cm.PilotIDs, func(a, b int) bool { return cm.PilotIDs[a] < cm.PilotIDs[b] })
+		slices.Sort(cm.PilotIDs)
 		comp.Members = append(comp.Members, cm)
 	}
 
@@ -495,7 +496,6 @@ func (app *Application) buildGroupComposite(ctx context.Context, members []db.In
 		}
 		if comp.DScan == nil && mr.res.DScan != nil {
 			comp.DScan = mr.res.DScan
-			comp.DScanFrom = mr.rep.ID
 			if p, err := scan.Parse(mr.raw); err == nil && p.Kind == scan.KindDScan {
 				comp.DScanRows = p.DScan
 				if primaryKind == scan.KindDScan {
@@ -540,15 +540,12 @@ func (app *Application) buildGroupComposite(ctx context.Context, members []db.In
 			comp.Pilots = append(comp.Pilots, p)
 		}
 	}
-	sort.Slice(comp.Pilots, func(a, b int) bool { return comp.Pilots[a].Name < comp.Pilots[b].Name })
+	slices.SortFunc(comp.Pilots, func(a, b intelanalyze.Pilot) int { return cmp.Compare(a.Name, b.Name) })
 	for _, s := range shipByName {
 		comp.Ships = append(comp.Ships, s)
 	}
-	sort.Slice(comp.Ships, func(a, b int) bool {
-		if comp.Ships[a].N != comp.Ships[b].N {
-			return comp.Ships[a].N > comp.Ships[b].N
-		}
-		return comp.Ships[a].Name < comp.Ships[b].Name
+	slices.SortFunc(comp.Ships, func(a, b intelanalyze.Ship) int {
+		return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Name, b.Name))
 	})
 
 	// Counts: the local union's own split when the composite
@@ -653,7 +650,7 @@ func mergeGroupLocals(reads []memberReading) *localReading {
 	for _, lp := range byID {
 		out.Pilots = append(out.Pilots, lp)
 	}
-	sort.Slice(out.Pilots, func(a, b int) bool { return out.Pilots[a].Name < out.Pilots[b].Name })
+	slices.SortFunc(out.Pilots, func(a, b localPilot) int { return cmp.Compare(a.Name, b.Name) })
 	out.Unknown = unknownOrder
 	// Sections: alliances by their pilots, then corporations
 	// standing outside any alliance.
@@ -685,17 +682,14 @@ func mergeGroupLocals(reads []memberReading) *localReading {
 		for cid, n := range byCorp {
 			g.Corps = append(g.Corps, localGroup{ID: cid, Name: corpName[cid], N: n, Corp: true})
 		}
-		sort.Slice(g.Corps, func(a, b int) bool { return g.Corps[a].Name < g.Corps[b].Name })
+		slices.SortFunc(g.Corps, func(a, b localGroup) int { return cmp.Compare(a.Name, b.Name) })
 		out.Alliances = append(out.Alliances, g)
 	}
 	for cid, members := range corpMembers {
 		out.Alliances = append(out.Alliances, localGroup{ID: cid, Name: corpName[cid], N: len(members), Kills: killsOf(members), Corp: true})
 	}
-	sort.Slice(out.Alliances, func(a, b int) bool {
-		if out.Alliances[a].N != out.Alliances[b].N {
-			return out.Alliances[a].N > out.Alliances[b].N
-		}
-		return out.Alliances[a].Name < out.Alliances[b].Name
+	slices.SortFunc(out.Alliances, func(a, b localGroup) int {
+		return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Name, b.Name))
 	})
 	return out
 }
@@ -765,7 +759,7 @@ func (app *Application) groupFactLinks(ctx context.Context, reads []memberReadin
 	for _, l := range byPilot {
 		out = append(out, *l)
 	}
-	sort.Slice(out, func(a, b int) bool { return out[a].PilotName < out[b].PilotName })
+	slices.SortFunc(out, func(a, b compLink) int { return cmp.Compare(a.PilotName, b.PilotName) })
 	return out
 }
 
@@ -800,10 +794,7 @@ func groupLikelyLinks(comp *intelComposite) []compLikely {
 	}
 	left, shipName, typeID := 0, "", int64(0)
 	for _, c := range comp.DScan.Types {
-		rest := c.N - claimed[c.Name]
-		if rest < 0 {
-			rest = 0
-		}
+		rest := max(c.N-claimed[c.Name], 0)
 		left += rest
 		if rest == 1 {
 			shipName, typeID = c.Name, c.ID
@@ -895,8 +886,8 @@ func (app *Application) applyCompositeCard(ctx context.Context, rv *reportView, 
 }
 
 // wbRailItem is one member's line in the workbench's related
-// rail: its kind, age and poster, what it adds to or misses
-// from the group picture, and whether it is the report open.
+// rail: its kind, age and poster, how it compares with the page,
+// and whether it is the report open.
 type wbRailItem struct {
 	ReportID int64
 	Kind     string
@@ -944,7 +935,7 @@ func wbRail(now time.Time, comp *intelComposite, viewedID int64) ([]wbRailItem, 
 	return shown, more
 }
 
-// wbRailKinds summarises a group's members by kind for the
+// wbRailKinds summarizes a group's members by kind for the
 // rail's header: "D-Scan x2, Local x1" in the order the kinds
 // first appear, newest first.
 func wbRailKinds(comp *intelComposite) string {
@@ -968,12 +959,11 @@ func wbRailKinds(comp *intelComposite) string {
 	return strings.Join(parts, " · ")
 }
 
-// compMemberDelta words one member's difference from the group
-// picture: hulls and pilots the composite holds that the member
-// does not (+), and hulls and pilots the member holds that the
-// composite no longer does (-, a superseded reading's leftovers).
+// compMemberDelta compares one member with the page, which adds the
+// group's reports together: the ships and pilots it is missing, and
+// those it has that a newer reading no longer does.
 func compMemberDelta(comp *intelComposite, m compMember) string {
-	var parts []string
+	var missing, gone []string
 	if comp.DScan != nil && m.Tallies != nil {
 		compT := map[string]int{}
 		for _, list := range [][]scanCount{comp.DScan.Types, comp.DScan.Deployables} {
@@ -993,10 +983,10 @@ func compMemberDelta(comp *intelComposite, m compMember) string {
 			}
 		}
 		if plus > 0 {
-			parts = append(parts, "+"+humanize.Plural(plus, "hull"))
+			missing = append(missing, humanize.Plural(plus, "ship"))
 		}
 		if minus > 0 {
-			parts = append(parts, "-"+humanize.Plural(minus, "hull"))
+			gone = append(gone, humanize.Plural(minus, "ship"))
 		}
 	}
 	if comp.Local != nil && m.PilotIDs != nil {
@@ -1020,24 +1010,29 @@ func compMemberDelta(comp *intelComposite, m compMember) string {
 			}
 		}
 		if plus > 0 {
-			parts = append(parts, "+"+humanize.Plural(plus, "pilot"))
+			missing = append(missing, humanize.Plural(plus, "pilot"))
 		}
 		if minus > 0 {
-			parts = append(parts, "-"+humanize.Plural(minus, "pilot"))
+			gone = append(gone, humanize.Plural(minus, "pilot"))
 		}
 	}
-	if len(parts) == 0 && (m.Tallies != nil || m.PilotIDs != nil) {
-		return "matches the group picture"
+	var parts []string
+	if len(missing) > 0 {
+		parts = append(parts, "missing "+strings.Join(missing, ", "))
 	}
-	return strings.Join(parts, ", ")
+	if len(gone) > 0 {
+		parts = append(parts, strings.Join(gone, ", ")+" gone since")
+	}
+	if len(parts) == 0 && (m.Tallies != nil || m.PilotIDs != nil) {
+		return "same as this page"
+	}
+	return strings.Join(parts, "; ")
 }
 
 // appendUniqueID adds id to ids once.
 func appendUniqueID(ids []int64, id int64) []int64 {
-	for _, v := range ids {
-		if v == id {
-			return ids
-		}
+	if slices.Contains(ids, id) {
+		return ids
 	}
 	return append(ids, id)
 }

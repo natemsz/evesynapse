@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -15,6 +17,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/gamelog"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -25,7 +28,7 @@ import (
 // the leaderboards.
 // ---------------------------------------------------------------------------
 
-func fleetReportPath(id int64) string { return opURL(id) + "report" }
+func fleetReportPath(id int64) string { return module.OpURL(id) + "report" }
 
 // fleetStake: the viewer belongs to the fleet's owner and may see the
 // fleet, or one of their characters flew it. A share link and a pilot's
@@ -52,11 +55,6 @@ func (app *Application) fleetReportTab(ctx context.Context, op db.Op, v fleetVie
 	}
 	_, attended := app.fleetStake(ctx, op, v)
 	return v.opensReport(op, app.fleetFactsFor(ctx, v, []db.Op{op})[op.ID], attended)
-}
-
-type fleetReportChip struct {
-	Label, Href string
-	On          bool
 }
 
 type fleetReportPilot struct {
@@ -114,7 +112,7 @@ type fleetReportView struct {
 	Closed     bool
 	Building   bool // closed, with its first build still to come
 	Demo       bool // the demo's invented fleet
-	Chips      []fleetReportChip
+	Chips      []module.NavLink
 	Battle     *fleetBattleView
 	Pilots     []fleetReportPilot
 	PilotsCut  bool
@@ -160,8 +158,8 @@ func (app *Application) handleFleetReport(w http.ResponseWriter, r *http.Request
 	}
 	w.Header().Set("X-Robots-Tag", "noindex")
 	view := &fleetReportView{
-		ID: op.ID, Title: op.Title, Owner: app.ownerName(ctx, opOwner(op)), Path: fleetReportPath(op.ID),
-		Closed: opEnd(op).Add(opCaptureTail).Before(now), UploadHref: "/intel/fights/", Demo: isDemoFleet(op),
+		ID: op.ID, Title: op.Title, Owner: app.OwnerName(ctx, opOwner(op)), Path: fleetReportPath(op.ID),
+		Closed: module.OpEnd(op).Add(opCaptureTail).Before(now), UploadHref: "/intel/fights/", Demo: isDemoFleet(op),
 		UploadAction: "/intel/fights/upload?fleet=" + strconv.FormatInt(op.ID, 10), LogMB: gamelog.MaxText >> 20,
 		ViewerChars: make(map[int64]bool, len(v.Characters)), UserID: v.UserID,
 	}
@@ -185,6 +183,42 @@ func (app *Application) handleFleetReport(w http.ResponseWriter, r *http.Request
 	_, _, _, srp := app.seesFleetSRP(ctx, op, v)
 	data.SectionSubTabs = fleetTabs(op.ID, access.View, seesFleetLive(op, access, live.sight, now), srp, true, "report")
 	app.render(ctx, w, http.StatusOK, "fleet_report.html", data)
+}
+
+// opensReport: the viewer can open a started fleet's report. They
+// belong to its owner and may see it, one of their characters flew it,
+// or they run it. A share link and a pilot's public corporation do not
+// count.
+func (v fleetViewer) opensReport(op db.Op, facts fleetFacts, flew bool) bool {
+	facts.ViaToken = false
+	a := v.access(op, facts)
+	return flew || a.Manage || (a.View && v.readsDoctrine(opOwner(op), module.DoctrineMembers))
+}
+
+// fleetFightLink is the fleet report one of the account's own battle
+// reports went into.
+type fleetFightLink struct {
+	Href, Title string
+}
+
+// fleetReportsOfFights is each fight's fleet report, for the fights that
+// went into one the account can open.
+func (app *Application) fleetReportsOfFights(ctx context.Context, fights []int64, viewer map[int64]bool) map[int64]*fleetFightLink {
+	if len(fights) == 0 || len(viewer) == 0 {
+		return nil
+	}
+	rows, err := app.queries.ListFleetBattlesOfFights(ctx, db.ListFleetBattlesOfFightsParams{FightIds: fights, CharacterIds: slices.Sorted(maps.Keys(viewer))})
+	if err != nil {
+		logging.Errorf("fleets: reports of an account's fights: %v", err)
+		return nil
+	}
+	out := make(map[int64]*fleetFightLink, len(rows))
+	for _, row := range rows {
+		if out[row.FightID] == nil {
+			out[row.FightID] = &fleetFightLink{Href: fmt.Sprintf("%s?battle=%d", fleetReportPath(row.OpID), row.Seq), Title: row.Title}
+		}
+	}
+	return out
 }
 
 // fleetReportPending: a build of this fleet is still to come, so having
@@ -266,20 +300,20 @@ func (app *Application) fillFleetBattle(ctx context.Context, view *fleetReportVi
 	}
 	if len(battles) > 1 {
 		for _, b := range battles {
-			view.Chips = append(view.Chips, fleetReportChip{
+			view.Chips = append(view.Chips, module.NavLink{
 				Label: fmt.Sprintf("%s %s: %d %s, %d %s", systemName(b.SystemID), b.StartedAt.UTC().Format("15:04"),
 					b.Kills, map[bool]string{true: "kill", false: "kills"}[b.Kills == 1], b.Losses, map[bool]string{true: "loss", false: "losses"}[b.Losses == 1]),
-				Href: view.Path + "?battle=" + strconv.Itoa(int(b.Seq)),
-				On:   b.ID == shown.ID,
+				Href:   view.Path + "?battle=" + strconv.Itoa(int(b.Seq)),
+				Active: b.ID == shown.ID,
 			})
 		}
 	}
 	bv := &fleetBattleView{
 		SystemID: shown.SystemID, System: systemName(shown.SystemID),
 		When:   shown.StartedAt.UTC().Format("Mon Jan 2, 15:04") + " EVE",
-		Length: humanDuration(max(shown.EndedAt.Sub(shown.StartedAt), time.Minute)),
+		Length: humanize.Duration(max(shown.EndedAt.Sub(shown.StartedAt), time.Minute)),
 		Kills:  shown.Kills, Losses: shown.Losses,
-		Destroyed: iskCompact(shown.IskDestroyed), Lost: iskCompact(shown.IskLost),
+		Destroyed: humanize.ISKCompact(shown.IskDestroyed), Lost: humanize.ISKCompact(shown.IskLost),
 		Out: battleNum(shown.DamageOut), In: battleNum(shown.DamageIn), Reps: battleNum(shown.RepsOut),
 		Cap: battleNum(shown.CapOut), FriendlyFire: battleNum(shown.FriendlyFire),
 	}
@@ -345,7 +379,7 @@ func (app *Application) fillFleetBattle(ctx context.Context, view *fleetReportVi
 			Ship: names.typeName(k.ShipTypeID), Value: "No price yet", Loss: k.Loss, Linked: !view.Demo && k.Public,
 		}
 		if k.ValueIsk.Valid {
-			row.Value = iskCompact(k.ValueIsk.Float64)
+			row.Value = humanize.ISKCompact(k.ValueIsk.Float64)
 		}
 		view.Mails = append(view.Mails, row)
 	}
@@ -444,7 +478,7 @@ func (app *Application) fleetTotalsFor(ctx context.Context, opID int64) *fleetTo
 	if t.Battles == 0 {
 		return nil
 	}
-	return &fleetTotalsView{Battles: t.Battles, Kills: t.Kills, Losses: t.Losses, Destroyed: iskCompact(t.IskDestroyed), Lost: iskCompact(t.IskLost)}
+	return &fleetTotalsView{Battles: t.Battles, Kills: t.Kills, Losses: t.Losses, Destroyed: humanize.ISKCompact(t.IskDestroyed), Lost: humanize.ISKCompact(t.IskLost)}
 }
 
 // fleetBattleLink is one fight of a fleet's report, as a row on the
@@ -473,7 +507,7 @@ func (app *Application) fleetBattleLinks(ctx context.Context, opID int64) []flee
 			Href:   fleetReportPath(opID) + "?battle=" + strconv.Itoa(int(b.Seq)),
 			System: system, When: b.StartedAt.UTC().Format("15:04") + " EVE",
 			Kills: b.Kills, Losses: b.Losses,
-			Destroyed: iskCompact(b.IskDestroyed) + " destroyed", Lost: iskCompact(b.IskLost) + " lost",
+			Destroyed: humanize.ISKCompact(b.IskDestroyed) + " destroyed", Lost: humanize.ISKCompact(b.IskLost) + " lost",
 		})
 		if b.IskDestroyed == 0 {
 			out[len(out)-1].Destroyed = "nothing destroyed"

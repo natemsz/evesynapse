@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -241,7 +242,7 @@ func TestBriefingWindowAnchorSemantics(t *testing.T) {
 
 	// 7-day bound: an anchor 30 days old only reaches back a week.
 	if err := q.SetUserBriefingAnchor(ctx, db.SetUserBriefingAnchorParams{
-		LastBriefingAt: timeSet(now.Add(-30 * 24 * time.Hour)), ID: user.ID,
+		LastBriefingAt: module.TimeSet(now.Add(-30 * 24 * time.Hour)), ID: user.ID,
 	}); err != nil {
 		t.Fatalf("set anchor: %v", err)
 	}
@@ -311,7 +312,7 @@ func TestBriefingCapAndDedupe(t *testing.T) {
 	// per character+rule), and fifteen calendar events flood the
 	// rest past the cap.
 	var contracts []esi.Contract
-	for i := 0; i < 15; i++ {
+	for i := range 15 {
 		contracts = append(contracts, esi.Contract{
 			ContractID: int64(100 + i), Status: "outstanding", Type: "item_exchange",
 			Title: fmt.Sprintf("Deal %d", i), AssigneeID: fixtureCharA, AcceptorID: 0,
@@ -320,7 +321,7 @@ func TestBriefingCapAndDedupe(t *testing.T) {
 	}
 	seedSnapshot(t, q, fixtureCharA, esi.SnapContracts, contracts)
 	var events esi.CalendarEventSummaries
-	for i := 0; i < 15; i++ {
+	for i := range 15 {
 		events = append(events, esi.CalendarEventSummary{
 			EventID: int64(200 + i), EventDate: rfc(now.Add(time.Duration(i+1) * time.Hour)), Title: fmt.Sprintf("Op %d", i),
 		})
@@ -461,7 +462,7 @@ func TestBriefingAnchorWriteSkippedWhenFresh(t *testing.T) {
 	// it was -- proof the render performed no write.
 	fresh := now.Add(-30 * time.Second).Truncate(time.Second)
 	if err := q.SetUserBriefingAnchor(ctx, db.SetUserBriefingAnchorParams{
-		LastBriefingAt: timeSet(fresh), ID: user.ID,
+		LastBriefingAt: module.TimeSet(fresh), ID: user.ID,
 	}); err != nil {
 		t.Fatalf("seed anchor: %v", err)
 	}
@@ -476,7 +477,7 @@ func TestBriefingAnchorWriteSkippedWhenFresh(t *testing.T) {
 	// An anchor older than the step still advances to ~now.
 	stale := now.Add(-2 * time.Hour).Truncate(time.Second)
 	if err := q.SetUserBriefingAnchor(ctx, db.SetUserBriefingAnchorParams{
-		LastBriefingAt: timeSet(stale), ID: user.ID,
+		LastBriefingAt: module.TimeSet(stale), ID: user.ID,
 	}); err != nil {
 		t.Fatalf("seed stale anchor: %v", err)
 	}
@@ -495,7 +496,7 @@ func TestBriefingAnchorWriteSkippedWhenFresh(t *testing.T) {
 
 // The same count-bearing alert across three or more characters
 // collapses into one card carrying the total and each character's
-// count (the mockup's combined briefing cards); two characters keep
+// count; two characters keep
 // their detailed lines, and large spreads fold the tail into
 // "and N more" with the counts already inside the total.
 func TestBriefingAggregatesAcrossCharacters(t *testing.T) {

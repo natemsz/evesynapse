@@ -10,15 +10,17 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
-	"evesynapse/internal/pgtest"
-	"evesynapse/internal/pidfile"
-	"evesynapse/internal/pidfile/pidfiletest"
-	"evesynapse/internal/store"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+
+	"evesynapse/internal/app/module"
+	"evesynapse/internal/pgtest"
+	"evesynapse/internal/pidfile"
+	"evesynapse/internal/pidfile/pidfiletest"
+	"evesynapse/internal/store"
 )
 
 func writeTestFile(t *testing.T, path string, data []byte, perm os.FileMode) {
@@ -139,29 +141,29 @@ func TestRefreshExpiresCachesKeepsEarnedData(t *testing.T) {
 	defer pool2.Close()
 
 	// Every consulted cache rewound to the epoch.
-	if got := queryStamp(t, conn2, `SELECT cached_until FROM character_snapshots WHERE character_id = 9001`); got != rfc3339(cacheEpoch) {
+	if got := queryStamp(t, conn2, `SELECT cached_until FROM character_snapshots WHERE character_id = 9001`); got != module.RFC3339(cacheEpoch) {
 		t.Fatalf("character_snapshots.cached_until = %q, want epoch", got)
 	}
-	if got := queryStamp(t, conn2, `SELECT fetched_at FROM character_snapshots WHERE character_id = 9001`); got != rfc3339(cacheEpoch) {
+	if got := queryStamp(t, conn2, `SELECT fetched_at FROM character_snapshots WHERE character_id = 9001`); got != module.RFC3339(cacheEpoch) {
 		t.Fatalf("character_snapshots.fetched_at = %q, want epoch", got)
 	}
-	if got := queryStamp(t, conn2, `SELECT cached_until FROM characters WHERE character_id = 9001`); got != rfc3339(cacheEpoch) {
+	if got := queryStamp(t, conn2, `SELECT cached_until FROM characters WHERE character_id = 9001`); got != module.RFC3339(cacheEpoch) {
 		t.Fatalf("characters.cached_until = %q, want epoch", got)
 	}
-	if got := queryStamp(t, conn2, `SELECT cached_until FROM global_snapshots WHERE kind = 'incursions'`); got != rfc3339(cacheEpoch) {
+	if got := queryStamp(t, conn2, `SELECT cached_until FROM global_snapshots WHERE kind = 'incursions'`); got != module.RFC3339(cacheEpoch) {
 		t.Fatalf("global_snapshots.cached_until = %q, want epoch", got)
 	}
-	if got := queryStamp(t, conn2, `SELECT cached_until FROM guide_prices_meta WHERE id = 1`); got != rfc3339(cacheEpoch) {
+	if got := queryStamp(t, conn2, `SELECT cached_until FROM guide_prices_meta WHERE id = 1`); got != module.RFC3339(cacheEpoch) {
 		t.Fatalf("guide_prices_meta.cached_until = %q, want epoch", got)
 	}
-	if got := queryStamp(t, conn2, `SELECT attempted_at FROM snapshot_fetch_state WHERE character_id = 9001`); got != rfc3339(cacheEpoch) {
+	if got := queryStamp(t, conn2, `SELECT attempted_at FROM snapshot_fetch_state WHERE character_id = 9001`); got != module.RFC3339(cacheEpoch) {
 		t.Fatalf("snapshot_fetch_state.attempted_at = %q, want epoch", got)
 	}
-	if got := queryStamp(t, conn2, `SELECT attempted_at FROM market_fetch_state WHERE kind = 'history_10000002_34'`); got != rfc3339(cacheEpoch) {
+	if got := queryStamp(t, conn2, `SELECT attempted_at FROM market_fetch_state WHERE kind = 'history_10000002_34'`); got != module.RFC3339(cacheEpoch) {
 		t.Fatalf("market_fetch_state.attempted_at = %q, want epoch", got)
 	}
 	// Pilot records: ready rewound, missing settled, pending queued, as they were.
-	if got := queryStamp(t, conn2, `SELECT fetched_at FROM pilot_records WHERE character_id = 777`); got != rfc3339(cacheEpoch) {
+	if got := queryStamp(t, conn2, `SELECT fetched_at FROM pilot_records WHERE character_id = 777`); got != module.RFC3339(cacheEpoch) {
 		t.Fatalf("pilot ready fetched_at = %q, want epoch", got)
 	}
 	if got := queryStamp(t, conn2, `SELECT fetched_at FROM pilot_records WHERE character_id = 778`); got != testFreshStamp {
@@ -178,10 +180,10 @@ func TestRefreshExpiresCachesKeepsEarnedData(t *testing.T) {
 		t.Fatalf("type_details.description = %q, want preserved", got)
 	}
 	// Structure names: settled rows rewound, pending row as it was, names kept.
-	if got := queryStamp(t, conn2, `SELECT resolved_at FROM structure_names WHERE structure_id = 60000001`); got != rfc3339(cacheEpoch) {
+	if got := queryStamp(t, conn2, `SELECT resolved_at FROM structure_names WHERE structure_id = 60000001`); got != module.RFC3339(cacheEpoch) {
 		t.Fatalf("structure resolved resolved_at = %q, want epoch", got)
 	}
-	if got := queryStamp(t, conn2, `SELECT resolved_at FROM structure_names WHERE structure_id = 60000002`); got != rfc3339(cacheEpoch) {
+	if got := queryStamp(t, conn2, `SELECT resolved_at FROM structure_names WHERE structure_id = 60000002`); got != module.RFC3339(cacheEpoch) {
 		t.Fatalf("structure missing resolved_at = %q, want epoch", got)
 	}
 	if got := queryStamp(t, conn2, `SELECT resolved_at FROM structure_names WHERE structure_id = 60000003`); got != "" {

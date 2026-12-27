@@ -215,21 +215,13 @@ func TestSkillPlanPagesAndCRUD(t *testing.T) {
 		return rec.Code, rec.Body.String()
 	}
 
-	// Character sheet: the skill catalog (browse) lives on the
-	// unified character page and renders trained state there.
+	// The character page lists every skill of the game, trained or not,
+	// with its rank.
 	code, body := getPage(t, app, cookie, "/character/?character=90000001")
 	if code != 200 {
 		t.Fatalf("GET /character/ = %d", code)
 	}
-	mustContain(t, "/character/", body, "Skill browse", "Alpha Skill", "Test Gunnery")
-
-	// The catalog itself renders on the sheet's browse surface,
-	// with each skill's rank.
-	code, body = getPage(t, app, cookie, "/character/?character=90000001&surface=browse")
-	if code != 200 {
-		t.Fatalf("GET /character/?surface=browse = %d", code)
-	}
-	mustContain(t, "/character/?surface=browse", body, "Beta Skill", "Rank 2x")
+	mustContain(t, "/character/", body, "Test Gunnery", "Alpha Skill", "Beta Skill", "2x")
 
 	// Create a plan through the form endpoint.
 	code, _ = post("/skills/plans/create", url.Values{
@@ -259,7 +251,7 @@ func TestSkillPlanPagesAndCRUD(t *testing.T) {
 	mustContain(t, "plan editor", body,
 		"Road to Beta", "Alpha Skill", `class="plan-prereq"`, "for Beta Skill", "Beta Skill", "in training order", "Total:",
 		// the level boxes the plan trains, drawn like the character page's
-		`class="lvl lvl-plan"`, `<i class="plan">`)
+		`class="lvl"`, `<i class="plan">`)
 
 	// Fit preview + create.
 	code, body = getPage(t, app, cookie, "/skills/plans/fit?character=90000001&fitting=42")

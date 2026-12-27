@@ -29,7 +29,7 @@
 {{if .Items}}<ul class="ag-list" data-w-fit>{{range .Items}}{{template "w-agenda-row" .}}{{end}}</ul>{{else}}<p class="w-quiet"><small>Nothing.</small></p>{{end}}</div>{{end}}</div>
 {{else}}{{template "w-empty" .Empty}}{{end}}{{end}}</div>{{end}}
 
-{{/* One item: a mark in its group's colour, what it is, whose, when. */}}
+{{/* One item: a mark in its group's color, what it is, whose, when. */}}
 {{define "w-agenda-row"}}<li class="ag-row"><span class="ag-dot w-s{{.Slot}}" aria-hidden="true"></span><span class="ag-what">{{.What}}{{if .Who}}<small class="ag-who">{{.Who}}</small>{{end}}</span><span class="ag-when">{{template "w-agenda-when" .}}</span></li>{{end}}
 
 {{define "w-agenda-when"}}{{if .Live}}<span class="ag-live">{{.Left}}</span>{{else if .Left}}<span class="countdown" data-finish="{{.AtRaw}}" title="{{.When}}">{{.Left}}</span>{{else}}<span title="{{.When}}">now</span>{{end}}{{end}}

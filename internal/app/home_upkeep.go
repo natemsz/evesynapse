@@ -11,11 +11,13 @@ package app
 
 import (
 	"context"
-	"sort"
+	"slices"
 	"strconv"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -32,7 +34,7 @@ const (
 type structureClock struct {
 	Name string
 	Text string // "unanchoring" or "state change"
-	When string // formatFinish of the end time
+	When string // humanize.Finish of the end time
 	At   time.Time
 }
 
@@ -51,10 +53,10 @@ func structureName(s esi.CorpStructure) string {
 func structureClocks(structures esi.CorpStructures) []structureClock {
 	var out []structureClock
 	for _, s := range structures {
-		if at, ok := parseRFC3339(s.UnanchorsAt); ok {
-			out = append(out, structureClock{Name: structureName(s), Text: "unanchoring", When: formatFinish(s.UnanchorsAt), At: at})
-		} else if at, ok := parseRFC3339(s.StateTimerEnd); ok {
-			out = append(out, structureClock{Name: structureName(s), Text: "state change", When: formatFinish(s.StateTimerEnd), At: at})
+		if at, ok := module.ParseRFC3339(s.UnanchorsAt); ok {
+			out = append(out, structureClock{Name: structureName(s), Text: "unanchoring", When: humanize.MomentOf(s.UnanchorsAt), At: at})
+		} else if at, ok := module.ParseRFC3339(s.StateTimerEnd); ok {
+			out = append(out, structureClock{Name: structureName(s), Text: "state change", When: humanize.MomentOf(s.StateTimerEnd), At: at})
 		}
 	}
 	return out
@@ -109,14 +111,14 @@ func (app *Application) buildUpkeep(ctx context.Context, userID int64) *upkeepWi
 			continue
 		}
 		var structures esi.CorpStructures
-		if !app.loadCorpSnapshot(ctx, reader, esi.SnapCorpStructures, &structures) {
+		if !app.LoadSnapshot(ctx, reader, esi.SnapCorpStructures, &structures) {
 			continue
 		}
 		view := upkeepCorpView{Name: app.pulseCorpName(ctx, ref)}
 		for _, s := range structures {
-			if at, ok := parseRFC3339(s.FuelExpires); ok && !at.After(now.Add(upkeepFuelDays*24*time.Hour)) {
+			if at, ok := module.ParseRFC3339(s.FuelExpires); ok && !at.After(now.Add(upkeepFuelDays*24*time.Hour)) {
 				view.Items = append(view.Items, upkeepItem{
-					Name: structureName(s), Text: "fuel expires", When: formatFinish(s.FuelExpires),
+					Name: structureName(s), Text: "fuel expires", When: humanize.MomentOf(s.FuelExpires),
 					Urgent: !at.After(now), at: at,
 				})
 			}
@@ -127,7 +129,7 @@ func (app *Application) buildUpkeep(ctx context.Context, userID int64) *upkeepWi
 				Urgent: !c.At.After(now), at: c.At,
 			})
 		}
-		sort.SliceStable(view.Items, func(i, j int) bool { return view.Items[i].at.Before(view.Items[j].at) })
+		slices.SortStableFunc(view.Items, func(a, b upkeepItem) int { return a.at.Compare(b.at) })
 		if len(view.Items) > upkeepCap {
 			view.Items = view.Items[:upkeepCap]
 		}

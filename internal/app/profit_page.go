@@ -8,13 +8,15 @@ package app
 // corporation one of their characters can read the wallet of.
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"html/template"
+	"maps"
 	"math"
 	"net/http"
 	"net/url"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -44,27 +46,27 @@ type profitActivityRow struct {
 	Key                string // the ledger activity key
 	Label, Note        string
 	Income, Costs, Net string
-	NetDir             string // up | down | ""
 	Share              string // of the absolute attributed total
 	KeptPct            string // net as a share of gross in, "" when nothing came in
-	FilterHref         string // sets activity=<key> on the page
+	FilterHref         string // shows this activity alone in the chart, or every one again when it is the one shown
 	Active             bool   // the page's activity filter names this row
 	Rhythm             *rhythmSpark
+	Turnover           turnoverBar
 	net                float64
 }
 
 // profitItemRow is one item on the Trading tab over the window.
 type profitItemRow struct {
-	TypeID            int64
-	Name              string
-	Sold, Revenue     string
-	Margin, MarginDir string
-	MarginPct         string
-	Covered           bool   // every unit sold is covered
-	CoveredOf         string // "80 of 100 units" when not
-	Delta, DeltaDir   string // against the previous window of equal length
-	Gaps              []profitGap
-	CanEnterBasis     bool
+	TypeID          int64
+	Name            string
+	Sold, Revenue   string
+	Margin          string
+	MarginPct       string
+	Covered         bool   // every unit sold is covered
+	CoveredOf       string // "80 of 100 units" when not
+	Delta, DeltaDir string // against the previous window of equal length
+	Gaps            []profitGap
+	CanEnterBasis   bool
 }
 
 // profitGap is one reason units of an item have no margin, with how
@@ -90,15 +92,14 @@ type profitPositionRow struct {
 	Source            string        // price tier note when not our own swept price
 	Spark             template.HTML // the unit price's hover card (the house region's stored 30-day line)
 	Share             float64       // worth now as a percent of the table's total worth
-	ShareW            float64       // the same share as a bar width in a 90-wide plot
 	qty               int64
 	value             float64
 }
 
 type profitView struct {
-	Owners       []assetCharLink
-	Spans        []marketTrendChoice
-	Grains       []marketTrendChoice
+	Owners       []module.CharLink
+	Spans        []module.NavLink
+	Grains       []module.NavLink
 	Grain        string // the charts' bucket unit: "day" or "week"
 	OwnerLabel   string
 	Corp         bool
@@ -146,18 +147,19 @@ type profitView struct {
 	WithLPDir  string
 	Positions  []profitPositionRow
 	OpenCost   string
+	Unpriced   int // rows without a price: their cost is in OpenCost, and Worth now and Not yet sold leave them out
 	OpenValue  string
 	Unrealized string
 	UnrealDir  string
 
 	// The overhaul's modes and the figures they drive.
+	Here          string // this view's own address, for the forms on it
 	Modes         profitModes
-	SplitLinks    []marketTrendChoice
-	ScaleLinks    []marketTrendChoice
-	TrendLinks    []marketTrendChoice
-	EffLinks      []marketTrendChoice
-	BulLinks      []marketTrendChoice
-	IndustryLinks []marketTrendChoice
+	SplitLinks    []module.NavLink
+	ScaleLinks    []module.NavLink
+	TrendLinks    []module.NavLink
+	EffLinks      []module.NavLink
+	IndustryLinks []module.NavLink
 	IndustryKind  string
 	ActivityLabel string // set when the activity filter is on
 	ClearActHref  string
@@ -165,7 +167,6 @@ type profitView struct {
 	ClearUncHref  string
 	Hero          *profitHero
 	Charts        *pfCharts
-	Turnover      []bulletBar
 
 	// KPI additions: sparklines on the Earned and Net worth
 	// change cards, the gap note, and the coverage card.
@@ -175,7 +176,6 @@ type profitView struct {
 	CoveragePct                      string // "" when nothing sold
 	CoverageUncovered                string // pill label: "3 units need a cost"
 	CoverageHref                     string
-	ItemsUnits, ItemsCovUnits        int64
 
 	// The Not Explained split: price drift on held stock
 	// (estimate) and the wallet delta left over.
@@ -193,25 +193,34 @@ type profitView struct {
 	hrefModes func(m profitModes) string // the page's link builder, bound to owner, span and grain
 }
 
-// modeHref builds a page link carrying the given modes, plus a
-// fragment. A view built outside the handler (tests, the chart
-// builder's own fixtures) has no link builder and gets "".
-func (v *profitView) modeHref(m profitModes, frag string) string {
+// profitBack answers one of the page's forms: back to the view it was sent
+// from (its next field), at the part of the page it stands in.
+func (app *Application) profitBack(w http.ResponseWriter, r *http.Request, part string) func(string) {
+	path := "/profit/"
+	if next := r.FormValue("next"); module.IsLocalPath(next) && strings.HasPrefix(next, path) {
+		path = next
+	}
+	return app.flashBack(w, r, path+part)
+}
+
+// itemsHref links to the page's item list with the given modes set. A
+// view built outside the handler (tests, the chart builder's own
+// fixtures) has no link builder and gets "".
+func (v *profitView) itemsHref(m profitModes) string {
 	if v.hrefModes == nil {
 		return ""
 	}
-	return v.hrefModes(m) + frag
+	return v.hrefModes(m) + "#items"
 }
 
 // profitModes is the page's display state from the query string:
 // how the hero splits and scales, what the efficiency panel
-// shows, how the turnover panel reads out, and the two filters.
+// shows, and the filters.
 type profitModes struct {
 	Split     string // total | character | activity
 	Scale     string // shared | indexed
 	Trend     string // cumulative | daily
 	Eff       string // efficiency | fees
-	Bul       string // abs | pct
 	Activity  string // activity key filter, "" for all
 	Uncovered string // "" | "1" | a bucket start day
 	Industry  string // "" | manufacturing | reactions: the Industry table's filter
@@ -253,8 +262,8 @@ func (app *Application) handleProfit(w http.ResponseWriter, r *http.Request) {
 	modes := profitModes{
 		Split: module.QueryValue(q, "split"), Scale: module.QueryValue(q, "scale"),
 		Trend: module.QueryValue(q, "trend"), Eff: module.QueryValue(q, "eff"),
-		Bul: module.QueryValue(q, "bul"), Activity: module.QueryValue(q, "activity"),
-		Uncovered: module.QueryValue(q, "uncovered"), Industry: module.QueryValue(q, "industry"),
+		Activity: module.QueryValue(q, "activity"), Uncovered: module.QueryValue(q, "uncovered"),
+		Industry: module.QueryValue(q, "industry"),
 	}
 	view, err := app.buildProfitView(ctx, userID, module.QueryValue(q, "owner"), module.QueryValue(q, "days"), module.QueryValue(q, "grain"), modes)
 	if err != nil {
@@ -262,9 +271,9 @@ func (app *Application) handleProfit(w http.ResponseWriter, r *http.Request) {
 		data.Error = "Profit figures are unavailable right now. Try again shortly."
 	}
 	if view != nil && len(view.Positions) > 0 {
-		keys := make([]sparkKey, len(view.Positions))
+		keys := make([]module.SparkKey, len(view.Positions))
 		for i, p := range view.Positions {
-			keys[i] = sparkKey{RegionID: defaultMarketRegion, TypeID: p.TypeID}
+			keys[i] = module.SparkKey{RegionID: defaultMarketRegion, TypeID: p.TypeID}
 		}
 		if cards := app.PriceSparks(ctx, keys); len(cards) > 0 {
 			for i := range view.Positions {
@@ -294,8 +303,8 @@ func (app *Application) profitCorpsFor(ctx context.Context, chars []db.Character
 			corpOf[r.CharacterID] = r.CorporationID
 		}
 	}
-	kinds := make([]string, 0, walletDivisionCount)
-	for d := 1; d <= walletDivisionCount; d++ {
+	kinds := make([]string, 0, module.WalletDivisionCount)
+	for d := 1; d <= module.WalletDivisionCount; d++ {
 		kinds = append(kinds, fmt.Sprintf("%s%d", esi.SnapCorpJournalPrefix, d))
 	}
 	withJournal := map[int64]bool{}
@@ -331,9 +340,6 @@ func (app *Application) buildProfitView(ctx context.Context, userID int64, owner
 	}
 	if modes.Eff != "fees" {
 		modes.Eff = "efficiency"
-	}
-	if modes.Bul != "pct" {
-		modes.Bul = "abs"
 	}
 	if modes.Industry != "manufacturing" && modes.Industry != "reactions" {
 		modes.Industry = ""
@@ -424,9 +430,6 @@ func (app *Application) buildProfitView(ctx context.Context, userID int64, owner
 		if m.Eff != "efficiency" {
 			q.Set("eff", m.Eff)
 		}
-		if m.Bul != "abs" {
-			q.Set("bul", m.Bul)
-		}
 		if m.Activity != "" {
 			q.Set("activity", m.Activity)
 		}
@@ -440,47 +443,43 @@ func (app *Application) buildProfitView(ctx context.Context, userID int64, owner
 	}
 	href := func(owner string, days int) string { return mkHref(owner, days, view.Grain, chosen, modes) }
 	view.hrefModes = func(m profitModes) string { return mkHref(ownerParam, view.Days, view.Grain, chosen, m) }
-	modeLinks := func(set func(m *profitModes, v string), opts [][2]string, cur string) []marketTrendChoice {
-		var out []marketTrendChoice
+	view.Here = view.hrefModes(modes)
+	// part names the tab a switch stands in, so its links open there.
+	modeLinks := func(part string, set func(m *profitModes, v string), opts [][2]string, cur string) []module.NavLink {
+		var out []module.NavLink
 		for _, o := range opts {
 			m := modes
 			set(&m, o[0])
-			out = append(out, marketTrendChoice{Label: o[1], Href: view.hrefModes(m), Active: o[0] == cur})
+			out = append(out, module.NavLink{Label: o[1], Href: view.hrefModes(m) + part, Active: o[0] == cur})
 		}
 		return out
 	}
-	view.SplitLinks = modeLinks(func(m *profitModes, v string) { m.Split = v },
+	view.SplitLinks = modeLinks("", func(m *profitModes, v string) { m.Split = v },
 		[][2]string{{"total", "Total"}, {"character", "By character"}, {"activity", "By activity"}}, modes.Split)
-	view.ScaleLinks = modeLinks(func(m *profitModes, v string) { m.Scale = v },
+	view.ScaleLinks = modeLinks("", func(m *profitModes, v string) { m.Scale = v },
 		[][2]string{{"shared", "Shared scale"}, {"indexed", "Indexed"}}, modes.Scale)
-	view.TrendLinks = modeLinks(func(m *profitModes, v string) { m.Trend = v },
+	view.TrendLinks = modeLinks("", func(m *profitModes, v string) { m.Trend = v },
 		[][2]string{{"cumulative", "Cumulative"}, {"daily", "Daily net"}}, modes.Trend)
-	view.EffLinks = modeLinks(func(m *profitModes, v string) { m.Eff = v },
+	view.EffLinks = modeLinks("#trading", func(m *profitModes, v string) { m.Eff = v },
 		[][2]string{{"efficiency", "Efficiency"}, {"fees", "Fee deep-dive"}}, modes.Eff)
-	view.BulLinks = modeLinks(func(m *profitModes, v string) { m.Bul = v },
-		[][2]string{{"abs", "Absolute ISK"}, {"pct", "Retention %"}}, modes.Bul)
-	view.IndustryLinks = modeLinks(func(m *profitModes, v string) { m.Industry = v },
+	view.IndustryLinks = modeLinks("#industry", func(m *profitModes, v string) { m.Industry = v },
 		[][2]string{{"", "All"}, {"manufacturing", "Manufacturing"}, {"reactions", "Reactions"}}, modes.Industry)
 	view.IndustryKind = modes.Industry
-	view.Owners = append(view.Owners, assetCharLink{Href: href("", view.Days), Name: "All your characters", Active: ownerParam == ""})
+	view.Owners = append(view.Owners, module.CharLink{Href: href("", view.Days), Name: "All your characters", Active: ownerParam == ""})
 	for _, ch := range chars {
 		o := strconv.FormatInt(ch.CharacterID, 10)
-		view.Owners = append(view.Owners, assetCharLink{ID: ch.CharacterID, Href: href(o, view.Days), Name: ch.Name, Active: ownerParam == o, Image: portraitURL(ch.CharacterID, 64)})
+		view.Owners = append(view.Owners, module.CharLink{ID: ch.CharacterID, Href: href(o, view.Days), Name: ch.Name, Active: ownerParam == o, Image: portraitURL(ch.CharacterID, 64)})
 	}
-	corpIDs := make([]int64, 0, len(corps))
-	for id := range corps {
-		corpIDs = append(corpIDs, id)
-	}
-	sort.Slice(corpIDs, func(i, j int) bool { return corpIDs[i] < corpIDs[j] })
+	corpIDs := slices.Sorted(maps.Keys(corps))
 	for _, id := range corpIDs {
 		o := "corp-" + strconv.FormatInt(id, 10)
-		view.Owners = append(view.Owners, assetCharLink{ID: id, Href: href(o, view.Days), Name: app.CorpDisplayName(ctx, id), Active: ownerParam == o, Image: fmt.Sprintf("https://images.evetech.net/corporations/%d/logo?size=64", id)})
+		view.Owners = append(view.Owners, module.CharLink{ID: id, Href: href(o, view.Days), Name: app.CorpDisplayName(ctx, id), Active: ownerParam == o, Image: fmt.Sprintf("https://images.evetech.net/corporations/%d/logo?size=64", id)})
 	}
 	for _, d := range []int{7, 30, 90, 365} {
-		view.Spans = append(view.Spans, marketTrendChoice{Label: fmt.Sprintf("%d days", d), Href: href(ownerParam, d), Active: d == view.Days})
+		view.Spans = append(view.Spans, module.NavLink{Label: fmt.Sprintf("%d days", d), Href: href(ownerParam, d), Active: d == view.Days})
 	}
 	for _, g := range []struct{ unit, label string }{{"day", "By day"}, {"week", "By week"}} {
-		view.Grains = append(view.Grains, marketTrendChoice{Label: g.label, Href: mkHref(ownerParam, view.Days, g.unit, true, modes), Active: g.unit == view.Grain})
+		view.Grains = append(view.Grains, module.NavLink{Label: g.label, Href: mkHref(ownerParam, view.Days, g.unit, true, modes), Active: g.unit == view.Grain})
 	}
 	if modes.Activity != "" {
 		m := modes
@@ -537,17 +536,20 @@ func (app *Application) buildProfitView(ctx context.Context, userID int64, owner
 		absTotal += math.Abs(net)
 		row := profitActivityRow{
 			Key: l.key, Label: l.label, Note: l.note, Income: esi.FormatISK(a.Income), Costs: esi.FormatISK(a.Costs),
-			Net: signedISK(net), NetDir: dirOf(net), net: net, Active: modes.Activity == l.key,
+			Net: signedISK(net), net: net, Active: modes.Activity == l.key,
+			Turnover: turnoverBar{ISK: a.Income + a.Costs},
 		}
 		if a.Income > 0 {
 			row.KeptPct = fmt.Sprintf("%.1f%%", net/a.Income*100)
 		}
 		fm := modes
-		fm.Activity = l.key
+		if fm.Activity = l.key; row.Active {
+			fm.Activity = ""
+		}
 		row.FilterHref = view.hrefModes(fm)
 		view.Activities = append(view.Activities, row)
 	}
-	view.Turnover = buildBullets(byAct, modes.Bul)
+	drawTurnover(view.Activities)
 	for i := range view.Activities {
 		if absTotal > 0 {
 			share := math.Abs(view.Activities[i].net) / absTotal * 100
@@ -557,7 +559,7 @@ func (app *Application) buildProfitView(ctx context.Context, userID int64, owner
 			}
 		}
 	}
-	sort.SliceStable(view.Activities, func(i, j int) bool { return view.Activities[i].net > view.Activities[j].net })
+	slices.SortStableFunc(view.Activities, func(a, b profitActivityRow) int { return cmp.Compare(b.net, a.net) })
 	view.HasData = len(view.Activities) > 0
 	view.Earned, view.EarnedDir = signedISK(earned), dirOf(earned)
 	if r, ok := byAct[actUnattributed]; ok && !view.Corp {
@@ -671,7 +673,7 @@ func (app *Application) attachNotExplained(ctx context.Context, view *profitView
 	}
 	held := make([]profitPositionRow, len(view.Positions))
 	copy(held, view.Positions)
-	sort.Slice(held, func(i, j int) bool { return held[i].value > held[j].value })
+	slices.SortFunc(held, func(a, b profitPositionRow) int { return cmp.Compare(b.value, a.value) })
 	limit := min(len(held), 20)
 	// One read for the held types' starting prices: each type's first
 	// stored day on or after the window's start.
@@ -741,7 +743,8 @@ func (app *Application) attachProfitPositions(ctx context.Context, view *profitV
 		return err
 	}
 	now := time.Now()
-	var cost, value float64
+	var cost, value, gain float64
+	view.Unpriced = len(pos)
 	for _, p := range pos {
 		row := profitPositionRow{TypeID: p.TypeID, Name: app.typeNameOrID(ctx, p.TypeID), Quantity: esi.FormatInt(p.Quantity), Cost: esi.FormatISK(p.Cost), qty: p.Quantity}
 		cost += p.Cost
@@ -751,6 +754,8 @@ func (app *Application) attachProfitPositions(ctx context.Context, view *profitV
 			if unit > 0 {
 				v := unit * float64(p.Quantity)
 				value += v
+				gain += v - p.Cost
+				view.Unpriced--
 				row.value = v
 				row.Value = esi.FormatISK(v)
 				row.Unrealized, row.Dir = signedISK(v-p.Cost), dirOf(v-p.Cost)
@@ -769,11 +774,10 @@ func (app *Application) attachProfitPositions(ctx context.Context, view *profitV
 	if value > 0 {
 		for i := range view.Positions {
 			view.Positions[i].Share = view.Positions[i].value / value * 100
-			view.Positions[i].ShareW = view.Positions[i].value / value * 90
 		}
 	}
 	view.openValue = value
 	view.OpenCost, view.OpenValue = esi.FormatISK(cost), esi.FormatISK(value)
-	view.Unrealized, view.UnrealDir = signedISK(value-cost), dirOf(value-cost)
+	view.Unrealized, view.UnrealDir = signedISK(gain), dirOf(gain)
 	return nil
 }

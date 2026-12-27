@@ -367,7 +367,8 @@ func TestContractSearchAbyssalSizeAndModuleProgression(t *testing.T) {
 		`data-roll-hint="family">`,
 		`data-roll-hint="size" hidden>`)
 
-	// 2. Family with sizes (shield_booster) without size selected: size and source dropdown visible, sliders still hidden.
+	// 2. Family with sizes (shield_booster) without size selected: size and
+	// source dropdown visible, sliders still hidden.
 	_, body = getAnon(t, app, "/contracts/search/?family=shield_booster")
 	mustContain(t, "family with sizes without size picked", body,
 		`data-ab-size-wrap`,
@@ -389,8 +390,10 @@ func TestContractSearchAbyssalSizeAndModuleProgression(t *testing.T) {
 		t.Error("medium size offered small shield booster in source module options")
 	}
 
-	// 4. Family without sizes (test_damage_thing): size selector hidden, original module selector visible,
-	// and valuation + sliders unlock immediately so single-size categories can be searched without picking one base module.
+	// 4. Family without sizes (test_damage_thing): size selector hidden,
+	// original module selector visible, and valuation + sliders unlock
+	// immediately so single-size categories can be searched without picking
+	// one base module.
 	_, body = getAnon(t, app, "/contracts/search/?family=test_damage_thing")
 	mustContain(t, "non-sized family unlocks sliders immediately", body,
 		`data-ab-size-wrap hidden`,

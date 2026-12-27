@@ -14,14 +14,17 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"net/http"
-	"sort"
+	"slices"
 	"strconv"
 	"time"
 
+	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 )
@@ -83,7 +86,7 @@ type mapSystemData struct {
 	Battles []mapSystemBattle `json:"battles,omitempty"`
 }
 
-var mapSystemCache = newViewCache[[]byte](mapSystemTTL, 512)
+var mapSystemCache = module.NewViewCache[[]byte](mapSystemTTL, 512)
 
 // handleMapSystem is GET /map/system.json?system=.
 func (app *Application) handleMapSystem(w http.ResponseWriter, r *http.Request) {
@@ -94,7 +97,7 @@ func (app *Application) handleMapSystem(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	key := fmt.Sprintf("%p:%d", app, sys)
-	bodyPtr := mapSystemCache.getOrBuild(key, func() (*[]byte, bool) {
+	bodyPtr := mapSystemCache.GetOrBuild(key, func() (*[]byte, bool) {
 		now := time.Now().UTC()
 		names := app.newKillNames(ctx)
 		out := mapSystemData{Kills: []mapSystemKill{}, More: "/intel/kills/?system=" + strconv.FormatInt(sys, 10)}
@@ -226,11 +229,8 @@ func (app *Application) mapSystemCamp(ctx context.Context, names *killNames, sys
 	for id, flying := range shipPilots {
 		camp.Ships = append(camp.Ships, mapSystemShip{ID: id, Name: names.typeName(id), N: len(flying)})
 	}
-	sort.Slice(camp.Ships, func(i, j int) bool {
-		if camp.Ships[i].N != camp.Ships[j].N {
-			return camp.Ships[i].N > camp.Ships[j].N
-		}
-		return camp.Ships[i].Name < camp.Ships[j].Name
+	slices.SortFunc(camp.Ships, func(a, b mapSystemShip) int {
+		return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Name, b.Name))
 	})
 	if len(camp.Ships) > 6 {
 		camp.Ships = camp.Ships[:6]

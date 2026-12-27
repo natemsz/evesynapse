@@ -4,13 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
+	"maps"
+	"slices"
 	"time"
+
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -82,7 +85,7 @@ func (app *Application) refreshIntel(ctx context.Context, budget *warmBudget) (s
 
 	// War details behind the ID list.
 	var list esi.WarList
-	if app.loadGlobalSnapshot(ctx, esi.GlobalWars, &list) {
+	if app.LoadGlobalSnapshot(ctx, esi.GlobalWars, &list) {
 		fetched, ltd := app.warmWarDetails(ctx, list)
 		stored += fetched
 		if ltd {
@@ -99,13 +102,13 @@ func (app *Application) refreshIntel(ctx context.Context, budget *warmBudget) (s
 	return stored, names, false
 }
 
+const maxWarDetailMemo = 8192
+
 // warDetailMemoEntry is one war's state as the last pass left
 // it. Only a finished war is settled for good: it never needs
 // another look. An active war is re-checked against its stored
 // row each cycle, because the row's fetched-at is what ages
 // past warDetailMaxAge, not the memo's memory of it.
-const maxWarDetailMemo = 8192
-
 type warDetailMemoEntry struct {
 	finished bool
 	seenAt   time.Time
@@ -225,7 +228,7 @@ func (app *Application) warmIntelNames(ctx context.Context, budget *warmBudget) 
 	constellationIDs := make(map[int64]bool)
 
 	var list esi.WarList
-	if app.loadGlobalSnapshot(ctx, esi.GlobalWars, &list) {
+	if app.LoadGlobalSnapshot(ctx, esi.GlobalWars, &list) {
 		ids := list
 		if len(ids) > maxWarsShown {
 			ids = ids[:maxWarsShown]
@@ -256,7 +259,7 @@ func (app *Application) warmIntelNames(ctx context.Context, budget *warmBudget) 
 	}
 
 	var incursions esi.Incursions
-	if app.loadGlobalSnapshot(ctx, esi.GlobalIncursions, &incursions) {
+	if app.LoadGlobalSnapshot(ctx, esi.GlobalIncursions, &incursions) {
 		for _, inc := range incursions {
 			if inc.ConstellationID > 0 {
 				constellationIDs[inc.ConstellationID] = true
@@ -265,7 +268,7 @@ func (app *Application) warmIntelNames(ctx context.Context, budget *warmBudget) 
 	}
 	// The map's sovereignty layer names every holding alliance.
 	var sov esi.SovMap
-	if app.loadGlobalSnapshot(ctx, esi.GlobalSovMap, &sov) {
+	if app.LoadGlobalSnapshot(ctx, esi.GlobalSovMap, &sov) {
 		for _, s := range sov {
 			if s.AllianceID > 0 {
 				allianceIDs[s.AllianceID] = true
@@ -276,7 +279,7 @@ func (app *Application) warmIntelNames(ctx context.Context, budget *warmBudget) 
 	resolved := 0
 
 	var missingCorps []int64
-	for _, id := range sortedInt64Keys(corpIDs) {
+	for _, id := range slices.Sorted(maps.Keys(corpIDs)) {
 		if _, ok := app.esi.CachedCorpName(id); !ok {
 			missingCorps = append(missingCorps, id)
 		}
@@ -289,7 +292,7 @@ func (app *Application) warmIntelNames(ctx context.Context, budget *warmBudget) 
 	}
 
 	var missingAlliances []int64
-	for _, id := range sortedInt64Keys(allianceIDs) {
+	for _, id := range slices.Sorted(maps.Keys(allianceIDs)) {
 		if _, ok := app.esi.CachedAllianceName(id); !ok {
 			missingAlliances = append(missingAlliances, id)
 		}
@@ -302,7 +305,7 @@ func (app *Application) warmIntelNames(ctx context.Context, budget *warmBudget) 
 	}
 
 	var missingConstellations []int64
-	for _, id := range sortedInt64Keys(constellationIDs) {
+	for _, id := range slices.Sorted(maps.Keys(constellationIDs)) {
 		if _, ok := app.esi.CachedConstellationName(id); !ok {
 			missingConstellations = append(missingConstellations, id)
 		}

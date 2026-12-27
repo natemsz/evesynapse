@@ -28,30 +28,6 @@ func historyRows(days ...string) []db.MarketHistory {
 	return rows
 }
 
-func TestChangePct(t *testing.T) {
-	rows := historyRows(
-		"2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04",
-		"2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08",
-	)
-	// Latest is 170; the day nearest 7 back (Jan 1, avg 100) is
-	// the base: +70%.
-	pct, ok := ChangePct(rows, 7)
-	if !ok || pct < 69.99 || pct > 70.01 {
-		t.Fatalf("ChangePct 7-day = %v, %v; want ~70, true", pct, ok)
-	}
-	// Too little history, and nothing near the target, both
-	// report false rather than inventing a figure.
-	if _, ok := ChangePct(rows[:1], 7); ok {
-		t.Fatal("one row reported a change")
-	}
-	// Jan 1 and Jan 8 only, asking for 3 days: the target is Jan
-	// 5, four days from the only candidate, past tolerance.
-	sparse := []db.MarketHistory{rows[0], rows[len(rows)-1]}
-	if _, ok := ChangePct(sparse, 3); ok {
-		t.Fatal("a change bridged a hole past tolerance")
-	}
-}
-
 func TestFormatChange(t *testing.T) {
 	if got := FormatChangePct(8.24); got != "+8.2%" {
 		t.Fatalf("FormatChangePct(8.24) = %q", got)

@@ -3,7 +3,7 @@ package fitview
 import (
 	"encoding/json"
 	"math"
-	"sort"
+	"slices"
 
 	"evesynapse/internal/fit"
 )
@@ -71,7 +71,7 @@ func (o fitRampOutput) avg(t float64) float64 {
 	return v
 }
 
-// FitRampAverage is the output's average rate from the first cycle
+// fitRampAverage is the output's average rate from the first cycle
 // until it reaches full bonus: what a fight that long actually sees.
 func fitRampAverage(o fitRampOutput) float64 { return o.avg(o.fullAt()) }
 
@@ -131,7 +131,7 @@ func FitRamp(res *fit.Result) (data *FitRampData, js, spark string) {
 			}
 		}
 	}
-	sort.Float64s(ts)
+	slices.Sort(ts)
 	ts = dedupeKm(ts)
 
 	data = &FitRampData{End: end, T: ts}

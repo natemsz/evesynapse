@@ -2,7 +2,7 @@ package app
 
 import (
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -125,7 +125,7 @@ func ladderFamilies(parsed *parsedSDE, published, taken map[int64]bool) (map[int
 		if len(ms) < 2 {
 			continue
 		}
-		sort.Slice(ms, func(i, j int) bool { return ms[i] < ms[j] })
+		slices.Sort(ms)
 		style := ""
 		for _, id := range ms {
 			if s := steps[id].style; s != "" {

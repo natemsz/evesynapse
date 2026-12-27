@@ -3,16 +3,16 @@ package app
 import (
 	"context"
 	"database/sql"
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/htmlsanitize"
 	"fmt"
 	"html/template"
 	"net/http"
 	"strconv"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/htmlsanitize"
 	"evesynapse/internal/logging"
 )
 
@@ -33,7 +33,6 @@ import (
 // Organization record states (corporation_records / alliance_records).
 const (
 	orgStatePending = "pending"
-	orgStateReady   = module.OrgStateReady
 	orgStateMissing = "missing"
 )
 
@@ -54,18 +53,6 @@ const (
 	orgFetchesPerCycle = 2 * maxOrgDrainsPerCycle
 )
 
-// corporationRecordPayload is the stored public record behind
-// /corporation/: the corporation profile, with the alliance's
-// name/ticker baked in when the corporation belongs to one, so
-// renders never chase names.
-// allianceMemberCorp is one member corporation of an alliance;
-// Name is baked when the drain could resolve it, "" until then.
-// allianceRecordPayload is the stored public record behind
-// /alliance/: the alliance profile plus its member corporations.
-// decodeCorpPayload reads a stored corporation record. The app writes
-// {"corp":{...},"alliance":{...}}; a record a swarm peer sent can be the
-// bare ESI corporation instead, which reads as the corp with no
-// alliance. ok is false when neither shape names a corporation.
 // corporationPageView is the /corporation/ page body.
 type corporationPageView struct {
 	CorporationID   int64
@@ -191,7 +178,7 @@ func (app *Application) handleCorporationFragment(w http.ResponseWriter, r *http
 		http.Error(w, "bad corporation fragment request", http.StatusBadRequest)
 		return
 	}
-	app.renderFragment(w, "corporation.html", "corporation-body", app.loadCorporationView(ctx, id))
+	app.RenderFragment(w, "corporation.html", "corporation-body", app.loadCorporationView(ctx, id))
 }
 
 // handleAllianceFragment re-renders just the alliance record
@@ -203,7 +190,7 @@ func (app *Application) handleAllianceFragment(w http.ResponseWriter, r *http.Re
 		http.Error(w, "bad alliance fragment request", http.StatusBadRequest)
 		return
 	}
-	app.renderFragment(w, "alliance.html", "alliance-body", app.loadAllianceView(ctx, id))
+	app.RenderFragment(w, "alliance.html", "alliance-body", app.loadAllianceView(ctx, id))
 }
 
 func (app *Application) orgFreshness(ctx context.Context, kind pageWantKind, id int64, fetched sql.NullTime) string {
@@ -223,7 +210,7 @@ func (app *Application) orgFallbackState(ctx context.Context, kind pageWantKind,
 		switch state {
 		case orgStateMissing:
 			return "missing"
-		case orgStateReady:
+		case module.OrgStateReady:
 			app.requeueUnreadableOrg(ctx, kind, id)
 			return "loading"
 		}
@@ -231,9 +218,9 @@ func (app *Application) orgFallbackState(ctx context.Context, kind pageWantKind,
 	var err error
 	switch kind {
 	case pageWantCorporation:
-		err = app.wantCorporation(ctx, id, viewedPriority(ctx))
+		err = app.WantCorporation(ctx, id, viewedPriority(ctx))
 	case pageWantAlliance:
-		err = app.wantAlliance(ctx, id, viewedPriority(ctx))
+		err = app.WantAlliance(ctx, id, viewedPriority(ctx))
 	}
 	if err != nil {
 		logging.Errorf("%s: note want for %d: %v", kind, id, err)
@@ -261,7 +248,7 @@ func (app *Application) requeueUnreadableOrg(ctx context.Context, kind pageWantK
 // the page and its live-region fragment.
 func (app *Application) loadCorporationView(ctx context.Context, id int64) *corporationPageView {
 	rec, err := app.queries.GetCorporationRecord(ctx, id)
-	if err == nil && rec.State == orgStateReady {
+	if err == nil && rec.State == module.OrgStateReady {
 		if view, ok := app.buildCorporationView(ctx, id, rec.Payload); ok {
 			view.Freshness = app.orgFreshness(ctx, pageWantCorporation, id, rec.FetchedAt)
 			return view
@@ -280,7 +267,7 @@ func (app *Application) loadCorporationView(ctx context.Context, id int64) *corp
 // the same local tiers every other page uses (and note their own
 // wants while unresolved).
 func (app *Application) buildCorporationView(ctx context.Context, id int64, payload string) (*corporationPageView, bool) {
-	p, ok := decodeCorpPayload(payload)
+	p, ok := module.DecodeCorpPayload(payload)
 	if !ok {
 		return nil, false
 	}
@@ -299,8 +286,8 @@ func (app *Application) buildCorporationView(ctx context.Context, id int64, payl
 	}
 	if p.Corp.CEOID > 0 {
 		view.CEOID = p.Corp.CEOID
-		view.CEOName = app.displayCharacter(ctx, p.Corp.CEOID)
-		view.CEOPending = app.characterLabelPending(ctx, p.Corp.CEOID)
+		view.CEOName = app.DisplayCharacter(ctx, p.Corp.CEOID)
+		view.CEOPending = app.CharacterLabelPending(ctx, p.Corp.CEOID)
 	}
 	if p.Corp.AllianceID > 0 {
 		view.AllianceID = p.Corp.AllianceID
@@ -310,7 +297,7 @@ func (app *Application) buildCorporationView(ctx context.Context, id int64, payl
 				view.AllianceLine += " [" + p.Alliance.Ticker + "]"
 			}
 		} else {
-			view.AllianceLine = app.allianceDisplayName(ctx, p.Corp.AllianceID)
+			view.AllianceLine = app.AllianceDisplayName(ctx, p.Corp.AllianceID)
 			view.AlliancePending = app.allianceNamePending(ctx, p.Corp.AllianceID)
 		}
 	}
@@ -318,7 +305,7 @@ func (app *Application) buildCorporationView(ctx context.Context, id int64, payl
 		view.HomeStationID = p.Corp.HomeStationID
 		if name, ok := app.esi.CachedPlaceName(ctx, p.Corp.HomeStationID); ok && name != "" {
 			view.HomeStation = name
-		} else if name := app.resolvedStructureTitle(ctx, p.Corp.HomeStationID); name != "" {
+		} else if name := app.ResolvedStructureTitle(ctx, p.Corp.HomeStationID); name != "" {
 			view.HomeStation = name
 		} else {
 			if isStructureID(p.Corp.HomeStationID) {
@@ -343,7 +330,7 @@ func (app *Application) buildCorporationView(ctx context.Context, id int64, payl
 // the page and its live-region fragment.
 func (app *Application) loadAllianceView(ctx context.Context, id int64) *alliancePageView {
 	rec, err := app.queries.GetAllianceRecord(ctx, id)
-	if err == nil && rec.State == orgStateReady {
+	if err == nil && rec.State == module.OrgStateReady {
 		if view, ok := app.buildAllianceView(ctx, id, rec.Payload); ok {
 			view.Freshness = app.orgFreshness(ctx, pageWantAlliance, id, rec.FetchedAt)
 			return view
@@ -359,7 +346,7 @@ func (app *Application) loadAllianceView(ctx context.Context, id int64) *allianc
 
 // buildAllianceView turns a stored payload into the render model.
 func (app *Application) buildAllianceView(ctx context.Context, id int64, payload string) (*alliancePageView, bool) {
-	p, ok := decodeAlliancePayload(payload)
+	p, ok := module.DecodeAlliancePayload(payload)
 	if !ok {
 		return nil, false
 	}
@@ -377,17 +364,17 @@ func (app *Application) buildAllianceView(ctx context.Context, id int64, payload
 	}
 	if p.Alliance.CreatorID > 0 {
 		view.CreatorID = p.Alliance.CreatorID
-		view.CreatorName = app.displayCharacter(ctx, p.Alliance.CreatorID)
-		view.CreatorPending = app.characterLabelPending(ctx, p.Alliance.CreatorID)
+		view.CreatorName = app.DisplayCharacter(ctx, p.Alliance.CreatorID)
+		view.CreatorPending = app.CharacterLabelPending(ctx, p.Alliance.CreatorID)
 	}
 	if p.Alliance.CreatorCorporationID > 0 {
 		view.CreatorCorpID = p.Alliance.CreatorCorporationID
-		view.CreatorCorp = app.corpDisplayName(ctx, p.Alliance.CreatorCorporationID)
+		view.CreatorCorp = app.CorpDisplayName(ctx, p.Alliance.CreatorCorporationID)
 		view.CreatorCorpPending = app.corpNamePending(ctx, p.Alliance.CreatorCorporationID)
 	}
 	if p.Alliance.ExecutorCorporationID > 0 {
 		view.ExecutorCorpID = p.Alliance.ExecutorCorporationID
-		view.ExecutorCorp = app.corpDisplayName(ctx, p.Alliance.ExecutorCorporationID)
+		view.ExecutorCorp = app.CorpDisplayName(ctx, p.Alliance.ExecutorCorporationID)
 		view.ExecutorPending = app.corpNamePending(ctx, p.Alliance.ExecutorCorporationID)
 	}
 	// Member names in one lookup (memory, then one query against
@@ -410,7 +397,7 @@ func (app *Application) buildAllianceView(ctx context.Context, id int64, payload
 		}
 		if row.Name == "" && resolveLeft > 0 {
 			resolveLeft--
-			row.Name = app.corpDisplayName(ctx, member.ID)
+			row.Name = app.CorpDisplayName(ctx, member.ID)
 			row.NamePending = row.Name == fmt.Sprintf("Corporation #%d", member.ID) &&
 				app.corpNamePending(ctx, member.ID)
 		} else if row.Name == "" {
@@ -426,10 +413,10 @@ func (app *Application) buildAllianceView(ctx context.Context, id int64, payload
 // alliance render may make for names no lookup knows yet.
 const allianceMemberResolveCap = 20
 
-// resolvedCorpName reads the corporation-name tiers without
+// ResolvedCorpName reads the corporation-name tiers without
 // queueing work: the name, and whether the answer is settled (a
 // settled empty name means EVE has no such corporation).
-func (app *Application) resolvedCorpName(ctx context.Context, corpID int64) (string, bool) {
+func (app *Application) ResolvedCorpName(ctx context.Context, corpID int64) (string, bool) {
 	if name, ok := app.esi.CachedCorpName(corpID); ok && name != "" {
 		return name, true
 	}
@@ -437,8 +424,8 @@ func (app *Application) resolvedCorpName(ctx context.Context, corpID int64) (str
 	if err != nil {
 		return "", false
 	}
-	if rec.State == orgStateReady {
-		if payload, ok := decodeCorpPayload(rec.Payload); ok {
+	if rec.State == module.OrgStateReady {
+		if payload, ok := module.DecodeCorpPayload(rec.Payload); ok {
 			app.esi.StoreCorpName(corpID, payload.Corp.Name)
 			return payload.Corp.Name, true
 		}
@@ -455,18 +442,18 @@ func (app *Application) resolvedCorpName(ctx context.Context, corpID int64) (str
 // corpNamePending reports whether a corporation label is still
 // waiting on its first local answer.
 func (app *Application) corpNamePending(ctx context.Context, corpID int64) bool {
-	_, settled := app.resolvedCorpName(ctx, corpID)
+	_, settled := app.ResolvedCorpName(ctx, corpID)
 	return !settled
 }
 
-// corpDisplayName resolves a corporation's display name from the
+// CorpDisplayName resolves a corporation's display name from the
 // local tiers, the in-process cache, then a ready organization
 // record, noting a viewed-priority want while it is unresolved
 // so the name (and its page) warm in the background. The
 // "Corporation #<id>" fallback is the answer until then. Shared
 // by every surface that renders a corporation name.
-func (app *Application) corpDisplayName(ctx context.Context, corpID int64) string {
-	if name, settled := app.resolvedCorpName(ctx, corpID); settled && name != "" {
+func (app *Application) CorpDisplayName(ctx context.Context, corpID int64) string {
+	if name, settled := app.ResolvedCorpName(ctx, corpID); settled && name != "" {
 		return name
 	}
 	app.notePageWantFromContext(ctx, pageWantCorporation, corpID)
@@ -482,8 +469,8 @@ func (app *Application) resolvedAllianceName(ctx context.Context, allianceID int
 	if err != nil {
 		return "", false
 	}
-	if rec.State == orgStateReady {
-		if payload, ok := decodeAlliancePayload(rec.Payload); ok {
+	if rec.State == module.OrgStateReady {
+		if payload, ok := module.DecodeAlliancePayload(rec.Payload); ok {
 			app.esi.StoreAllianceName(allianceID, payload.Alliance.Name)
 			return payload.Alliance.Name, true
 		}
@@ -502,8 +489,8 @@ func (app *Application) allianceNamePending(ctx context.Context, allianceID int6
 	return !settled
 }
 
-// allianceDisplayName is corpDisplayName for alliances.
-func (app *Application) allianceDisplayName(ctx context.Context, allianceID int64) string {
+// AllianceDisplayName is CorpDisplayName for alliances.
+func (app *Application) AllianceDisplayName(ctx context.Context, allianceID int64) string {
 	if name, settled := app.resolvedAllianceName(ctx, allianceID); settled && name != "" {
 		return name
 	}
@@ -519,23 +506,11 @@ func (app *Application) resolvedPlaceName(ctx context.Context, id int64) (string
 	if name, ok := app.esi.CachedPlaceName(ctx, id); ok && name != "" {
 		return name, true
 	}
-	if name := app.resolvedStructureTitle(ctx, id); name != "" {
+	if name := app.ResolvedStructureTitle(ctx, id); name != "" {
 		return name, true
 	}
 	if row, err := app.queries.GetStructureName(ctx, id); err == nil && row.State == esi.StructureMissing {
 		return "", true
 	}
 	return "", false
-}
-
-type corporationRecordPayload = module.CorporationRecordPayload
-type allianceMemberCorp = module.AllianceMemberCorp
-type allianceRecordPayload = module.AllianceRecordPayload
-
-func decodeCorpPayload(raw string) (corporationRecordPayload, bool) {
-	return module.DecodeCorpPayload(raw)
-}
-
-func decodeAlliancePayload(raw string) (allianceRecordPayload, bool) {
-	return module.DecodeAlliancePayload(raw)
 }

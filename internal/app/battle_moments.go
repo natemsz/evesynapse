@@ -15,7 +15,9 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -136,7 +138,7 @@ type momentInput struct {
 	Ships   map[int64]string // ship type names for the kills
 }
 
-// partyName is a party as a moment title names it.
+// momentPartyName is a party as a moment title names it.
 func momentPartyName(p db.BattleFightParty) string {
 	switch {
 	case p.Pilot && p.Hull != "":
@@ -160,7 +162,7 @@ func peaks(r []float64) []int {
 			all = append(all, pk{i, v})
 		}
 	}
-	sort.SliceStable(all, func(i, j int) bool { return all[i].v > all[j].v })
+	slices.SortStableFunc(all, func(a, b pk) int { return cmp.Compare(b.v, a.v) })
 	var out []int
 	for _, p := range all {
 		if len(out) == momentPeaksMax {
@@ -210,7 +212,7 @@ func buildMoments(x momentInput) []battleMoment {
 	}
 
 	// First contact.
-	for i := 0; i < n; i++ {
+	for i := range n {
 		if x.Series.DamageOut[i] > 0 || x.Series.DamageIn[i] > 0 || x.Series.CapIn[i] > 0 {
 			add(momentContact, i, i+battleDPSWindow, "First shots")
 			break
@@ -327,7 +329,7 @@ func buildMoments(x momentInput) []battleMoment {
 		}
 	}
 
-	sort.SliceStable(out, func(i, j int) bool { return out[i].At < out[j].At })
+	slices.SortStableFunc(out, func(a, b battleMoment) int { return cmp.Compare(a.At, b.At) })
 	if len(out) > momentTotalMax {
 		out = out[:momentTotalMax]
 	}
@@ -381,7 +383,7 @@ func momentDetail(x momentInput, bySeq map[int64]db.BattleFightParty, m battleMo
 				v = &[5]int64{}
 				sum[r[0]] = v
 			}
-			for i := 0; i < 5; i++ {
+			for i := range 5 {
 				v[i] += r[i+1]
 			}
 		}
@@ -397,11 +399,8 @@ func momentDetail(x momentInput, bySeq map[int64]db.BattleFightParty, m battleMo
 			p := bySeq[seq]
 			rows = append(rows, momentParty{Name: p.Name, Hull: p.Hull, HullTypeID: p.HullTypeID, CharacterID: p.CharacterID, Ticker: p.Ticker, Pilot: p.Pilot, Died: p.Died, Amount: v[col]})
 		}
-		sort.SliceStable(rows, func(i, j int) bool {
-			if rows[i].Amount != rows[j].Amount {
-				return rows[i].Amount > rows[j].Amount
-			}
-			return rows[i].Name < rows[j].Name
+		slices.SortStableFunc(rows, func(a, b momentParty) int {
+			return cmp.Or(cmp.Compare(b.Amount, a.Amount), cmp.Compare(a.Name, b.Name))
 		})
 		for i := range rows {
 			rows[i].Pct = pct(rows[i].Amount, whole)

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strconv"
 	"time"
+
+	"evesynapse/internal/humanize"
 )
 
 // NoMarketNote leads every no-real-market note; a page that also lists
@@ -14,7 +16,7 @@ const NoMarketNote = "No real market"
 // (Mark) is what it is, when that needs saying: no real market (and what
 // the value rests on), an NPC seeded price, or our own record of trades
 // standing in for an empty book. Every page shows this note through the
-// one price hover (Nate 2026-12-03: no page writes its own). "" when the
+// one price hover (no page writes its own). "" when the
 // value is the ordinary book and history figure.
 func ValueNote(p ItemPrice) string {
 	switch {
@@ -86,6 +88,62 @@ func BookNote(bestBuy, bestSell float64) string {
 		return "At the hub: " + parts[0]
 	}
 	return "At the hub: " + parts[0] + ", " + parts[1]
+}
+
+// farOverValue is how many times its estimated value a price off the sell
+// orders has to be before a page warns of it: over an ordinary spread.
+const farOverValue = 1.5
+
+// SellOrderWarning warns of a unit price read off market's sell orders that
+// is far over the item's estimated value; "" when it is not, or there is no
+// estimate. cheapest is the lowest order in it, 0 when none is on file: with
+// that one near the value the price is high because the quantity is, not
+// because of a listing nobody trades at. A bid is a buy order's price and
+// says nothing of the sell orders; where nobody trades the item both sides
+// are the same estimate.
+func SellOrderWarning(unit, cheapest float64, bid bool, market ItemPrice) string {
+	value := market.Mark
+	if value <= 0 || unit < farOverValue*value || (bid && !market.NoMarket) {
+		return ""
+	}
+	over := fmt.Sprintf("%.1f times its estimated value of %s ISK", unit/value, humanize.ISKCompact(value))
+	switch {
+	case cheapest > 0 && cheapest < farOverValue*value:
+		return over + ": the cheaper orders run out"
+	case market.NoMarket:
+		return over + ", with no real market there"
+	case cheapest > 0:
+		return "likely manipulated: " + over
+	}
+	return over
+}
+
+// ValuedAt is a market's price row with its value taken from hub when
+// only the hub has a real market in it: where nobody trades, a lone order is
+// all the value there is, and would be checked against itself.
+func (p ItemPrice) ValuedAt(hub ItemPrice) ItemPrice {
+	if p.NoMarket && !hub.NoMarket && hub.Mark > 0 {
+		p.Mark = hub.Mark
+	}
+	return p
+}
+
+// OutputWarning is SellOrderWarning for what a plan makes, with what the
+// units are worth at the estimated value. It speaks of the price the plan
+// counts on: the lowest sell order, or a local estimate where nobody trades
+// the item.
+func OutputWarning(name string, unit float64, bid bool, market ItemPrice, units int64) string {
+	warning := SellOrderWarning(unit, unit, bid, market)
+	if warning == "" {
+		return ""
+	}
+	price := "lowest sell order"
+	if market.NoMarket {
+		price = "local estimate"
+	}
+	isk := humanize.ISKCompact
+	return fmt.Sprintf("The %s for %s, %s ISK, is %s. At that value the batch is worth %s ISK, not %s ISK.",
+		price, name, isk(unit), warning, isk(market.Mark*float64(units)), isk(unit*float64(units)))
 }
 
 // JoinNotes joins non-empty notes into one, in order.

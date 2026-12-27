@@ -2,10 +2,7 @@ package app
 
 import (
 	"context"
-
 	"encoding/json"
-	db "evesynapse/internal/db/sqlc"
-	"evesynapse/internal/markethistory"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +11,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/markethistory"
 )
 
 // A player's basket is theirs alone: another player gets a 404 for

@@ -13,7 +13,7 @@ import (
 // under the sparkline when card holds one. With JS off the note rides
 // as the title, and screen readers read it inline. An empty note and an
 // empty card leave the figure bare. Every page shows price notes through
-// this one helper (Nate 2026-12-03); FRONTEND.md "Price hovers".
+// this one helper; FRONTEND.md "Price hovers".
 func PriceNoted(fig any, card template.HTML, note string) template.HTML {
 	inner := figureHTML(fig)
 	if note == "" {

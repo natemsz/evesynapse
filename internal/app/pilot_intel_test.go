@@ -61,7 +61,7 @@ func TestPilotIntel(t *testing.T) {
 
 	// With a stored activity profile, the same section reads the
 	// profile's aggregates instead: the whole recorded record,
-	// usual hull and gang size included, labelled with that scope.
+	// usual hull and gang size included, labeled with that scope.
 	exec(`INSERT INTO pilot_activity_profiles (character_id, backfilled_at, updated_at, kills, losses, final_blows, gang_total, gang_samples, usual_ship_type_id, last_active_at)
 		VALUES ($1, $2, $3, 137, 42, 98, 480, 137, 22456, $3)`, hostile, now.Add(-24*time.Hour), now.Add(-2*time.Hour))
 	exec(`INSERT INTO pilot_activity_ships (character_id, ship_type_id, flown, final_blows, lost) VALUES ($1, 22456, 41, 27, 12)`, hostile)

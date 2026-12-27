@@ -13,6 +13,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"math"
 	"math/rand"
 	"net/http"
@@ -97,9 +98,7 @@ func TestAbyssalMonotonicity(t *testing.T) {
 	attrs := []int64{64, 204, 6, 50}
 	improve := func(pcts map[int64]float64, attr int64, delta float64) map[int64]float64 {
 		out := map[int64]float64{}
-		for k, v := range pcts {
-			out[k] = v
-		}
+		maps.Copy(out, pcts)
 		out[attr] += delta
 		if out[attr] > 1 {
 			out[attr] = 1
@@ -133,7 +132,7 @@ func TestAbyssalMonotonicity(t *testing.T) {
 			}
 		}
 	}
-	for i := 0; i < 400; i++ {
+	for range 400 {
 		pcts := map[int64]float64{}
 		for _, attr := range attrs {
 			pcts[attr] = rng.Float64()
@@ -542,7 +541,7 @@ func TestAbyssalScoringPassEndToEnd(t *testing.T) {
 		sighting(id, 8100+int64(i), ask)
 	}
 
-	if n := app.scoreAbyssalItems(ctx); n != 9 {
+	if n := app.scoreAbyssalItemsWithin(ctx, abyssalScoreBudgetPerCycle); n != 9 {
 		t.Fatalf("scored %d items, want 9", n)
 	}
 	ab, err := q.GetAbyssalItem(ctx, 900001)
@@ -700,10 +699,10 @@ func TestAbyssalRecreationCostReachability(t *testing.T) {
 	}
 }
 
-// TestAbyssalInventoryDueScoring verifies issue #903: inventory-only
-// abyssals refresh on the daily interval behind unscored and live-listed
-// items, items present in both live listings and assets are not returned
-// twice, and departed non-inventory items stay frozen.
+// TestAbyssalInventoryDueScoring: abyssals only in an inventory refresh
+// on the daily interval behind unscored and live-listed items, items
+// present in both live listings and assets are not returned twice, and
+// departed non-inventory items stay frozen.
 func TestAbyssalInventoryDueScoring(t *testing.T) {
 	ctx := context.Background()
 	app, _, q := buildCorpTestApp(t, &countingTransport{})

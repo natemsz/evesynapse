@@ -7,6 +7,7 @@
 package skillplan
 
 import (
+	"cmp"
 	"math"
 	"slices"
 	"sort"
@@ -189,7 +190,8 @@ func trainSeconds(meta SkillMeta, attrs AttrSet, spRemaining int64) float64 {
 type CharTraining struct {
 	SP          map[int64]int64
 	QueuedTo    map[int64]int // skill → highest level the queue completes
-	QueueEnd    time.Time     // zero when the queue is empty or already past
+	QueueEnd    time.Time     // the last finish the queue gives, zero when it gives none
+	QueueOpen   bool          // the queue has levels without a finish, so it ends later than QueueEnd says
 	Unallocated int64
 }
 
@@ -235,6 +237,7 @@ type Outcome struct {
 	TotalSP     int64
 	TotalSecond float64
 	StartsAt    time.Time // when plan training can begin (queue end, or now)
+	QueueOpen   bool      // the queue ends later than its dates say, so StartsAt and every finish are the earliest
 }
 
 // Compute expands targets against the graph and times the
@@ -253,7 +256,7 @@ func Compute(g Graph, targets []Target, char CharTraining, attrs AttrSet, now ti
 	if char.QueueEnd.After(now) {
 		startsAt = char.QueueEnd
 	}
-	out := Outcome{StartsAt: startsAt}
+	out := Outcome{StartsAt: startsAt, QueueOpen: char.QueueOpen}
 
 	// Desired levels with expansion. want maps skill → (level,
 	// intent of the earliest target that needs it).
@@ -404,7 +407,7 @@ func Compute(g Graph, targets []Target, char CharTraining, attrs AttrSet, now ti
 		out.TotalSP += targetSP - basisSP
 		out.TotalSecond += seconds
 	}
-	sort.Slice(out.Dropped, func(i, j int) bool { return out.Dropped[i].Intent < out.Dropped[j].Intent })
+	slices.SortFunc(out.Dropped, func(a, b DroppedTarget) int { return cmp.Compare(a.Intent, b.Intent) })
 	return out
 }
 
@@ -423,8 +426,6 @@ func Compute(g Graph, targets []Target, char CharTraining, attrs AttrSet, now ti
 type RemapAdvice struct {
 	Current     AttrSet
 	Best        AttrSet
-	PrimaryID   int64
-	SecondaryID int64
 	BestSeconds float64
 	CurSeconds  float64
 }
@@ -463,8 +464,6 @@ func AdviseRemap(g Graph, steps []Step, current AttrSet) RemapAdvice {
 				if secs := timeUnder(candidate); secs < advice.BestSeconds {
 					advice.BestSeconds = secs
 					advice.Best = candidate
-					advice.PrimaryID = p
-					advice.SecondaryID = s
 				}
 			}
 		}

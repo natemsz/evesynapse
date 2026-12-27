@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 )
@@ -56,10 +57,10 @@ type signInPlan struct {
 	Outcome string
 }
 
-// planSignIn decides where a verified sign-in goes. A character
-// whose owner hash changed belongs to a new player: it never counts
-// as "already on an account" for that player, so it joins the
-// signed-in account as before, or asks the signed-out player.
+// planSignIn decides where a verified sign-in goes. A character whose
+// owner hash changed belongs to a new player: it never counts as
+// "already on an account" for that player, so it joins the signed-in
+// account, or asks the signed-out player.
 func (app *Application) planSignIn(ctx context.Context, sessionUserID, characterID int64, ownerHash string) (signInPlan, error) {
 	if sessionUserID != 0 {
 		switch _, err := app.queries.GetUser(ctx, sessionUserID); {
@@ -265,7 +266,7 @@ type confirmView struct {
 // linkAccountView is the signed-in account, shown by its
 // characters, so a player can tell which account they are on.
 type linkAccountView struct {
-	Chars []switcherEntry
+	Chars []module.SwitcherEntry
 	More  int
 	Total int
 }

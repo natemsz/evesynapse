@@ -31,9 +31,10 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"strings"
+
+	"evesynapse/internal/app/module"
 )
 
 // The sealed member-list envelope: "swm:v1:" +
@@ -118,7 +119,7 @@ func openUnder(sealed, prefix string, deriveKey func() ([]byte, error), fail str
 	return opened, nil
 }
 
-// swarmAliasWords are the alias pools (adjective.noun.number).
+// The words an alias is made of (adjective.noun.number).
 // Plain neutral words: an alias identifies a row, never a
 // machine, owner, or place.
 var (

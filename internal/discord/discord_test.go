@@ -2,7 +2,6 @@ package discord
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -63,30 +62,6 @@ const (
 	pkceVerifier  = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
 	pkceChallenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
 )
-
-func TestPKCE(t *testing.T) {
-	if got := CodeChallenge(pkceVerifier); got != pkceChallenge {
-		t.Fatalf("challenge %q, want the RFC 7636 vector %q", got, pkceChallenge)
-	}
-	v1, err := NewVerifier()
-	if err != nil {
-		t.Fatal(err)
-	}
-	v2, err := NewVerifier()
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err := base64.RawURLEncoding.DecodeString(v1)
-	if len(v1) != 43 || err != nil || len(raw) != 32 {
-		t.Fatalf("verifier %q: want 43 base64url characters over 32 random bytes", v1)
-	}
-	if v1 == v2 {
-		t.Fatal("two verifiers came out the same")
-	}
-	if CodeChallenge(v1) == v1 {
-		t.Fatal("the challenge is the verifier itself")
-	}
-}
 
 func TestAuthURLAsksForIdentityAndJoining(t *testing.T) {
 	u, err := url.Parse(newClient(&fake{}).AuthURL("state-1", pkceChallenge))

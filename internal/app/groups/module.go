@@ -7,8 +7,6 @@
 package groups
 
 import (
-	"net/http"
-
 	"github.com/go-chi/chi/v5"
 
 	"evesynapse/internal/app/module"
@@ -28,13 +26,11 @@ var Module = module.Module{
 	Nav: []module.NavSection{{
 		Section: "corporation",
 		Entries: []module.NavEntry{
-			{Href: "/groups/", Label: "Groups", Pages: []string{"groups.html"}, After: "/srp/"},
+			{Href: "/groups/", Label: "Groups", Pages: []string{"groups.html"}, After: "/srp/", PerOwner: true},
 		},
 	}},
 	Routes: func(r chi.Router, deps module.Deps) {
-		h := func(f func(*mod, http.ResponseWriter, *http.Request)) http.HandlerFunc {
-			return func(w http.ResponseWriter, req *http.Request) { f(newMod(deps), w, req) }
-		}
+		h := module.Handlers(deps, newMod)
 		auth := r.With(deps.RequireAuth())
 		auth.Get("/groups/", h((*mod).handleGroups))
 		auth.Post("/groups/create", h((*mod).handleGroupCreate))

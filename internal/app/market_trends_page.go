@@ -26,6 +26,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
 )
@@ -36,71 +37,66 @@ const (
 	moversSortConfirmed = "confirmed"
 	moversSortISKMove   = "isk_move"
 	moversSortRawPct    = "raw_pct"
-
-	defaultMoversMinISKForge = markethistory.DefaultMinISKForge
-	defaultMoversMinISKHub   = markethistory.DefaultMinISKHub
-	defaultMoversMinTrades   = markethistory.DefaultMinTrades
 )
 
-type moversFloorChoice struct {
-	Value string
-	Label string
+// The page's modes, the days its moves are measured over, and the kinds
+// of change it can list.
+var (
+	moversModes = module.Options{
+		{Value: "rising", Label: "Rising"},
+		{Value: "falling", Label: "Falling"},
+		{Value: "volatile", Label: "Most volatile"},
+		{Value: "changes", Label: "What changed"},
+	}
+	moversPeriods = module.Options{
+		{Value: "1", Label: "1 day"},
+		{Value: "7", Label: "7 days"},
+		{Value: "30", Label: "30 days"},
+	}
+)
+
+var moversSortChoices = module.Options{
+	{Value: moversSortConfirmed, Label: "Trend strength (σ)"},
+	{Value: moversSortISKMove, Label: "Biggest ISK shift"},
+	{Value: moversSortRawPct, Label: "Raw % move"},
 }
 
-var moversSortChoices = []moversFloorChoice{
-	{moversSortConfirmed, "Trend strength (σ)"},
-	{moversSortISKMove, "Biggest ISK shift"},
-	{moversSortRawPct, "Raw % move"},
+var moversTradeChoices = module.Options{
+	{Value: "0", Label: "Any (0 trades)"},
+	{Value: "5", Label: "5 trades"},
+	{Value: "10", Label: "10 trades"},
+	{Value: "25", Label: "25 trades"},
+	{Value: "50", Label: "50 trades"},
+	{Value: "100", Label: "100 trades"},
 }
 
-var moversISKChoices = []moversFloorChoice{
-	{"auto", "Hub default (100M Forge, 20M other hubs)"},
-	{"0", "Any (0 ISK)"},
-	{"5000000", "5M ISK"},
-	{"20000000", "20M ISK"},
-	{"50000000", "50M ISK"},
-	{"100000000", "100M ISK"},
-	{"250000000", "250M ISK"},
-	{"500000000", "500M ISK"},
-	{"1000000000", "1B ISK"},
-}
-
-var moversTradeChoices = []moversFloorChoice{
-	{"0", "Any (0 trades)"},
-	{"5", "5 trades"},
-	{"10", "10 trades"},
-	{"25", "25 trades"},
-	{"50", "50 trades"},
-	{"100", "100 trades"},
-}
-
-var moversSignalChoices = []moversFloorChoice{
-	{"", "Any signal"},
-	{"Supported", "Supported"},
-	{"Pullback", "Pullback"},
-	{"Discount", "Discount"},
-	{"Rebound", "Rebound"},
-	{"Stretched", "Stretched"},
-	{"Falling", "Falling"},
-	{"Range", "Range"},
+var moversSignalChoices = module.Options{
+	{Value: "", Label: "Any signal"},
+	{Value: "Supported", Label: "Supported"},
+	{Value: "Pullback", Label: "Pullback"},
+	{Value: "Discount", Label: "Discount"},
+	{Value: "Rebound", Label: "Rebound"},
+	{Value: "Stretched", Label: "Stretched"},
+	{Value: "Falling", Label: "Falling"},
+	{Value: "Range", Label: "Range"},
 }
 
 var (
-	moversRisingSignalChoices = []moversFloorChoice{
-		{"", "Any signal"},
-		{"Supported", "Supported"},
-		{"Pullback", "Pullback"},
-		{"Stretched", "Stretched"},
+	moversRisingSignalChoices = module.Options{
+		{Value: "", Label: "Any signal"},
+		{Value: "Supported", Label: "Supported"},
+		{Value: "Pullback", Label: "Pullback"},
+		{Value: "Stretched", Label: "Stretched"},
 	}
-	moversFallingSignalChoices = []moversFloorChoice{
-		{"", "Any signal"},
-		{"Falling", "Falling"},
-		{"Discount", "Discount"},
-		{"Rebound", "Rebound"},
+	moversFallingSignalChoices = module.Options{
+		{Value: "", Label: "Any signal"},
+		{Value: "Falling", Label: "Falling"},
+		{Value: "Discount", Label: "Discount"},
+		{Value: "Rebound", Label: "Rebound"},
 	}
 )
 
-func moversSignalChoicesFor(mode, sortBy string, period int) []moversFloorChoice {
+func moversSignalChoicesFor(mode, sortBy string, period int) module.Options {
 	if sortBy == moversSortConfirmed && (period == 7 || period == 30) {
 		if mode == "rising" {
 			return moversRisingSignalChoices
@@ -110,15 +106,6 @@ func moversSignalChoicesFor(mode, sortBy string, period int) []moversFloorChoice
 		}
 	}
 	return moversSignalChoices
-}
-
-func normalizeMoversSignal(s string, allowed []moversFloorChoice) string {
-	for _, c := range allowed {
-		if c.Value != "" && c.Value == s {
-			return c.Value
-		}
-	}
-	return ""
 }
 
 func periodMoveSigma(mode string, period int, sortBy string, score float64, chg1, chg7, chg30, swing30 sql.NullFloat64) float64 {
@@ -184,7 +171,7 @@ func moverDisplayValue(mark, unconstrained float64) float64 {
 	return unconstrained
 }
 
-func periodISKMove(mode string, period int, sortBy string, score, uMark, avgVol7d float64, chg1, chg7, chg30, swing30 sql.NullFloat64, iskMove7d float64) float64 {
+func periodISKMove(mode string, period int, sortBy string, score, uMark, avgVol7d float64, chg1, chg30, swing30 sql.NullFloat64, iskMove7d float64) float64 {
 	if sortBy == moversSortISKMove {
 		return score
 	}
@@ -224,38 +211,6 @@ func marketHubRegionIDs() []int64 {
 	return ids
 }
 
-func defaultMoversMinISK(regionID int64) int64 {
-	return markethistory.DefaultMinISK(regionID)
-}
-
-func normalizeMoversSort(s string) string {
-	switch s {
-	case moversSortISKMove, moversSortRawPct:
-		return s
-	default:
-		return moversSortConfirmed
-	}
-}
-
-func moversSortLabel(s string) string {
-	for _, c := range moversSortChoices {
-		if c.Value == s {
-			return c.Label
-		}
-	}
-	return moversSortChoices[0].Label
-}
-
-func resolveMoversMinISK(raw string, regionID int64) (int64, string) {
-	if raw == "" || raw == "auto" {
-		return defaultMoversMinISK(regionID), "auto"
-	}
-	if n, err := strconv.ParseInt(raw, 10, 64); err == nil && n >= 0 {
-		return n, strconv.FormatInt(n, 10)
-	}
-	return defaultMoversMinISK(regionID), "auto"
-}
-
 func formatTradesPerDay(v float64) string {
 	if v <= 0 {
 		return "0"
@@ -287,7 +242,6 @@ type marketTrendRow struct {
 	ValueShort       string // compact figure for the table (4.82M)
 	UnconstrainedVal string // esi.FormatISK of MarkUnconstrained when diverging >2% from Mark
 	BookPrice        string // esi.FormatISK of BookPrice (credibility-weighted spot price)
-	SparkSort        string // period-matched change text for sparkline column sort
 	BestSell         string // the hub's best sell order
 	BestBuy          string // the hub's best buy order
 	SellShort        string // compact best sell
@@ -316,7 +270,7 @@ type marketTrendRow struct {
 	MA7, MA30      string      // the two moving averages, ISK ("" with none)
 	TrueValue      string      // the stored contract-evidence estimate, ISK ("" with none: no estimate, never zero)
 	TrueValueShort string      // TrueValue in compact form
-	Signal         string      // momentum against the value anchor (markethistory.ReadValueTrend): Supported, Stretched, Pullback, Discount, Rebound, Falling, Range
+	Signal         string      // momentum against the value anchor (markethistory.ValueTrend): Supported, Stretched, Pullback, Discount, Rebound, Falling, Range
 	VsValue        trendFigure // the estimated value against VWAP (7d)
 	Chg30          trendFigure // value against its daily close 30 days back
 	Volatility     string      // the value's daily swing over 30 days
@@ -338,12 +292,6 @@ type marketTrendRow struct {
 	swing    float64
 }
 
-// marketTrendChoice is one mode, period, kind, or select option.
-type marketTrendChoice struct {
-	Value, Label, Href string
-	Active             bool
-}
-
 type marketTrendsView struct {
 	ActiveFilters []module.NavLink
 	RegionID      int64
@@ -353,31 +301,34 @@ type marketTrendsView struct {
 	Sort          string // confirmed | isk_move | raw_pct
 	SortLabel     string
 	RankSummary   string
-	Sorts         []marketTrendChoice
+	Sorts         module.Options
 	Period        int // 1, 7 or 30
 	MinISK        int64
 	MinISKLabel   string
 	MinISKParam   string
-	MinISKChoices []marketTrendChoice
+	MinISKChoices module.Options
 	MinTrades     int64
 	Signal        string
-	Signals       []marketTrendChoice
+	Signals       module.Options
 	MultiHub      bool
 	HideBuyDump   bool
 	ISKMoveHeader string
 	SparkHeader   string
 	RawMode       bool
-	Modes         []marketTrendChoice
-	Periods       []marketTrendChoice
+	Modes         module.Options
+	ModeLinks     []module.NavLink
+	Periods       module.Options
+	PeriodLinks   []module.NavLink
 	HasData       bool // the region's stat pack carries trend figures
 	Age           string
 	Rows          []marketTrendRow
 	// The change feed (mode "changes") and its kind filter.
 	Changes        []marketChangeRow
 	Kind           string
-	Kinds          []marketTrendChoice
+	Kinds          module.Options
+	KindLinks      []module.NavLink
 	ChangesPerPage int
-	ChangesPager   *pageNav
+	ChangesPager   *module.PageNav
 
 	// The framework console: the ranked items are its main pane and
 	// ?type= opens one in the inspector (depth 2).
@@ -401,10 +352,10 @@ func (app *Application) handleMarketTrends(w http.ResponseWriter, r *http.Reques
 func (app *Application) handleMarketTrendsChangesFragment(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	q.Set("mode", "changes")
-	app.renderFragment(w, "market_trends.html", "trends-changes", app.buildMarketTrendsView(r.Context(), q))
+	app.RenderFragment(w, "market_trends.html", "trends-changes", app.buildMarketTrendsView(r.Context(), q))
 }
 
-var marketTrendsCache = newViewCache[marketTrendsView](30*time.Second, 256)
+var marketTrendsCache = module.NewViewCache[marketTrendsView](30*time.Second, 256)
 
 func canonicalTrendsQuery(q map[string][]string) url.Values {
 	out := url.Values{}
@@ -421,7 +372,7 @@ func canonicalTrendsQuery(q map[string][]string) url.Values {
 func (app *Application) buildMarketTrendsView(ctx context.Context, q map[string][]string) *marketTrendsView {
 	canon := canonicalTrendsQuery(q)
 	key := fmt.Sprintf("%p:%s", app, canon.Encode())
-	return marketTrendsCache.getOrBuild(key, func() (*marketTrendsView, bool) {
+	return marketTrendsCache.GetOrBuild(key, func() (*marketTrendsView, bool) {
 		view := app.buildMarketTrendsViewFresh(ctx, canon)
 		return view, view.HasData || len(view.Changes) > 0
 	})
@@ -437,9 +388,9 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 	view := &marketTrendsView{
 		RegionID:  defaultMarketRegion,
 		Mode:      "rising",
-		Sort:      normalizeMoversSort(get("sort")),
+		Sort:      moversSortChoices.Known(get("sort")),
 		Period:    7,
-		MinTrades: defaultMoversMinTrades,
+		MinTrades: markethistory.DefaultMinTrades,
 	}
 	if id, err := strconv.ParseInt(get("region"), 10, 64); err == nil {
 		if _, ok := marketStaticRegionName(id); ok {
@@ -458,12 +409,12 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		view.Period = 30
 	}
 
-	view.MinISK, view.MinISKParam = resolveMoversMinISK(get("minisk"), view.RegionID)
+	view.MinISK, view.MinISKParam = markethistory.ResolveMinISK(get("minisk"), view.RegionID)
 	if v, err := strconv.ParseInt(get("mintrades"), 10, 64); err == nil && v >= 0 {
 		view.MinTrades = v
 	}
 	allowedSignals := moversSignalChoicesFor(view.Mode, view.Sort, view.Period)
-	view.Signal = normalizeMoversSignal(get("signal"), allowedSignals)
+	view.Signal = allowedSignals.Known(get("signal"))
 	view.MultiHub = get("hubs") == "multi"
 	view.HideBuyDump = get("flow") == "clean"
 	view.ISKMoveHeader = iskMoveColumnHeader(view.Mode, view.Period)
@@ -473,38 +424,20 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		view.SparkHeader = "30d trend"
 	}
 	view.RawMode = view.Sort == moversSortRawPct
-	view.SortLabel = moversSortLabel(view.Sort)
+	view.SortLabel = moversSortChoices.Label(view.Sort)
 	view.RankSummary = moversRankSummary(view.Mode, view.Sort, view.Period)
 
 	// The activity floors apply in every sort, raw % included.
 	if view.MinISK == 0 {
 		view.MinISKLabel = "0 ISK"
 	} else {
-		view.MinISKLabel = iskCompact(float64(view.MinISK)) + " ISK"
+		view.MinISKLabel = humanize.ISKCompact(float64(view.MinISK)) + " ISK"
 	}
 
-	view.Picker = module.RegionPicker{Picks: app.regionPicks(ctx, marketHubRegionIDs(), view.RegionID, module.RegionQueryHref("/market/trends/", q, "region"))}
-	for _, s := range moversSortChoices {
-		view.Sorts = append(view.Sorts, marketTrendChoice{Value: s.Value, Label: s.Label, Active: s.Value == view.Sort})
-	}
-	for _, c := range allowedSignals {
-		view.Signals = append(view.Signals, marketTrendChoice{Value: c.Value, Label: c.Label, Active: c.Value == view.Signal})
-	}
-	matchedISK := false
-	for _, c := range moversISKChoices {
-		active := c.Value == view.MinISKParam
-		if active {
-			matchedISK = true
-		}
-		view.MinISKChoices = append(view.MinISKChoices, marketTrendChoice{Value: c.Value, Label: c.Label, Active: active})
-	}
-	if !matchedISK {
-		view.MinISKChoices = append(view.MinISKChoices, marketTrendChoice{
-			Value:  view.MinISKParam,
-			Label:  iskCompact(float64(view.MinISK)) + " ISK",
-			Active: true,
-		})
-	}
+	view.Picker = module.RegionPicker{Picks: app.RegionPicks(ctx, marketHubRegionIDs(), view.RegionID, module.RegionQueryHref("/market/trends/", q, "region"))}
+	view.Sorts = moversSortChoices.Pick(view.Sort)
+	view.Signals = allowedSignals.Pick(view.Signal)
+	view.MinISKChoices = module.PickISKFloor(view.MinISKParam)
 
 	addFilter := func(key, label string) {
 		view.ActiveFilters = append(view.ActiveFilters, module.FilterResetLink("/market/trends/", q, key, label))
@@ -512,7 +445,7 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 	if view.MinISKParam != "auto" {
 		addFilter("minisk", "≥ "+view.MinISKLabel+"/day")
 	}
-	if view.MinTrades != defaultMoversMinTrades {
+	if view.MinTrades != markethistory.DefaultMinTrades {
 		addFilter("mintrades", "Trades/day ≥ "+strconv.FormatInt(view.MinTrades, 10))
 	}
 	if view.Mode != "changes" {
@@ -527,11 +460,12 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		}
 	}
 
-	href := func(mode string, period int) string {
+	period := strconv.Itoa(view.Period)
+	href := func(mode, period string) string {
 		s := "/market/trends/?region=" + strconv.FormatInt(view.RegionID, 10) +
 			"&mode=" + mode +
 			"&sort=" + view.Sort +
-			"&period=" + strconv.Itoa(period) +
+			"&period=" + period +
 			"&minisk=" + view.MinISKParam +
 			"&mintrades=" + strconv.FormatInt(view.MinTrades, 10)
 		if view.Signal != "" {
@@ -545,18 +479,9 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		}
 		return s
 	}
-	for _, m := range []struct{ key, label string }{
-		{"rising", "Rising"},
-		{"falling", "Falling"},
-		{"volatile", "Most volatile"},
-		{"changes", "What changed"},
-	} {
-		view.Modes = append(view.Modes, marketTrendChoice{Value: m.key, Label: m.label, Href: href(m.key, view.Period), Active: m.key == view.Mode})
-		if m.key == view.Mode {
-			view.ModeLabel = m.label
-		}
-	}
-	view.ListHref = href(view.Mode, view.Period)
+	view.Modes, view.ModeLabel = moversModes.Pick(view.Mode), moversModes.Label(view.Mode)
+	view.ModeLinks = moversModes.Links(view.Mode, func(mode string) string { return href(mode, period) })
+	view.ListHref = href(view.Mode, period)
 
 	switch view.Sort {
 	case moversSortConfirmed:
@@ -574,26 +499,19 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		}
 	}
 
-	for _, p := range []struct {
-		days  int
-		label string
-	}{{1, "1 day"}, {7, "7 days"}, {30, "30 days"}} {
-		view.Periods = append(view.Periods, marketTrendChoice{Value: strconv.Itoa(p.days), Label: p.label, Href: href(view.Mode, p.days), Active: p.days == view.Period})
-	}
+	view.Periods = moversPeriods.Pick(period)
+	view.PeriodLinks = moversPeriods.Links(period, func(days string) string { return href(view.Mode, days) })
 
 	if view.Mode == "changes" {
-		for _, k := range marketChangeKinds {
-			if get("kind") == k.key {
-				view.Kind = k.key
+		kindHref := func(kind string) string {
+			if kind == "" {
+				return view.ListHref
 			}
+			return view.ListHref + "&kind=" + kind
 		}
-		for _, k := range marketChangeKinds {
-			h := href("changes", view.Period)
-			if k.key != "" {
-				h += "&kind=" + k.key
-			}
-			view.Kinds = append(view.Kinds, marketTrendChoice{Value: k.key, Label: k.label, Href: h, Active: k.key == view.Kind})
-		}
+		view.Kind = marketChangeKinds.Known(get("kind"))
+		view.Kinds = marketChangeKinds.Pick(view.Kind)
+		view.KindLinks = marketChangeKinds.Links(view.Kind, kindHref)
 		view.HasData = true
 		page, _ := strconv.Atoi(get("page"))
 		if page < 1 {
@@ -602,18 +520,15 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		changes, total := app.marketChangesForRegionFiltered(ctx, view.RegionID, view.Kind, view.Period, page, float64(view.MinISK), float64(view.MinTrades))
 		view.Changes, view.ChangesPerPage = changes, marketChangesPerPage
 		pageHref := func(p int) string {
-			h := href("changes", view.Period)
-			if view.Kind != "" {
-				h += "&kind=" + view.Kind
-			}
-			if pp := pageParam(p); pp != "" {
+			h := kindHref(view.Kind)
+			if pp := module.PageParam(p); pp != "" {
 				h += "&page=" + pp
 			}
 			return h
 		}
 		// Paging swaps only the feed (trends-changes) from its fragment
 		// endpoint; with JS off the links load the page.
-		view.ChangesPager = buildPageNav(page, (total+marketChangesPerPage-1)/marketChangesPerPage, total, "tr-changes", pageHref).
+		view.ChangesPager = module.BuildPageNav(page, (total+marketChangesPerPage-1)/marketChangesPerPage, total, "tr-changes", pageHref).
 			WithFragments(func(p int) string {
 				return strings.Replace(pageHref(p), "/market/trends/?", "/market/trends/changes-fragment?", 1)
 			})
@@ -679,7 +594,7 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		if r.MarkUnconstrained > 0 && r.Value > 0 && math.Abs(r.MarkUnconstrained-r.Value)/r.Value > 0.02 {
 			unconVal = esi.FormatISK(r.MarkUnconstrained)
 		}
-		iskMove := periodISKMove(view.Mode, view.Period, view.Sort, r.Score, uMark, r.AvgVol7d, r.Chg1d, r.Chg7d, r.Chg30d, r.Swing30d, r.IskMove7d)
+		iskMove := periodISKMove(view.Mode, view.Period, view.Sort, r.Score, uMark, r.AvgVol7d, r.Chg1d, r.Chg30d, r.Swing30d, r.IskMove7d)
 		moveSigma := periodMoveSigma(view.Mode, view.Period, view.Sort, r.Score, r.Chg1d, r.Chg7d, r.Chg30d, r.Swing30d)
 		var moveSigmaText, moveSigmaSort string
 		if moveSigma > 0 {
@@ -703,16 +618,16 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 			TypeID:           r.TypeID,
 			Name:             app.typeNameOrID(ctx, r.TypeID),
 			Value:            esi.FormatISK(displayVal),
-			ValueShort:       iskCompact(displayVal),
+			ValueShort:       humanize.ISKCompact(displayVal),
 			UnconstrainedVal: unconVal,
 			FlowAlpha:        r.FlowAlpha,
 			FlowBadge:        flowBadge,
 			Confidence:       r.Confidence,
 			Orders:           esi.FormatInt(r.SellOrders),
 			TradedDay:        esi.FormatInt(int64(math.Round(r.AvgDailyVolume30d))),
-			ISKTradedDay:     iskCompact(r.IskTraded7d),
+			ISKTradedDay:     humanize.ISKCompact(r.IskTraded7d),
 			TradesDay:        formatTradesPerDay(r.AvgOrders7d),
-			ISKMoveDay:       iskCompact(iskMove),
+			ISKMoveDay:       humanize.ISKCompact(iskMove),
 			MoveSigma:        moveSigmaText,
 			MoveSigmaSort:    moveSigmaSort,
 			VolRatio:         volRatioText,
@@ -728,15 +643,15 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 			ConfirmedHubs:    r.ConfirmedHubs,
 			HubBadge:         hubBadge,
 			HubTitle:         hubTitle,
-			LowTrades:        r.AvgOrders7d < float64(defaultMoversMinTrades),
+			LowTrades:        r.AvgOrders7d < float64(markethistory.DefaultMinTrades),
 			SpreadWidened:    r.SpreadWidened,
 			SingleHub:        r.ConfirmedHubs == 0,
 		}
 		if r.BestSell > 0 {
-			row.BestSell, row.SellShort = esi.FormatISK(r.BestSell), iskCompact(r.BestSell)
+			row.BestSell, row.SellShort = esi.FormatISK(r.BestSell), humanize.ISKCompact(r.BestSell)
 		}
 		if r.BestBuy > 0 {
-			row.BestBuy, row.BuyShort = esi.FormatISK(r.BestBuy), iskCompact(r.BestBuy)
+			row.BestBuy, row.BuyShort = esi.FormatISK(r.BestBuy), humanize.ISKCompact(r.BestBuy)
 		}
 		if r.SpreadPct.Valid {
 			row.SpreadPct = strconv.FormatFloat(r.SpreadPct.Float64, 'f', 1, 64) + "%"
@@ -756,22 +671,21 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 			row.BookPrice = esi.FormatISK(r.BookPrice)
 		}
 		if r.TrueValue.Valid && r.TrueValue.Float64 > 0 {
-			row.TrueValue, row.TrueValueShort = esi.FormatISK(r.TrueValue.Float64), iskCompact(r.TrueValue.Float64)
+			row.TrueValue, row.TrueValueShort = esi.FormatISK(r.TrueValue.Float64), humanize.ISKCompact(r.TrueValue.Float64)
 		}
 		// Period-matched sparkline: 7-day line for
 		// 1d/7d views (falling back to 30-day before backfill), 30-day
 		// line for 30d and volatile views.
 		sparkPts := r.Spark30d
 		sparkDir := row.Chg30.Dir
-		row.SparkSort = row.Chg30.Text
 		if view.Mode != "volatile" && view.Period != 30 {
 			if r.Spark7d != "" {
 				sparkPts = r.Spark7d
 			}
 			if view.Period == 1 {
-				sparkDir, row.SparkSort = row.Chg1.Dir, row.Chg1.Text
+				sparkDir = row.Chg1.Dir
 			} else {
-				sparkDir, row.SparkSort = row.Chg7.Dir, row.Chg7.Text
+				sparkDir = row.Chg7.Dir
 			}
 		}
 		if sparkPts != "" {

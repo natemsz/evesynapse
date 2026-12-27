@@ -2,21 +2,22 @@ package tradeideas
 
 // ---------------------------------------------------------------------------
 // Trade ideas through Meta's Muse Wonder model (the Responses API at
-// api.meta.ai), the alternative to Gemma on Cloudflare Workers AI.
-// With MODEL_API_KEY set, the refresh asks Muse Wonder; without it,
-// Gemma, as before. Same contract as the Cloudflare call: the key
-// travels in the Authorization header only, never a URL, never a
-// log line, and the answer is capped before it is stored.
+// api.meta.ai), the alternative to Gemma on Cloudflare Workers AI. With
+// MODEL_API_KEY set, the refresh asks Muse Wonder; without it, Gemma.
+// Same contract as the Cloudflare call: the key travels in the
+// Authorization header only, never a URL, never a log line, and the
+// answer is capped before it is stored.
 // ---------------------------------------------------------------------------
 
 import (
 	"bytes"
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"io"
 	"net/http"
 	"strings"
+
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	"evesynapse/internal/ideas"

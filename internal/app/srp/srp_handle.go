@@ -2,8 +2,6 @@ package srp
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/humanize"
 	"fmt"
 	"html"
 	"net/http"
@@ -13,7 +11,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
 )
@@ -140,7 +141,7 @@ func (app *mod) handleSRPDecide(w http.ResponseWriter, r *http.Request) {
 		if !decide(srpPaid, payout) {
 			return
 		}
-		message := "Marked paid: " + srpISK(payout) + " to " + app.srpPilot(ctx, req.CharacterID) + "."
+		message := "Marked paid: " + module.WholeISK(payout) + " to " + app.srpPilot(ctx, req.CharacterID) + "."
 		if r.Form.Get("mail") == "1" && (!req.UserID.Valid || req.UserID.Int64 != userID) {
 			req.Payout, req.HandlerNote = payout, note
 			message += " " + app.srpMailPaid(ctx, actor, req)
@@ -176,12 +177,12 @@ func (app *mod) srpMailPaid(ctx context.Context, actor module.CorpActor, req db.
 	if op, err := app.queries.GetOp(ctx, req.OpID); err == nil {
 		lines = append(lines, "Fleet: "+html.EscapeString(op.Title))
 	}
-	lines = append(lines, "Paid: "+srpISK(req.Payout))
+	lines = append(lines, "Paid: "+module.WholeISK(req.Payout))
 	if req.HandlerNote != "" {
 		lines = append(lines, "Note: "+html.EscapeString(req.HandlerNote))
 	}
 	lines = append(lines, "", "Sent through EveSynapse by "+html.EscapeString(actor.Mailer.Name)+".")
-	err := app.deps.SendEVEMail(ctx, *actor.Mailer, req.CharacterID, "character", "SRP paid: "+ship, strings.Join(lines, "<br>"), 0)
+	err := app.deps.SendEVEMail(ctx, *actor.Mailer, []esi.MailRecipient{{RecipientID: req.CharacterID, RecipientType: "character"}}, "SRP paid: "+ship, strings.Join(lines, "<br>"), 0)
 	if err != nil {
 		logging.Errorf("srp: paid mail for request %d: %v", req.ID, err)
 		return "The EVE mail to the pilot was not sent" + app.deps.ESIRefusalDetail(err) + "."
@@ -229,12 +230,12 @@ func (app *mod) handleSRPPayList(w http.ResponseWriter, r *http.Request) {
 			op, _ = app.queries.GetOp(ctx, req.OpID)
 			ops[req.OpID] = op
 		}
-		amount := srpISK(req.SuggestedPayout)
+		amount := module.WholeISK(req.SuggestedPayout)
 		if amount == "" {
 			amount = "no estimate"
 		}
 		if req.PreviousPayout > 0 {
-			amount += " (already paid " + srpISK(req.PreviousPayout) + ")"
+			amount += " (already paid " + module.WholeISK(req.PreviousPayout) + ")"
 		}
 		lines = append(lines, fmt.Sprintf(`<a href="showinfo:%d//%d">%s</a>: %s, %s, op %s on %s`,
 			eveCharacterType, req.CharacterID, html.EscapeString(app.srpPilot(ctx, req.CharacterID)), amount,
@@ -245,7 +246,7 @@ func (app *mod) handleSRPPayList(w http.ResponseWriter, r *http.Request) {
 		lines = append(lines, "", "And "+humanize.Plural(left, "more request")+" on the site.")
 	}
 	subject := "SRP pay list: " + name + " (" + humanize.Plural(len(open), "request") + ")"
-	if err := app.deps.SendEVEMail(ctx, mailer, mailer.CharacterID, "character", subject, strings.Join(lines, "<br>"), 0); err != nil {
+	if err := app.deps.SendEVEMail(ctx, mailer, []esi.MailRecipient{{RecipientID: mailer.CharacterID, RecipientType: "character"}}, subject, strings.Join(lines, "<br>"), 0); err != nil {
 		logging.Errorf("srp: pay list mail for %s: %v", owner.Key(), err)
 		back("The pay list was not sent" + app.deps.ESIRefusalDetail(err) + ".")
 		return

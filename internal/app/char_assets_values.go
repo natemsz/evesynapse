@@ -4,16 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"strconv"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -95,11 +96,6 @@ type assetAbyssalLookup struct {
 	pending map[int64]bool
 }
 
-// loadAssetAbyssals identifies mutated types in typeIDs via
-// abyssal_mappings, loads stored abyssal_items estimates for singleton
-// assets of those types in one query, and, when queueFor names an
-// account, queues unknown mutated singletons in abyssal_wants under
-// source "assets" for it (QueueAbyssalWants).
 // abyssalWantRequester is the account an asset view or fold queues
 // abyssal wants for: userID, or 0 (queue nothing) for the demo account.
 func (app *Application) abyssalWantRequester(ctx context.Context, userID int64) int64 {
@@ -109,6 +105,11 @@ func (app *Application) abyssalWantRequester(ctx context.Context, userID int64) 
 	return userID
 }
 
+// loadAssetAbyssals identifies mutated types in typeIDs via
+// abyssal_mappings, loads stored abyssal_items estimates for singleton
+// assets of those types in one query, and, when queueFor names an
+// account, queues unknown mutated singletons in abyssal_wants under
+// source "assets" for it (QueueAbyssalWants).
 func (app *Application) loadAssetAbyssals(ctx context.Context, items []esi.Asset, typeIDs []int64, queueFor int64) assetAbyssalLookup {
 	al := assetAbyssalLookup{}
 	if len(typeIDs) == 0 {
@@ -255,7 +256,7 @@ func foldAssetLocationValues(items []esi.Asset, isShip func(typeID int64) bool, 
 	placeOf := func(it esi.Asset) (int64, string, bool) {
 		cur := it
 		top := true
-		for depth := 0; depth < assetNestMax; depth++ {
+		for range assetNestMax {
 			parent, inside := byID[cur.LocationID]
 			if !inside || parent.ItemID == cur.ItemID {
 				break
@@ -338,7 +339,7 @@ func foldAssetItemValues(items []esi.Asset, m assetFoldMeta) []assetItemFold {
 	placeOf := func(it esi.Asset) (int64, string, []esi.Asset) {
 		cur := it
 		var containers []esi.Asset
-		for depth := 0; depth < assetNestMax; depth++ {
+		for range assetNestMax {
 			parent, inside := byID[cur.LocationID]
 			if !inside || parent.ItemID == cur.ItemID {
 				break

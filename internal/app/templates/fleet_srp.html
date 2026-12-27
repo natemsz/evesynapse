@@ -23,7 +23,7 @@
 <section class="l-panel" aria-labelledby="fl-srp-claim-title">
   <h2 id="fl-srp-claim-title">Claim a loss</h2>
   {{if .Losses}}
-  <form method="post" action="{{.Path}}/claim" class="op-form">
+  <form method="post" action="{{.Path}}/claim">
     <div class="form-grid">
       <label class="field wide"><span class="field-label">Loss</span>
         <select name="killmail" required>{{range .Losses}}<option value="{{.KillmailID}}">{{.Label}}</option>{{end}}</select></label>

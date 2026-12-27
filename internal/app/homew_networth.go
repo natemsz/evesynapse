@@ -1,13 +1,16 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 	"strconv"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -80,7 +83,7 @@ func buildNetWorthWidget(ctx context.Context, app *Application, in *widgetInput)
 		v.Note += fmt.Sprintf(" %d of %d items priced.", nw.pricedItems, nw.totalItems)
 	}
 	v.Waiting = wEmpty{Text: "Net worth history has started. A point is recorded each day."}
-	v.Lead = wLead{Value: iskCompact(nw.totalNow), Unit: "ISK", Full: nw.Total + " ISK. " + v.Note, UpIsGood: true}
+	v.Lead = wLead{Value: humanize.ISKCompact(nw.totalNow), Unit: "ISK", Full: nw.Total + " ISK. " + v.Note, UpIsGood: true}
 	if t := nw.TotalTrend; t != nil {
 		v.Lead.Change, v.Lead.ChangeText, v.Lead.Up, v.Lead.Sub = t.Delta, t.Text, t.Up, "over "+t.Since
 	}
@@ -89,25 +92,25 @@ func buildNetWorthWidget(ctx context.Context, app *Application, in *widgetInput)
 	if in.Draws("tall") {
 		var parts []wPart
 		if nw.Wallet != "" {
-			parts = append(parts, wPart{Name: "Wallets", Slot: 1, Value: nw.walletNow, Text: nw.Wallet, Full: nw.Wallet, Short: iskCompact(nw.walletNow)})
+			parts = append(parts, wPart{Name: "Wallets", Slot: 1, Value: nw.walletNow, Text: nw.Wallet, Full: nw.Wallet, Short: humanize.ISKCompact(nw.walletNow)})
 		}
 		if nw.AssetsKnown {
-			parts = append(parts, wPart{Name: "Assets", Slot: 2, Value: assets, Text: nw.Assets, Full: nw.Assets, Short: iskCompact(assets)})
+			parts = append(parts, wPart{Name: "Assets", Slot: 2, Value: assets, Text: nw.Assets, Full: nw.Assets, Short: humanize.ISKCompact(assets)})
 		}
 		if nw.Escrow != "" {
-			parts = append(parts, wPart{Name: "Order escrow", Slot: 3, Value: nw.escrowNow, Text: nw.Escrow, Full: nw.Escrow, Short: iskCompact(nw.escrowNow)})
+			parts = append(parts, wPart{Name: "Order escrow", Slot: 3, Value: nw.escrowNow, Text: nw.Escrow, Full: nw.Escrow, Short: humanize.ISKCompact(nw.escrowNow)})
 		}
 		v.Split, _ = wSegments("How the total splits", parts)
 	}
 	if in.Draws("medium") || in.Draws("large") {
 		if nw.Wallet != "" {
-			v.Tiles = append(v.Tiles, wTile{Label: "Wallets", Value: iskCompact(nw.walletNow), Unit: "ISK", Full: nw.Wallet + " ISK"})
+			v.Tiles = append(v.Tiles, wTile{Label: "Wallets", Value: humanize.ISKCompact(nw.walletNow), Unit: "ISK", Full: nw.Wallet + " ISK"})
 		}
 		if nw.AssetsKnown {
-			v.Tiles = append(v.Tiles, wTile{Label: "Assets", Value: iskCompact(assets), Unit: "ISK", Full: nw.Assets + " ISK"})
+			v.Tiles = append(v.Tiles, wTile{Label: "Assets", Value: humanize.ISKCompact(assets), Unit: "ISK", Full: nw.Assets + " ISK"})
 		}
 		if nw.Escrow != "" {
-			v.Tiles = append(v.Tiles, wTile{Label: "Order escrow", Value: iskCompact(nw.escrowNow), Unit: "ISK", Full: nw.Escrow + " ISK"})
+			v.Tiles = append(v.Tiles, wTile{Label: "Order escrow", Value: humanize.ISKCompact(nw.escrowNow), Unit: "ISK", Full: nw.Escrow + " ISK"})
 		}
 	}
 
@@ -120,7 +123,7 @@ func buildNetWorthWidget(ctx context.Context, app *Application, in *widgetInput)
 		for i, d := range month {
 			days[i] = wDay{At: d.At, Values: []float64{d.Total()}}
 		}
-		v.Spark, _ = wLineChart("Net worth over the last 30 days", "Total", 1, days)
+		v.Spark, _ = wLineChart("Net worth over the last 30 days", "Total", days)
 	}
 	if in.Draws("wide") || in.Draws("tall") || in.Draws("medium") || in.Draws("large") {
 		span, hist := 30, month
@@ -165,11 +168,11 @@ func buildNetWorthWidget(ctx context.Context, app *Application, in *widgetInput)
 // netWorthByChar ranks the characters by their live net worth.
 func netWorthByChar(chars []netWorthChar, viewer map[int64]bool) *wRanked {
 	ranked := append([]netWorthChar(nil), chars...)
-	sort.SliceStable(ranked, func(i, j int) bool { return ranked[i].Total > ranked[j].Total })
+	slices.SortStableFunc(ranked, func(a, b netWorthChar) int { return cmp.Compare(b.Total, a.Total) })
 	items := make([]wRankItem, 0, len(ranked))
 	for _, c := range ranked {
 		items = append(items, wRankItem{Name: c.Name, Link: charLink(viewer, c.ID, c.Name),
-			Value: c.Total, Text: iskCompact(c.Total), Full: esi.FormatISK(c.Total) + " ISK"})
+			Value: c.Total, Text: humanize.ISKCompact(c.Total), Full: esi.FormatISK(c.Total) + " ISK"})
 	}
 	r, _ := wRankedBars("Net worth by character", items, netWorthRanked)
 	return r
@@ -187,14 +190,14 @@ func (app *Application) netWorthByPlace(ctx context.Context, userID int64, charI
 		logging.Errorf("net worth by location for user %d: %v", userID, err)
 		return nil
 	}
-	memo := make(map[int64]placeRef)
+	memo := make(map[int64]module.PlaceRef)
 	items := make([]wRankItem, 0, len(rows))
 	for _, row := range rows {
 		title := app.assetLocationTitle(ctx, row.LocationID, row.LocationType, nil, func(typeID int64) string {
 			return fmt.Sprintf("Type #%d", typeID)
 		}, nil)
-		items = append(items, wRankItem{Name: title, Link: placeLink(app.linkPlaceMemo(ctx, memo, row.LocationID, title)),
-			Value: row.EstValue, Text: iskCompact(row.EstValue), Full: esi.FormatISK(row.EstValue) + " ISK"})
+		items = append(items, wRankItem{Name: title, Link: placeLink(app.LinkPlaceMemo(ctx, memo, row.LocationID, title)),
+			Value: row.EstValue, Text: humanize.ISKCompact(row.EstValue), Full: esi.FormatISK(row.EstValue) + " ISK"})
 	}
 	r, _ := wRankedBars("Asset value by location", items, netWorthRanked)
 	return r

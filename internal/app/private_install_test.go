@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"evesynapse/internal/app/module"
 )
 
 // multiAffiliationTransport answers POST /characters/affiliation/ with
@@ -159,8 +161,8 @@ func TestEnforceAllowedMemberships(t *testing.T) {
 
 		// Member is parked as not_allowed; admin is never parked.
 		ch, _ := q.GetCharacter(ctx, memberChar)
-		if ch.LinkState != linkStateNotAllowed || characterSyncs(ch) {
-			t.Fatalf("kicked member state=%q syncs=%v, want not_allowed/false", ch.LinkState, characterSyncs(ch))
+		if ch.LinkState != linkStateNotAllowed || module.CharacterSyncs(ch) {
+			t.Fatalf("kicked member state=%q syncs=%v, want not_allowed/false", ch.LinkState, module.CharacterSyncs(ch))
 		}
 		ach, _ := q.GetCharacter(ctx, adminChar)
 		if ach.LinkState != linkStateOK {
@@ -186,8 +188,8 @@ func TestEnforceAllowedMemberships(t *testing.T) {
 		tr.byChar[memberChar] = esiAffiliation{CharacterID: memberChar, CorporationID: allowedCorp, AllianceID: allowedAlly}
 		app.enforceAllowedMemberships(ctx)
 		ch, _ = q.GetCharacter(ctx, memberChar)
-		if ch.LinkState != linkStateOK || !characterSyncs(ch) {
-			t.Fatalf("rejoined member state=%q syncs=%v, want ok/true", ch.LinkState, characterSyncs(ch))
+		if ch.LinkState != linkStateOK || !module.CharacterSyncs(ch) {
+			t.Fatalf("rejoined member state=%q syncs=%v, want ok/true", ch.LinkState, module.CharacterSyncs(ch))
 		}
 	})
 

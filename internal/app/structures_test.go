@@ -19,6 +19,7 @@ import (
 	"github.com/alexedwards/scs/pgxstore"
 	scs "github.com/alexedwards/scs/v2"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/pgtest"
@@ -133,7 +134,7 @@ func TestStructureMultiCharacterFirstSuccessWins(t *testing.T) {
 	bravo := scopedCharacter(t, q, user.ID, fixtureCharB, "Fixture Bravo", "2026-01-01T00:00:00Z")
 
 	const structureID = int64(1044752365771)
-	app.noteStructureIDs(ctx, structureID)
+	app.NoteStructureIDs(ctx, structureID)
 	resolved, limited := app.resolveStructureNames(ctx, []db.Character{alpha, bravo}, &fetchBudget{left: 120})
 	if limited || resolved != 1 {
 		t.Fatalf("resolve: resolved=%d limited=%v, want 1/false", resolved, limited)
@@ -165,7 +166,7 @@ func TestStructureAllFailNegativeCachedAfterExhaustion(t *testing.T) {
 	bravo := scopedCharacter(t, q, user.ID, fixtureCharB, "Fixture Bravo", "2026-01-01T00:00:00Z")
 
 	const structureID = int64(1044752365999)
-	app.noteStructureIDs(ctx, structureID)
+	app.NoteStructureIDs(ctx, structureID)
 	resolved, _ := app.resolveStructureNames(ctx, []db.Character{alpha, bravo}, &fetchBudget{left: 120})
 	if resolved != 0 {
 		t.Fatalf("all-deny resolve: resolved=%d, want 0", resolved)
@@ -207,7 +208,7 @@ func TestStructureRefusalsSpreadAcrossCycles(t *testing.T) {
 		chars = append(chars, scopedCharacter(t, q, user.ID, int64(9100000001+i), fmt.Sprintf("Fixture %d", i), "2026-06-01T00:00:00Z"))
 	}
 	const structureID = int64(1044752365998)
-	app.noteStructureIDs(ctx, structureID)
+	app.NoteStructureIDs(ctx, structureID)
 
 	// No known owner: only the fallback characters are asked, each
 	// once, and their refusals settle the structure as missing.
@@ -242,7 +243,7 @@ func TestStructureTransientErrorBlocksNegativeCache(t *testing.T) {
 	bravo := scopedCharacter(t, q, user.ID, fixtureCharB, "Fixture Bravo", "2026-01-01T00:00:00Z")
 
 	const structureID = int64(1044752365888)
-	app.noteStructureIDs(ctx, structureID)
+	app.NoteStructureIDs(ctx, structureID)
 	resolved, _ := app.resolveStructureNames(ctx, []db.Character{alpha, bravo}, &fetchBudget{left: 120})
 	if resolved != 0 {
 		t.Fatalf("transient resolve: resolved=%d, want 0", resolved)
@@ -267,7 +268,7 @@ func TestStructureCorpTierResolvesWithoutESI(t *testing.T) {
 	seedSnapshot(t, q, ch.CharacterID, esi.SnapCorpStructures, esi.CorpStructures{
 		{StructureID: structureID, CorporationID: 777000, Name: "Corp Home", TypeID: 35834, SystemID: 30000142},
 	})
-	app.noteStructureIDs(ctx, structureID)
+	app.NoteStructureIDs(ctx, structureID)
 	// No ESI candidates at all: the corp list alone resolves it.
 	resolved, _ := app.resolveStructureNames(ctx, nil, &fetchBudget{left: 120})
 	if resolved != 1 {
@@ -316,7 +317,7 @@ func TestStructureCorpMateAttemptedFirst(t *testing.T) {
 	seedSnapshot(t, q, fixtureCharA, esi.SnapCorpStructures, esi.CorpStructures{
 		{StructureID: structureID, CorporationID: 777000, TypeID: 35834, SystemID: 30000142},
 	})
-	app.noteStructureIDs(ctx, structureID)
+	app.NoteStructureIDs(ctx, structureID)
 	resolved, _ := app.resolveStructureNames(ctx, []db.Character{alpha, bravo}, &fetchBudget{left: 120})
 	if resolved != 1 {
 		t.Fatalf("corp-mate resolve: resolved=%d, want 1", resolved)
@@ -336,7 +337,7 @@ func TestStructureProvenancePrecedence(t *testing.T) {
 		t.Helper()
 		if err := q.SetStructureName(ctx, db.SetStructureNameParams{
 			StructureID: structureID, Name: name, State: esi.StructureResolved,
-			ResolvedAt: timeSet(stamp), Source: source,
+			ResolvedAt: module.TimeSet(stamp), Source: source,
 		}); err != nil {
 			t.Fatalf("seed %s: %v", source, err)
 		}

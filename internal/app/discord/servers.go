@@ -2,18 +2,19 @@ package discord
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/standing"
 	"fmt"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"golang.org/x/oauth2"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	dc "evesynapse/internal/discord"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/standing"
 )
 
 // ---------------------------------------------------------------------------
@@ -53,46 +54,40 @@ const (
 
 // discordServersView is the /discord/servers page.
 type discordServersView struct {
-	CanInstall   bool
-	OwnerOptions []module.OwnerOption
-	Owner        *discordOwnerView // the corporation or alliance the page is about
-	Shares       []discordShareView
+	CanInstall bool
+	Head       module.OwnerHead
+	Owner      *discordOwnerView // the corporation or alliance the page is about
+	Shares     []discordShareView
 }
 
 type discordOwnerView struct {
 	Key     string // "corporation:98000001"
 	Kind    string
-	Name    string
 	Servers []discordServerView
 }
 
 type discordServerView struct {
 	GuildID  string
 	Name     string
-	Rules    []discordRuleView // who gets which role (discord_rules.go)
-	Who      []whoChoice       // what a new rule can be about
-	Roles    []discordChoice   // the roles a new rule can give
-	Channels []discordChoice
+	Rules    []discordRuleView  // who gets which role (discord_rules.go)
+	Who      []module.WhoChoice // what a new rule can be about
+	Roles    []module.Option    // the roles a new rule can give
+	Channels []module.Option
 	// AutoJoin: members of the owner who have connected Discord are
 	// added to the server without an invite (discord_join.go).
 	AutoJoin bool
 	// Removals (discord_kick.go): whether members owed no role are
 	// removed, and the roles whose holders never are.
 	Kick   bool
-	Exempt []discordChoice
+	Exempt []module.Option
 	// Channel access (discord_channels.go): the channels the bot
 	// keeps private, and what a new one can be picked from.
 	Managed     []discordChannelView
-	AllChannels []discordChoice
+	AllChannels []module.Option
 	// Unreachable: Discord would not list the server's roles and
 	// channels (the bot was removed from it, or Discord is down).
 	Unreachable bool
 	MemberWord  string // "corporation" or "alliance"
-}
-
-type discordChoice struct {
-	ID, Name string
-	Selected bool
 }
 
 // discordShareView is one corporation the account directs that is in
@@ -104,21 +99,21 @@ type discordShareView struct {
 	On            bool
 }
 
-func discordRoleChoices(roles []dc.Role, current string) []discordChoice {
-	var out []discordChoice
+func discordRoleChoices(roles []dc.Role, current string) []module.Option {
+	var out []module.Option
 	for _, role := range roles {
 		if role.Managed {
 			continue // a bot's or integration's own role: cannot be given
 		}
-		out = append(out, discordChoice{ID: role.ID, Name: role.Name, Selected: role.ID == current})
+		out = append(out, module.Option{Value: role.ID, Label: role.Name, Selected: role.ID == current})
 	}
 	return out
 }
 
-func discordChannelChoices(channels []dc.Channel, current string) []discordChoice {
-	out := []discordChoice{{ID: "", Name: "Do not post fleets", Selected: current == ""}}
+func discordChannelChoices(channels []dc.Channel, current string) []module.Option {
+	out := []module.Option{{Value: "", Label: "Do not post fleets", Selected: current == ""}}
 	for _, ch := range channels {
-		out = append(out, discordChoice{ID: ch.ID, Name: "#" + ch.Name, Selected: ch.ID == current})
+		out = append(out, module.Option{Value: ch.ID, Label: "#" + ch.Name, Selected: ch.ID == current})
 	}
 	return out
 }
@@ -134,12 +129,13 @@ func (app *mod) handleDiscordServers(w http.ResponseWriter, r *http.Request) {
 		logging.Errorf("discord: list servers: %v", err)
 		data.Error = "Could not load the servers; check the server log."
 	}
-	var shown []orgOwner
+	var shown []standing.Owner
 	if owner, options, ok := app.pickOwner(ctx, r, owners); ok {
-		shown, view.OwnerOptions = []orgOwner{owner}, options
+		data.NavOwner = owner
+		shown, view.Head = []standing.Owner{owner}, app.deps.OwnerHead(ctx, owner, options, module.OwnerDiscord)
 	}
 	for _, owner := range shown {
-		ov := discordOwnerView{Key: owner.Key(), Kind: owner.Kind, Name: app.ownerName(ctx, owner)}
+		ov := discordOwnerView{Key: owner.Key(), Kind: owner.Kind}
 		for _, guild := range guilds {
 			if guild.OwnerKind != owner.Kind || guild.OwnerID != owner.ID {
 				continue
@@ -156,29 +152,29 @@ func (app *mod) handleDiscordServers(w http.ResponseWriter, r *http.Request) {
 				if all, aerr := app.discord.GuildChannels(ctx, guild.GuildID); aerr == nil {
 					sv.Managed = app.discordChannelViews(ctx, guild.GuildID, all, roles)
 					for _, ch := range all {
-						sv.AllChannels = append(sv.AllChannels, discordChoice{ID: ch.ID, Name: channelLabel(ch)})
+						sv.AllChannels = append(sv.AllChannels, module.Option{Value: ch.ID, Label: channelLabel(ch)})
 					}
 				}
 				sv.Kick = guild.KickEnabled
 				exempt := roleSet{}
-				exempt.add(splitRoles(guild.KickExemptRoles)...)
+				exempt.add(module.SplitList(guild.KickExemptRoles)...)
 				for _, role := range roles {
 					if role.Managed {
 						continue // a bot's own role: bots are never removed anyway
 					}
-					sv.Exempt = append(sv.Exempt, discordChoice{ID: role.ID, Name: role.Name, Selected: exempt[role.ID]})
+					sv.Exempt = append(sv.Exempt, module.Option{Value: role.ID, Label: role.Name, Selected: exempt[role.ID]})
 				}
 				sv.Channels = discordChannelChoices(channels, guild.OpsChannel)
 			}
 			ov.Servers = append(ov.Servers, sv)
 		}
 		view.Owner = &ov
-		if owner.Kind == ownerCorporation {
+		if owner.Kind == standing.OwnerCorporation {
 			if alliance, _ := app.corpAlliance(ctx, owner.ID); alliance != 0 {
 				_, serr := app.queries.GetDiscordOpsShare(ctx, owner.ID)
 				view.Shares = append(view.Shares, discordShareView{
-					CorporationID: owner.ID, Name: ov.Name,
-					Alliance: app.ownerName(ctx, orgOwner{Kind: ownerAlliance, ID: alliance}), On: serr == nil,
+					CorporationID: owner.ID, Name: view.Head.Name,
+					Alliance: app.ownerName(ctx, standing.Owner{Kind: standing.OwnerAlliance, ID: alliance}), On: serr == nil,
 				})
 			}
 		}
@@ -209,16 +205,11 @@ func (app *mod) handleDiscordServerAdd(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
-	verifier, err := dc.NewVerifier()
-	if err != nil {
-		logging.Errorf("discord: generate PKCE verifier: %v", err)
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
+	verifier := oauth2.GenerateVerifier()
 	app.sessions.Put(ctx, sessionDiscordState, state)
 	app.sessions.Put(ctx, sessionDiscordVerifier, verifier)
 	app.sessions.Put(ctx, sessionDiscordInstall, owner.Key())
-	http.Redirect(w, r, app.discord.InstallURL(state, dc.CodeChallenge(verifier)), http.StatusFound)
+	http.Redirect(w, r, app.discord.InstallURL(state, oauth2.S256ChallengeFromVerifier(verifier)), http.StatusFound)
 }
 
 // discordFinishInstall is the return from Discord after the bot was
@@ -256,7 +247,7 @@ func (app *mod) discordFinishInstall(w http.ResponseWriter, r *http.Request, use
 			return
 		}
 		logging.Infof("discord: server %s (%s) re-claimed from %s to %s; the previous owner's rules were cleared",
-			guild.ID, guild.Name, orgOwner{Kind: prev.OwnerKind, ID: prev.OwnerID}.Key(), owner.Key())
+			guild.ID, guild.Name, standing.Owner{Kind: prev.OwnerKind, ID: prev.OwnerID}.Key(), owner.Key())
 	}
 	if err := app.queries.UpsertDiscordGuild(ctx, db.UpsertDiscordGuildParams{
 		GuildID: guild.ID, Name: module.Clip(guild.Name, 100), OwnerKind: owner.Kind, OwnerID: owner.ID,
@@ -295,9 +286,9 @@ func (app *mod) discordBack(w http.ResponseWriter, r *http.Request) func(string)
 	_ = r.ParseForm()
 	key := r.Form.Get("owner")
 	if guild, err := app.queries.GetDiscordGuild(r.Context(), chi.URLParam(r, "guildID")); err == nil {
-		key = orgOwner{Kind: guild.OwnerKind, ID: guild.OwnerID}.Key()
+		key = standing.Owner{Kind: guild.OwnerKind, ID: guild.OwnerID}.Key()
 	} else if corp := r.Form.Get("corporation"); key == "" && corp != "" {
-		key = ownerCorporation + ":" + corp
+		key = standing.OwnerCorporation + ":" + corp
 	}
 	return app.flashBack(w, r, standing.Address(discordServersPath, key))
 }
@@ -313,7 +304,7 @@ func (app *mod) discordGuildFor(r *http.Request, userID int64) (db.DiscordGuild,
 	if err != nil {
 		return db.DiscordGuild{}, false
 	}
-	if !standing.Includes(app.manageableOwners(r.Context(), userID), orgOwner{Kind: guild.OwnerKind, ID: guild.OwnerID}) {
+	if !standing.Includes(app.manageableOwners(r.Context(), userID), standing.Owner{Kind: guild.OwnerKind, ID: guild.OwnerID}) {
 		return db.DiscordGuild{}, false
 	}
 	return guild, true
@@ -420,7 +411,7 @@ func (app *mod) handleDiscordOpsShare(w http.ResponseWriter, r *http.Request) {
 	back := app.discordBack(w, r)
 	_ = r.ParseForm()
 	corp, _ := strconv.ParseInt(r.Form.Get("corporation"), 10, 64)
-	if corp <= 0 || !standing.Includes(app.manageableOwners(ctx, userID), orgOwner{Kind: ownerCorporation, ID: corp}) {
+	if corp <= 0 || !standing.Includes(app.manageableOwners(ctx, userID), standing.Owner{Kind: standing.OwnerCorporation, ID: corp}) {
 		back("Only a director of that corporation can decide that.")
 		return
 	}
@@ -441,9 +432,9 @@ func (app *mod) handleDiscordOpsShare(w http.ResponseWriter, r *http.Request) {
 // discordOpsChannels lists where an owner's new fleet is posted: its
 // own servers' channels, and for a corporation its alliance's when the
 // corporation has agreed to that.
-func (app *mod) discordOpsChannels(ctx context.Context, guilds []db.DiscordGuild, owner orgOwner) []db.DiscordGuild {
+func (app *mod) discordOpsChannels(ctx context.Context, guilds []db.DiscordGuild, owner standing.Owner) []db.DiscordGuild {
 	alliance, shared := int64(0), false
-	if owner.Kind == ownerCorporation {
+	if owner.Kind == standing.OwnerCorporation {
 		alliance, _ = app.corpAlliance(ctx, owner.ID)
 		if alliance != 0 {
 			_, err := app.queries.GetDiscordOpsShare(ctx, owner.ID)
@@ -456,7 +447,7 @@ func (app *mod) discordOpsChannels(ctx context.Context, guilds []db.DiscordGuild
 			continue
 		}
 		if (guild.OwnerKind == owner.Kind && guild.OwnerID == owner.ID) ||
-			(shared && guild.OwnerKind == ownerAlliance && guild.OwnerID == alliance) {
+			(shared && guild.OwnerKind == standing.OwnerAlliance && guild.OwnerID == alliance) {
 			out = append(out, guild)
 		}
 	}

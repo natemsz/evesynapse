@@ -283,7 +283,7 @@ func TestProfitPooledTradingItems(t *testing.T) {
 	}
 	for _, want := range []string{`class="pf-chart"`, `class="pf-gap"`, "running total",
 		"Where the ISK went", "Trading efficiency", "Fee deep-dive", "Daily net",
-		"Cost basis coverage", "Turnover vs profit", "By activity", "By day", "By week"} {
+		"Cost basis coverage", "Moved", "By activity", "By day", "By week"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("profit page charts lack %q", want)
 		}

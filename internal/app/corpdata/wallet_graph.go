@@ -1,9 +1,9 @@
 package corpdata
 
 import (
-	"evesynapse/internal/balancechart"
 	"time"
 
+	"evesynapse/internal/balancechart"
 	"evesynapse/internal/esi"
 )
 

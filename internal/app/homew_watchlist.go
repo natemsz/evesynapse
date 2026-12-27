@@ -1,13 +1,16 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"html/template"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 )
 
@@ -80,9 +83,9 @@ func buildWatchlistHome(ctx context.Context, app *Application, in *widgetInput) 
 	}
 	base := app.watchlistRows(ctx, entries, shared.watchMove, false)
 	hover := app.vizPrefsFor(ctx, shared.userID).SparkHover
-	keys := make([]sparkKey, len(base))
+	keys := make([]module.SparkKey, len(base))
 	for i, r := range base {
-		keys[i] = sparkKey{RegionID: r.RegionID, TypeID: r.TypeID}
+		keys[i] = module.SparkKey{RegionID: r.RegionID, TypeID: r.TypeID}
 	}
 	pairs := app.priceSparkPairs(ctx, keys)
 	for i, r := range base {
@@ -102,7 +105,9 @@ func buildWatchlistHome(ctx context.Context, app *Application, in *widgetInput) 
 		v.Rows = append(v.Rows, row)
 	}
 	if in.Opts.Get("order") == "name" {
-		sort.SliceStable(v.Rows, func(i, j int) bool { return strings.ToLower(v.Rows[i].Name) < strings.ToLower(v.Rows[j].Name) })
+		slices.SortStableFunc(v.Rows, func(a, b watchlistHomeRow) int {
+			return cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+		})
 	} else {
 		sort.SliceStable(v.Rows, func(i, j int) bool {
 			if v.Rows[i].Known != v.Rows[j].Known {

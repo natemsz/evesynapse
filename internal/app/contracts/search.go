@@ -21,29 +21,29 @@ package contracts
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
-	"evesynapse/internal/eveimg"
-	"evesynapse/internal/itemsheet"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"math"
 	"net/http"
 	"net/url"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/eveimg"
 	"evesynapse/internal/humanize"
+	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/pricing"
 )
@@ -85,8 +85,7 @@ type searchFilters struct {
 	VolumeMax  float64
 	DaysMax    int64
 	// CourierActive: any courier-drawer filter is set, which
-	// (as in the mockup's filter model) narrows the search to
-	// courier contracts alone.
+	// narrows the search to courier contracts alone.
 	CourierActive bool
 	BPActive      bool
 	BPMode        string // any | bpo | bpc
@@ -286,10 +285,7 @@ func parseSearchFilters(q url.Values) searchFilters {
 	// The security floor steps in tenths across [-1, 1];
 	// anything unparseable or below -0.95 is simply off.
 	if v, err := strconv.ParseFloat(strings.TrimSpace(q.Get("sec_min")), 64); err == nil {
-		v = math.Round(v*10) / 10
-		if v > 1 {
-			v = 1
-		}
+		v = min(math.Round(v*10)/10, 1)
 		if v > -1 {
 			f.SecMin = v
 		}
@@ -304,9 +300,9 @@ func parseSearchFilters(q url.Values) searchFilters {
 	if v := intOr(q, "score_min", -1); v >= 0 && v <= 100 {
 		f.AbScoreMin = float64(v) / 100
 	}
-	// "One roll at least" is the mockup's quality preset; in
-	// its filter model it tests the roll score itself (Solid
-	// 75+, God Roll 90+), so it folds into the score floor.
+	// The quality preset "One roll at least" tests the roll score
+	// itself (Solid 75+, God Roll 90+), so it folds into the
+	// score floor.
 	switch q.Get("quality") {
 	case "75", "90":
 		f.AbQuality = q.Get("quality")
@@ -384,12 +380,7 @@ func parseRollBands(q url.Values) (mins, maxs map[int64]float64) {
 		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
 			continue
 		}
-		if v < 0 {
-			v = 0
-		}
-		if v > 100 {
-			v = 100
-		}
+		v = min(max(v, 0), 100)
 		dst[id] = v / 100
 	}
 	return mins, maxs
@@ -429,7 +420,7 @@ func (f searchFilters) rollBandsJSON() []byte {
 	return raw
 }
 
-// searchParams maps the parsed filters onto the sqlc pair
+// params maps the parsed filters onto the sqlc pair
 // (search + count share every filter argument).
 func (f searchFilters) params(now time.Time) (sp db.SearchPublicContractsParams, cp db.CountPublicContractsSearchParams) {
 	issuedAfter := time.Time{}
@@ -660,17 +651,16 @@ const (
 // picture that fails for any other reason lands here too.
 const ItemPlaceholderPath = "/static/img/item.svg"
 
-// TypeCategoryIconURL is the picture URL of one type on the
-// surfaces that know the type's SDE category but hold no
-// contract line (asset rows, LP store requirements, and the
-// like). The category decides what the image server actually
-// serves: blueprint-category types serve /bp, relics /relic,
-// old reactions /reaction, SKIN-category types serve nothing at all (no /icon, /render, /bp or /bpc),
-// so the app placeholder stands in, and every other type
-// serves /icon. The app stores no skin-to-hull mapping, so a
-// SKIN never borrows its hull's picture. Callers that lead
-// with a ship /render keep doing so; this is the URL for
-// everything that is not a ship render.
+// TypeCategoryIconURL is the picture URL of one type on the surfaces
+// that know the type's SDE category but hold no contract line (asset
+// rows, LP store requirements, and the like). The category decides what
+// the image server actually serves: blueprint-category types serve /bp,
+// relics /relic, old reactions /reaction, SKIN-category types serve
+// nothing at all (no /icon, /render, /bp or /bpc), so the app
+// placeholder stands in, and every other type serves /icon. The app
+// stores no skin-to-hull mapping, so a SKIN never borrows its hull's
+// picture. Callers that lead with a ship /render keep doing so; this is
+// the URL for everything that is not a ship render.
 func TypeCategoryIconURL(typeID, categoryID int64, size int) string {
 	switch categoryID {
 	case BlueprintCategoryID:
@@ -790,17 +780,6 @@ type attrOption struct {
 	Selected bool
 }
 
-// rollSlider is one attribute's pair of percentile bounds
-// in the abyssal drawer: the range/number slider pairs the
-// template prints. The drawer carries a slider for every
-// rollable attribute; Visible marks the ones the render
-// shows (and the form submits): the family in scope's set,
-// plus any attribute carrying a band outside that set, so
-// an active band is never invisible. The rest render
-// hidden and disabled, and contracts.js re-derives the
-// same split in place when the family pick changes.
-// Min/Max are whole percentiles; a side the search left
-// unset renders empty.
 // rollMetaMark is a tick mark on a roll slider indicating
 // where a base module variant sits in the attribute's roll range.
 type rollMetaMark struct {
@@ -833,6 +812,17 @@ type rollAttrMeta struct {
 	Ticks     []rollTick     `json:"ticks,omitempty"`
 }
 
+// rollSlider is one attribute's pair of percentile bounds
+// in the abyssal drawer: the range/number slider pairs the
+// template prints. The drawer carries a slider for every
+// rollable attribute; Visible marks the ones the render
+// shows (and the form submits): the family in scope's set,
+// plus any attribute carrying a band outside that set, so
+// an active band is never invisible. The rest render
+// hidden and disabled, and contracts.js re-derives the
+// same split in place when the family pick changes.
+// Min/Max are whole percentiles; a side the search left
+// unset renders empty.
 type rollSlider struct {
 	ID        int64
 	Name      string
@@ -850,12 +840,6 @@ type rollSlider struct {
 	RangeText string
 	Marks     []rollMetaMark
 	Ticks     []rollTick
-}
-
-type metaGroupOption struct {
-	Slug     string
-	Label    string
-	Selected bool
 }
 
 type rollModuleMeta struct {
@@ -890,14 +874,6 @@ type rowAbyssal struct {
 	HasPosition bool
 }
 
-// filterChip is one active-filter pill over the results:
-// its label, and the search URL with that one filter removed.
-type filterChip struct {
-	Label     string
-	URL       string
-	Highlight bool
-}
-
 type searchView struct {
 	Filters      searchFilters
 	ItemTypeName string // resolved name for the item_type filter's chip, "" when unset
@@ -907,7 +883,7 @@ type searchView struct {
 	Regions      []regionOption
 	Families     []familyOption
 	Sizes        []string
-	MetaGroups   []metaGroupOption
+	MetaGroups   []module.Option
 	MetaLevels   []int
 	SourceMods   []string
 	SlidersOpen  bool
@@ -926,13 +902,12 @@ type searchView struct {
 	TotalText      string
 	Page           int
 	Pages          int
-	PrevURL        string
-	NextURL        string
-	HasRows        bool
-	// Redesign furniture: active-filter chips, per-drawer
+	Pager          *module.PageNav
+	Beyond         string // said when more match than the pages list
+	// The filter panel's furniture: active-filter chips, per-drawer
 	// active counts, the drawer the page opens with, and the
 	// quick-hunt preset URLs.
-	Chips []filterChip
+	Chips []module.NavLink
 	// Live marks the unfiltered first page, newest first: the one
 	// listing the live feed (live.go) keeps current.
 	Live         bool
@@ -1119,11 +1094,11 @@ func (app *mod) buildSearchView(ctx context.Context, q url.Values) *searchView {
 	view.Total = total
 	view.TotalText = esi.FormatInt(total)
 	view.Pages = max(int((total+searchPageSize-1)/searchPageSize), 1)
-	if f.Page > 1 {
-		view.PrevURL = f.pageURL(q, f.Page-1)
-	}
-	if f.Page < view.Pages && f.Page < searchPageCap {
-		view.NextURL = f.pageURL(q, f.Page+1)
+	view.Pager = module.BuildPageNav(f.Page, min(view.Pages, searchPageCap), int(total), "cs-results", func(p int) string {
+		return f.pageURL(q, p)
+	})
+	if view.Pages > searchPageCap {
+		view.Beyond = "The first " + esi.FormatInt(searchPageCap*searchPageSize) + " are listed here. Filters reach the rest."
 	}
 
 	rows, err := app.queries.SearchPublicContracts(ctx, sp)
@@ -1168,7 +1143,6 @@ func (app *mod) buildSearchView(ctx context.Context, q url.Values) *searchView {
 		sr.LocationIsStructure, sr.LocationNotPublic = structureNotice(row.StartLocationID, row.EndLocationID, row.Type == "courier", pubStructs, pubKnown)
 		view.Rows = append(view.Rows, sr)
 	}
-	view.HasRows = len(view.Rows) > 0
 	return view
 }
 
@@ -1194,103 +1168,103 @@ func dropParamURL(q url.Values, drops map[string]string) string {
 	return "/contracts/search/"
 }
 
-// buildSearchFurniture fills the redesign's view furniture:
+// buildSearchFurniture fills the filter panel's furniture:
 // active-filter chips, the per-drawer active counts, which
 // drawer (if any) opens with the page, and the quick-hunt
 // preset URLs. Every chip and hunt is a plain GET URL, so
 // each one applies its filters server-side exactly like a
 // form submit.
 func (app *mod) buildSearchFurniture(view *searchView, f searchFilters, q url.Values, regionNames map[int64]string) {
-	add := func(label string, highlight bool, drops map[string]string) {
-		view.Chips = append(view.Chips, filterChip{Label: label, URL: dropParamURL(q, drops), Highlight: highlight})
+	add := func(label string, drops map[string]string) {
+		view.Chips = append(view.Chips, module.NavLink{Label: label, Href: dropParamURL(q, drops)})
 	}
 	if f.DealsOnly {
-		add("Deals ≤ 85%", true, map[string]string{"deals": ""})
+		add("Deals ≤ 85%", map[string]string{"deals": ""})
 	}
 	for _, id := range f.RegionIDs {
 		name := regionNames[id]
 		if name == "" {
 			name = fmt.Sprintf("Region #%d", id)
 		}
-		add("Region: "+name, false, map[string]string{"region": strconv.FormatInt(id, 10)})
+		add("Region: "+name, map[string]string{"region": strconv.FormatInt(id, 10)})
 	}
 	typeLabels := map[string]string{"item_exchange": "Item exchange", "auction": "Auction", "courier": "Courier"}
 	for _, t := range f.Types {
-		add("Type: "+typeLabels[t], false, map[string]string{"type": t})
+		add("Type: "+typeLabels[t], map[string]string{"type": t})
 	}
 	if f.ItemQ != "" {
-		add(fmt.Sprintf("Item: %q", f.ItemQ), false, map[string]string{"q_item": ""})
+		add(fmt.Sprintf("Item: %q", f.ItemQ), map[string]string{"q_item": ""})
 	}
 	if f.ItemTypeID > 0 {
 		name := view.ItemTypeName
 		if name == "" {
 			name = fmt.Sprintf("Type #%d", f.ItemTypeID)
 		}
-		add("Item: "+name, false, map[string]string{"item_type": ""})
+		add("Item: "+name, map[string]string{"item_type": ""})
 	}
 	if f.ItemDir != "either" {
 		label := "Side: Offered"
 		if f.ItemDir == "wanted" {
 			label = "Side: Wanted"
 		}
-		add(label, false, map[string]string{"item_dir": ""})
+		add(label, map[string]string{"item_dir": ""})
 	}
 	if f.TitleQ != "" {
-		add(fmt.Sprintf("Title: %q", f.TitleQ), false, map[string]string{"q_title": ""})
+		add(fmt.Sprintf("Title: %q", f.TitleQ), map[string]string{"q_title": ""})
 	}
 	if f.IssuerQ != "" {
-		add(fmt.Sprintf("Issuer: %q", f.IssuerQ), false, map[string]string{"q_issuer": ""})
+		add(fmt.Sprintf("Issuer: %q", f.IssuerQ), map[string]string{"q_issuer": ""})
 	}
 	if f.ForCorp == 0 {
-		add("Issued by: Pilots", false, map[string]string{"for_corp": ""})
+		add("Issued by: Pilots", map[string]string{"for_corp": ""})
 	} else if f.ForCorp == 1 {
-		add("Issued by: Corporations", false, map[string]string{"for_corp": ""})
+		add("Issued by: Corporations", map[string]string{"for_corp": ""})
 	}
 	if f.PlaceQ != "" {
-		add(fmt.Sprintf("Location: %q", f.PlaceQ), false, map[string]string{"place": ""})
+		add(fmt.Sprintf("Location: %q", f.PlaceQ), map[string]string{"place": ""})
 	}
 	if f.PriceMin >= 0 {
-		add("Price ≥ "+formatShortISK(f.PriceMin), false, map[string]string{"price_min": ""})
+		add("Price ≥ "+formatShortISK(f.PriceMin), map[string]string{"price_min": ""})
 	}
 	if f.PriceMax >= 0 {
-		add("Price ≤ "+formatShortISK(f.PriceMax), false, map[string]string{"price_max": ""})
+		add("Price ≤ "+formatShortISK(f.PriceMax), map[string]string{"price_max": ""})
 	}
 	if f.BuyoutMax >= 0 {
-		add("Buyout ≤ "+formatShortISK(f.BuyoutMax), false, map[string]string{"buyout_max": ""})
+		add("Buyout ≤ "+formatShortISK(f.BuyoutMax), map[string]string{"buyout_max": ""})
 	}
 	if f.IssuedHrs >= 0 {
-		add(fmt.Sprintf("Issued within %dh", f.IssuedHrs), false, map[string]string{"issued_hrs": ""})
+		add(fmt.Sprintf("Issued within %dh", f.IssuedHrs), map[string]string{"issued_hrs": ""})
 	}
 	if f.ExpiringHrs >= 0 {
-		add(fmt.Sprintf("Expiring within %dh", f.ExpiringHrs), false, map[string]string{"expiring_hrs": ""})
+		add(fmt.Sprintf("Expiring within %dh", f.ExpiringHrs), map[string]string{"expiring_hrs": ""})
 	}
 	if f.ExcludeUndockable {
-		add("Exclude: un-dockable citadels", false, map[string]string{"exclude_undockable": ""})
+		add("Exclude: un-dockable citadels", map[string]string{"exclude_undockable": ""})
 	}
 	if f.ExcludeMulti {
-		add("Exclude: multi-item contracts", false, map[string]string{"exclude_multi": ""})
+		add("Exclude: multi-item contracts", map[string]string{"exclude_multi": ""})
 	}
 	if f.SecMin > -1 {
-		add(fmt.Sprintf("Sec ≥ %.1f", f.SecMin), false, map[string]string{"sec_min": ""})
+		add(fmt.Sprintf("Sec ≥ %.1f", f.SecMin), map[string]string{"sec_min": ""})
 	}
 	// Blueprint drawer.
 	if f.BPMode == "bpo" {
-		add("Blueprints: Originals", false, map[string]string{"bp": ""})
+		add("Blueprints: Originals", map[string]string{"bp": ""})
 		view.BPCount++
 	} else if f.BPMode == "bpc" {
-		add("Blueprints: Copies", false, map[string]string{"bp": ""})
+		add("Blueprints: Copies", map[string]string{"bp": ""})
 		view.BPCount++
 	}
 	if f.MEMin >= 0 {
-		add(fmt.Sprintf("Min ME: %d", f.MEMin), false, map[string]string{"me_min": ""})
+		add(fmt.Sprintf("Min ME: %d", f.MEMin), map[string]string{"me_min": ""})
 		view.BPCount++
 	}
 	if f.TEMin >= 0 {
-		add(fmt.Sprintf("Min TE: %d", f.TEMin), false, map[string]string{"te_min": ""})
+		add(fmt.Sprintf("Min TE: %d", f.TEMin), map[string]string{"te_min": ""})
 		view.BPCount++
 	}
 	if f.RunsMin >= 0 {
-		add(fmt.Sprintf("Min runs: %d", f.RunsMin), false, map[string]string{"runs_min": ""})
+		add(fmt.Sprintf("Min runs: %d", f.RunsMin), map[string]string{"runs_min": ""})
 		view.BPCount++
 	}
 	// Abyssal drawer.
@@ -1299,46 +1273,46 @@ func (app *mod) buildSearchFurniture(view *searchView, f searchFilters, q url.Va
 		if lbl == "" {
 			lbl = abyssalFamilyLabel(f.AbFamily)
 		}
-		add("Family: "+lbl, false, map[string]string{"family": "", "module_size": "", "source_q": ""})
+		add("Family: "+lbl, map[string]string{"family": "", "module_size": "", "source_q": ""})
 		view.AbCount++
 	}
 	if f.AbSize != "" {
-		add("Size: "+f.AbSize, false, map[string]string{"module_size": "", "source_q": ""})
+		add("Size: "+f.AbSize, map[string]string{"module_size": "", "source_q": ""})
 		view.AbCount++
 	}
 	if f.AbMetaGroup != "" {
-		add("Meta: "+abyssalMetaGroupLabel(f.AbMetaGroup), false, map[string]string{"meta_group": "", "source_q": ""})
+		add("Meta: "+abyssalMetaGroupLabel(f.AbMetaGroup), map[string]string{"meta_group": "", "source_q": ""})
 		view.AbCount++
 	}
 	if f.AbMetaLevel >= 0 {
-		add(fmt.Sprintf("Meta level: %d", f.AbMetaLevel), false, map[string]string{"meta_level": "", "source_q": ""})
+		add(fmt.Sprintf("Meta level: %d", f.AbMetaLevel), map[string]string{"meta_level": "", "source_q": ""})
 		view.AbCount++
 	}
 	if f.AbSourceQ != "" {
-		add(fmt.Sprintf("Source: %q", f.AbSourceQ), false, map[string]string{"source_q": ""})
+		add(fmt.Sprintf("Source: %q", f.AbSourceQ), map[string]string{"source_q": ""})
 		view.AbCount++
 	}
 	if raw := view.Echo["score_min"]; raw != "" {
-		add("Roll score ≥ "+raw, false, map[string]string{"score_min": ""})
+		add("Roll score ≥ "+raw, map[string]string{"score_min": ""})
 		view.AbCount++
 	}
 	if f.AbQuality == "75" {
-		add("One roll at least: Solid (75+)", false, map[string]string{"quality": ""})
+		add("One roll at least: Solid (75+)", map[string]string{"quality": ""})
 		view.AbCount++
 	} else if f.AbQuality == "90" {
-		add("One roll at least: God Roll (90+)", false, map[string]string{"quality": ""})
+		add("One roll at least: God Roll (90+)", map[string]string{"quality": ""})
 		view.AbCount++
 	}
 	if f.AbEstMin >= 0 {
-		add("Estimate ≥ "+formatShortISK(f.AbEstMin), false, map[string]string{"est_min": ""})
+		add("Estimate ≥ "+formatShortISK(f.AbEstMin), map[string]string{"est_min": ""})
 		view.AbCount++
 	}
 	if f.AbEstMax >= 0 {
-		add("Estimate ≤ "+formatShortISK(f.AbEstMax), false, map[string]string{"est_max": ""})
+		add("Estimate ≤ "+formatShortISK(f.AbEstMax), map[string]string{"est_max": ""})
 		view.AbCount++
 	}
 	if raw := view.Echo["pos_min"]; raw != "" {
-		add("Roll position ≥ "+raw+"%", false, map[string]string{"pos_min": ""})
+		add("Roll position ≥ "+raw+"%", map[string]string{"pos_min": ""})
 		view.AbCount++
 	}
 	if f.AbAttrKey != "" {
@@ -1348,7 +1322,7 @@ func (app *mod) buildSearchFurniture(view *searchView, f searchFilters, q url.Va
 				name = ao.Name
 			}
 		}
-		add(fmt.Sprintf("Roll: %s ≥ %s%%", name, view.Echo["attr_min"]), false, map[string]string{"attr": "", "attr_min": ""})
+		add(fmt.Sprintf("Roll: %s ≥ %s%%", name, view.Echo["attr_min"]), map[string]string{"attr": "", "attr_min": ""})
 		view.AbCount++
 	}
 	// Roll slider bands: one chip per banded attribute,
@@ -1383,37 +1357,37 @@ func (app *mod) buildSearchFurniture(view *searchView, f searchFilters, q url.Va
 				label = fmt.Sprintf("Roll: %s ≤ %d%%", name, int(math.Round(mx*100)))
 			}
 			key := strconv.FormatInt(id, 10)
-			add(label, false, map[string]string{"rollmin_" + key: "", "rollmax_" + key: ""})
+			add(label, map[string]string{"rollmin_" + key: "", "rollmax_" + key: ""})
 			view.AbCount++
 		}
 	}
 	// Courier drawer.
 	if f.PlaceEndQ != "" {
-		add(fmt.Sprintf("Deliver to: %q", f.PlaceEndQ), false, map[string]string{"place_end": ""})
+		add(fmt.Sprintf("Deliver to: %q", f.PlaceEndQ), map[string]string{"place_end": ""})
 		view.CourierCount++
 	}
 	if f.RewardMin >= 0 {
-		add("Reward ≥ "+formatShortISK(f.RewardMin), false, map[string]string{"reward_min": ""})
+		add("Reward ≥ "+formatShortISK(f.RewardMin), map[string]string{"reward_min": ""})
 		view.CourierCount++
 	}
 	if f.RewardMax >= 0 {
-		add("Reward ≤ "+formatShortISK(f.RewardMax), false, map[string]string{"reward_max": ""})
+		add("Reward ≤ "+formatShortISK(f.RewardMax), map[string]string{"reward_max": ""})
 		view.CourierCount++
 	}
 	if f.CollatMax >= 0 {
-		add("Collateral ≤ "+formatShortISK(f.CollatMax), false, map[string]string{"collateral_max": ""})
+		add("Collateral ≤ "+formatShortISK(f.CollatMax), map[string]string{"collateral_max": ""})
 		view.CourierCount++
 	}
 	if f.VolumeMin >= 0 {
-		add("Volume ≥ "+view.Echo["volume_min"]+" m³", false, map[string]string{"volume_min": ""})
+		add("Volume ≥ "+view.Echo["volume_min"]+" m³", map[string]string{"volume_min": ""})
 		view.CourierCount++
 	}
 	if f.VolumeMax >= 0 {
-		add("Volume ≤ "+view.Echo["volume_max"]+" m³", false, map[string]string{"volume_max": ""})
+		add("Volume ≤ "+view.Echo["volume_max"]+" m³", map[string]string{"volume_max": ""})
 		view.CourierCount++
 	}
 	if f.DaysMax >= 0 {
-		add(fmt.Sprintf("Days ≤ %d", f.DaysMax), false, map[string]string{"days_max": ""})
+		add(fmt.Sprintf("Days ≤ %d", f.DaysMax), map[string]string{"days_max": ""})
 		view.CourierCount++
 	}
 	if f.Sort != "newest" {
@@ -1423,7 +1397,7 @@ func (app *mod) buildSearchFurniture(view *searchView, f searchFilters, q url.Va
 				label = s.Label
 			}
 		}
-		add("Sort: "+label, false, map[string]string{"sort": ""})
+		add("Sort: "+label, map[string]string{"sort": ""})
 	}
 
 	// Drawer the page opens with: an explicit spec parameter
@@ -1532,7 +1506,7 @@ func (app *mod) searchRow(ctx context.Context, memo map[int64]module.PlaceRef, r
 	// module in the contract has its score beside its name.
 	if abData != nil && out.Lead.itemID != 0 {
 		if ab, ok := abData.items[out.Lead.itemID]; ok && ab.Family != "" {
-			out.Abyssal = app.rowAbyssalFor(ctx, ab, abData)
+			out.Abyssal = app.rowAbyssalFor(ab, abData)
 		}
 	}
 
@@ -1717,7 +1691,7 @@ func abyssalPositionText(p float64) string {
 // position -- the best percentile among the family's
 // heaviest non-penalty rolls, the same rolls the position
 // filter tests.
-func (app *mod) rowAbyssalFor(ctx context.Context, ab db.AbyssalItem, data *pageAbyssalData) *rowAbyssal {
+func (app *mod) rowAbyssalFor(ab db.AbyssalItem, data *pageAbyssalData) *rowAbyssal {
 	out := &rowAbyssal{}
 	if ab.Score.Valid {
 		out.Score = int(ab.Score.Float64*100 + 0.5)
@@ -1809,7 +1783,7 @@ func attrDisplayName(attrID int64, sdeName string) string {
 	return strings.ToUpper(out[:1]) + out[1:]
 }
 
-func attrUnitSymbol(attrID, unitID int64, sdeName string) string {
+func attrUnitSymbol(attrID, unitID int64) string {
 	switch attrID {
 	case 50:
 		return "tf"
@@ -2056,7 +2030,6 @@ type detailView struct {
 	StateNote  string // items private / still gathering
 	Offered    []detailLine
 	Wanted     []detailLine
-	HasWanted  bool
 
 	OfferedValue    string
 	WantValue       string
@@ -2185,11 +2158,6 @@ type panelLine struct {
 	Matched bool
 }
 
-// telemetryView is one abyssal line's mutaplasmid card in
-// the drawer: the item it belongs to, its stored estimate
-// range and every rolled attribute that moved. A contract
-// carries one per abyssal line; the line's roll tag picks
-// which one shows.
 // panelSide is one side of a contract's item list on its page.
 type panelSide struct {
 	Key, Heading string
@@ -2269,6 +2237,11 @@ func mergeRepeatedLine(lines []panelLine, l panelLine) []panelLine {
 	return append(lines, l)
 }
 
+// telemetryView is one abyssal line's mutaplasmid card in
+// the drawer: the item it belongs to, its stored estimate
+// range and every rolled attribute that moved. A contract
+// carries one per abyssal line; the line's roll tag picks
+// which one shows.
 type telemetryView struct {
 	ItemID   int64               // the physical item ID, 0 when unknown
 	Name     string              // the mutated module's name
@@ -2302,9 +2275,6 @@ type panelView struct {
 	// Full marks the contract page's use of the cards (every
 	// roll and the estimate's words on each telemetry card).
 	Full bool
-	// SingleCol is true on the contract page when there are no
-	// telemetry cards, so the line appraisal card spans the full width.
-	SingleCol bool
 	// The execution summary (the right card when there is
 	// no telemetry): the effective ask, our value, and the
 	// spread between them where both are honestly known. A
@@ -2500,7 +2470,6 @@ func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearc
 	}
 	addLines(dv.Offered, "Offered")
 	addLines(dv.Wanted, "Wanted")
-	out.SingleCol = full && len(out.Telemetry) == 0
 	out.Lines = pinMatchedLines(out.Lines, pin)
 	out.Sides, out.CommonBasis = panelSides(out.Lines, len(dv.Wanted) > 0)
 	out.SourceLabel = drawerSourceLabel(row.Type, tiers)
@@ -2717,8 +2686,8 @@ func (app *mod) buildDetailView(ctx context.Context, contractID int64) (*detailV
 	}
 	pubStructs, pubKnown := app.publicStructureSet(ctx, c.StartLocationID, endLoc)
 	v.LocationIsStructure, v.LocationNotPublic = structureNotice(c.StartLocationID, endLoc, c.Type == "courier", pubStructs, pubKnown)
-	v.IssuedNote = c.DateIssued.Format("Jan 2, 2006, 3:04 PM") + " (" + app.deps.AgeText(c.DateIssued) + ")"
-	v.ExpiresNote = c.DateExpired.Format("Jan 2, 2006, 3:04 PM") + " (" + countdownText(c.DateExpired, now) + " left)"
+	v.IssuedNote = humanize.Moment(c.DateIssued) + " (" + app.deps.AgeText(c.DateIssued) + ")"
+	v.ExpiresNote = humanize.Moment(c.DateExpired) + " (" + countdownText(c.DateExpired, now) + " left)"
 	v.LastSeenNote = "Last seen by our sweep " + app.deps.AgeText(c.LastSeen)
 
 	// Issuer block: the issuing character, and the
@@ -2881,9 +2850,8 @@ func (app *mod) buildDetailView(ctx context.Context, contractID int64) (*detailV
 			}
 		}
 	}
-	v.HasWanted = len(v.Wanted) > 0
 	if c.PricedAt.Valid {
-		v.AppraisedNote = "Appraised " + c.PricedAt.Time.Format("Jan 2, 3:04 PM")
+		v.AppraisedNote = "Appraised " + humanize.Moment(c.PricedAt.Time)
 		v.TierMix = tierMixLabel(c.TierMix)
 		if c.TotalLines > 0 {
 			v.OfferedValue = esi.FormatISK(c.OfferedValue)
@@ -2947,17 +2915,14 @@ func (app *mod) buildDetailView(ctx context.Context, contractID int64) (*detailV
 		if err != nil {
 			logging.Errorf("contract detail: bids %d: %v", contractID, err)
 		}
-		sort.Slice(bids, func(i, j int) bool {
-			if bids[i].Amount != bids[j].Amount {
-				return bids[i].Amount > bids[j].Amount
-			}
-			return bids[i].DateBid.After(bids[j].DateBid)
+		slices.SortFunc(bids, func(a, b db.PubContractBid) int {
+			return cmp.Or(cmp.Compare(b.Amount, a.Amount), b.DateBid.Compare(a.DateBid))
 		})
 		v.BidCount = int64(len(bids))
 		for _, b := range bids {
 			v.Bids = append(v.Bids, bidRow{
 				Amount: esi.FormatISK(b.Amount),
-				When:   b.DateBid.Format("Jan 2, 3:04 PM") + " (" + app.deps.AgeText(b.DateBid) + ")",
+				When:   humanize.Moment(b.DateBid) + " (" + app.deps.AgeText(b.DateBid) + ")",
 			})
 		}
 		if len(bids) > 0 {
@@ -3105,14 +3070,6 @@ func (app *mod) detailLine(ctx context.Context, it db.PubContractItem, abyssal m
 	return line
 }
 
-// abyssalPanel builds a mutated item's display from its
-// stored row: every attribute its mutaplasmid rolled, with its value, the
-// source module's base value, which way the roll went, and
-// where the roll sits in the band its mutaplasmid could
-// produce -- then the stored score and estimate with their
-// spread, basis and cap, all computed by core's scoring pass
-// and read here as they stand. The source module's own price
-// rides along as context only.
 // abyssalTypeFitFresh reports whether a stored per-type fit row is still fresh
 // relative to its family fit row (matching fingerprint when both are present,
 // and not trailing a newer family refit by more than 24h).
@@ -3129,6 +3086,14 @@ func abyssalTypeFitFresh(tf db.AbyssalTypeFit, ff db.AbyssalFamilyFit, hasFF boo
 	return true
 }
 
+// abyssalPanel builds a mutated item's display from its
+// stored row: every attribute its mutaplasmid rolled, with its value, the
+// source module's base value, which way the roll went, and
+// where the roll sits in the band its mutaplasmid could
+// produce -- then the stored score and estimate with their
+// spread, basis and cap, all computed by core's scoring pass
+// and read here as they stand. The source module's own price
+// rides along as context only.
 func (app *mod) abyssalPanel(ctx context.Context, ab db.AbyssalItem) *abyssalPanel {
 	return app.abyssalPanelWithFits(ctx, ab, nil, nil)
 }
@@ -3306,7 +3271,7 @@ func (app *mod) ladderBasisLabel(ctx context.Context, ab db.AbyssalItem) string 
 	var out string
 	switch {
 	case ab.EstScope == "between" && ab.LadderLoTypeID > 0 && ab.LadderHiTypeID == -1:
-		// The perfect-roll rung (abyssal.go, abyssalPerfectRungID).
+		// An older valuation, still stored, whose upper rung is a perfect roll.
 		out = fmt.Sprintf("past %s, the strongest ordinary module of its kind, priced toward what a perfect roll would cost to make", name(ab.LadderLoTypeID))
 	case ab.EstScope == "between" && ab.LadderLoTypeID > 0 && ab.LadderHiTypeID > 0:
 		out = fmt.Sprintf("placed between %s and %s on the ladder of ordinary modules", name(ab.LadderLoTypeID), name(ab.LadderHiTypeID))

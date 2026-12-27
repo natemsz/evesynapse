@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -13,32 +12,29 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
-	"evesynapse/internal/humanize"
 	"evesynapse/internal/pricing"
 	"evesynapse/internal/reactionplan"
 )
 
-// Region and activity defaults.
-const (
-	forgeRegionID   int64 = 10000002
-	reactionCostKey       = "reaction"
-)
+const forgeRegionID int64 = 10000002
 
 // The query parameters every Reactions page carries, so a pick on one
 // tab holds on the others.
 var carriedParams = []string{"scope", "fac", "in", "out", "haul", "rx", "region"}
 
+// planParams are the settings of a plan: the carried ones and its own.
+var planParams = append([]string{"mode", "runs", "slots", "days", "maxjob", "stages", "minsplit", "sub", "hangar", "buy", "o"}, carriedParams...)
+
 // charSlots is one selected character's reaction slots and jobs.
 type charSlots struct {
-	ID       int64
-	Name     string
-	Max      int
-	Running  int
-	Free     int
-	Level    int // Reactions skill
-	Skills   bool
-	Jobs     []runningJob
-	JobsSeen bool
+	ID      int64
+	Name    string
+	Max     int
+	Running int
+	Free    int
+	Level   int // Reactions skill
+	Skills  bool
+	Jobs    []runningJob
 }
 
 // runningJob is one active reaction job.
@@ -64,10 +60,6 @@ type facilityOption struct {
 	Warn     string
 	Note     string
 	SaveHref string
-}
-
-func hullName(id int64) string {
-	return industryfac.HullName(id)
 }
 
 // pageCtx is one render's shared state: the viewer, their characters
@@ -235,7 +227,7 @@ func (p *pageCtx) loadChars(ctx context.Context) {
 		}
 		cs := charSlots{ID: ch.CharacterID, Name: ch.Name, Max: 1}
 		var skills esi.Skills
-		if p.deps.LoadCorpSnapshot(ctx, ch.CharacterID, esi.SnapSkills, &skills) {
+		if p.deps.LoadSnapshot(ctx, ch.CharacterID, esi.SnapSkills, &skills) {
 			cs.Skills = true
 			mass, adv := 0, 0
 			for _, s := range skills.Skills {
@@ -251,8 +243,7 @@ func (p *pageCtx) loadChars(ctx context.Context) {
 			cs.Max = reactionplan.Slots(mass, adv)
 		}
 		var jobs esi.IndustryJobs
-		if p.deps.LoadCorpSnapshot(ctx, ch.CharacterID, esi.SnapIndustryJobs, &jobs) {
-			cs.JobsSeen = true
+		if p.deps.LoadSnapshot(ctx, ch.CharacterID, esi.SnapIndustryJobs, &jobs) {
 			for _, j := range jobs {
 				if (j.ActivityID != 9 && j.ActivityID != 11) || j.InstallerID != ch.CharacterID {
 					continue
@@ -309,7 +300,7 @@ func (p *pageCtx) loadFacilities(ctx context.Context) {
 		sci = "SCI " + pct(f.SCI*100, 2)
 	}
 	p.FacSummary = fmt.Sprintf("%s (%s) · Mat %s · Time %s · %s + Tax %s + 4%% SCC",
-		hullName(f.Hull), f.Band.Label(), pct(-(1-f.MaterialFactor())*100, 2), pct(-(1-f.TimeFactor(p.Level))*100, 1), sci, pct(f.Tax*100, 2))
+		industryfac.HullName(f.Hull), f.Band.Label(), pct(-(1-f.MaterialFactor())*100, 2), pct(-(1-f.TimeFactor(p.Level))*100, 1), sci, pct(f.Tax*100, 2))
 }
 
 func (p *pageCtx) savePrefs(ctx context.Context, maxJob, stages, minSplit string, sub, hangar bool, includePlanner bool) {
@@ -352,7 +343,8 @@ func (p *pageCtx) savePrefs(ctx context.Context, maxJob, stages, minSplit string
 // pricing engine. Inputs: Ask (the depth price of buying from sell
 // orders) or Bid (the best buy order, placing your own). Output: Mark,
 // Ask (the best sell order) or Bid (selling into buy orders). A price
-// the engine cannot give is a gap.
+// the engine cannot give is a gap. The rows come back valued for checking
+// those prices (pricing.SellOrderWarning).
 func (p *pageCtx) unitPrices(ctx context.Context, ids []int64, outputs map[int64]bool) (in, out map[int64]float64, prices map[int64]pricing.ItemPrice) {
 	in, out = map[int64]float64{}, map[int64]float64{}
 	prices, err := reactionPrices(ctx, p.deps, p.RegionID, ids)
@@ -385,7 +377,18 @@ func (p *pageCtx) unitPrices(ctx context.Context, ids []int64, outputs map[int64
 			}
 		}
 	}
-	return in, out, prices
+	if p.RegionID == forgeRegionID {
+		return in, out, prices
+	}
+	forge, err := reactionPrices(ctx, p.deps, forgeRegionID, ids)
+	if err != nil {
+		return in, out, prices
+	}
+	valued := make(map[int64]pricing.ItemPrice, len(prices))
+	for id, ip := range prices {
+		valued[id] = ip.ValuedAt(forge[id])
+	}
+	return in, out, valued
 }
 
 // pricing assembles the engine's price inputs for the chosen basis.
@@ -400,13 +403,14 @@ func (p *pageCtx) pricing(ctx context.Context, in, out map[int64]float64) reacti
 	return pr
 }
 
-// RunningHref opens the planner's installed jobs panel.
-func (p *pageCtx) RunningHref() string { return p.href(plannerPath, nil) + "#rx-inst-h" }
+// RunningHref opens the running jobs, beside the plan that is open.
+func (p *pageCtx) RunningHref() string {
+	return p.link(plannerPath, planParams, map[string]string{"target": p.q.Get("target"), "tab": "jobs"}) + "#rx-inst-h"
+}
 
 // RegionName is the market the prices come from.
 func (p *pageCtx) RegionName() string { return p.regionName }
 
-// BasisLabel names the price basis in the top bar's terms.
 // FeesNote states the fee rates the figures use.
 func (p *pageCtx) FeesNote() string {
 	s := "Broker fee " + pct(p.broker*100, 2) + ", sales tax " + pct(p.salesTax*100, 2)
@@ -419,10 +423,16 @@ func (p *pageCtx) FeesNote() string {
 // href links to a Reactions page carrying the shared picks, with
 // overrides ("" deletes a key).
 func (p *pageCtx) href(path string, set map[string]string) string {
+	return p.link(path, carriedParams, set)
+}
+
+// link is href with the parameters to carry named. A blank one is carried
+// too: it says "none", where a missing one stands for the saved setting.
+func (p *pageCtx) link(path string, carry []string, set map[string]string) string {
 	v := url.Values{}
-	for _, k := range carriedParams {
-		if val := p.q.Get(k); val != "" {
-			v.Set(k, val)
+	for _, k := range carry {
+		if p.q.Has(k) {
+			v.Set(k, p.q.Get(k))
 		}
 	}
 	for k, val := range set {
@@ -438,30 +448,6 @@ func (p *pageCtx) href(path string, set map[string]string) string {
 	return path + "?" + v.Encode()
 }
 
-// hiddenField is one carried pick as a hidden form field.
-type hiddenField struct{ Name, Value string }
-
-// Carried is the shared picks as hidden form fields, minus the keys a
-// form sets itself.
-func (p *pageCtx) Carried(skip ...string) []hiddenField {
-	var out []hiddenField
-	for _, k := range carriedParams {
-		if val := p.q.Get(k); val != "" && !contains(skip, k) {
-			out = append(out, hiddenField{k, val})
-		}
-	}
-	return out
-}
-
-func contains(xs []string, s string) bool {
-	for _, x := range xs {
-		if x == s {
-			return true
-		}
-	}
-	return false
-}
-
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
 // pct formats a percentage with digits decimals (never "-0.00%").
@@ -472,8 +458,6 @@ func pct(v float64, digits int) string {
 	}
 	return s + "%"
 }
-
-func isk(v float64) string { return humanize.ISKCompact(v) }
 
 func dur(seconds int64) string {
 	if seconds <= 0 {
@@ -490,14 +474,4 @@ func dur(seconds int64) string {
 		return fmt.Sprintf("%dh %dm", h, m)
 	}
 	return fmt.Sprintf("%dm", max(1, m))
-}
-
-// sortedIDs returns a map's keys in order.
-func sortedIDs[V any](m map[int64]V) []int64 {
-	out := make([]int64, 0, len(m))
-	for id := range m {
-		out = append(out, id)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
-	return out
 }

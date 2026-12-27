@@ -13,6 +13,7 @@ import (
 	"evesynapse/internal/app/sectorheat"
 	"evesynapse/internal/card"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 )
 
 // heatmapCardParams are the Sector HMAP filters a share card draws: the
@@ -126,7 +127,7 @@ func heatmapCard(rows []db.ListMarketSectorHeatRow, p heatmapCardParams, asOf ti
 	}
 	h.Caption = where + " · colored by " + metric.Label + " · " + sizeLabel
 	if !asOf.IsZero() {
-		h.Caption += " · " + asOf.UTC().Format("Jan 2, 15:04") + " UTC"
+		h.Caption += " · " + humanize.Moment(asOf)
 	}
 	return h
 }

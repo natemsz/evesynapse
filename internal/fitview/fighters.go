@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"evesynapse/internal/fit"
+	"evesynapse/internal/itemsheet"
 )
 
 // FitFighterChip is a fighter line's launch report and its ability
@@ -57,7 +58,6 @@ type FitFighterOption struct {
 	Class      string
 	ClassLabel string
 	Avail      int
-	SquadSize  int
 }
 
 // FitFighterAbility is one ability switch on a fighter line.
@@ -191,10 +191,7 @@ func fitFighterChip(res *fit.Result, snap *fit.Snapshot, typeID int64) *FitFight
 	if line == nil {
 		return nil
 	}
-	reserve := line.Carried - line.Launched
-	if reserve < 0 {
-		reserve = 0
-	}
+	reserve := max(line.Carried-line.Launched, 0)
 	chip := &FitFighterChip{
 		Class:      line.Class,
 		ClassLabel: fitFighterClassLabels[line.Class],
@@ -276,7 +273,6 @@ func FitFighterDeckView(res *fit.Result, snap *fit.Snapshot, nameOf func(int64) 
 				Class:      l.Class,
 				ClassLabel: fitFighterClassLabels[l.Class],
 				Avail:      avail,
-				SquadSize:  l.SquadronSize,
 			})
 		}
 	}
@@ -321,10 +317,10 @@ func fighterDamageMixLine(m fit.DamageMix) (FitTipLine, bool) {
 		name, kind string
 		v          float64
 	}{
-		{"EM", "em", m.EM},
-		{"Therm", "thermal", m.Thermal},
-		{"Kin", "kinetic", m.Kinetic},
-		{"Exp", "explosive", m.Explosive},
+		{"EM", itemsheet.KindEM, m.EM},
+		{"Therm", itemsheet.KindThermal, m.Thermal},
+		{"Kin", itemsheet.KindKinetic, m.Kinetic},
+		{"Exp", itemsheet.KindExplosive, m.Explosive},
 	}
 	var labels []string
 	bestKind := "weapon"

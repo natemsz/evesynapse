@@ -27,6 +27,8 @@ type ItemRef struct {
 	Qty       int64
 	QtyPrefix bool   // "5 x Name" instead of "Name x5"
 	Sub       string // a second line under the name
+	Warn      string // a line under that, for what asks for a second look
+	Picture   string // the picture's address, for a row that is no item: a pilot
 	// MetaTier is the tier pip's class key (MetaTier(group).Key):
 	// t2, t3, storyline, faction, officer, deadspace, abyssal or bpc;
 	// "" and t1 show none.
@@ -63,6 +65,9 @@ func (r ItemRef) Px() int {
 // Src is the icon's address on the image server, at the smallest size
 // the server offers that covers the drawn size on a 2x screen.
 func (r ItemRef) Src() string {
+	if r.Picture != "" {
+		return r.Picture
+	}
 	size := 32
 	if r.Px() > 16 {
 		size = 64
@@ -152,7 +157,7 @@ func (r ItemRef) WithSub(sub string) ItemRef { r.Sub = sub; return r }
 // Tier sets the tier pip by its key (MetaTier(group).Key).
 func (r ItemRef) Tier(key string) ItemRef { r.MetaTier = key; return r }
 
-// AttrRow is one attribute or figure row: the kind's glyph and colour,
+// AttrRow is one attribute or figure row: the kind's glyph and color,
 // the label, the value, and for a value changed from its base (an
 // abyssal roll, a fitted bonus) the base and the change, good or bad.
 // A resist row instead carries its Layer and four cells.
@@ -232,7 +237,7 @@ type ItemStatsView struct {
 	Lines   []AttrRow
 }
 
-// Kind is the layer's kind for its glyph and colour: shield, armor or
+// Kind is the layer's kind for its glyph and color: shield, armor or
 // structure.
 func (r ResistRow) Kind() string {
 	switch r.Layer {

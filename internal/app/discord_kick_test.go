@@ -1,11 +1,13 @@
 package app
 
 import (
-	discordmod "evesynapse/internal/app/discord"
 	"net/url"
 	"strings"
 	"testing"
 	"time"
+
+	discordmod "evesynapse/internal/app/discord"
+	"evesynapse/internal/standing"
 )
 
 // TestDiscordRemovals: with removals switched on, everyone in the
@@ -74,7 +76,7 @@ func TestDiscordRemovals(t *testing.T) {
 
 	// A rule for members only. The preview names who would go, and
 	// changes nothing.
-	f.addRule(cookie, discordCorpGuild, ruleMember, discordRoleMember)
+	f.addRule(cookie, discordCorpGuild, standing.RuleMember, discordRoleMember)
 	body := preview()
 	mustContain(t, "preview", body, "3 of 7 members would be removed from Server 1", "name-10", "name-11", "name-02")
 	if strings.Contains(body, "name-12") || strings.Contains(body, "name-13") || strings.Contains(body, "name-01,") {

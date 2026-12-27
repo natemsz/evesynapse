@@ -7,9 +7,11 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // Freshness you can see: pages say when their data landed and,
@@ -72,7 +74,7 @@ func (app *Application) fetchReason(ctx context.Context, viewKey, kind string, e
 	}
 	since := fetchedAt.Add(-freshnessReasonWindow)
 	event, err := app.queries.GetForesightWarmedForView(ctx, db.GetForesightWarmedForViewParams{
-		ViewKey: viewKey, UserID: userID, WarmedAt: timeSet(fetchedAt), Since: timeSet(since),
+		ViewKey: viewKey, UserID: userID, WarmedAt: module.TimeSet(fetchedAt), Since: module.TimeSet(since),
 	})
 	if err == nil {
 		switch event {

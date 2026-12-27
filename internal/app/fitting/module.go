@@ -8,7 +8,6 @@ package fitting
 
 import (
 	"context"
-	"net/http"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -43,9 +42,7 @@ var Module = module.Module{
 		},
 	}},
 	Routes: func(r chi.Router, deps module.Deps) {
-		h := func(f func(*tool, http.ResponseWriter, *http.Request)) http.HandlerFunc {
-			return func(w http.ResponseWriter, req *http.Request) { f(newTool(deps), w, req) }
-		}
+		h := module.Handlers(deps, newTool)
 		// Anonymous-safe surfaces: the simulator (All-V without a
 		// session), EFT import and export (text in, text out, against
 		// the SDE only) and the SDE-only picker. Handlers branch on the
@@ -93,10 +90,9 @@ var Module = module.Module{
 // PageData is the view model passed to the fitting templates.
 type PageData struct {
 	module.ShellData
-	Fittings      *fittingsView
-	FittingsChars []module.CharLink
-	FitEditor     *fitEditorView
-	Shopping      *shoppingView
+	Fittings  *fittingsView
+	FitEditor *fitEditorView
+	Shopping  *shoppingView
 }
 
 // Shell returns the embedded ShellData pointer for render.

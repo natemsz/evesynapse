@@ -1,8 +1,9 @@
 package app
 
 import (
+	"cmp"
 	"context"
-	"evesynapse/internal/htmlsanitize"
+	"fmt"
 	"html/template"
 	"net/http"
 	"net/url"
@@ -18,6 +19,8 @@ import (
 	"evesynapse/internal/fit"
 	"evesynapse/internal/fitview"
 	"evesynapse/internal/holo"
+	"evesynapse/internal/htmlsanitize"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
 )
@@ -82,7 +85,7 @@ type itemSearchRow struct {
 
 // itemSearchSection is one Category › Group heading with the matching
 // items under it, so search and filter results keep the browse tree's
-// organisation instead of reading as one flat list.
+// organization instead of reading as one flat list.
 type itemSearchSection struct {
 	CategoryID   int64
 	CategoryName string
@@ -134,11 +137,7 @@ type itemsView struct {
 	Query      string // within-group name filter
 	TotalTypes int64
 	Page       int
-	TotalPages int
-	HasPrev    bool
-	HasNext    bool
-	PrevPage   int
-	NextPage   int
+	Pager      *module.PageNav
 
 	// Global search state (Mode "search", also the browse
 	// tree's published-only toggle): shareable through GET
@@ -215,7 +214,7 @@ type itemTypeDetail struct {
 	// ShipFits are the hull's most-viewed public fits and
 	// ShipFitsURL the fit browser filtered to the hull; both empty
 	// unless the public fits module is compiled in.
-	ShipFits    []publicFitCard
+	ShipFits    []module.FitCard
 	ShipFitsURL string
 
 	// The worker's true value (truevalue.go), present only
@@ -228,10 +227,9 @@ type itemTypeDetail struct {
 	Value     string // the house-order value (houseValue); "" when nothing prices it
 	ValueNote string // where Value came from
 
-	HasDescription     bool
-	Description        template.HTML // sanitized like mail bodies
-	DescriptionPending bool          // asked for; fills in on a coming sync cycle
-	DescState          string        // "ready" | "empty" | "pending", drives the live-region fragment
+	HasDescription bool
+	Description    template.HTML // sanitized like mail bodies
+	DescState      string        // "ready" | "empty" | "pending", drives the live-region fragment
 
 	PhysTags []string // compact physical metadata: volume, batch size, mass, cargo
 
@@ -243,7 +241,6 @@ type itemTypeDetail struct {
 	Reprocess          *itemReprocessView
 	PI                 *itemPIView
 	UsedIn             []itemUsedInRow // manufacturing blueprints consuming this type (first slice)
-	UsedInMore         bool            // more manufacturing blueprints use it than are listed
 	UsedInSection      *itemUsedInView // paginated "Used in manufacturing" panel
 	UsedInReactions    []itemUsedInRow // reaction formulas consuming this type
 	UsedInReactionsURL string          // /industry/reactions/?uses=... when reactions module is compiled in
@@ -307,11 +304,11 @@ func (app *Application) itemsHeadMeta(view *itemsView) template.HTML {
 	switch view.Mode {
 	case "category":
 		if view.Category != nil {
-			path = "/items/category/" + idString(view.Category.ID) + "/"
+			path = "/items/category/" + module.IDString(view.Category.ID) + "/"
 		}
 	case "group":
 		if view.Group != nil {
-			path = "/items/group/" + idString(view.Group.ID) + "/"
+			path = "/items/group/" + module.IDString(view.Group.ID) + "/"
 		}
 	case "type":
 		if d := view.TypeDetail; d != nil {
@@ -320,13 +317,13 @@ func (app *Application) itemsHeadMeta(view *itemsView) template.HTML {
 			if d.Sheet.isHull() {
 				desc = d.Name + " stats, bonuses, market prices and community fittings in EveSynapse's EVE Online fitting and market tools."
 			}
-			path = "/items/type/" + idString(d.ID) + "/"
+			path = "/items/type/" + module.IDString(d.ID) + "/"
 			crumbs = []module.Breadcrumb{{Name: "Item Database", Path: "/items/"}}
 			if d.Category != nil {
-				crumbs = append(crumbs, module.Breadcrumb{Name: d.Category.Name, Path: "/items/category/" + idString(d.Category.ID) + "/"})
+				crumbs = append(crumbs, module.Breadcrumb{Name: d.Category.Name, Path: "/items/category/" + module.IDString(d.Category.ID) + "/"})
 			}
 			if d.Group != nil {
-				crumbs = append(crumbs, module.Breadcrumb{Name: d.Group.Name, Path: "/items/group/" + idString(d.Group.ID) + "/"})
+				crumbs = append(crumbs, module.Breadcrumb{Name: d.Group.Name, Path: "/items/group/" + module.IDString(d.Group.ID) + "/"})
 			}
 			crumbs = append(crumbs, module.Breadcrumb{Name: d.Name, Path: path})
 		}
@@ -345,10 +342,6 @@ func (app *Application) itemsPageData(r *http.Request) pageData {
 	return app.publicPage(r.Context())
 }
 
-// handleItems renders the explorer's top level: every SDE
-// category with the number of types under it. With any search
-// parameter present it renders the global search instead, the
-// two share the URL the way the planner shares its plan URLs.
 // publishedOnlyParam reads the published-only switch from a
 // request: published=1 today; market=1 is still accepted from
 // links shared before the rename (it filtered on marketability
@@ -357,6 +350,10 @@ func publishedOnlyParam(q url.Values) bool {
 	return q.Get("published") == "1" || q.Get("market") == "1"
 }
 
+// handleItems renders the explorer's top level: every SDE
+// category with the number of types under it. With any search
+// parameter present it renders the global search instead, the
+// two share the URL the way the planner shares its plan URLs.
 func (app *Application) handleItems(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	// A bare published=1 is the browse tree's own switch state
@@ -524,7 +521,7 @@ func (app *Application) handleItemsSearch(w http.ResponseWriter, r *http.Request
 	})
 	if err == nil && total == 0 && search != "" {
 		// Nothing as typed: read it with its misspellings fixed.
-		if fix, ok := app.correctSearch(search); ok {
+		if fix, ok := app.CorrectSearch(search); ok {
 			if n, ferr := app.queries.CountSDETypesFiltered(ctx, db.CountSDETypesFilteredParams{
 				Q: fix, PublishedOnly: publishedOnly, CategoryID: view.CategoryID, GroupID: view.GroupID,
 			}); ferr == nil && n > 0 {
@@ -540,17 +537,7 @@ func (app *Application) handleItemsSearch(w http.ResponseWriter, r *http.Request
 		return
 	}
 	view.TotalTypes = total
-	view.TotalPages = int((total + itemsTypesPerPage - 1) / itemsTypesPerPage)
-	if view.TotalPages < 1 {
-		view.TotalPages = 1
-	}
-	if view.Page > view.TotalPages {
-		view.Page = view.TotalPages
-	}
-	view.HasPrev = view.Page > 1
-	view.HasNext = view.Page < view.TotalPages
-	view.PrevPage = view.Page - 1
-	view.NextPage = view.Page + 1
+	view.paginate(total, "/items/")
 
 	rows, err := app.queries.SearchSDETypesFiltered(ctx, db.SearchSDETypesFilteredParams{
 		Q: search, PublishedOnly: publishedOnly, CategoryID: view.CategoryID, GroupID: view.GroupID,
@@ -574,6 +561,44 @@ func (app *Application) handleItemsSearch(w http.ResponseWriter, r *http.Request
 	data.Items = view
 	data.HeadMeta = app.itemsHeadMeta(view)
 	app.render(ctx, w, http.StatusOK, "items.html", data)
+}
+
+// paginate clamps the page to what total types fill, links the others
+// at base, each with the filters in force, and says how many there are.
+func (v *itemsView) paginate(total int64, base string) {
+	pages := max(int((total+itemsTypesPerPage-1)/itemsTypesPerPage), 1)
+	v.Page = min(v.Page, pages)
+	q := url.Values{}
+	if name := cmp.Or(v.SearchQuery, v.Query); name != "" {
+		q.Set("q", name)
+	}
+	if v.PublishedOnly {
+		q.Set("published", "1")
+	}
+	if v.Mode == "search" && v.CategoryID > 0 {
+		q.Set("category", strconv.FormatInt(v.CategoryID, 10))
+	}
+	if v.Mode == "search" && v.GroupID > 0 {
+		q.Set("group", strconv.FormatInt(v.GroupID, 10))
+	}
+	v.Pager = module.BuildPageNav(v.Page, pages, int(total), "ib-results", func(p int) string {
+		q.Set("page", strconv.Itoa(p))
+		return base + "?" + q.Encode()
+	})
+	if v.Pager == nil {
+		v.Pager = &module.PageNav{Page: 1, Pages: 1}
+	}
+	noun := "type"
+	if v.Mode == "search" {
+		noun = "item"
+	}
+	v.Pager.Count = humanize.Plural(int(total), noun)
+	if name := cmp.Or(v.SearchQuery, v.Query); name != "" {
+		v.Pager.Count += ` matching "` + name + `"`
+	}
+	if v.Mode == "search" && v.PublishedOnly {
+		v.Pager.Count += ", published only"
+	}
 }
 
 // handleItemsCategory renders one category's groups.
@@ -653,17 +678,7 @@ func (app *Application) handleItemsGroup(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	view.TotalTypes = total
-	view.TotalPages = int((total + itemsTypesPerPage - 1) / itemsTypesPerPage)
-	if view.TotalPages < 1 {
-		view.TotalPages = 1
-	}
-	if view.Page > view.TotalPages {
-		view.Page = view.TotalPages
-	}
-	view.HasPrev = view.Page > 1
-	view.HasNext = view.Page < view.TotalPages
-	view.PrevPage = view.Page - 1
-	view.NextPage = view.Page + 1
+	view.paginate(total, fmt.Sprintf("/items/group/%d/", groupID))
 
 	rows, err := app.queries.ListSDETypesInGroup(ctx,
 		db.ListSDETypesInGroupParams{
@@ -764,7 +779,7 @@ func (app *Application) itemDescription(ctx context.Context, typeID int64) (stri
 		return "empty", ""
 	default:
 		if qerr := app.queries.UpsertTypeDetailWant(ctx, db.UpsertTypeDetailWantParams{
-			TypeID: typeID, Priority: viewedPriority(ctx), NotedAt: timeSet(time.Now().UTC()),
+			TypeID: typeID, Priority: viewedPriority(ctx), NotedAt: module.TimeSet(time.Now().UTC()),
 		}); qerr != nil {
 			logging.Errorf("items: note type detail want for %d: %v", typeID, qerr)
 		}
@@ -829,7 +844,7 @@ func (app *Application) handleItemType(w http.ResponseWriter, r *http.Request) {
 			// can ask for its history and fill in when it lands.
 			forge = marketRegionForType(typeID, defaultMarketRegion)
 		}
-		regionName, _ := app.marketRegionName(ctx, forge)
+		regionName, _ := app.MarketRegionName(ctx, forge)
 		history := &marketItem{
 			TypeID: typeID, RegionID: forge, RegionName: regionName,
 			HistoryPage: "item",
@@ -858,19 +873,19 @@ func (app *Application) handleItemType(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if detail.Sheet.isHull() && moduleCompiledIn("publicfits") {
-		detail.ShipFitsURL = publicFitsPath + "?hullq=" + url.QueryEscape(detail.Name)
+		detail.ShipFitsURL = module.PublicFitsPath + "?hullq=" + url.QueryEscape(detail.Name)
 		rows, err := app.queries.ListPublicFitsForShip(ctx, db.ListPublicFitsForShipParams{ShipTypeID: typeID, Limit: 12})
 		if err != nil {
 			logging.Errorf("items: public fits for %d: %v", typeID, err)
 		}
 		userID := app.userID(ctx)
 		for _, row := range rows {
-			card := publicFitCardOf(db.ListPublicFitsRow(row), userID)
+			card := module.PublicFitCardOf(db.ListPublicFitsRow(row), userID)
 			card.Ship, card.ShipTypeID, card.Hull = "", 0, "" // the page is about the hull
 			detail.ShipFits = append(detail.ShipFits, card)
 		}
 		module.LinkPublicTags(detail.ShipFits)
-		module.ListFitContents(ctx, app.fitBuilder(), detail.ShipFits)
+		module.ListFitContents(ctx, app.FitBuilder(), detail.ShipFits)
 	}
 
 	detail.layoutTabs(r.URL.Query())
@@ -951,7 +966,7 @@ func (app *Application) buildItemTypeDetail(ctx context.Context, t db.SdeType, p
 		}
 	}
 	if itemCanHaveContracts(t, catID) {
-		detail.ContractSearchURL = "/contracts/search/?item_type=" + idString(typeID)
+		detail.ContractSearchURL = "/contracts/search/?item_type=" + module.IDString(typeID)
 	}
 
 	// Art: the render for a type with a model, its category's
@@ -968,12 +983,11 @@ func (app *Application) buildItemTypeDetail(ctx context.Context, t db.SdeType, p
 	// has no text for.
 	detail.DescState, detail.Description = app.itemDescription(ctx, typeID)
 	detail.HasDescription = detail.DescState == "ready"
-	detail.DescriptionPending = detail.DescState == "pending"
 
 	// CCP's adjusted price is kept strictly as the industry EIV fee base;
 	// CCP's guide average is never used or displayed as a price.
 	isShip := detail.Category != nil && detail.Category.ID == itemsheet.CategoryShip
-	if p, ok := app.valuationPrices(ctx)[typeID]; ok && isShip {
+	if p, ok := app.ValuationPrices(ctx)[typeID]; ok && isShip {
 		if p.AdjustedPrice > 0 {
 			detail.AdjustedPrice = esi.FormatISK(p.AdjustedPrice)
 		}
@@ -1017,7 +1031,6 @@ func (app *Application) buildItemTypeDetail(ctx context.Context, t db.SdeType, p
 	if used := app.buildItemUsedIn(ctx, typeID, pg.UsedIn); used != nil {
 		detail.UsedInSection = used
 		detail.UsedIn = used.Rows
-		detail.UsedInMore = used.Pager != nil
 	}
 	return detail
 }

@@ -18,16 +18,17 @@ package app
 // A send may then carry overrides on the lines API ("kind",
 // "system"). The site still reads the paste itself, under them
 // (postChatLinesWith); a send carrying one is also logged beside
-// what was detected, a labelled example for the
+// what was detected, a labeled example for the
 // classifier the residue corpus is building toward.
 // ---------------------------------------------------------------------------
 
 import (
 	"context"
-	json "github.com/goccy/go-json"
 	"net/http"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/intelchat"

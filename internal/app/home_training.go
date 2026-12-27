@@ -10,10 +10,12 @@ package app
 import (
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 // trainingEvent is one upcoming finish anywhere in a queue.
@@ -90,7 +92,7 @@ func (app *Application) buildTrainingWithin(ctx context.Context, bundles []*char
 		for _, entry := range live {
 			// The horizon is dated: an entry without a finish date
 			// (a paused queue) has no place on it.
-			finish, ok := parseRFC3339(entry.FinishDate)
+			finish, ok := module.ParseRFC3339(entry.FinishDate)
 			if !ok || (within > 0 && finish.After(now.Add(within))) {
 				continue
 			}
@@ -99,13 +101,13 @@ func (app *Application) buildTrainingWithin(ctx context.Context, bundles []*char
 			pending = append(pending, ev)
 		}
 	}
-	sort.SliceStable(pending, func(i, j int) bool { return pending[i].finish.Before(pending[j].finish) })
+	slices.SortStableFunc(pending, func(a, b trainingEvent) int { return a.finish.Compare(b.finish) })
 	w.IdleCount = len(w.Idle)
 	if len(pending) > trainingHorizonCap {
 		pending = pending[:trainingHorizonCap]
 	}
 	w.Events = pending
-	sort.Strings(w.Idle)
+	slices.Sort(w.Idle)
 	if len(w.Idle) > idleNamesCap {
 		w.IdleMore = len(w.Idle) - idleNamesCap
 		w.Idle = w.Idle[:idleNamesCap]
@@ -126,9 +128,9 @@ func (app *Application) trainingEventFor(ctx context.Context, b *charSnaps, entr
 		SkillID:  entry.SkillID,
 		Level:    esi.RomanLevel(entry.FinishedLevel),
 		LevelNum: entry.FinishedLevel,
-		Finish:   formatFinish(entry.FinishDate),
+		Finish:   humanize.MomentOf(entry.FinishDate),
 		FinishAt: finish.UTC().Format(time.RFC3339),
-		Left:     humanDuration(finish.Sub(now)),
+		Left:     humanize.Duration(finish.Sub(now)),
 		finish:   finish,
 	}
 }

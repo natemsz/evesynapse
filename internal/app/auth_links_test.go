@@ -1,6 +1,6 @@
 package app
 
-// Hermetic tests for the linking pass: the shared link helpers,
+// Hermetic tests for links between pages: the shared link helpers,
 // the public pilot page (+ its worker queue), the item details
 // page (+ its description queue), and the links kill contexts
 // use. Same two-layer approach as the other suites:
@@ -41,9 +41,6 @@ func TestLinkHelpers(t *testing.T) {
 		{"own char", charLink(viewer, own, "Fixture Ceo"), `<a href="/character/?character=90000001">Fixture Ceo</a>`},
 		{"stranger", charLink(viewer, stranger, "Member One"), `<a href="/pilot/?character=93300001">Member One</a>`},
 		{"char no id", charLink(viewer, 0, "NPC"), `NPC`},
-		{"kill own", killCharLink(viewer, own, "Fixture Ceo"), `<a href="/character/?character=90000001">Fixture Ceo</a>`},
-		{"kill stranger", killCharLink(viewer, stranger, "Member One"), `<a href="/pilot/?character=93300001">Member One</a>`},
-		{"kill no id", killCharLink(viewer, 0, "NPC"), `NPC`},
 		{"kill page", killPageLink(7001), `<a href="/intel/kill/7001/">View kill</a>`},
 		{"kill page none", killPageLink(0), ``},
 		{"name escaped", itemLink(item, `<b>"x"</b>`), `<a href="/items/type/34/">&lt;b&gt;&#34;x&#34;&lt;/b&gt;</a>`},
@@ -493,7 +490,7 @@ func TestKillmailAndWalletLinks(t *testing.T) {
 	mustContain(t, "/killmails/", body,
 		`href="/killmails/?character=90000001&amp;f=losses"`,
 		`href="/killmails/?character=90000001&amp;kill=7001"`,
-		`Your final blows 1`,
+		`Your final blows <span class="cnt">1</span>`,
 	)
 
 	// One kill in the inspector; a kill not on the viewer's own

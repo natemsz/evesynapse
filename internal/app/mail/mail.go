@@ -1,21 +1,21 @@
 package mail
 
 import (
+	"cmp"
 	"context"
 	"errors"
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/htmlsanitize"
-	"evesynapse/internal/humanize"
 	"fmt"
 	"html/template"
 	"net/http"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/htmlsanitize"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -59,6 +59,7 @@ type mailDetail struct {
 	Body    template.HTML // sanitized; never raw ESI HTML, game links mapped to EveSynapse pages
 	// Answering and fits:
 	Fits         []mailFit // fittings linked in the body, for the fitting tool
+	ReplyTo      string    // the sender, as the To box writes them
 	ReplyHref    string
 	ForwardHref  string
 	QuickSubject string
@@ -129,20 +130,20 @@ func (app *mod) handleMail(w http.ResponseWriter, r *http.Request) {
 	// Label set: names for header chips + the total unread count.
 	labelNames := make(map[int64]string)
 	var labels esi.MailLabels
-	if app.deps.LoadCorpSnapshot(ctx, active.CharacterID, esi.SnapMailLabels, &labels) {
+	if app.deps.LoadSnapshot(ctx, active.CharacterID, esi.SnapMailLabels, &labels) {
 		view.UnreadCount = labels.TotalUnreadCount
 		view.UnreadKnown = true
 		for _, l := range labels.Labels {
 			labelNames[l.LabelID] = l.Name
 			view.LabelChips = append(view.LabelChips, mailLabelChip{ID: l.LabelID, Name: l.Name, Unread: l.UnreadCount})
 		}
-		sort.Slice(view.LabelChips, func(i, j int) bool { return view.LabelChips[i].Name < view.LabelChips[j].Name })
+		slices.SortFunc(view.LabelChips, func(a, b mailLabelChip) int { return cmp.Compare(a.Name, b.Name) })
 	}
 
 	// Mailing-list names resolve body recipients.
 	listNames := make(map[int64]string)
 	var lists esi.MailLists
-	if app.deps.LoadCorpSnapshot(ctx, active.CharacterID, esi.SnapMailLists, &lists) {
+	if app.deps.LoadSnapshot(ctx, active.CharacterID, esi.SnapMailLists, &lists) {
 		for _, l := range lists {
 			listNames[l.MailingListID] = l.Name
 		}
@@ -169,7 +170,7 @@ func (app *mod) handleMail(w http.ResponseWriter, r *http.Request) {
 			}
 			chLabels := make(map[int64]string)
 			var ls esi.MailLabels
-			if app.deps.LoadCorpSnapshot(ctx, ch.CharacterID, esi.SnapMailLabels, &ls) {
+			if app.deps.LoadSnapshot(ctx, ch.CharacterID, esi.SnapMailLabels, &ls) {
 				total += ls.TotalUnreadCount
 				for _, l := range ls.Labels {
 					chLabels[l.LabelID] = l.Name
@@ -181,7 +182,7 @@ func (app *mod) handleMail(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		view.UnreadCount, view.UnreadKnown = total, true
-		sort.SliceStable(view.Rows, func(a, b int) bool { return view.Rows[a].Stamp > view.Rows[b].Stamp })
+		slices.SortStableFunc(view.Rows, func(a, b mailRow) int { return cmp.Compare(b.Stamp, a.Stamp) })
 		if len(view.Rows) > maxAllRows {
 			view.Rows = view.Rows[:maxAllRows]
 		}
@@ -193,7 +194,7 @@ func (app *mod) handleMail(w http.ResponseWriter, r *http.Request) {
 		view.DetailID = mailID
 		view.CanMarkRead = module.CharacterHasScope(active, module.MailOrganizeScope)
 		var mail esi.Mail
-		if app.deps.LoadCorpSnapshot(ctx, active.CharacterID, esi.MailBodyKind(mailID), &mail) {
+		if app.deps.LoadSnapshot(ctx, active.CharacterID, esi.MailBodyKind(mailID), &mail) {
 			detail := &mailDetail{
 				Subject: mail.Subject,
 				From:    app.deps.DisplayCharacter(ctx, mail.From),
@@ -205,6 +206,7 @@ func (app *mod) handleMail(w http.ResponseWriter, r *http.Request) {
 			bq := r.URL.Query()
 			bq.Del("sent")
 			back := r.URL.Path + "?" + bq.Encode()
+			detail.ReplyTo = address(detail.From, recipientKinds["character"])
 			detail.ReplyHref = replyHref(active.CharacterID, detail, back)
 			detail.ForwardHref = forwardHref(active.CharacterID, detail, plainBody(mail.Body), back)
 			detail.QuickSubject = prefixSubject("Re: ", mail.Subject)
@@ -312,7 +314,8 @@ func (app *mod) handleMailMarkRead(w http.ResponseWriter, r *http.Request) {
 type mailComposeView struct {
 	CharacterID   int64
 	CharacterName string
-	To            string // sticky recipient name on error
+	To            string // the recipients so far, separated by commas
+	Contacts      []contact
 	Subject       string // sticky subject on error
 	Body          string // sticky body on error
 	Error         string // send failure, user-safe
@@ -339,6 +342,7 @@ func (app *mod) handleMailCompose(w http.ResponseWriter, r *http.Request) {
 	data.MailChars = links
 	q := r.URL.Query()
 	data.MailCompose = &mailComposeView{
+		Contacts:      app.contactBook(ctx, active.CharacterID),
 		CharacterID:   active.CharacterID,
 		CharacterName: active.Name,
 		NeedsRelink:   !module.CharacterHasScope(active, module.MailSendScope),
@@ -350,16 +354,8 @@ func (app *mod) handleMailCompose(w http.ResponseWriter, r *http.Request) {
 	app.deps.Render(ctx, w, http.StatusOK, "compose.html", data)
 }
 
-// mailRecipientResolution is the /universe/ids/ subset we need to
-// address mail: characters, corporations, alliances.
-type mailRecipientResolution struct {
-	Characters   []esi.UniverseIDEntry `json:"characters"`
-	Corporations []esi.UniverseIDEntry `json:"corporations"`
-	Alliances    []esi.UniverseIDEntry `json:"alliances"`
-}
-
-// handleMailSend serves POST /mail/send/: resolve the recipient
-// name, then POST /characters/{id}/mail/. A 403 means the character
+// handleMailSend serves POST /mail/send/: resolve the recipients'
+// names, then POST /characters/{id}/mail/. A 403 means the character
 // was linked before the send_mail scope existed.
 func (app *mod) handleMailSend(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -369,7 +365,7 @@ func (app *mod) handleMailSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	charID, _ := strconv.ParseInt(r.Form.Get("character"), 10, 64)
-	toName := strings.TrimSpace(r.Form.Get("to"))
+	names := recipientNames(slices.Concat(r.Form["to"], r.Form["contact"])...)
 	subject := strings.TrimSpace(r.Form.Get("subject"))
 	body := r.Form.Get("body")
 
@@ -379,7 +375,7 @@ func (app *mod) handleMailSend(w http.ResponseWriter, r *http.Request) {
 		data.MailChars = links
 	}
 	view := &mailComposeView{
-		CharacterID: charID, To: toName, Subject: subject, Body: body,
+		CharacterID: charID, To: strings.Join(names, ", "), Subject: subject, Body: body,
 		Back: safeBack(r.Form.Get("back")),
 	}
 	if active.CharacterID != 0 {
@@ -401,7 +397,8 @@ func (app *mod) handleMailSend(w http.ResponseWriter, r *http.Request) {
 		fail(module.RelinkNotice(ch.Name, "send mail"))
 		return
 	}
-	if toName == "" {
+	view.Contacts = app.contactBook(ctx, charID)
+	if len(names) == 0 {
 		fail("Enter a recipient.")
 		return
 	}
@@ -414,30 +411,20 @@ func (app *mod) handleMailSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Resolve the recipient name to an ID + type.
-	var res mailRecipientResolution
-	if err := app.deps.PostESIPublic(ctx, "/universe/ids/", []string{toName}, &res); err != nil {
-		logging.Errorf("mail send: resolve %q: %v", toName, err)
-		fail("Could not resolve recipient " + toName + ". Check the spelling.")
+	to, refusal, err := app.recipientsFor(ctx, names)
+	if err != nil {
+		logging.Errorf("mail send: resolve %d names: %v", len(names), err)
+		fail("Could not look up the recipients. Check the spelling and try again.")
 		return
 	}
-	var recipientID int64
-	var recipientType string
-	switch {
-	case len(res.Characters) > 0:
-		recipientID, recipientType = res.Characters[0].ID, "character"
-	case len(res.Corporations) > 0:
-		recipientID, recipientType = res.Corporations[0].ID, "corporation"
-	case len(res.Alliances) > 0:
-		recipientID, recipientType = res.Alliances[0].ID, "alliance"
-	default:
-		fail("No character, corporation, or alliance named " + toName + " found.")
+	if refusal != "" {
+		fail(refusal)
 		return
 	}
 
 	// approved_cost: EVE charges a small fee per recipient; 100k
-	// ISK approved headroom covers any normal mail.
-	if err := app.deps.SendEVEMail(ctx, ch, recipientID, recipientType, subject, body, 100000); err != nil {
+	// ISK approved headroom each covers any normal mail.
+	if err := app.deps.SendEVEMail(ctx, ch, to, subject, body, 100000*len(to)); err != nil {
 		if errors.Is(err, module.ErrMailToken) {
 			fail("Could not reach EVE. Sign in again if it keeps failing.")
 			return
@@ -448,7 +435,7 @@ func (app *mod) handleMailSend(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		logging.Errorf("mail send: character %d: %v", charID, err)
-		fail("EVE refused the mail" + app.deps.ESIRefusalDetail(err) + ". Check the recipient and try again.")
+		fail("EVE refused the mail" + app.deps.ESIRefusalDetail(err) + ". Check the recipients and try again.")
 		return
 	}
 	// Sent from a mail (a reply, a forward, the quick reply): back to

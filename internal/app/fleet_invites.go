@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -52,7 +53,7 @@ func (app *Application) fleetInviteSender(ctx context.Context, bossID int64) (to
 	if bossID == 0 {
 		return "", "", ""
 	}
-	name = app.displayCharacter(ctx, bossID)
+	name = app.DisplayCharacter(ctx, bossID)
 	ch, err := app.queries.GetCharacter(ctx, bossID)
 	if err != nil || !app.characterMaySync(ctx, ch) {
 		return "", name, name + " is not signed in to EveSynapse, so invites cannot go out from here."
@@ -216,7 +217,9 @@ func (app *Application) handleFleetReady(w http.ResponseWriter, r *http.Request)
 	for _, c := range a.Signers {
 		allowed = allowed || c.CharacterID == characterID
 	}
-	defer func() { http.Redirect(w, r, fmt.Sprintf("%s?as=%d", opURL(op.ID), characterID), http.StatusSeeOther) }()
+	defer func() {
+		http.Redirect(w, r, fmt.Sprintf("%s?as=%d", module.OpURL(op.ID), characterID), http.StatusSeeOther)
+	}()
 	if !allowed || !fleetLiveOpen(op, time.Now()) {
 		app.flash(ctx, "You can say you are ready only while the fleet runs, for a character signed up to it.")
 		return

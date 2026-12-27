@@ -4,14 +4,14 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"math"
 	"regexp"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
@@ -41,7 +41,7 @@ import (
 // cargo: listed, never simulated.
 // ---------------------------------------------------------------------------
 
-// fitSlotFamily names, in editor display order.
+// The slot families, in editor display order.
 const (
 	FitFamilyHigh      = "high"
 	FitFamilyMedium    = "medium"
@@ -252,13 +252,7 @@ func SanitizeFitDoc(doc *FitDoc, snap ...*fit.Snapshot) {
 			it.Qty = 10000
 		}
 		if it.Active != nil {
-			a := *it.Active
-			if a < 0 {
-				a = 0
-			}
-			if a > it.Qty {
-				a = it.Qty
-			}
+			a := min(max(*it.Active, 0), it.Qty)
 			it.Active = &a
 		}
 		var bpVal FitBlueprintFacts
@@ -788,14 +782,12 @@ type FitVisualSlot struct {
 	// offers one on an unloaded slot too.
 	TakesCharge bool
 	// State is the module's resolved state ("" for stateless
-	// kinds); ValidStates the states the tooltip may offer;
-	// StatesCSV the comma-joined valid list for the data
-	// attribute; TipKey ("typeID:ordinal") identifies the
+	// kinds); StatesCSV the states the tooltip may offer, joined
+	// by commas; TipKey ("typeID:ordinal") identifies the
 	// instance for state changes.
-	State       string
-	ValidStates []string
-	StatesCSV   string
-	TipKey      string
+	State     string
+	StatesCSV string
+	TipKey    string
 }
 
 // FitVisualView is the ship render with module slots arranged
@@ -963,7 +955,7 @@ type FitTipLine struct {
 	Label string
 	Value string
 	Class string
-	Kind  string // the glyph and colour the figure wears (itemsheet.KindForLabel)
+	Kind  string // the glyph and color the figure wears (itemsheet.KindForLabel)
 }
 
 // FitChipSub is a module row's one-line summary: its first two
@@ -1087,11 +1079,7 @@ func fitTipLinesInstance(res *fit.Result, snap *fit.Snapshot, typeID, itemID int
 	var lines []FitTipLine
 	add := func(label, value, class string) {
 		if len(lines) < FitTipMaxLines {
-			kind := itemsheet.KindForLabel(label)
-			if kind == "" && strings.HasPrefix(class, "res-") {
-				kind = "bonus" // a resist bonus row
-			}
-			lines = append(lines, FitTipLine{label, value, class, kind})
+			lines = append(lines, FitTipLine{label, value, class, itemsheet.KindForLabel(label)})
 		}
 	}
 	// A subsystem's mark on the hull: the slots and hardpoints it
@@ -1386,13 +1374,8 @@ func FitTipNum3(v float64) string {
 // result and the document's own lines: one circle per slot,
 // filled circles carrying their module, positioned on arcs around
 // the ship render. Positions are precomputed here so the template
-// stays declarative. snap may be nil (tests); then the tooltip
-// figures stay empty.
-func FitBuildVisual(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf map[int64]string, nameOf func(int64) string, supportsSubsystems bool) *FitVisualView {
-	return fitBuildVisualWithAbyssal(res, doc, snap, familyOf, nameOf, supportsSubsystems, nil)
-}
-
-func fitBuildVisualWithAbyssal(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf map[int64]string, nameOf func(int64) string, supportsSubsystems bool, abyssal map[int64]AbyssalFitItem) *FitVisualView {
+// stays declarative. A nil snap leaves the tooltip figures empty.
+func FitBuildVisual(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf map[int64]string, nameOf func(int64) string, supportsSubsystems bool, abyssal map[int64]AbyssalFitItem) *FitVisualView {
 	v := &FitVisualView{ShipID: doc.ShipTypeID, ShipName: nameOf(doc.ShipTypeID)}
 	maxOf := map[string]int{
 		FitFamilyHigh:   res.HighSlots,
@@ -1504,7 +1487,6 @@ func fitBuildVisualWithAbyssal(res *fit.Result, doc *FitDoc, snap *fit.Snapshot,
 				s.Ordinal = pm.Ordinal
 				if snap != nil {
 					if vs := fit.ModuleValidStates(snap, dogmaTypeID); len(vs) > 0 {
-						s.ValidStates = vs
 						s.StatesCSV = strings.Join(vs, ",")
 					}
 				}
@@ -1793,7 +1775,7 @@ func (r FitResistRow) ResistRow() itemsheet.ResistRow {
 }
 
 // FitResistCell is one resist chip: its damage type (the chip's
-// colour), its text, its fill (0..100) and its FitFigure key.
+// color), its text, its fill (0..100) and its FitFigure key.
 type FitResistCell struct {
 	Kind string // "em", "th", "kin", "exp"
 	Text string
@@ -1936,14 +1918,13 @@ type FitStatsView struct {
 	Structure bool
 	FullPower bool
 	Power     string
-	FuelHour  string
 	FuelDay   string
 	FuelStart string
 	DamageCap string
 }
 
 // FitDamageSource is one source of the fit's damage, drawn as its
-// glyph with the figures: Kind names the glyph and colour, Label is
+// glyph with the figures: Kind names the glyph and color, Label is
 // its name for the tooltip and screen readers, DPS and Volley are
 // formatted figures, Volley "" when the source has none.
 type FitDamageSource struct {
@@ -2029,8 +2010,6 @@ type FitMissingSkill struct {
 	Need int
 }
 
-// FitSimView is the workbench fragment (and its server-rendered
-// first paint inside the Fittings page).
 // FitCloneOption is one entry in the editor's Clone dropdown:
 // the active clone (ID 0) or one of the pilot's jump clones.
 type FitCloneOption struct {
@@ -2051,6 +2030,8 @@ type FitImplantSlot struct {
 	Missing    bool
 }
 
+// FitSimView is the workbench fragment (and its server-rendered
+// first paint inside the Fittings page).
 type FitSimView struct {
 	// ReadOnly renders the workbench as a mirror (public fit pages):
 	// same look, no editing affordances (fit_workbench.html).
@@ -2141,7 +2122,7 @@ func (v *FitSimView) WithStaticHologram() *FitSimView {
 	return &out
 }
 
-// fitTypeIDs collects every type a fit document touches.
+// FitDocTypeIDs collects every type a fit document touches.
 func FitDocTypeIDs(doc *FitDoc) []int64 {
 	ids := []int64{doc.ShipTypeID}
 	for _, it := range doc.Items {
@@ -2238,7 +2219,7 @@ func (app *Builder) FitPilotImplants(ctx context.Context, pilotID, cloneID int64
 		loc := app.env.LocationTitle(ctx, c.LocationID, c.LocationType)
 		clones = append(clones, FitCloneOption{
 			ID:       c.JumpCloneID,
-			Name:     name + " — " + loc,
+			Name:     name + " · " + loc,
 			Implants: len(c.Implants),
 		})
 	}
@@ -2253,8 +2234,6 @@ func (app *Builder) FitPilotImplants(ctx context.Context, pilotID, cloneID int64
 	return ids, effectiveClone, clones, ""
 }
 
-// BuildFitSimView runs the engine for one document and pilot and
-// shapes the result for the workbench template. pilotID 0 = All V.
 // ShipSupportsSubsystems reports whether the hull can fit
 // subsystems. The four subsystem slots are a class rule, not a
 // hull attribute, so the data-driven signal is the ship's SDE
@@ -2268,6 +2247,8 @@ func (app *Builder) ShipSupportsSubsystems(ctx context.Context, snap *fit.Snapsh
 	return names[gid] == "Strategic Cruiser"
 }
 
+// BuildFitSimView runs the engine for one document and pilot and
+// shapes the result for the workbench template. pilotID 0 = All V.
 func (app *Builder) BuildFitSimView(ctx context.Context, doc *FitDoc, pilotID int64, pilotLabel string, cloneID int64) *FitSimView {
 	view := &FitSimView{PilotID: pilotID, FitName: doc.Name}
 	state, _ := json.Marshal(doc)
@@ -2359,7 +2340,7 @@ func (app *Builder) BuildFitSimView(ctx context.Context, doc *FitDoc, pilotID in
 	view.Groups = fitBuildGroupsWithAbyssal(res, doc, snap, familyOf, nameOf, view.SupportsSubsystems, run.Abyssal)
 	view.Cost = app.FitCost(ctx, doc, func(id int64) string { return familyOf[id] })
 	view.Cost.Multibuy = FitMultibuy(doc, func(id int64) string { return names[id] })
-	view.Visual = fitBuildVisualWithAbyssal(res, doc, snap, familyOf, nameOf, view.SupportsSubsystems, run.Abyssal)
+	view.Visual = FitBuildVisual(res, doc, snap, familyOf, nameOf, view.SupportsSubsystems, run.Abyssal)
 	view.DroneBWNum = res.DroneBandwidth
 	view.DroneBayNum = res.DroneBayCapacity
 	view.FighterTubesNum = res.FighterTubes
@@ -2819,7 +2800,7 @@ func FitMissingList(ctx context.Context, app *Builder, snap *fit.Snapshot, doc *
 		}
 		out = append(out, FitMissingSkill{Name: name, Have: levels[skillID], Need: int(need[skillID])})
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	slices.SortFunc(out, func(a, b FitMissingSkill) int { return cmp.Compare(a.Name, b.Name) })
 	return out
 }
 
@@ -2944,7 +2925,7 @@ func fitBuildGroupsWithAbyssal(res *fit.Result, doc *FitDoc, snap *fit.Snapshot,
 		chips[fam] = append(chips[fam], chip)
 	}
 	for fam := range chips {
-		sort.Slice(chips[fam], func(i, j int) bool { return chips[fam][i].Name < chips[fam][j].Name })
+		slices.SortFunc(chips[fam], func(a, b FitSlotChip) int { return cmp.Compare(a.Name, b.Name) })
 	}
 	mk := func(key, label string, used, max int, hasMax bool) FitSlotGroup {
 		if hasMax && max > 8 {
@@ -3132,7 +3113,7 @@ func (app *Builder) fitBuildChargeSetsAbyssal(ctx context.Context, doc *FitDoc, 
 		set := FitChargeSet{WeaponID: it.TypeID, WeaponName: nameOf(it.TypeID)}
 		selected := doc.Charges[it.TypeID]
 		if n := min(it.Qty, maxFittedPerLine); n > 1 {
-			for i := 0; i < n; i++ {
+			for i := range n {
 				id := doc.ChargeAt(&it, i)
 				own := i < len(it.Charges) && it.Charges[i] > 0
 				inst := FitChargeInstance{Index: i, Num: i + 1, ID: id, Own: own}
@@ -3165,7 +3146,7 @@ func (app *Builder) fitBuildChargeSetsAbyssal(ctx context.Context, doc *FitDoc, 
 		}
 		sets = append(sets, set)
 	}
-	sort.Slice(sets, func(i, j int) bool { return sets[i].WeaponName < sets[j].WeaponName })
+	slices.SortFunc(sets, func(a, b FitChargeSet) int { return cmp.Compare(a.WeaponName, b.WeaponName) })
 	return sets
 }
 
@@ -3235,7 +3216,7 @@ func FitPlainNotes(raw []string, by []int64, nameOf func(int64) string) []string
 	}
 	turrets = slices.DeleteFunc(turrets, func(id int64) bool { return slices.Contains(refused, id) })
 	launchers = slices.DeleteFunc(launchers, func(id int64) bool { return slices.Contains(refused, id) })
-	sort.Strings(misfits)
+	slices.Sort(misfits)
 	for _, m := range misfits {
 		add(m)
 	}
@@ -3323,12 +3304,7 @@ func FitSeconds(secs float64) string {
 // FitResist renders a resonance as a resist percentage.
 func FitResist(resonance float64) string {
 	pct := (1 - resonance) * 100
-	if pct < 0 {
-		pct = 0
-	}
-	if pct > 100 {
-		pct = 100
-	}
+	pct = min(max(pct, 0), 100)
 	return FitFmt1(pct) + "%"
 }
 
@@ -3645,7 +3621,6 @@ func fitStructureStats(st *FitStatsView, res *fit.Result) {
 	if res.FullPower {
 		st.Power = "Full power"
 	}
-	st.FuelHour = FitFmt1(res.FuelPerHour)
 	st.FuelDay = FitFmt1(res.FuelPerHour * 24)
 	st.FuelStart = FitFmt1(res.FuelToStart)
 	st.SlotLine += fmt.Sprintf(" · Services %d/%d", res.ServiceSlotsUsed, res.ServiceSlots)
@@ -4270,7 +4245,7 @@ type FitCostView struct {
 	Unpriced int // lines no house price source knows (hull included)
 	// BuildPriced is true when any part of the total was
 	// priced at the build-cost tier (the house order's last
-	// resort, my ruling 2026-11-12): pages asterisk the
+	// resort): pages asterisk the
 	// total and label it, so the figure never poses as a
 	// market price.
 	BuildPriced bool
@@ -4293,12 +4268,11 @@ type FitCostLine struct {
 	Build bool    // the part's value includes build-cost-tier money
 }
 
-// HouseValue is one type's price in the house order (the
-// application's houseValues: The Forge's own swept price while fresh,
-// then the stored estimate, then the labeled outside fallback inside
-// its expiry, then the own price however old, then the build cost),
-// with which tier spoke and how old it is. Build and Estimate are the
-// tiers a fit view marks.
+// HouseValue is one type's price in the house order (The Forge's own
+// swept price while fresh, then the stored estimate, then the labeled
+// outside fallback inside its expiry, then the own price however old,
+// then the build cost), with which tier spoke and how old it is. Build
+// and Estimate are the tiers a fit view marks.
 type HouseValue struct {
 	Unit     float64
 	Tier     string // the appraisal tier name (module.AppraisalTier*)
@@ -4412,32 +4386,19 @@ func (app *Builder) FitCost(ctx context.Context, doc *FitDoc, familyOf func(int6
 	return c
 }
 
-// FitMultibuy is the fit as the game's multibuy window takes it: one
-// "name<TAB>quantity" line per type, the hull first, then every item
-// on or in the ship in fit order, a type's lines summed (cargo
-// included). Types without a known name are left out.
+// FitMultibuy is the fit as the game's Multibuy window takes it: the hull
+// first, then every item on or in the ship in fit order, cargo included.
+// Types without a known name are left out.
 func FitMultibuy(doc *FitDoc, nameOf func(int64) string) string {
 	if doc == nil || doc.ShipTypeID == 0 {
 		return ""
 	}
-	qty := map[int64]int{doc.ShipTypeID: 1}
-	order := []int64{doc.ShipTypeID}
+	var list humanize.Multibuy
+	list.Add(nameOf(doc.ShipTypeID), 1)
 	for _, it := range doc.Items {
-		if it.Qty <= 0 {
-			continue
-		}
-		if _, seen := qty[it.TypeID]; !seen {
-			order = append(order, it.TypeID)
-		}
-		qty[it.TypeID] += it.Qty
+		list.Add(nameOf(it.TypeID), int64(it.Qty))
 	}
-	var b strings.Builder
-	for _, id := range order {
-		if name := nameOf(id); name != "" {
-			b.WriteString(name + "\t" + strconv.Itoa(qty[id]) + "\n")
-		}
-	}
-	return strings.TrimRight(b.String(), "\n")
+	return list.String()
 }
 
 // fitCostPart is the cost part a line counts toward.

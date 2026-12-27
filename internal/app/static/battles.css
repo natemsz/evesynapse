@@ -5,18 +5,19 @@
  *
  * The report's one loud element is the strip: the damage chart and the
  * timeline lanes under it share a time axis, and the picked moment's
- * window lights across both. Every colour is a theme token, so the
- * faction schemes recolour the page with the rest of the site:
+ * window lights across both. Every color is a theme token, so the
+ * faction schemes recolor the page with the rest of the site:
  *
  *   damage out      --gold        the pilot's own fire (accent and
  *                                 danger sit too close to tell the
  *                                 two damage lines apart)
- *   damage in       --danger      what hit the pilot
- *   repairs         --kept        repairs either way
+ *   damage in       --bad         what hit the pilot
+ *   repairs         --good        repairs either way
  *   energy warfare  --bt-cap      a cool slate from --recycled, the one
  *                                 cold tone on a warm page: capacitor
  *                                 drained is a different kind of harm
- *   kills           --success     losses wear --danger, as badges do
+ *   kills           --gold        what the pilot's own fire did; losses
+ *                                 wear --bad
  *   tackle          --text-bright hollow: an attempt, not damage
  */
 
@@ -26,11 +27,11 @@
 .bt,
 #spark-layer.bt-card {
   --bt-out: var(--gold);
-  --bt-in: var(--danger);
-  --bt-rep: var(--kept);
+  --bt-in: var(--bad);
+  --bt-rep: var(--good);
   --bt-cap: color-mix(in srgb, var(--recycled) 55%, var(--text));
-  --bt-kill: var(--success);
-  --bt-loss: var(--danger);
+  --bt-kill: var(--gold);
+  --bt-loss: var(--bad);
   --bt-tackle: var(--text-bright);
   --bt-gut: 5.75rem;
 }
@@ -48,25 +49,18 @@
 .bt-neg { color: var(--bt-loss); }
 .bt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* --- Tiles: each figure wears its line's colour --- */
+/* --- Tiles: each figure wears its line's color --- */
 .bt-stat-out { --l-stat-color: var(--bt-out); }
 .bt-stat-in,
 .bt-stat-neg { --l-stat-color: var(--bt-in); }
 .bt-stat-rep { --l-stat-color: var(--bt-rep); }
 .bt-stat-cap { --l-stat-color: var(--bt-cap); }
-.bt-stat-pos { --l-stat-color: var(--bt-kill); }
+.bt-stat-pos { --l-stat-color: var(--good); }
 
 /* --- Result pill (index rows, report head) --- */
-.bt-result {
-  display: inline-block;
-  padding: 0.05rem 0.5rem;
-  border: 1px solid currentColor;
-  border-radius: var(--r-xs);
-  text-decoration: none;
-  vertical-align: 0.08em;
-}
+.bt-result { display: inline-block; text-decoration: none; vertical-align: 0.08em; }
 .bt-result:hover { text-decoration: none; background: color-mix(in srgb, currentColor 12%, transparent); }
-.bt-result-kill { color: var(--bt-kill); }
+.bt-result-kill { color: var(--good); }
 .bt-result-loss { color: var(--bt-loss); }
 .bt-result-nokill { color: var(--muted-2); }
 
@@ -90,7 +84,7 @@
 }
 .bt-add[open] > .bt-add-sum { margin-bottom: var(--space-3); }
 .bt-add-form { display: flex; flex-direction: column; gap: var(--space-2); }
-/* The drop target sits in its own box so the phone sheet's labelled
+/* The drop target sits in its own box so the phone sheet's labeled
    form rows (phone.css) leave this form's column alone. */
 .bt-drop {
   position: relative;
@@ -119,33 +113,11 @@
 /* The input covers the target, so a click or a drop anywhere on it
    lands on the file picker; it stays focusable for the keyboard. */
 .bt-drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.bt-field { display: flex; flex-direction: column; gap: 0.25rem; }
-.bt-field > span {
-  font-family: var(--font-display);
-  font-weight: var(--fw-display);
-  font-size: var(--fs-2xs);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted-2);
-}
-.bt-add-form textarea,
-.bt-field select {
-  max-width: 100%;
-  padding: 0.4rem 0.55rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-xs);
-  background: var(--input-bg);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-sm);
-}
 .bt-add-form textarea { width: 100%; min-height: 7rem; font-family: var(--font-mono); resize: vertical; }
-.bt-add-form textarea:focus,
-.bt-field select:focus { outline: none; border-color: var(--accent); }
 .bt-add-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
 .bt-add-row .btn { margin-left: auto; }
 @container page (width < 34rem) {
-  .bt-add-row .bt-field,
+  .bt-add-row .field,
   .bt-add-row .btn { flex: 1 1 100%; margin-left: 0; }
 }
 
@@ -154,8 +126,8 @@
 .bt-q { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem var(--space-2); }
 .bt-q-name { color: var(--text-bright); overflow-wrap: anywhere; }
 .bt-q-state { color: var(--muted-2); }
-.bt-q-wait .bt-q-state { color: var(--gold); }
-.bt-q-fail .bt-q-state { color: var(--danger); }
+.bt-q-wait .bt-q-state { color: var(--warn); }
+.bt-q-fail .bt-q-state { color: var(--bad); }
 .bt-q time { margin-left: auto; }
 
 /* Lines: the chart, the moment's sparkline and the list's trend
@@ -171,7 +143,7 @@
 
 /* --- The strip: chart, lanes and the time axis on one grid --- */
 .bt-strip-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-3); }
-.bt-strip-head .bt-h { margin: 0; }
+.bt-strip-head > h2 { margin: 0; }
 .bt-key,
 .bt-qkey { display: flex; flex-wrap: wrap; gap: 0.3rem var(--space-3); margin: 0; padding: 0; list-style: none; color: var(--muted-2); font-size: var(--fs-xs); }
 .bt-key li::before { content: ""; display: inline-block; width: 0.9rem; height: 2px; margin-right: 0.4rem; vertical-align: middle; background: currentColor; }
@@ -240,16 +212,10 @@
 
 /* --- The moment panel and the findings beside it --- */
 .bt-pair { --l-side: 21rem; --l-main-min: 58%; align-items: flex-start; }
-.bt-moment { scroll-margin-top: calc(var(--l-top, var(--sticky-top)) + var(--space-3)); transition: opacity 0.15s ease; }
+.bt-moment { scroll-margin-top: calc(var(--l-top) + var(--space-3)); transition: opacity var(--t-quick) ease; }
 .bt-moment[aria-busy="true"] { opacity: 0.55; }
 .bt-mhead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-.bt-chip {
-  padding: 0.1rem 0.55rem;
-  border: 1px solid var(--bt-c, var(--muted-2));
-  border-radius: var(--r-sm);
-  color: var(--bt-c, var(--muted-2));
-  background: color-mix(in srgb, var(--bt-c, var(--muted-2)) 12%, transparent);
-}
+.bt-chip { color: var(--bt-c, var(--muted-2)); }
 .bt-chip-kill { --bt-c: var(--bt-kill); }
 .bt-chip-loss { --bt-c: var(--bt-loss); }
 .bt-chip-tackle { --bt-c: var(--bt-tackle); }
@@ -318,7 +284,7 @@
 .bt-share-n { color: var(--muted-2); font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .bt-whole { --l-min: 30rem; }
 
-/* Each table's bars take the colour of what it counts. */
+/* Each table's bars take the color of what it counts. */
 [aria-labelledby="bt-in-h"] { --bt-c: var(--bt-in); }
 [aria-labelledby="bt-out-h"] { --bt-c: var(--bt-out); }
 [aria-labelledby="bt-rep-h"] { --bt-c: var(--bt-rep); }
@@ -343,7 +309,7 @@
 
 /* --- Application: hit quality, worst to best, cold to hot --- */
 .bt-app,
-#spark-layer.bt-card { --q-miss: color-mix(in srgb, var(--muted) 45%, transparent); --q-graze: color-mix(in srgb, var(--bt-cap) 80%, transparent); --q-glance: var(--recycled); --q-hit: color-mix(in srgb, var(--success) 55%, var(--muted)); --q-pen: var(--success); --q-smash: var(--gold); --q-wreck: var(--text-bright); }
+#spark-layer.bt-card { --q-miss: color-mix(in srgb, var(--muted) 45%, transparent); --q-graze: color-mix(in srgb, var(--bt-cap) 80%, transparent); --q-glance: var(--recycled); --q-hit: color-mix(in srgb, var(--good) 55%, var(--muted)); --q-pen: var(--good); --q-smash: var(--gold); --q-wreck: var(--text-bright); }
 .bt-q-h { width: 28%; }
 .bt-qbar { display: block; width: 100%; min-width: 6rem; height: 0.55rem; border-radius: 999px; overflow: hidden; }
 .bt-qbar .q-miss,
@@ -377,14 +343,6 @@
   .bt-moment { transition: none; }
 }
 
-/* --- Show all: a long table's rest, and the control that opens it --- */
-.bt-more { margin-top: var(--space-2); }
-.bt-more[aria-expanded="true"] .bt-more-c,
-.bt-more:not([aria-expanded="true"]) .bt-more-o { display: none; }
-.bt-more:not([data-expand-bound]) { display: none; }
-/* Card-mode tables give their bodies a display of their own; a
-   closed Show all body stays closed. */
-.bt [data-wmore][hidden] { display: none !important; }
 /* The hidden attribute hides HTML on its own, but not an SVG part:
    the chart's cursor, its band and a zoom's dragged window. */
 .bt svg [hidden] { display: none; }

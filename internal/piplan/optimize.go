@@ -1,10 +1,11 @@
 package piplan
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"math"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -164,7 +165,7 @@ type planetClass struct {
 	cols     []column
 }
 
-// basicRaw is a basic factory's raw use and P1 output per hour.
+// A basic factory's raw use and P1 output per hour.
 const (
 	basicRawPerHour = 6000.0
 	basicP1PerHour  = 40.0
@@ -195,7 +196,7 @@ func (r *Request) extractionColumn(cl *planetClass, raws []string, p2 string) (c
 			rawRate[raw] += ECUOutputPerHour(pk, heads, r.ProgramHours)
 		}
 		out := map[string]float64{}
-		names := sortedKeys(rawRate)
+		names := slices.Sorted(maps.Keys(rawRate))
 		for _, raw := range names {
 			p1, ok := p1ForRaw[raw]
 			if !ok {
@@ -282,7 +283,7 @@ func (r *Request) factoryColumns(cl *planetClass, advProduct, htProduct string, 
 		})
 	}
 	// Keep the Pareto front only.
-	sort.Slice(cols, func(i, j int) bool { return cols[i].ht < cols[j].ht })
+	slices.SortFunc(cols, func(a, b column) int { return cmp.Compare(a.ht, b.ht) })
 	var front []column
 	for i, c := range cols {
 		dominated := false
@@ -346,7 +347,7 @@ func (r *Request) keepColumn(cl *planetClass, inChain map[string]bool) column {
 			}
 		}
 	}
-	for _, raw := range sortedKeys(rawRate) {
+	for _, raw := range slices.Sorted(maps.Keys(rawRate)) {
 		p1, ok := p1ForRaw[raw]
 		if !ok || !inChain[p1] {
 			continue
@@ -376,7 +377,7 @@ func specOf(c *Colony) ColonySpec {
 			count[p.Product]++
 		}
 	}
-	for _, k := range sortedKeys(count) {
+	for _, k := range slices.Sorted(maps.Keys(count)) {
 		spec.Factories = append(spec.Factories, FactorySpec{Product: k, Count: count[k]})
 	}
 	return spec
@@ -460,7 +461,7 @@ func buildPlanSlotPool(chars []Character) planSlotPool {
 	for l := range p.nAt {
 		p.levels = append(p.levels, l)
 	}
-	sort.Ints(p.levels)
+	slices.Sort(p.levels)
 	return p
 }
 
@@ -582,7 +583,7 @@ func populateClassColumns(req Request, classes []*planetClass, chain []string, i
 				}
 			}
 			if len(raws) == len(s.Inputs) {
-				sort.Strings(raws)
+				slices.Sort(raws)
 				if col, ok := req.extractionColumn(cl, raws, c); ok {
 					cl.cols = append(cl.cols, col)
 				}
@@ -681,7 +682,7 @@ func (pm *planMILP) addColonyVars(req Request, classes []*planetClass, pool plan
 		}
 	}
 	// In target mode the colony count (with a twentieth of a colony
-	// per structure edited) is minimised first, on its own, and ISK
+	// per structure edited) is minimized first, on its own, and ISK
 	// second among the plans that reach that count. primary holds
 	// the first objective.
 	for ci, cl := range classes {
@@ -781,7 +782,7 @@ func (pm *planMILP) addFactoryVars(req Request, classes []*planetClass, chain []
 	// Keep columns' pinned factories run at most their count.
 	for _, z := range pm.zs {
 		col := classes[z.class].cols[z.col]
-		for _, prod := range sortedKeys(col.fixed) {
+		for _, prod := range slices.Sorted(maps.Keys(col.fixed)) {
 			n := col.fixed[prod]
 			if _, ok := Schematics[prod]; !ok || !inChain[prod] {
 				continue
@@ -1023,7 +1024,7 @@ func infeasiblePlanSolution(req Request, classes []*planetClass, needRaw map[str
 			missing = append(missing, raw)
 		}
 	}
-	sort.Strings(missing)
+	slices.Sort(missing)
 	if len(missing) > 0 && !req.AllowBuy && !req.BuyMissing {
 		short = "No planet in reach yields " + strings.Join(missing, ", ") + "."
 	} else if timedOut {
@@ -1161,7 +1162,7 @@ func loadUnit(load map[int]float64) float64 {
 	for _, g := range load {
 		sizes = append(sizes, g)
 	}
-	sort.Float64s(sizes)
+	slices.Sort(sizes)
 	best, bestWaste := 1.0, math.Inf(1)
 	for i, u := range sizes {
 		if i > 0 && u-sizes[i-1] < 1e-9 {
@@ -1280,15 +1281,6 @@ type keepRun struct {
 	v, z    int
 	product string
 	n       int // factories the kept colony has on product
-}
-
-func sortedKeys[V any](m map[string]V) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }
 
 func dedupe(s []string) []string {

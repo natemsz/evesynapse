@@ -17,7 +17,7 @@ func boxClasses(t *testing.T, trained, next int, state string) []string {
 		t.Fatalf("expected 5 boxes, got %d in %q", len(parts)-1, html)
 	}
 	out := make([]string, 5)
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		p := parts[i+1]
 		if strings.HasPrefix(p, ` class="`) {
 			end := strings.Index(p[8:], `"`)
@@ -77,9 +77,9 @@ func TestSkillLevelTrainingPulsesOwnLevel(t *testing.T) {
 	}
 }
 
-// mapJump renders the shared mini-map icon link for a solar system,
-// escapes the system name in attributes, and returns empty when the
-// system ID is missing.
+// TestMapJumpRendersCanonicalIconAndEscapesName renders the shared mini-map
+// icon link for a solar system, escapes the system name in attributes, and
+// returns empty when the system ID is missing.
 func TestMapJumpRendersCanonicalIconAndEscapesName(t *testing.T) {
 	if got := mapJump(0, "Jita"); got != "" {
 		t.Fatalf("mapJump(0, Jita) = %q, want empty", got)
@@ -117,5 +117,23 @@ func TestTemplatesUseSharedMapJumpHelper(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("walk templates: %v", err)
+	}
+}
+
+// TestSignedColorsOnlyGainsAndLosses: an amount takes its color from its
+// sign on every page, and nothing else does.
+func TestSignedColorsOnlyGainsAndLosses(t *testing.T) {
+	for text, want := range map[string]string{
+		"-344.99 M ISK": "neg", "−1.2%": "neg", "+0.4 ISK": "pos", "1,250.00": "pos",
+		"0.00 ISK": "", "-0.0%": "", "+0": "", "—": "", "": "", "not known": "",
+	} {
+		if got := signClass(text); got != want {
+			t.Errorf("signClass(%q) = %q, want %q", text, got, want)
+		}
+	}
+	got := signed("in +581.42 M, out -904.42 M, 2025-12-26 <Tama-1>, 12.0%")
+	want := `in <span class="pos">+581.42 M</span>, out <span class="neg">-904.42 M</span>, 2025-12-26 &lt;Tama-1&gt;, 12.0%`
+	if string(got) != want {
+		t.Errorf("signed text is %s, want %s", got, want)
 	}
 }

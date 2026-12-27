@@ -32,13 +32,14 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
 )
 
 // MaxPayload is the most plaintext one message carries. Push services
@@ -91,7 +92,7 @@ func ParseSubscription(endpoint, p256dh, auth string) (Subscription, error) {
 // The list is what keeps a signed-in account from having this server
 // send requests to an address of its choosing, so a host goes on it
 // by name, once a browser is known to use it. A refusal names the
-// host (EndpointHost) so that a new one can be recognised.
+// host (EndpointHost) so that a new one can be recognized.
 var pushHosts = []string{
 	"fcm.googleapis.com",
 	"jmt17.google.com",

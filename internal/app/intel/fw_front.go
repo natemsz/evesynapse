@@ -1,7 +1,8 @@
 package intel
 
 import (
-	"sort"
+	"cmp"
+	"slices"
 	"strings"
 
 	"evesynapse/internal/esi"
@@ -98,7 +99,7 @@ func (v *fwView) shapeFronts(stats esi.FWStats, names map[int64]string) {
 		}
 	}
 	v.ByContest = append([]fwSystemRow(nil), v.Systems...)
-	sort.SliceStable(v.ByContest, func(i, j int) bool { return v.ByContest[i].Percent > v.ByContest[j].Percent })
+	slices.SortStableFunc(v.ByContest, func(a, b fwSystemRow) int { return cmp.Compare(b.Percent, a.Percent) })
 
 	placed := map[int64]bool{}
 	for _, pair := range fwFronts {

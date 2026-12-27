@@ -192,9 +192,9 @@ func sanitize(raw string, keepLinks bool) template.HTML {
 			continue
 		}
 		if name == "color" {
-			// EVE's own colour tag, as the game writes it into
+			// EVE's own color tag, as the game writes it into
 			// titles and bios: <color=0xAARRGGBB>. It is written
-			// as <font> with the colour checked like any other.
+			// as <font> with the color checked like any other.
 			if c, ok := FontColor(eveColorValue(attrs)); ok {
 				openElementAs("color", "font", `<font color="`+c+`">`, true)
 			} else {
@@ -236,8 +236,8 @@ func sanitize(raw string, keepLinks bool) template.HTML {
 		case MailVoidTags[name]:
 			out.WriteString("<" + name + ">")
 		case name == "font":
-			// EVE writes colour into bios and mail with <font>; a
-			// colour that parses keeps its colour, nothing else does.
+			// EVE writes color into bios and mail with <font>; a
+			// color that parses keeps its color, nothing else does.
 			if c, ok := FontColor(mailAttrValue(attrs, "color")); ok {
 				openTagAs("font", `<font color="`+c+`">`, true)
 				break
@@ -268,7 +268,7 @@ func eveColorValue(attrs string) string {
 
 // Title reads a corporation title or character title as ESI returns
 // it: EVE escapes decoded, then sanitized like a bio, with EVE's
-// colour tags kept and links reduced to their text.
+// color tags kept and links reduced to their text.
 func Title(raw string) template.HTML {
 	return Sanitize(DecodeEVEEscapes(strings.TrimSpace(raw)))
 }

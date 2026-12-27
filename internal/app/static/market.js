@@ -14,12 +14,9 @@
 
   var pending = null;
 
-  // onePane reports whether the console shows one pane at a time
-  // (the narrow layout), where the tree is the reader's whole
-  // screen and a category tap must not swap it away.
-  function onePane(con) {
-    return !!con && con.clientWidth < 46 * parseFloat(getComputedStyle(document.documentElement).fontSize);
-  }
+  // onePane: the console shows one pane at a time, so the tree is the
+  // reader's whole screen and a category tap must not swap it away.
+  function onePane(con) { return window.EveSynapseContent.panes(con) === 1; }
 
   // addAllRow gives an open category, as its first child, a row
   // that opens the category's whole item list. On a narrow page a
@@ -100,8 +97,8 @@
             con.scrollIntoView({ block: "start" });
           }
         }
-        if (push === "replace") history.replaceState({ esSwap: 1, scroll: window.scrollY }, "", url.pathname + url.search);
-        else if (push) history.pushState({ esSwap: 1, scroll: window.scrollY }, "", url.pathname + url.search);
+        if (push === "replace") window.EveSynapseContent.keepScroll(url.pathname + url.search);
+        else if (push) window.EveSynapseContent.stepTo(url.pathname + url.search);
         // The swapped list is new content: the shared widgets (the
         // table's phone cards, its sort) set it up as they do a page,
         // once the URL names the new list.
@@ -114,9 +111,6 @@
       .then(function () { box.removeAttribute("aria-busy"); });
   }
 
-  // syncChrome mirrors the list's state into the static row
-  // above the browser (the filter form's hidden fields and
-  // volume box, the search box), which never re-renders.
   function setHidden(form, name, value) {
     var el = form.querySelector('input[type="hidden"][name="' + name + '"]');
     if (!value) {
@@ -132,6 +126,9 @@
     el.value = value;
   }
 
+  // syncChrome mirrors the list's state into the static row
+  // above the browser (the filter form's hidden fields and
+  // volume box, the search box), which never re-renders.
   function syncChrome(url) {
     var form = document.querySelector("form[data-browse-form]");
     if (form) {
@@ -524,17 +521,6 @@
   // stay as they are. Changed figures along the top flash, tinted
   // by direction. A side with no orders keeps the row the server
   // rendered: its next load shows "No orders".
-  var liveSource = null;
-  var liveURL = "";
-
-  function closeLiveMarket() {
-    if (liveSource) {
-      liveSource.close();
-      liveSource = null;
-      liveURL = "";
-    }
-  }
-
   function liveRoot(ev) {
     var root = document.querySelector("[data-market-live]");
     if (!root || !ev || ev.type == null) return null;
@@ -632,23 +618,13 @@
     applyOrderBookFilters();
   }
 
-  function openLiveMarket() {
+  window.esLive.page(function () {
     var root = document.querySelector("[data-market-live]");
-    if (!root) {
-      closeLiveMarket();
-      return;
-    }
-    var url = "/market/stream?region=" + encodeURIComponent(root.getAttribute("data-region-id")) +
-      "&type=" + encodeURIComponent(root.getAttribute("data-type-id"));
-    if (liveSource && liveURL === url) return;
-    closeLiveMarket();
-    liveURL = url;
-    liveSource = window.esLive.stream(url, document.querySelector("#mkt-order-book [data-live-pill]"), {
-      book: applyBookEvent
-    });
-  }
-
-  document.addEventListener("evesynapse:content-ready", openLiveMarket);
-  document.addEventListener("evesynapse:content-will-swap", closeLiveMarket);
-  openLiveMarket();
+    return root && {
+      url: "/market/stream?region=" + encodeURIComponent(root.getAttribute("data-region-id")) +
+        "&type=" + encodeURIComponent(root.getAttribute("data-type-id")),
+      pill: document.querySelector("#mkt-order-book [data-live-pill]"),
+      on: { book: applyBookEvent }
+    };
+  });
 })();

@@ -1,13 +1,15 @@
 package app
 
 import (
+	"cmp"
 	"context"
-	"sort"
+	"slices"
 	"strconv"
 	"time"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -79,7 +81,7 @@ func buildLPWidget(ctx context.Context, app *Application, in *widgetInput) any {
 	if !marketHubRegion(regionID) {
 		regionID = defaultMarketRegion
 	}
-	regionName, _ := app.marketRegionName(ctx, regionID)
+	regionName, _ := app.MarketRegionName(ctx, regionID)
 	byCorp := map[int64]*lpCorpRow{}
 	var total int64
 	for _, b := range in.Bundles {
@@ -111,19 +113,16 @@ func buildLPWidget(ctx context.Context, app *Application, in *widgetInput) any {
 	for _, c := range byCorp {
 		v.Corps = append(v.Corps, *c)
 	}
-	sort.Slice(v.Corps, func(i, j int) bool {
-		if v.Corps[i].points != v.Corps[j].points {
-			return v.Corps[i].points > v.Corps[j].points
-		}
-		return v.Corps[i].CorpID < v.Corps[j].CorpID
+	slices.SortFunc(v.Corps, func(a, b lpCorpRow) int {
+		return cmp.Or(cmp.Compare(b.points, a.points), cmp.Compare(a.CorpID, b.CorpID))
 	})
-	sort.Slice(v.Pilots, func(i, j int) bool { return v.Pilots[i].points > v.Pilots[j].points })
+	slices.SortFunc(v.Pilots, func(a, b lpPilotRow) int { return cmp.Compare(b.points, a.points) })
 
 	topN := min(len(v.Corps), lpWidgetCorps)
 	bestByCorp := make(map[int64]db.ListBestLPOfferValuesByCorpsRow, topN)
 	if topN > 0 {
 		corpIDs := make([]int64, topN)
-		for i := 0; i < topN; i++ {
+		for i := range topN {
 			corpIDs[i] = v.Corps[i].CorpID
 		}
 		bestRows, err := app.queries.ListBestLPOfferValuesByCorps(ctx, db.ListBestLPOfferValuesByCorpsParams{
@@ -155,16 +154,16 @@ func buildLPWidget(ctx context.Context, app *Application, in *widgetInput) any {
 		}
 		c.value = best.IskPerLp * float64(c.points)
 		c.PerLP = esi.FormatISK(best.IskPerLp)
-		c.Value = iskCompact(c.value)
+		c.Value = humanize.ISKCompact(c.value)
 		worth += c.value
 		priced++
 		if best.AsOf.After(newest) {
 			newest = best.AsOf
 		}
 	}
-	v.Lead = wLead{Label: "LP held", Value: iskCompact(float64(total)), Unit: "LP", Full: esi.FormatInt(total) + " LP", Href: "/market/lp/"}
+	v.Lead = wLead{Label: "LP held", Value: humanize.ISKCompact(float64(total)), Unit: "LP", Full: esi.FormatInt(total) + " LP", Href: "/market/lp/"}
 	if worth > 0 {
-		v.Lead.Sub = "Worth " + iskCompact(worth) + " ISK at the best offers"
+		v.Lead.Sub = "Worth " + humanize.ISKCompact(worth) + " ISK at the best offers"
 		v.Note = "Best offer per store, sold into " + regionName + ", valued " + ageText(in.Now, newest) + "."
 	} else if total > 0 {
 		v.Lead.Sub = "No store offer valued yet"
@@ -176,7 +175,7 @@ func buildLPWidget(ctx context.Context, app *Application, in *widgetInput) any {
 				items = append(items, wRankItem{Name: c.Name, Text: c.Value, Full: c.Value + " ISK", Value: c.value})
 			}
 		}
-		sort.SliceStable(items, func(i, j int) bool { return items[i].Value > items[j].Value })
+		slices.SortStableFunc(items, func(a, b wRankItem) int { return cmp.Compare(b.Value, a.Value) })
 		v.Ranked, _ = wRankedBars("Value of the LP held, by corporation", items, lpWidgetCorps)
 	}
 	if v.Known && total == 0 {

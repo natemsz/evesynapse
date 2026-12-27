@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html/template"
+	"maps"
 	"math"
 	"net/http"
 	"net/url"
@@ -64,11 +65,7 @@ func AbyssalWatchSearchHref(typeID int64, family string, rollBands []byte) strin
 	if len(rollBands) > 0 {
 		var bands map[string][2]float64
 		if err := json.Unmarshal(rollBands, &bands); err == nil && len(bands) > 0 {
-			keys := make([]string, 0, len(bands))
-			for k := range bands {
-				keys = append(keys, k)
-			}
-			slices.Sort(keys)
+			keys := slices.Sorted(maps.Keys(bands))
 			for _, k := range keys {
 				b := bands[k]
 				lo := int(math.Round(b[0] * 100))
@@ -108,14 +105,6 @@ func parseWatchTolerance(raw string) float64 {
 	}
 }
 
-func safeLocalRedirect(next, fallback string) string {
-	next = strings.TrimSpace(next)
-	if next == "" || !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") {
-		return fallback
-	}
-	return next
-}
-
 func (app *mod) handleAbyssalWatchToggle(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := app.deps.UserID(ctx)
@@ -125,7 +114,10 @@ func (app *mod) handleAbyssalWatchToggle(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	_ = r.ParseForm()
-	dest := safeLocalRedirect(r.FormValue("next"), fmt.Sprintf("/items/abyssal/%d/", itemID))
+	dest := fmt.Sprintf("/items/abyssal/%d/", itemID)
+	if next := r.FormValue("next"); module.IsLocalPath(next) {
+		dest = next
+	}
 	if r.FormValue("action") == "remove" {
 		if err := app.queries.DeleteAbyssalWatchByUserItem(ctx, db.DeleteAbyssalWatchByUserItemParams{
 			UserID: userID, ItemID: itemID,
@@ -171,7 +163,9 @@ func (app *mod) handleAbyssalWatchManage(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	_ = r.ParseForm()
-	dest = safeLocalRedirect(r.FormValue("next"), dest)
+	if next := r.FormValue("next"); module.IsLocalPath(next) {
+		dest = next
+	}
 	if r.FormValue("action") == "remove" {
 		if err := app.queries.DeleteAbyssalWatchByID(ctx, db.DeleteAbyssalWatchByIDParams{
 			ID: watchID, UserID: userID,
@@ -208,26 +202,20 @@ func (app *mod) handleAbyssalWatchManage(w http.ResponseWriter, r *http.Request)
 	http.Redirect(w, r, dest, http.StatusSeeOther)
 }
 
-type abyssalWatchTolOption struct {
-	Value    int
-	Label    string
-	Selected bool
-}
-
 type abyssalWatchSettingRow struct {
 	ID         int64
 	Label      string
 	ItemHref   string
 	SearchHref string
 	LastAlert  string
-	TolOptions []abyssalWatchTolOption
+	TolOptions []module.Option
 }
 
 type abyssalWatchesSettingsView struct {
 	Rows []abyssalWatchSettingRow
 }
 
-func watchTolOptions(current int) []abyssalWatchTolOption {
+func watchTolOptions(current int) []module.Option {
 	choices := []struct {
 		v int
 		l string
@@ -238,9 +226,9 @@ func watchTolOptions(current int) []abyssalWatchTolOption {
 		{15, "Within 15% on all stats"},
 		{20, "Within 20% on all stats"},
 	}
-	out := make([]abyssalWatchTolOption, 0, len(choices))
+	out := make([]module.Option, 0, len(choices))
 	for _, c := range choices {
-		out = append(out, abyssalWatchTolOption{Value: c.v, Label: c.l, Selected: c.v == current})
+		out = append(out, module.Option{Value: strconv.Itoa(c.v), Label: c.l, Selected: c.v == current})
 	}
 	return out
 }

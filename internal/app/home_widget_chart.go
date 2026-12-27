@@ -11,6 +11,7 @@ import (
 	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 // ---------------------------------------------------------------------------
@@ -19,8 +20,8 @@ import (
 // A chart is drawn in data units on an SVG with
 // preserveAspectRatio="none", so it fills whatever box its card gives
 // it; lines keep their width through vector-effect. Tick labels are
-// HTML spans placed by percent (data-left, data-top), so text never
-// stretches with the plot. Each chart carries hit columns for the
+// HTML spans placed by percent (geo), so text never stretches with
+// the plot. Each chart carries hit columns for the
 // shared chart tooltip (app.js reads data-date and data-tip-rows) and
 // the rows of the visually hidden table every chart has as its twin.
 // The partials in templates/widgets/_kit.html draw what these return.
@@ -43,7 +44,7 @@ type wTick struct {
 	Anchor string // dates only: "start", "middle" or "end"
 }
 
-// wSeries is one drawn series. Slot is its categorical colour, 1 to 4
+// wSeries is one drawn series. Slot is its categorical color, 1 to 4
 // (home.css --w-s1 to --w-s4); Area is the band under its line, down
 // to the series below it or the baseline.
 type wSeries struct {
@@ -142,7 +143,7 @@ func tickRange(from, to, step float64) []float64 {
 		return nil
 	}
 	var out []float64
-	for i := 0; i < maxAxisTicks; i++ {
+	for i := range maxAxisTicks {
 		v := from + float64(i)*step
 		if v > to {
 			break
@@ -264,17 +265,17 @@ func wStackedChart(label, totalName string, layers []wLayer, days []wDay) (*wCha
 				v = d.Values[li]
 			}
 			sum += v
-			rows = append(rows, [3]string{l.Name, iskCompact(v) + " ISK", "w-s" + strconv.Itoa(l.Slot)})
+			rows = append(rows, [3]string{l.Name, humanize.ISKCompact(v) + " ISK", "w-s" + strconv.Itoa(l.Slot)})
 			row = append(row, esi.FormatISK(v))
 		}
-		rows = append(rows, [3]string{totalName, iskCompact(sum) + " ISK", ""})
+		rows = append(rows, [3]string{totalName, humanize.ISKCompact(sum) + " ISK", ""})
 		row = append(row, esi.FormatISK(sum))
 		c.Table.Rows = append(c.Table.Rows, row)
 		x := math.Max(wX(i, n)-half, 0)
 		w := math.Min(wX(i, n)+half, wChartW) - x
 		raw, _ := json.Marshal(rows)
 		c.Hits = append(c.Hits, wHit{X: x, W: w, Date: date, Rows: string(raw),
-			Label: fmt.Sprintf("%s: %s ISK in total", date, iskCompact(sum))})
+			Label: fmt.Sprintf("%s: %s ISK in total", date, humanize.ISKCompact(sum))})
 	}
 	return c, true
 }
@@ -282,7 +283,7 @@ func wStackedChart(label, totalName string, layers []wLayer, days []wDay) (*wCha
 // wLineChart draws one series on a scale fitted to its own range (a
 // line need not start at zero), with a light wash under it. ok is
 // false under two days.
-func wLineChart(label, name string, slot int, days []wDay) (*wChart, bool) {
+func wLineChart(label, name string, days []wDay) (*wChart, bool) {
 	if len(days) < 2 {
 		return nil, false
 	}
@@ -301,7 +302,7 @@ func wLineChart(label, name string, slot int, days []wDay) (*wChart, bool) {
 		c.Table.Rows = append(c.Table.Rows, []string{d.At.Format("2006-01-02"), esi.FormatISK(d.Values[0])})
 	}
 	area := append(append([]string{}, line...), wPt(wChartW, wChartH), wPt(0, wChartH))
-	c.Series = []wSeries{{Name: name, Slot: slot, Line: strings.Join(line, " "), Area: strings.Join(area, " ")}}
+	c.Series = []wSeries{{Name: name, Slot: 1, Line: strings.Join(line, " "), Area: strings.Join(area, " ")}}
 	for _, v := range sc.ticks {
 		c.Grid = append(c.Grid, sc.y(v))
 		c.YTicks = append(c.YTicks, wTick{Label: pfShortISK(v), Pos: sc.y(v) / wChartH * 100})
@@ -310,10 +311,10 @@ func wLineChart(label, name string, slot int, days []wDay) (*wChart, bool) {
 	half := wChartW / float64(n-1) / 2
 	for i, d := range days {
 		date := d.At.Format("2006-01-02")
-		raw, _ := json.Marshal([][3]string{{name, iskCompact(d.Values[0]) + " ISK", "w-s" + strconv.Itoa(slot)}})
+		raw, _ := json.Marshal([][3]string{{name, humanize.ISKCompact(d.Values[0]) + " ISK", "w-s1"}})
 		x := math.Max(wX(i, n)-half, 0)
 		c.Hits = append(c.Hits, wHit{X: x, W: math.Min(wX(i, n)+half, wChartW) - x, Date: date, Rows: string(raw),
-			Label: date + ": " + iskCompact(d.Values[0]) + " ISK"})
+			Label: date + ": " + humanize.ISKCompact(d.Values[0]) + " ISK"})
 	}
 	return c, true
 }
@@ -328,7 +329,7 @@ func wDateTicks(days []wDay, long bool) []wTick {
 	return append(ticks, wTick{Label: wDateLabel(days[n-1].At, long), Pos: 100, Anchor: "end"})
 }
 
-// wPart is one part of a whole: its name, colour slot, value, the
+// wPart is one part of a whole: its name, color slot, value, the
 // figure shown for it and the whole figure for its title.
 type wPart struct {
 	Name  string
@@ -363,7 +364,7 @@ func wSegments(label string, parts []wPart) (*wSegbar, bool) {
 		for _, p := range parts[6:] {
 			rest.Value += p.Value
 		}
-		rest.Text, rest.Full = iskCompact(rest.Value), esi.FormatISK(rest.Value)
+		rest.Text, rest.Full = humanize.ISKCompact(rest.Value), esi.FormatISK(rest.Value)
 		parts = append(parts[:5:5], rest)
 	}
 	total := 0.0
@@ -484,9 +485,9 @@ func wBarChart(label, name string, days []wDay) (*wBars, bool) {
 			top, bot := math.Min(sc.y(v), b.ZeroY), math.Max(sc.y(v), b.ZeroY)
 			b.Bars = append(b.Bars, wBar{X: float64(i)*band + (band-bw)/2, Y: top, W: bw, H: math.Max(bot-top, 1), Down: v < 0})
 		}
-		raw, _ := json.Marshal([][3]string{{name, iskCompact(v) + " ISK", tone}})
+		raw, _ := json.Marshal([][3]string{{name, humanize.ISKCompact(v) + " ISK", tone}})
 		b.Hits = append(b.Hits, wHit{X: float64(i) * band, W: band, Date: date, Rows: string(raw),
-			Label: date + ": " + iskCompact(v) + " ISK"})
+			Label: date + ": " + humanize.ISKCompact(v) + " ISK"})
 	}
 	for _, v := range sc.ticks {
 		b.Grid = append(b.Grid, sc.y(v))

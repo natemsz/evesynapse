@@ -13,7 +13,7 @@
 </div>
 {{if not .Battle}}{{template "fleet-logs" .}}{{end}}
 
-{{if .Chips}}<nav class="l-cluster" aria-label="Battles of this fleet">{{range .Chips}}<a class="chip{{if .On}} on{{end}}" href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
+{{if .Chips}}<nav class="l-cluster" aria-label="Battles of this fleet">{{range .Chips}}<a class="chip{{if .Active}} on{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
 
 {{if .X}}{{template "fleet-explorer" .}}{{else}}{{with .Battle}}
 <section class="l-panel fl-cover" aria-labelledby="fl-cover-title">
@@ -23,7 +23,7 @@
   {{if or .LeftOut .Unpriced}}<ul class="fl-notes">{{with .LeftOut}}<li>{{.}}</li>{{end}}{{with .Unpriced}}<li>{{.}}</li>{{end}}</ul>{{end}}
 </section>
 
-<div class="l-tiles">
+<div class="l-split l-focus">
   <div class="l-stat fl-tone-kill"><span class="l-stat-label">Kills</span><span class="l-stat-value">{{.Kills}}</span><span class="l-stat-sub">{{.Destroyed}} ISK destroyed</span></div>
   <div class="l-stat fl-tone-loss"><span class="l-stat-label">Losses</span><span class="l-stat-value">{{.Losses}}</span><span class="l-stat-sub">{{.Lost}} ISK lost</span></div>
   <div class="l-stat fl-tone-out"><span class="l-stat-label">Damage dealt</span><span class="l-stat-value">{{.Out}}</span><span class="l-stat-sub">to enemies</span></div>
@@ -109,7 +109,7 @@
 {{define "fleet-logs"}}
 {{if .Consent}}
 <details class="l-panel fl-logs"{{if not (and .X (not .X.MailsOnly))}} open{{end}}>
-  <summary><h2 class="bt-h" id="fl-logs-title">Add your battle log</h2></summary>
+  <summary><h2 id="fl-logs-title">Add your battle log</h2></summary>
   <p class="prose">Your game log adds your damage and repairs to this report, for everyone who can open it to see. With Axon running, your logs are sent by themselves. Without it, upload the log file from this fleet here.</p>
   <form class="bt-add-form fl-upload" method="post" action="{{.UploadAction}}" enctype="multipart/form-data" data-bt-upload>
     <div class="bt-pick">
@@ -121,9 +121,9 @@
     </div>
     <details class="fl-paste">
       <summary>Or paste part of a log</summary>
-      <label class="bt-field" for="fl-paste-text"><span>Log text</span></label>
+      <label class="field" for="fl-paste-text"><span class="field-label">Log text</span></label>
       <textarea id="fl-paste-text" name="paste" rows="5" spellcheck="false" autocomplete="off" placeholder="[ 2026.11.04 12:00:05 ] (combat) 523 to Pilot[TICK](Vexor) - Heavy Pulse Laser II - Hits"></textarea>
-      {{if gt (len .Consent) 1}}<label class="bt-field"><span>Whose log it is</span>
+      {{if gt (len .Consent) 1}}<label class="field"><span class="field-label">Whose log it is</span>
         <select name="character">{{range .Consent}}<option value="{{.CharacterID}}">{{.Name}}</option>{{end}}</select>
       </label>{{else}}{{range .Consent}}<input type="hidden" name="character" value="{{.CharacterID}}">{{end}}{{end}}
     </details>
@@ -162,7 +162,7 @@
   {{end}}
 </div>
 
-<div class="l-tiles bt-tiles">
+<div class="l-split bt-tiles">
   {{range .Tiles}}<div class="l-stat{{with .Tone}} bt-stat-{{.}}{{end}}"><span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span><span class="l-stat-sub">{{.Sub}}</span></div>{{end}}
 </div>
 
@@ -172,10 +172,10 @@
 <section class="l-panel bt-strip fl-x-strip" aria-labelledby="fl-x-strip-h" data-fleet-zoom>
   <div class="bt-strip-head">
     {{if .Chart.ISK}}
-    <h2 class="bt-h" id="fl-x-strip-h">Battle timeline</h2>
+    <h2 id="fl-x-strip-h">Battle timeline</h2>
     <ul class="bt-key"><li class="fl-key-kill">ISK destroyed so far</li><li class="fl-key-loss">ISK lost so far</li></ul>
     {{else}}
-    <h2 class="bt-h" id="fl-x-strip-h">Battle timeline</h2>
+    <h2 id="fl-x-strip-h">Battle timeline</h2>
     <ul class="bt-key"><li class="bt-key-out">Damage dealt</li><li class="bt-key-in">Damage taken</li><li class="bt-key-repin">Repairs</li></ul>
     {{end}}
     <div class="fl-x-zoom" data-zoom-controls hidden>
@@ -251,13 +251,13 @@
   <div class="l-stack fl-x-side">
   {{if .Findings}}
   <section class="l-panel bt-findings" aria-labelledby="fl-x-find-h">
-    <h2 class="bt-h" id="fl-x-find-h">Key findings</h2>
+    <h2 id="fl-x-find-h">Key findings</h2>
     <ul>{{range .Findings}}<li class="bt-find-{{.Rule}}{{if .First}} first{{end}}">{{if .First}}<span class="bt-find-k">{{.Label}}</span>{{end}}<p>{{.Text}}</p></li>{{end}}</ul>
   </section>
   {{end}}
   {{if or .Ours.Hulls .Theirs.Hulls}}
   <section class="l-panel bt-sides" aria-labelledby="fl-x-sides-h">
-    <h2 class="bt-h" id="fl-x-sides-h">Ships on each side</h2>
+    <h2 id="fl-x-sides-h">Ships on each side</h2>
     <div class="l-stack bt-sides-pair">
       {{with .Ours}}{{if .Hulls}}<div class="bt-side bt-side-friendly">
         <h3 class="bt-sub">The fleet <span class="bt-dim">{{.Pilots}} pilots</span></h3>
@@ -277,7 +277,7 @@
 </div>
 
 <section class="l-panel bt-mails" id="fl-x-mails" aria-labelledby="fl-x-mails-h">
-  <h2 class="bt-h" id="fl-x-mails-h">Kills and losses</h2>
+  <h2 id="fl-x-mails-h">Kills and losses</h2>
   {{if .Demo}}<p class="fl-hint">These sample killmails are invented, so they have no killboard pages. Open one to see who was on it.</p>{{end}}
   {{if .Kills}}
   <div class="tw">
@@ -311,11 +311,11 @@
 
 <div class="l-switcher bt-whole">
   {{if .Pilots.Total}}<section class="l-panel" aria-labelledby="fl-x-pilots-h">
-    <h2 class="bt-h" id="fl-x-pilots-h">The fleet's pilots</h2>
+    <h2 id="fl-x-pilots-h">The fleet's pilots</h2>
     {{if .MailsOnly}}<p class="fl-hint">From killmails: the damage each pilot is credited with on the fleet's kills, and the damage on their own loss.</p>{{template "fl-table" (fleetTableHead .Pilots "On kills" "On their loss" "Kills")}}{{else}}{{template "fl-table" (fleetTableHead .Pilots "Dealt" "Taken" "Repaired")}}{{end}}
   </section>{{end}}
   {{if .Enemies.Total}}<section class="l-panel" aria-labelledby="fl-x-enemies-h">
-    <h2 class="bt-h" id="fl-x-enemies-h">The enemy</h2>
+    <h2 id="fl-x-enemies-h">The enemy</h2>
     {{if .MailsOnly}}<p class="fl-hint">From killmails: the damage each did on the fleet's losses, and the fleet's damage on their own killmail.</p>{{template "fl-table" (fleetTableHead .Enemies "On our losses" "Ours on them" "Seen")}}{{else}}{{template "fl-table" (fleetTableHead .Enemies "Dealt to us" "Taken from us" "On grid")}}{{end}}
   </section>{{end}}
 </div>
@@ -323,7 +323,7 @@
 {{if or .WeaponsOut.Total .WeaponsIn.Total}}
 <section class="l-panel bt-app" aria-labelledby="fl-x-app-h">
   <div class="bt-strip-head">
-    <h2 class="bt-h" id="fl-x-app-h">Weapons and hit quality</h2>
+    <h2 id="fl-x-app-h">Weapons and hit quality</h2>
     {{if not .WeaponsFromMails}}<ul class="bt-qkey" aria-label="Hit quality, worst to best"><li class="q-miss">Miss</li><li class="q-graze">Graze</li><li class="q-glance">Glance</li><li class="q-hit">Hit</li><li class="q-pen">Penetrate</li><li class="q-smash">Smash</li><li class="q-wreck">Wreck</li></ul>{{end}}
   </div>
   <div class="l-seg" role="tablist" aria-label="Whose weapons" data-tabs hidden>
@@ -344,7 +344,7 @@
 
 {{if .Tackles}}
 <section class="l-panel" aria-labelledby="fl-x-tk-h">
-  <h2 class="bt-h" id="fl-x-tk-h">Tackle</h2>
+  <h2 id="fl-x-tk-h">Tackle</h2>
   <ul class="fl-x-tlist">{{range .Tackles}}{{template "fl-tackle" .}}{{end}}</ul>
 </section>
 {{end}}
@@ -357,9 +357,9 @@
   <span class="bt-chip bt-chip-{{.Kind}}">{{.KindLabel}}</span>
   <span class="bt-mwin" data-moment-from="{{.From}}" data-moment-to="{{.To}}">{{.Window}}</span>
   <nav class="bt-mnav" aria-label="Moments">
-    {{if .Prev}}<a class="btn btn-quiet" href="{{.Prev}}" data-moment="{{.PrevFrag}}" rel="prev" aria-label="Previous moment">‹</a>{{end}}
+    {{if .Prev}}<a class="btn btn-quiet" href="{{.Prev}}" data-moment="{{.PrevFrag}}" rel="prev" aria-label="Previous moment">{{template "step-ico" "prev"}}</a>{{end}}
     <span class="bt-mpos">{{.Position}}</span>
-    {{if .Next}}<a class="btn btn-quiet" href="{{.Next}}" data-moment="{{.NextFrag}}" rel="next" aria-label="Next moment">›</a>{{end}}
+    {{if .Next}}<a class="btn btn-quiet" href="{{.Next}}" data-moment="{{.NextFrag}}" rel="next" aria-label="Next moment">{{template "step-ico" "next"}}</a>{{end}}
   </nav>
 </div>
 <h2 class="bt-mtitle" id="bt-moment-h" data-moment-seq="{{.Seq}}">{{.Title}}</h2>
@@ -452,7 +452,7 @@
   {{if $t.More}}<tbody id="{{$t.ID}}" data-wmore>{{range $t.More}}{{template "fl-table-row" .}}{{end}}</tbody>{{end}}
 </table>
 </div>
-{{if $t.More}}<button type="button" class="btn btn-quiet bt-more" data-expand="{{$t.ID}}"><span class="bt-more-c">Show all {{$t.Total}}</span><span class="bt-more-o">Show fewer</span></button>{{end}}
+{{if $t.More}}<button type="button" class="btn btn-quiet" data-expand="{{$t.ID}}" data-less="Show fewer">Show all {{$t.Total}}</button>{{end}}
 {{end}}
 {{define "fl-table-row"}}<tr{{if .Muted}} class="fl-x-muted"{{end}}>
   <td>{{template "fl-who" .Who}}{{with .Note}}<span class="bt-who-s fl-x-note">{{.}}</span>{{end}}{{if .Who.Died}}{{with .Who.MailHref}} <a class="fl-x-km" href="{{.}}">Killmail</a>{{end}}{{end}}</td>
@@ -469,7 +469,7 @@
   {{if .More}}<tbody id="{{.ID}}" data-wmore>{{range .More}}{{template "fl-weapon-row" .}}{{end}}</tbody>{{end}}
 </table>
 </div>
-{{if .More}}<button type="button" class="btn btn-quiet bt-more" data-expand="{{.ID}}"><span class="bt-more-c">Show all {{.Total}}</span><span class="bt-more-o">Show fewer</span></button>{{end}}
+{{if .More}}<button type="button" class="btn btn-quiet" data-expand="{{.ID}}" data-less="Show fewer">Show all {{.Total}}</button>{{end}}
 {{end}}
 {{define "fl-weapon-row"}}<tr>
   <td><span class="bt-who{{if .Judged}} spark-hover bt-tipped{{end}}">{{if .WeaponTypeID}}<img src="{{typeIcon .WeaponTypeID 32}}" alt="" width="22" height="22" loading="lazy"><span class="bt-who-n">{{itemLink .WeaponTypeID .Weapon}}</span>{{else}}<span class="bt-who-dot" aria-hidden="true"></span><span class="bt-who-n"{{if .Judged}} tabindex="0"{{end}}>{{.Weapon}}</span>{{end}}{{if .Judged}}<span class="spark-pop" data-layer="bt-card">
@@ -510,7 +510,7 @@
   {{if .More}}<tbody id="{{.ID}}" data-wmore>{{range .More}}{{template "fl-mweapon-row" .}}{{end}}</tbody>{{end}}
 </table>
 </div>
-{{if .More}}<button type="button" class="btn btn-quiet bt-more" data-expand="{{.ID}}"><span class="bt-more-c">Show all {{.Total}}</span><span class="bt-more-o">Show fewer</span></button>{{end}}
+{{if .More}}<button type="button" class="btn btn-quiet" data-expand="{{.ID}}" data-less="Show fewer">Show all {{.Total}}</button>{{end}}
 {{end}}
 {{define "fl-mweapon-row"}}<tr>
   <td><span class="bt-who">{{if .WeaponTypeID}}<img src="{{typeIcon .WeaponTypeID 32}}" alt="" width="22" height="22" loading="lazy">{{itemLink .WeaponTypeID .Weapon}}{{else}}<span class="bt-who-dot" aria-hidden="true"></span>{{.Weapon}}{{end}}</span></td>

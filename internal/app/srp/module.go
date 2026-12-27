@@ -7,8 +7,6 @@
 package srp
 
 import (
-	"net/http"
-
 	"github.com/go-chi/chi/v5"
 
 	"evesynapse/internal/app/module"
@@ -36,18 +34,16 @@ var Module = module.Module{
 	Nav: []module.NavSection{{
 		Section: "corporation",
 		Entries: []module.NavEntry{
-			{Href: "/srp/", Label: "Ship Replacement", Pages: []string{"srp.html"}, After: "/doctrines/fits/"},
+			{Href: "/srp/", Label: "Ship Replacement", Pages: []string{"srp.html"}, After: "/doctrines/fits/", PerOwner: true},
 		},
 	}, {
 		Section: "fleets",
 		Entries: []module.NavEntry{
-			{Href: "/srp/", Label: "Ship Replacement", Pages: []string{"srp.html"}, After: "/doctrines/fits/"},
+			{Href: "/srp/", Label: "Ship Replacement", Pages: []string{"srp.html"}, After: "/doctrines/fits/", PerOwner: true},
 		},
 	}},
 	Routes: func(r chi.Router, deps module.Deps) {
-		h := func(f func(*mod, http.ResponseWriter, *http.Request)) http.HandlerFunc {
-			return func(w http.ResponseWriter, req *http.Request) { f(newMod(deps), w, req) }
-		}
+		h := module.Handlers(deps, newMod)
 		auth := r.With(deps.RequireAuth())
 		auth.Get("/srp/", h((*mod).handleSRP))
 		auth.Post("/srp/request", h((*mod).handleSRPRequest))

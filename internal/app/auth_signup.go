@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 )
@@ -76,10 +77,7 @@ const (
 func (app *Application) fetchAffiliationsBatch(ctx context.Context, ids []int64) (map[int64]esiAffiliation, error) {
 	out := make(map[int64]esiAffiliation, len(ids))
 	for start := 0; start < len(ids); start += affiliationBatchSize {
-		end := start + affiliationBatchSize
-		if end > len(ids) {
-			end = len(ids)
-		}
+		end := min(start+affiliationBatchSize, len(ids))
 		var batch []esiAffiliation
 		if err := app.esi.PostJSON(ctx, "/characters/affiliation/", ids[start:end], &batch); err != nil {
 			return nil, err
@@ -299,7 +297,7 @@ func (app *Application) enforceAllowedMemberships(ctx context.Context) {
 					}
 					if err := app.queries.SetCharacterLinkState(ctx, db.SetCharacterLinkStateParams{
 						LinkState:   linkStateNotAllowed,
-						LinkStateAt: timeSet(now),
+						LinkStateAt: module.TimeSet(now),
 						CharacterID: ch.CharacterID,
 					}); err != nil {
 						logging.Errorf("auth enforce: park character %d: %v", ch.CharacterID, err)

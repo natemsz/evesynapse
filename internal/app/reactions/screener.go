@@ -11,21 +11,22 @@ import (
 
 	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/markethistory"
+	"evesynapse/internal/pricing"
 	"evesynapse/internal/reactionplan"
 )
 
 // screenerView is the Screener page: every formula ranked by what one
 // slot earns in a day with every input bought.
 type screenerView struct {
-	Cats      []pill
-	MinISK    []markethistory.ISKFloorChoice
-	Sorts     []pill
+	Cats      []catLink
+	MinISK    module.Options
+	Sorts     module.Options
 	Rows      []screenRow
 	Unpriced  int
 	Thin      int
 	Hidden    int
-	Formulas  int
 	SortLabel string
 	// UsesName and UsesClear: the list is narrowed to the formulas
 	// that consume one type (a market page's link).
@@ -34,10 +35,10 @@ type screenerView struct {
 	UsesClear string
 }
 
-// pill is a filter or sort choice rendered as a link or option.
-type pill struct {
-	Key, Label, Href string
-	On               bool
+// catLink lists one category of formulas, whose key colors its dot.
+type catLink struct {
+	module.NavLink
+	Key string // "" for all of them
 }
 
 // screenRow is one formula's slot-day.
@@ -49,11 +50,10 @@ type screenRow struct {
 	PerRun           string
 	Input            string
 	Fees             string
-	Output           string
+	Output           template.HTML // with a note when the price is far over the item's value
 	Margin           string
 	MarginSort       float64
 	Profit           float64
-	ProfitText       string
 	SlotDay          string
 	SlotDaySort      float64
 	Good             bool
@@ -61,7 +61,6 @@ type screenRow struct {
 	ChainSlotDaySort float64
 	ChainGood        bool
 	ChainPriced      bool
-	HasChain         bool
 	Priced           bool
 	Traded           bool
 	Sellable         bool
@@ -76,12 +75,12 @@ type screenRow struct {
 	iskTraded7d      float64
 }
 
-var screenSorts = []pill{
-	{Key: "slotday", Label: "ISK / slot / day"},
-	{Key: "chain", Label: "Chain ISK / slot / day"},
-	{Key: "margin", Label: "Net Margin %"},
-	{Key: "profit", Label: "Net Profit"},
-	{Key: "demand", Label: "Daily ISK Traded (7d)"},
+var screenSorts = module.Options{
+	{Value: "slotday", Label: "ISK / slot / day"},
+	{Value: "chain", Label: "Chain ISK / slot / day"},
+	{Value: "margin", Label: "Net Margin %"},
+	{Value: "profit", Label: "Net Profit"},
+	{Value: "demand", Label: "Daily ISK Traded (7d)"},
 }
 
 func handleScreener(deps module.Deps) http.HandlerFunc {
@@ -96,29 +95,27 @@ func handleScreener(deps module.Deps) http.HandlerFunc {
 
 func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 	p.savePrefs(ctx, "", "", "", false, false, false)
-	v := &screenerView{Formulas: len(p.g.formulas)}
+	v := &screenerView{}
 	cat := reactionplan.Category(p.q.Get("cat"))
 	if cat.Label() == "" {
 		cat = ""
 	}
-	v.Cats = append(v.Cats, pill{Key: "", Label: "All formulas", Href: p.href(screenerPath, map[string]string{"cat": "", "minisk": p.q.Get("minisk"), "sort": p.q.Get("sort"), "uses": p.q.Get("uses")}), On: cat == ""})
+	addCat := func(c reactionplan.Category, label string) {
+		href := p.href(screenerPath, map[string]string{"cat": string(c), "minisk": p.q.Get("minisk"), "sort": p.q.Get("sort"), "uses": p.q.Get("uses")})
+		v.Cats = append(v.Cats, catLink{Key: string(c), NavLink: module.NavLink{Label: label, Href: href, Active: c == cat}})
+	}
+	addCat("", "All formulas")
 	for _, c := range reactionplan.Categories {
-		v.Cats = append(v.Cats, pill{Key: string(c), Label: c.Label(), Href: p.href(screenerPath, map[string]string{"cat": string(c), "minisk": p.q.Get("minisk"), "sort": p.q.Get("sort"), "uses": p.q.Get("uses")}), On: c == cat})
+		addCat(c, c.Label())
 	}
 	floorParam := p.q.Get("minisk")
 	if floorParam == "" {
 		floorParam = "0"
 	}
-	v.MinISK = markethistory.ISKFloorChoices(floorParam)
-	minISK, _ := markethistory.ResolveMinISK(floorParam, p.RegionID)
-	sortKey := p.q.Get("sort")
-	for _, s := range screenSorts {
-		s.On = s.Key == sortKey || (sortKey == "" && s.Key == "slotday")
-		if s.On {
-			v.SortLabel = s.Label
-		}
-		v.Sorts = append(v.Sorts, s)
-	}
+	minISK, floorParam := markethistory.ResolveMinISK(floorParam, p.RegionID)
+	v.MinISK = module.PickISKFloor(floorParam)
+	sortKey := screenSorts.Known(p.q.Get("sort"))
+	v.Sorts, v.SortLabel = screenSorts.Pick(sortKey), screenSorts.Label(sortKey)
 
 	uses, _ := strconv.ParseInt(p.q.Get("uses"), 10, 64)
 	if p.g.names[uses] == "" {
@@ -140,7 +137,7 @@ func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 		for _, f := range p.g.formulas {
 			outputs[f.ProductTypeID] = true
 		}
-		in, out, _ := p.unitPrices(ctx, p.g.typeIDs(), outputs)
+		in, out, prices := p.unitPrices(ctx, p.g.typeIDs(), outputs)
 		pr := p.pricing(ctx, in, out)
 		demand := reactionDemand(ctx, p.deps, p.RegionID, p.g)
 		tf := fac.TimeFactor(p.Level)
@@ -168,28 +165,30 @@ func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 				Priced:           len(e.Missing) == 0 && e.FeesKnown,
 				ChainSlotDay:     "-",
 				ChainSlotDaySort: math.Inf(-1),
-				HasChain:         hasSub,
 				uses:             matIDs,
 				iskTraded7d:      d.IskTraded7d,
 			}
-			row.Input = isk(e.InputCost / runs)
+			row.Input = humanize.ISKCompact(e.InputCost / runs)
 			row.Fees = "-"
 			if e.FeesKnown {
-				row.Fees = isk(e.JobFees / runs)
+				row.Fees = humanize.ISKCompact(e.JobFees / runs)
 			}
 			row.Output = "-"
-			if pr.Output[f.ProductTypeID] > 0 {
-				row.Output = isk(e.Revenue / runs)
+			if unit := pr.Output[f.ProductTypeID]; unit > 0 {
+				note := pricing.SellOrderWarning(unit, unit, p.OutBasis == "bid", prices[f.ProductTypeID])
+				if note != "" {
+					note = "The price of one unit is " + note
+				}
+				row.Output = module.PriceNoted(humanize.ISKCompact(e.Revenue/runs), "", note)
 			}
-			row.Margin, row.SlotDay, row.ProfitText = "-", "-", "-"
+			row.Margin, row.SlotDay = "-", "-"
 			row.MarginSort, row.SlotDaySort, row.Profit = math.Inf(-1), math.Inf(-1), math.Inf(-1)
 			if row.Priced {
 				row.Margin = signedPct(e.NetMarginPct)
 				row.MarginSort = e.NetMarginPct
-				row.SlotDay = isk(e.ISKPerSlotDay)
+				row.SlotDay = humanize.ISKCompact(e.ISKPerSlotDay)
 				row.SlotDaySort = e.ISKPerSlotDay
 				row.Profit = e.NetProfit / runs
-				row.ProfitText = isk(row.Profit)
 				row.Good = e.NetProfit > 0
 			}
 			if hasSub {
@@ -197,7 +196,7 @@ func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 					ce := reactionplan.Price(cplan, fac, pr)
 					if len(ce.Missing) == 0 && ce.FeesKnown {
 						row.ChainPriced = true
-						row.ChainSlotDay = isk(ce.ISKPerSlotDay)
+						row.ChainSlotDay = humanize.ISKCompact(ce.ISKPerSlotDay)
 						row.ChainSlotDaySort = ce.ISKPerSlotDay
 						row.ChainGood = ce.NetProfit > 0
 					}
@@ -207,7 +206,7 @@ func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 			}
 			row.Demand = "No trades"
 			if d.IskTraded7d > 0 {
-				row.Demand = isk(d.IskTraded7d) + "/d"
+				row.Demand = humanize.ISKCompact(d.IskTraded7d) + "/d"
 				row.DemandSort = d.IskTraded7d
 				row.Traded = true
 			}
@@ -287,7 +286,7 @@ func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 	return v
 }
 
-// trendKey is the value read label's colour class.
+// trendKey is the value read label's color class.
 func trendKey(label string) string {
 	switch label {
 	case "Supported", "Rebound":

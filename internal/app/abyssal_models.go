@@ -87,7 +87,7 @@ func (m *abyssalBatchModels) buildLearnRow(spec abyssalFeatureSpec, ref *abyssal
 	row := abyssalLearnRow{
 		ItemID:   c.ItemID,
 		IssuerID: c.IssuerID,
-		X:        abyssalExtractFeatures(spec, rolls, ref.canonBase, zL, zRec, 0, logM),
+		X:        abyssalExtractFeatures(spec, rolls, ref.canonBase, zL, zRec, logM),
 		Y:        math.Log(c.Ask / mAtSeen),
 		W:        c.RawWeight,
 		ZL:       zL,
@@ -284,7 +284,7 @@ func (m *abyssalBatchModels) modelForType(typeID int64, family string) *abyssalL
 				priorRows := make([]abyssalLearnRow, len(rows))
 				copy(priorRows, rows)
 				for i, in := range priorInputs {
-					px := abyssalExtractFeatures(famPrior.Spec, in.rolls, ref.canonBase, in.zL, in.zRec, 0, logM)
+					px := abyssalExtractFeatures(famPrior.Spec, in.rolls, ref.canonBase, in.zL, in.zRec, logM)
 					bm := in.zL
 					if lp, ok := famPrior.PredictRawMean(px, 0); ok {
 						bm = priorW*lp + (1.0-priorW)*in.zL

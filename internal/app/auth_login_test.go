@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 )
 
@@ -72,7 +73,7 @@ func TestIdentityLoginDecisions(t *testing.T) {
 	// A dead stored token cannot be revived by identity alone:
 	// the full re-link asks EVE for the grants again.
 	if err := q.SetCharacterLinkState(ctx, db.SetCharacterLinkStateParams{
-		LinkState: linkStateTokenDead, LinkStateAt: timeSet(time.Now().UTC()), CharacterID: charID,
+		LinkState: linkStateTokenDead, LinkStateAt: module.TimeSet(time.Now().UTC()), CharacterID: charID,
 	}); err != nil {
 		t.Fatalf("set link state: %v", err)
 	}

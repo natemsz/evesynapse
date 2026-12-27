@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -73,7 +74,7 @@ func TestCorporationsOverviewRendersStoredDataWithoutFetching(t *testing.T) {
 	if err := q.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
 		CorporationID: corpID,
 		Payload:       `{"corp":{"name":"Stored Corp","ticker":"STC","member_count":5,"tax_rate":0.1},"alliance":{}}`,
-		State:         orgStateReady,
+		State:         module.OrgStateReady,
 		FetchedAt:     mustNullTime("2026-01-01T00:00:00Z"),
 	}); err != nil {
 		t.Fatalf("seed corporation record: %v", err)

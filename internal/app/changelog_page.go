@@ -1,16 +1,18 @@
 package app
 
 import (
+	"cmp"
 	_ "embed"
 	"encoding/json"
 	"fmt"
 	"html/template"
 	"net/http"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/htmlsanitize"
 )
 
@@ -26,31 +28,18 @@ import (
 //go:embed changelog.md
 var changelogText string
 
-type changelogOption struct {
-	Value    string
-	Label    string
-	Selected bool
-}
-
-type changelogMinorLink struct {
-	Label  string
-	URL    string
-	Active bool
-}
-
 type changelogView struct {
 	Heading       string
 	Subheading    string
 	IsLatestMinor bool
-	IsSingleRev   bool
 	Body          template.HTML
 	IndexJSON     template.JS
 
-	Releases   []changelogOption
-	Majors     []changelogOption
-	Minors     []changelogOption
-	Revisions  []changelogOption
-	MinorLinks []changelogMinorLink
+	Releases   []module.Option
+	Majors     []module.Option
+	Minors     []module.Option
+	Revisions  []module.Option
+	MinorLinks []module.NavLink
 }
 
 type changelogEntry struct {
@@ -230,7 +219,7 @@ func parseChangelog(src string) *changelogIndex {
 	curCat := ""
 	var revisions []*changelogRevision
 
-	for _, rawLine := range strings.Split(src, "\n") {
+	for rawLine := range strings.SplitSeq(src, "\n") {
 		line := strings.TrimSpace(rawLine)
 		if m := reChangelogVersion.FindStringSubmatch(line); m != nil {
 			rel, _ := strconv.Atoi(m[1])
@@ -258,8 +247,8 @@ func parseChangelog(src string) *changelogIndex {
 			curCat = ""
 			continue
 		}
-		if strings.HasPrefix(line, "### ") {
-			curCat = strings.TrimSpace(strings.TrimPrefix(line, "### "))
+		if after, ok := strings.CutPrefix(line, "### "); ok {
+			curCat = strings.TrimSpace(after)
 			continue
 		}
 		if strings.HasPrefix(line, "* ") || strings.HasPrefix(line, "- ") {
@@ -318,9 +307,7 @@ func parseChangelog(src string) *changelogIndex {
 	}
 
 	// Sort every level newest first and pre-render all HTML at startup.
-	sort.Slice(idx.Releases, func(i, j int) bool {
-		return idx.Releases[i].Release > idx.Releases[j].Release
-	})
+	slices.SortFunc(idx.Releases, func(a, b *changelogRelease) int { return cmp.Compare(b.Release, a.Release) })
 
 	type jsonMinor struct {
 		V int   `json:"v"`
@@ -337,19 +324,13 @@ func parseChangelog(src string) *changelogIndex {
 
 	treeJSON := make([]jsonRelease, 0, len(idx.Releases))
 	for _, rel := range idx.Releases {
-		sort.Slice(rel.Majors, func(i, j int) bool {
-			return rel.Majors[i].Major > rel.Majors[j].Major
-		})
+		slices.SortFunc(rel.Majors, func(a, b *changelogMajor) int { return cmp.Compare(b.Major, a.Major) })
 		jRel := jsonRelease{V: rel.Release, M: make([]jsonMajor, 0, len(rel.Majors))}
 		for _, maj := range rel.Majors {
-			sort.Slice(maj.Minors, func(i, j int) bool {
-				return maj.Minors[i].Minor > maj.Minors[j].Minor
-			})
+			slices.SortFunc(maj.Minors, func(a, b *changelogMinor) int { return cmp.Compare(b.Minor, a.Minor) })
 			jMaj := jsonMajor{V: maj.Major, N: make([]jsonMinor, 0, len(maj.Minors))}
 			for _, min := range maj.Minors {
-				sort.Slice(min.Revisions, func(i, j int) bool {
-					return min.Revisions[i].Rev > min.Revisions[j].Rev
-				})
+				slices.SortFunc(min.Revisions, func(a, b *changelogRevision) int { return cmp.Compare(b.Rev, a.Rev) })
 
 				var consolidated []changelogEntry
 				revNums := make([]int, 0, len(min.Revisions))
@@ -457,47 +438,47 @@ func (idx *changelogIndex) view(releaseQ, majorQ, minorQ, revQ string) *changelo
 
 	v := &changelogView{
 		IndexJSON:  idx.IndexJSON,
-		Releases:   make([]changelogOption, 0, len(idx.Releases)),
-		Majors:     make([]changelogOption, 0, len(rel.Majors)),
-		Minors:     make([]changelogOption, 0, len(maj.Minors)),
-		Revisions:  make([]changelogOption, 0, len(min.Revisions)+1),
-		MinorLinks: make([]changelogMinorLink, 0, len(maj.Minors)),
+		Releases:   make([]module.Option, 0, len(idx.Releases)),
+		Majors:     make([]module.Option, 0, len(rel.Majors)),
+		Minors:     make([]module.Option, 0, len(maj.Minors)),
+		Revisions:  make([]module.Option, 0, len(min.Revisions)+1),
+		MinorLinks: make([]module.NavLink, 0, len(maj.Minors)),
 	}
 
 	for _, r := range idx.Releases {
-		v.Releases = append(v.Releases, changelogOption{
+		v.Releases = append(v.Releases, module.Option{
 			Value:    strconv.Itoa(r.Release),
 			Label:    strconv.Itoa(r.Release),
 			Selected: r.Release == rel.Release,
 		})
 	}
 	for _, m := range rel.Majors {
-		v.Majors = append(v.Majors, changelogOption{
+		v.Majors = append(v.Majors, module.Option{
 			Value:    strconv.Itoa(m.Major),
 			Label:    strconv.Itoa(m.Major),
 			Selected: m.Major == maj.Major,
 		})
 	}
 	for _, mn := range maj.Minors {
-		v.Minors = append(v.Minors, changelogOption{
+		v.Minors = append(v.Minors, module.Option{
 			Value:    strconv.Itoa(mn.Minor),
 			Label:    strconv.Itoa(mn.Minor),
 			Selected: mn.Minor == min.Minor,
 		})
-		v.MinorLinks = append(v.MinorLinks, changelogMinorLink{
+		v.MinorLinks = append(v.MinorLinks, module.NavLink{
 			Label:  mn.Label,
-			URL:    fmt.Sprintf("/changelog/?release=%d&major=%d&minor=%d", rel.Release, maj.Major, mn.Minor),
+			Href:   fmt.Sprintf("/changelog/?release=%d&major=%d&minor=%d", rel.Release, maj.Major, mn.Minor),
 			Active: mn.Minor == min.Minor && selectedRev == nil,
 		})
 	}
 
-	v.Revisions = append(v.Revisions, changelogOption{
+	v.Revisions = append(v.Revisions, module.Option{
 		Value:    "",
 		Label:    "All revisions",
 		Selected: selectedRev == nil,
 	})
 	for _, rv := range min.Revisions {
-		v.Revisions = append(v.Revisions, changelogOption{
+		v.Revisions = append(v.Revisions, module.Option{
 			Value:    strconv.Itoa(rv.Rev),
 			Label:    rv.Tag,
 			Selected: selectedRev != nil && rv.Rev == selectedRev.Rev,
@@ -510,7 +491,6 @@ func (idx *changelogIndex) view(releaseQ, majorQ, minorQ, revQ string) *changelo
 	v.IsLatestMinor = selectedRev == nil && rel == newestRel && maj == newestMaj && min == newestMin
 
 	if selectedRev != nil {
-		v.IsSingleRev = true
 		v.Heading = selectedRev.Tag
 		v.Subheading = selectedRev.Subheading
 		v.Body = selectedRev.Body

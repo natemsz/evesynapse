@@ -58,10 +58,6 @@ import (
 	"strings"
 	"time"
 
-	db "evesynapse/internal/db/sqlc"
-	"evesynapse/internal/intelanalyze"
-	"evesynapse/internal/logging"
-
 	// goccyjson decodes the zKill history pages and the killmails
 	// folded into pilot activity: faster than encoding/json with
 	// identical results (TestAppDecoderParity in
@@ -69,6 +65,12 @@ import (
 	// RawMessage plumbing and the history error probe.
 	goccyjson "github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
+	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
+	"evesynapse/internal/intelanalyze"
+	"evesynapse/internal/logging"
 )
 
 const (
@@ -560,18 +562,32 @@ type pilotActivityShip struct {
 // kill and loss, which take over the activity section's numbers
 // when the pilot has a profile with a record.
 type pilotActivityView struct {
-	Any         bool
-	Kills       int64
-	Losses      int64
-	UsualShip   string
-	UsualShipID int64
-	Gang        string
-	LastActive  string
-	UpdatedAgo  string
-	Ships       []pilotActivityShip
-	Systems     []pilotCount
-	Hours       []pilotHour
-	Peak        string
+	Any        bool
+	Kills      int64
+	Losses     int64
+	UsualShip  string
+	Gang       string
+	LastActive string
+	UpdatedAgo string
+	Ships      []pilotActivityShip
+	Systems    []pilotCount
+	Hours      []module.DayHour
+	Peak       string
+}
+
+// pilotHours is when in the day a pilot's recorded kills and losses were.
+func (app *Application) pilotHours(ctx context.Context, id int64) []module.DayHour {
+	rows, err := app.queries.ListPilotActivityHours(ctx, id)
+	if err != nil {
+		logging.Warnf("pilot activity %d: hours: %v", id, err)
+	}
+	var counts [24]int64
+	for _, r := range rows {
+		if r.Hour >= 0 && r.Hour < 24 {
+			counts[r.Hour] = r.Events
+		}
+	}
+	return module.DayHours(counts)
 }
 
 // loadPilotActivity reads a pilot's stored kill record: the
@@ -593,7 +609,6 @@ func (app *Application) loadPilotActivity(ctx context.Context, id int64, names *
 		return v
 	}
 	if prof.UsualShipTypeID > 0 {
-		v.UsualShipID = prof.UsualShipTypeID
 		v.UsualShip = names.typeName(prof.UsualShipTypeID)
 	}
 	if prof.GangSamples > 0 {
@@ -614,7 +629,7 @@ func (app *Application) loadPilotActivity(ctx context.Context, id int64, names *
 				parts = append(parts, fmt.Sprintf("%d flown", r.Flown))
 			}
 			if r.FinalBlows > 0 {
-				parts = append(parts, fmt.Sprintf("%d final blows", r.FinalBlows))
+				parts = append(parts, humanize.Plural(int(r.FinalBlows), "final blow"))
 			}
 			if r.Lost > 0 {
 				parts = append(parts, fmt.Sprintf("%d lost", r.Lost))
@@ -637,26 +652,7 @@ func (app *Application) loadPilotActivity(ctx context.Context, id int64, names *
 	} else if err != nil {
 		logging.Warnf("pilot activity %d: systems: %v", id, err)
 	}
-	if rows, err := app.queries.ListPilotActivityHours(ctx, id); err == nil && len(rows) > 0 {
-		v.Hours = make([]pilotHour, 24)
-		var top int64
-		for h := range v.Hours {
-			v.Hours[h].Hour = h
-		}
-		for _, r := range rows {
-			if r.Hour >= 0 && r.Hour < 24 {
-				v.Hours[r.Hour].N = r.Events
-				top = max(top, r.Events)
-			}
-		}
-		for h := range v.Hours {
-			if v.Hours[h].N > 0 {
-				v.Hours[h].Pct = pctOf(v.Hours[h].N, top)
-			}
-		}
-		v.Peak = peakHours(v.Hours)
-	} else if err != nil {
-		logging.Warnf("pilot activity %d: hours: %v", id, err)
-	}
+	v.Hours = app.pilotHours(ctx, id)
+	v.Peak = module.BusiestHours(v.Hours)
 	return v
 }

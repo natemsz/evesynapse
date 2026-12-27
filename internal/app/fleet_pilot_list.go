@@ -1,11 +1,15 @@
 package app
 
 import (
+	"cmp"
 	"net/http"
 	"net/url"
 	"slices"
 	"sort"
 	"strconv"
+
+	"evesynapse/internal/app/module"
+	"evesynapse/internal/esi"
 )
 
 // The Composition tab's pilots, three ways: the list (every pilot as a
@@ -90,14 +94,10 @@ func (q fleetListQuery) query() string {
 	return ""
 }
 
-// fleetChip is one choice on the pilots panel: a view, a grouping, a
-// ship class or a hull, with the link that picks it.
-type fleetChip struct {
-	Label  string
-	Count  int
-	TypeID int64
-	Href   string
-	On     bool
+// typedLink is a link with the item whose picture stands beside it.
+type typedLink struct {
+	module.NavLink
+	TypeID int64 // 0 for no picture
 }
 
 // fleetListGroup is one heading of the list and the pilots under it.
@@ -180,11 +180,11 @@ func fillFleetList(view *fleetLiveView, comp fleetComposition, rows []fleetMembe
 	}
 	for _, m := range modes {
 		key := m.key
-		view.Modes = append(view.Modes, fleetChip{Label: m.label, On: view.Mode == key, Href: link(func(n *fleetListQuery) { n.View = key })})
+		view.Modes = append(view.Modes, module.NavLink{Label: m.label, Active: view.Mode == key, Href: link(func(n *fleetListQuery) { n.View = key })})
 	}
 	for _, g := range fleetGroupings {
 		key := g.key
-		view.Groupings = append(view.Groupings, fleetChip{Label: g.label, On: group == key, Href: link(func(n *fleetListQuery) {
+		view.Groupings = append(view.Groupings, module.NavLink{Label: g.label, Active: group == key, Href: link(func(n *fleetListQuery) {
 			n.View, n.Group = fleetViewList, key
 			if key == fleetGroupClass {
 				n.Group = ""
@@ -214,31 +214,28 @@ func fillFleetList(view *fleetLiveView, comp fleetComposition, rows []fleetMembe
 	if shipCount[q.Ship] == 0 {
 		q.Ship = 0
 	}
-	view.Classes = append(view.Classes, fleetChip{Label: "All", Count: len(rows), On: q.Class == "", Href: link(func(n *fleetListQuery) { n.Class, n.Ship = "", 0 })})
+	view.Classes = append(view.Classes, module.NavLink{Label: "All", Count: esi.FormatInt(int64(len(rows))), Active: q.Class == "", Href: link(func(n *fleetListQuery) { n.Class, n.Ship = "", 0 })})
 	for _, c := range fleetSortedCounts(classCount) {
 		name := c
-		view.Classes = append(view.Classes, fleetChip{Label: name, Count: classCount[name], On: q.Class == name, Href: link(func(n *fleetListQuery) { n.Class, n.Ship = name, 0 })})
+		view.Classes = append(view.Classes, module.NavLink{Label: name, Count: esi.FormatInt(int64(classCount[name])), Active: q.Class == name, Href: link(func(n *fleetListQuery) { n.Class, n.Ship = name, 0 })})
 	}
 	if q.Class != "" && len(shipCount) > 1 {
 		ids := make([]int64, 0, len(shipCount))
 		for id := range shipCount {
 			ids = append(ids, id)
 		}
-		sort.Slice(ids, func(i, j int) bool {
-			if shipCount[ids[i]] != shipCount[ids[j]] {
-				return shipCount[ids[i]] > shipCount[ids[j]]
-			}
-			return shipName[ids[i]] < shipName[ids[j]]
+		slices.SortFunc(ids, func(a, b int64) int {
+			return cmp.Or(cmp.Compare(shipCount[b], shipCount[a]), cmp.Compare(shipName[a], shipName[b]))
 		})
 		for _, id := range ids {
 			ship := id
-			view.Ships = append(view.Ships, fleetChip{Label: shipName[ship], Count: shipCount[ship], TypeID: ship, On: q.Ship == ship, Href: link(func(n *fleetListQuery) {
+			view.Ships = append(view.Ships, typedLink{TypeID: ship, NavLink: module.NavLink{Label: shipName[ship], Count: esi.FormatInt(int64(shipCount[ship])), Active: q.Ship == ship, Href: link(func(n *fleetListQuery) {
 				if n.Ship == ship {
 					n.Ship = 0
 				} else {
 					n.Ship = ship
 				}
-			})})
+			})}})
 		}
 	}
 
@@ -252,7 +249,6 @@ func fillFleetList(view *fleetLiveView, comp fleetComposition, rows []fleetMembe
 			}
 		}
 	}
-	view.ListShown = len(kept)
 	q.View = view.Mode
 	view.listQ = q
 	view.ListQuery = q.values().Encode()
@@ -409,11 +405,8 @@ func fleetSortedCounts(counts map[string]int) []string {
 	for k := range counts {
 		out = append(out, k)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if counts[out[i]] != counts[out[j]] {
-			return counts[out[i]] > counts[out[j]]
-		}
-		return out[i] < out[j]
+	slices.SortFunc(out, func(a, b string) int {
+		return cmp.Or(cmp.Compare(counts[b], counts[a]), cmp.Compare(a, b))
 	})
 	return out
 }

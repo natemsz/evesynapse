@@ -8,12 +8,13 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
+
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/fitview"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -31,8 +32,6 @@ type fittingsView struct {
 	Loaded        bool
 	Warming       bool
 	CountAll      int
-	CountLocal    int
-	Deletes       bool // a fit on the page can be deleted
 	Browser       *module.FitBrowserView
 }
 
@@ -63,8 +62,6 @@ func (app *tool) handleFittings(w http.ResponseWriter, r *http.Request) {
 		app.deps.Render(ctx, w, http.StatusOK, "fittings.html", data)
 		return
 	}
-	data.FittingsChars = links
-
 	// The simulator resolves the ?esi= "View stats" deep link
 	// against the character's EVE fittings; a missing snapshot
 	// just means the link won't resolve.
@@ -99,7 +96,6 @@ func (app *tool) handleFittingsSaved(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	view.CountLocal = len(cards)
 
 	// The active character's EVE fittings.
 	inGame := map[int64]esi.Fitting{}
@@ -108,7 +104,6 @@ func (app *tool) handleFittingsSaved(w http.ResponseWriter, r *http.Request) {
 		logging.Errorf("fittings: list characters: %v", err)
 		data.Error = "Could not load fitting data; check the server log."
 	} else if links != nil {
-		data.FittingsChars = links
 		view.CharacterID = active.CharacterID
 		view.CharacterName = active.Name
 
@@ -129,7 +124,7 @@ func (app *tool) handleFittingsSaved(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	view.CountAll = len(cards)
-	browser := savedFitBrowser(r.URL.Query(), view.CharacterID)
+	browser := savedFitBrowser(r.URL.Query(), view.CharacterID, app.deps.FleetRoles())
 	app.nameFitCards(ctx, cards, browser.Q != "" || browser.Include != "" || browser.Exclude != "", inGame)
 	view.Browser = browser.Run(cards)
 	view.Browser.Placeholder, view.Browser.NewURL = "Fit, ship, module or tag…", "/fittings/"
@@ -143,7 +138,11 @@ func (app *tool) handleFittingsSaved(w http.ResponseWriter, r *http.Request) {
 	for i := range view.Browser.Cards {
 		c := &view.Browser.Cards[i]
 		if c.Delete != nil {
-			c.Delete.Next, view.Deletes = view.Browser.Self, true
+			c.Delete.Next = view.Browser.Self
+		}
+		c.Pick = "local:" + module.IDString(c.ID)
+		if c.Saved == module.FitSavedEVE {
+			c.Pick = "eve:" + module.IDString(view.CharacterID) + ":" + module.IDString(c.ID)
 		}
 		if view.CharacterID > 0 {
 			which := "local"
@@ -153,6 +152,9 @@ func (app *tool) handleFittingsSaved(w http.ResponseWriter, r *http.Request) {
 			c.PlanURL = "/skills/plans/fit?character=" + module.IDString(view.CharacterID) + "&" + which + "=" + module.IDString(c.ID)
 		}
 	}
+	userID := app.deps.UserID(ctx)
+	kept := app.deps.DoctrinesKept(ctx, userID, app.deps.DoctrineOwners(ctx, userID))
+	view.Browser.AddWindow = module.OfferDoctrines(view.Browser.Cards, kept, app.deps.FleetRoles(), view.Browser.Self, r.URL.Query().Get("add"))
 	app.deps.Render(ctx, w, http.StatusOK, "fittings_saved.html", data)
 }
 
@@ -164,7 +166,7 @@ const (
 )
 
 // savedFitBrowser is the My Loadouts browser as an address filters it.
-func savedFitBrowser(query url.Values, characterID int64) *module.FitBrowser {
+func savedFitBrowser(query url.Values, characterID int64, roles []string) *module.FitBrowser {
 	source := query.Get("source")
 	switch source {
 	case savedPublic, savedHere, savedInGame:
@@ -182,7 +184,7 @@ func savedFitBrowser(query url.Values, characterID int64) *module.FitBrowser {
 			module.SortFitShip, module.SortFitShip.Reversed("shipdesc", "Ship Z-A"),
 		},
 		Filters: []module.FitFilter{
-			{Key: "source", Title: "Saved in", Any: "All", Value: source, Always: []string{savedHere, savedPublic, savedInGame},
+			{Key: "source", Title: "Saved in", Any: "All", Picked: module.Picks(source), Always: []string{savedHere, savedPublic, savedInGame},
 				Label: func(v string) string { return labels[v] },
 				Of: func(c *module.FitCard) []string {
 					switch c.Saved {
@@ -194,8 +196,9 @@ func savedFitBrowser(query url.Values, characterID int64) *module.FitBrowser {
 					return []string{savedHere}
 				}},
 			module.FilterFitKind(query.Get("kind")),
-			module.FilterFitHull(query.Get("hull")),
-			module.FilterFitTag(query.Get("tag")),
+			module.FilterFitRole(query["role"], roles),
+			module.FilterFitHull(query["hull"]),
+			module.FilterFitTag(query["tag"], roles),
 		},
 	}
 	if characterID > 0 {

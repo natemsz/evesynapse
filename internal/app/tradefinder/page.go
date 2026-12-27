@@ -41,7 +41,7 @@ package tradefinder
 // them, so they rank into the table as their figures arrive.
 // Figures older than three days on EITHER side are excluded: a
 // route priced off a stale book is not a route. Routes out of a
-// degenerate origin buy book (lowballRoute) are hidden unless the
+// degenerate origin buy book are hidden unless the
 // viewer opts in: real, but not trade routes.
 // An endpoint region with no stored row for a type reads the
 // type's row on ESI's global market instead -- the global book
@@ -96,34 +96,10 @@ const (
 	tradefinderSortMargin = "margin"
 )
 
-type tradefinderSortChoice struct {
-	Value  string
-	Label  string
-	Active bool
-}
-
-var tradefinderSortOptions = []tradefinderSortChoice{
+var tradefinderSorts = module.Options{
 	{Value: tradefinderSortProfit, Label: "Net daily profit"},
 	{Value: tradefinderSortISKM3, Label: "Profit per m³"},
 	{Value: tradefinderSortMargin, Label: "Net margin %"},
-}
-
-func normalizeTradefinderSort(s string) string {
-	switch s {
-	case tradefinderSortISKM3, tradefinderSortMargin:
-		return s
-	default:
-		return tradefinderSortProfit
-	}
-}
-
-func tradefinderSortLabel(s string) string {
-	for _, o := range tradefinderSortOptions {
-		if o.Value == s {
-			return o.Label
-		}
-	}
-	return tradefinderSortOptions[0].Label
 }
 
 // tradefinderRow is one route line, display-ready.
@@ -178,12 +154,12 @@ type tradefinderView struct {
 	DestPicker    module.RegionPicker
 	Sort          string // profit | isk_m3 | margin
 	SortLabel     string
-	Sorts         []tradefinderSortChoice
+	Sorts         module.Options
 	RankCol       string // table column highlight key: profit | isk_m3 | margin
 	MinMargin     string // margin-% floor as typed (echoed in the form)
 	MinISK        int64  // destination 7-day average ISK-traded/day floor
 	MinISKParam   string
-	MinISKChoices []markethistory.ISKFloorChoice
+	MinISKChoices module.Options
 	MinVolume     int64  // optional sold-per-day floor from ?minvol=
 	Scope         string // the raw ?scope= value, carried by the filter form
 	Selector      *module.ScopeSelector
@@ -208,11 +184,6 @@ func (v *tradefinderView) HasData() bool {
 	return v != nil && v.OriginHasData && v.DestHasData
 }
 
-// handleMarketTradefinder renders the tradefinder from stored
-// rows only. Filters ride the query string (origin, destination,
-// minmargin, minvol) so a view is shareable and a reload is free.
-// No sweep state means the still-gathering state; the page
-// never triggers a fetch.
 var tradefinderCache = module.NewViewCache[tradefinderView](30*time.Second, 128)
 
 func canonicalTradefinderQuery(q map[string][]string) url.Values {
@@ -225,6 +196,11 @@ func canonicalTradefinderQuery(q map[string][]string) url.Values {
 	return out
 }
 
+// handleMarketTradefinder renders the tradefinder from stored
+// rows only. Filters ride the query string (origin, destination,
+// minmargin, minvol) so a view is shareable and a reload is free.
+// No sweep state means the still-gathering state; the page
+// never triggers a fetch.
 func (app *page) handleMarketTradefinder(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := &PageData{ShellData: app.deps.PublicShell(ctx)} // public: stored market data only
@@ -283,20 +259,14 @@ func (app *page) serveTradefinderCSV(w http.ResponseWriter, view *tradefinderVie
 	app.deps.ServeCSV(w, "tradefinder", header, rows)
 }
 
-// buildTradefinderView assembles the tradefinder page for one
-// origin/destination pair from stored region stats. Daily volume
-// at the destination comes from the sweep's stored per-type
-// average (market_region_stats) -- ESI's recorded
-// daily trades, averaged at sweep time over the newest seven
-// recorded days (the same window the spread scanner uses).
 // tradefinderISKChoices drops the ISK-traded choices under the
 // destination's activity floor: every route must clear that floor, so
 // a lower choice would change nothing.
-func tradefinderISKChoices(choices []markethistory.ISKFloorChoice, destID int64) []markethistory.ISKFloorChoice {
+func tradefinderISKChoices(choices module.Options, destID int64) module.Options {
 	floor := markethistory.DefaultMinISK(destID)
 	out := choices[:0]
 	for _, c := range choices {
-		if n, err := strconv.ParseInt(c.Value, 10, 64); err == nil && n < floor && !c.Active {
+		if n, err := strconv.ParseInt(c.Value, 10, 64); err == nil && n < floor && !c.Selected {
 			continue
 		}
 		out = append(out, c)
@@ -304,6 +274,12 @@ func tradefinderISKChoices(choices []markethistory.ISKFloorChoice, destID int64)
 	return out
 }
 
+// buildTradefinderView assembles the tradefinder page for one
+// origin/destination pair from stored region stats. Daily volume
+// at the destination comes from the sweep's stored per-type
+// average (market_region_stats) -- ESI's recorded
+// daily trades, averaged at sweep time over the newest seven
+// recorded days (the same window the spread scanner uses).
 func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string) *tradefinderView {
 	originID := app.deps.DefaultMarketRegion()
 	if raw := module.QueryValue(q, "origin"); raw != "" {
@@ -343,11 +319,7 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 	// The sale: listed at the destination's best sell (default), or
 	// sold at once into its best buy.
 	instant := module.QueryValue(q, "sale") == "instant"
-	sortBy := normalizeTradefinderSort(module.QueryValue(q, "sort"))
-	sorts := make([]tradefinderSortChoice, len(tradefinderSortOptions))
-	for i, o := range tradefinderSortOptions {
-		sorts[i] = tradefinderSortChoice{Value: o.Value, Label: o.Label, Active: o.Value == sortBy}
-	}
+	sortBy := tradefinderSorts.Known(module.QueryValue(q, "sort"))
 
 	view := &tradefinderView{
 		OriginID:      originID,
@@ -356,13 +328,13 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 		DestName:      destName,
 		SameRegion:    originID == destID,
 		Sort:          sortBy,
-		SortLabel:     tradefinderSortLabel(sortBy),
-		Sorts:         sorts,
+		SortLabel:     tradefinderSorts.Label(sortBy),
+		Sorts:         tradefinderSorts.Pick(sortBy),
 		RankCol:       sortBy,
 		MinMargin:     strconv.FormatFloat(minMargin, 'f', -1, 64),
 		MinISK:        minISK,
 		MinISKParam:   minISKParam,
-		MinISKChoices: tradefinderISKChoices(markethistory.ISKFloorChoices(minISKParam), destID),
+		MinISKChoices: tradefinderISKChoices(module.PickISKFloor(minISKParam), destID),
 		MinVolume:     minVolume,
 		Lowball:       includeLowball,
 		Instant:       instant,
@@ -385,7 +357,7 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 		addFilter("minvol", fmt.Sprintf("Sold/day ≥ %d", minVolume))
 	}
 	for _, choice := range view.MinISKChoices {
-		if choice.Active && choice.Value != "auto" {
+		if choice.Selected && choice.Value != "auto" {
 			if choice.Value == "0" {
 				addFilter("minisk", "No ISK minimum")
 			} else {
@@ -417,10 +389,10 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 	view.OriginHasData = !originStats.IsZero()
 	view.DestHasData = !destStats.IsZero()
 	if view.OriginHasData {
-		view.OriginAsOf = "figures last gathered " + originStats.UTC().Format("Jan 2, 3:04 PM")
+		view.OriginAsOf = "figures last gathered " + humanize.Moment(originStats)
 	}
 	if view.DestHasData {
-		view.DestAsOf = "figures last gathered " + destStats.UTC().Format("Jan 2, 3:04 PM")
+		view.DestAsOf = "figures last gathered " + humanize.Moment(destStats)
 	}
 	if !view.HasData() || view.SameRegion {
 		return view // still-gathering state, or the same-region empty case
@@ -648,9 +620,6 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 	return view
 }
 
-// healPendingVolumes recomputes the destination sold-per-day figure
-// for the view's pending routes from their stored history, reporting
-// whether any changed. No ESI: only rows already held.
 // queueTradefinderPending asks the worker for the destination history
 // of the view's pending routes, so they can rank in. Queue writes
 // only: nothing is fetched here.

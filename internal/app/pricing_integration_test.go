@@ -43,7 +43,7 @@ func TestPricingIncrementalLayer2Scoping(t *testing.T) {
 				OrderCount: 15,
 			})
 		}
-		seedReads = append(seedReads, historyRead{key: marketKey{RegionID: region, TypeID: tid}, rows: rows})
+		seedReads = append(seedReads, historyRead{key: module.MarketKey{RegionID: region, TypeID: tid}, rows: rows})
 	}
 	if landed, _ := app.storeHistoryReads(ctx, seedReads); len(landed) != len(allTypes) {
 		t.Fatalf("seed reads landed %d, want %d", len(landed), len(allTypes))
@@ -65,7 +65,7 @@ func TestPricingIncrementalLayer2Scoping(t *testing.T) {
 	var dirtyReads []historyRead
 	for _, tid := range dirtyTypes {
 		dirtyReads = append(dirtyReads, historyRead{
-			key: marketKey{RegionID: region, TypeID: tid},
+			key: module.MarketKey{RegionID: region, TypeID: tid},
 			rows: []esi.MarketHistoryDay{{
 				Date:       todayStr,
 				Highest:    210,
@@ -346,8 +346,8 @@ func TestPricingLowRAMModeParity(t *testing.T) {
 
 		// Ingest Layer 2 history.
 		reads := []historyRead{
-			{key: marketKey{RegionID: region, TypeID: typeA}, rows: makeHistory(typeA, 90, 104, 97, 200)},
-			{key: marketKey{RegionID: region, TypeID: typeB}, rows: makeHistory(typeB, 445, 505, 475, 100)},
+			{key: module.MarketKey{RegionID: region, TypeID: typeA}, rows: makeHistory(typeA, 90, 104, 97, 200)},
+			{key: module.MarketKey{RegionID: region, TypeID: typeB}, rows: makeHistory(typeB, 445, 505, 475, 100)},
 		}
 		if landed, _ := app.storeHistoryReads(ctx, reads); len(landed) != 2 {
 			t.Fatalf("storeHistoryReads (lowRAM=%v): landed %d, want 2", lowRAM, len(landed))
@@ -639,7 +639,7 @@ func TestPricingColdStartDailyBackfill(t *testing.T) {
 		t.Helper()
 		app, _, q := buildCorpTestApp(t, &countingTransport{})
 		app.cfg.lowRAMMode = lowRAM
-		if err := q.UpsertMarketHistoryDays(ctx, historyDaysParams(marketKey{RegionID: region, TypeID: typeID}, days)); err != nil {
+		if err := q.UpsertMarketHistoryDays(ctx, historyDaysParams(module.MarketKey{RegionID: region, TypeID: typeID}, days)); err != nil {
 			t.Fatalf("seed market_history: %v", err)
 		}
 		if lowRAM {
@@ -744,13 +744,13 @@ func TestPricingTrendsBuyDumpImmune(t *testing.T) {
 			t.Fatalf("seed stat %d: %v", tid, err)
 		}
 	}
-	if err := q.UpsertMarketHistoryDays(ctx, historyDaysParams(marketKey{RegionID: region, TypeID: viaSQL}, bars)); err != nil {
+	if err := q.UpsertMarketHistoryDays(ctx, historyDaysParams(module.MarketKey{RegionID: region, TypeID: viaSQL}, bars)); err != nil {
 		t.Fatalf("seed sql history: %v", err)
 	}
 	if err := q.RefreshMarketRegionStatAvgVolume(ctx, db.RefreshMarketRegionStatAvgVolumeParams{RegionID: region, TypeID: viaSQL}); err != nil {
 		t.Fatalf("sql refresh: %v", err)
 	}
-	if landed, _ := app.storeHistoryReads(ctx, []historyRead{{key: marketKey{RegionID: region, TypeID: viaMem}, rows: bars}}); len(landed) != 1 {
+	if landed, _ := app.storeHistoryReads(ctx, []historyRead{{key: module.MarketKey{RegionID: region, TypeID: viaMem}, rows: bars}}); len(landed) != 1 {
 		t.Fatalf("mem history landed %d, want 1", len(landed))
 	}
 	if _, err := app.writeHistoryMem(ctx); err != nil {

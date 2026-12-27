@@ -9,8 +9,7 @@ import (
 )
 
 // The item browser's price history is the Market page's history
-// section, same chart, same states, same warming, not the bare
-// sparkline it used to draw. These tests pin both ends of that
+// section: same chart, same states, same warming. These tests pin both ends of that
 // contract: stored rows render the full chart, and no rows render
 // the live pending section that polls the shared fragment while
 // the view leaves the same want the Market view leaves.
@@ -71,7 +70,7 @@ func TestItemPageHistoryChart(t *testing.T) {
 		t.Fatalf("history fragment status = %d", code)
 	}
 	apptest.MustContain(t, "/market/history-fragment (item page)", frag,
-		`href="/items/type/34/?tab=market&amp;range=7d" data-no-swap data-history-fragment="/market/history-fragment?region=10000002&amp;type=34&amp;range=7d&amp;page=item" data-range="7d" class="active" aria-current="true"`,
+		`href="/items/type/34/?tab=market&amp;range=7d" data-no-swap data-history-fragment="/market/history-fragment?region=10000002&amp;type=34&amp;range=7d&amp;page=item" data-range="7d" class="on" aria-current="true"`,
 	)
 	// The page reads as a fact sheet: the hub prices panel, then
 	// the price history in its own panel below it.

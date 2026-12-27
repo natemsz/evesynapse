@@ -181,7 +181,7 @@ func TestKillmailLinksAreReadFromPastedText(t *testing.T) {
 		t.Errorf("read %v with %d unread, want %v with 1", refs, bad, want)
 	}
 	var many []string
-	for i := 0; i < 14; i++ {
+	for i := range 14 {
 		many = append(many, fmt.Sprint(200000000+i))
 	}
 	if refs, _ := parseKillmailLinks(strings.Join(many, " ")); len(refs) != fleetAddMailsMax {

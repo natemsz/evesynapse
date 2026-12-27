@@ -1,22 +1,14 @@
 // plan.js, the build planner's client side. It reads the plan
-// data the page carries (#plan-data; ?format=json when absent),
-// renders the four tabs, and recomputes on make/buy toggles without
-// a round trip.
+// data the page carries (#plan-data; ?format=json when absent)
+// and renders the four tabs.
 //
-// This file mirrors server formulas, on purpose, so a toggle
-// recomputes live. Each mirror names its Go twin, and a change to
-// either side must change both:
-//   decide/compute      buildplanner/payload.go planRollup (buyNode, add)
-//                       and planFinishPreset (value, profit, margin)
-//   schedule            planSchedule
-//   renderHeader        planHeaderLines and planVerdictLine
-//   iskC, dur           iskCompactCents, humanDuration
-// Per-node figures (costs, fees, times) are the server's, never
-// recomputed here. The payload carries the server's preset totals;
-// presets are checked against them exactly (integer cents, whole
-// seconds) and any mismatch locks the page to server totals with a
-// visible flag, so a drifted mirror shows server truth instead of
-// an invented number.
+// Every figure is the server's (buildplanner/payload.go): each
+// scenario arrives with its own tree, totals and timeline, and a
+// make/buy toggle asks the server for the plan with that choice in
+// it. This file only words and draws them. iskC and dur write a
+// figure the way iskCompactCents and humanize.Duration do, and
+// renderHeader follows planHeaderLines, which writes the same lines
+// before the script runs.
 //
 // Markup rules (CSP): no inline styles or handlers anywhere.
 // Geometry rides geo classes (geo.css); all listeners attach here.
@@ -48,13 +40,9 @@ var section = null;
 
 function $(id) { return document.getElementById(id); }
 
-// --- formatting (mirrors Go: iskCompactCents, humanDuration) ---
+// --- formatting (mirrors Go: iskCompactCents, humanize.Duration) ---
 function iskC(cents) {
-  var v = cents / 100;
-  if (window.EveSynapseContent && window.EveSynapseContent.iskCompact) {
-    return window.EveSynapseContent.iskCompact(v) + " ISK";
-  }
-  return (v < 0 ? "-" : "") + Math.abs(v).toFixed(2) + " ISK";
+  return window.EveSynapseContent.iskCompact(cents / 100) + " ISK";
 }
 
 function intF(n) { return n.toLocaleString("en-US"); }
@@ -69,16 +57,21 @@ function dur(sec) {
   return mins + "m";
 }
 
-function esc(s) {
-  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+function esc(s) { return window.EveSynapseContent.esc(s); }
+
+// A gain or a loss as a class (Go: signClass).
+function signClass(v) { return v > 0 ? "pos" : v < 0 ? "neg" : ""; }
+
+// An item's name, linked to its page.
+function itemLink(n, cls) {
+  return '<a' + (cls ? ' class="' + cls + '"' : "") + ' href="/items/type/' + n.id + '/">' + esc(n.name) + "</a>";
 }
 
 // --- state ---
 var P = null;             // payload
 var preset = "optimized";  // optimized | full | buycomp
 var overrides = {};       // path -> true (buy) | false (build)
-var collapsed = {};       // path -> true
+var expanded = {};        // path -> true: the branches the reader opened
 var pathAnc = {};         // paths on the selected node's ancestor chain
 var pathDesc = {};        // paths under the selected node
 var revealPath = null;    // a card to scroll into view after this render
@@ -101,9 +94,9 @@ function listMode() {
     window.matchMedia("(max-width: " + LIST_BELOW_REM + "rem)").matches);
 }
 var selected = "0";       // path
+var following = false;    // the reader picked a card: the rest steps back
 var custom = null;        // the server's totals for the current overrides
 var customSeq = 0;        // drops a stale answer when overrides change fast
-var judgeDocWired = false; // one outside-click closer for every reboot
 
 function planURL() {
   var sp = new URLSearchParams(window.location.search);
@@ -117,37 +110,38 @@ function assignPaths(node, path) {
   (node.kids || []).forEach(function (k, i) { assignPaths(k, path + "." + i); });
 }
 
-function findNode(path) {
-  var parts = path.split(".").slice(1).map(Number);
-  var n = P.root;
-  for (var i = 0; i < parts.length; i++) {
-    n = (n.kids || [])[parts[i]];
-    if (!n) return null;
-  }
-  return n;
+function findNode(path, root) {
+  var n = root || tree();
+  path.split(".").slice(1).forEach(function (i) { n = n && kidsOf(n)[i]; });
+  return n || null;
 }
 
-// --- decisions for display: which way each node goes under the
-// current mask (mirrors Go planRollup.buyNode). Every figure comes
-// from the server (planTotalsFor); this page does no money math. ---
-function decide(n, isRoot, mask) {
+// A bought part comes without its inputs. The full build still knows
+// them, so the reader can open the branch and see what building it takes.
+function kidsOf(n) {
+  if (n.kids || !n.bought) return n.kids || [];
+  var full = findNode(n.path, P.root);
+  return full && full.kids || [];
+}
+
+// Open means its parts are on screen. The columns follow the pick, so
+// there only the pick and the parts it feeds can be open.
+function isOpen(n) {
+  if (n.path === "0") return true;
+  return !!expanded[n.path] && (listMode() || (selected + ".").indexOf(n.path + ".") === 0);
+}
+
+// Which way a node goes in the scenario on screen.
+function decide(n) {
   if (n.short <= 0) return "have";
-  if (!n.build) return "buy";
-  if (mask.overrides.hasOwnProperty(n.path))
-    return mask.overrides[n.path] ? "buy" : "build";
-  if (mask.preset === "full") return "build";
-  if (mask.preset === "buycomp") return isRoot ? "build" : "buy";
-  // optimized
-  return (n.deltaOn && n.delta < 0 && n.known) ? "buy" : "build";
+  return n.build && !n.bought ? "build" : "buy";
 }
 
-// --- current view: the server's preset totals, or its custom totals
-// for the reader's overrides (refreshCustom) ---
+// --- current view: the server's preset, or its answer to the reader's
+// overrides (refreshCustom) ---
 function serverTotals(name) {
   return name === "full" ? P.full : name === "buycomp" ? P.buyComp : P.optimized;
 }
-
-function currentMask() { return { preset: preset, overrides: overrides }; }
 
 function hasOverrides() {
   for (var k in overrides) if (overrides.hasOwnProperty(k)) return true;
@@ -159,10 +153,12 @@ function currentTotals() {
   return custom || serverTotals(preset);
 }
 
-// refreshCustom asks the server for the totals under the reader's
+// The scenario's own tree; the full build's is the payload's root.
+function tree() { return currentTotals().root || P.root; }
+
+// refreshCustom asks the server for the plan under the reader's
 // overrides (?pmask=&ov=, buildplanner planMaskFromQuery) and renders
-// them: the server is the one compute path. Until the answer lands the
-// page keeps showing what it had.
+// it. Until the answer lands the page keeps showing what it had.
 function refreshCustom() {
   var seq = ++customSeq;
   if (!hasOverrides()) { custom = null; renderAll(); return; }
@@ -186,6 +182,7 @@ function refreshCustom() {
 
 // Server structs name it valueKnown; the renderers read known.
 function normalizeTotals(t) {
+  if (t.root) assignPaths(t.root, "0");
   t.known = !!t.valueKnown;
   if (!t.shopping) t.shopping = [];
   if (!t.jobs) t.jobs = [];
@@ -195,17 +192,22 @@ function normalizeTotals(t) {
 // --- header ---
 function setText(id, s) { var el = $(id); if (el) el.textContent = s; }
 
+// marginNeeds says what a profit that is not known waits for.
+function marginNeeds(t) { return t.complete && !t.feesKnown ? "needs the job fees" : "needs full prices"; }
+
 function renderHeader(t) {
   var landedSub = "materials";
   if (t.feesKnown && t.fees > 0) landedSub = "materials + fees";
   else if (!t.feesKnown) landedSub = "materials (fees unknown)";
+  if (t.usesStock) landedSub += " · what you own is free";
   setText("plan-landed", t.complete ? iskC(t.landed) : "partial");
   setText("plan-landed-sub", t.complete ? landedSub : landedSub + " · some prices missing");
   setText("plan-value", t.known ? iskC(t.value) : "—");
   var marginCls = "";
   if (t.profKnown) {
     setText("plan-margin", (t.profit > 0 ? "+" : "") + iskC(t.profit));
-    marginCls = t.profit > 0 ? "pos" : t.profit < 0 ? "neg" : "";
+    // A gain counted on a doubtful price is a warning, not a gain.
+    marginCls = P.valueWarn && t.profit > 0 ? "warn" : signClass(t.profit);
     var sub = "";
     if (t.value > 0) sub = t.marginPct.toFixed(1) + "% of market value";
     if (t.elapsed > 0) {
@@ -214,75 +216,42 @@ function renderHeader(t) {
     setText("plan-margin-sub", sub);
   } else {
     setText("plan-margin", "—");
-    setText("plan-margin-sub", "needs full prices");
+    setText("plan-margin-sub", marginNeeds(t));
   }
-  // The tile keeps its own class; the margin colour rides beside it.
-  [["plan-margin", "l-stat-value"], ["plan-margin-sub", "l-stat-sub"]].forEach(function (pair) {
-    var el = $(pair[0]);
-    if (el) el.className = pair[1] + (marginCls ? " " + marginCls : "");
+  // Each keeps its own class; the margin color rides beside it.
+  [["plan-margin-tile", "l-stat bd-tile", marginCls === "warn" ? marginCls : ""],
+    ["plan-margin", "l-stat-value", marginCls], ["plan-margin-sub", "l-stat-sub", marginCls]].forEach(function (part) {
+    var el = $(part[0]);
+    if (el) el.className = part[1] + (part[2] ? " " + part[2] : "");
   });
-  // Mirrors Go planVerdictLine. A scenario that buys the finished
-  // product states no saving: it says to buy, and why when the
-  // market price is what decided it (a manual override may buy a
-  // product that is cheaper to build).
   var verdict = $("plan-verdict");
   if (verdict) {
-    if (t.rootBought) {
-      verdict.textContent = (P.root.deltaOn && P.root.delta < 0) ?
-        "Buy it on the market: building costs more" :
-        "This scenario buys the finished product outright";
-      verdict.className = "plan-verdict buy";
-      verdict.hidden = false;
-    } else if (t.known && t.profKnown) {
-      verdict.textContent = t.profit >= 0 ? "Building saves " + iskC(t.profit) : "Buying saves " + iskC(-t.profit);
-      verdict.className = "plan-verdict " + (t.profit >= 0 ? "build" : "buy");
-      verdict.hidden = false;
-    } else {
-      verdict.hidden = true;
-    }
+    verdict.textContent = t.verdict;
+    verdict.className = "plan-verdict " + t.verdictCls;
+    verdict.hidden = !t.verdict;
   }
+  // The pop-up behind the margin tile, as the server wrote it.
+  var lines = $("bd-body");
+  if (lines) lines.innerHTML = t.breakdown || "";
   setText("plan-elapsed", dur(t.elapsed));
-  setText("plan-elapsed-sub", "critical path · " + P.slots + " slots");
+  setText("plan-elapsed-sub", "critical path · " + countOf(P.slots, "slot"));
 }
 
 function drawPlanWires(cols) {
   window.EveSynapseChainMap.draw(cols, {
-    stageSel: ".plan-stage",
+    stageSel: ".cmap-stage",
     nodeSel: ".plan-node[data-path]",
     idAttr: "data-path",
     parentAttr: "data-parent",
     scrollSel: ".plan-stage-cards",
     isHi: function (pid, cid, pEl, cEl) {
-      if (selected === "0") return false;
-      var pOn = pEl.classList.contains("plan-onpath") || pEl.classList.contains("plan-sel");
-      var cOn = cEl.classList.contains("plan-onpath") || cEl.classList.contains("plan-sel");
-      return pOn && cOn;
+      if (!following) return false;
+      return pEl.matches(".cmap-active, .cmap-rel") && cEl.matches(".cmap-active, .cmap-rel");
     },
   });
 }
 
-// --- tabs and presets ---
-function showTab(name) {
-  ["tree", "time", "buy", "cost"].forEach(function (n) {
-    var panel = $("plan-tab-" + n);
-    if (panel) panel.hidden = n !== name;
-  });
-  section.querySelectorAll("[data-plan-tab]").forEach(function (btn) {
-    var on = btn.getAttribute("data-plan-tab") === name;
-    btn.setAttribute("aria-selected", on ? "true" : "false");
-    if (on) btn.setAttribute("data-active", "1");
-    else btn.removeAttribute("data-active");
-  });
-  if (name === "tree" && window.EveSynapseChainMap) {
-    var cols = document.querySelector("#plan-map .plan-map-cols");
-    if (cols) {
-      requestAnimationFrame(function () {
-        drawPlanWires(cols);
-      });
-    }
-  }
-}
-
+// --- presets ---
 function setPreset(name) {
   preset = name;
   overrides = {};
@@ -298,82 +267,116 @@ function bottleneck(n, elapsed) {
   return n.timeSec >= 6 * 3600 || (elapsed > 0 && n.timeSec >= elapsed / 6);
 }
 
-function nodeClass(n, mask, elapsed) {
-  var d = decide(n, n.path === "0", mask);
-  var cls = "plan-node";
-  if (d === "have") cls += " plan-have";
-  else if (d === "buy" || !n.build) cls += " plan-buy";
-  else cls += " plan-build";
-  if (d === "build" && bottleneck(n, elapsed)) cls += " plan-risk";
-  if (n.path === selected) cls += " plan-sel";
+function nodeClass(n, elapsed) {
+  var d = decide(n);
+  var cls = "cmap-node plan-node cmap-" + d;
+  if (d === "build" && bottleneck(n, elapsed)) cls += " cmap-risk";
+  if (following && n.path === selected) cls += " cmap-active";
+  else if (pathAnc[n.path] || pathDesc[n.path]) cls += " cmap-rel";
   return cls;
+}
+
+// What covers a part nobody has to make or buy.
+function coveredBy(n) {
+  if (!n.spare) return "covered by stock";
+  return n.have ? "covered by stock and another job's leftovers" : "left over from another job in this plan";
+}
+
+function countOf(n, word) { return intF(n) + " " + word + (n === 1 ? "" : "s"); }
+
+// A part's runs and, when they are split, over how many jobs.
+function runsOf(n) { return countOf(n.runs, "run") + (n.jobs ? " in " + countOf(n.jobs, "job") : ""); }
+
+// What a split part takes: a blueprint for every one of its jobs.
+function splitOf(n) {
+  return n.jobs + " jobs of " + (n.runs % n.jobs ? "up to " : "") + countOf(Math.ceil(n.runs / n.jobs), "run") +
+    ", each on its own " + (n.reaction ? "formula" : "blueprint") + (n.copies ? " (you own " + intF(n.copies) + ")" : "");
+}
+
+// Where a blueprint's ME and TE come from, by the engine's word for it.
+var researchFrom = { owned: "owned blueprint", override: "set by you", assumed: "not owned" };
+function research(n) {
+  var from = " (" + researchFrom[n.meSrc] + ")";
+  return "ME " + n.me + "%" + (n.meSrc === n.teSrc ? "" : from) + " · TE " + n.te + "% (" + researchFrom[n.teSrc] + ")";
+}
+
+// What building a part costs, in its two shares.
+function costOf(n) {
+  return { materials: iskC(n.materials) + (n.complete ? "" : " (some prices missing)"), fees: n.feesKnown ? iskC(n.buildCost - n.materials) : "unknown" };
+}
+
+// What buying a part takes: how many at what each costs on average, and
+// how many of them the market has when that is not enough.
+function buyOf(n) {
+  return intF(n.short) + (n.known ? " × " + iskC(n.unit) : "") + (n.onSale ? " · " + n.onSale : "");
 }
 
 function nodeTitle(n) {
   var parts = [n.name];
   if (n.build && n.short > 0) {
-    parts.push("build " + iskC(n.materials) + " + " + iskC(n.job) + " fees");
-    parts.push(n.runs + " runs · " + dur(n.timeSec));
-    parts.push(n.reaction ? "reaction formula" : "ME" + n.me + "/TE" + n.te + " (" + n.meSrc + ")");
+    var cost = costOf(n);
+    parts.push("build " + cost.materials + " + " + cost.fees + " fees");
+    parts.push(runsOf(n) + " · " + dur(n.timeSec));
+    parts.push(n.reaction ? "reaction formula" : research(n));
     if (n.deltaOn) parts.push(n.delta >= 0 ? "building saves " + iskC(n.delta) : "buying saves " + iskC(-n.delta));
     if (n.saveKnown && n.save > 0 && n.me < 10)
       parts.push("research to ME10 saves " + iskC(n.save));
   } else if (n.short > 0) {
-    parts.push("buy " + intF(n.short) + (n.known ? " × " + iskC(n.unit) : ""));
+    parts.push("buy " + buyOf(n));
   } else {
-    parts.push("covered by stock");
+    parts.push(coveredBy(n));
   }
+  if (n.warn && decide(n) === "buy") parts.push(n.warn);
   return parts.join(" · ");
 }
 
-function nodeCost(n, mask) {
-  var d = decide(n, n.path === "0", mask);
-  if (d === "have") return 0;
-  var buying = !n.build || d === "buy";
-  if (buying && n.build) return n.known ? n.buy : n.materials;
-  return n.build ? n.buildCost : n.materials;
+// A card's figure: what this scenario pays to build or to buy it.
+function nodeCost(n) {
+  var d = decide(n);
+  return d === "have" ? 0 : d === "build" ? n.buildCost : n.buy;
 }
 
 // Hidden descendants under a collapsed branch: the +N label.
 function subtreeSize(n) {
   var c = 0;
-  (n.kids || []).forEach(function (k) { c += 1 + subtreeSize(k); });
+  kidsOf(n).forEach(function (k) { c += 1 + subtreeSize(k); });
   return c;
 }
 
-function reactionPlanLink(n, text) {
+// The way to the planner that makes a part (chainmap.css .cmap-link).
+function piPlanLink(n) {
+  return '<a class="cmap-link cmap-link--pi" href="/industry/pi/?product=' + encodeURIComponent(n.name) + '">PI Planner</a>';
+}
+
+function reactionPlanLink(n) {
   if (!P || !P.rxEnabled) return "";
   var href = "/industry/reactions/plan/?target=" + encodeURIComponent(n.id);
   if (n.runs && n.runs > 0) href += "&mode=runs&runs=" + encodeURIComponent(n.runs);
   if (P.rxFac) href += "&fac=" + encodeURIComponent(P.rxFac);
   if (P.market && /^\d+$/.test(String(P.market))) href += "&region=" + encodeURIComponent(P.market);
-  var cls = "plan-origin-link plan-rx-link";
   var title = "Open chain in Reaction Planner";
   if (P.rxSlotsKnown) {
-    if (P.rxSlotsFree > 0) {
-      cls += " plan-rx-free";
-      title = P.rxSlotsFree + " of " + P.rxSlotsTotal + " reaction slots free: open chain in Reaction Planner";
-    } else {
-      cls += " plan-rx-full";
-      title = "All " + P.rxSlotsTotal + " reaction slots in use: open chain in Reaction Planner";
-    }
+    title = (P.rxSlotsFree > 0 ? P.rxSlotsFree + " of " + P.rxSlotsTotal + " reaction slots free"
+      : "All " + P.rxSlotsTotal + " reaction slots in use") + ": open chain in Reaction Planner";
   }
-  return '<a class="' + cls + '" href="' + href + '" title="' + esc(title) + '">' + esc(text) + "</a>";
+  return '<a class="cmap-link" href="' + href + '" title="' + esc(title) + '">Reaction Planner</a>';
 }
 
-function nodeCard(n, mask, elapsed, maxCost, parentPath) {
-  var d = decide(n, n.path === "0", mask);
-  var buying = !n.build || d === "buy";
+function nodeCard(n, elapsed, maxCost, parentPath) {
+  var d = decide(n);
+  var buying = d === "buy";
   var label = d === "have" ? "HAVE" : buying ? "BUY" : n.reaction ? "REACT" : "BUILD";
-  var cost = nodeCost(n, mask);
+  var cost = nodeCost(n);
   var pct = maxCost > 0 ? Math.round(cost / maxCost * 1000) / 10 : 0;
   var fold = "";
   // The root card is the tree itself, so collapsing it underneath
   // itself is meaningless. A fold button on the root would be dead.
-  if (n.path !== "0" && n.build && n.short > 0 && (n.kids || []).length) {
-    fold = ' <button type="button" class="plan-fold" data-plan-fold="' + esc(n.path) +
-      '" aria-label="' + (collapsed[n.path] ? "expand" : "collapse") + " " + esc(n.name) + '">' +
-      (collapsed[n.path] ? "+" + subtreeSize(n) : "–") + "</button>";
+  // The list has room for it beside the chips; a column does not, so
+  // there it ends the price line.
+  if (n.path !== "0" && n.build && n.short > 0 && kidsOf(n).length) {
+    fold = ' <button type="button" class="btn small plan-fold" data-plan-fold="' + esc(n.path) +
+      '" aria-label="' + (isOpen(n) ? "collapse" : "expand") + " " + esc(n.name) + '">' +
+      (isOpen(n) ? "–" : "+" + subtreeSize(n)) + "</button>";
   }
   // Decision-map card: the face carries the verdict (state chip,
   // bottleneck flag, cost, and the branch's own facts), and the
@@ -383,81 +386,79 @@ function nodeCard(n, mask, elapsed, maxCost, parentPath) {
   var risk = d === "build" && bottleneck(n, elapsed);
   var meta = "";
   if (d === "have") {
-    meta = "<small>covered by stock</small>";
+    meta = "<small>" + coveredBy(n) + "</small>";
   } else if (n.build && n.short > 0) {
-    meta = "<small>" + n.runs + " runs · " + dur(n.timeSec) +
-      (n.deltaOn ? " · " + (n.delta >= 0 ? "building saves " : "buying saves ") + iskC(Math.abs(n.delta)) : "") + "</small>";
-  } else if (n.short > 0 && n.known) {
-    meta = "<small>" + intF(n.short) + " × " + iskC(n.unit) + "</small>";
+    meta = "<small>" + runsOf(n) + " · " + dur(n.timeSec) +
+      (n.deltaOn ? " · " + (n.delta >= 0 ? "building saves " : "buying saves ") + iskC(Math.abs(n.delta)) : "") +
+      (n.complete ? "" : " · some prices missing") + "</small>";
+  } else if (n.short > 0) {
+    meta = "<small>" + buyOf(n) + (n.known ? "" : " · no price data") + "</small>";
   }
+  // In the columns a pick opens the part's branch, so the picked card
+  // carries the button that opens and closes its inspector.
+  if (following && n.path === selected && !listMode()) meta += '<button type="button" class="btn small plan-details" data-plan-details aria-expanded="' + inspectorOpen() + '">Details</button>';
   // Origin line: where an unbuildable node comes from, or a direct link
   // into the Reaction Planner for reaction nodes.
   var origin = "";
   if (!n.build && n.origin === "pi") {
-    origin = '<div class="plan-origin">Planetary interaction' +
+    origin = '<div class="cmap-note"><span>Planetary interaction' +
       (n.originTier ? " · " + esc(n.originTier) : "") +
-      ' <a class="plan-origin-link" href="/industry/pi/?product=' +
-      encodeURIComponent(n.name) + '">Plan it in the PI planner</a></div>';
+      "</span> " + piPlanLink(n) + "</div>";
   } else if (n.reaction) {
-    var rxLink = reactionPlanLink(n, "Reaction Planner");
-    if (rxLink) origin = '<div class="plan-origin">' + rxLink + "</div>";
+    var rxLink = reactionPlanLink(n);
+    if (rxLink) origin = '<div class="cmap-note">' + rxLink + "</div>";
   } else if (!n.build && n.origin === "reaction") {
-    var rxBuyLink = reactionPlanLink(n, "Open in Reaction Planner");
-    origin = '<div class="plan-origin">Reaction product' + (rxBuyLink ? " " + rxBuyLink : "") + "</div>";
+    origin = '<div class="cmap-note"><span>Reaction product</span> ' + reactionPlanLink(n) + "</div>";
   }
   var bar = "";
   if (d !== "have") {
-    bar = '<div class="plan-bar"><div class="plan-fill' +
-      (risk ? " plan-risk" : buying ? " plan-buy" : "") +
+    bar = '<div class="cmap-bar"><div class="cmap-fill' +
+      (risk ? " cmap-fill-risk" : buying ? " cmap-fill-buy" : "") +
       " " + geo("w", pct) + '"></div></div>';
   }
-  var cls = nodeClass(n, mask, elapsed);
-  if (pathAnc[n.path] || pathDesc[n.path]) cls += " plan-onpath";
+  var cls = nodeClass(n, elapsed);
   // Depth reads from the layout, never from padding inside the
   // card: the stage column in map mode, the indented card box
   // (the .plan-kids wrapper) in list mode.
   return '<div class="' + cls + '" data-path="' + esc(n.path) +
     (parentPath != null ? '" data-parent="' + esc(parentPath) : "") +
     '" title="' + esc(nodeTitle(n)) + '" role="button" tabindex="0">' +
-    '<div class="plan-node-main">' +
-    '<div class="plan-node-top"><strong>' + esc(n.name) + "</strong>" +
-    '<span class="plan-chips">' +
+    '<div class="cmap-node-main">' +
+    '<div class="cmap-node-top"><span class="itm itm--xs itm--trunc"><span class="itm-pic"><img class="itm-icon" src="https://images.evetech.net/types/' +
+    n.id + '/icon?size=32" alt="" width="16" height="16" data-fallback-src="/static/img/item.svg"></span>' + itemLink(n, "itm-name") + "</span>" +
+    '<span class="cmap-chips">' +
     (n.build && n.short > 0 && n.path !== "0"
-      ? '<button type="button" class="plan-chip plan-chipbtn" data-plan-toggle="' + esc(n.path) +
+      ? '<button type="button" class="cmap-chip cmap-chipbtn" data-plan-toggle="' + esc(n.path) +
         '" aria-label="Toggle ' + esc(n.name) + ' between build and buy">' + esc(label) + "</button>"
-      : '<span class="plan-chip">' + esc(label) + "</span>") +
-    (risk ? '<span class="plan-flag">BOTTLENECK</span>' : "") + fold + "</span></div>" +
-    '<div class="plan-node-meta"><span class="plan-cost">' + iskC(cost) + "</span> " + meta + "</div>" +
+      : '<span class="cmap-chip">' + esc(label) + "</span>") +
+    (risk ? '<span class="cmap-flag">BOTTLENECK</span>' : "") + (listMode() ? fold : "") + "</span></div>" +
+    '<div class="cmap-node-meta"><span class="cmap-cost">' + (d === "buy" && !n.known ? "—" : iskC(cost)) + "</span> " + (listMode() ? "" : fold) + meta + "</div>" +
     origin + bar + "</div></div>";
 }
 
-// Only the root starts expanded: every branch with children
-// starts collapsed, and the global buttons flip the whole map.
-function defaultCollapse() {
-  collapsed = {};
-  (function walk(n) {
-    (n.kids || []).forEach(function (k) {
-      if ((k.kids || []).length) collapsed[k.path] = true;
-      walk(k);
-    });
-  })(P.root);
-}
-
+// The global buttons flip the whole map. Closing it takes the pick back to
+// the root, the one card left.
 function setAllCollapsed(on) {
   if (!P) return;
-  if (on) defaultCollapse();
-  else collapsed = {};
+  expanded = {};
+  if (!on) (function walk(n) {
+    kidsOf(n).forEach(function (k) { expanded[k.path] = true; walk(k); });
+  })(tree());
+  else {
+    selected = "0";
+    following = false;
+    renderInspector(currentTotals());
+  }
   renderMap(currentTotals());
 }
 
-// The decision map is columnar, like the approved mockup: one
-// stage column per depth, the root stage on the left, inputs on
-// the right. Past the components, a column follows the selection:
+// The decision map is columnar: one stage column per depth, the root
+// stage on the left, inputs on the right. Past the components, a column follows the selection:
 // it holds the children of the selected node's own branch at that
 // depth, never every expanded branch at once, so a deep column
-// lists one thing's inputs. A node shows when its parent is
-// expanded and on the selection path; bars scale against the
-// most expensive card in their stage.
+// lists one thing's inputs. A node shows when its parent is open
+// (isOpen); bars scale against the most expensive card in their
+// stage.
 
 function computePathSets() {
   pathAnc = {};
@@ -467,37 +468,42 @@ function computePathSets() {
   for (var i = 1; i < parts.length; i++) pathAnc[parts.slice(0, i).join(".")] = true;
   var sel = findNode(selected);
   if (sel) (function walk(n) {
-    (n.kids || []).forEach(function (k) { pathDesc[k.path] = true; walk(k); });
+    kidsOf(n).forEach(function (k) { pathDesc[k.path] = true; walk(k); });
   })(sel);
 }
 
 // The narrow-screen renderer: one row per node, children as
 // siblings under their parent, depth from the content indent,
 // bars scaled against siblings. Same cards, same wiring.
-function renderNodeList(n, mask, elapsed, maxCost) {
+function renderNodeList(n, elapsed, maxCost) {
   var kidsHTML = "";
-  var kids = n.kids || [];
-  if (kids.length && !collapsed[n.path]) {
+  var kids = kidsOf(n);
+  if (kids.length && isOpen(n)) {
     var m = 0;
-    kids.forEach(function (k) { m = Math.max(m, nodeCost(k, mask)); });
+    kids.forEach(function (k) { m = Math.max(m, nodeCost(k)); });
     kidsHTML = '<div class="plan-kids">' + kids.map(function (k) {
-      return renderNodeList(k, mask, elapsed, m || 1);
+      return renderNodeList(k, elapsed, m || 1);
     }).join("") + "</div>";
   }
-  return nodeCard(n, mask, elapsed, maxCost, null) + kidsHTML;
+  return nodeCard(n, elapsed, maxCost, null) + kidsHTML;
 }
 
 // A re-render rebuilds the map DOM, which would otherwise reset
 // every stage's scroll position to the top on each click. The
 // scroll offsets are captured before the swap and restored after,
-// so selecting a card never moves the map under the reader.
+// so selecting a card never moves the map under the reader. A stage
+// goes by its first card: another part's inputs start at the top.
+function stageKey(cards) {
+  var first = cards.querySelector("[data-path]");
+  return first ? first.getAttribute("data-path") : "";
+}
+
 function captureScroll(host) {
   var s = { x: 0, tops: {} };
   var cols = host.querySelector(".plan-map-cols");
   if (cols) s.x = cols.scrollLeft || 0;
   host.querySelectorAll(".plan-stage-cards").forEach(function (el) {
-    var stage = el.parentElement;
-    if (stage) s.tops[stage.getAttribute("data-depth")] = el.scrollTop || 0;
+    s.tops[stageKey(el)] = el.scrollTop || 0;
   });
   return s;
 }
@@ -506,21 +512,22 @@ function restoreScroll(host, s) {
   var cols = host.querySelector(".plan-map-cols");
   if (cols) cols.scrollLeft = s.x;
   host.querySelectorAll(".plan-stage-cards").forEach(function (el) {
-    var stage = el.parentElement;
-    var top = stage ? s.tops[stage.getAttribute("data-depth")] : 0;
-    if (top) el.scrollTop = top;
+    el.scrollTop = s.tops[stageKey(el)] || 0;
   });
 }
 
 function renderMap(t) {
   var host = $("plan-map");
   if (!host || !P) return;
-  var mask = currentMask();
-  var root = P.root;
+  var root = tree();
   computePathSets();
   var saved = captureScroll(host);
+  wireClicks(host);
+  // The columns show one branch at a time, so only the list opens them all.
+  var openAll = section && section.querySelector("[data-plan-expand-all]");
+  if (openAll) openAll.hidden = !listMode();
   if (listMode()) {
-    host.innerHTML = renderNodeList(root, mask, t.elapsed, root.buildCost || 1);
+    host.innerHTML = renderNodeList(root, t.elapsed, t.landed || 1);
     wireMap(host);
     finishRender(host, saved);
     return;
@@ -529,18 +536,16 @@ function renderMap(t) {
   (function walk(n, parent) {
     var d = n.depth || 0;
     (stages[d] = stages[d] || []).push({ n: n, parent: parent });
-    if (collapsed[n.path]) return;
-    if (n.path !== "0" && n.path !== selected && !pathAnc[n.path]) return;
-    (n.kids || []).forEach(function (k) { walk(k, n); });
+    if (isOpen(n)) kidsOf(n).forEach(function (k) { walk(k, n); });
   })(root, null);
-  var html = '<div class="plan-map-cols">';
+  var html = '<div class="cmap plan-map-cols' + (following ? " cmap-focus" : "") + '">';
   stages.forEach(function (list, depth) {
     if (!list || !list.length) return;
     var max = 0;
-    list.forEach(function (e) { max = Math.max(max, nodeCost(e.n, mask)); });
-    html += '<section class="plan-stage' + (list.length > 10 ? " plan-stage-dense" : "") +
-      '" data-depth="' + depth + '"><div class="plan-stage-cards">' +
-      list.map(function (e) { return nodeCard(e.n, mask, t.elapsed, max || 1, e.parent ? e.parent.path : null); }).join("") +
+    list.forEach(function (e) { max = Math.max(max, nodeCost(e.n)); });
+    html += '<section class="cmap-stage' + (list.length > 10 ? " cmap-stage-dense" : "") +
+      '" data-depth="' + depth + '"><div class="cmap-cards plan-stage-cards">' +
+      list.map(function (e) { return nodeCard(e.n, t.elapsed, max || 1, e.parent ? e.parent.path : null); }).join("") +
       "</div></section>";
   });
   html += "</div>";
@@ -555,15 +560,6 @@ function renderMap(t) {
   }
 }
 
-// Opening a branch selects it, so the column after it fills with
-// that branch's children at once (deeper columns follow the
-// selection). The inspector follows too.
-function expandSelects(path) {
-  if (listMode() || path === selected) return;
-  selected = path;
-  renderInspector(currentTotals());
-}
-
 // After either renderer: restore the reader's scroll position,
 // then honor a pending reveal (expanding a branch scrolls its
 // card into view on purpose).
@@ -571,19 +567,69 @@ function finishRender(host, saved) {
   restoreScroll(host, saved);
 }
 
+// The columns follow the pick, so a branch opened or closed there becomes
+// it. The inspector follows too.
+function toggleBranch(path) {
+  var closing = isOpen(findNode(path));
+  if (closing) delete expanded[path];
+  else expanded[path] = true;
+  // The columns show the branch that was used. The list keeps its pick,
+  // unless the pick closes away with the branch.
+  if (path !== selected && (!listMode() || (closing && (selected + ".").indexOf(path + ".") === 0))) {
+    selected = path;
+    renderInspector(currentTotals());
+  }
+  revealPath = path;
+  renderMap(currentTotals());
+}
+
+// A double-click closes the branch its first click picked, or opens it if
+// it was closed before that. The pick lays the columns out again, so by the
+// second click another card, or none, can be under the pointer; a link or a
+// button there keeps its click. Bound once to each page's map.
+var firstClick = null;    // the card's path, and whether it was open
+var clickHost = null;
+function wireClicks(host) {
+  if (host === clickHost) return;
+  clickHost = host;
+  host.addEventListener("click", function (ev) {
+    var first = firstClick;
+    firstClick = null;
+    if (ev.detail !== 2 || !first || ev.target.closest("a, button")) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    var n = findNode(first.path);
+    if (first.path !== "0" && kidsOf(n).length && isOpen(n) === first.open) toggleBranch(first.path);
+  }, true);
+  host.addEventListener("click", function (ev) {
+    if (!ev.target.closest(".plan-node, a, button")) stopFollowing();
+  });
+}
+
+// Following a pick fades the cards it neither uses nor feeds, as in the
+// Reaction Planner (chainmap.css .cmap-focus).
+function stopFollowing() {
+  if (!following) return;
+  following = false;
+  renderMap(currentTotals());
+}
+document.addEventListener("keydown", function (ev) {
+  if (ev.key === "Escape" && !ev.defaultPrevented && document.getElementById("plan-map")) stopFollowing();
+});
+
 // Event wiring shared by the column map and the narrow-screen
 // list: fold buttons, chip toggles, select, fold on double-click.
 function wireMap(host) {
   host.querySelectorAll("[data-plan-fold]").forEach(function (btn) {
     btn.addEventListener("click", function (ev) {
       ev.stopPropagation();
-      var path = btn.getAttribute("data-plan-fold");
-      if (collapsed[path]) {
-        delete collapsed[path];
-        expandSelects(path);
-      } else collapsed[path] = true;
-      revealPath = path;
-      renderMap(currentTotals());
+      toggleBranch(btn.getAttribute("data-plan-fold"));
+    });
+  });
+  host.querySelectorAll("[data-plan-details]").forEach(function (btn) {
+    btn.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      showInspector(!inspectorOpen());
     });
   });
   host.querySelectorAll("[data-plan-toggle]").forEach(function (btn) {
@@ -592,7 +638,7 @@ function wireMap(host) {
       var path = btn.getAttribute("data-plan-toggle");
       var n = findNode(path);
       if (!n) return;
-      overrides[path] = decide(n, false, currentMask()) !== "buy";
+      overrides[path] = decide(n) !== "buy";
       refreshCustom();
     });
   });
@@ -604,29 +650,23 @@ function wireMap(host) {
       // ever nests again.
       var t = ev && ev.target && ev.target.closest ? ev.target.closest("[data-path]") : el;
       if (t && t !== el) return;
-      selected = el.getAttribute("data-path");
+      var path = el.getAttribute("data-path");
+      var open = isOpen(findNode(path));
+      var again = following && path === selected && (open || listMode());
+      if (ev && ev.detail === 1) firstClick = { path: path, open: open };
+      following = !again;
+      selected = path;
+      // The next column shows what the picked part needs. The narrow list
+      // keeps every branch as the reader left it.
+      if (!again && !listMode()) expanded[path] = true;
       renderMap(currentTotals());
       renderInspector(currentTotals());
-      openInspectorSheet();
+      if (listMode()) showInspector(true);
     }
     el.addEventListener("click", pick);
-    el.addEventListener("dblclick", function (ev) {
-      // Double-click toggles the branch open/closed; a single
-      // click only selects. The fold button does the same for
-      // anyone who prefers it.
-      var t = ev && ev.target && ev.target.closest ? ev.target.closest("[data-path]") : el;
-      if (t && t !== el) return;
-      var n = findNode(el.getAttribute("data-path"));
-      if (!n || n.path === "0" || !(n.kids || []).length) return;
-      if (collapsed[n.path]) {
-        delete collapsed[n.path];
-        expandSelects(n.path);
-      } else collapsed[n.path] = true;
-      revealPath = n.path;
-      renderMap(currentTotals());
-    });
     el.addEventListener("keydown", function (ev) {
-      if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(ev); }
+      // A key on a link or a button in the card is that control's own.
+      if (ev.target === el && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); pick(ev); }
     });
   });
   if (revealPath) {
@@ -637,37 +677,52 @@ function wireMap(host) {
 }
 
 // --- inspector ---
-// On a phone the inspector is a bottom sheet (the shell's phone
-// sheets): a pick opens it where the reader is, instead of updating
-// a pane far below the tree. Off the phone band its trigger stays
-// hidden and the inspector sits beside or under the tree.
-function openInspectorSheet() {
-  var trigger = document.querySelector ? document.querySelector('[data-sheet-open="plan-insp-sheet"]') : null;
-  if (trigger && !trigger.hidden && trigger.click) trigger.click();
+// The console's own (layout.css): a column beside the tree where both
+// fit, a drawer over it where they do not, and on a phone a screen of its
+// own, which starts at its top and gives the reader's place back.
+var treeScroll = 0;
+function planConsole() { return section.querySelector(".plan-console"); }
+function inspectorOpen() {
+  var con = planConsole();
+  return !!con && con.getAttribute("data-depth") === "2";
+}
+function showInspector(open) {
+  var con = planConsole(), panes = window.EveSynapseContent.panes(con);
+  if (open) treeScroll = window.scrollY;
+  con.setAttribute("data-depth", open ? "2" : "1");
+  if (panes === 1) {
+    if (open) con.scrollIntoView();
+    else window.scrollTo(0, treeScroll);
+  }
+  var btn = con.querySelector("[data-plan-details]");
+  if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+  // Beside the tree the reader stays where they are.
+  if (panes === 3) return;
+  var to = con.querySelector(open ? (panes === 1 ? ".l-back" : ".l-close") : '[data-path="' + selected + '"]');
+  if (to) to.focus({ preventScroll: true });
 }
 
 function renderInspector(t) {
   var host = $("plan-inspector");
   if (!host) return;
-  var n = findNode(selected) || P.root;
-  var mask = currentMask();
-  var d = decide(n, n.path === "0", mask);
-  var html = "<h4>Node inspector</h4>";
-  html += "<p><strong>" + esc(n.name) + "</strong><br><small>" +
-    esc(n.path === "0" ? "final assembly" : "depth " + n.depth) + "</small></p>";
+  var n = findNode(selected) || tree();
+  var buying = decide(n) === "buy";
+  var html = '<div class="insp-head"><div><h3>' + itemLink(n) + "</h3><small>" +
+    (n.path === "0" ? "final assembly" : "for " + esc(findNode(n.path.slice(0, n.path.lastIndexOf("."))).name)) + "</small></div></div>";
   if (n.build && n.short > 0 && n.path !== "0") {
-    var buying = d === "buy";
-    html += '<div class="plan-pick" role="group" aria-label="Make or buy">' +
-      '<button type="button" class="chip" data-plan-make="build"' + (buying ? "" : ' data-active="1"') + ">Build</button>" +
-      '<button type="button" class="chip" data-plan-make="buy"' + (buying ? ' data-active="1"' : "") + ">Buy</button></div>";
+    html += '<div class="l-seg plan-pick" role="group" aria-label="Make or buy">' +
+      '<button type="button" data-plan-make="build"' + (buying ? ' aria-pressed="false"' : ' class="on" aria-pressed="true"') + ">Build</button>" +
+      '<button type="button" data-plan-make="buy"' + (buying ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + ">Buy</button></div>";
   }
   var rows = [];
   if (n.build && n.short > 0) {
-    rows.push(["Branch cost", iskC(n.materials)]);
-    rows.push(["Fees", n.jobKnown ? iskC(n.job) : "unknown"]);
+    var ifBuilt = buying ? " if built" : "", cost = costOf(n);
+    rows.push(["Materials" + ifBuilt, cost.materials]);
+    rows.push(["Job fees" + ifBuilt, cost.fees]);
     rows.push(["Duration", dur(n.timeSec)]);
+    if (n.jobs) rows.push(["Split", splitOf(n)]);
     if (n.reaction) rows.push(["Formula", "Reaction: runs in the plan's refinery, no ME or TE"]);
-    else rows.push(["Blueprint", "ME" + n.me + " / TE" + n.te + " (" + esc(n.meSrc) + ")"]);
+    else rows.push(["Blueprint", research(n)]);
     // A reaction formula cannot be researched: no opportunity row.
     if (!n.reaction && n.saveKnown && n.save > 0 && n.me < 10)
       rows.push(["Blueprint opportunity", "Research to ME10 saves " + iskC(n.save) + " on this build."]);
@@ -676,15 +731,18 @@ function renderInspector(t) {
     if (n.deltaOn)
       rows.push(["Buy vs build", n.delta >= 0 ? "Building saves " + iskC(n.delta) : "Buying saves " + iskC(-n.delta)]);
   } else if (n.short > 0) {
-    rows.push(["To buy", intF(n.short) + (n.known ? " × " + iskC(n.unit) + " = " + iskC(n.materials) : " · no price data")]);
+    rows.push(["To buy", intF(n.short) + (n.known ? " × " + iskC(n.unit) + " = " + iskC(n.buy) : " · no price data")]);
   } else {
-    rows.push(["Stock", "Covered by stock on hand."]);
+    rows.push(["Nothing to do", coveredBy(n)]);
   }
-  html += '<table class="stat-table"><tbody>' + rows.map(function (r) {
-    return "<tr><td>" + esc(r[0]) + "</td><td>" + esc(r[1]) + "</td></tr>";
-  }).join("") + "</tbody></table>";
+  if (n.onSale) rows.push(["Market", n.onSale]);
+  if (n.warn && decide(n) === "buy") rows.push(["Price to buy", n.warn]);
+  if (n.spare && n.short > 0) rows.push(["Left over from another job", intF(n.spare) + " of the " + intF(n.need) + " needed"]);
+  html += '<dl class="insp-facts">' + rows.map(function (r) {
+    return "<div><dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd></div>";
+  }).join("") + "</dl>";
   if ((n.reaction || n.origin === "reaction") && P && P.rxEnabled) {
-    html += '<p class="plan-rx-insp">' + reactionPlanLink(n, "Open chain in Reaction Planner") + "</p>";
+    html += '<p class="plan-rx-insp">' + reactionPlanLink(n) + "</p>";
   }
   host.innerHTML = html;
   host.querySelectorAll("[data-plan-make]").forEach(function (btn) {
@@ -708,21 +766,37 @@ function renderGantt(t) {
   var head = '<div class="plan-weeks">';
   for (var w = 1; w <= Math.min(weeks, 26); w++) head += "<span>Week " + w + "</span>";
   head += "</div>";
-  var rows = t.jobs.map(function (j) {
+  // The jobs of a split part that run side by side share a row.
+  var rows = [], beside = {}, busy = {}, rxBusy = {};
+  t.jobs.forEach(function (j) {
+    // Reaction jobs queue on their own slots: count each pool apart.
+    (j.reaction ? rxBusy : busy)[j.slot] = true;
+    var key = j.of && [j.id, j.start, j.end, j.pilot].join();
+    if (key && beside[key]) { beside[key].jobs++; return; }
+    var row = { job: j, jobs: 1 };
+    if (key) beside[key] = row;
+    rows.push(row);
+  });
+  var html = rows.map(function (row) {
+    var j = row.job;
     var left = Math.round(j.start / span * 1000) / 10;
     var width = Math.max(Math.round((j.end - j.start) / span * 1000) / 10, j.end > j.start ? 0.5 : 0);
-    return '<div class="plan-grow"><span class="plan-gname">' + esc(j.name) + "</span>" +
+    // Who installs what, in a plan that splits its jobs.
+    var who = [];
+    if (j.of) who.push(countOf(row.jobs, "job") + " of " + countOf(j.runs, "run"));
+    if (j.pilot) who.push(j.pilot);
+    var title = [j.name].concat(who, dur(j.end - j.start));
+    if (j.reaction) title.push("reaction slot");
+    if (j.critical) title.push("critical path");
+    return '<div class="plan-grow"><span class="plan-gname">' + esc(j.name) +
+      (who.length ? "<small>" + esc(who.join(" · ")) + "</small>" : "") + "</span>" +
       '<div class="plan-gtrack"><div class="plan-gbar' + (j.critical ? " plan-crit" : "") +
-      " " + geo("l", left) + " " + geo("w", width) +
-      '" title="' + esc(j.name + " · " + dur(j.end - j.start) + (j.reaction ? " · reaction slot" : "") + (j.critical ? " · critical path" : "")) + '">' +
+      " " + geo("l", left) + " " + geo("w", width) + '" title="' + esc(title.join(" · ")) + '">' +
       "<small>" + esc(j.name) + "</small></div></div></div>";
   }).join("");
-  // Reaction jobs queue on their own slots: count each pool apart.
-  var busy = {}, rxBusy = {};
-  t.jobs.forEach(function (j) { (j.reaction ? rxBusy : busy)[j.slot] = true; });
   var rxLine = Object.keys(rxBusy).length ?
-    " · Busy reaction slots " + Object.keys(rxBusy).length + " / " + (P.rxSlots || 1) : "";
-  host.innerHTML = head + rows +
+    " · Busy reaction slots " + Object.keys(rxBusy).length + " / " + P.rxSlots : "";
+  host.innerHTML = head + html +
     "<p><small>Earliest completion " + esc(dur(t.elapsed)) +
     " · Busy manufacturing slots " + Object.keys(busy).length + " / " + P.slots + rxLine + "</small></p>";
 }
@@ -740,17 +814,12 @@ function renderBuy(t) {
 
 function renderBuyList(list, t) {
   if (!t.shopping.length) {
-    // Empty for two honest reasons: stock covers everything, or
-    // the scenario buys the finished product outright (the root
-    // is deliberately never a shopping line).
-    var rootBought = P.root.short > 0 && decide(P.root, true, currentMask()) === "buy";
-    list.innerHTML = "<p><small>" + (rootBought ?
-      "This scenario buys the finished product outright; see the header verdict." :
-      "Nothing to buy: stock covers the plan.") + "</small></p>";
+    list.innerHTML = "<p><small>Nothing to buy: stock covers the plan.</small></p>";
   } else {
     var total = t.materials;
     var rows = t.shopping.map(function (L) {
-      return "<tr><td><strong>" + esc(L.name) + "</strong></td>" +
+      return "<tr><td>" + itemLink(L) + (L.onSale ? "<br><small>" + esc(L.onSale) + "</small>" : "") +
+        (L.warn ? '<br><small class="price-warn">' + esc(L.warn) + "</small>" : "") + "</td>" +
         '<td class="num">' + intF(L.qty) + "</td>" +
         '<td class="num">' + (L.known ? iskC(L.unit) : "—") + "</td>" +
         '<td class="num">' + (L.known ? iskC(L.cost) : "no price data") + "</td></tr>";
@@ -769,7 +838,7 @@ function renderHubSplit(hub, t) {
   if (t.splitKnown) {
     html += "<p><small>" + P.marketName + " buy " + t.buyPctRound + "% · " +
       "Local stock " + t.stockPctRound + "%</small></p>";
-    html += '<div class="plan-bar"><div class="plan-fill plan-buy ' +
+    html += '<div class="cmap-bar"><div class="cmap-fill cmap-fill-buy ' +
       geo("w", t.buyPct) + '"></div></div>';
   } else {
     html += "<p><small>No priced value to split yet.</small></p>";
@@ -778,21 +847,11 @@ function renderHubSplit(hub, t) {
 }
 
 function copyMultibuy() {
-  var t = currentTotals();
-  var lines = t.shopping.filter(function (L) { return L.known; })
-    .map(function (L) { return L.name + " x" + L.qty; });
-  var text = lines.join("\n");
-  function done(btn, s) {
-    if (btn) btn.textContent = s;
-  }
+  var text = currentTotals().shopping
+    .map(function (L) { return L.name + "\t" + L.qty; }).join("\n");
   var btn = $("plan-copy");
-  if (window.EveSynapseContent && window.EveSynapseContent.copyText) {
-    window.EveSynapseContent.copyText(text, function () { done(btn, "Copied"); }, function () { done(btn, "Copy failed"); });
-  } else if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(function () { done(btn, "Copied"); }, function () { done(btn, "Copy failed"); });
-  } else {
-    done(btn, "Copy failed");
-  }
+  function said(s) { if (btn) btn.textContent = s; }
+  window.EveSynapseContent.copyText(text, function () { said("Copied"); }, function () { said("Copy failed"); });
 }
 
 // --- waterfall ---
@@ -827,9 +886,9 @@ function renderFall(t) {
     html += '<div class="plan-frow"><span class="plan-fname">Market margin</span>' +
       '<div class="plan-ftrack"><div class="plan-fbar plan-crit ' +
       geo("l", left) + " " + geo("w", width) + '"></div></div>' +
-      "<span>" + (t.profit > 0 ? "+" : "") + iskC(t.profit) + "</span></div>";
+      '<span class="' + signClass(t.profit) + '">' + (t.profit > 0 ? "+" : "") + iskC(t.profit) + "</span></div>";
   } else {
-    html += "<p><small>Margin needs full prices.</small></p>";
+    html += "<p><small>Margin " + marginNeeds(t) + ".</small></p>";
   }
   if (!t.complete) html += "<p><small>Partial: " + t.unpriced + " line(s) lack prices.</small></p>";
   host.innerHTML = html;
@@ -876,10 +935,17 @@ function setPayload(payload) {
   // A fresh tree invalidates view state; the preset choice
   // survives, its buttons re-synced below.
   overrides = {};
+  expanded = {};
+  following = false;
   selected = "0";
   custom = null;
   customSeq++;
-  defaultCollapse();
+  // One branch starts open, so the tree shows that its parts open.
+  var first = kidsOf(tree()).filter(function (n) { return n.build && n.short > 0 && kidsOf(n).length; })[0];
+  if (first) {
+    selected = first.path;
+    expanded[first.path] = true;
+  }
   renderAll();
 }
 
@@ -909,36 +975,44 @@ function syncPresetButtons() {
   section.querySelectorAll("[data-plan-preset]").forEach(function (btn) {
     var on = btn.getAttribute("data-plan-preset") === preset;
     btn.setAttribute("aria-pressed", on ? "true" : "false");
-    if (on) btn.setAttribute("data-active", "1");
-    else btn.removeAttribute("data-active");
+    btn.classList.toggle("on", on);
   });
 }
 
-// The ME and settings dialogs are shared modals (app.js
-// EveSynapseModal): it owns the backdrop click, Escape and giving
-// the focus back to the toggle.
-function wireModal(tog, modal, closeBtn) {
-  if (!tog || !modal) return;
-  tog.addEventListener("click", function () {
-    window.EveSynapseModal.open(modal, { focus: false });
-    if (closeBtn) closeBtn.focus({ preventScroll: true });
+// The figure a box starts from: the one set for them all, or its own.
+function ownFigure(el) {
+  var all = $(el.getAttribute("data-all"));
+  return all && all.value || el.getAttribute("data-own");
+}
+// Only a figure the reader changed is sent, so the next pilot or
+// structure brings its own. A changed one stays until its box is emptied.
+function keepChanged(ev) {
+  document.querySelectorAll("[data-own]").forEach(function (el) {
+    if (Number(el.value) === Number(ownFigure(el))) ev.formData.delete(el.name);
   });
-  if (closeBtn) closeBtn.addEventListener("click", function () { window.EveSynapseModal.close(modal); });
 }
 function wireME() {
-  wireModal($("me-toggle"), $("me-modal"), $("me-close"));
-  var apply = $("me-apply"), setall = $("me-setall");
-  if (apply && setall) apply.addEventListener("click", function () {
-    var v = parseInt(setall.value, 10);
-    if (isNaN(v)) return;
-    v = Math.max(0, Math.min(10, v));
-    document.querySelectorAll('#me-fields input[name^="me_"]').forEach(function (el) { el.value = v; });
+  var setAll = [$("me-all"), $("te-all")].filter(Boolean);
+  function fill(all) {
+    if (Number(all.value) > Number(all.max)) all.value = all.max;
+    document.querySelectorAll('[data-all="' + all.id + '"]').forEach(function (el) { el.value = ownFigure(el); });
+  }
+  setAll.forEach(function (all) {
+    all.addEventListener("change", function () { fill(all); });
+  });
+  var reset = $("me-reset");
+  if (reset) reset.addEventListener("click", function () {
+    setAll.forEach(function (all) { all.value = ""; fill(all); });
   });
 }
 
 function wirePlanSettings() {
   var modal = $("plan-settings-modal");
-  wireModal($("plan-settings-toggle"), modal, $("plan-settings-close"));
+  // The Timeline tab's button is the "Long jobs" setting.
+  var split = $("plan-split");
+  if (split) split.addEventListener("click", function () {
+    modal.querySelector('select[name="split"]').value = split.value;
+  });
   // A saved structure sets the build system, rigs and tax, so the
   // server renders those fields locked; picking another structure
   // unlocks them at once rather than after a recalculation.
@@ -962,9 +1036,7 @@ function wirePlanSettings() {
 // client reboots its interactive state on top. Anything fails,
 // the form submits natively and the server render stands alone.
 // That fallback is itself a submission through this listener:
-// the flag lets exactly one pass untouched, so the native submit
-// keeps its submitter (a judge pick rides on it; a bare
-// form.submit() would silently drop the pick).
+// the flag lets exactly one pass untouched.
 var recalcNativePass = false;
 function onRecalc(ev) {
   if (recalcNativePass) {
@@ -975,19 +1047,22 @@ function onRecalc(ev) {
   var form = document.getElementById("plan-form");
   if (!form) return;
   var sp = new URLSearchParams(new FormData(form));
-  // new FormData never carries buttons, so a judge pick (a
-  // submit button with the scope as its value) must come from
-  // the submitter; without it the pick would silently re-apply
-  // the current scope.
-  var sub = ev.submitter;
-  if (sub && sub.name) sp.set(sub.name, sub.value);
-  sp.delete("format");
-  var url = window.location.pathname + "?" + sp.toString();
-  var cur = "tree";
-  section.querySelectorAll("[data-plan-tab]").forEach(function (b) {
-    if (b.getAttribute("aria-selected") === "true") cur = b.getAttribute("data-plan-tab");
+  // A blank box means the plan's own figure, the same as no box at
+  // all. A blank pilot (everyone together) and a blank structure (an
+  // NPC station) are picks.
+  Array.from(sp.keys()).forEach(function (k) {
+    if (!sp.get(k) && k !== "judge" && k !== "structure") sp.delete(k);
   });
-  fetch(url, { headers: { Accept: "text/html" } }).then(function (r) {
+  document.querySelectorAll('button[type="submit"][form="plan-form"]').forEach(function (b) {
+    b.disabled = true;
+    b.textContent = "Recalculating…";
+  });
+  // save=1 keeps the assets choice for the account. It is said once and
+  // left out of the address, so a shared link never changes a reader's.
+  var asked = window.location.pathname + "?" + sp.toString();
+  sp.delete("save");
+  var url = window.location.pathname + "?" + sp.toString();
+  fetch(asked, { headers: { Accept: "text/html" } }).then(function (r) {
     if (!r.ok) throw new Error("recalc unavailable");
     return r.text();
   }).then(function (html) {
@@ -995,19 +1070,17 @@ function onRecalc(ev) {
     var fresh = doc.getElementById("plan-wrap");
     var host = document.getElementById("plan-wrap");
     if (!fresh || !host) throw new Error("recalc unavailable");
-    host.innerHTML = fresh.innerHTML;
-    // The shell parked the outgoing dialogs at body level (the
-    // settings one may still be open over the fresh plan). Close
-    // and remove the parked pair: the swap brought fresh copies,
-    // and the parked controls carry pre-submit values while
-    // staying tied to this form by their form attribute.
+    // The dialogs go before the swap: the shell parks the first pair
+    // at body level, and one still open must leave through the modal's
+    // own close or the page stays held behind it.
     ["plan-settings-modal", "me-modal"].forEach(function (id) {
-      var parked = document.querySelector("body > #" + id);
-      if (!parked) return;
-      if (window.EveSynapseModal) window.EveSynapseModal.close(parked);
-      parked.remove();
+      var old = $(id);
+      if (!old) return;
+      window.EveSynapseModal.close(old);
+      old.remove();
     });
-    window.history.replaceState(null, "", url);
+    host.innerHTML = fresh.innerHTML;
+    window.EveSynapseContent.keepScroll(url);
     var csv = document.getElementById("csv-export");
     if (csv) {
       csv.setAttribute("href", url + (url.indexOf("?") === -1 ? "?" : "&") + "format=csv");
@@ -1015,17 +1088,19 @@ function onRecalc(ev) {
     section = document.getElementById("plan");
     if (!section) throw new Error("recalc unavailable");
     wireStatic();
+    watchSize();
+    // The shell's widgets (the tabs, the dialogs' fields) arm on the
+    // fresh plan the way they do after a swap.
+    document.dispatchEvent(new CustomEvent("evesynapse:content-ready", { detail: { root: host } }));
     return loadJSON();
   }).then(function () {
-    showTab(cur);
-    var btn = document.querySelector('#plan-form button[type="submit"]');
-    if (btn) btn.focus({ preventScroll: true });
+    var back = $("plan-settings-toggle");
+    if (back) back.focus({ preventScroll: true });
   }).catch(function () {
     var f = document.getElementById("plan-form");
     if (!f) return;
     recalcNativePass = true;
-    if (f.requestSubmit && sub) f.requestSubmit(sub);
-    else if (f.requestSubmit) f.requestSubmit();
+    if (f.requestSubmit) f.requestSubmit();
     else f.submit();
   });
 }
@@ -1035,8 +1110,11 @@ function wireStatic() {
     btn.addEventListener("click", function () { setPreset(btn.getAttribute("data-plan-preset")); });
   });
   syncPresetButtons();
-  section.querySelectorAll("[data-plan-tab]").forEach(function (btn) {
-    btn.addEventListener("click", function () { showTab(btn.getAttribute("data-plan-tab")); });
+  section.querySelectorAll("[data-plan-insp-close]").forEach(function (link) {
+    link.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      showInspector(false);
+    });
   });
   section.querySelectorAll("[data-plan-expand-all]").forEach(function (btn) {
     btn.addEventListener("click", function () { setAllCollapsed(false); });
@@ -1045,19 +1123,20 @@ function wireStatic() {
     btn.addEventListener("click", function () { setAllCollapsed(true); });
   });
   var form = document.getElementById("plan-form");
-  if (form) form.addEventListener("submit", onRecalc);
+  if (form) {
+    form.addEventListener("submit", onRecalc);
+    form.addEventListener("formdata", keepChanged);
+  }
   wireME();
   wirePlanSettings();
-  wireJudge();
   wirePlaces();
 }
 
 // Place pickers (build system, market region): fetched
-// autocomplete in the same shape as the judge picker, type to
-// search, click to fill. The system box submits the picked NAME
-// (the server resolves names as before); the market box fills
-// a hidden field with the region id, "guide" for the pinned
-// The Forge row. Focusing a box that still holds the rendered
+// autocomplete, type to search, click to fill. The system box
+// submits the picked name, which the server resolves;
+// the market box fills a hidden field with the region id, "guide"
+// for the pinned The Forge row. Focusing a box that still holds the rendered
 // value selects it and lists only the pinned row, so typing
 // replaces it instead of searching for it.
 var placeClosers = [];
@@ -1150,70 +1229,20 @@ function wirePlace(inputID, listID, kind, pinned, onPick) {
   });
 }
 
-// Judge-as picker: the same filterable dropdown as the
-// character selectors elsewhere. Picks are submit buttons,
-// so choosing one flows through the normal recalculate path
-// (dynamic, or native without JS); typing only filters.
-function wireJudge() {
-  var input = document.getElementById("judge-q"), list = document.getElementById("judge-suggest");
-  if (!input || !list) return;
-  var current = input.getAttribute("data-judge-current") || "";
-  function filter() {
-    var q = input.value.toLowerCase().trim();
-    list.querySelectorAll("[data-judge-pick]").forEach(function (b) {
-      var t = (b.textContent || "").toLowerCase();
-      b.hidden = !!q && t.indexOf(q) === -1;
-    });
-  }
-  input.addEventListener("focus", function () {
-    input.value = "";
-    filter();
-    list.hidden = false;
-    input.setAttribute("aria-expanded", "true");
-  });
-  input.addEventListener("input", function () {
-    filter();
-    list.hidden = false;
-  });
-  input.addEventListener("keydown", function (ev) {
-    if (ev.key === "Escape") {
-      list.hidden = true;
-      input.setAttribute("aria-expanded", "false");
-      input.blur();
-      if (!input.value && current) input.value = current;
-    }
-  });
-  // One document listener for every reboot: it always reads
-  // the live DOM, so swapped-in pickers keep working.
-  if (!judgeDocWired) {
-    judgeDocWired = true;
-    document.addEventListener("click", function (ev) {
-      var live = document.getElementById("judge-q"), liveList = document.getElementById("judge-suggest");
-      if (!live || !liveList) return;
-      if (!live.parentElement.contains(ev.target)) {
-        liveList.hidden = true;
-        live.setAttribute("aria-expanded", "false");
-        var cur = live.getAttribute("data-judge-current") || "";
-        if (!live.value && cur) live.value = cur;
-      }
-    });
-  }
-}
-
 // Re-lay the tree when the plan's box crosses the list threshold.
-// One observer per plan section; a swap brings a new section.
-var sizeWatched = null;
+// The one observer follows the plan section each time it is replaced.
 var lastListMode = null;
+var sizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(function () {
+  var now = listMode();
+  if (now === lastListMode) return;
+  lastListMode = now;
+  if (P) renderMap(currentTotals());
+});
 function watchSize() {
-  if (sizeWatched === section || typeof ResizeObserver === "undefined") return;
-  sizeWatched = section;
+  if (!sizeObserver) return;
+  sizeObserver.disconnect();
   lastListMode = listMode();
-  new ResizeObserver(function () {
-    var now = listMode();
-    if (now === lastListMode) return;
-    lastListMode = now;
-    if (P) renderMap(currentTotals());
-  }).observe(section);
+  sizeObserver.observe(section);
 }
 function init() {
   section = document.getElementById("plan");
@@ -1225,20 +1254,18 @@ function init() {
   });
 }
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", init);
-} else {
-  init();
-}
+init();
 
 // After an in-page swap the script is not re-run, so reboot
 // against the swapped-in DOM whenever the new page carries a
 // plan. This listener is registered whatever the first page was:
 // the search page has no plan, and picking a product from it is
-// the swap that brings the first one in. Per-plan state resets first: the header figures on the
-// fresh page describe the default preset, not the last plan's.
+// the swap that brings the first one in. The plan already wired is left
+// alone. A new one starts from the default preset, which its header
+// figures describe.
 document.addEventListener("evesynapse:content-ready", function () {
-  if (!document.getElementById("plan-wrap")) return;
+  var plan = document.getElementById("plan");
+  if (!plan || plan === section) return;
   preset = "optimized";
   overrides = {};
   selected = "0";

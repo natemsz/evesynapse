@@ -35,7 +35,7 @@ const (
 )
 
 // drawWordmark sets the wordmark with its ink box's left edge at x
-// and its cap height h, vertically centred on cy, painted in pal.
+// and its cap height h, vertically centered on cy, painted in pal.
 // It returns the drawn width.
 func drawWordmark(dst *image.RGBA, x, cy, h float64, pal Palette) float64 {
 	scale := h / (wordmarkBot - wordmarkTop)
@@ -84,7 +84,7 @@ func drawMark(dst *image.RGBA, x, y, size float64, pal Palette) {
 }
 
 // bboxLinear is SVG's objectBoundingBox gradient from (0.8, 0) to
-// (0.2, 1): the stops are placed in the shape's normalised box, so
+// (0.2, 1): the stops are placed in the shape's normalized box, so
 // the gradient's lines run where the browser draws them.
 func bboxLinear(sh shape, c0, c1 color.NRGBA) paint {
 	x0, y0, x1, y1 := sh[0][0].x, sh[0][0].y, sh[0][0].x, sh[0][0].y

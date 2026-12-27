@@ -4,11 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"evesynapse/internal/app/module"
 	"fmt"
-	json "github.com/goccy/go-json"
+	"maps"
 	"net/http"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -16,10 +16,13 @@ import (
 	"sync/atomic"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -47,23 +50,6 @@ func recoverWorkerPanic(what string) {
 func runGuarded(what string, pass func()) {
 	defer recoverWorkerPanic(what)
 	pass()
-}
-
-// guardedCycle runs one minute-cycle pass under the guard and,
-// when the pass panicked, clears the "warming" flag it left set so
-// the Sync and Admin pages say what happened instead of showing a
-// cycle that never ends.
-func (app *Application) guardedCycle(ctx context.Context, cycle func(context.Context)) {
-	defer func() {
-		if r := recover(); r != nil {
-			logging.Errorf("worker: PANIC in refresh cycle (recovered; the next cycle retries): %v\n%s", r, debug.Stack())
-			app.updateWorkerStatus(func(s *workerStatus) {
-				s.Warming = false
-				s.Summary = "cycle stopped by an internal error; see the server log"
-			})
-		}
-	}()
-	cycle(ctx)
 }
 
 // subWorkerStatus tracks one worker loop (Characters, Main, or the
@@ -113,13 +99,6 @@ type workerStatus struct {
 	charsPendingLimited   bool
 	charsLastParked       int
 	charsHasPending       bool
-}
-
-// hasSubWorkerActivity reports whether either of the two 60s split
-// workers (Characters or Main) has recorded a cycle start (false for
-// legacy tests that set LastRunAt directly on workerStatus).
-func (s workerStatus) hasSubWorkerActivity() bool {
-	return !s.Characters.LastRunAt.IsZero() || !s.Main.LastRunAt.IsZero()
 }
 
 // guardedSubWorkerCycle runs one independent worker pass under a panic
@@ -220,7 +199,7 @@ func (app *Application) takePriorityCharacters() []int64 {
 		ids = append(ids, id)
 	}
 	app.priorityChars = make(map[int64]bool)
-	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	slices.Sort(ids)
 	return ids
 }
 
@@ -452,19 +431,6 @@ func (app *Application) runSubWorkerLoop(ctx context.Context, name string, inter
 			app.guardedSubWorkerCycle(ctx, name, pick, cycle)
 		}
 	}
-}
-
-// refreshCycle runs the Characters and Main worker passes sequentially
-// for tests and one-shot callers that invoke a full cycle synchronously.
-// Production runs them as two independent guarded 60s loops inside
-// runWorker.
-func (app *Application) refreshCycle(ctx context.Context) {
-	app.resetCycleBudget()
-	app.refreshCharactersCycle(ctx)
-	if ctx.Err() != nil {
-		return
-	}
-	app.refreshMainCycle(ctx)
 }
 
 // refreshCharactersCycle is the Characters worker pass: character
@@ -803,6 +769,7 @@ func (app *Application) refreshMainCycle(ctx context.Context) {
 	runGuarded("demo reset", func() {
 		app.maybeResetDemo(ctx, time.Now())
 	})
+	runGuarded("demo intel", func() { app.keepDemoIntelRecent(ctx, time.Now()) })
 
 	// Module jobs that follow the notifications (Discord's, for one:
 	// new ops to their channels, roles brought in line with what was
@@ -885,11 +852,7 @@ func (app *Application) refreshMainCycle(ctx context.Context) {
 		combined.Phases = mergeWorkerPhases(s.Characters.Timing.Phases, mainTiming.Phases)
 		summary = cycleSummary(c.refreshed+charRefreshed, c.namesResolved, c.failed+charFailed, c.limited || charLimited, charParked, charDeferred)
 
-		s.Timing = combined
-		s.Recent = append(s.Recent, combined)
-		if len(s.Recent) > workerRecentCycles {
-			s.Recent = append([]workerTiming(nil), s.Recent[len(s.Recent)-workerRecentCycles:]...)
-		}
+		s.keepTiming(combined)
 		s.Main.Warming = false
 		s.Main.Summary = mainSummary
 		s.Main.Timing = mainTiming
@@ -1170,10 +1133,9 @@ func (c *cycleState) refreshCoreSnapshots(ctx context.Context, ch db.Character, 
 		if fresh[kind] {
 			continue // inside ESI's cache window, or fetched recently enough for its tier
 		}
-		// A kind whose required scope the character never granted
-		// is not planned at all (kind_scopes.go): ESI could only
-		// refuse it. A row with no recorded scopes is unknown, not
-		// locked, and fetches as before.
+		// A kind whose required scope the character never granted is not planned
+		// at all (kind_scopes.go): ESI could only refuse it. A row with no
+		// recorded scopes is unknown, not locked, and fetches.
 		if kindExcludedByGrants(granted, kind) {
 			continue
 		}
@@ -1224,7 +1186,7 @@ func (c *cycleState) refreshCoreSnapshots(ctx context.Context, ch db.Character, 
 			break // don't keep pushing this character this cycle
 		}
 		if state, ok := states[kind]; ok && state.State == fetchStateError && !refusalDetail(state.Detail) {
-			app.recordCorpFetchState(ctx, ch.CharacterID, kind, fetchStateOK, "")
+			app.recordCorpFetchState(ctx, ch.CharacterID, kind, module.FetchStateOK, "")
 		}
 		c.refreshed++
 	}
@@ -1546,9 +1508,7 @@ func (app *Application) orderByDueTimed(ctx context.Context, characters []db.Cha
 	for _, ch := range out {
 		due[ch.CharacterID] = dueKeyFromMeta(byChar[ch.CharacterID], scopeSet(ch.Scopes))
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		return due[out[i].CharacterID].Before(due[out[j].CharacterID])
-	})
+	slices.SortStableFunc(out, func(a, b db.Character) int { return due[a.CharacterID].Compare(due[b.CharacterID]) })
 	return out, due
 }
 
@@ -1668,14 +1628,9 @@ func (app *Application) runWarmPool(ctx context.Context, ids []int64, budget *wa
 	jobs := make(chan int64)
 	var resolved atomic.Int64
 	var wg sync.WaitGroup
-	workers := warmPoolSize
-	if len(ids) < workers {
-		workers = len(ids)
-	}
-	for i := 0; i < workers; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	workers := min(len(ids), warmPoolSize)
+	for range workers {
+		wg.Go(func() {
 			for id := range jobs {
 				if ctx.Err() != nil || budget.stopped() {
 					continue // drain without spending lookups
@@ -1687,7 +1642,7 @@ func (app *Application) runWarmPool(ctx context.Context, ids []int64, budget *wa
 					resolved.Add(1)
 				}
 			}
-		}()
+		})
 	}
 feed:
 	for _, id := range ids {
@@ -1765,13 +1720,13 @@ func (app *Application) warmCharacterNames(ctx context.Context, ch db.Character,
 		for id := range wants.structures {
 			ids = append(ids, id)
 		}
-		app.noteStructureIDs(ctx, ids...)
+		app.NoteStructureIDs(ctx, ids...)
 	}
 
 	// With no skills/assets yet, the type/group/place passes
 	// simply no-op on empty ID sets; the character-name pass at
 	// the end may still have work to do.
-	typeIDs := sortedInt64Keys(wants.types)
+	typeIDs := slices.Sorted(maps.Keys(wants.types))
 
 	// One pass per kind of name, each resolving what the local
 	// caches still lack. They run in this order and stop as soon
@@ -1870,7 +1825,7 @@ func (app *Application) warmMissingGroupNames(ctx context.Context, typeIDs []int
 			groupIDs[gid] = true
 		}
 	}
-	gids := sortedInt64Keys(groupIDs)
+	gids := slices.Sorted(maps.Keys(groupIDs))
 	have := app.esi.CachedGroupNames(ctx, gids)
 	var missing []int64
 	for _, gid := range gids {
@@ -1933,7 +1888,7 @@ func (app *Application) warmMissingPlaceNames(ctx context.Context, places map[in
 		pathByID[id] = fmt.Sprintf("/universe/%s/%d/", dir, id)
 		missing = append(missing, id)
 	}
-	sort.Slice(missing, func(i, j int) bool { return missing[i] < missing[j] })
+	slices.Sort(missing)
 	return app.runWarmPool(ctx, missing, budget, func(ctx context.Context, id int64) bool {
 		return app.warmPlaceName(ctx, budget, pathByID[id], id)
 	})
@@ -1957,7 +1912,7 @@ func (app *Application) planetMissSettled(ctx context.Context, id int64) bool {
 // the static data).
 func (app *Application) warmMissingPlanetNames(ctx context.Context, planetIDs map[int64]bool, budget *warmBudget) int {
 	var missing []int64
-	for _, id := range sortedInt64Keys(planetIDs) {
+	for _, id := range slices.Sorted(maps.Keys(planetIDs)) {
 		if id <= 0 {
 			continue
 		}
@@ -1981,7 +1936,7 @@ func (app *Application) warmMissingPlanetNames(ctx context.Context, planetIDs ma
 // colony layouts' factory pins.
 func (app *Application) warmMissingSchematics(ctx context.Context, schematicIDs map[int64]bool, budget *warmBudget) int {
 	var missing []int64
-	for _, id := range sortedInt64Keys(schematicIDs) {
+	for _, id := range slices.Sorted(maps.Keys(schematicIDs)) {
 		if _, ok := app.esi.CachedSchematic(id); ok {
 			continue
 		}
@@ -1996,7 +1951,7 @@ func (app *Application) warmMissingSchematics(ctx context.Context, schematicIDs 
 // snapshots and killmails mention.
 func (app *Application) warmMissingCharacterNames(ctx context.Context, characterIDs map[int64]bool, budget *warmBudget) int {
 	var missing []int64
-	for _, id := range sortedInt64Keys(characterIDs) {
+	for _, id := range slices.Sorted(maps.Keys(characterIDs)) {
 		if _, ok := app.esi.CachedCharacterName(id); ok {
 			continue
 		}
@@ -2126,7 +2081,7 @@ func (app *Application) warmPlanetName(ctx context.Context, budget *warmBudget, 
 			// passes stop re-asking until the miss ages out.
 			if serr := app.queries.SetPlanetName(ctx, db.SetPlanetNameParams{
 				PlanetID: id, Name: "", State: esi.PlanetMissing,
-				ResolvedAt: timeSet(time.Now().UTC()),
+				ResolvedAt: module.TimeSet(time.Now().UTC()),
 			}); serr != nil {
 				logging.Errorf("worker: record planet miss %d: %v", id, serr)
 			}
@@ -2141,7 +2096,7 @@ func (app *Application) warmPlanetName(ctx context.Context, budget *warmBudget, 
 	app.esi.StorePlaceName(id, planet.Name)
 	if err := app.queries.SetPlanetName(ctx, db.SetPlanetNameParams{
 		PlanetID: id, Name: planet.Name, State: esi.PlanetResolved,
-		ResolvedAt: timeSet(time.Now().UTC()),
+		ResolvedAt: module.TimeSet(time.Now().UTC()),
 	}); err != nil {
 		logging.Errorf("worker: persist planet name %d: %v", id, err)
 	}
@@ -2237,15 +2192,6 @@ func (app *Application) warmKillmailDetailsFor(ctx context.Context, ch db.Charac
 		fetched++
 	}
 	return fetched, false
-}
-
-func sortedInt64Keys(set map[int64]bool) []int64 {
-	keys := make([]int64, 0, len(set))
-	for k := range set {
-		keys = append(keys, k)
-	}
-	sort.Slice(keys, func(i, j int) bool { return keys[i] < keys[j] })
-	return keys
 }
 
 // runModuleJobs runs every registered module's worker jobs that follow

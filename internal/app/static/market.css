@@ -57,6 +57,16 @@
 @container page (width < 36rem) {
   .mkt-topbar > .mkt-top-pick { flex-basis: 100%; max-width: none; }
   .mkt-top-actions { justify-content: flex-start; margin-left: 0; }
+  /* The watch button and Watchlist share the row in equal parts. The
+     watching controls are in a sheet here; while they are in the page
+     they wrap instead. */
+  .mkt-top-actions:not(:has(.mkt-watch:not(.as-sheet))) {
+    flex: 1 1 100%;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    & > .mkt-top-group > :is(.btn, form), & > .mkt-top-group > form > .btn { flex: 1 1 auto; }
+  }
 }
 
 .mkt-watch-inline {
@@ -74,6 +84,15 @@
   white-space: nowrap;
 }
 .mkt-watch-threshold { width: 4.2rem; }
+.mkt-watch.as-sheet .mkt-watch-short { display: none; }
+.mkt-watch.as-sheet .mkt-watch-inline {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.mkt-watch.as-sheet .mkt-watch-threshold { width: 100%; }
 .mkt-badge {
   display: inline-flex;
   align-items: center;
@@ -89,47 +108,11 @@
   line-height: 1.35;
 }
 
-.mkt-hero-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1.25rem;
-  min-width: 0;
-  max-width: 100%;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-md);
-  background: var(--surface-inset);
-}
-.mkt-identity {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  min-width: 0;
-}
-.mkt-item-icon {
-  flex: none;
-  width: 3rem;
-  height: 3rem;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--box-edge);
-  background: var(--row-alt);
-}
-.mkt-title-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  min-width: 0;
-}
+/* Trading opens on its figures, so the item takes a short row. */
+.mkt-head { --l-pic: 3.5rem; }
 .mkt-item-crumbs {
   margin: 0;
   color: var(--muted);
-}
-.mkt-title-stack > h2 {
-  margin: 0;
-  line-height: 1.15;
-  color: var(--text-bright);
 }
 .mkt-reactions {
   margin: 0;
@@ -146,16 +129,7 @@
   max-width: none;
 }
 
-/* Consolidated 5-tile KPI strip */
-.mkt-kpis {
-  margin: 0;
-}
-@container page (min-width: 64rem) {
-  .mkt-kpis:has(> :nth-child(5):last-child) {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-}
+/* The five figures over the order book. */
 .mkt-kpi-head {
   display: flex;
   align-items: baseline;
@@ -205,29 +179,24 @@
   text-transform: uppercase;
   white-space: nowrap;
 }
-.tr-sig-Supported { color: var(--v-good-ink, #7fe0a3); }
-.tr-sig-Stretched { color: var(--v-warn, #e8b04a); }
-.tr-sig-Discount { color: var(--v-info, #8ac8ff); }
-.tr-sig-Pullback { color: var(--v-info, #8ac8ff); }
-.tr-sig-Rebound { color: var(--v-warn, #e8b04a); }
-.tr-sig-Falling { color: var(--v-bad, #f07a7a); }
+.tr-sig-Supported { color: var(--good); }
+.tr-sig-Stretched { color: var(--warn); }
+.tr-sig-Discount { color: var(--info-ink); }
+.tr-sig-Pullback { color: var(--info-ink); }
+.tr-sig-Rebound { color: var(--warn); }
+.tr-sig-Falling { color: var(--bad); }
 .tr-sig-Range { color: var(--muted-2); }
 
-.kpi .mkt-kpi-meta {
+.l-stat .mkt-kpi-meta {
   margin-top: auto;
   padding-top: 0.25rem;
   border-top: 1px solid var(--hairline);
   line-height: 1.4;
 }
-.kpi .mkt-kpi-meta b {
+.l-stat .mkt-kpi-meta b {
   color: var(--text);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-.kpi .typical {
-  margin-top: auto;
-  padding-top: 0.25rem;
-  border-top: 1px solid var(--hairline);
 }
 
 /* Tier 2: Order Book Explorer */
@@ -255,12 +224,7 @@
 }
 /* The title's box hugs its capitals, so centering lines the pill
    up with the letters themselves, not the title's uneven line box. */
-.mkt-explorer-title > h2 { text-box: trim-both cap alphabetic; }
-.mkt-explorer-title > h2 {
-  margin: 0;
-  font-size: var(--fs-lg);
-  color: var(--text-bright);
-}
+.mkt-explorer-title > h2 { margin: 0; text-box: trim-both cap alphabetic; }
 .mkt-explorer-meta {
   color: var(--muted);
   font-size: var(--fs-xs);
@@ -435,13 +399,9 @@
   width: 100%;
 }
 @container page (width < 45rem) {
-  .mkt-hero-head {
-    flex-direction: column;
-    align-items: stretch;
-    padding: var(--space-3);
-  }
-  .mkt-hero-head > .mkt-region-pick {
-    flex-basis: auto;
+  .mkt-head > .mkt-region-pick {
+    flex-basis: 100%;
+    width: 100%;
   }
   .mkt-book-pane {
     padding: var(--space-2);
@@ -452,8 +412,6 @@
 }
 
 .mt-chg { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mt-chg.up { color: var(--kept, var(--success)); }
-.mt-chg.down { color: var(--lost, var(--danger)); }
 
 .mt-regions-toggle { margin: 0 0 0.4rem; }
 
@@ -464,26 +422,13 @@
 
 .mt-chart { margin: 0.5rem 0 0.25rem; }
 .mt-chart svg { display: block; width: 100%; height: 160px; }
-.mt-line-sell, .mt-line-buy { fill: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.mt-line-sell { stroke: var(--accent); }
-.mt-line-buy { stroke: var(--gold); }
-.mt-swatch-sell { background: var(--accent); }
-.mt-swatch-buy { background: var(--gold); }
-/* The estimated value's daily close: the engine's line,
-   the same bright dash on every chart that draws it. */
-.mt-line-value { fill: none; stroke: var(--text-bright); stroke-width: 1.5; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }
-.mt-swatch-value { height: 2px; background: repeating-linear-gradient(90deg, var(--text-bright) 0 5px, transparent 5px 8px); }
+.mt-line-sell, .mt-line-buy, .mt-line-value { fill: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .mt-zero { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; opacity: 0.6; }
 .mt-chart-dates { display: flex; justify-content: space-between; color: var(--muted); }
 
-/* The book_depth chart set: dashed best lines over the band
-   between them, the depth strip and the spread series. */
-.mt-line-best-sell, .mt-line-best-buy { fill: none; stroke-width: 1.2; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
-.mt-line-best-sell { stroke: var(--accent); }
-.mt-line-best-buy { stroke: var(--gold); }
+/* The book_depth chart set: the band between the best prices, the depth
+   strip and the spread series. */
 .mt-band { fill: var(--gold); fill-opacity: 0.08; }
-.mt-swatch-best-sell { height: 2px; background: repeating-linear-gradient(90deg, var(--accent) 0 4px, transparent 4px 7px); }
-.mt-swatch-best-buy { height: 2px; background: repeating-linear-gradient(90deg, var(--gold) 0 4px, transparent 4px 7px); }
 .mt-chart svg.mt-depth { height: 84px; }
 .mt-chart svg.mt-spread { height: 56px; }
 .mt-depth-sell { fill: var(--accent); fill-opacity: 0.55; }
@@ -494,21 +439,6 @@
 /* The LP store's filter panel: the contracts search's box
    treatment (a titled inset panel) around the shared filter row,
    with the item search leading as a full-width field. */
-.mt-modes { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.5rem 0; }
-.mt-modes a {
-  padding: 0.2rem 0.6rem;
-  border: 1px solid var(--box-edge);
-  border-radius: var(--r-xs);
-  color: var(--muted);
-  text-decoration: none;
-  font-family: var(--font-display);
-  font-weight: var(--fw-display);
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  font-size: var(--fs-xs);
-}
-.mt-modes a.active { color: var(--text-bright); border-color: var(--accent); }
-.mt-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mt-reqs { color: var(--muted); }
 /* Requirement icons (the shared reqicons partial): a capped
    cell keeps a long requirement list wrapping in place instead
@@ -516,6 +446,7 @@
    and the details ride in the shared tooltip. */
 td.mt-reqs { max-width: 12rem; }
 .req-icon { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; margin: 0 0.35rem 0.2rem 0; vertical-align: top; text-decoration: none; }
+.mid > .req-icon { margin-inline: 0.175rem; }
 .req-icon img { display: block; border-radius: var(--r-xs); }
 .req-qty { font-size: var(--fs-xs); line-height: 1.1; color: var(--muted); font-variant-numeric: tabular-nums; }
 .req-icon:hover .req-qty { color: var(--text-bright); }
@@ -559,7 +490,7 @@ td.mt-reqs { max-width: 12rem; }
 .mb-node.mb-subcat > .mb-row > a { font-family: var(--font-display); font-weight: 400; font-synthesis-weight: none; text-transform: none; letter-spacing: 0.02em; font-size: var(--fs-sm); }
 .mb-node .market-group-icon svg { width: 1.1rem; height: 1.1rem; }
 .mb-toggle { flex: none; width: 1.05rem; height: 1.05rem; padding: 0; background: none; border: 0; cursor: pointer; position: relative; color: var(--muted); }
-.mb-toggle::before { content: ""; position: absolute; inset: 0.3rem; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(-45deg); transition: transform 120ms ease; }
+.mb-toggle::before { content: ""; position: absolute; inset: 0.3rem; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(-45deg); transition: transform var(--t-quick) ease; }
 .mb-toggle:hover { color: var(--accent); }
 .mb-node.open > .mb-row .mb-toggle::before { transform: rotate(45deg); }
 .mb-toggle-none { flex: none; width: 1.05rem; }
@@ -590,7 +521,7 @@ td.mt-reqs { max-width: 12rem; }
     padding: var(--space-2) 0.45rem;
     min-height: 3.4rem;
     gap: 0.25rem;
-    transition: border-color 140ms ease, background-color 140ms ease;
+    transition: border-color var(--t-quick) ease, background-color var(--t-quick) ease;
   }
   .mb-tree > ul > .mb-node.mb-cat:is(.open, .chosen) > .mb-row {
     border-color: var(--accent);
@@ -645,7 +576,7 @@ td.mt-reqs { max-width: 12rem; }
   .mb-children .mb-toggle { width: 2rem; height: 2rem; }
   .mb-children .mb-toggle::before { inset: 0.75rem; }
 }
-.mb-items { transition: opacity 0.15s; }
+.mb-items { transition: opacity var(--t-quick); }
 [data-browse-items][aria-busy="true"] { opacity: 0.6; }
 /* The row above the browser: the search form takes whatever
    width is left; the trades filter rides at its right end. */
@@ -662,13 +593,12 @@ td.mt-reqs { max-width: 12rem; }
 .mb-minvol { display: inline-flex; align-items: center; gap: 0.45rem; }
 .mb-minvol > span { white-space: nowrap; }
 .mb-minvol input { width: 6rem; }
-/* On a phone the trades filter is one row: the labelled field, then
+/* On a phone the trades filter is one row: the labeled field, then
    Apply beside it rather than under it. */
 #main-content form.mb-filters { flex-wrap: nowrap !important; align-items: flex-end; margin-left: 0; }
 #main-content form.mb-filters > .btn[type="submit"] { flex: none !important; }
 .mb-filter-note { margin: 0.2rem 0 0.6rem; }
-/* The filter row no longer sits above the table, so the header
-   row takes back its breathing room: the gap between the table
+/* The header row's breathing room: the gap between the table
    box's top edge and the header text matches the one between
    the text and the header's bottom border. */
 .mb-items thead th { padding-top: 0.9rem; }
@@ -676,7 +606,7 @@ td.mt-reqs { max-width: 12rem; }
    inherits the header color, the chevron carries the state. */
 .mb-sorthead { color: inherit; text-decoration: none; white-space: nowrap; display: inline-flex; align-items: baseline; gap: 0.35rem; }
 .mb-sorthead:hover { color: var(--accent); }
-.mb-sorthead .mb-sortchev { color: var(--muted-2, var(--muted)); font-size: var(--fs-rel-glyph); }
+.mb-sorthead .mb-sortchev { color: var(--muted-2); font-size: var(--fs-rel-glyph); }
 .mb-sorthead.on { color: var(--text-bright); }
 .mb-sorthead.on .mb-sortchev { color: var(--accent); }
 
@@ -716,7 +646,7 @@ td.mt-reqs { max-width: 12rem; }
    attribute; the component display rules above must not win
    over it. */
 #mbk-new[hidden], .mbk-builder [hidden], .mbk-editor [hidden] { display: none !important; }
-.mbk-err { color: var(--danger, #ff7a6b); margin: 0.4rem 0 0; }
+.mbk-err { color: var(--bad); margin: 0.4rem 0 0; }
 .mbk-editor-row > td { background: var(--row-hover); }
 .mbk-editor { display: grid; gap: 0.4rem; padding: 0.4rem 0.2rem; }
 .mbk-suggest-pick { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 0.35rem 0.55rem; color: var(--text); cursor: pointer; }
@@ -725,36 +655,25 @@ td.mt-reqs { max-width: 12rem; }
 
 /* Profit: trading by item. */
 .pf-note { border-left: 3px solid var(--accent); padding-left: 0.6rem; }
-.pf-basis summary, .pf-prefs summary { cursor: pointer; color: var(--muted); }
+.pf-basis summary { cursor: pointer; color: var(--muted); }
 .pf-basis-form, .pf-prefs-form { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: end; margin: 0.4rem 0; }
 .pf-basis-form label { display: flex; flex-direction: column; font-size: var(--fs-xs); }
 .pf-basis-form input { width: 9rem; max-width: 100%; }
 .pf-prefs-form { flex-direction: column; align-items: flex-start; }
-/* Visualization slice 1: the item chart's range pills and
-   settings gear, the extra chart layers, and the settings
-   modal's switches. Layer colors match the approved mockup. */
+/* The item chart's range pills and settings gear, and the settings
+   modal's switches. */
 .viz-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin: 0.2rem 0 0.1rem; }
-.viz-head .mt-modes { margin: 0; }
-.viz-gear { display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; flex: none; border-radius: var(--r-sm); border: 1px solid var(--box-edge); background: transparent; color: var(--muted); cursor: pointer; }
+/* In a price history panel the periods stand at the top right, on the line
+   of the tabs or the heading. They are placed from here because they belong
+   to the block each new period replaces. A narrow panel keeps them under
+   that line. */
+:is(.mkt-history-panel, .ib-history) { container: history / inline-size; position: relative; }
+@container history (min-width: 40rem) {
+  .history-body > .viz-head { position: absolute; top: var(--space-4); right: var(--space-4); margin: 0; }
+  :is(.mkt-history-panel:not(.tabs-on) > section, .ib-history) > h3:has(+ .history-body) { min-height: var(--control-h); padding-right: 17rem; }
+}
+.viz-gear { display: inline-grid; place-items: center; width: var(--control-h); height: var(--control-h); flex: none; border-radius: var(--r-sm); border: 1px solid var(--box-edge); background: transparent; color: var(--muted); cursor: pointer; }
 .viz-gear:hover, .viz-gear:focus-visible { color: var(--accent); border-color: var(--accent); }
-.legend-ma30 { height: 2px; background: #8a93a6; }
-.legend-channel { background: color-mix(in srgb, var(--success) 25%, transparent); }
-.pchart .chart-wick { stroke: rgba(230, 236, 245, 0.28); stroke-width: 1; }
-.pchart .chart-channel { fill: var(--success); fill-opacity: 0.07; stroke: color-mix(in srgb, var(--success) 35%, transparent); stroke-width: 1; }
-.pchart .chart-ma30 { fill: none; stroke: #8a93a6; stroke-width: 1.3; stroke-dasharray: 5 4; }
-.pchart .chart-area { fill: url(#chart-area-grad); }
-.chart-area-stop-top { stop-color: var(--success); stop-opacity: 0.28; }
-.chart-area-stop-bottom { stop-color: var(--success); stop-opacity: 0; }
-.pchart .chart-ma7 { fill: none; stroke: var(--v-ma7, #f472b6); stroke-width: 1.6; }
-.legend-ma7 { height: 2px; background: var(--v-ma7, #f472b6); }
-/* The estimated value's daily close (our engine), beside ESI's average:
-   the same bright dash as on the order book history chart. */
-.pchart .chart-value { fill: none; stroke: var(--text-bright); stroke-width: 1.5; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }
-.legend-value { height: 2px; background: repeating-linear-gradient(90deg, var(--text-bright) 0 5px, transparent 5px 8px); }
-.pchart .chart-orders { fill: none; stroke: var(--v-orders, #7ac7ff); stroke-width: 1.2; }
-.pchart .orders-axis { fill: var(--v-orders, #7ac7ff); }
-.legend-orders { height: 2px; background: var(--v-orders, #7ac7ff); }
-.legend-wick { background: linear-gradient(rgba(230, 236, 245, 0.8), rgba(230, 236, 245, 0.8)) center / 1.5px 100% no-repeat, linear-gradient(rgba(230, 236, 245, 0.8), rgba(230, 236, 245, 0.8)) center / 55% 1.5px no-repeat; }
 .viz-strip-key { margin-top: 0.35rem; }
 .viz-modal { max-width: 30rem; }
 .viz-toggle { display: flex; align-items: center; gap: 0.6rem; padding: 0.42rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
@@ -763,22 +682,20 @@ td.mt-reqs { max-width: 12rem; }
 .viz-toggle small { color: var(--muted); display: block; }
 .vt-switch { position: relative; width: 38px; height: 20px; flex: none; }
 .vt-switch input { opacity: 0; width: 100%; height: 100%; position: absolute; margin: 0; cursor: pointer; }
-.vt-track { position: absolute; inset: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.14); transition: background 0.15s; pointer-events: none; }
-.vt-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #cfd6e4; transition: left 0.15s, background 0.15s; }
+.vt-track { position: absolute; inset: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.14); transition: background var(--t-quick); pointer-events: none; }
+.vt-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-bright); transition: left var(--t-quick), background var(--t-quick); }
 .vt-switch input:checked + .vt-track { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .vt-switch input:checked + .vt-track::after { left: 20px; background: var(--gold); }
 .vt-switch input:focus-visible + .vt-track { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* Profit charts (profit v2, part 4). Colours only from theme tokens,
-   so every scheme follows; each activity keeps its colour everywhere. */
+/* Profit charts (profit v2, part 4). Colors only from theme tokens,
+   so every scheme follows; each activity keeps its color everywhere. */
 .pf-chart { margin: 0.75rem 0 1.25rem; }
 .pf-chart svg { display: block; max-width: 100%; }
 .pf-chart rect { stroke: none; }
 /* The hatch marks what is unverified (no known cost or tax
    line), in the unverified token in every scheme. */
 .pf-gap { fill: url(#pf-hatch); }
-.pf-hatch-bg { fill: color-mix(in srgb, var(--unverified) 7%, transparent); }
-.pf-hatch-line { stroke: var(--unverified); stroke-opacity: 0.5; stroke-width: 1.4; }
 .pf-roll, .pf-share, .pf-margin { fill: none; stroke-width: 1.75; vector-effect: non-scaling-stroke; }
 .pf-roll, .pf-share, .pf-margin { stroke: var(--accent); }
 .pf-margin-part { stroke-dasharray: 5 4; }
@@ -789,21 +706,21 @@ td.mt-reqs { max-width: 12rem; }
 .pf-a-pi { fill: var(--note); background: var(--note); }
 .pf-a-contracts { fill: color-mix(in srgb, var(--accent) 50%, var(--gold)); background: color-mix(in srgb, var(--accent) 50%, var(--gold)); }
 .pf-a-sales { fill: var(--muted-2); background: var(--muted-2); }
-.pf-a-lp { fill: color-mix(in srgb, var(--note) 50%, var(--success)); background: color-mix(in srgb, var(--note) 50%, var(--success)); }
+.pf-a-lp { fill: color-mix(in srgb, var(--note) 50%, var(--gold)); background: color-mix(in srgb, var(--note) 50%, var(--gold)); }
 .pf-a-other { fill: color-mix(in srgb, var(--muted) 70%, var(--text)); background: color-mix(in srgb, var(--muted) 70%, var(--text)); }
-.pf-a-upkeep { fill: color-mix(in srgb, var(--danger) 60%, var(--muted)); background: color-mix(in srgb, var(--danger) 60%, var(--muted)); }
+.pf-a-upkeep { fill: color-mix(in srgb, var(--bad) 60%, var(--muted)); background: color-mix(in srgb, var(--bad) 60%, var(--muted)); }
 .pf-a-transfers { fill: color-mix(in srgb, var(--muted) 50%, transparent); background: color-mix(in srgb, var(--muted) 50%, transparent); }
 .pf-a-unattributed { fill: color-mix(in srgb, var(--muted) 35%, transparent); background: repeating-linear-gradient(45deg, var(--muted) 0 2px, transparent 2px 5px); }
 .pf-f-tax { fill: var(--accent); background: var(--accent); }
 .pf-f-broker { fill: var(--gold); background: var(--gold); }
 .pf-f-industry { fill: var(--note); background: var(--note); }
-.pf-f-lp { fill: color-mix(in srgb, var(--note) 50%, var(--success)); background: color-mix(in srgb, var(--note) 50%, var(--success)); }
+.pf-f-lp { fill: color-mix(in srgb, var(--note) 50%, var(--gold)); background: color-mix(in srgb, var(--note) 50%, var(--gold)); }
 .pf-ch-1 { stroke: var(--accent); background: var(--accent); }
 .pf-ch-2 { stroke: var(--gold); background: var(--gold); }
 .pf-ch-3 { stroke: var(--note); background: var(--note); }
-.pf-ch-4 { stroke: var(--success); background: var(--success); }
+.pf-ch-4 { stroke: var(--gold); background: var(--gold); }
 .pf-ch-5 { stroke: var(--muted-2); background: var(--muted-2); }
-.pf-ch-6 { stroke: var(--danger); background: var(--danger); }
+.pf-ch-6 { stroke: var(--bad); background: var(--bad); }
 .pf-sw.pf-roll { background: var(--accent); height: 3px; }
 .pf-sw.pf-gap { background: repeating-linear-gradient(45deg, var(--unverified) 0 2px, transparent 2px 5px); }
 
@@ -817,249 +734,23 @@ td.mt-reqs { max-width: 12rem; }
   .pf-chart .legend-item { text-transform: none; letter-spacing: normal; }
 }
 
-/* Profit layout (profit v2 polish): charts two to a row on wide
+/* Profit: charts two to a row on wide
    screens, the activity table beside an income donut, axis labels as
    HTML over the plots (crisp at any stretch), and the site's chart tip
    with a swatch per row. */
-.pf-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem 1.75rem; }
-.pf-charts > .pf-cell:last-child:nth-child(odd) { grid-column: 1 / -1; }
-@container page (width < 62rem) { .pf-charts { grid-template-columns: minmax(0, 1fr); } }
-.pf-modes-grain { margin-top: -0.3rem; }
-/* The profit module's head rows: the character selector with the
-   counted-rules gear at its right, lined up with it; the span and
-   grain chips right-aligned under them, like the page's other
-   option groups. */
-.pf-chiprows { display: flex; flex-direction: column; align-items: flex-end; }
-.pf-chiprows .mt-modes { margin: 0.3rem 0 0; justify-content: flex-end; }
-/* The hero rides in the same foldable panel as the page's other
-   sections; its figure keeps no margin of its own inside it. */
-.pf-hero-panel .pf-hero { margin: 0; }
 
-.pf-mode-row { display: flex; justify-content: flex-end; margin: 0.5rem 0 -0.3rem; }
-.pf-mode-row .mt-modes { margin: 0; }
 .pf-axis-caps { display: flex; justify-content: space-between; gap: 1rem; font-size: var(--fs-2xs); color: var(--muted); margin-top: 0.1rem; }
-.pf-cell { min-width: 0; }
 .pf-chart .pchart svg { height: 180px; }
 .pf-chart .pchart svg.pf-short { height: 90px; }
 .pf-grid { stroke: var(--muted); stroke-opacity: 0.22; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .pf-axis-y { position: absolute; inset: 0; pointer-events: none; }
 .pf-axis-y span { position: absolute; left: 2px; transform: translateY(-50%); font-size: var(--fs-2xs); line-height: 1; color: var(--muted); background: color-mix(in srgb, var(--panel) 75%, transparent); padding: 1px 3px; border-radius: 3px; }
-.pf-axis-x { position: relative; height: 1.15rem; margin-top: 0.15rem; }
-.pf-axis-x span { position: absolute; top: 0; font-size: var(--fs-2xs); color: var(--muted); white-space: nowrap; }
-.pf-axis-x .pf-x-mid { transform: translateX(-50%); }
-.pf-axis-x .pf-x-end { transform: translateX(-100%); }
 .pf-chart .cdot.pf-hit { fill: var(--accent); fill-opacity: 0; stroke: none; }
 .pf-chart .cdot.pf-hit:hover, .pf-chart .cdot.pf-hit:focus, .pf-chart .cdot.pf-hit.is-selected { fill-opacity: 0.12; stroke: none; outline: none; }
-.pf-act-grid { display: grid; grid-template-columns: minmax(0, 1fr) 18.75rem; gap: 1rem 1.5rem; align-items: start; }
-@container page (width < 52rem) { .pf-act-grid { grid-template-columns: minmax(0, 1fr); } }
-.pf-card { background: var(--panel); border: 1px solid var(--box-edge); border-radius: var(--r-md); padding: 0.8rem 0.9rem; }
-.pf-card h4 { margin: 0 0 0.5rem; }
 @container page (width < 40rem) {
   .pf-chart .pchart svg { height: 150px; }
   .pf-chart .pchart svg.pf-short { height: 75px; }
 }
-.pf-y-0 { top: 0%; }
-.pf-y-1 { top: 1%; }
-.pf-y-2 { top: 2%; }
-.pf-y-3 { top: 3%; }
-.pf-y-4 { top: 4%; }
-.pf-y-5 { top: 5%; }
-.pf-y-6 { top: 6%; }
-.pf-y-7 { top: 7%; }
-.pf-y-8 { top: 8%; }
-.pf-y-9 { top: 9%; }
-.pf-y-10 { top: 10%; }
-.pf-y-11 { top: 11%; }
-.pf-y-12 { top: 12%; }
-.pf-y-13 { top: 13%; }
-.pf-y-14 { top: 14%; }
-.pf-y-15 { top: 15%; }
-.pf-y-16 { top: 16%; }
-.pf-y-17 { top: 17%; }
-.pf-y-18 { top: 18%; }
-.pf-y-19 { top: 19%; }
-.pf-y-20 { top: 20%; }
-.pf-y-21 { top: 21%; }
-.pf-y-22 { top: 22%; }
-.pf-y-23 { top: 23%; }
-.pf-y-24 { top: 24%; }
-.pf-y-25 { top: 25%; }
-.pf-y-26 { top: 26%; }
-.pf-y-27 { top: 27%; }
-.pf-y-28 { top: 28%; }
-.pf-y-29 { top: 29%; }
-.pf-y-30 { top: 30%; }
-.pf-y-31 { top: 31%; }
-.pf-y-32 { top: 32%; }
-.pf-y-33 { top: 33%; }
-.pf-y-34 { top: 34%; }
-.pf-y-35 { top: 35%; }
-.pf-y-36 { top: 36%; }
-.pf-y-37 { top: 37%; }
-.pf-y-38 { top: 38%; }
-.pf-y-39 { top: 39%; }
-.pf-y-40 { top: 40%; }
-.pf-y-41 { top: 41%; }
-.pf-y-42 { top: 42%; }
-.pf-y-43 { top: 43%; }
-.pf-y-44 { top: 44%; }
-.pf-y-45 { top: 45%; }
-.pf-y-46 { top: 46%; }
-.pf-y-47 { top: 47%; }
-.pf-y-48 { top: 48%; }
-.pf-y-49 { top: 49%; }
-.pf-y-50 { top: 50%; }
-.pf-y-51 { top: 51%; }
-.pf-y-52 { top: 52%; }
-.pf-y-53 { top: 53%; }
-.pf-y-54 { top: 54%; }
-.pf-y-55 { top: 55%; }
-.pf-y-56 { top: 56%; }
-.pf-y-57 { top: 57%; }
-.pf-y-58 { top: 58%; }
-.pf-y-59 { top: 59%; }
-.pf-y-60 { top: 60%; }
-.pf-y-61 { top: 61%; }
-.pf-y-62 { top: 62%; }
-.pf-y-63 { top: 63%; }
-.pf-y-64 { top: 64%; }
-.pf-y-65 { top: 65%; }
-.pf-y-66 { top: 66%; }
-.pf-y-67 { top: 67%; }
-.pf-y-68 { top: 68%; }
-.pf-y-69 { top: 69%; }
-.pf-y-70 { top: 70%; }
-.pf-y-71 { top: 71%; }
-.pf-y-72 { top: 72%; }
-.pf-y-73 { top: 73%; }
-.pf-y-74 { top: 74%; }
-.pf-y-75 { top: 75%; }
-.pf-y-76 { top: 76%; }
-.pf-y-77 { top: 77%; }
-.pf-y-78 { top: 78%; }
-.pf-y-79 { top: 79%; }
-.pf-y-80 { top: 80%; }
-.pf-y-81 { top: 81%; }
-.pf-y-82 { top: 82%; }
-.pf-y-83 { top: 83%; }
-.pf-y-84 { top: 84%; }
-.pf-y-85 { top: 85%; }
-.pf-y-86 { top: 86%; }
-.pf-y-87 { top: 87%; }
-.pf-y-88 { top: 88%; }
-.pf-y-89 { top: 89%; }
-.pf-y-90 { top: 90%; }
-.pf-y-91 { top: 91%; }
-.pf-y-92 { top: 92%; }
-.pf-y-93 { top: 93%; }
-.pf-y-94 { top: 94%; }
-.pf-y-95 { top: 95%; }
-.pf-y-96 { top: 96%; }
-.pf-y-97 { top: 97%; }
-.pf-y-98 { top: 98%; }
-.pf-y-99 { top: 99%; }
-.pf-y-100 { top: 100%; }
-.pf-x-0 { left: 0%; }
-.pf-x-1 { left: 1%; }
-.pf-x-2 { left: 2%; }
-.pf-x-3 { left: 3%; }
-.pf-x-4 { left: 4%; }
-.pf-x-5 { left: 5%; }
-.pf-x-6 { left: 6%; }
-.pf-x-7 { left: 7%; }
-.pf-x-8 { left: 8%; }
-.pf-x-9 { left: 9%; }
-.pf-x-10 { left: 10%; }
-.pf-x-11 { left: 11%; }
-.pf-x-12 { left: 12%; }
-.pf-x-13 { left: 13%; }
-.pf-x-14 { left: 14%; }
-.pf-x-15 { left: 15%; }
-.pf-x-16 { left: 16%; }
-.pf-x-17 { left: 17%; }
-.pf-x-18 { left: 18%; }
-.pf-x-19 { left: 19%; }
-.pf-x-20 { left: 20%; }
-.pf-x-21 { left: 21%; }
-.pf-x-22 { left: 22%; }
-.pf-x-23 { left: 23%; }
-.pf-x-24 { left: 24%; }
-.pf-x-25 { left: 25%; }
-.pf-x-26 { left: 26%; }
-.pf-x-27 { left: 27%; }
-.pf-x-28 { left: 28%; }
-.pf-x-29 { left: 29%; }
-.pf-x-30 { left: 30%; }
-.pf-x-31 { left: 31%; }
-.pf-x-32 { left: 32%; }
-.pf-x-33 { left: 33%; }
-.pf-x-34 { left: 34%; }
-.pf-x-35 { left: 35%; }
-.pf-x-36 { left: 36%; }
-.pf-x-37 { left: 37%; }
-.pf-x-38 { left: 38%; }
-.pf-x-39 { left: 39%; }
-.pf-x-40 { left: 40%; }
-.pf-x-41 { left: 41%; }
-.pf-x-42 { left: 42%; }
-.pf-x-43 { left: 43%; }
-.pf-x-44 { left: 44%; }
-.pf-x-45 { left: 45%; }
-.pf-x-46 { left: 46%; }
-.pf-x-47 { left: 47%; }
-.pf-x-48 { left: 48%; }
-.pf-x-49 { left: 49%; }
-.pf-x-50 { left: 50%; }
-.pf-x-51 { left: 51%; }
-.pf-x-52 { left: 52%; }
-.pf-x-53 { left: 53%; }
-.pf-x-54 { left: 54%; }
-.pf-x-55 { left: 55%; }
-.pf-x-56 { left: 56%; }
-.pf-x-57 { left: 57%; }
-.pf-x-58 { left: 58%; }
-.pf-x-59 { left: 59%; }
-.pf-x-60 { left: 60%; }
-.pf-x-61 { left: 61%; }
-.pf-x-62 { left: 62%; }
-.pf-x-63 { left: 63%; }
-.pf-x-64 { left: 64%; }
-.pf-x-65 { left: 65%; }
-.pf-x-66 { left: 66%; }
-.pf-x-67 { left: 67%; }
-.pf-x-68 { left: 68%; }
-.pf-x-69 { left: 69%; }
-.pf-x-70 { left: 70%; }
-.pf-x-71 { left: 71%; }
-.pf-x-72 { left: 72%; }
-.pf-x-73 { left: 73%; }
-.pf-x-74 { left: 74%; }
-.pf-x-75 { left: 75%; }
-.pf-x-76 { left: 76%; }
-.pf-x-77 { left: 77%; }
-.pf-x-78 { left: 78%; }
-.pf-x-79 { left: 79%; }
-.pf-x-80 { left: 80%; }
-.pf-x-81 { left: 81%; }
-.pf-x-82 { left: 82%; }
-.pf-x-83 { left: 83%; }
-.pf-x-84 { left: 84%; }
-.pf-x-85 { left: 85%; }
-.pf-x-86 { left: 86%; }
-.pf-x-87 { left: 87%; }
-.pf-x-88 { left: 88%; }
-.pf-x-89 { left: 89%; }
-.pf-x-90 { left: 90%; }
-.pf-x-91 { left: 91%; }
-.pf-x-92 { left: 92%; }
-.pf-x-93 { left: 93%; }
-.pf-x-94 { left: 94%; }
-.pf-x-95 { left: 95%; }
-.pf-x-96 { left: 96%; }
-.pf-x-97 { left: 97%; }
-.pf-x-98 { left: 98%; }
-.pf-x-99 { left: 99%; }
-.pf-x-100 { left: 100%; }
 
 /* The book trend chart: drawn at its own aspect like the price
    history chart, with a point per day, value and date labels, and the
@@ -1080,21 +771,20 @@ td.mt-reqs { max-width: 12rem; }
 .pf-area.pf-ch-1 { fill: var(--accent); }
 .pf-area.pf-ch-2 { fill: var(--gold); }
 .pf-area.pf-ch-3 { fill: var(--note); }
-.pf-area.pf-ch-4 { fill: var(--success); }
+.pf-area.pf-ch-4 { fill: var(--gold); }
 .pf-area.pf-ch-5 { fill: var(--muted-2); }
-.pf-area.pf-ch-6 { fill: var(--danger); }
+.pf-area.pf-ch-6 { fill: var(--bad); }
 .pf-sw.pf-share { background: var(--text); height: 3px; }
 .pf-share { stroke: var(--text); }
 .pf-axis-right span { left: auto; right: 2px; }
 
 /* Profit overhaul: the merged hero, the waterfall, the trading
-   efficiency panel and the small multiples around them. Colours
+   efficiency panel and the small multiples around them. Colors
    come from the theme tokens only, the semantic four first. */
 .pf-hero svg { height: 208px; }
 @container page (width < 40rem) { .pf-hero svg { height: 168px; } }
 .pf-hero .viz-head { flex-wrap: wrap; row-gap: 0.35rem; }
 .pf-hero-modes { display: flex; gap: 0.4rem; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
-.pf-hero-modes .mt-modes { margin: 0; }
 .pf-hero-area { fill: color-mix(in srgb, var(--accent) 34%, transparent); stroke: none; }
 .pf-area-a { stroke: none; fill-opacity: 0.55; }
 .pf-hero-edge { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
@@ -1111,21 +801,12 @@ a:hover .pf-hero-gap, a:focus .pf-hero-gap { fill: color-mix(in srgb, var(--unve
 .pf-hero-chip:hover, .pf-hero-chip:focus { border-color: var(--unverified); color: var(--text); text-decoration: none; }
 .pf-dim { opacity: 0.22; }
 
-/* The waterfall's own tones: mixes of the recycled token, so
-   the steps stay in the recycled family next to its pure tone
-   on the COGS step. */
-.pf-wf-gross { fill: var(--text); background: var(--text); }
-.pf-wf-industry { fill: color-mix(in srgb, var(--recycled) 55%, var(--note)); background: color-mix(in srgb, var(--recycled) 55%, var(--note)); }
 .pf-wf-cap { fill: url(#pf-hatch); }
-.pf-wf-conn { stroke: var(--muted); stroke-opacity: 0.6; stroke-width: 1; stroke-dasharray: 4 3; fill: none; vector-effect: non-scaling-stroke; }
-.pf-wf-values { position: absolute; inset: 0; pointer-events: none; }
-.pf-wf-values span { position: absolute; transform: translateX(-50%); font-size: var(--fs-2xs); line-height: 1; color: var(--text-bright); text-shadow: 0 1px 3px var(--panel); white-space: nowrap; }
-.pf-wf-values span:first-child { color: var(--panel); text-shadow: none; }
 
 /* Efficiency: the uncovered segment hatches, a loss bucket's
    overrun takes the lost outline above the sales marker. */
 .pf-e-unc { fill: url(#pf-hatch); }
-.pf-chart rect.pf-e-loss { fill: color-mix(in srgb, var(--lost) 22%, transparent); stroke: var(--lost); stroke-width: 1; }
+.pf-chart rect.pf-e-loss { fill: color-mix(in srgb, var(--bad) 22%, transparent); stroke: var(--bad); stroke-width: 1; }
 .pf-e-marker { fill: none; stroke: var(--text); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 
 /* The coverage strip under a time chart: one segment per
@@ -1135,13 +816,9 @@ a:hover .pf-hero-gap, a:focus .pf-hero-gap { fill: color-mix(in srgb, var(--unve
 .cover-strip > * { flex: 1 1 0; height: 4px; border-radius: 1px; min-width: 1px; }
 .cover-strip a:hover, .cover-strip a:focus { outline: 1px solid var(--unverified); outline-offset: 1px; }
 
-/* Turnover bullets and the table rhythm. */
+/* The activity table: the bar of ISK moved and kept, and the rhythm. */
+.pf-turn { display: flex; align-items: center; gap: var(--space-2); }
 .bullet-track { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
-.pf-bullets { display: grid; gap: 0.45rem; margin-top: 0.4rem; }
-.pf-bullet { display: grid; grid-template-columns: 6.2rem minmax(0, 1fr) 5.8rem; align-items: center; gap: 0.55rem; }
-.pf-bullet svg { display: block; width: 100%; height: 10px; }
-.pf-bullet-name { font-size: var(--fs-xs); }
-.pf-bullet-val { font-size: var(--fs-xs); text-align: right; font-variant-numeric: tabular-nums; }
 .pf-rhythm { display: block; }
 .pf-rhythm-zero { stroke: var(--muted); stroke-opacity: 0.5; stroke-width: 1; }
 .pf-act-on td { background: var(--row-hover); }
@@ -1158,14 +835,11 @@ a:hover .pf-hero-gap, a:focus .pf-hero-gap { fill: color-mix(in srgb, var(--unve
 .pf-ne-second { display: block; margin-top: 0.5rem; }
 
 /* Item and blueprint tables: the uncovered group and its rows,
-   the built-versus-sold proportion, position shares. */
+   position shares, and the part of what was built that sold. */
 .pf-group-row td { background: var(--row-alt); color: var(--unverified); font-weight: 500; }
 .pf-unc-row td:first-child { border-left: 3px solid var(--unverified); }
-.pf-prop { display: block; margin-top: 0.2rem; }
-.pf-prop-track { fill: var(--recycled); opacity: 0.45; }
-.pf-sharebar { display: block; margin-top: 0.2rem; }
-.pf-share-track { fill: color-mix(in srgb, var(--muted) 25%, transparent); }
-.pf-share-fill { fill: color-mix(in srgb, var(--kept) 55%, transparent); }
+.pf-share-of { --l-meter: 5rem; --l-meter-figure: 2.4rem; }
+.pf-built { --l-meter-fill: var(--good); --l-meter-gap: 0.3rem; }
 
 /* Arrival highlight for the sections the hero links into. */
 #positions:target { animation: pf-target-pulse 1.1s ease-in-out 2; border-radius: var(--r-md); }
@@ -1175,66 +849,49 @@ a:hover .pf-hero-gap, a:focus .pf-hero-gap { fill: color-mix(in srgb, var(--unve
 }
 .pf-pos-table tr:target td { background: var(--row-hover); }
 
-/* Chart series colors (audit 2026-12-04): every series its own hue and
-   line style in every scheme, so no line reads as another. The price
-   line keeps the scheme's own color (bg.css); the 7-day moving average
-   is solid, the 30-day dashed, orders per day dotted, each in a hue
-   chosen away from the scheme's. The estimated value (Mark) is a bold
-   solid bright line on both history charts. The order book history's
-   best sell and best buy take a warm and a cool hue. Colour-vision
-   modes keep their own --v-* figures (bg.css), which win. */
-:root { --ser-ma7: #f472b6; --ser-ma30: #60a5fa; --ser-orders: #a3e635; --ser-sell: #fb7185; --ser-buy: #34d399; }
-html[data-scheme="jove"] { --ser-ma7: #fbbf24; --ser-ma30: #22d3ee; --ser-orders: #a3e635; }
-html[data-scheme="caldari"] { --ser-ma7: #f59e0b; --ser-ma30: #f472b6; --ser-orders: #a3e635; }
-html[data-scheme="gallente"] { --ser-ma7: #f59e0b; --ser-ma30: #c084fc; --ser-orders: #f472b6; }
-html[data-scheme="amarr"] { --ser-ma7: #38bdf8; --ser-ma30: #f472b6; --ser-orders: #a3e635; }
-html[data-scheme="triglavian"] { --ser-ma7: #fbbf24; --ser-ma30: #38bdf8; --ser-orders: #a3e635; }
-html[data-scheme="soe"] { --ser-ma7: #fbbf24; --ser-ma30: #60a5fa; --ser-orders: #a3e635; }
-.pchart .chart-ma7 { stroke: var(--v-ma7, var(--ser-ma7)); stroke-width: 1.6; stroke-dasharray: none; }
-.legend-ma7 { background: var(--v-ma7, var(--ser-ma7)); }
-.pchart .chart-ma30 { stroke: var(--ser-ma30); stroke-width: 1.4; stroke-dasharray: 6 4; }
+/* Chart series: every one its own hue and line style in every scheme,
+   so no line reads as another. The 7-day average is solid, the 30-day
+   dashed, orders a day dotted, the estimated value a bold bright line.
+   The tokens are in layout.css, a scheme's or a color-vision mode's
+   own in bg.css. */
+.pchart :is(.chart-ma7, .chart-ma30, .chart-orders, .chart-value) { fill: none; }
+.pchart .chart-line { stroke-width: 2.2; }
+.pchart .chart-area { fill: url(#chart-area-grad); }
+.chart-area-stop-top { stop-color: var(--ser-line); stop-opacity: 0.28; }
+.chart-area-stop-bottom { stop-color: var(--ser-line); stop-opacity: 0; }
+.pchart .chart-ma7 { stroke: var(--ser-ma7); stroke-width: 2; }
+.legend-ma7 { height: 2px; background: var(--ser-ma7); }
+.pchart .chart-ma30 { stroke: var(--ser-ma30); stroke-width: 1.8; stroke-dasharray: 6 4; }
 .legend-ma30 { height: 2px; background: repeating-linear-gradient(90deg, var(--ser-ma30) 0 6px, transparent 6px 10px); }
-.pchart .chart-orders { stroke: var(--v-orders, var(--ser-orders)); stroke-dasharray: 1.5 3; stroke-linecap: round; }
-.pchart .orders-axis { fill: var(--v-orders, var(--ser-orders)); }
-.legend-orders { background: repeating-linear-gradient(90deg, var(--v-orders, var(--ser-orders)) 0 2px, transparent 2px 5px); }
-.pchart .chart-value, .mt-line-value { stroke: var(--text-bright); stroke-width: 2.6; stroke-dasharray: none; stroke-linecap: round; stroke-linejoin: round; }
+.pchart .chart-orders { stroke: var(--ser-orders); stroke-width: 1.6; stroke-dasharray: 1.5 3; stroke-linecap: round; }
+.legend-orders { height: 2px; background: repeating-linear-gradient(90deg, var(--ser-orders) 0 2px, transparent 2px 5px); }
+.pchart .chart-value, .mt-line-value { stroke: var(--text-bright); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.pchart .chart-value { vector-effect: non-scaling-stroke; }
 .legend-value, .mt-swatch-value { height: 3px; background: var(--text-bright); }
-.mt-line-sell { stroke: var(--v-bad, var(--ser-sell)); }
-.mt-line-buy { stroke: var(--v-good, var(--ser-buy)); }
-.mt-swatch-sell, .ctip .pf-sw.mt-swatch-sell, .ctip .ctip-sw.mt-swatch-sell { background: var(--v-bad, var(--ser-sell)); }
-.mt-swatch-buy, .ctip .ctip-sw.mt-swatch-buy { background: var(--v-good, var(--ser-buy)); }
-.mt-dot-sell { fill: var(--v-bad, var(--ser-sell)); }
-.mt-dot-buy { fill: var(--v-good, var(--ser-buy)); }
+.pchart .chart-channel { fill: var(--gold); fill-opacity: 0.1; stroke: color-mix(in srgb, var(--gold) 55%, transparent); }
+.legend-channel { background: color-mix(in srgb, var(--gold) 25%, transparent); }
+.pchart .chart-wick { stroke: color-mix(in srgb, var(--text) 55%, transparent); }
+.legend-wick { background: linear-gradient(rgba(230, 236, 245, 0.8), rgba(230, 236, 245, 0.8)) center / 1.5px 100% no-repeat, linear-gradient(rgba(230, 236, 245, 0.8), rgba(230, 236, 245, 0.8)) center / 55% 1.5px no-repeat; }
+.mt-line-sell { stroke: var(--bad); }
+.mt-line-buy { stroke: var(--good); }
+.pchart :is(.mt-line-sell, .mt-line-buy) { stroke-width: 2; }
+.mt-swatch-sell, .ctip .pf-sw.mt-swatch-sell, .ctip .ctip-sw.mt-swatch-sell { background: var(--bad); }
+.mt-swatch-buy, .ctip .ctip-sw.mt-swatch-buy { background: var(--good); }
+.mt-dot-sell { fill: var(--bad); }
+.mt-dot-buy { fill: var(--good); }
 
-/* Chart contrast (2026-12-05): marks at 3:1 or better on the panel
-   and text at 4.5:1 or better (WCAG 1.4.11 / 1.4.3). Axis figures and
-   legends read in the body text color, gridlines stay faint but
-   visible, series lines are thicker, and the units bars mix the
-   scheme's core into its dark end so they show on every scheme. */
+/* Text at 4.5:1 or better on the panel, marks at 3:1 (WCAG 1.4.3,
+   1.4.11). */
 .pchart .chart-legend, .chart-legend.viz-strip-key { color: var(--text); font-size: var(--fs-xs); }
 .pchart .legend-note, .chart-legend.viz-strip-key .legend-note { color: var(--muted-2); }
 .pchart text { font-size: calc(var(--fs-xs) * var(--chart-text-scale, 1)); }
-.pchart .chart-axis-label { fill: var(--text); }
-.pchart .chart-date-tick { fill: var(--muted-2); }
-.pchart .volume-axis { fill: var(--text); }
-.pchart .chart-gridline { stroke: color-mix(in srgb, var(--text) 14%, transparent); }
-.pchart .volume-gridline { stroke: color-mix(in srgb, var(--text) 10%, transparent); }
-.pchart .chart-wick { stroke: color-mix(in srgb, var(--text) 55%, transparent); }
-.pchart .chart-channel { fill-opacity: 0.1; stroke: color-mix(in srgb, var(--success) 55%, transparent); }
-.pchart .chart-line { stroke-width: 2.2; }
-.pchart .chart-ma7 { stroke-width: 2; }
-.pchart .chart-ma30 { stroke-width: 1.8; }
-.pchart .chart-orders { stroke-width: 1.6; }
-.pchart .mt-line-sell, .pchart .mt-line-buy { stroke-width: 2; }
-.pchart .chart-volbar { fill-opacity: 0.8; }
-html[data-scheme] .pchart .chart-volbar, html[data-scheme] .legend-volume { fill: color-mix(in srgb, var(--sch-core) 45%, var(--sch-end)); background: color-mix(in srgb, var(--sch-core) 45%, var(--sch-end)); }
 .chart-crosshair { opacity: 0.7; }
 .pchart .ctip { border-color: color-mix(in srgb, var(--text) 24%, transparent); }
 /* Hover card swatches: every row's series color as a solid square,
    dashed and dotted legend keys included. */
 .ctip .ctip-sw:is(.legend-price, .legend-value, .legend-ma7, .legend-ma30, .legend-orders, .legend-volume, .legend-wick) { height: 0.6rem; }
 .ctip .ctip-sw.legend-ma30 { background: var(--ser-ma30); }
-.ctip .ctip-sw.legend-orders { background: var(--v-orders, var(--ser-orders)); }
+.ctip .ctip-sw.legend-orders { background: var(--ser-orders); }
 
 /* The market browser's opening list (nothing picked yet): the region's
    most traded items, an icon beside each name. */
@@ -1248,3 +905,13 @@ html[data-scheme] .pchart .chart-volbar, html[data-scheme] .legend-volume { fill
   .mb-heat > * { display: none; }
 }
 .mb-hub-links { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0 1rem; }
+
+/* The spread's four bands, from thin to wide: the figure and its lit
+   segment take the band's color. */
+.spread-bar { display: flex; gap: 3px; margin-top: 0.15rem; }
+.spread-bar span { height: 4px; flex: 1; border-radius: 2px; background: var(--track); }
+.spread-bar span.on { background: var(--l-stat-color, var(--text-bright)); }
+.l-stat.sp-red { --l-stat-color: var(--bad); }
+.l-stat.sp-pastel { --l-stat-color: color-mix(in oklab, var(--good) 45%, var(--text-bright)); }
+.l-stat.sp-green { --l-stat-color: var(--good); }
+.l-stat.sp-blue { --l-stat-color: var(--data); }

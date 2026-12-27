@@ -1,16 +1,7 @@
 package tests
 
-// Hermetic tests for the fold-granularity change: folding lives
-// on the SECTION headings of multi-section pages (each
-// <section class="foldable"> in the markup), not on the page
-// window itself. Sections that start folded do so via
-// data-fold="closed", which the served app.js applies on load,
-// the raw markup never hides content, so no-JS readers see
-// everything. The foldable sections themselves are pinned on
-// the pages that use them (the assets and PI tests); the two
-// tests here pin the Overview sheet, which is built from panes
-// and cards: its training and skill content renders in full in
-// the raw markup.
+// The Overview sheet is built from panes and cards: its training and skill
+// content renders in full in the raw markup, for a reader without JavaScript.
 
 import (
 	"testing"
@@ -21,9 +12,8 @@ import (
 )
 
 // TestOverviewSheetShowsTrainingAndSkills: with a queue and
-// trained skills stored, the sheet renders the Now Training
-// strip with the queue's head entry and the skill directory,
-// and the render stays cache-only.
+// trained skills stored, the page names the level in training and
+// lists the skills, and the render stays cache-only.
 func TestOverviewSheetShowsTrainingAndSkills(t *testing.T) {
 	transport := &apptest.CountingTransport{}
 	rig := apptest.Build(t, transport)
@@ -52,10 +42,9 @@ func TestOverviewSheetShowsTrainingAndSkills(t *testing.T) {
 		t.Fatalf("/character/ status = %d", code)
 	}
 	apptest.MustContain(t, "/character/", body,
-		"1.23M SP",
-		"Now training",
-		"training to Level V",
-		"Skill directory",
+		"1.23\u00a0M",
+		"<b>Type #3301 V</b>",
+		"Skill Groups",
 	)
 	if transport.Calls.Load() != 0 {
 		t.Fatalf("/character/ made %d outbound calls; renders stay cache-only", transport.Calls.Load())
@@ -98,8 +87,8 @@ func TestOverviewSheetBlocksRender(t *testing.T) {
 	apptest.MustContain(t, "/character/", body,
 		"Fixture Alpha",
 		"1,234,567.89",
-		"Now training",
-		"Skill directory",
+		"<b>Type #3300 V</b>",
+		"Skill Groups",
 	)
 	// No outbound-call assertion here: the sheet fills optional
 	// sections from their snapshots, and this fixture seeds only

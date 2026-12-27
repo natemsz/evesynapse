@@ -20,6 +20,7 @@ import (
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -61,16 +62,16 @@ var killLeadersMu sync.Mutex
 // a day no kill is from.
 var killLeadersRolling = time.Unix(0, 0).UTC()
 
-// killLeadersRetry is a failed rank's next retry and its delay, by
-// period key. refreshKillLeaders holds killLeadersMu while it reads
-// and writes this map, so no separate lock is needed. A failing
-// period backs off instead of retrying on every pass, so it cannot
-// block the day totals behind it.
 type killLeadersRetryState struct {
 	next  time.Time
 	delay time.Duration
 }
 
+// killLeadersRetry is a failed rank's next retry and its delay, by
+// period key. refreshKillLeaders holds killLeadersMu while it reads
+// and writes this map, so no separate lock is needed. A failing
+// period backs off instead of retrying on every pass, so it cannot
+// block the day totals behind it.
 var killLeadersRetry = map[string]killLeadersRetryState{}
 
 // killLeadersBlocked reports whether a period's rank is in backoff.
@@ -90,14 +91,7 @@ func killLeadersFail(key string, every time.Duration, now time.Time) {
 		s.delay = 5 * time.Minute
 	}
 	s.next = now.Add(s.delay)
-	cap := every
-	if cap > 6*time.Hour {
-		cap = 6 * time.Hour
-	}
-	s.delay *= 2
-	if s.delay > cap {
-		s.delay = cap
-	}
+	s.delay = min(s.delay*2, every, 6*time.Hour)
 	killLeadersRetry[key] = s
 }
 
@@ -307,8 +301,8 @@ var killLeaderRankPairs = [][2]int16{
 	{8, 0}, {8, 1}, {8, 2},
 }
 
-// rankKillLeaders replaces a period's ranks with its days added up, in one transaction: a page reads the old ranks until the new
-// ones land.
+// rankKillLeaders replaces a period's ranks with its days added up, in one
+// transaction: a page reads the old ranks until the new ones land.
 func (app *Application) rankKillLeaders(ctx context.Context, p killLeaderPeriod, days []time.Time, since, now time.Time, kills int64) error {
 	tx, err := app.pool.Begin(ctx)
 	if err != nil {
@@ -427,8 +421,8 @@ type killLeadersView struct {
 	Period       string
 	PeriodText   string
 	ByISK        bool
-	Periods      []killChip
-	Ranks        []killChip
+	Periods      []module.NavLink
+	Ranks        []module.NavLink
 	ScopeKind    string
 	ScopeID      int64
 	ScopeName    string
@@ -437,7 +431,7 @@ type killLeadersView struct {
 	ClearHref    string
 	RegionPicker module.RegionPicker
 	ShowRegion   bool
-	Hidden       []killOpt
+	Hidden       module.Options
 	Board        string // one board in full, "" for the overview
 	OverHref     string // back to the overview
 	Boards       []killLeaderBoard
@@ -499,9 +493,9 @@ func (app *Application) handleKillLeaders(w http.ResponseWriter, r *http.Request
 		if p.Key == v.Period {
 			v.PeriodText = p.Label
 		}
-		v.Periods = append(v.Periods, killChip{Label: "Last " + p.Label, Href: killLeadersHref(p.Key, v.ByISK, v.ScopeKind, v.ScopeID, v.Board), Active: p.Key == v.Period})
+		v.Periods = append(v.Periods, module.NavLink{Label: "Last " + p.Label, Href: killLeadersHref(p.Key, v.ByISK, v.ScopeKind, v.ScopeID, v.Board), Active: p.Key == v.Period})
 	}
-	v.Ranks = []killChip{
+	v.Ranks = []module.NavLink{
 		{Label: "By kills", Href: killLeadersHref(v.Period, false, v.ScopeKind, v.ScopeID, v.Board), Active: !v.ByISK},
 		{Label: "By ISK", Href: killLeadersHref(v.Period, true, v.ScopeKind, v.ScopeID, v.Board), Active: v.ByISK},
 	}
@@ -517,20 +511,20 @@ func (app *Application) handleKillLeaders(w http.ResponseWriter, r *http.Request
 		if v.ScopeKind == "region" {
 			sel = strconv.FormatInt(v.ScopeID, 10)
 		}
-		var regions []killOpt
+		var regions module.Options
 		for _, o := range app.killSDE(ctx).regions {
 			o.Selected = o.Value == sel
 			regions = append(regions, o)
 		}
 		v.RegionPicker = killOptRegionPicker(regions, "All of New Eden")
 		if v.Period != "week" {
-			v.Hidden = append(v.Hidden, killOpt{Value: "period", Label: v.Period})
+			v.Hidden = append(v.Hidden, module.Option{Value: "period", Label: v.Period})
 		}
 		if v.ByISK {
-			v.Hidden = append(v.Hidden, killOpt{Value: "rank", Label: "isk"})
+			v.Hidden = append(v.Hidden, module.Option{Value: "rank", Label: "isk"})
 		}
 		if v.Board != "" && v.Board != "region" {
-			v.Hidden = append(v.Hidden, killOpt{Value: "board", Label: v.Board})
+			v.Hidden = append(v.Hidden, module.Option{Value: "board", Label: v.Board})
 		}
 	}
 	if v.Board != "" {
@@ -604,7 +598,7 @@ func (app *Application) killLeaderBoard(ctx context.Context, names *killNames, v
 	}
 	id := func(n int64) string { return strconv.FormatInt(n, 10) }
 	for i, r := range list {
-		row := killLeaderRow{Rank: i + 1, ID: r.EntityID, Count: r.Kills, Solo: r.Solo, ISK: iskCompact(r.Isk)}
+		row := killLeaderRow{Rank: i + 1, ID: r.EntityID, Count: r.Kills, Solo: r.Solo, ISK: humanize.ISKCompact(r.Isk)}
 		switch key {
 		case "character":
 			row.Name = names.character(r.EntityID)
@@ -674,7 +668,7 @@ func (app *Application) killLeaderRail(ctx context.Context, names *killNames, ki
 		return rows
 	}
 	for _, r := range read("alliance") {
-		top.Alliances = append(top.Alliances, killTopRow{ID: r.EntityID, Name: names.alliance(r.EntityID), Count: r.Kills, Note: iskCompact(r.Isk)})
+		top.Alliances = append(top.Alliances, killTopRow{ID: r.EntityID, Name: names.alliance(r.EntityID), Count: r.Kills, Note: humanize.ISKCompact(r.Isk)})
 	}
 	if kind == "ship" {
 		for _, r := range read("character") {

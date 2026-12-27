@@ -134,24 +134,10 @@
     if (html) panes.insertAdjacentHTML("beforeend", html);
   }
   function abmMarkPicked(con, id) {
-    con.querySelectorAll("tr.abm-row").forEach(function (row) {
+    con.querySelectorAll(".abm-row").forEach(function (row) {
       var link = row.querySelector("a.abm-name");
       row.classList.toggle("yours", !!link && abmPickID(link.getAttribute("href")) === id);
     });
-  }
-  function abmPush(url) {
-    try {
-      window.history.replaceState({ esSwap: 1, scroll: window.scrollY }, "", window.location.href);
-      window.history.pushState({ esSwap: 1, scroll: window.scrollY }, "", url);
-    } catch (e) { /* private mode: the pane still lands */ }
-  }
-  function abmOnePane(con) {
-    var panes = con.querySelector(".l-panes");
-    return panes && parseInt(window.getComputedStyle(panes).getPropertyValue("--l-mode"), 10) === 1;
-  }
-  function abmDrawerForm(con) {
-    var panes = con.querySelector(".l-panes");
-    return panes && parseInt(window.getComputedStyle(panes).getPropertyValue("--l-mode"), 10) !== 3;
   }
   function abmOpen(con, id, href) {
     var seq = ++abmPickSeq;
@@ -163,15 +149,17 @@
     abmInflight = window.AbortController ? new AbortController() : null;
     var ctrl = abmInflight;
     abmListScroll = window.scrollY;
+    // Asked for first: the panel's address takes this page's filters.
+    var panel = abmFetchFrag(id, ctrl);
+    window.EveSynapseContent.stepTo(href);
     abmMarkPicked(con, id);
     con.setAttribute("data-depth", "2");
     abmSetPane(con, '<aside class="l-pane l-pane--insp insp abm-insp" aria-label="Selected rolled item"><p class="muted cs-panel-loading">Loading\u2026</p></aside>');
-    if (abmOnePane(con)) con.scrollIntoView();
-    abmFetchFrag(id, ctrl).then(function (html) {
+    if (window.EveSynapseContent.panes(con) === 1) con.scrollIntoView();
+    panel.then(function (html) {
       if (abmInflight === ctrl) abmInflight = null;
       if (seq !== abmPickSeq || !document.contains(con)) return;
       abmSetPane(con, html);
-      abmPush(href);
     }).catch(function (err) {
       if (abmInflight === ctrl) abmInflight = null;
       if (seq !== abmPickSeq) return;
@@ -185,11 +173,11 @@
   function abmClose(con, href) {
     abmPickSeq++;
     abmAbortInflight();
+    window.EveSynapseContent.stepTo(href);
     abmSetPane(con, "");
     con.setAttribute("data-depth", "1");
     abmMarkPicked(con, "");
-    abmPush(href);
-    if (abmOnePane(con)) window.scrollTo(0, abmListScroll);
+    if (window.EveSynapseContent.panes(con) === 1) window.scrollTo(0, abmListScroll);
   }
   function abmPlainClick(e) {
     return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
@@ -214,25 +202,17 @@
     e.stopPropagation();
     abmOpen(con2, id, link.getAttribute("href"));
   }, true);
-  // Escape already closes an open inspector everywhere:
-  // app.js hears it and clicks the drawer's close link
-  // while that link shows, on contract pages and here
-  // alike, and the click handler above turns that click
-  // into a local close. The one state that path cannot
-  // reach is this fragment's loading pane, which has no
-  // close link yet, so Escape during a load used to do
-  // nothing and the pane landed anyway. This listener is
-  // registered once, here, never per content swap, and
-  // only covers that state: a loaded pane is left to
-  // app.js, and the wide side-by-side form (mode 3, close
-  // link hidden) keeps Escape a no-op exactly as before.
+  // Escape on an open inspector is app.js's: it clicks the close
+  // link, and the click handler above closes the pane. A pane that
+  // is still loading has no close link yet, so Escape is heard here
+  // for that state alone.
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape" || e.defaultPrevented) return;
     var t = e.target;
     if (t && t.closest && t.closest("input, textarea, select, [contenteditable], dialog")) return;
     if (document.querySelector("dialog[open], :popover-open")) return;
     var con = document.querySelector('.l-console.abm[data-depth="2"]');
-    if (!con || !abmDrawerForm(con)) return;
+    if (!con || window.EveSynapseContent.panes(con) === 3) return;
     var close = con.querySelector(".l-pane--insp .l-close");
     if (close && close.checkVisibility()) return;
     if (!con.querySelector(".l-pane--insp .cs-panel-loading")) return;
@@ -248,7 +228,7 @@
   var abmPrefetchTimer = null;
   function abmPrefetch(e) {
     if (!e.target.closest) return;
-    var row = e.target.closest("tr.abm-row");
+    var row = e.target.closest(".abm-row");
     if (!row || !abmConsole(row)) return;
     if (e.target.closest("a.abm-name")) e.stopPropagation();
     var conn = window.navigator && window.navigator.connection;
@@ -275,7 +255,7 @@
   // only: hidden drawers keep their values and still apply
   // on submit. Clicking the open tab closes the slot. A
   // hidden spec field carries the open drawer across the
-  // submit, like the mockup's tab state.
+  // submit.
   var specField = null;
   if (form && form.id === "cs-form") {
     specField = document.createElement("input");
@@ -347,7 +327,7 @@
   // ones not in use start folded, so the results stay on the screen.
   var rail = form.querySelector(".cs-rail");
   if (rail && rail.offsetWidth > 480) {
-    rail.querySelectorAll("details.cs-group[open]").forEach(function (group) {
+    rail.querySelectorAll("details.l-group[open]").forEach(function (group) {
       var used = Array.prototype.some.call(group.querySelectorAll("input[name], select[name]"), function (el) {
         if (el.type === "hidden") return false;
         if (el.type === "checkbox") return el.checked;
@@ -389,7 +369,7 @@
 
   // ---- auto-submit toggles -----------------------------------------
   // Type pills and the deals switch filter the moment they
-  // flip, like the mockup's live filter state.
+  // flip.
   if (form) {
     form.querySelectorAll(".cs-auto").forEach(function (el) {
       el.addEventListener("change", function () {
@@ -408,16 +388,11 @@
     if (!chipsBox) return;
     chipsBox.innerHTML = "";
     var selected = regionBoxes.filter(function (b) { return b.checked; });
-    if (!selected.length) {
-      var all = document.createElement("span");
-      all.className = "cs-chips-all";
-      all.textContent = "All regions";
-      chipsBox.appendChild(all);
-      return;
-    }
+    var sum = document.querySelector("[data-region-sum]");
+    if (sum) sum.textContent = selected.length ? "Select regions" : "All regions";
     selected.forEach(function (b) {
       var chip = document.createElement("span");
-      chip.className = "cs-chip";
+      chip.className = "fchip on";
       chip.textContent = b.getAttribute("data-region-name") + " ";
       var x = document.createElement("button");
       x.type = "button";
@@ -1092,7 +1067,6 @@
 
   openRow = null;
   document.querySelectorAll(".cs-row").forEach(bindRow);
-  openLiveContracts();
   }
 
   // ---- results accordion -------------------------------------------------
@@ -1189,33 +1163,10 @@
   // until it has been seen; the page keeps its page size, so the
   // oldest rows drop off the bottom. The newest contract seen is
   // remembered, so coming back highlights what arrived meanwhile.
-  var seenStore = window.esLive.seen("cs-seen");
-  var liveSource = null;
-  var LIVE_MAX = 5; // rows highlighted at once, as on the killboard
-
   function contractID(row) {
     return +row.getAttribute("data-contract") || 0;
   }
-  function markLive(row) {
-    seenStore.live(row, contractID);
-  }
-
-  // capLive keeps the highlight to the newest LIVE_MAX rows: an
-  // older highlighted row settles as seen. The listing is newest
-  // first.
-  function capLive(body) {
-    var live = body.querySelectorAll("tr.cs-row.is-live");
-    for (var i = LIVE_MAX; i < live.length; i++) window.esLive.settle(live[i]);
-  }
-
-  // markUnseen highlights the newest rows that arrived since the
-  // listing was last seen, LIVE_MAX at most; a first visit starts
-  // the record at the newest.
-  function markUnseen(body) {
-    if (body.getAttribute("data-cs-seen") === "1") return;
-    body.setAttribute("data-cs-seen", "1");
-    seenStore.markNew(body.querySelectorAll("tr.cs-row"), contractID, LIVE_MAX);
-  }
+  var feed = window.esLive.seen("cs-seen", contractID, 5);
 
   function applyLiveRows(ev) {
     var body = document.querySelector("[data-cs-live-rows]");
@@ -1240,7 +1191,7 @@
       var nodes = Array.prototype.slice.call(holder.children);
       nodes.forEach(function (n) { body.insertBefore(n, anchor); });
       bindRow(row);
-      markLive(row);
+      feed.arrived(row, body.querySelectorAll("tr.cs-row"));
       anchor = row;
     }
     var rows = body.querySelectorAll("tr.cs-row");
@@ -1251,31 +1202,14 @@
       if (gone.nextElementSibling && gone.nextElementSibling.classList.contains("cs-drow")) gone.nextElementSibling.remove();
       gone.remove();
     }
-    capLive(body);
   }
 
-  function openLiveContracts() {
-    var body = document.querySelector("[data-cs-live-rows]");
-    if (!body) {
-      if (liveSource) {
-        liveSource.close();
-        liveSource = null;
-      }
-      return;
-    }
-    markUnseen(body);
-    if (liveSource) return;
-    liveSource = window.esLive.stream("/contracts/search/stream", document.querySelector("[data-live-pill]"), {
-      contracts: applyLiveRows
-    });
-  }
-
-  document.addEventListener("evesynapse:content-will-swap", function () {
-    if (liveSource) {
-      liveSource.close();
-      liveSource = null;
-    }
-  });
   init();
   document.addEventListener("evesynapse:content-ready", init);
+  window.esLive.page(function () {
+    var body = document.querySelector("[data-cs-live-rows]");
+    if (!body) return null;
+    feed.opened(body, body.querySelectorAll("tr.cs-row"));
+    return { url: "/contracts/search/stream", pill: document.querySelector("[data-live-pill]"), on: { contracts: applyLiveRows } };
+  });
 })();

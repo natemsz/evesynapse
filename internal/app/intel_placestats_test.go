@@ -17,8 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"evesynapse/internal/esi"
 	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/esi"
 )
 
 // placeStatsStub serves the collector's three public endpoints from

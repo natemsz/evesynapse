@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -80,14 +81,10 @@ func portraitOfAny(id any, size int) string {
 // still linked, else the first linked character, the same
 // fallback the per-character pages use. A nil result (signed out,
 // dev session, no characters, DB trouble) hides the switcher.
-func (app *Application) switcherEntries(ctx context.Context) []switcherEntry {
+func (app *Application) switcherEntries(ctx context.Context) []module.SwitcherEntry {
 	return app.switcherEntriesFor(ctx, app.sessionCharacters(ctx))
 }
 
-// sessionCharacters lists the characters linked to the signed-in
-// account (nil when signed out, on a dev session, or on DB
-// trouble). render reads it once for both the switcher and the
-// admin check.
 type reqUserCharsKey struct{}
 
 type reqUserChars struct {
@@ -125,6 +122,10 @@ func (app *Application) userCharacters(ctx context.Context, userID int64) ([]db.
 	return characters, nil
 }
 
+// sessionCharacters lists the characters linked to the signed-in
+// account (nil when signed out, on a dev session, or on DB
+// trouble). render reads it once for both the switcher and the
+// admin check.
 func (app *Application) sessionCharacters(ctx context.Context) []db.Character {
 	userID := app.userID(ctx)
 	if userID == 0 {
@@ -139,20 +140,20 @@ func (app *Application) sessionCharacters(ctx context.Context) []db.Character {
 
 // switcherEntriesFor builds the switcher model from an account's
 // characters.
-func (app *Application) switcherEntriesFor(ctx context.Context, characters []db.Character) []switcherEntry {
+func (app *Application) switcherEntriesFor(ctx context.Context, characters []db.Character) []module.SwitcherEntry {
 	if len(characters) == 0 {
 		return nil
 	}
 	acting := app.actingCharacterID(ctx, characters)
-	entries := make([]switcherEntry, 0, len(characters))
+	entries := make([]module.SwitcherEntry, 0, len(characters))
 	for _, ch := range characters {
-		entries = append(entries, switcherEntry{
+		entries = append(entries, module.SwitcherEntry{
 			ID:          ch.CharacterID,
 			Name:        ch.Name,
 			Tags:        ch.Tags,
 			PortraitURL: portraitURL(ch.CharacterID, 32),
 			Active:      ch.CharacterID == acting,
-			Relink:      !characterSyncs(ch),
+			Relink:      !module.CharacterSyncs(ch),
 		})
 	}
 	return entries
@@ -244,7 +245,7 @@ func (app *Application) managedCharacterRow(ctx context.Context, ch db.Character
 		row.StateLabel = "Linked"
 	}
 	if ch.LinkStateAt.Valid {
-		row.Since = rfc3339(ch.LinkStateAt.Time)
+		row.Since = module.RFC3339(ch.LinkStateAt.Time)
 	}
 
 	if mapping, err := app.queries.GetCharacterCorporation(ctx, ch.CharacterID); err == nil {
@@ -253,7 +254,7 @@ func (app *Application) managedCharacterRow(ctx context.Context, ch db.Character
 		var info struct {
 			Name string `json:"name"`
 		}
-		if app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpInfo, &info) && info.Name != "" {
+		if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapCorpInfo, &info) && info.Name != "" {
 			row.CorpName = info.Name
 		}
 	}
@@ -300,7 +301,7 @@ func (app *Application) handleCharacterSwitch(w http.ResponseWriter, r *http.Req
 	if ref := r.Header.Get("Referer"); ref != "" {
 		if u, err := url.Parse(ref); err == nil &&
 			(u.Host == "" || u.Host == r.Host) &&
-			safeLocalNext(u.Path) &&
+			module.IsLocalPath(u.Path) &&
 			!strings.ContainsAny(u.RawQuery, "\r\n") {
 			target = u.Path
 			if u.Path == "/map/" {
@@ -314,14 +315,14 @@ func (app *Application) handleCharacterSwitch(w http.ResponseWriter, r *http.Req
 }
 
 // mapAfterSwitch is where the map reopens after a character switch:
-// the same layers, data and route, but centred on the newly active
+// the same layers, data and route, but centered on the newly active
 // character's last known system rather than the old place and view.
 func mapAfterSwitch(ctx context.Context, app *Application, q url.Values, characterID int64) string {
 	q.Del("region")
 	q.Del("system")
 	q.Del("view")
 	var loc esi.Location
-	if characterID != 0 && app.loadCorpSnapshot(ctx, characterID, esi.SnapLocation, &loc) && isKSpaceSystem(loc.SolarSystemID) {
+	if characterID != 0 && app.LoadSnapshot(ctx, characterID, esi.SnapLocation, &loc) && isKSpaceSystem(loc.SolarSystemID) {
 		q.Set("system", strconv.FormatInt(loc.SolarSystemID, 10))
 	}
 	if len(q) == 0 {

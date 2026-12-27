@@ -7,7 +7,9 @@ import (
 	"strconv"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 func init() {
@@ -86,37 +88,35 @@ func buildClonesWidget(ctx context.Context, app *Application, in *widgetInput) a
 		v.Known = true
 		row := clonePilotRow{CharID: b.ch.CharacterID, Name: b.ch.Name}
 		if b.fatigue != nil {
-			if end, ok := parseRFC3339(b.fatigue.JumpFatigueExpireDate); ok && end.After(now) {
+			if end, ok := module.ParseRFC3339(b.fatigue.JumpFatigueExpireDate); ok && end.After(now) {
 				row.Fatigued, row.fatigueEnd = true, end
-				row.FatigueLeft = humanDuration(end.Sub(now))
+				row.FatigueLeft = humanize.Duration(end.Sub(now))
 				row.FatigueRaw = end.Format(time.RFC3339)
-				row.FatigueAt = formatFinish(row.FatigueRaw)
+				row.FatigueAt = humanize.MomentOf(row.FatigueRaw)
 				v.Fatigued++
 			}
 		}
 		if b.clones != nil && detail {
 			row.CloneKnown, row.CloneReady = true, true
-			if last, ok := parseRFC3339(b.clones.LastCloneJumpDate); ok {
-				if ready := last.Add(time.Duration(24-infomorphLevel(b)) * time.Hour); ready.After(now) {
-					row.CloneReady = false
-					row.CloneLeft = humanDuration(ready.Sub(now))
-					row.CloneRaw = ready.UTC().Format(time.RFC3339)
-					row.CloneAt = formatFinish(row.CloneRaw)
-				}
+			if ready, ok := cloneJumpReady(b.clones.LastCloneJumpDate, infomorphLevel(b)); ok && ready.After(now) {
+				row.CloneReady = false
+				row.CloneLeft = humanize.Duration(ready.Sub(now))
+				row.CloneRaw = ready.Format(time.RFC3339)
+				row.CloneAt = humanize.Moment(ready)
 			}
 			if b.clones.HomeLocation.LocationID > 0 {
-				row.Home = app.locationTitle(ctx, b.clones.HomeLocation.LocationID, b.clones.HomeLocation.LocationType)
+				row.Home = app.LocationTitle(ctx, b.clones.HomeLocation.LocationID, b.clones.HomeLocation.LocationType)
 			}
 			row.JumpClones = len(b.clones.JumpClones)
 		}
 		if large && b.implantsKnown {
 			names := app.esi.CachedTypeNames(ctx, b.implants)
-			for i, id := range b.implants {
+			for _, id := range b.implants {
 				name, ok := names[id]
 				if !ok {
 					name = fmt.Sprintf("Type #%d", id)
 				}
-				row.Implants = append(row.Implants, implantRow{Slot: i + 1, Name: name, TypeID: id})
+				row.Implants = append(row.Implants, implantRow{Name: name, TypeID: id})
 			}
 		}
 		if (in.Draws("medium") || large) && b.clones != nil {
@@ -129,7 +129,7 @@ func buildClonesWidget(ctx context.Context, app *Application, in *widgetInput) a
 					name = "Jump clone " + strconv.Itoa(i+1)
 				}
 				v.Clones = append(v.Clones, jumpCloneRow{CharID: b.ch.CharacterID, Pilot: b.ch.Name, Name: name,
-					Location: app.locationTitle(ctx, jc.LocationID, jc.LocationType), Implants: len(jc.Implants)})
+					Location: app.LocationTitle(ctx, jc.LocationID, jc.LocationType), Implants: len(jc.Implants)})
 			}
 		}
 		v.Pilots = append(v.Pilots, row)

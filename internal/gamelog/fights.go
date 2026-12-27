@@ -11,6 +11,8 @@ package gamelog
 // smartbombs landing on each other while it does.
 
 import (
+	"cmp"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -319,11 +321,7 @@ func (b *fightBuilder) fight(listener string, charID int64, session string) Figh
 	for i, key := range b.order {
 		index[key] = int64(i)
 	}
-	steps := make([]int64, 0, len(b.slices))
-	for st := range b.slices {
-		steps = append(steps, st)
-	}
-	slices.Sort(steps)
+	steps := slices.Sorted(maps.Keys(b.slices))
 	for _, st := range steps {
 		if st < 0 {
 			continue
@@ -332,21 +330,17 @@ func (b *fightBuilder) fight(listener string, charID int64, session string) Figh
 		for key, v := range b.slices[st] {
 			sl.Rows = append(sl.Rows, [6]int64{index[key], v[0], v[1], v[2], v[3], v[4]})
 		}
-		sort.Slice(sl.Rows, func(i, j int) bool { return sl.Rows[i][0] < sl.Rows[j][0] })
+		slices.SortFunc(sl.Rows, func(a, b [6]int64) int { return cmp.Compare(a[0], b[0]) })
 		f.Slices = append(f.Slices, sl)
 	}
-	clock := make([]int64, 0, len(b.aligned))
-	for st := range b.aligned {
-		clock = append(clock, st)
-	}
-	slices.Sort(clock)
+	clock := slices.Sorted(maps.Keys(b.aligned))
 	f.Aligned = make([]AlignedSlice, 0, len(clock))
 	for _, st := range clock {
 		sl := AlignedSlice{At: st}
 		for key, v := range b.aligned[st] {
 			sl.Rows = append(sl.Rows, [7]int64{index[key], v[0], v[1], v[2], v[3], v[4], v[5]})
 		}
-		sort.Slice(sl.Rows, func(i, j int) bool { return sl.Rows[i][0] < sl.Rows[j][0] })
+		slices.SortFunc(sl.Rows, func(a, b [7]int64) int { return cmp.Compare(a[0], b[0]) })
 		f.Aligned = append(f.Aligned, sl)
 	}
 	return f

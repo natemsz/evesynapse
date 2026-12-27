@@ -4,14 +4,14 @@ package app
 // What intel reports say (internal/intelanalyze), worked out as each
 // report is stored and stored with it.
 //
-// A report is analysed against the site's own knowledge: ship names
+// A report is analyzed against the site's own knowledge: ship names
 // and classes from the SDE, gates from the system's neighbours, pilot
 // names already looked up (intel_pilot_names), and each pilot's
 // corporation and alliance (intel_pilot_affiliations, or the stored
 // corporation of a linked character). A pilot is friendly by default
 // when they are in a corporation or alliance of the channel's own
 // side: its owner's characters, its recent reporters, and for a
-// corporation's or alliance's channel that organisation.
+// corporation's or alliance's channel that organization.
 //
 // Names nobody has looked up yet, and pilots whose affiliation is not
 // known, leave the report pending. The worker's short loop (every few
@@ -24,18 +24,21 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 	"unicode"
 
+	json "github.com/goccy/go-json"
+
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/intelanalyze"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/scan"
+	"evesynapse/internal/standing"
 )
 
 const (
@@ -129,7 +132,7 @@ func (app *Application) intelSideOf(ctx context.Context, channelID int64) intelS
 	}
 	for _, c := range corps {
 		side.corps[c] = true
-		if a, _ := app.corpAlliance(ctx, c); a > 0 {
+		if a, _ := app.CorpAlliance(ctx, c); a > 0 {
 			side.alliances[a] = true
 		}
 	}
@@ -137,12 +140,12 @@ func (app *Application) intelSideOf(ctx context.Context, channelID int64) intelS
 	// its owner's side.
 	if ch, err := app.queries.GetIntelChannel(ctx, channelID); err == nil {
 		switch ch.OwnerKind {
-		case ownerCorporation:
+		case standing.OwnerCorporation:
 			side.corps[ch.OwnerID] = true
-			if a, _ := app.corpAlliance(ctx, ch.OwnerID); a > 0 {
+			if a, _ := app.CorpAlliance(ctx, ch.OwnerID); a > 0 {
 				side.alliances[a] = true
 			}
-		case ownerAlliance:
+		case standing.OwnerAlliance:
 			side.alliances[ch.OwnerID] = true
 		}
 	}
@@ -154,7 +157,7 @@ func (app *Application) intelSideOf(ctx context.Context, channelID int64) intelS
 // ok is false when neither is known (or the lookup is a day old).
 func (app *Application) pilotAffiliation(ctx context.Context, id int64) (corp, alliance int64, ok bool) {
 	if cc, err := app.queries.GetCharacterCorporation(ctx, id); err == nil && cc.CorporationID > 0 {
-		a, _ := app.corpAlliance(ctx, cc.CorporationID)
+		a, _ := app.CorpAlliance(ctx, cc.CorporationID)
 		return cc.CorporationID, a, true
 	}
 	if af, err := app.queries.GetIntelPilotAffiliation(ctx, id); err == nil && time.Since(af.CheckedAt) < intelAffiliationLife {
@@ -549,7 +552,7 @@ func (app *Application) verifyRosterNames(ctx context.Context, channelID int64, 
 		add(c)
 	}
 	spaced := strings.NewReplacer(",", "  ", ";", "  ").Replace(text)
-	for _, seg := range strings.Split(spaced, "  ") {
+	for seg := range strings.SplitSeq(spaced, "  ") {
 		add(seg)
 	}
 	if len(cand) == 0 {
@@ -869,7 +872,7 @@ func (app *Application) insertIntelReport(ctx context.Context, p db.InsertIntelR
 		p.Analysis = string(raw)
 	}
 	p.AnalysisPending = pending
-	// A roster is recognised by its pilot set, not its text:
+	// A roster is recognized by its pilot set, not its text:
 	// the same snapshot arriving fused, spaced and plain within
 	// the window is one report, however it was written.
 	if set := app.rosterSetOf(ctx, p.Text, p.Analysis, p.ScanID); set != nil {
@@ -877,7 +880,7 @@ func (app *Application) insertIntelReport(ctx context.Context, p db.InsertIntelR
 			return dup, errIntelDuplicate
 		}
 	}
-	// A d-scan is recognised by its resolved reading, not its
+	// A d-scan is recognized by its resolved reading, not its
 	// text: the same scan arriving again -- a client resend, a
 	// copy truncated a little differently -- resolves to the
 	// same tallies and is one report.
@@ -958,7 +961,7 @@ func (app *Application) drainIntelAnalysis(ctx context.Context) (limited bool) {
 			return true
 		}
 	}
-	// Analyse again with what was found. A report is settled now
+	// Analyze again with what was found. A report is settled now
 	// either way: what EVE does not know is not asked again.
 	for _, r := range rows {
 		a, roster, _ := app.analyzeIntel(ctx, r.ChannelID, input(r), r.AuthorCharacterID, r.ScanID != "")
@@ -972,7 +975,7 @@ func (app *Application) drainIntelAnalysis(ctx context.Context) (limited bool) {
 		}
 		// A report re-read as a roster is settled as one: its
 		// reading stored as a scan, its headline the sentence.
-		// Settled as a roster it is recognised by its set like
+		// Settled as a roster it is recognized by its set like
 		// any roster at insert: if the roster already stands in
 		// the channel -- it arrived spaced while this one waited
 		// on its names -- this report goes away instead of
@@ -1063,7 +1066,7 @@ func (app *Application) backfillStoredRosters(ctx context.Context, now time.Time
 		}
 		if !offered {
 			a.Flags = append(a.Flags, rosterOfferedFlag)
-			sort.Strings(a.Flags)
+			slices.Sort(a.Flags)
 		}
 		raw, _ := json.Marshal(a)
 		if err := app.queries.SetIntelReportAnalysis(ctx, db.SetIntelReportAnalysisParams{ID: r.ID, Kind: a.Kind, Analysis: string(raw), AnalysisPending: false}); err != nil {
@@ -1119,8 +1122,9 @@ type reportShip struct {
 // names besides its own system and gate; Href is its page, or
 // "" for a place the site has none for.
 type reportPlace struct {
-	Name string `json:"name"`
-	Href string `json:"href,omitempty"`
+	Name     string `json:"name"`
+	Href     string `json:"href,omitempty"`
+	SystemID int64  `json:"-"` // 0 for a region or constellation
 }
 
 // reportPlaces names a reading's other systems and areas.
@@ -1131,7 +1135,7 @@ func reportPlaces(a intelanalyze.Analysis, names *killNames) []reportPlace {
 	var out []reportPlace
 	for _, id := range a.Systems {
 		if s := names.system(id); s.Name != "" {
-			out = append(out, reportPlace{Name: s.Name, Href: fmt.Sprintf("/map/?system=%d", id)})
+			out = append(out, reportPlace{Name: s.Name, Href: fmt.Sprintf("/map/?system=%d", id), SystemID: id})
 		}
 	}
 	for _, id := range a.Areas {
@@ -1160,7 +1164,6 @@ var intelKindLabels = map[string]string{
 	intelanalyze.KindClear:    "Clear",
 }
 
-// applyAnalysis puts what a stored report says on its view.
 // applyKind sets a card's kind badge: the kind, its label and
 // its tone, from a report kind alone.
 func applyKind(rv *reportView, kind string) {
@@ -1176,6 +1179,7 @@ func applyKind(rv *reportView, kind string) {
 	}
 }
 
+// applyAnalysis puts what a stored report says on its view.
 func applyAnalysis(rv *reportView, kind, raw string, names *killNames) {
 	applyKind(rv, kind)
 	if raw == "" {
@@ -1212,7 +1216,29 @@ func applyAnalysis(rv *reportView, kind, raw string, names *killNames) {
 	// carry no kind label.
 	if a.Counts != nil && kind != intelanalyze.KindQuestion && kind != intelanalyze.KindChatter {
 		rv.Split = standingSplit(a.Counts)
+		rv.Hostiles, _ = reportThreat(rv.Hostiles, a)
 	}
+}
+
+// reportThreat is how many of the n a report counts are to be feared, and in
+// words what they are when none is known to be hostile. A scan's n is everyone
+// it saw, friends too; a number its reporter gave stands as it is.
+func reportThreat(n int32, a intelanalyze.Analysis) (int32, string) {
+	c := a.Counts
+	if n == 0 || c == nil || int(n) != c.Total() {
+		return n, ""
+	}
+	switch {
+	case c.Hostile > 0:
+		return int32(c.Hostile), ""
+	case c.Unclassified > 0 && len(a.Ships) > 0:
+		return int32(c.Unclassified), humanize.Plural(c.Unclassified, "ship")
+	case c.Unclassified > 0:
+		return int32(c.Unclassified), humanize.Plural(c.Unclassified, "pilot")
+	case c.Neutral > 0:
+		return 0, fmt.Sprintf("%d neutral", c.Neutral)
+	}
+	return 0, fmt.Sprintf("%d friendly", c.Friendly)
 }
 
 // gateReadingSentence phrases a gate-scoped reading from its

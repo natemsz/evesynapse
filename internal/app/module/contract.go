@@ -4,18 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html/template"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/alexedwards/scs/v2"
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
@@ -35,6 +35,9 @@ type NavEntry struct {
 	// empty (or not found) appends it. It keeps a module's page where
 	// the menu always had it.
 	After string
+	// PerOwner: the page is about one corporation, alliance or community
+	// (?owner=), so its link names the one on screen.
+	PerOwner bool
 }
 
 // NavSection associates nav entries with a category section key (e.g. "industry").
@@ -218,17 +221,18 @@ func (s CorpSectionState) SnapshotAge() string {
 // the switcher and sub-nav links need. Embedded in each subpage’s view.
 type CorpViewBase struct {
 	CharacterName string
-	CharacterID   int64 // active character (switcher + sub-nav links)
+	CharacterID   int64 // the character the page reads through (its links)
 	CorpID        int64
 	CorpTitle     string // "Name [TICKER]", or "Corporation #<id>" until corp_info lands
 	MemberCount   string // member count from corp_info, "" when unknown
 }
 
-// CorpPageSelection is PickCorpPage’s result: the switcher state plus the
-// selected character’s corporation.
+// CorpPageSelection is PickCorpPage’s result: the character the page reads
+// its corporation through, the account’s corporations to choose from, and
+// the one shown.
 type CorpPageSelection struct {
 	Active db.Character
-	Links  []CharLink
+	Corps  []OwnerOption
 	Base   CorpViewBase
 }
 
@@ -240,12 +244,7 @@ const (
 
 // CharacterHasScope reports whether a linked character granted a scope.
 func CharacterHasScope(ch db.Character, scope string) bool {
-	for _, s := range strings.Fields(ch.Scopes) {
-		if s == scope {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(strings.Fields(ch.Scopes), scope)
 }
 
 // Op timing the corporation modules match losses and fits to.
@@ -274,6 +273,15 @@ func CorpAddress(path string, corp int64) string {
 		return path
 	}
 	return path + "?corporation=" + strconv.FormatInt(corp, 10)
+}
+
+// PermissionsAddress is where it is chosen who else can run an owner's
+// programmes: a part of a corporation's settings, or a page of its own.
+func PermissionsAddress(owner standing.Owner) string {
+	if owner.Kind == standing.OwnerCorporation {
+		return CorpAddress("/corporations/settings/", owner.ID)
+	}
+	return standing.Address("/fleets/permissions/", owner.Key())
 }
 
 // CorpActor is how an account acts for a corporation: the character of
@@ -342,13 +350,10 @@ func AgoText(d time.Duration) string {
 	}
 }
 
-// Scopes and op answers the pilot pages ask about.
+// Scopes the pilot pages ask about.
 const (
 	MailOrganizeScope    = "esi-mail.organize_mail.v1"
 	CalendarRespondScope = "esi-calendar.respond_calendar_events.v1"
-	OpYes                = "yes"
-	OpMaybe              = "maybe"
-	OpNo                 = "no"
 )
 
 // ErrMailToken is what sending a mail answers when the character’s token
@@ -391,10 +396,9 @@ func OrderRangeLabel(r string) string {
 // spoke for a line. The strings are stored on priced rows, so
 // they are data, not display text; pages word them for readers.
 const (
-	// AppraisalTierRetiredTypical: the retired typical sell (the
-	// region's order median, retired 2026-12-04). Nothing prices at it
-	// now; the value is kept so appraisals saved before then still word
-	// their lines.
+	// AppraisalTierRetiredTypical: the typical sell, the region's order
+	// median. Nothing prices at it any more; appraisals saved with it still
+	// word their lines.
 	AppraisalTierRetiredTypical = "typical"
 	// AppraisalTierWorth: the engine's estimated value (Mark) at the
 	// basis hub.
@@ -433,17 +437,15 @@ const (
 	// AppraisalTierFallback: the labeled Fuzzwork aggregate,
 	// inside its hard expiry, with its as-of stamp.
 	AppraisalTierFallback = "fallback"
-	// AppraisalTierBuildCost: the stored true-value build
-	// cost, the last resort (my ruling, 2026-11-12): it
-	// speaks only when no market, estimate or fallback price
-	// exists, and every figure it touches is asterisked and
-	// labeled as build cost where it is shown.
+	// AppraisalTierBuildCost: the stored true-value build cost, the last
+	// resort: it speaks only when no market, estimate or fallback price
+	// exists, and every figure it touches is asterisked and labeled as build
+	// cost where it is shown.
 	AppraisalTierBuildCost = "build_cost"
 	// AppraisalTierUnpriced: no tier could price the line.
 	AppraisalTierUnpriced = "unpriced"
-	// The retired typical tiers of the other pricing modes (the typical
-	// buy, or split between the two typicals): kept only so appraisals
-	// saved before 2026-12-04 still word their lines.
+	// The typical tiers of the other pricing modes (the typical buy, or split
+	// between the two typicals): kept for the same saved appraisals.
 	AppraisalTierRetiredTypicalBuy       = "typical_buy"
 	AppraisalTierRetiredTypicalSplit     = "typical_split"
 	AppraisalTierRetiredTypicalSplitSell = "typical_split_sell"
@@ -464,13 +466,6 @@ const (
 	AppraisalTierSellDepth = "sell_depth"
 )
 
-// BookLevel is one open order on one side of a book: its price and
-// the units it still holds.
-type BookLevel struct {
-	Price  float64
-	Volume int64
-}
-
 // Appraisal pricing modes for AppraisalBasis.
 const (
 	AppraisalModeSell  = "sell"
@@ -486,7 +481,6 @@ type SRPLossValuation struct {
 	LossValue   float64
 	Source      string
 	Confidence  string
-	Clamped     bool
 	ClampedNote string
 }
 
@@ -531,9 +525,6 @@ type AppraisalLine struct {
 	TimeEfficiency     int64
 }
 
-// AppraisedLine is one line after pricing: the unit price its
-// tier gave (0 when unpriced), the line value, the tier, and
-// when that tier's figure was current.
 // AskEvidence is what live public contracts ask for a type no
 // house tier prices: the lowest and highest single-item ask and
 // how many contracts ask. Asks are what sellers want, not what
@@ -580,6 +571,9 @@ func (a AskEvidence) Note() string {
 		humanize.Plural(int(a.Count), "live contract"), verb, span)
 }
 
+// AppraisedLine is one line after pricing: the unit price its
+// tier gave (0 when unpriced), the line value, the tier, and
+// when that tier's figure was current.
 type AppraisedLine struct {
 	TypeID    int64
 	Quantity  int64
@@ -603,10 +597,6 @@ type AppraisedLine struct {
 	// unpriced, never priced at the unresearched original's figure (an
 	// improved blueprint is not the base); readers say so.
 	ResearchUnmatched bool
-	// SampleCount is how many listings the stored copy median,
-	// research median, or contract estimate behind the price
-	// stands on; zero for every other tier.
-	SampleCount int64
 	// EstimateBasis words a stored estimate's provenance
 	// (for example "from 19 contract asks"); empty otherwise.
 	EstimateBasis string
@@ -616,7 +606,6 @@ type AppraisedLine struct {
 	// Unified microstructure primitives for side-by-side display & badges.
 	BuyPrice    float64
 	SellPrice   float64
-	MarkPrice   float64
 	RawBestBuy  float64
 	RawBestSell float64
 	FlowAlpha   float64
@@ -627,6 +616,9 @@ type AppraisedLine struct {
 	// empty when unpriced.
 	Evidence    string
 	SlippagePct float64
+	// Walk is how the quantity fills from the hub's sell orders, for a line
+	// priced at what it costs to buy; empty when they did not set its price.
+	Walk pricing.BookWalkResult
 }
 
 // Appraisal is a priced line list: the lines, the offered and
@@ -729,7 +721,7 @@ func DecodeCorpPayload(raw string) (CorporationRecordPayload, bool) {
 	return CorporationRecordPayload{}, false
 }
 
-// decodeAlliancePayload is decodeCorpPayload for alliance records: the
+// DecodeAlliancePayload is decodeCorpPayload for alliance records: the
 // app's {"alliance":{...},"corporations":[...]}, or a bare ESI alliance.
 func DecodeAlliancePayload(raw string) (AllianceRecordPayload, bool) {
 	var p AllianceRecordPayload
@@ -1029,6 +1021,26 @@ type OwnerOption struct {
 	Href string
 }
 
+// OwnerHead opens a page the leaders of a corporation, alliance or
+// community run it from: whose page it is, a chooser when they run more
+// than one, and the owner's other pages as tabs, so moving between them
+// keeps the owner.
+type OwnerHead struct {
+	Name, Kind string
+	Options    []OwnerOption
+	Tabs       []NavLink
+}
+
+// The pages an OwnerHead can have as tabs, for its on argument, in the
+// order of the tabs: that of the Corporation menu.
+const (
+	OwnerPeople      = "People"
+	OwnerDiscord     = "Discord"
+	OwnerGroups      = "Groups"
+	OwnerPermissions = "Permissions"
+	OwnerSettings    = "Settings"
+)
+
 // DiscordConfig is the Discord access an install has: the sign-in
 // application and the bot. HTTP and BaseURL are test injections.
 type DiscordConfig struct {
@@ -1077,14 +1089,16 @@ type SuggestPool struct {
 	Name string
 }
 
-// NavLink is one rendered nav link for category menus and section tab strips.
+// NavLink is one link of a row of them: a menu, a tab strip, a switch
+// (the "switch" template part), the filters in force.
 type NavLink struct {
 	Href   string
 	Label  string
+	Count  string // how many it leads to, "" for none said
 	Active bool
 }
 
-// NavGroup is one labelled cluster of a grouped section's links:
+// NavGroup is one labeled cluster of a grouped section's links:
 // the sidebar menu renders a grouped section as clusters under
 // their headings, mirroring the section's tab strip.
 type NavGroup struct {
@@ -1205,6 +1219,9 @@ type ShellData struct {
 	// search's sweep telemetry). Empty shows nothing.
 	SubTabNote   string
 	NavCharacter int64
+	// NavOwner is whose page this is: a corporation's, an alliance's or a
+	// community's. The menu's links to pages kept per owner name it.
+	NavOwner standing.Owner
 	// AxonPaired says the account has a paired EveSynapse Axon
 	// device, so the Intel menu links to Axon's fixed local
 	// address. Set by the shell fill; a device being paired says
@@ -1214,9 +1231,9 @@ type ShellData struct {
 	// base.html so a signed-in load paints it on any device.
 	// ThemeAccount says the render is a signed-in one; ThemeStored
 	// says the account has a saved theme, carried by ThemeScheme,
-	// ThemeTier, ThemeBackdrop and ThemeVision (the colour-blind
+	// ThemeTier, ThemeBackdrop and ThemeVision (the color-blind
 	// mode). All unset is the anonymous
-	// render, where the browser's local choice rules as before.
+	// render, where the browser's local choice rules.
 	ThemeScheme    string
 	ThemeTier      string
 	ThemeBackdrop  string
@@ -1321,7 +1338,7 @@ type Deps interface {
 	// EstimateBasis returns the plain-English provenance behind a
 	// stored estimate (sample count and source), or "" when none.
 	EstimateBasis(ctx context.Context, typeID int64) string
-	LoadCorpSnapshot(ctx context.Context, characterID int64, kind string, out any) bool
+	LoadSnapshot(ctx context.Context, characterID int64, kind string, out any) bool
 	PINotEnabled(ctx context.Context, ch db.Character) bool
 	PublicShell(ctx context.Context) ShellData
 	PickCharacter(ctx context.Context, r *http.Request, path string) ([]db.Character, db.Character, []CharLink, error)
@@ -1351,7 +1368,7 @@ type Deps interface {
 	SystemRef(ctx context.Context, systemID int64) PlaceRef
 	// SystemSecurity is a solar system's stored security status the
 	// way pages show it: the one-decimal text and the color tier of
-	// the .sec-pill (the fleet overview's location badge). known is
+	// the .sec badge (the fleet overview's location badge). known is
 	// false when the SDE has no row for the system.
 	SystemSecurity(ctx context.Context, systemID int64) (text string, tier int, known bool)
 	// SystemRegion is a solar system's region name from the stored
@@ -1360,8 +1377,6 @@ type Deps interface {
 	SystemRegion(ctx context.Context, systemID int64) (name string, known bool)
 	// ConstellationName reads the worker-warmed constellation name cache.
 	ConstellationName(id int64) (string, bool)
-	// FormatFinish writes an ESI timestamp the way pages show times.
-	FormatFinish(ts string) string
 	// HumanizeEnum turns an ESI snake_case enum into words.
 	HumanizeEnum(s string) string
 	// WarDetailWindow is how many of the newest wars the worker keeps
@@ -1482,6 +1497,10 @@ type Deps interface {
 	// SuggestTypes is the shared item search over the stored types; pool
 	// narrows it ("market" for anything sold).
 	SuggestTypes(ctx context.Context, query, pool string, limit int64) []SuggestItem
+	// SuggestPeople is the pilots, corporations and alliances the site
+	// knows by a name with query in it. A row that says a pilot's name
+	// is still being looked up may be the last one.
+	SuggestPeople(ctx context.Context, query string, limit int) []SuggestItem
 	// CorrectSearch is a query with its misspellings fixed against
 	// the static data names (items, systems, regions), for a search
 	// that found nothing as typed; ok is false when nothing changed.
@@ -1510,11 +1529,11 @@ type Deps interface {
 	// basis independence; only the percent modifier reaches
 	// them. Stored reads only, like AppraiseLines.
 	AppraiseLinesWithBasis(ctx context.Context, lines []AppraisalLine, basis AppraisalBasis) (Appraisal, error)
-	// SellOrderDepth is the sell side of typeIDs' books in regionID
-	// (the global market's for global-market types the region lacks),
-	// lowest price first: the held book at any age, else the stored
-	// top orders. A type with nothing on sale is absent.
-	SellOrderDepth(ctx context.Context, regionID int64, typeIDs []int64) (map[int64][]BookLevel, error)
+	// SellBooks is what is on sale of typeIDs in regionID (on the global
+	// market for global-market types the region lacks): the held book at
+	// any age, else the stored top orders. A type with nothing on sale is
+	// absent.
+	SellBooks(ctx context.Context, regionID int64, typeIDs []int64) (map[int64]pricing.SellBook, error)
 	// RefreshSnapshot fetches and stores one snapshot of a character now.
 	RefreshSnapshot(ctx context.Context, ch db.Character, kind string) error
 
@@ -1538,10 +1557,11 @@ type Deps interface {
 	// CorpSection resolves the display state of one corporation snapshot
 	// kind: loaded, still warming, or refused for want of an in-game role.
 	CorpSection(ctx context.Context, characterID int64, kind string, out any) CorpSectionState
-	// PickCorpPage resolves a corporation sub-page: the account’s active
-	// character, its switcher, and its corporation’s display identity.
-	// ok=false means the session has no user or no characters yet.
-	PickCorpPage(ctx context.Context, r *http.Request) (CorpPageSelection, bool, error)
+	// PickCorpPage resolves a corporation sub-page: the corporation, its
+	// display identity and which character to read the snapshot kind
+	// through, one that can when there is one. ok=false means the session
+	// has no user or no characters yet.
+	PickCorpPage(ctx context.Context, r *http.Request, kind string) (CorpPageSelection, bool, error)
 	// CorpStructureNames maps structure ids to the names in the stored
 	// structures snapshot.
 	CorpStructureNames(ctx context.Context, characterID int64) map[int64]string
@@ -1656,7 +1676,7 @@ type Deps interface {
 	CorpActorFor(ctx context.Context, userID, corp int64) CorpActor
 	// SendEVEMail sends an in-game mail from one of the account’s
 	// characters; ESIRefusalDetail says why the game refused one.
-	SendEVEMail(ctx context.Context, from db.Character, recipientID int64, recipientType, subject, body string, approvedCost int) error
+	SendEVEMail(ctx context.Context, from db.Character, to []esi.MailRecipient, subject, body string, approvedCost int) error
 	ESIRefusalDetail(err error) string
 
 	// --- the fit foundation -------------------------------------------------
@@ -1682,6 +1702,8 @@ type Deps interface {
 	// DoctrineChosenFor reads the "for" of an address: the doctrine a
 	// keeper is choosing fits for, nil unless the account keeps it.
 	DoctrineChosenFor(ctx context.Context, userID int64, raw string) *NamedChoice
+	// DoctrinesKept lists the doctrines of these owners the account keeps.
+	DoctrinesKept(ctx context.Context, userID int64, owners []standing.Owner) []DoctrineChoices
 	// FleetRoles is the fleet-role taxonomy a fit’s tags are matched to.
 	FleetRoles() []string
 	// FitViewsPending counts a view of a public fit (a prefetch is not a
@@ -1740,6 +1762,9 @@ type Deps interface {
 	VerifiedPilot(ctx context.Context) (VerifiedPilot, bool)
 	// OwnerName is how an owner is shown.
 	OwnerName(ctx context.Context, o standing.Owner) string
+	// OwnerHead is the head of a page an owner is run from. options are
+	// PickOwner's, and on is the page shown (OwnerSettings and the rest).
+	OwnerHead(ctx context.Context, o standing.Owner, options []OwnerOption, on string) OwnerHead
 	// CorpAlliance is a corporation's alliance and that alliance's
 	// executor corporation (0, 0 when none or not fetched yet).
 	CorpAlliance(ctx context.Context, corpID int64) (allianceID, executorCorpID int64)

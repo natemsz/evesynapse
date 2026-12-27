@@ -1,17 +1,16 @@
-// Package contracts is the Contracts module: the character contracts page: courier, item and auction contracts. It reads the
-// snapshots core keeps fetched; the fetch itself is core's. It also
-// carries the public contract search and detail pages over the
-// stored public corpus core sweeps and appraises (search.go).
+// Package contracts is the Contracts module: the character contracts page:
+// courier, item and auction contracts. It reads the snapshots core keeps
+// fetched; the fetch itself is core's. It also carries the public contract
+// search and detail pages over the stored public corpus core sweeps and
+// appraises (search.go).
 package contracts
 
 import (
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/esi"
-	"net/http"
-
 	"github.com/go-chi/chi/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/esi"
 )
 
 // Module is the Contracts module's registration.
@@ -42,7 +41,7 @@ var Module = module.Module{
 	},
 	Nav: []module.NavSection{
 		{
-			Section: "market",
+			Section: "pilot",
 			Entries: []module.NavEntry{
 				{Href: "/contracts/", Label: "My Contracts", Pages: []string{"contracts.html"}, After: "/orders/"},
 			},
@@ -62,9 +61,7 @@ var Module = module.Module{
 		},
 	},
 	Routes: func(r chi.Router, deps module.Deps) {
-		h := func(f func(*mod, http.ResponseWriter, *http.Request)) http.HandlerFunc {
-			return func(w http.ResponseWriter, req *http.Request) { f(newMod(deps), w, req) }
-		}
+		h := module.Handlers(deps, newMod)
 		auth := r.With(deps.RequireAuth())
 		auth.Get("/contracts/", h((*mod).handleContracts))
 		auth.Get("/corporations/contracts/", h((*mod).handleCorpContracts))
@@ -93,7 +90,7 @@ var Module = module.Module{
 		{Name: "roll catalog", After: module.AfterMarket, Start: refreshRollCatalog},
 	},
 	Pages: []module.Page{
-		{Template: "contracts.html", Section: "market"},
+		{Template: "contracts.html", Section: "pilot"},
 		{Template: "contract_search.html", Section: "market"},
 		{Template: "contract_detail.html", Section: "market"},
 		{Template: "abyssal_marketplace.html", Section: "market"},
@@ -115,7 +112,7 @@ type PageData struct {
 	// The corporation's contracts: the page head and gates in
 	// CorpContracts, the list itself in Contracts like the pilot page.
 	CorpContracts *corpContractsView
-	CorpChars     []module.CharLink
+	CorpOptions   []module.OwnerOption
 }
 
 // Shell returns the embedded ShellData pointer for render.

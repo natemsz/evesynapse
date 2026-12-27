@@ -30,12 +30,14 @@ var pagePieces = []Piece{
 	},
 	{
 		ID: "panel", Name: "Panel", Group: Page,
-		Says: "The standard solid block. Put one section of the page in each, and do not nest them. It has no margin of its own: put it in the page, a stack or a grid, which space it.",
-		Owns: []string{"l-panel", "l-panel-head", "l-panel-foot", "l-keepcase", "l-note"},
+		Says: "The standard solid block. Put one section of the page in each, and do not nest them. It lies flat: only a tile in the color of a state, and the row a page opens with, are raised. It has no margin of its own: put it in the page, a stack or a grid, which space it.",
+		Owns: []string{"l-panel", "l-focus", "l-panel-head", "l-panel-foot", "l-keepcase", "l-note"},
 		Narrow: []Form{
 			{"", "It takes the full width. The heading row's link or tabs move under the heading when both do not fit."},
 		},
 		Marks: []Mark{
+			{".l-focus", "a bright line along its top: the one block a page starts with. On a split card and on tiles, light in the theme's color also falls inside"},
+			{"--edge-light", "on a tile: the color of its light and its line, for a state. Without it the light is neutral and the line is the theme's"},
 			{".l-panel-head", "the heading row: the heading, then its link, note or tabs at the far end. Put things that stay next to the heading in an .l-cluster with it"},
 			{".l-panel-foot", "the last row: a note, then its pages or links at the far end"},
 			{".l-keepcase", "on a heading that is an item, pilot or place name: it keeps the case the game writes it in"},
@@ -43,11 +45,15 @@ var pagePieces = []Piece{
 		},
 	},
 	{
-		ID: "focus", Name: "Focus", Group: Page,
-		Says: "The block at the top that holds what the page is about, such as an item's name and picture. Use it once per page.",
-		Owns: []string{"l-focus"},
+		ID: "subject", Name: "Subject", Group: Page,
+		Says: "The one thing a page is about: its picture, its name, what it is and where to go from here. It opens the page, and its figures follow it as Stats.",
+		Owns: []string{"l-subject", "l-subject-id"},
 		Narrow: []Form{
-			{"", "It takes the full width and stays at the top."},
+			{"", "The picture gets smaller and the text wraps beside it."},
+		},
+		Marks: []Mark{
+			{".l-pic", "the picture. --l-pic on the block is its size"},
+			{".l-subject-id", "the name, a line of what it is, and the links onward in an .l-cluster"},
 		},
 	},
 	{

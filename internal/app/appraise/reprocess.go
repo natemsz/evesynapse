@@ -13,14 +13,14 @@ package appraise
 import (
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -131,15 +131,8 @@ func (app *page) rememberRefine(ctx context.Context, w http.ResponseWriter, r *h
 	if s.Prune {
 		prune = "1"
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name:     anonRefineCookie,
-		Value:    module.SignValue(secret, strconv.FormatFloat(s.Rate, 'f', -1, 64)+"|"+prune),
-		Path:     "/",
-		MaxAge:   int(anonAppraisalTTL / time.Second),
-		HttpOnly: true,
-		Secure:   module.RequestIsSecure(r),
-		SameSite: http.SameSiteLaxMode,
-	})
+	value := strconv.FormatFloat(s.Rate, 'f', -1, 64) + "|" + prune
+	module.SetCookie(w, r, anonRefineCookie, module.SignValue(secret, value), "/", anonAppraisalTTL)
 }
 
 const anonRefineCookie = "evesynapse-appraisal-refine"
@@ -233,11 +226,7 @@ func (app *page) computeReprocess(ctx context.Context, snap *snapshot, s refineS
 		lineYield[i] = ly
 		_ = pruned
 	}
-	var outIDs []int64
-	for id := range yieldQty {
-		outIDs = append(outIDs, id)
-	}
-	slices.Sort(outIDs)
+	outIDs := slices.Sorted(maps.Keys(yieldQty))
 	unitPrice := map[int64]float64{}
 	if len(outIDs) > 0 {
 		lines := make([]module.AppraisalLine, 0, len(outIDs))
@@ -275,11 +264,7 @@ func (app *page) computeReprocess(ctx context.Context, snap *snapshot, s refineS
 		var parts []string
 		var val float64
 		ly := lineYield[i]
-		ids := make([]int64, 0, len(ly))
-		for id := range ly {
-			ids = append(ids, id)
-		}
-		slices.Sort(ids)
+		ids := slices.Sorted(maps.Keys(ly))
 		for _, id := range ids {
 			name := names[id]
 			if name == "" {

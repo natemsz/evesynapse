@@ -13,21 +13,6 @@
 {{template "fitbrowser" .Fittings.Browser}}
 {{end}}
 {{if and .Fittings.Warming .Fittings.CountAll}}<p class="lo-hint">EVE fittings are still syncing.{{if .IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</p>{{end}}
-  {{if .Fittings.Deletes}}
-  <dialog id="lo-delete-dialog" class="modal lo-delete-modal" closedby="any" aria-labelledby="lo-delete-title">
-    <div class="modal-head">
-      <h1 id="lo-delete-title" class="lo-delete-title">Delete this fit?</h1>
-      <button type="button" class="modal-close" commandfor="lo-delete-dialog" command="close" aria-label="Close">×</button>
-    </div>
-    <p id="lo-delete-msg" class="prose lo-delete-msg"></p>
-    <form method="post" action="/fittings/delete/" class="lo-delete-actions">
-      <input type="hidden" name="id" value="">
-      <input type="hidden" name="next" value="{{.Fittings.Browser.Self}}">
-      <button type="button" class="btn" commandfor="lo-delete-dialog" command="close" autofocus>Cancel</button>
-      <button type="submit" class="btn btn-danger">Delete fit</button>
-    </form>
-  </dialog>
-  {{end}}
 {{else}}
   <div class="l-panel lo-empty"><p>No fittings to show yet. Link a character first.</p></div>
 {{end}}

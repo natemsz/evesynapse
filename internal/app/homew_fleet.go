@@ -2,10 +2,12 @@ package app
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strings"
 
 	"evesynapse/internal/esi"
+	"evesynapse/internal/tags"
 )
 
 func init() {
@@ -27,7 +29,7 @@ func init() {
 		Options: []widgetOption{
 			optScope(),
 			optChoice("sort", "Sort by", "name", "name:Name", "training:Training ends soonest", "wallet:Wallet, largest first", "location:Location"),
-			withHint(optToggle("idle", "Idle pilots first", false), "Pilots with nothing training lead the list."),
+			withHint(optToggle("idle", "Idle pilots first"), "Pilots with nothing training lead the list."),
 		},
 		Build: buildFleetWidget,
 	})
@@ -66,7 +68,7 @@ func buildFleetWidget(ctx context.Context, app *Application, in *widgetInput) an
 			continue
 		}
 		w.Rows = append(w.Rows, r)
-		for _, tag := range splitTags(r.Tags) {
+		for _, tag := range tags.Split(r.Tags) {
 			tagSeen[tag] = true
 		}
 		if r.QueueKnown && r.NotTraining {
@@ -77,7 +79,7 @@ func buildFleetWidget(ctx context.Context, app *Application, in *widgetInput) an
 	for tag := range tagSeen {
 		w.Tags = append(w.Tags, tag)
 	}
-	sort.Strings(w.Tags)
+	slices.Sort(w.Tags)
 	if len(wallet) > 0 {
 		w.TotalISK = esi.FormatISK(isk)
 	}

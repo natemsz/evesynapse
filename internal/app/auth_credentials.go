@@ -1,11 +1,11 @@
 package app
 
 // ---------------------------------------------------------------------------
-// Where the working credentials come from, phase 2 of the key
-// design (auth_tokenkey.go is phase 1, the token key itself). The
-// four credentials the app presents as itself, EVE_CLIENT_SECRET,
-// DISCORD_CLIENT_SECRET, DISCORD_BOT_TOKEN, MODEL_API_KEY, can
-// be supplied from outside the machine and held in memory only:
+// Where the working credentials come from (auth_tokenkey.go is about the
+// token key itself). The four credentials the app presents as itself,
+// EVE_CLIENT_SECRET, DISCORD_CLIENT_SECRET, DISCORD_BOT_TOKEN,
+// MODEL_API_KEY, can be supplied from outside the machine and held in
+// memory only:
 //
 //   oci, each lives in OCI Secrets; .env carries only its
 //          secret OCID (<name>_OCI_SECRET_ID), and the app reads
@@ -16,12 +16,12 @@ package app
 //          (<name>_WRAPPED) and unwrapped at startup through the
 //          same endpoint that unwraps the token key.
 //
-// A credential with no external source keeps its plain env value,
-// exactly as before. Until a fetch lands, the plain value (when
-// one is set) serves, so the cutover is per credential: add the
-// external source, watch it land, then drop the plain value.
-// SHARED_CACHE_SECRET is deliberately not among them: it is a
-// class proof, shared freely with swarm operators by design.
+// A credential with no external source keeps its plain env value. Until
+// a fetch lands, the plain value (when one is set) serves, so the
+// cutover is per credential: add the external source, watch it land,
+// then drop the plain value. SHARED_CACHE_SECRET is deliberately not
+// among them: it is a class proof, shared freely with swarm operators by
+// design.
 // ---------------------------------------------------------------------------
 
 import (
@@ -107,7 +107,7 @@ func hasExternalCredentials(cfg Config) bool {
 
 // validateCredentialSources checks the credentials' external
 // sources against the token key provider and the transport each
-// source rides, under phase 1's rule: a source named under the
+// source rides, under the token key's rule: a source named under the
 // wrong provider, or with its transport pieces missing, is a boot
 // error naming the variable, never a silent fall back to a
 // weaker arrangement than the operator asked for.

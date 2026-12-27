@@ -1,7 +1,7 @@
 package app
 
-// Hermetic tests for (planetary industry + mail, calendar,
-// contacts). Same two layers as the earlier clusters:
+// Hermetic tests for planetary industry, mail, calendar and
+// contacts, in the two layers corp_pages_test.go describes:
 //
 //   - Render tests: seeded snapshots drive the real router with a
 //     counting stub transport, proving the new pages render from
@@ -16,7 +16,6 @@ package app
 import (
 	"context"
 	"errors"
-	"evesynapse/internal/htmlsanitize"
 	"fmt"
 	"io"
 	"net/http"
@@ -25,10 +24,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
-
-	"github.com/jackc/pgx/v5"
+	"evesynapse/internal/htmlsanitize"
 )
 
 const (
@@ -611,7 +611,7 @@ func TestSanitizeMailHTML(t *testing.T) {
 			want: `5 &lt; 6 &amp; 7 &gt; 2`,
 		},
 		{
-			name: "font keeps a readable colour and loses its size",
+			name: "font keeps a readable color and loses its size",
 			in:   `<font color="#ff0000" size="14">red</font>`,
 			want: `<font color="#ff0000">red</font>`,
 		},

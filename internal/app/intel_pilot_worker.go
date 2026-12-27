@@ -7,15 +7,18 @@ package app
 // before anyone follows the name. Nothing here renders anything.
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"net/http"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -103,7 +106,7 @@ func (app *Application) drainPilotNameWants(ctx context.Context, allowance *fetc
 		if err != nil {
 			if code, has := esi.StatusCode(err); has && (code == http.StatusBadRequest || code == http.StatusNotFound) {
 				if serr := app.queries.SetPilotNameWantMissing(ctx, db.SetPilotNameWantMissingParams{
-					ResolvedAt: timeSet(now), NormalizedName: want.NormalizedName,
+					ResolvedAt: module.TimeSet(now), NormalizedName: want.NormalizedName,
 				}); serr != nil {
 					logging.Errorf("worker: pilot name wants: settle miss %q: %v", want.DisplayName, serr)
 					continue
@@ -112,8 +115,8 @@ func (app *Application) drainPilotNameWants(ctx context.Context, allowance *fetc
 				continue
 			}
 			if serr := app.queries.SetPilotNameWantError(ctx, db.SetPilotNameWantErrorParams{
-				ResolvedAt:     timeSet(now),
-				NextTryAt:      timeSet(now.Add(pilotNameWantRetryDelay)),
+				ResolvedAt:     module.TimeSet(now),
+				NextTryAt:      module.TimeSet(now.Add(pilotNameWantRetryDelay)),
 				NormalizedName: want.NormalizedName,
 			}); serr != nil {
 				logging.Errorf("worker: pilot name wants: record error %q: %v", want.DisplayName, serr)
@@ -127,7 +130,7 @@ func (app *Application) drainPilotNameWants(ctx context.Context, allowance *fetc
 		for _, c := range ids.Corporations {
 			if strings.EqualFold(c.Name, want.DisplayName) {
 				app.esi.StoreCorpName(c.ID, c.Name)
-				if qerr := app.wantCorporation(ctx, c.ID, wantViewed); qerr != nil {
+				if qerr := app.WantCorporation(ctx, c.ID, wantViewed); qerr != nil {
 					logging.Errorf("worker: name wants: queue corporation %d for %q: %v", c.ID, want.DisplayName, qerr)
 				}
 			}
@@ -135,7 +138,7 @@ func (app *Application) drainPilotNameWants(ctx context.Context, allowance *fetc
 		for _, a := range ids.Alliances {
 			if strings.EqualFold(a.Name, want.DisplayName) {
 				app.esi.StoreAllianceName(a.ID, a.Name)
-				if qerr := app.wantAlliance(ctx, a.ID, wantViewed); qerr != nil {
+				if qerr := app.WantAlliance(ctx, a.ID, wantViewed); qerr != nil {
 					logging.Errorf("worker: name wants: queue alliance %d for %q: %v", a.ID, want.DisplayName, qerr)
 				}
 			}
@@ -149,7 +152,7 @@ func (app *Application) drainPilotNameWants(ctx context.Context, allowance *fetc
 		}
 		if match == nil {
 			if serr := app.queries.SetPilotNameWantMissing(ctx, db.SetPilotNameWantMissingParams{
-				ResolvedAt: timeSet(now), NormalizedName: want.NormalizedName,
+				ResolvedAt: module.TimeSet(now), NormalizedName: want.NormalizedName,
 			}); serr != nil {
 				logging.Errorf("worker: pilot name wants: settle miss %q: %v", want.DisplayName, serr)
 				continue
@@ -163,7 +166,7 @@ func (app *Application) drainPilotNameWants(ctx context.Context, allowance *fetc
 			continue
 		}
 		if serr := app.queries.SetPilotNameWantReady(ctx, db.SetPilotNameWantReadyParams{
-			CharacterID: match.ID, ResolvedAt: timeSet(now), NormalizedName: want.NormalizedName,
+			CharacterID: match.ID, ResolvedAt: module.TimeSet(now), NormalizedName: want.NormalizedName,
 		}); serr != nil {
 			logging.Errorf("worker: pilot name wants: settle %q: %v", want.DisplayName, serr)
 			continue
@@ -184,22 +187,12 @@ func (app *Application) drainPilotRecord(ctx context.Context, id int64, allowanc
 		return false, false
 	}
 	var profile esi.Character
-	if err := app.esi.Get(ctx, "", fmt.Sprintf("/characters/%d/", id), &profile); err != nil {
-		if errors.Is(err, esi.ErrErrorLimit) {
-			logging.Warnf("worker: pilot records: ESI error limit hit resolving pilot %d; backing off until next cycle", id)
-			return false, true
-		}
-		if code, has := esi.StatusCode(err); has && (code == http.StatusNotFound || code == http.StatusUnprocessableEntity) {
-			if serr := app.setPilotRecord(ctx, db.SetPilotRecordParams{
-				CharacterID: id, Payload: "", State: pilotStateMissing, FetchedAt: timeSet(now),
-			}); serr != nil {
-				logging.Errorf("worker: pilot records: record miss for %d: %v", id, serr)
-				return false, false
-			}
-			return true, false
-		}
-		logging.Errorf("worker: pilot records: fetch profile %d: %v", id, err)
-		return false, false
+	if found, settled, limited := app.fetchRecord(ctx, "pilot", "/characters/%d/", id, &profile, func() error {
+		return app.setPilotRecord(ctx, db.SetPilotRecordParams{
+			CharacterID: id, Payload: "", State: pilotStateMissing, FetchedAt: module.TimeSet(now),
+		})
+	}); !found {
+		return settled, limited
 	}
 	app.esi.StoreCharacterName(id, profile.Name)
 
@@ -251,7 +244,7 @@ func (app *Application) drainPilotRecord(ctx context.Context, id int64, allowanc
 		// snapshot by the intel pass; before the first snapshot
 		// it is read from the static data itself.
 		var factions []esi.Faction
-		if !app.loadGlobalSnapshot(ctx, esi.GlobalFactions, &factions) {
+		if !app.LoadGlobalSnapshot(ctx, esi.GlobalFactions, &factions) {
 			rows, err := app.queries.ListSDEFactions(ctx)
 			if err != nil {
 				logging.Errorf("worker: pilot records: read factions for pilot %d: %v", id, err)
@@ -273,11 +266,8 @@ func (app *Application) drainPilotRecord(ctx context.Context, id int64, allowanc
 	// first; the worker spends a few extra fetches on the rest.
 	stints := make([]esi.CorpHistoryEntry, len(history))
 	copy(stints, history)
-	sort.SliceStable(stints, func(i, j int) bool {
-		if stints[i].StartDate != stints[j].StartDate {
-			return stints[i].StartDate < stints[j].StartDate
-		}
-		return stints[i].RecordID < stints[j].RecordID
+	slices.SortStableFunc(stints, func(a, b esi.CorpHistoryEntry) int {
+		return cmp.Or(cmp.Compare(a.StartDate, b.StartDate), cmp.Compare(a.RecordID, b.RecordID))
 	})
 	historyNameFetches := 0
 	for i, stint := range stints {
@@ -306,12 +296,12 @@ func (app *Application) drainPilotRecord(ctx context.Context, id int64, allowanc
 	// One hop out: who this pilot flies for is what a reader of its
 	// page follows next. Queued behind everything closer.
 	if corp := payload.Profile.CorporationID; corp > 0 {
-		if err := app.wantCorporation(ctx, corp, wantHop); err != nil {
+		if err := app.WantCorporation(ctx, corp, wantHop); err != nil {
 			logging.Errorf("worker: pilot records: note corporation %d of pilot %d: %v", corp, id, err)
 		}
 	}
 	if alliance := payload.Profile.AllianceID; alliance > 0 {
-		if err := app.wantAlliance(ctx, alliance, wantHop); err != nil {
+		if err := app.WantAlliance(ctx, alliance, wantHop); err != nil {
 			logging.Errorf("worker: pilot records: note alliance %d of pilot %d: %v", alliance, id, err)
 		}
 	}
@@ -322,7 +312,7 @@ func (app *Application) drainPilotRecord(ctx context.Context, id int64, allowanc
 		return false, false
 	}
 	if err := app.setPilotRecord(ctx, db.SetPilotRecordParams{
-		CharacterID: id, Payload: string(encoded), State: pilotStateReady, FetchedAt: timeSet(now),
+		CharacterID: id, Payload: string(encoded), State: pilotStateReady, FetchedAt: module.TimeSet(now),
 	}); err != nil {
 		logging.Errorf("worker: pilot records: store record for %d: %v", id, err)
 		return false, false
@@ -407,13 +397,13 @@ func (app *Application) notePilotOrbit(ctx context.Context) {
 		}
 		ids = append(ids, id)
 	}
-	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	slices.Sort(ids)
 	noted := 0
 	for _, id := range ids {
 		if noted >= maxOrbitPilotsPerCycle {
 			break
 		}
-		if err := app.queries.InsertPilotOrbitWant(ctx, db.InsertPilotOrbitWantParams{CharacterID: id, NotedAt: timeSet(time.Now().UTC())}); err != nil {
+		if err := app.queries.InsertPilotOrbitWant(ctx, db.InsertPilotOrbitWantParams{CharacterID: id, NotedAt: module.TimeSet(time.Now().UTC())}); err != nil {
 			logging.Errorf("worker: pilot orbit: note %d: %v", id, err)
 			continue
 		}

@@ -13,12 +13,15 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
-	json "github.com/goccy/go-json"
 	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
+
+	json "github.com/goccy/go-json"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
@@ -141,12 +144,12 @@ func (app *Application) killScopeSearch(ctx context.Context, q string, userID in
 		return found
 	}
 	if sdeKinds(q) == 0 {
-		if fix, ok := app.correctSearch(q); ok {
+		if fix, ok := app.CorrectSearch(q); ok {
 			sdeKinds(fix)
 		}
 	}
 
-	// People and organisations ride the banner search's tiers: the
+	// People and organizations ride the banner search's tiers: the
 	// in-memory index where it is built, the warmed records otherwise,
 	// each already ranked and capped.
 	pilots, _ := app.searchPilotTier(ctx, q, nil, kbSearchLimit)
@@ -169,11 +172,11 @@ func (app *Application) killScopeSearch(ctx context.Context, q string, userID in
 		}
 	}
 
-	sort.SliceStable(cands, func(i, j int) bool {
-		if cands[i].tier != cands[j].tier {
-			return cands[i].tier < cands[j].tier
-		}
-		return strings.ToLower(cands[i].item.Name) < strings.ToLower(cands[j].item.Name)
+	slices.SortStableFunc(cands, func(a, b kbSearchCand) int {
+		return cmp.Or(
+			cmp.Compare(a.tier, b.tier),
+			cmp.Compare(strings.ToLower(a.item.Name), strings.ToLower(b.item.Name)),
+		)
 	})
 	for _, c := range cands {
 		hits = append(hits, c.item)
@@ -219,7 +222,7 @@ func (app *Application) battleSearch(ctx context.Context, q string, userID int64
 			battles[h.ID] = math.MaxInt64
 		}
 	}
-	sort.SliceStable(hits, func(i, j int) bool { return battles[hits[i].ID] > battles[hits[j].ID] })
+	slices.SortStableFunc(hits, func(a, b kbSearchItem) int { return cmp.Compare(battles[b.ID], battles[a.ID]) })
 	return hits[:min(len(hits), kbSearchLimit)], pending
 }
 
@@ -247,7 +250,7 @@ func (app *Application) suggestKillScopes(w http.ResponseWriter, r *http.Request
 
 // kbItemsFromHits turns one search tier's hits into killboard
 // suggestions of kind: the hit's label (a pilot's corporation, an
-// organisation's ticker) is the sub line, and the tier's plain
+// organization's ticker) is the sub line, and the tier's plain
 // fallback label (fallback) is no sub line at all.
 func kbItemsFromHits(kind string, hits []searchHit, fallback string) []kbSearchItem {
 	items := make([]kbSearchItem, 0, len(hits))

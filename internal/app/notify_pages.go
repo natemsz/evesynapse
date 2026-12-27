@@ -1,7 +1,6 @@
 package app
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -13,7 +12,9 @@ import (
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -133,14 +134,7 @@ type notificationsView struct {
 	Unread    int
 	Kind      string // active kind filter id, "" for all
 	KindTitle string // active kind's human title when filtered
-	Filters   []notifyFilterChoice
-}
-
-type notifyFilterChoice struct {
-	ID     string
-	Label  string
-	Href   string
-	Active bool
+	Filters   []module.NavLink
 }
 
 type notificationRow struct {
@@ -198,15 +192,14 @@ func (app *Application) handleNotifications(w http.ResponseWriter, r *http.Reque
 		view.KindTitle = activeKind.Title
 	}
 	if len(present) > 1 || filtered {
-		view.Filters = append(view.Filters, notifyFilterChoice{
+		view.Filters = append(view.Filters, module.NavLink{
 			Label: "All", Href: "/notifications/", Active: !filtered,
 		})
 		for _, k := range notifyKindList() {
 			if !present[k.ID] {
 				continue
 			}
-			view.Filters = append(view.Filters, notifyFilterChoice{
-				ID:     k.ID,
+			view.Filters = append(view.Filters, module.NavLink{
 				Label:  k.Title,
 				Href:   "/notifications/?kind=" + url.QueryEscape(k.ID),
 				Active: filtered && k.ID == activeKind.ID,
@@ -225,7 +218,7 @@ func (app *Application) handleNotifications(w http.ResponseWriter, r *http.Reque
 			Kind:   name,
 			Title:  row.Title,
 			URL:    notifyViewTarget(row.Url),
-			When:   row.CreatedAt.UTC().Format("Jan 2, 15:04") + " UTC",
+			When:   humanize.Moment(row.CreatedAt),
 			Unread: !row.ReadAt.Valid,
 		})
 	}
@@ -261,7 +254,7 @@ func (app *Application) handleNotificationsRead(w http.ResponseWriter, r *http.R
 				}
 			}
 		}
-		if ret := r.FormValue("return"); safeLocalNext(ret) {
+		if ret := r.FormValue("return"); module.IsLocalPath(ret) {
 			target = ret
 		}
 	}
@@ -299,7 +292,7 @@ func (app *Application) handleNotificationsOpen(w http.ResponseWriter, r *http.R
 // markNotificationsRead marks one kind read, or every kind when kind
 // is not one that exists.
 func (app *Application) markNotificationsRead(ctx context.Context, userID int64, kind string) {
-	now := timeSet(time.Now().UTC())
+	now := module.TimeSet(time.Now().UTC())
 	var err error
 	if _, ok := notifyKindByID(kind); ok {
 		err = app.queries.MarkNotificationsReadByKind(ctx, db.MarkNotificationsReadByKindParams{ReadAt: now, UserID: userID, Kind: kind})
@@ -311,36 +304,11 @@ func (app *Application) markNotificationsRead(ctx context.Context, userID int64,
 	}
 }
 
-// safeLocalNext reports whether n is safe to hand to http.Redirect
-// as an on-site target: a path beginning with a single slash. The
-// second byte matters as much as the first, browsers treat "//"
-// and "/\" as scheme-relative addresses and leave the site, so a
-// backslash is rejected anywhere in the value. Control characters
-// are rejected too: CR/LF would let the value break out of the
-// Location header, and browsers strip tab and newline from a URL
-// before resolving it, so "/\t/evil.com" would land on "//evil.com".
-// Every handler that redirects to a user-supplied "next" goes
-// through here rather than re-checking by hand.
-func safeLocalNext(n string) bool {
-	if !strings.HasPrefix(n, "/") {
-		return false
-	}
-	if len(n) > 1 && n[1] == '/' {
-		return false
-	}
-	for i := 0; i < len(n); i++ {
-		if c := n[i]; c == '\\' || c < 0x20 || c == 0x7f {
-			return false
-		}
-	}
-	return true
-}
-
 // notifyTarget is where a notification leads. Stored addresses are
 // the app's own paths; anything else falls back to the list, so a
 // stored value can never send the visitor to another site.
 func notifyTarget(url string) string {
-	if safeLocalNext(url) {
+	if module.IsLocalPath(url) {
 		return url
 	}
 	return "/notifications/"
@@ -425,29 +393,22 @@ type notifySettingRow struct {
 	Summary    string
 	// Minutes is the choice of lead for the op reminder, with the
 	// current one marked; nil for every other kind.
-	Minutes []notifyMinutesOption
+	Minutes []module.Option
 	// Frequency is the undercut digest's maximum frequency, with the
 	// current one marked; nil for every other kind.
-	Frequency []notifyFrequencyOption
+	Frequency []module.Option
 	// CampSystemsText is the watched-systems box content, one system
 	// name per line; empty for every other kind.
 	CampSystemsText string
 }
 
-// notifyFrequencyOption is one cap the undercut digest can be set to.
-type notifyFrequencyOption struct {
-	Value    int
-	Label    string // "Every time", "At most daily"
-	Selected bool
-}
-
 // notifyFrequencyOptions lists the digest caps, the account's marked.
-func notifyFrequencyOptions(hours int) []notifyFrequencyOption {
+func notifyFrequencyOptions(hours int) []module.Option {
 	current := hours
 	if !validUndercutDigestHours(current) {
 		current = 0
 	}
-	out := make([]notifyFrequencyOption, 0, len(undercutDigestHours))
+	out := make([]module.Option, 0, len(undercutDigestHours))
 	for _, n := range undercutDigestHours {
 		label := "Every time"
 		switch n {
@@ -458,22 +419,15 @@ func notifyFrequencyOptions(hours int) []notifyFrequencyOption {
 		case 24:
 			label = "At most daily"
 		}
-		out = append(out, notifyFrequencyOption{Value: n, Label: label, Selected: n == current})
+		out = append(out, module.Option{Value: strconv.Itoa(n), Label: label, Selected: n == current})
 	}
 	return out
 }
 
-// notifyMinutesOption is one lead the op reminder can be set to.
-type notifyMinutesOption struct {
-	Value    int
-	Label    string // "30 minutes", "2 hours"
-	Selected bool
-}
-
 // notifyMinutesOptions lists the leads, the account's own marked.
-func notifyMinutesOptions(prefs notifyPrefs) []notifyMinutesOption {
+func notifyMinutesOptions(prefs notifyPrefs) []module.Option {
 	current := int(prefs.reminderLead() / time.Minute)
-	out := make([]notifyMinutesOption, 0, len(notifyReminderMinutes))
+	out := make([]module.Option, 0, len(notifyReminderMinutes))
 	for _, n := range notifyReminderMinutes {
 		label := fmt.Sprintf("%d minutes", n)
 		switch {
@@ -482,7 +436,7 @@ func notifyMinutesOptions(prefs notifyPrefs) []notifyMinutesOption {
 		case n > 60 && n%60 == 0:
 			label = fmt.Sprintf("%d hours", n/60)
 		}
-		out = append(out, notifyMinutesOption{Value: n, Label: label, Selected: n == current})
+		out = append(out, module.Option{Value: strconv.Itoa(n), Label: label, Selected: n == current})
 	}
 	return out
 }
@@ -546,7 +500,7 @@ func notifySettingRows(prefs notifyPrefs, characters []db.Character) []notifySet
 			scoped = scoped && module.Layer != layerPublic
 			for _, ch := range characters {
 				option := notifyCharacterOption{ID: ch.CharacterID, Name: ch.Name, On: !prefs.offFor(kind.ID, ch.CharacterID)}
-				if scoped && module.statusFor(scopeSet(ch.Scopes)).State == moduleLocked {
+				if scoped && module.locked(scopeSet(ch.Scopes)) {
 					option.Locked, option.On = true, false
 					option.RelinkURL = relinkURL(module.ID, ch.CharacterID)
 				}
@@ -575,7 +529,7 @@ func (app *Application) campSystemsText(ctx context.Context, systems []int64) st
 // are kept.
 func (app *Application) parseCampSystems(ctx context.Context, raw string) (systems []int64, unknown []string) {
 	seen := map[string]bool{}
-	for _, line := range strings.Split(raw, "\n") {
+	for line := range strings.SplitSeq(raw, "\n") {
 		name := strings.TrimSpace(line)
 		if name == "" {
 			continue
@@ -814,15 +768,9 @@ func (app *Application) handleNotifyBadge(w http.ResponseWriter, r *http.Request
 	ctx := r.Context()
 	userID := app.userID(ctx)
 	badge := app.notifyBadgeFor(ctx, userID)
-	ts, err := parsedTemplate(&fragmentTemplates, "notify-bell", "notifybell.html")
+	buf, err := drawTemplate("notifybell.html", "notify-bell", badge)
 	if err != nil {
-		logging.Errorf("notify: parse the badge template: %v", err)
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
-	var buf bytes.Buffer
-	if err := ts.ExecuteTemplate(&buf, "notify-bell", badge); err != nil {
-		logging.Errorf("notify: render the badge: %v", err)
+		logging.Errorf("%v", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}

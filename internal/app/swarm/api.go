@@ -50,12 +50,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/jackc/pgx/v5"
 	"io"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -155,12 +156,6 @@ func SwarmAuth(secret string, r *http.Request) bool {
 	got := sha256.Sum256([]byte(strings.TrimSpace(present)))
 	return subtle.ConstantTimeCompare(want[:], got[:]) == 1
 }
-
-// SwarmPullAuthSigned names how a served pull proved itself: a
-// signature by the puller's pinned key over the exact body. A
-// bearer proves only that the caller holds the secret, never who
-// it is, so a pull without a valid signature is refused.
-const SwarmPullAuthSigned = "signed"
 
 // HandleSwarmMembers serves GET /swarm/members: the signed
 // membership list, this instance plus every non-excluded peer
@@ -439,7 +434,7 @@ func ValidSwarmBaseURL(raw string) bool {
 	case "https":
 		return true
 	case "http":
-		return SwarmHostIsLoopback(u.Host)
+		return module.HostIsLocal(u.Host)
 	default:
 		return false
 	}

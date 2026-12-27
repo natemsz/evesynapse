@@ -1,9 +1,10 @@
 package app
 
 import (
+	"cmp"
 	"fmt"
 	"runtime/metrics"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -23,8 +24,8 @@ import (
 // Nothing here changes what the worker does. It only measures.
 // ---------------------------------------------------------------------------
 
-// workerRecentCycles is how many finished cycles are kept for the
-// "lately" line: about an hour of them at one a minute.
+// workerRecentCycles is how many finished cycles are kept to judge whether the
+// worker keeps up: about an hour of them at one a minute.
 const workerRecentCycles = 60
 
 // phaseTiming is how long one part of a cycle took.
@@ -91,20 +92,12 @@ func (b *fetchBudget) used(size int) int {
 	return size - b.left
 }
 
-// recordWorkerTiming stores a finished cycle's measurements and adds
-// it to the recent ones. A cycle that outran the worker's one-minute
-// tick is said in the log, since the next one starts late because of
-// it.
-func (app *Application) recordWorkerTiming(t workerTiming) {
-	app.updateWorkerStatus(func(s *workerStatus) {
-		s.Timing = t
-		s.Recent = append(s.Recent, t)
-		if len(s.Recent) > workerRecentCycles {
-			s.Recent = append([]workerTiming(nil), s.Recent[len(s.Recent)-workerRecentCycles:]...)
-		}
-	})
-	if t.Took > time.Minute {
-		logWorkerOverrun(t)
+// keepTiming makes t the last cycle and adds it to the recent ones.
+func (s *workerStatus) keepTiming(t workerTiming) {
+	s.Timing = t
+	s.Recent = append(s.Recent, t)
+	if over := len(s.Recent) - workerRecentCycles; over > 0 {
+		s.Recent = slices.Clone(s.Recent[over:])
 	}
 }
 
@@ -125,7 +118,6 @@ func shortDuration(d time.Duration) string {
 	return fmt.Sprintf("%dh %dm", int(d.Hours()), int(d.Minutes())%60)
 }
 
-// workerTimingView is the Sync page's account of the worker's pace.
 // statRow is one figure on the Sync page: what it is, and its value.
 type statRow struct{ Label, Value string }
 
@@ -136,58 +128,33 @@ type budgetRow struct {
 	Limit string // "150/15m"; "" when ESI did not say
 }
 
+// workerTimingView is the Sync page's account of the worker's pace. The
+// phase split and the recent cycles' averages are on Admin analytics.
 type workerTimingView struct {
-	Last    string   // the last cycle, in a line
-	Phases  []string // where its time went, longest first
-	Budgets []string // ESI's rate-limit budgets seen, the tightest first
-	Lately  string   // the recent cycles, in a line; "" with fewer than two
-
-	// The same figures a row each, which is how the Sync page lays
-	// them out; the lines above are what the log and the tests read.
-	// The phase split and the recent-cycle averages are not rows
-	// here: the Admin analytics page carries both, and this page
-	// does not restate them.
-	LastRows   []statRow
-	BudgetRows []budgetRow
-	// Behind: the worker is not keeping up, and why, in words.
-	Behind string
+	LastRows   []statRow   // the last cycle, a fact a row
+	BudgetRows []budgetRow // ESI's rate-limit budgets seen, the tightest first
+	Behind     string      // the worker is not keeping up, and why; "" when it is
 }
 
+// workerTimingRows caps the rate-limit budgets the Sync page lists.
+const workerTimingRows = 8
+
 // workerTimingViewFor turns the stored measurements into the page's
-// lines. Empty before the first cycle has finished.
+// rows. Nil before the first cycle has finished.
 func workerTimingViewFor(s workerStatus) *workerTimingView {
 	t := s.Timing
 	if t.At.IsZero() {
 		return nil
 	}
-	v := &workerTimingView{}
 	tiers := fmt.Sprintf("%d active, %d watched, %d recent, %d dormant", t.Active, t.Watched, t.Recent, t.Dormant)
 	if t.Asleep > 0 {
 		tiers += fmt.Sprintf(", %d asleep", t.Asleep)
 	}
-	parts := []string{
-		"took " + shortDuration(t.Took),
-		humanize.Plural(t.Characters, "character") + " (" + tiers + ")",
-		fmt.Sprintf("%d of %d fetches", t.Fetches, t.Budget),
-	}
-	if t.Deferred > 0 {
-		parts = append(parts, fmt.Sprintf("%d put off to the next cycle", t.Deferred))
-	}
-	if t.RateHeld > 0 {
-		parts = append(parts, humanize.Plural(t.RateHeld, "character")+" left alone at ESI's request (rate limit)")
-	}
-	switch {
-	case t.NeverFetched:
-		parts = append(parts, "some data not fetched yet")
-	case t.Overdue > 0:
-		parts = append(parts, "stalest active data "+shortDuration(t.Overdue)+" past its refresh time")
-	}
-	v.Last = strings.Join(parts, " · ")
-	v.LastRows = []statRow{
+	v := &workerTimingView{LastRows: []statRow{
 		{"Took", shortDuration(t.Took)},
 		{"Characters", strconv.Itoa(t.Characters) + ": " + tiers},
 		{"Fetches", fmt.Sprintf("%d of %d allowed", t.Fetches, t.Budget)},
-	}
+	}}
 	if t.Deferred > 0 {
 		v.LastRows = append(v.LastRows, statRow{"Put off to the next cycle", humanize.Plural(t.Deferred, "character")})
 	}
@@ -200,86 +167,20 @@ func workerTimingViewFor(s workerStatus) *workerTimingView {
 	case t.Overdue > 0:
 		v.LastRows = append(v.LastRows, statRow{"Stalest active data", shortDuration(t.Overdue) + " past its refresh time"})
 	}
-
-	// ESI's budgets, the tightest first: which groups of routes are
-	// nearest their limit, which is where to ease off next.
-	for i, b := range t.Budgets {
-		if i == 8 {
-			break
-		}
-		line := fmt.Sprintf("%s %d left", b.Group, b.Remaining)
-		if b.Limit != "" {
-			line += " of " + b.Limit
-		}
-		v.Budgets = append(v.Budgets, line)
+	for _, b := range t.Budgets[:min(len(t.Budgets), workerTimingRows)] {
 		v.BudgetRows = append(v.BudgetRows, budgetRow{Group: b.Group, Left: b.Remaining, Limit: b.Limit})
 	}
 
-	phases := append([]phaseTiming(nil), t.Phases...)
-	for i := 1; i < len(phases); i++ {
-		for j := i; j > 0 && phases[j].Took > phases[j-1].Took; j-- {
-			phases[j], phases[j-1] = phases[j-1], phases[j]
-		}
-	}
-	for _, p := range phases {
-		if p.Took >= 50*time.Millisecond {
-			v.Phases = append(v.Phases, p.Name+" "+shortDuration(p.Took))
-		}
-	}
-
+	// Not keeping up: most recent cycles put characters off. One such
+	// cycle is a busy minute; most of an hour of them is the limit.
 	if n := len(s.Recent); n >= 2 {
-		var total, longest, worst time.Duration
-		spent, deferred := 0, 0
-		fetches, most := 0, 0
-		var active, watched, recent, dormant, asleep int
+		deferred, longest := 0, time.Duration(0)
 		for _, r := range s.Recent {
-			total += r.Took
-			fetches += r.Fetches
-			if r.Fetches > most {
-				most = r.Fetches
-			}
-			active, watched, recent, dormant, asleep = active+r.Active, watched+r.Watched, recent+r.Recent, dormant+r.Dormant, asleep+r.Asleep
-			if r.Took > longest {
-				longest = r.Took
-			}
-			if r.Overdue > worst {
-				worst = r.Overdue
-			}
-			if r.Fetches >= r.Budget && r.Budget > 0 {
-				spent++
-			}
+			longest = max(longest, r.Took)
 			if r.Deferred > 0 {
 				deferred++
 			}
 		}
-		lately := []string{
-			fmt.Sprintf("last %d cycles: average %s, longest %s", n, shortDuration(total/time.Duration(n)), shortDuration(longest)),
-		}
-		// What the characters cost: the fetches a cycle makes, beside how
-		// many characters were in each tier while it made them. One cycle
-		// says little (a tier's characters come due in bursts); an hour's
-		// average is what to size the allowance by.
-		mean := func(sum int) string { return strconv.FormatFloat(float64(sum)/float64(n), 'f', 1, 64) }
-		lately = append(lately, fmt.Sprintf("fetches: average %s a cycle, most %d", mean(fetches), most))
-		mix := fmt.Sprintf("characters on average: %s active, %s watched, %s recent, %s dormant", mean(active), mean(watched), mean(recent), mean(dormant))
-		if asleep > 0 {
-			mix += ", " + mean(asleep) + " asleep"
-		}
-		lately = append(lately, mix)
-		if spent > 0 {
-			lately = append(lately, fmt.Sprintf("allowance used up in %d", spent))
-		}
-		if deferred > 0 {
-			lately = append(lately, fmt.Sprintf("characters put off in %d", deferred))
-		}
-		if worst > 0 {
-			lately = append(lately, "stalest data up to "+shortDuration(worst)+" late")
-		}
-		v.Lately = strings.Join(lately, " · ")
-
-		// Not keeping up: most recent cycles ran out of allowance or
-		// put characters off. One such cycle is a busy minute; most
-		// of an hour of them is the limit.
 		switch {
 		case deferred*2 > n:
 			v.Behind = fmt.Sprintf("The worker is not keeping up: it put characters off in %d of the last %d cycles. Data is refreshed later than its cache window allows.", deferred, n)
@@ -348,11 +249,8 @@ func (t characterPassTimes) summary() string {
 			names = append(names, name)
 		}
 	}
-	sort.Slice(names, func(i, j int) bool {
-		if t.took[names[i]] != t.took[names[j]] {
-			return t.took[names[i]] > t.took[names[j]]
-		}
-		return names[i] < names[j]
+	slices.SortFunc(names, func(a, b string) int {
+		return cmp.Or(cmp.Compare(t.took[b], t.took[a]), cmp.Compare(a, b))
 	})
 	parts := make([]string, 0, len(names)+1)
 	for _, name := range names {

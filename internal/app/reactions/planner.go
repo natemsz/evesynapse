@@ -1,10 +1,13 @@
 package reactions
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"maps"
 	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -14,6 +17,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/pricing"
 	"evesynapse/internal/reactionplan"
 )
@@ -30,17 +34,17 @@ const maxPaste = 8000
 
 // plannerView is the Chain Planner page.
 type plannerView struct {
-	Targets         []targetGroup
+	Find            *chainmap.Finder
 	TargetID        int64
 	Target          string
 	Mode            string // runs | fill
-	Stages          []pill
+	Stages          module.Options
 	Finish          string
 	RunsText        string
 	SlotsText       string
 	DaysText        string
-	MaxJobs         []pill
-	MinSplits       []pill
+	MaxJobs         module.Options
+	MinSplits       module.Options
 	Sub             bool
 	Hangar          bool
 	Paste           string
@@ -51,15 +55,14 @@ type plannerView struct {
 	Note            string
 	Warn            string
 	Liquidity       string
+	ValueWarning    string // the product's price is far over its estimated value
 	SettingsSummary string
 	EditHref        string
 	EditOpen        bool
-	MaxJobVal       string
-	MinSplitVal     string
 	StagesVal       string
 
 	KPIs              []kpi
-	Breakdown         *profitBreakdown
+	Breakdown         *chainmap.Breakdown
 	Map               chainmap.Map
 	Shop              []shopRow
 	Multibuy          string
@@ -112,11 +115,6 @@ type installedRow struct {
 	InChain  bool
 }
 
-type targetGroup struct {
-	Label   string
-	Options []module.NamedChoice
-}
-
 // catToggle is a family's React all / Buy all pair.
 type catToggle struct {
 	Label     string
@@ -128,9 +126,8 @@ type catToggle struct {
 
 type kpi struct {
 	Label, Value, Sub, Tone string
-	ModalID                 string
-	FallbackHref            string
-	ActionLabel             string
+	Margin                  string // opens the small print, in the figure's color
+	Opens                   bool   // the tile opens the profit breakdown
 }
 
 type shopRow struct {
@@ -140,6 +137,7 @@ type shopRow struct {
 	Stock  string
 	ToBuy  string
 	Cost   string
+	Warn   string // its price is far over the item's estimated value
 	cost   float64
 }
 
@@ -163,51 +161,12 @@ type assignRow struct {
 	Jobs  []string
 }
 
-// profitBreakdown feeds the profit breakdown modal (and its no-JS
-// fallback section): stacked bar segments, exact cost lines and sale
-// scenarios.
-type profitBreakdown struct {
-	Revenue     string
-	Inputs      string
-	JobFees     string
-	Hauling     string
-	SalesFees   string
-	NetProfit   string
-	NetMargin   string
-	ExcessValue string
-	Tone        string
-	HasHauling  bool
-	HasExcess   bool
-	Bars        []breakdownSeg
-	Scenarios   []saleScenario
-}
-
-type breakdownSeg struct {
-	Label string
-	Value string
-	Pct   string
-	W     string
-	Cls   string
-}
-
-type saleScenario struct {
-	Label     string
-	UnitPrice string
-	Revenue   string
-	NetProfit string
-	Margin    string
-	Note      string
-	Tone      string
-	Active    bool
-}
-
 // ganttTimeline is the compact Gantt rendered inside the Job schedule
 // panel: one lane per pilot (or slot group), with each stage starting
 // after the stage below finishes in InOrder mode.
 type ganttTimeline struct {
-	TotalText string
-	Ticks     []ganttTick
-	Lanes     []ganttLane
+	Ticks []ganttTick
+	Lanes []ganttLane
 }
 
 type ganttTick struct {
@@ -229,24 +188,23 @@ type ganttBar struct {
 	Name   string
 	CatKey string
 	Runs   string
-	Dur    string
 	Left   string
 	W      string
 	Title  string
 }
 
-var maxJobChoices = []struct{ hours, label string }{
-	{"23", "23h (daily login)"},
-	{"70", "2d 22h"},
-	{"166", "6d 22h (weekly)"},
-	{"0", "No limit"},
+var maxJobChoices = module.Options{
+	{Value: "23", Label: "23h (daily login)"},
+	{Value: "70", Label: "2d 22h"},
+	{Value: "166", Label: "6d 22h (weekly)"},
+	{Value: "0", Label: "No limit"},
 }
 
-var minSplitChoices = []struct{ hours, label string }{
-	{"0", "Do not split for slots"},
-	{"1", "Split to 1h jobs"},
-	{"4", "Split to 4h jobs"},
-	{"12", "Split to 12h jobs"},
+var minSplitChoices = module.Options{
+	{Value: "0", Label: "Do not split for slots"},
+	{Value: "1", Label: "Split to 1h jobs"},
+	{Value: "4", Label: "Split to 4h jobs"},
+	{Value: "12", Label: "Split to 12h jobs"},
 }
 
 func handlePlanner(deps module.Deps) http.HandlerFunc {
@@ -321,7 +279,11 @@ func buildPlanner(ctx context.Context, p *pageCtx) *plannerView {
 		v.Warn = "No reaction formulas on file yet: the static data import has not run."
 		return v
 	}
-	r.readTarget()
+	v.Find = p.finder()
+	if r.readTarget(); r.target == 0 {
+		r.installed()
+		return v
+	}
 	r.readSettings(ctx)
 	r.readChoices(ctx)
 	r.readRunningAndStock(ctx)
@@ -336,37 +298,61 @@ func buildPlanner(ctx context.Context, p *pageCtx) *plannerView {
 	r.installed()
 	r.buildSkillCheck()
 	r.buildSummary()
-	if p.Facility.Warn != "" {
-		v.Warn = p.Facility.Warn + "."
-	}
 	return v
 }
 
-// readTarget picks the target (the query's, else Ferrogel, else the
-// first formula) and lists the formulas for the picker.
+// readTarget reads what to plan from the address. The page plans nothing
+// until the reader picks something.
 func (r *planRun) readTarget() {
-	g, v := r.g, r.v
-	if n, err := strconv.ParseInt(r.p.q.Get("target"), 10, 64); err == nil && g.book[n] != nil {
+	n, err := strconv.ParseInt(r.p.q.Get("target"), 10, 64)
+	switch {
+	case err != nil:
+	case r.g.book[n] == nil:
+		r.v.Warn = "No reaction makes that item."
+	default:
 		r.target = n
+		r.v.TargetID, r.v.Target = n, r.g.name(n)
 	}
-	if r.target == 0 {
-		if id, ok := g.byName["ferrogel"]; ok && g.book[id] != nil {
-			r.target = id
-		} else {
-			r.target = g.formulas[0].ProductTypeID
+}
+
+// finder is the page's search over the formulas. It carries the plan's
+// settings to the reaction picked.
+func (p *pageCtx) finder() *chainmap.Finder {
+	f := &chainmap.Finder{
+		Path: plannerPath, Param: "target", Suggest: suggestPath,
+		Hint: "Find a reaction to plan, e.g. Ferrogel", Label: "Reaction to plan", Query: strings.TrimSpace(p.q.Get("q")),
+		NoMatch: "No reaction makes something with that name.", Browse: module.NavLink{Href: p.href(screenerPath, nil), Label: "Reaction Screener"},
+		Tiles: []string{"Net Profit & Margin", "ISK / slot / day", "Shopping + job fees", "Hauling & compression", "Output vs 7d volume"},
+		Tabs:  []string{"Reaction chain", "Schedule", "Shopping list"},
+		Blank: "Search for a reaction above to see its chain, schedule and shopping list, or pick one on the",
+	}
+	// The pasted stock goes with the form only: it is too long for a link.
+	for _, k := range append([]string{"paste"}, planParams...) {
+		if p.q.Has(k) {
+			f.Keep = append(f.Keep, chainmap.Field{Name: k, Value: p.q.Get(k)})
 		}
 	}
-	v.TargetID, v.Target = r.target, g.name(r.target)
-	for _, c := range reactionplan.Categories {
-		grp := targetGroup{Label: c.Label()}
-		for _, f := range g.formulas {
-			if f.Category == c {
-				grp.Options = append(grp.Options, module.NamedChoice{ID: f.ProductTypeID, Name: g.name(f.ProductTypeID), Selected: f.ProductTypeID == r.target})
-			}
+	hits, fix := p.g.find(p.deps, f.Query)
+	f.Fix = fix
+	for _, hit := range hits {
+		f.Matches = append(f.Matches, module.NavLink{Label: p.g.name(hit.ProductTypeID), Href: p.link(plannerPath, planParams, map[string]string{"target": itoa(hit.ProductTypeID)})})
+	}
+	return f
+}
+
+// suggestions caps the search box's list.
+const suggestions = 12
+
+// handleSuggest serves the search box's suggestions.
+func handleSuggest(deps module.Deps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		g := loadGraph(r.Context(), deps)
+		hits, _ := g.find(deps, strings.TrimSpace(r.URL.Query().Get("q")))
+		out := []module.SuggestItem{}
+		for _, f := range hits[:min(len(hits), suggestions)] {
+			out = append(out, module.SuggestItem{ID: f.ProductTypeID, Name: g.name(f.ProductTypeID), Label: f.Category.Label()})
 		}
-		if len(grp.Options) > 0 {
-			v.Targets = append(v.Targets, grp)
-		}
+		deps.WriteSuggest(w, out)
 	}
 }
 
@@ -404,10 +390,7 @@ func (r *planRun) readSettings(ctx context.Context) {
 	if maxJob == "" {
 		maxJob = "23"
 	}
-	v.MaxJobVal = maxJob
-	for _, c := range maxJobChoices {
-		v.MaxJobs = append(v.MaxJobs, pill{Key: c.hours, Label: c.label, On: c.hours == maxJob})
-	}
+	v.MaxJobs = maxJobChoices.Pick(maxJob)
 	maxJobH, _ := strconv.ParseFloat(maxJob, 64)
 	minSplit := q.Get("minsplit")
 	if !q.Has("minsplit") && p.hasPrefs && p.prefs.MinSplit != "" {
@@ -416,10 +399,7 @@ func (r *planRun) readSettings(ctx context.Context) {
 	if minSplit == "" {
 		minSplit = "0"
 	}
-	v.MinSplitVal = minSplit
-	for _, c := range minSplitChoices {
-		v.MinSplits = append(v.MinSplits, pill{Key: c.hours, Label: c.label, On: c.hours == minSplit})
-	}
+	v.MinSplits = minSplitChoices.Pick(minSplit)
 	minSplitH, _ := strconv.ParseFloat(minSplit, 64)
 	stagesStr := q.Get("stages")
 	if !q.Has("stages") && p.hasPrefs && p.prefs.Stages != "" {
@@ -431,10 +411,10 @@ func (r *planRun) readSettings(ctx context.Context) {
 		r.stages = reactionplan.SideBySide
 		v.StagesVal = "side"
 	}
-	v.Stages = []pill{
-		{Key: "order", Label: "In order (from stock on hand)", On: r.stages == reactionplan.InOrder},
-		{Key: "side", Label: "Side by side (standing chain)", On: r.stages == reactionplan.SideBySide},
-	}
+	v.Stages = module.Options{
+		{Value: "order", Label: "In order (from stock on hand)"},
+		{Value: "side", Label: "Side by side (standing chain)"},
+	}.Pick(v.StagesVal)
 	if q.Has("sub") {
 		v.Sub = q.Get("sub") != "0"
 	} else if p.hasPrefs {
@@ -474,12 +454,12 @@ func (r *planRun) readSettings(ctx context.Context) {
 func (r *planRun) readChoices(ctx context.Context) {
 	g, q := r.g, r.p.q
 	r.choices = reactionplan.Choices{BuyCategory: map[reactionplan.Category]bool{}, Override: map[int64]bool{}}
-	for _, c := range strings.Split(q.Get("buy"), ",") {
+	for c := range strings.SplitSeq(q.Get("buy"), ",") {
 		if cat := reactionplan.Category(strings.TrimSpace(c)); cat.Label() != "" {
 			r.choices.BuyCategory[cat] = true
 		}
 	}
-	for _, o := range strings.Split(q.Get("o"), ",") {
+	for o := range strings.SplitSeq(q.Get("o"), ",") {
 		id, side, ok := strings.Cut(strings.TrimSpace(o), ":")
 		n, err := strconv.ParseInt(id, 10, 64)
 		if !ok || err != nil || g.book[n] == nil {
@@ -531,7 +511,7 @@ func (r *planRun) readRunningAndStock(ctx context.Context) {
 		loaded := 0
 		for _, c := range p.Chars {
 			var assets []esi.Asset
-			if p.deps.LoadCorpSnapshot(ctx, c.ID, esi.SnapAssets, &assets) {
+			if p.deps.LoadSnapshot(ctx, c.ID, esi.SnapAssets, &assets) {
 				loaded++
 				for _, a := range assets {
 					if a.Quantity > 0 && g.names[a.TypeID] != "" {
@@ -601,11 +581,11 @@ func (r *planRun) categoryToggles() {
 			Label:     c.Label(),
 			CatKey:    string(c),
 			Bought:    choices.BuyCategory[c],
-			ReactHref: p.planHref(v, map[string]string{"buy": encodeCats(react), "o": encodeOverrides(withoutCat(g, choices.Override, c)), "optimize": ""}),
-			BuyHref:   p.planHref(v, map[string]string{"buy": encodeCats(buy), "o": encodeOverrides(withoutCat(g, choices.Override, c)), "optimize": ""}),
+			ReactHref: p.planHref(v, map[string]string{"tab": "", "buy": encodeCats(react), "o": encodeOverrides(withoutCat(g, choices.Override, c)), "optimize": ""}),
+			BuyHref:   p.planHref(v, map[string]string{"tab": "", "buy": encodeCats(buy), "o": encodeOverrides(withoutCat(g, choices.Override, c)), "optimize": ""}),
 		})
 	}
-	v.OptimizeHref = p.planHref(v, map[string]string{"optimize": "1", "o": "", "buy": ""})
+	v.OptimizeHref = p.planHref(v, map[string]string{"tab": "", "optimize": "1", "o": "", "buy": ""})
 }
 
 // kpisAndShopping fills the stat tiles, the shopping list and the
@@ -615,18 +595,17 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 	profit, margin, perSlot := "-", "", "-"
 	tone := ""
 	if r.priced {
-		profit = isk(e.NetProfit) + " ISK"
+		profit = humanize.ISKCompact(e.NetProfit) + " ISK"
 		margin = signedPct(e.NetMarginPct) + " net"
-		perSlot = isk(e.ISKPerSlotDay)
-		tone = "good"
-		if e.NetProfit < 0 {
+		perSlot = humanize.ISKCompact(e.ISKPerSlotDay) + " ISK"
+		switch {
+		case e.NetProfit > 0:
+			tone = "good"
+		case e.NetProfit < 0:
 			tone = "bad"
 		}
 	} else {
 		margin = plural(len(e.Missing), "item") + " without a price"
-	}
-	if e.ExcessValue > 0 {
-		margin += " · Excess " + isk(e.ExcessValue)
 	}
 	shopCost := 0.0
 	for _, id := range plan.Bought {
@@ -639,21 +618,20 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 		shopCost += c
 		row := shopRow{TypeID: id, Name: g.name(id), Need: esi.FormatInt(n.Need), Stock: esi.FormatInt(n.FromStock), ToBuy: esi.FormatInt(n.ToBuy), Cost: "-", cost: c}
 		if price > 0 {
-			row.Cost = isk(c)
+			row.Cost = humanize.ISKCompact(c)
+			row.Warn = pricing.SellOrderWarning(price, r.prices[id].AskBest, r.p.InBasis == "bid", r.prices[id])
 		} else {
 			row.cost = -1
 		}
 		v.Shop = append(v.Shop, row)
 	}
-	sort.SliceStable(v.Shop, func(i, j int) bool { return v.Shop[i].cost > v.Shop[j].cost })
-	var mb strings.Builder
+	slices.SortStableFunc(v.Shop, func(a, b shopRow) int { return cmp.Compare(b.cost, a.cost) })
+	var list humanize.Multibuy
 	for _, row := range v.Shop {
-		if n := plan.Nodes[row.TypeID].ToBuy; n > 0 {
-			mb.WriteString(row.Name + "\t" + strconv.FormatInt(n, 10) + "\n")
-		}
+		list.Add(row.Name, plan.Nodes[row.TypeID].ToBuy)
 	}
-	v.Multibuy = strings.TrimRight(mb.String(), "\n")
-	v.ShopTotal = isk(shopCost)
+	v.Multibuy = list.String()
+	v.ShopTotal = humanize.ISKCompact(shopCost)
 	bName := v.Target + " (" + plural(int(plan.TargetRuns), "run") + ") inputs"
 	if runes := []rune(bName); len(runes) > 60 {
 		bName = string(runes[:60])
@@ -661,7 +639,7 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 	v.BasketName = bName
 	jobFees := "-"
 	if ne.FeesKnown {
-		jobFees = isk(ne.JobFees)
+		jobFees = humanize.ISKCompact(ne.JobFees)
 	}
 	buyM3 := 0.0
 	for _, id := range plan.Bought {
@@ -670,7 +648,7 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 	outM3 := ne.OutputM3
 	haul := "No hauling cost set"
 	if p.Haul > 0 {
-		haul = "Hauling cost " + isk(p.Haul*(buyM3+outM3))
+		haul = "Hauling cost " + humanize.ISKCompact(p.Haul*(buyM3+outM3))
 	}
 	haul += " · " + strconv.FormatFloat(math.Ceil(buyM3/dstM3), 'f', 0, 64) + " DST / " + strconv.FormatFloat(math.Ceil(buyM3/jfM3), 'f', 0, 64) + " JF"
 	depth, depthSub := "-", "No trades in 7 days in "+p.regionName
@@ -690,10 +668,15 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 			}
 		}
 	}
+	v.ValueWarning = pricing.OutputWarning(v.Target, pr.Output[r.target], r.p.OutBasis == "bid", r.prices[r.target], e.OutputUnits)
+	if v.ValueWarning != "" && tone == "good" {
+		tone = "warn"
+	}
 	depthTone := ""
 	if !sellable && e.OutputUnits > 0 {
 		depthTone = "warn"
-		if r.priced {
+		// A loss stays a loss, however slowly it sells.
+		if tone == "good" {
 			tone = "warn"
 		}
 		v.Liquidity = "This plan makes " + esi.FormatInt(e.OutputUnits) + " " + v.Target + " and " + p.regionName +
@@ -705,7 +688,7 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 			if daysToSell < 1.5 {
 				daysStr = strconv.FormatFloat(daysToSell, 'f', 1, 64) + " days"
 			}
-			v.Liquidity += " At VWAP (7d) of " + isk(demandRow.TradedAvg7d) + " the batch is worth " + isk(vwapBatch) + "; at the current volume it takes about " + daysStr + " to sell."
+			v.Liquidity += " At VWAP (7d) of " + humanize.ISKCompact(demandRow.TradedAvg7d) + " the batch is worth " + humanize.ISKCompact(vwapBatch) + "; at the current volume it takes about " + daysStr + " to sell."
 		}
 	}
 	if r.priced {
@@ -724,16 +707,14 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 	if root.Runs != plan.TargetRuns || len(r.stock) > 0 {
 		left = "For the " + plural(int(root.Runs), "run") + " to start, after stock: "
 	}
-	profitKPI := kpi{Label: "Net Profit & Margin", Value: profit, Sub: whole + " · " + margin, Tone: tone}
-	if v.Breakdown != nil {
-		profitKPI.ModalID = "rx-profit-modal"
-		profitKPI.FallbackHref = "#rx-breakdown"
-		profitKPI.ActionLabel = "Breakdown"
+	excess := ""
+	if e.ExcessValue > 0 {
+		excess = " · Excess " + humanize.ISKCompact(e.ExcessValue)
 	}
 	v.KPIs = []kpi{
-		profitKPI,
-		{Label: "ISK / slot / day", Value: perSlot, Sub: whole + ": " + plural(r.clean.JobCount, "job") + ", " + strconv.FormatFloat(float64(r.clean.SlotSeconds)/86400, 'f', 1, 64) + " slot-days"},
-		{Label: "Shopping + job fees", Value: isk(shopCost + ne.JobFees), Sub: left + "materials " + isk(shopCost) + " · jobs " + jobFees},
+		{Label: "Net Profit & Margin", Value: profit, Margin: margin, Sub: whole + excess, Tone: tone, Opens: v.Breakdown != nil},
+		{Label: "ISK / slot / day", Value: perSlot, Sub: whole + ": " + plural(r.clean.JobCount, "job") + ", " + strconv.FormatFloat(float64(r.clean.SlotSeconds)/86400, 'f', 1, 64) + " slot-days", Tone: tone},
+		{Label: "Shopping + job fees", Value: humanize.ISKCompact(shopCost+ne.JobFees) + " ISK", Sub: left + "materials " + humanize.ISKCompact(shopCost) + " · jobs " + jobFees},
 		{Label: "Hauling & compression", Value: esi.FormatInt(int64(math.Round(buyM3))) + " → " + esi.FormatInt(int64(math.Round(outM3))) + " m³", Sub: left + lowerFirst(haul, left != "")},
 		{Label: "Output vs 7d volume", Value: depth, Sub: depthSub, Tone: depthTone},
 	}
@@ -753,10 +734,10 @@ func (r *planRun) excess() {
 // the finish time under the stage model, and each pilot's batch.
 func (r *planRun) schedule() {
 	p, g, v, plan, opt := r.p, r.g, r.v, r.plan, r.opt
-	v.SchedListHref = p.planHref(v, map[string]string{"sched": ""})
-	v.SchedTimelineHref = p.planHref(v, map[string]string{"sched": "timeline"})
+	v.SchedListHref = p.planHref(v, map[string]string{"tab": "sched", "sched": ""})
+	v.SchedTimelineHref = p.planHref(v, map[string]string{"tab": "sched", "sched": "timeline"})
 	order := append([]int64(nil), plan.Reacted...)
-	sort.SliceStable(order, func(i, j int) bool { return plan.Nodes[order[i]].Depth > plan.Nodes[order[j]].Depth })
+	slices.SortStableFunc(order, func(a, b int64) int { return cmp.Compare(plan.Nodes[b].Depth, plan.Nodes[a].Depth) })
 	type flatJob struct {
 		name    string
 		catKey  string
@@ -834,15 +815,16 @@ func (r *planRun) installed() {
 	for _, c := range p.Chars {
 		jobs = append(jobs, c.Jobs...)
 	}
-	sort.SliceStable(jobs, func(i, j int) bool { return jobs[i].End.Before(jobs[j].End) })
+	slices.SortStableFunc(jobs, func(a, b runningJob) int { return a.End.Compare(b.End) })
 	for _, j := range jobs {
 		row := installedRow{TypeID: j.ProductID, Name: g.name(j.ProductID), Pilot: j.CharName, Runs: esi.FormatInt(j.Runs), Units: "-", Paused: j.Paused}
 		if f := g.book[j.ProductID]; f != nil {
 			row.Category = f.Category.Label()
 			row.Units = esi.FormatInt(j.Runs * f.ProductQuantity)
 		}
-		if n := r.plan.Nodes[j.ProductID]; n != nil && n.Formula != nil {
-			row.InChain = true
+		if r.plan != nil {
+			n := r.plan.Nodes[j.ProductID]
+			row.InChain = n != nil && n.Formula != nil
 		}
 		switch {
 		case j.Paused:
@@ -860,6 +842,7 @@ func (r *planRun) installed() {
 		v.InstalledNote = "Sign in to see your installed reaction jobs."
 	case len(v.Installed) == 0:
 		v.InstalledNote = "No reaction jobs running for the selected pilots."
+	case r.plan == nil:
 	case v.Sub:
 		v.InstalledNote = "Jobs marked In this chain are netted out of the plan."
 	default:
@@ -886,8 +869,6 @@ func groupedPct(v float64) string {
 	return esi.FormatInt(whole) + "." + strconv.FormatInt(tenth, 10) + "%"
 }
 
-// nodeCosts is what an intermediate's gross need costs reacted (its
-// inputs under the current choices plus job fees) and bought.
 // buildStages lays the chain out as the Build Planner's decision map
 // does: one column per depth, the target first. Each card prices the
 // need it shows: what is left after stock and running jobs.
@@ -915,10 +896,10 @@ func (r *planRun) buildStages() chainmap.Map {
 		}
 	}
 	for id := range feedsMap {
-		sort.Slice(feedsMap[id], func(i, j int) bool { return g.name(feedsMap[id][i]) < g.name(feedsMap[id][j]) })
+		slices.SortFunc(feedsMap[id], func(a, b int64) int { return cmp.Compare(g.name(a), g.name(b)) })
 	}
 	for id := range usesMap {
-		sort.Slice(usesMap[id], func(i, j int) bool { return g.name(usesMap[id][i]) < g.name(usesMap[id][j]) })
+		slices.SortFunc(usesMap[id], func(a, b int64) int { return cmp.Compare(g.name(a), g.name(b)) })
 	}
 
 	byDepth := map[int][]int64{}
@@ -965,9 +946,6 @@ func (r *planRun) buildStages() chainmap.Map {
 			c := chainmap.Card{TypeID: id, Name: g.name(id), Chip: "BUY", Tone: "buy", BarTone: "buy"}
 			costVal := math.NaN()
 			have := false
-			if n.Category != "" {
-				c.CatKey = string(n.Category)
-			}
 			var facts []string
 			switch {
 			case id == target:
@@ -978,7 +956,7 @@ func (r *planRun) buildStages() chainmap.Map {
 				facts = append(facts, "x"+esi.FormatInt(n.Need)+" in "+plural(int(plan.TargetRuns), "run"))
 				toStart := plural(int(n.Runs), "run") + " to start"
 				if priced && n.Runs > 0 {
-					toStart += ", revenue " + isk(e.Revenue)
+					toStart += ", revenue " + humanize.ISKCompact(e.Revenue)
 				}
 				facts = append(facts, toStart)
 				have = n.Runs == 0
@@ -1010,12 +988,12 @@ func (r *planRun) buildStages() chainmap.Map {
 				}
 				if !math.IsNaN(reactCost) && !math.IsNaN(buyCost) {
 					if buyCost < reactCost {
-						facts = append(facts, "buying saves "+isk(reactCost-buyCost))
+						facts = append(facts, "buying saves "+humanize.ISKCompact(reactCost-buyCost))
 					} else if reactCost < buyCost {
-						facts = append(facts, "reacting saves "+isk(buyCost-reactCost))
+						facts = append(facts, "reacting saves "+humanize.ISKCompact(buyCost-reactCost))
 					}
 				}
-				c.ToggleHref = p.planHref(v, map[string]string{"o": encodeOverrides(over), "optimize": ""})
+				c.ToggleHref = p.planHref(v, map[string]string{"tab": "", "o": encodeOverrides(over), "optimize": ""})
 				group[id] = 1
 			default:
 				raw = true
@@ -1053,17 +1031,17 @@ func (r *planRun) buildStages() chainmap.Map {
 				if len(parents) > 2 {
 					c.Note += " (+" + strconv.Itoa(len(parents)-2) + ")"
 				}
-				c.FeedsIDs = joinIDs(parents)
+				c.FeedsIDs = module.JoinIDs(parents)
 			}
 			if kids := usesMap[id]; len(kids) > 0 {
-				c.UsesIDs = joinIDs(kids)
+				c.UsesIDs = module.JoinIDs(kids)
 			}
 			c.Cost = "-"
 			switch {
 			case have:
 				c.Cost = "Covered"
 			case !math.IsNaN(costVal):
-				c.Cost = isk(costVal)
+				c.Cost = humanize.ISKCompact(costVal) + " ISK"
 			}
 			c.Meta = strings.Join(facts, " · ")
 			cards = append(cards, rawCard{card: c, cost: costVal})
@@ -1141,6 +1119,8 @@ func nanLow(v float64) float64 {
 	return v
 }
 
+// nodeCosts is what an intermediate's gross need costs reacted (its
+// inputs under the current choices plus job fees) and bought.
 func nodeCosts(g *graph, id int64, n *reactionplan.Node, opt reactionplan.Options, pr reactionplan.Pricing) (react, buy float64) {
 	react, buy = math.NaN(), math.NaN()
 	if n == nil || n.Need <= 0 {
@@ -1180,7 +1160,7 @@ func optimize(g *graph, target int64, opt reactionplan.Options, pr reactionplan.
 			ids = append(ids, id)
 		}
 	}
-	sort.SliceStable(ids, func(i, j int) bool { return full.Nodes[ids[i]].Depth > full.Nodes[ids[j]].Depth })
+	slices.SortStableFunc(ids, func(a, b int64) int { return cmp.Compare(full.Nodes[b].Depth, full.Nodes[a].Depth) })
 	choices := reactionplan.Choices{Override: map[int64]bool{}}
 	for _, id := range ids {
 		f := g.book[id]
@@ -1211,7 +1191,7 @@ func optimize(g *graph, target int64, opt reactionplan.Options, pr reactionplan.
 func parseStock(g *graph, text string) (map[int64]int64, int) {
 	out := map[int64]int64{}
 	unknown := 0
-	for _, line := range strings.Split(text, "\n") {
+	for line := range strings.SplitSeq(text, "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue
@@ -1252,21 +1232,10 @@ func parseQty(s string) int64 {
 func (p *pageCtx) planHref(v *plannerView, set map[string]string) string {
 	m := map[string]string{
 		"target": itoa(v.TargetID), "mode": v.Mode, "runs": v.RunsText, "slots": v.SlotsText, "days": v.DaysText,
-		"maxjob": p.q.Get("maxjob"), "minsplit": p.q.Get("minsplit"), "stages": p.q.Get("stages"), "sub": p.q.Get("sub"), "hangar": p.q.Get("hangar"),
 		"buy": v.BuyCats, "o": v.Overrides, "sched": p.q.Get("sched"), "tab": p.q.Get("tab"),
 	}
-	for k, val := range set {
-		m[k] = val
-	}
-	return p.href(plannerPath, m)
-}
-
-func joinIDs(ids []int64) string {
-	parts := make([]string, len(ids))
-	for i, id := range ids {
-		parts[i] = strconv.FormatInt(id, 10)
-	}
-	return strings.Join(parts, ",")
+	maps.Copy(m, set)
+	return p.link(plannerPath, planParams, m)
 }
 
 func (r *planRun) buildSummary() {
@@ -1279,13 +1248,12 @@ func (r *planRun) buildSummary() {
 		parts = append(parts, plural(int(r.runs), "run")+" on "+plural(r.slots, "slot"))
 	}
 	for _, c := range v.MaxJobs {
-		if c.On {
-			if c.Key == "0" {
-				parts = append(parts, "no job cap")
-			} else {
-				parts = append(parts, c.Key+"h jobs")
-			}
-			break
+		switch {
+		case !c.Selected:
+		case c.Value == "0":
+			parts = append(parts, "no job cap")
+		default:
+			parts = append(parts, c.Value+"h jobs")
 		}
 	}
 	inLbl := "Sell"
@@ -1373,74 +1341,48 @@ func (r *planRun) buildSkillCheck() {
 	v.SkillCheck = sc
 }
 
-func (r *planRun) buildBreakdown(d db.ListReactionDemandRow, hasDemand bool) *profitBreakdown {
+// buildBreakdown fills the profit pop-up: the batch's figures, and what it
+// would earn sold in other ways.
+func (r *planRun) buildBreakdown(d db.ListReactionDemandRow, hasDemand bool) *chainmap.Breakdown {
 	p, e := r.p, r.e
-	tone := "good"
-	if e.NetProfit < 0 {
-		tone = "bad"
+	full := func(v float64) string { return esi.FormatISK(v) + " ISK" }
+	b := &chainmap.Breakdown{
+		Scope: "Whole batch for " + r.v.Target + " in " + p.regionName + ", before stock and running jobs.",
+		Bars: chainmap.Bars(e.Revenue,
+			chainmap.Cost{Label: "Inputs", Amount: e.InputCost, Kind: "in"},
+			chainmap.Cost{Label: "Job fees", Amount: e.JobFees, Kind: "fee"},
+			chainmap.Cost{Label: "Hauling", Amount: e.Hauling, Kind: "haul"},
+			chainmap.Cost{Label: "Broker & tax", Amount: e.SalesFees, Kind: "tax"}),
+		Lines: []chainmap.BreakdownLine{
+			{Label: "Revenue", Value: full(e.Revenue)},
+			{Label: "Inputs", Value: full(e.InputCost)},
+			{Label: "Job fees", Value: full(e.JobFees)},
+		},
+		Cases: chainmap.BreakdownCases{Title: "Sale scenarios", Heads: []string{"Sale basis", "Unit", "Revenue", "Net profit", "Margin"}},
 	}
-	b := &profitBreakdown{
-		Revenue:     isk(e.Revenue),
-		Inputs:      isk(e.InputCost),
-		JobFees:     isk(e.JobFees),
-		Hauling:     isk(e.Hauling),
-		SalesFees:   isk(e.SalesFees),
-		NetProfit:   isk(e.NetProfit) + " ISK",
-		NetMargin:   signedPct(e.NetMarginPct),
-		ExcessValue: isk(e.ExcessValue),
-		Tone:        tone,
-		HasHauling:  e.Hauling > 0,
-		HasExcess:   e.ExcessValue > 0,
+	if e.Hauling > 0 {
+		b.Lines = append(b.Lines, chainmap.BreakdownLine{Label: "Hauling", Value: full(e.Hauling)})
 	}
-	totalCost := e.InputCost + e.JobFees + e.Hauling + e.SalesFees
-	base := math.Max(e.Revenue, totalCost)
-	if base > 0 {
-		addSeg := func(label string, val float64, cls string) {
-			if val <= 0 {
-				return
-			}
-			pVal := val / base * 100
-			b.Bars = append(b.Bars, breakdownSeg{
-				Label: label,
-				Value: isk(val),
-				Pct:   pct(pVal, 1),
-				W:     strconv.FormatFloat(pVal, 'f', 2, 64),
-				Cls:   cls,
-			})
-		}
-		addSeg("Inputs", e.InputCost, "rx-seg-in")
-		addSeg("Job fees", e.JobFees, "rx-seg-fee")
-		addSeg("Hauling", e.Hauling, "rx-seg-haul")
-		addSeg("Broker & tax", e.SalesFees, "rx-seg-tax")
-		if e.NetProfit > 0 {
-			addSeg("Net profit", e.NetProfit, "rx-seg-profit")
-		}
+	b.Lines = append(b.Lines,
+		chainmap.BreakdownLine{Label: "Broker & sales tax", Value: full(e.SalesFees)},
+		chainmap.BreakdownLine{Label: "Net profit (" + signedPct(e.NetMarginPct) + ")", Value: full(e.NetProfit), Profit: true, Total: true})
+	if e.ExcessValue > 0 {
+		b.Lines = append(b.Lines, chainmap.BreakdownLine{Label: "Excess intermediates (not in profit)", Value: full(e.ExcessValue)})
 	}
-	makeScenario := func(label string, unit float64, feeRate float64, note string, active bool) {
+	sold := func(label string, unit, feeRate float64, note string, on bool) {
 		if unit <= 0 || e.OutputUnits <= 0 {
 			return
 		}
-		rev := float64(e.OutputUnits) * unit
-		sFees := rev * feeRate
-		net := rev - sFees - e.InputCost - e.JobFees - e.Hauling
-		netProceeds := rev - sFees
-		mPct := 0.0
-		if netProceeds > 0 {
-			mPct = net / netProceeds * 100
+		revenue := float64(e.OutputUnits) * unit
+		proceeds := revenue - revenue*feeRate
+		net := proceeds - e.InputCost - e.JobFees - e.Hauling
+		margin := 0.0
+		if proceeds > 0 {
+			margin = net / proceeds * 100
 		}
-		st := "good"
-		if net < 0 {
-			st = "bad"
-		}
-		b.Scenarios = append(b.Scenarios, saleScenario{
-			Label:     label,
-			UnitPrice: isk(unit),
-			Revenue:   isk(rev),
-			NetProfit: isk(net) + " ISK",
-			Margin:    signedPct(mPct),
-			Note:      note,
-			Tone:      st,
-			Active:    active,
+		b.Cases.Rows = append(b.Cases.Rows, chainmap.BreakdownCase{
+			Label: label, Note: note, Figures: []string{humanize.ISKCompact(unit), humanize.ISKCompact(revenue)},
+			Profit: humanize.ISKCompact(net), Margin: signedPct(margin), On: on,
 		})
 	}
 	ip := r.prices[r.target]
@@ -1453,20 +1395,20 @@ func (r *planRun) buildBreakdown(d db.ListReactionDemandRow, hasDemand bool) *pr
 	case "mark":
 		selLabel = "Estimated value"
 	}
-	makeScenario(selLabel, r.pr.Output[r.target], selFee, "Current setting", true)
+	sold(selLabel, r.pr.Output[r.target], selFee, "", true)
 	if hasDemand && d.TradedAvg7d > 0 {
 		daysNote := ""
 		if d.AvgVol7d > 0 {
 			days := float64(e.OutputUnits) / d.AvgVol7d
 			daysNote = "~" + strconv.FormatFloat(days, 'f', 1, 64) + "d at 7d volume"
 		}
-		makeScenario("VWAP (7d)", d.TradedAvg7d, p.broker+p.salesTax, daysNote, false)
+		sold("VWAP (7d)", d.TradedAvg7d, p.broker+p.salesTax, daysNote, false)
 	}
 	if p.OutBasis != "ask" && ip.Ask > 0 {
-		makeScenario("Best Sell (sell order)", ip.Ask, p.broker+p.salesTax, "Listed sell order", false)
+		sold("Best Sell (sell order)", ip.Ask, p.broker+p.salesTax, "Listed sell order", false)
 	}
 	if p.OutBasis != "bid" && ip.Bid > 0 {
-		makeScenario("Instant sale (Best Buy)", ip.Bid, p.salesTax, "No broker fee", false)
+		sold("Instant sale (Best Buy)", ip.Bid, p.salesTax, "No broker fee", false)
 	}
 	return b
 }
@@ -1500,11 +1442,8 @@ func (r *planRun) buildTimeline() {
 		}
 	}
 	for d := range byDepth {
-		sort.SliceStable(byDepth[d], func(i, j int) bool {
-			if byDepth[d][i].seconds != byDepth[d][j].seconds {
-				return byDepth[d][i].seconds > byDepth[d][j].seconds
-			}
-			return byDepth[d][i].name < byDepth[d][j].name
+		slices.SortStableFunc(byDepth[d], func(a, b schedJobSpec) int {
+			return cmp.Or(cmp.Compare(b.seconds, a.seconds), cmp.Compare(a.name, b.name))
 		})
 	}
 
@@ -1537,10 +1476,7 @@ func (r *planRun) buildTimeline() {
 		}
 	}
 	if len(tracks) < r.slots {
-		extra := r.slots - len(tracks)
-		if extra > 24 {
-			extra = 24
-		}
+		extra := min(r.slots-len(tracks), 24)
 		li := len(lanes)
 		name := "Refinery slots"
 		if len(lanes) > 0 {
@@ -1592,7 +1528,7 @@ func (r *planRun) buildTimeline() {
 		return
 	}
 
-	tl := &ganttTimeline{TotalText: dur(makespan)}
+	tl := &ganttTimeline{}
 	for i := 0; i <= 4; i++ {
 		frac := float64(i) / 4.0
 		sec := int64(math.Round(float64(makespan) * frac))
@@ -1614,10 +1550,7 @@ func (r *planRun) buildTimeline() {
 			var gr ganttRow
 			for _, b := range tr.bars {
 				leftPct := float64(b.start) / float64(makespan) * 100
-				wPct := float64(b.end-b.start) / float64(makespan) * 100
-				if wPct < 1.5 {
-					wPct = 1.5
-				}
+				wPct := max(float64(b.end-b.start)/float64(makespan)*100, 1.5)
 				if leftPct+wPct > 100 {
 					wPct = math.Max(1.0, 100-leftPct)
 				}
@@ -1625,7 +1558,6 @@ func (r *planRun) buildTimeline() {
 					Name:   b.spec.name,
 					CatKey: b.spec.catKey,
 					Runs:   plural(int(b.spec.runs), "run"),
-					Dur:    dur(b.spec.seconds),
 					Left:   strconv.FormatFloat(leftPct, 'f', 2, 64),
 					W:      strconv.FormatFloat(wPct, 'f', 2, 64),
 					Title:  b.spec.name + " (" + plural(int(b.spec.runs), "run") + ", " + dur(b.spec.seconds) + "): " + dur(b.start) + " to " + dur(b.end),
@@ -1644,7 +1576,7 @@ func (r *planRun) buildTimeline() {
 
 func encodeOverrides(m map[int64]bool) string {
 	var parts []string
-	for _, id := range sortedIDs(m) {
+	for _, id := range slices.Sorted(maps.Keys(m)) {
 		side := "b"
 		if m[id] {
 			side = "r"
@@ -1666,17 +1598,13 @@ func encodeCats(m map[reactionplan.Category]bool) string {
 
 func cloneCats(m map[reactionplan.Category]bool) map[reactionplan.Category]bool {
 	out := make(map[reactionplan.Category]bool, len(m))
-	for k, v := range m {
-		out[k] = v
-	}
+	maps.Copy(out, m)
 	return out
 }
 
 func cloneOverrides(m map[int64]bool) map[int64]bool {
 	out := make(map[int64]bool, len(m))
-	for k, v := range m {
-		out[k] = v
-	}
+	maps.Copy(out, m)
 	return out
 }
 
@@ -1697,7 +1625,7 @@ func valueOrGap(units, price float64) string {
 	if price <= 0 {
 		return "-"
 	}
-	return isk(units * price)
+	return humanize.ISKCompact(units * price)
 }
 
 func plural(n int, word string) string {

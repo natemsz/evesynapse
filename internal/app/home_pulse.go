@@ -18,14 +18,17 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
-	"sort"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -36,7 +39,7 @@ const (
 	pulseStructureGone  = "structure_removed"
 )
 
-// pulseSeenKinds are the diffed ID sets in pulse_seen.
+// The kinds of ID set kept in pulse_seen to compare against.
 const (
 	pulseSeenMember    = "member"
 	pulseSeenStructure = "structure"
@@ -61,7 +64,7 @@ const (
 
 // holdsAnyRole reports whether roles include any of the wanted
 // in-game corporation roles (case-insensitive, like
-// holdsDirector).
+// standing.HoldsDirector).
 func holdsAnyRole(roles []string, wanted ...string) bool {
 	for _, role := range roles {
 		for _, w := range wanted {
@@ -87,7 +90,7 @@ func (app *Application) pulseCorps(ctx context.Context, characters []db.Characte
 	var order []int64
 	for _, ch := range characters {
 		var pub esi.Character
-		if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapProfile, &pub) || pub.CorporationID == 0 {
+		if !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapProfile, &pub) || pub.CorporationID == 0 {
 			continue
 		}
 		acc := byCorp[pub.CorporationID]
@@ -103,7 +106,7 @@ func (app *Application) pulseCorps(ctx context.Context, characters []db.Characte
 			acc.names[ch.CharacterID] = ch.Name
 		}
 		var roles esi.CharacterRoles
-		if app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpRoles, &roles) {
+		if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapCorpRoles, &roles) {
 			for _, r := range roles.Roles {
 				acc.roles[r] = true
 			}
@@ -162,7 +165,7 @@ func (ref pulseCorpRef) reader(wanted ...string) int64 {
 // stored public record, falling back to the bare id.
 func (app *Application) pulseCorpName(ctx context.Context, ref pulseCorpRef) string {
 	var corp esi.Corporation
-	if app.loadCorpSnapshot(ctx, ref.LinkChar, esi.SnapCorpInfo, &corp) && corp.Name != "" {
+	if app.LoadSnapshot(ctx, ref.LinkChar, esi.SnapCorpInfo, &corp) && corp.Name != "" {
 		return corp.Name
 	}
 	return "Corporation #" + strconv.FormatInt(ref.CorpID, 10)
@@ -199,6 +202,19 @@ func pulseNameUnknown(name string) bool {
 	return name == "" || strings.HasPrefix(name, "Character #")
 }
 
+// recordPulseGone stores that a member or a structure of the corporation
+// is no longer there, and forgets it.
+func (app *Application) recordPulseGone(ctx context.Context, corpID int64, event, seen, key, name string, now time.Time) bool {
+	if err := app.queries.InsertPulseEvent(ctx, db.InsertPulseEventParams{CorpID: corpID, Kind: event, Key: key, Name: name, At: now}); err != nil {
+		logging.Errorf("pulse: record %s for corp %d: %v", event, corpID, err)
+		return false
+	}
+	if err := app.queries.DeletePulseSeen(ctx, db.DeletePulseSeenParams{CorpID: corpID, Kind: seen, Key: key}); err != nil {
+		logging.Errorf("pulse: drop %s for corp %d: %v", seen, corpID, err)
+	}
+	return true
+}
+
 // diffPulseMembers records member departures: seen IDs missing
 // from the current member list. Current IDs (re)enter the seen
 // set under their name. A member list is IDs only, so names
@@ -211,7 +227,7 @@ func pulseNameUnknown(name string) bool {
 func (app *Application) diffPulseMembers(ctx context.Context, ref pulseCorpRef, names map[int64]string, allowance *fetchBudget, now time.Time) int {
 	var members esi.CorpMembers
 	reader := ref.reader(pulseMemberRoles...)
-	if reader == 0 || !app.loadCorpSnapshot(ctx, reader, esi.SnapCorpMembers, &members) {
+	if reader == 0 || !app.LoadSnapshot(ctx, reader, esi.SnapCorpMembers, &members) {
 		return 0
 	}
 	current := make(map[string]bool, len(members))
@@ -225,18 +241,7 @@ func (app *Application) diffPulseMembers(ctx context.Context, ref pulseCorpRef, 
 	}
 	recorded := 0
 	for _, s := range seen {
-		if !current[s.Key] {
-			if err := app.queries.InsertPulseEvent(ctx, db.InsertPulseEventParams{
-				CorpID: ref.CorpID, Kind: pulseMemberLeft, Key: s.Key, Name: s.Name, At: now,
-			}); err != nil {
-				logging.Errorf("pulse: record departure for corp %d: %v", ref.CorpID, err)
-				continue
-			}
-			if err := app.queries.DeletePulseSeen(ctx, db.DeletePulseSeenParams{
-				CorpID: ref.CorpID, Kind: pulseSeenMember, Key: s.Key,
-			}); err != nil {
-				logging.Errorf("pulse: drop seen member for corp %d: %v", ref.CorpID, err)
-			}
+		if !current[s.Key] && app.recordPulseGone(ctx, ref.CorpID, pulseMemberLeft, pulseSeenMember, s.Key, s.Name, now) {
 			recorded++
 		}
 	}
@@ -262,9 +267,7 @@ func (app *Application) diffPulseMembers(ctx context.Context, ref pulseCorpRef, 
 	}
 	if len(unknown) > 0 {
 		names, _ := app.resolveUniverseNamesLimited(ctx, allowance, unknown)
-		for id, name := range names {
-			known[id] = name
-		}
+		maps.Copy(known, names)
 	}
 	for _, id := range members {
 		key := strconv.FormatInt(id, 10)
@@ -293,7 +296,7 @@ func (app *Application) diffPulseMembers(ctx context.Context, ref pulseCorpRef, 
 func (app *Application) diffPulseStructures(ctx context.Context, ref pulseCorpRef, now time.Time) int {
 	var structures esi.CorpStructures
 	reader := ref.reader(pulseStructureRoles...)
-	if reader == 0 || !app.loadCorpSnapshot(ctx, reader, esi.SnapCorpStructures, &structures) {
+	if reader == 0 || !app.LoadSnapshot(ctx, reader, esi.SnapCorpStructures, &structures) {
 		return 0
 	}
 	current := make(map[string]string, len(structures))
@@ -310,18 +313,7 @@ func (app *Application) diffPulseStructures(ctx context.Context, ref pulseCorpRe
 	adopting := len(seen) == 0
 	recorded := 0
 	for _, s := range seen {
-		if _, ok := current[s.Key]; !ok {
-			if err := app.queries.InsertPulseEvent(ctx, db.InsertPulseEventParams{
-				CorpID: ref.CorpID, Kind: pulseStructureGone, Key: s.Key, Name: s.Name, At: now,
-			}); err != nil {
-				logging.Errorf("pulse: record structure removal for corp %d: %v", ref.CorpID, err)
-				continue
-			}
-			if err := app.queries.DeletePulseSeen(ctx, db.DeletePulseSeenParams{
-				CorpID: ref.CorpID, Kind: pulseSeenStructure, Key: s.Key,
-			}); err != nil {
-				logging.Errorf("pulse: drop seen structure for corp %d: %v", ref.CorpID, err)
-			}
+		if _, ok := current[s.Key]; !ok && app.recordPulseGone(ctx, ref.CorpID, pulseStructureGone, pulseSeenStructure, s.Key, s.Name, now) {
 			recorded++
 		}
 	}
@@ -455,7 +447,7 @@ func (app *Application) buildPulse(ctx context.Context, userID int64) *pulseWidg
 // from the linked characters and the shared name lookup.
 func (app *Application) pulseJoined(ctx context.Context, ref pulseCorpRef, now time.Time) []pulseJoin {
 	var tracking esi.CorpMemberTrackings
-	if !app.loadCorpSnapshot(ctx, ref.reader(pulseMemberRoles...), esi.SnapCorpMemberTracking, &tracking) {
+	if !app.LoadSnapshot(ctx, ref.reader(pulseMemberRoles...), esi.SnapCorpMemberTracking, &tracking) {
 		return nil
 	}
 	names := ref.Names
@@ -472,11 +464,11 @@ func (app *Application) pulseJoined(ctx context.Context, ref pulseCorpRef, now t
 		if !ok || name == "" {
 			// The name every page uses: what is known locally,
 			// else the stand-in with a want left for the worker.
-			name = app.displayCharacter(ctx, t.CharacterID)
+			name = app.DisplayCharacter(ctx, t.CharacterID)
 		}
-		out = append(out, pulseJoin{Name: name, Joined: formatFinish(t.StartDate), At: start})
+		out = append(out, pulseJoin{Name: name, Joined: humanize.MomentOf(t.StartDate), At: start})
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	slices.SortStableFunc(out, func(a, b pulseJoin) int { return cmp.Compare(a.Name, b.Name) })
 	if len(out) > 5 {
 		out = out[:5]
 	}
@@ -503,10 +495,10 @@ func (app *Application) pulseChanges(ctx context.Context, corpID int64, kind str
 			// Recorded before the name was known: show what is
 			// known now, and ask for it if it still is not.
 			if id, err := strconv.ParseInt(r.Key, 10, 64); err == nil {
-				text = app.displayCharacter(ctx, id)
+				text = app.DisplayCharacter(ctx, id)
 			}
 		}
-		out = append(out, pulseChange{Text: text, When: formatFinish(r.At.UTC().Format(time.RFC3339)), At: r.At})
+		out = append(out, pulseChange{Text: text, When: humanize.Moment(r.At), At: r.At})
 		if len(out) >= 5 {
 			break
 		}
@@ -520,7 +512,7 @@ func (app *Application) pulseChanges(ctx context.Context, corpID int64, kind str
 func (app *Application) pulseMoves(ctx context.Context, ref pulseCorpRef, now time.Time) []pulseMove {
 	var wallets esi.CorpWallets
 	reader := ref.reader(pulseWalletRoles...)
-	if !app.loadCorpSnapshot(ctx, reader, esi.SnapCorpWallets, &wallets) {
+	if !app.LoadSnapshot(ctx, reader, esi.SnapCorpWallets, &wallets) {
 		return nil
 	}
 	type candidate struct {
@@ -531,7 +523,7 @@ func (app *Application) pulseMoves(ctx context.Context, ref pulseCorpRef, now ti
 	var all []candidate
 	for _, div := range wallets {
 		var journal esi.CorpJournal
-		if !app.loadCorpSnapshot(ctx, reader, esi.CorpJournalKind(div.Division), &journal) {
+		if !app.LoadSnapshot(ctx, reader, esi.CorpJournalKind(div.Division), &journal) {
 			continue
 		}
 		for _, e := range journal {
@@ -555,7 +547,7 @@ func (app *Application) pulseMoves(ctx context.Context, ref pulseCorpRef, now ti
 				move: pulseMove{
 					Division: div.Division,
 					Text:     text + " (" + esi.FormatISK(e.Amount) + " ISK)",
-					When:     formatFinish(e.Date),
+					When:     humanize.MomentOf(e.Date),
 					At:       at,
 				},
 				abs: abs,
@@ -563,7 +555,7 @@ func (app *Application) pulseMoves(ctx context.Context, ref pulseCorpRef, now ti
 			})
 		}
 	}
-	sort.SliceStable(all, func(i, j int) bool { return all[i].abs > all[j].abs })
+	slices.SortStableFunc(all, func(a, b candidate) int { return cmp.Compare(b.abs, a.abs) })
 	var out []pulseMove
 	for i, c := range all {
 		if i >= pulseMovesCap {
@@ -578,7 +570,7 @@ func (app *Application) pulseMoves(ctx context.Context, ref pulseCorpRef, now ti
 // heading into/out of a state.
 func (app *Application) pulseTimers(ctx context.Context, ref pulseCorpRef) []pulseTimer {
 	var structures esi.CorpStructures
-	if !app.loadCorpSnapshot(ctx, ref.reader(pulseStructureRoles...), esi.SnapCorpStructures, &structures) {
+	if !app.LoadSnapshot(ctx, ref.reader(pulseStructureRoles...), esi.SnapCorpStructures, &structures) {
 		return nil
 	}
 	// The same clocks the upkeep module lists (structureClocks).

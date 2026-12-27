@@ -620,7 +620,7 @@ if (typeof module !== "undefined" && module.exports) {
         u.searchParams.delete("share");
         u.searchParams.delete("ship");
       }
-      window.history.replaceState(null, "", u.pathname + u.search + u.hash);
+      window.EveSynapseContent.keepScroll(u.pathname + u.search + u.hash);
     } catch (e) { /* ignore */ }
   }
   function snapState() {
@@ -693,7 +693,6 @@ if (typeof module !== "undefined" && module.exports) {
   // (is-dirty class + " •" marker); the Save button's success
   // handler clears the flag again via clearDirty().
   var dirty = false;
-  var savedAtEl = document.getElementById("fit-saved-at");
   var descInput = document.getElementById("fit-desc");
   var tagsInput = document.getElementById("fit-tags");
   function markDirty() {
@@ -717,8 +716,7 @@ if (typeof module !== "undefined" && module.exports) {
 
   // --- unsaved changes guard ---------------------------------------
   // While the fit has unsaved changes, anything on the page that
-  // would drop them asks first in the page's own popup
-  // (#fit-leave-modal): a link (caught here, before swap.js sees
+  // would drop them asks first: a link (caught here, before swap.js sees
   // it) and opening another fit (Your fits, the Import form, a
   // paste). Escape, the backdrop and Stay keep the fit. The
   // workbench always loads whole, so Back, Forward, reloading,
@@ -726,39 +724,17 @@ if (typeof module !== "undefined" && module.exports) {
   // browsers allow only their own prompt there (beforeunload).
   // Once the reader chooses to go, leaving is set and nothing asks
   // again.
-  var leaveModal = document.getElementById("fit-leave-modal");
   var leaving = false;
-  var leaveGo = null;
-  var leaveCopy = {
-    leave: ["Leave without saving?", "This fit has changes you haven't saved. Leaving now loses them.", "Leave without saving"],
-    replace: ["Open another fit?", "This fit has changes you haven't saved. Opening another fit loses them.", "Open it anyway"]
+  var leaveAsks = {
+    leave: { title: "Leave without saving?", text: "This fit has changes you haven't saved. Leaving now loses them.", yes: "Leave without saving", no: "Stay on this fit" },
+    replace: { title: "Open another fit?", text: "This fit has changes you haven't saved. Opening another fit loses them.", yes: "Open it anyway", no: "Stay on this fit" }
   };
   function holdUnsaved() {
     return dirty && !leaving && !!state.shipTypeId && document.body.contains(editor);
   }
   function askLeave(kind, proceed) {
     if (!holdUnsaved()) { proceed(); return; }
-    var copy = leaveCopy[kind] || leaveCopy.leave;
-    if (!leaveModal || !window.EveSynapseModal) {
-      if (window.confirm(copy[1])) { leaving = true; proceed(); }
-      return;
-    }
-    leaveModal.querySelector("#fit-leave-title").textContent = copy[0];
-    leaveModal.querySelector("#fit-leave-msg").textContent = copy[1];
-    leaveModal.querySelector("[data-fit-leave-go]").textContent = copy[2];
-    leaveGo = proceed;
-    window.EveSynapseModal.open(leaveModal, { onClose: function () { leaveGo = null; } });
-  }
-  if (leaveModal) {
-    leaveModal.querySelector("[data-fit-leave-stay]").addEventListener("click", function () {
-      window.EveSynapseModal.close(leaveModal);
-    });
-    leaveModal.querySelector("[data-fit-leave-go]").addEventListener("click", function () {
-      var go = leaveGo;
-      leaving = true;
-      window.EveSynapseModal.close(leaveModal);
-      if (go) go();
-    });
+    window.EveSynapseContent.ask(leaveAsks[kind], function () { leaving = true; proceed(); });
   }
   // Links: caught in the capture phase, ahead of the page swapper.
   // Going anyway clicks the link again, so it travels exactly as it
@@ -886,8 +862,8 @@ if (typeof module !== "undefined" && module.exports) {
       : { type: "slot", id: typeID, landed: true };
     simulate();
   }
-  // addItemAt inserts one module at a doc-order position (drag
-  // move/swap), replacing the item list wholesale.
+  // setItems replaces the whole item list (a module dragged to another
+  // place, or two swapped).
   function setItems(items) {
     pushHistory();
     state.items = items;
@@ -1334,7 +1310,7 @@ if (typeof module !== "undefined" && module.exports) {
       if (doctrineBtn) { toggleDoctrineBoosts(doctrineBtn); return; }
       // Resolve the control from the nearest carrier, never the raw
       // target: a click on a slot's inner glyph must count as a
-      // click on the slot (only the border used to respond).
+      // click on the slot.
       var ammoClear = t.closest("[data-fit-ammo-clear]");
       if (ammoClear) { setCharge(ammoClear.getAttribute("data-fit-ammo-clear"), 0); return; }
       var ammoReset = t.closest("[data-fit-ammo-reset]");
@@ -1646,7 +1622,7 @@ if (typeof module !== "undefined" && module.exports) {
   }
   // chargeFigs appends a charge row's figures in the fit (DPS, reach,
   // tracking or explosion radius): each its glyph and its value in
-  // its kind's colour.
+  // its kind's color.
   function chargeFigs(box, figs) {
     (figs || []).forEach(function (g) {
       box.appendChild(factEl(g.value, "sug-fig", g.kind, g.label + " " + g.value));
@@ -2672,42 +2648,6 @@ if (typeof module !== "undefined" && module.exports) {
   if (usableChk) usableChk.addEventListener("change", filtersChanged);
   if (metaSel) metaSel.addEventListener("change", filtersChanged);
 
-  // --- your-fits search --------------------------------------------
-  // Finds one of the user's saved fits and loads it into the
-  // editor. With "Include community fits" checked, other users'
-  // public fits appear too (labeled with the author's character
-  // name); loading one forks it as the user's own draft.
-
-  // --- your-fits list search + sort (anchor section) ---------------
-  (function () {
-    var q = document.getElementById("fit-local-q");
-    var sortSel = document.getElementById("fit-local-sort");
-    var list = document.getElementById("fit-local-list");
-    if (!q || !sortSel || !list) return;
-    function apply() {
-      var term = q.value.trim().toLowerCase();
-      var secs = Array.prototype.slice.call(list.querySelectorAll("section[data-fit-name]"));
-      secs.forEach(function (s) {
-        var name = (s.getAttribute("data-fit-name") || "").toLowerCase();
-        var ship = (s.getAttribute("data-fit-ship") || "").toLowerCase();
-        var hit = !term || name.indexOf(term) >= 0 || ship.indexOf(term) >= 0;
-        s.style.display = hit ? "" : "none";
-      });
-      var mode = sortSel.value;
-      var desc = mode.slice(-4) === "desc";
-      var key = mode.split("-")[0];
-      secs.sort(function (a, b) {
-        var x = a.getAttribute("data-fit-" + key) || "";
-        var y = b.getAttribute("data-fit-" + key) || "";
-        var c = x.toLowerCase().localeCompare(y.toLowerCase());
-        return desc ? -c : c;
-      });
-      secs.forEach(function (s) { list.appendChild(s); });
-    }
-    q.addEventListener("input", apply);
-    sortSel.addEventListener("change", apply);
-  })();
-
   // --- Browse pane ---------------------------------------------------
   // The left column's second tab (a fourth view on phones): the
   // market groups of one slot family as a tree, with a search on
@@ -3467,7 +3407,8 @@ if (typeof module !== "undefined" && module.exports) {
     var wb = workbench();
     if (!wb) return;
     var on = phoneOn();
-    var show = FitPhoneViews.sections(fitView);
+    // With no hull there is only the explorer to show.
+    var show = FitPhoneViews.sections(state.shipTypeId ? fitView : "browse");
     function vis(el, want) { if (el) el.classList.toggle("fv-off", on && !want); }
     vis(wb.querySelector(".fit-center"), show.center);
     vis(wb.querySelector(".fit-slots"), show.slots);
@@ -3695,8 +3636,6 @@ if (typeof module !== "undefined" && module.exports) {
     var kb = navigator.keyboard;
     if (kb && kb.unlock) kb.unlock();
   }
-  // openLayer is a modal, drawer, inspector, card or tooltip open
-  // over the editor: Escape closes that before it leaves full screen.
   // --- the stats drawer ---------------------------------------------
   // On a mid-size page the stats open over the ring from the Stats
   // button beside undo (fitting.css); the state lives on the editor,
@@ -3840,6 +3779,8 @@ if (typeof module !== "undefined" && module.exports) {
     ev.preventDefault();
   });
 
+  // openLayer is a modal, drawer, inspector, card or tooltip open
+  // over the editor: Escape closes that before it leaves full screen.
   function openLayer() {
     var sel = "dialog[open], .fit-tip, #fit-modsearch.fit-collapsible.open";
     try { return document.querySelector(sel + ", :popover-open:not(#fit-editor)"); } catch (e) { return document.querySelector(sel); }
@@ -4049,72 +3990,6 @@ if (typeof module !== "undefined" && module.exports) {
     pilotID: pilotID,
     pointShare: pointShare
   };
-})();
-
-// --- My Loadouts: delete confirmation modal ----------------
-// Intercepts .lo-delete-form submissions on /fittings/saved/ and
-// opens the native <dialog id="lo-delete-dialog"> confirmation so
-// deleting a saved EveSynapse fit asks before posting. Without JS,
-// each card's form posts directly to /fittings/delete/.
-(function () {
-  var dlg = document.getElementById("lo-delete-dialog");
-  if (!dlg || typeof dlg.showModal !== "function") return;
-  var msg = document.getElementById("lo-delete-msg");
-  var dlgForm = dlg.querySelector("form");
-  var dlgId = dlgForm ? dlgForm.querySelector('input[name="id"]') : null;
-  var dlgNext = dlgForm ? dlgForm.querySelector('input[name="next"]') : null;
-  if (!msg || !dlgForm || !dlgId) return;
-
-  dlg.addEventListener("close", function () {
-    dlg.returnValue = "";
-  });
-
-  var hasInvoker = typeof HTMLButtonElement !== "undefined" &&
-    "commandForElement" in HTMLButtonElement.prototype;
-  if (!hasInvoker) {
-    var closers = dlg.querySelectorAll('[command="close"]');
-    for (var i = 0; i < closers.length; i++) {
-      closers[i].addEventListener("click", function () {
-        dlg.close();
-      });
-    }
-  }
-
-  var hasClosedBy = typeof HTMLDialogElement !== "undefined" &&
-    "closedBy" in HTMLDialogElement.prototype;
-  if (!hasClosedBy) {
-    var outside = function (e) {
-      var r = dlg.getBoundingClientRect();
-      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-    };
-    var pressedOutside = false;
-    dlg.addEventListener("pointerdown", function (e) {
-      pressedOutside = outside(e);
-    });
-    dlg.addEventListener("pointerup", function (e) {
-      if (pressedOutside && outside(e)) dlg.close();
-      pressedOutside = false;
-    });
-  }
-
-  document.addEventListener("submit", function (ev) {
-    var form = ev.target && ev.target.closest ? ev.target.closest(".lo-delete-form") : null;
-    if (!form) return;
-    var idInput = form.querySelector('input[name="id"]');
-    if (!idInput || !idInput.value) return;
-    ev.preventDefault();
-    var fitName = form.getAttribute("data-fit-delete") || "this fit";
-    var isPublic = form.getAttribute("data-fit-public") === "1";
-    msg.textContent = isPublic
-      ? 'Delete "' + fitName + '"? This removes the saved fit, its public page, and its ratings, and cannot be undone.'
-      : 'Delete "' + fitName + '"? This removes the saved fit from EveSynapse and cannot be undone.';
-    dlgId.value = idInput.value;
-    if (dlgNext) {
-      var nextInput = form.querySelector('input[name="next"]');
-      if (nextInput && nextInput.value) dlgNext.value = nextInput.value;
-    }
-    dlg.showModal();
-  });
 })();
 
 // --- read-only workbench tooltips ---------------------------

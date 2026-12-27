@@ -4,13 +4,14 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/mail"
-	"evesynapse/internal/app/module"
-	db "evesynapse/internal/db/sqlc"
-	"evesynapse/internal/esi"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
+
+	"evesynapse/internal/app/mail"
+	"evesynapse/internal/app/module"
+	"evesynapse/internal/esi"
 )
 
 // TestDefaultBuildEnablesModules: the default build compiles in every
@@ -100,18 +101,8 @@ func TestModuleDeclarations(t *testing.T) {
 	if !ok || def.Title != "PI Planner" {
 		t.Fatalf("moduleByID(piplanner) = %+v, %v", def, ok)
 	}
-	if got := def.requiredScopes(); len(got) != 0 {
-		t.Errorf("piplanner requires scopes %v, want none", got)
-	}
-	st := def.statusFor(map[string]bool{})
-	if st.State != moduleLimited || len(st.MissingOptional) != 1 || st.MissingOptional[0].Scope != planetScope {
-		t.Errorf("piplanner without the planets scope: %+v, want limited by %s", st, planetScope)
-	}
-	if st := def.statusFor(map[string]bool{planetScope: true}); st.State != moduleEnabled {
-		t.Errorf("piplanner with the planets scope: %+v, want enabled", st)
-	}
-	if _, ok := characterModuleStates(db.Character{})["piplanner"]; !ok {
-		t.Error("characterModuleStates omits the registered module")
+	if len(def.Scopes) != 1 || def.Scopes[0].Scope != planetScope || !def.Scopes[0].Optional {
+		t.Errorf("piplanner scopes = %+v, want %s as its one extra", def.Scopes, planetScope)
 	}
 }
 
@@ -154,16 +145,15 @@ func TestModuleNavKeepsItsPlace(t *testing.T) {
 	follows("market", "/market/scanner/", "/market/ideas/")
 	follows("market", "/market/tradefinder/", "/market/scanner/")
 	follows("market", "/market/restock/", "/market/tradefinder/")
-	follows("market", "/market/leaderboard/", "/profit/")
-	follows("market", "/profit/", "/market/restock/")
-	follows("market", "/contracts/", "/orders/")
+	follows("market", "/market/leaderboard/", "/market/restock/")
+	follows("pilot", "/contracts/", "/orders/")
 
 	// The whole pilot, market and tools menus, in their
 	// order. Appraisal sits under Tools, after the Item Browser.
 	follows("tools", "/market/appraise/", "/items/")
 	for section, want := range map[string][]string{
-		"pilot":  {"/character/", "/characters/", "/skills/plans", "/assets/", "/wallet/", "/mail/", "/calendar/", "/contacts/", "/killmails/"},
-		"market": {"/market/", "/contracts/search/", "/market/abyssal/", "/market/trends/", "/market/heatmap/", "/market/lp/", "/market/baskets/", "/market/ideas/", "/market/scanner/", "/market/tradefinder/", "/market/restock/", "/profit/", "/market/leaderboard/", "/orders/", "/contracts/"},
+		"pilot":  {"/character/", "/characters/", "/skills/plans", "/assets/", "/orders/", "/contracts/", "/wallet/", "/mail/", "/calendar/", "/contacts/", "/profit/", "/killmails/"},
+		"market": {"/market/", "/contracts/search/", "/market/abyssal/", "/market/trends/", "/market/heatmap/", "/market/lp/", "/market/baskets/", "/market/ideas/", "/market/scanner/", "/market/tradefinder/", "/market/restock/", "/market/leaderboard/"},
 		"tools":  {"/items/", "/market/appraise/"},
 	} {
 		var got []string
@@ -277,12 +267,7 @@ func TestModuleOnlyFeaturesHaveNoManifestEntry(t *testing.T) {
 // module reads only where the module is built in.
 func TestKindsOfAbsentModulesAreNotFetched(t *testing.T) {
 	has := func(kinds []string, want string) bool {
-		for _, k := range kinds {
-			if k == want {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(kinds, want)
 	}
 	withModules(t)
 	if has(commsSnapshotKinds(), esi.SnapMail) || has(commsSnapshotKinds(), esi.SnapContacts) || has(economySnapshotKinds(), esi.SnapContracts) {

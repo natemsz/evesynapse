@@ -2,13 +2,13 @@ package wallet
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/humanize"
 	"net/http"
 	"strconv"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -60,7 +60,7 @@ type walletView struct {
 	Journal       module.EconSectionState
 	JournalRows   []walletJournalRow
 	JournalPager  *module.PageNav
-	JournalRanges []walletChip // the time range, again in the journal's bar
+	JournalRanges []module.NavLink // the time range, again in the journal's bar
 	Txns          module.EconSectionState
 	TxnRows       []walletTxnRow
 	TxnsPager     *module.PageNav
@@ -68,7 +68,7 @@ type walletView struct {
 	// The summary, the flow, the filters and the open trade
 	// (shape.go).
 	Tiles         []walletTile
-	Ranges        []walletChip
+	Ranges        []module.NavLink
 	FormatHref    string
 	FormatLabel   string
 	Sources       []walletFlowLine
@@ -79,7 +79,7 @@ type walletView struct {
 	BestSeller    string
 	BestSellerID  int64
 	BestSellerISK string
-	Chips         []walletChip
+	Chips         []module.NavLink
 	RefLabel      string
 	RefClear      string
 	Filtered      bool
@@ -116,7 +116,7 @@ func (app *mod) handleWallet(w http.ResponseWriter, r *http.Request) {
 
 	// Balance header reuses the existing wallet snapshot.
 	var balance float64
-	if app.deps.LoadCorpSnapshot(ctx, active.CharacterID, esi.SnapWallet, &balance) {
+	if app.deps.LoadSnapshot(ctx, active.CharacterID, esi.SnapWallet, &balance) {
 		view.Balance = esi.FormatISK(balance)
 		view.BalanceOK = true
 	}
@@ -151,7 +151,7 @@ func (app *mod) handleWallet(w http.ResponseWriter, r *http.Request) {
 			desc := e.Description
 			if e.Reason != "" {
 				if desc != "" {
-					desc += " — "
+					desc += " · "
 				}
 				desc += e.Reason
 			}
@@ -212,7 +212,7 @@ func (app *mod) handleWallet(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		var b float64
-		if app.deps.LoadCorpSnapshot(ctx, l.ID, esi.SnapWallet, &b) {
+		if app.deps.LoadSnapshot(ctx, l.ID, esi.SnapWallet, &b) {
 			total += b
 		}
 	}
@@ -276,7 +276,7 @@ func (app *mod) handleWalletGraphFragment(w http.ResponseWriter, r *http.Request
 		return
 	}
 	var journal esi.WalletJournal
-	loaded := app.deps.LoadCorpSnapshot(ctx, active.CharacterID, esi.SnapWalletJournal, &journal)
+	loaded := app.deps.LoadSnapshot(ctx, active.CharacterID, esi.SnapWalletJournal, &journal)
 	if !loaded {
 		journal = nil
 	}

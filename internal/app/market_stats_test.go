@@ -11,7 +11,6 @@ import (
 	"context"
 	"encoding/json"
 	"io"
-	"math"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -93,30 +92,25 @@ func TestTrimSideKeepsOrdersNearTheAnchor(t *testing.T) {
 		{"bids with a bait on top", []float64{500, 4.5, 4, 3.5, 3}, 0, 3.75, 4, false, true},
 	}
 	for _, c := range cases {
-		got := trimSide(c.prices, c.anchor)
+		got := trimSorted(len(c.prices), func(i int) float64 { return c.prices[i] }, c.anchor)
 		if got.Median != c.median || got.Kept != c.kept || got.Far != c.far || got.BestFar != c.bestFar {
-			t.Errorf("%s: trimSide = %+v, want median %v kept %d far %v bestFar %v",
+			t.Errorf("%s: trimSorted = %+v, want median %v kept %d far %v bestFar %v",
 				c.name, got, c.median, c.kept, c.far, c.bestFar)
 		}
 	}
 }
 
-// The stat pack's per-side set: extremes on the right ends, the
-// five-percent edge on the best side, and the population mean and
-// deviation per order row.
+// The stat pack's per-side set has its extremes on the right ends.
 func TestSummarizeSide(t *testing.T) {
 	if got := summarizeSide(nil, false, 0); got != (sideStats{}) {
 		t.Fatalf("empty side = %+v, want zero", got)
 	}
 	sell := summarizeSide([]float64{8, 4, 6, 2}, false, 0)
-	if sell.Best != 2 || sell.Far != 8 || sell.P5 != 2 || sell.Avg != 5 || sell.Orders != 4 {
+	if sell.Best != 2 || sell.Far != 8 || sell.Orders != 4 || sell.Low90 != 2 || sell.High90 != 8 {
 		t.Errorf("sell side = %+v", sell)
 	}
-	if want := math.Sqrt(5); math.Abs(sell.StdDev-want) > 1e-9 {
-		t.Errorf("sell stddev = %v, want %v", sell.StdDev, want)
-	}
 	buy := summarizeSide([]float64{2, 8, 4, 6}, true, 0)
-	if buy.Best != 8 || buy.Far != 2 || buy.P5 != 8 || buy.Median != 5 {
+	if buy.Best != 8 || buy.Far != 2 || buy.Median != 5 {
 		t.Errorf("buy side = %+v", buy)
 	}
 }
@@ -177,13 +171,13 @@ func TestMarketPageHonestPrices(t *testing.T) {
 	mustContain(t, "/market/ honest prices", body,
 		`class="charselector regionselector"`,
 		`class="info-link" href="/items/type/34/"`,
-		`class="kpis mkt-kpis"`,
-		`kpi-k">Best sell`,
+		`class="l-split mkt-figures"`,
+		`l-stat-label">Best sell`,
 		"4.00 <small>ISK</small>",
-		`kpi-k">Best buy`,
+		`l-stat-label">Best buy`,
 		"500.00 <small>ISK</small>",
-		`kpi-k">VWAP (7d)`,
-		`kpi-k">Estimated value`,
+		`l-stat-label">VWAP (7d)`,
+		`l-stat-label">Estimated value`,
 		// Nothing has been swept, so there is no value yet: a best
 		// sell is never one.
 		"No house estimate available",

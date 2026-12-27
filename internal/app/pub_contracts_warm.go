@@ -33,16 +33,17 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"net/http"
 	"sync"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
-
-	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -185,13 +186,11 @@ func (app *Application) fetchPublicWindows(ctx context.Context, paths []string, 
 		window := make([]publicAnswer, n)
 		var wg sync.WaitGroup
 		for i := range window {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				defer recoverWorkerPanic("public contract read")
 				window[i].err = errPublicReadLost
 				window[i].body, _, window[i].err = app.esi.FetchRaw(ctx, "", paths[start+i])
-			}()
+			})
 		}
 		wg.Wait()
 		answers = append(answers, window...)
@@ -353,7 +352,7 @@ func (app *Application) warmPublicContractBids(ctx context.Context, allowance *f
 			logging.Errorf("worker: public contracts: bids %d: store: %v", contractID, err)
 			continue
 		}
-		app.recordMarketFetch(ctx, kind, fetchStateOK, "")
+		app.recordMarketFetch(ctx, kind, module.FetchStateOK, "")
 		stored++
 	}
 	return stored, false
@@ -389,12 +388,6 @@ func (app *Application) storePublicContractBids(ctx context.Context, contractID 
 	return nil
 }
 
-// warmAbyssalProbes probes singleton items no probe has
-// ever touched whose type a mutaplasmid can produce, newest
-// listing first. Every outcome is stored: a dynamic hit
-// opens the instance's corpus row and its sighting for the
-// listing that surfaced it; a 404 means the instance is
-// gone or was never dynamic, and is never asked about again.
 // abyssalProbeFullEvery is how often the probe pass reads every live
 // listing. Between full reads it reads only the listings whose items
 // were stored since its last read, the only place a new candidate can
@@ -470,6 +463,12 @@ func (app *Application) abyssalProbeCandidates(ctx context.Context, full bool) (
 	return out, nil
 }
 
+// warmAbyssalProbes probes singleton items no probe has
+// ever touched whose type a mutaplasmid can produce, newest
+// listing first. Every outcome is stored: a dynamic hit
+// opens the instance's corpus row and its sighting for the
+// listing that surfaced it; a 404 means the instance is
+// gone or was never dynamic, and is never asked about again.
 func (app *Application) warmAbyssalProbes(ctx context.Context, allowance *fetchBudget) (stored int, limited bool) {
 	start := time.Now()
 	full := app.abyssalProbeScan.fullDue(start)

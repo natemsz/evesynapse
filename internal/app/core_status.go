@@ -7,14 +7,15 @@ package app
 
 import (
 	"context"
-	json "github.com/goccy/go-json"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -89,15 +90,15 @@ type statusCache struct {
 	mu       sync.Mutex
 	at       time.Time
 	body     []byte
-	throttle *anonThrottle
+	throttle *module.Throttle
 	once     sync.Once
 }
 
 // statusThrottle is the summary's per-address throttle, made on
 // first use (the test rig builds an Application without New).
-func (app *Application) statusThrottle() *anonThrottle {
+func (app *Application) statusThrottle() *module.Throttle {
 	app.status.once.Do(func() {
-		app.status.throttle = newAnonThrottle(statusPerMinute, statusBurst)
+		app.status.throttle = module.NewThrottle(statusPerMinute, statusBurst)
 	})
 	return app.status.throttle
 }
@@ -111,8 +112,8 @@ func (app *Application) handleStatus(w http.ResponseWriter, r *http.Request) {
 		h.Set("Access-Control-Allow-Origin", origin)
 		h.Set("Vary", "Origin")
 	}
-	if ok, wait := app.statusThrottle().allow(clientAddr(r)); !ok {
-		h.Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
+	if ok, wait := app.statusThrottle().Allow(module.ClientAddr(r)); !ok {
+		module.RetryAfter(w, wait)
 		http.Error(w, "Too many requests.", http.StatusTooManyRequests)
 		return
 	}
@@ -164,10 +165,7 @@ func (app *Application) buildStatus(ctx context.Context, now time.Time) statusSu
 	add := func(id, state string, since time.Time) {
 		svc := statusService{ID: id, State: state}
 		if !since.IsZero() {
-			age := int64(now.Sub(since) / time.Second)
-			if age < 0 {
-				age = 0
-			}
+			age := max(int64(now.Sub(since)/time.Second), 0)
 			svc.Age = &age
 		}
 		s.Services = append(s.Services, svc)
@@ -216,52 +214,34 @@ func (app *Application) statusDatabase(ctx context.Context) bool {
 	return app.pool.Ping(pingCtx) == nil
 }
 
-// statusWorker is the worker's last cycle start, under the same
-// stall limit /healthz uses. A worker that has not run yet is
-// measured from startup, without an age of its own.
+// statusWorker is the worse of the two 60s workers (characters, main)
+// and the older of their last cycle starts, under the same stall limit
+// /healthz uses. One that has not run yet is measured from startup,
+// without an age of its own.
 func (app *Application) statusWorker(now time.Time) (string, time.Time) {
 	st := app.snapshotWorkerStatus()
-	if st.hasSubWorkerActivity() {
-		worst := statusOK
-		var oldest time.Time
-		zeroDown := false
-		for _, last := range []time.Time{st.Characters.LastRunAt, st.Main.LastRunAt} {
-			from := last
-			if from.IsZero() {
-				from = app.startedAt
-			}
-			state := statusOK
-			switch idle := now.Sub(from); {
-			case idle > workerStallAfter:
-				state = statusDown
-				if last.IsZero() {
-					zeroDown = true
-				}
-			case idle > workerLagAfter:
-				state = statusDegraded
-			}
-			worst = worseStatus(worst, state)
-			if !last.IsZero() && (oldest.IsZero() || last.Before(oldest)) {
-				oldest = last
-			}
+	worst := statusOK
+	var oldest time.Time
+	for _, last := range []time.Time{st.Characters.LastRunAt, st.Main.LastRunAt} {
+		from := last
+		if from.IsZero() {
+			from = app.startedAt
 		}
-		if zeroDown {
+		idle := now.Sub(from)
+		if last.IsZero() && idle > workerStallAfter {
 			return statusDown, time.Time{}
 		}
-		return worst, oldest
+		switch {
+		case idle > workerStallAfter:
+			worst = statusDown
+		case idle > workerLagAfter:
+			worst = worseStatus(worst, statusDegraded)
+		}
+		if !last.IsZero() && (oldest.IsZero() || last.Before(oldest)) {
+			oldest = last
+		}
 	}
-	last := st.LastRunAt
-	from := last
-	if from.IsZero() {
-		from = app.startedAt
-	}
-	switch idle := now.Sub(from); {
-	case idle > workerStallAfter:
-		return statusDown, last
-	case idle > workerLagAfter:
-		return statusDegraded, last
-	}
-	return statusOK, last
+	return worst, oldest
 }
 
 // statusNotifications is the notifications pass: the last finished
@@ -359,7 +339,7 @@ func (app *Application) statusMarket(ctx context.Context, now time.Time, dbUp bo
 	var stalest time.Time
 	done := 0
 	for _, row := range rows {
-		if row.State != fetchStateOK {
+		if row.State != module.FetchStateOK {
 			continue // a sweep under way or retrying: its last success is unknown here
 		}
 		done++

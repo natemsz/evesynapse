@@ -46,10 +46,6 @@ func (f *notifyFixture) badge(cookie *http.Cookie, etag string) *httptest.Respon
 	return rec
 }
 
-// TestNotifyBadgeEndpoint: an open page gets the icon's contents, the
-// same ones a page load draws; an unchanged icon is answered with no
-// body; a new notification changes the answer; and a visitor who is
-// not signed in gets nothing that could be taken for an icon.
 // TestNotifyKindWordingComplete: every kind the registry can
 // produce has flyout wording, so a badge row can never render as
 // a bare count.
@@ -62,6 +58,10 @@ func TestNotifyKindWordingComplete(t *testing.T) {
 	}
 }
 
+// TestNotifyBadgeEndpoint: an open page gets the icon's contents, the
+// same ones a page load draws; an unchanged icon is answered with no
+// body; a new notification changes the answer; and a visitor who is
+// not signed in gets nothing that could be taken for an icon.
 func TestNotifyBadgeEndpoint(t *testing.T) {
 	f := newNotifyFixture(t)
 	cookie := sessionCookie(t, f.app, f.userID, f.ch.CharacterID, f.ch.Name)

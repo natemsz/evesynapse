@@ -1,16 +1,21 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"sync"
 	"time"
 
 	"evesynapse/internal/app/industryfac"
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/fitview"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/reactionplan"
 )
 
@@ -183,16 +188,16 @@ func buildReactionsWidget(ctx context.Context, app *Application, in *widgetInput
 					Runs:       max(int64(1), j.Runs),
 					Ready:      state == "ready",
 					EndRaw:     j.EndDate,
-					Ends:       formatFinish(j.EndDate),
+					Ends:       humanize.MomentOf(j.EndDate),
 					ReplanHref: fmt.Sprintf("/industry/reactions/plan/?target=%d&mode=runs&runs=%d", nameID, max(int64(1), j.Runs)),
 				}
-				row.end, _ = parseRFC3339(j.EndDate)
+				row.end, _ = module.ParseRFC3339(j.EndDate)
 				if row.Ready {
 					ready++
 				} else {
 					running++
 					if !row.end.IsZero() {
-						row.Left = humanDuration(row.end.Sub(now))
+						row.Left = humanize.Duration(row.end.Sub(now))
 					}
 				}
 				nameIDs = append(nameIDs, nameID)
@@ -201,7 +206,7 @@ func buildReactionsWidget(ctx context.Context, app *Application, in *widgetInput
 		}
 		if b.skillsKnown {
 			v.Known = true
-			sk := briefingSkillLevels(b.skills)
+			sk := fitview.ActiveSkillLevels(b.skills)
 			m := slotMaxFor(sk)[slotReactions]
 			have += m
 			lv := sk[reactionplan.ReactionsSkill]
@@ -302,7 +307,7 @@ func buildReactionsWidget(ctx context.Context, app *Application, in *widgetInput
 		v.Empty = wEmpty{Text: "No reaction jobs running.", Step: "Pick a formula in the Reaction Screener.", Href: "/industry/reactions/"}
 	}
 	if skillsMissing > 0 && len(v.Slots) > 0 {
-		v.Note = fmt.Sprintf("Slots leave out %d character%s whose skills have not synced.", skillsMissing, pluralSuffix(skillsMissing))
+		v.Note = fmt.Sprintf("Slots leave out %d character%s whose skills have not synced.", skillsMissing, humanize.PluralSuffix(skillsMissing))
 	}
 	return v
 }
@@ -410,7 +415,6 @@ func (app *Application) topReactionFormulas(ctx context.Context, userID int64, c
 	var ranked []reactionHomeFormula
 	for _, r := range frows {
 		f := &reactionplan.Formula{
-			FormulaTypeID:   r.BlueprintTypeID,
 			ProductTypeID:   r.ProductTypeID,
 			ProductQuantity: r.ProductQuantity,
 			TimeSeconds:     r.ManufacturingTimeSeconds,
@@ -434,7 +438,7 @@ func (app *Application) topReactionFormulas(ctx context.Context, userID int64, c
 			rate:    e.ISKPerSlotDay,
 		})
 	}
-	sort.SliceStable(ranked, func(i, j int) bool { return ranked[i].rate > ranked[j].rate })
+	slices.SortStableFunc(ranked, func(a, b reactionHomeFormula) int { return cmp.Compare(b.rate, a.rate) })
 	if len(ranked) > 8 {
 		ranked = ranked[:8]
 	}

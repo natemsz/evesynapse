@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/tradefees"
@@ -19,7 +20,8 @@ import (
 // redirect from the /ships/{id}/ address.
 // ---------------------------------------------------------------------------
 
-// publicHubRegions are the market hubs shown on item pages, matched by region name so no region ID is hardcoded.
+// publicHubRegions are the market hubs shown on item pages, matched by region
+// name so no region ID is hardcoded.
 var publicHubRegions = []string{"The Forge", "Domain", "Sinq Laison", "Metropolis", "Heimatar"}
 
 type publicHubPrice struct {
@@ -60,7 +62,7 @@ func (app *Application) publicTypeMarket(ctx context.Context, typeID int64) (hub
 			if name, ok := marketStaticRegionName(row.RegionID); ok {
 				region = name
 			} else {
-				region = "Region #" + idString(row.RegionID)
+				region = "Region #" + module.IDString(row.RegionID)
 			}
 		}
 		if !want[region] && row.RegionID != globalMarketRegion {

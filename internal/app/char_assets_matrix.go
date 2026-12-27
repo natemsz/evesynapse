@@ -1,19 +1,22 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"html/template"
 	"math"
 	"net/http"
 	"net/url"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
 )
@@ -43,7 +46,7 @@ type assetDirEntry struct {
 	LocationID int64
 	All        bool // the global row: every place in scope summed
 	Title      string
-	Loc        placeRef
+	Loc        module.PlaceRef
 	SecKnown   bool
 	SecText    string
 	SecTier    int
@@ -54,9 +57,9 @@ type assetDirEntry struct {
 	Value      float64
 	volume     float64 // folded top-level volume; the matrix header reads it
 	ValueText  string
-	HasValue   bool  // at least one stack here has a house price
-	Unpriced   int64 // stacks no house price could value
-	ShareClass string
+	HasValue   bool    // at least one stack here has a house price
+	Unpriced   int64   // stacks no house price could value
+	Share      float64 // of the richest place, percent
 	Selected   bool
 	Href       string
 }
@@ -90,15 +93,6 @@ type assetScopeSelector struct {
 	BestOn     bool
 	BestHref   string
 	Info       string
-}
-
-// assetTab is one hangar division pill of the matrix.
-type assetTab struct {
-	ID     string
-	Label  string
-	Count  int
-	Active bool
-	Href   string
 }
 
 // assetCanCard is one container at the selected place, drawn as a
@@ -218,9 +212,9 @@ type assetInspector struct {
 type assetMatrix struct {
 	Global     bool
 	Title      string
-	CrumbLoc   string   // the selected place's name, for the breadcrumb (Title becomes the can's name inside one)
-	ListHref   string   // back to the directory state: no place, container or search picked
-	Loc        placeRef // Title classified for the link policy
+	CrumbLoc   string          // the selected place's name, for the breadcrumb (Title becomes the can's name inside one)
+	ListHref   string          // back to the directory state: no place, container or search picked
+	Loc        module.PlaceRef // Title classified for the link policy
 	SecKnown   bool
 	SecText    string
 	SecTier    int
@@ -229,13 +223,13 @@ type assetMatrix struct {
 	VolumeText string
 	ValueText  string
 	Unpriced   int64
-	Tabs       []assetTab
+	Tabs       []module.NavLink
 	Cans       []assetCanCard
 	CansStacks int
 	InCan      string // the drilled-into container's name, when in one
 	CanBack    string // href out of the container
 	Rows       []assetMatrixRow
-	Pager      *pageNav
+	Pager      *module.PageNav
 	Sort       string
 	SortDir    string // "asc" or "desc"
 	SortHrefs  map[string]string
@@ -250,38 +244,29 @@ type assetSearch struct {
 	Characters  int // characters with at least one hit
 	Only        bool
 	Rows        []assetMatrixRow
-	Pager       *pageNav
+	Pager       *module.PageNav
 	Sort        string
 	SortDir     string
 	SortHrefs   map[string]string
 	Inspector   *assetInspector
 }
 
-// assetFilterChip is one saved quick filter on the page.
-type assetFilterChip struct {
-	Name string
-	Href string
-}
-
 // assetsPageView is the Assets page body.
 type assetsPageView struct {
-	Loaded     bool
-	Deep       bool // a place, container or search is picked, so a phone shows the main pane instead of the directory
-	Warming    bool
-	Syncing    []string // characters in scope whose first sync has not landed
-	Stacks     int64
-	TotalItems int64
-	Places     int
-	TotalText  string // the account's total estimated value, from the stored fold
-	HasTotal   bool
-	ActingName string
-	ScopeAll   bool
-	Selector   assetScopeSelector
-	Directory  []assetDirEntry
-	Matrix     *assetMatrix
-	Search     *assetSearch
-	Filters    []assetFilterChip
-	// The state the save-filter form carries.
+	Loaded    bool
+	Deep      bool // a place, container or search is picked, so a phone shows the main pane instead of the directory
+	Warming   bool
+	Syncing   []string // characters in scope whose first sync has not landed
+	ItemsText string   // how many items, with separators
+	Places    int
+	TotalText string // the account's total estimated value, from the stored fold
+	HasTotal  bool
+	Selector  assetScopeSelector
+	Directory []assetDirEntry
+	Matrix    *assetMatrix
+	Search    *assetSearch
+	Saved     module.SavedViews
+	// The state the search form carries.
 	FormQuery     string
 	FormTab       string
 	FormScope     string
@@ -320,22 +305,7 @@ func (st assetPageState) inScope(id int64) bool {
 	if st.scopeAll {
 		return true
 	}
-	for _, s := range st.scopeIDs {
-		if s == id {
-			return true
-		}
-	}
-	return false
-}
-
-// joinIDList renders a character ID set the way the scope
-// parameter carries it: comma-separated.
-func joinIDList(ids []int64) string {
-	parts := make([]string, len(ids))
-	for i, id := range ids {
-		parts[i] = strconv.FormatInt(id, 10)
-	}
-	return strings.Join(parts, ",")
+	return slices.Contains(st.scopeIDs, id)
 }
 
 // scopeParam is the scope parameter's value for the current
@@ -345,7 +315,7 @@ func (st assetPageState) scopeParam() string {
 	if !st.scopeAll && len(st.scopeIDs) == 0 {
 		return "none"
 	}
-	return joinIDList(st.scopeIDs)
+	return module.JoinIDs(st.scopeIDs)
 }
 
 var assetTabs = []struct{ id, label string }{
@@ -378,7 +348,7 @@ func parseAssetPageState(q url.Values, characters []db.Character, active db.Char
 		// a lone ID is the one-character case. Unknown IDs drop out, and a set covering the
 		// whole account (or nothing valid) reads as all.
 		picked := make(map[int64]bool)
-		for _, part := range strings.Split(s, ",") {
+		for part := range strings.SplitSeq(s, ",") {
 			if id, err := strconv.ParseInt(strings.TrimSpace(part), 10, 64); err == nil {
 				picked[id] = true
 			}
@@ -394,7 +364,7 @@ func parseAssetPageState(q url.Values, characters []db.Character, active db.Char
 			st.scopeIDs = nil
 		}
 	}
-	// The search form's Only box, kept from the old page: it
+	// The search form's Only box: it
 	// narrows the scope to the acting character.
 	if q.Get("only") == "1" {
 		st.scopeAll, st.scopeIDs = false, []int64{active.CharacterID}
@@ -575,15 +545,6 @@ func (app *Application) handleAssets(w http.ResponseWriter, r *http.Request) {
 	} else if sid := sessionCharID(app.sessions, ctx); sid == 0 || !pick(sid) {
 		active = characters[0]
 	}
-	for _, ch := range characters {
-		data.AssetsChars = append(data.AssetsChars, assetCharLink{
-			ID:     ch.CharacterID,
-			Name:   ch.Name,
-			Active: ch.CharacterID == active.CharacterID,
-			Image:  portraitURL(ch.CharacterID, 64),
-		})
-	}
-
 	data.Assets = app.buildAssetsPage(ctx, userID, characters, active, r.URL.Query())
 	app.attachAssetSparks(ctx, data.Assets)
 	app.render(ctx, w, http.StatusOK, "assets.html", data)
@@ -593,7 +554,6 @@ func (app *Application) handleAssets(w http.ResponseWriter, r *http.Request) {
 func (app *Application) buildAssetsPage(ctx context.Context, userID int64, characters []db.Character, active db.Character, q url.Values) *assetsPageView {
 	st := parseAssetPageState(q, characters, active)
 	view := &assetsPageView{
-		ActingName: active.Name, ScopeAll: st.scopeAll,
 		Deep:          st.loc != "" || st.can != 0 || st.ship != 0 || st.item != 0 || st.query != "",
 		BuyBasis:      st.buyBasis,
 		BasisMarkHref: st.href(map[string]string{"basis": ""}),
@@ -639,15 +599,17 @@ func (app *Application) buildAssetsPage(ctx context.Context, userID int64, chara
 	view.Selector = buildScopeSelector(characters, charScope{all: st.scopeAll, ids: st.scopeIDs}, func(scope string) string {
 		return st.href(map[string]string{"scope": scope, "can": "", "ship": "", "item": ""})
 	})
-	for _, f := range app.assetFiltersFor(ctx, userID) {
-		view.Filters = append(view.Filters, assetFilterChip{Name: f.Name, Href: f.href()})
-	}
 	view.FormQuery = st.query
 	view.FormTab = st.tab
 	if st.scopeAll {
 		view.FormScope = "all"
 	} else {
 		view.FormScope = st.scopeParam()
+	}
+	view.Saved = module.SavedViews{Label: "My filters", One: "filter", Path: "/assets/filters", Save: "+ Save current view",
+		Shown: url.Values{"q": {st.query}, "tab": {st.tab}, "scope": {view.FormScope}}}
+	for _, f := range app.assetFiltersFor(ctx, userID) {
+		view.Saved.Views = append(view.Saved.Views, module.NavLink{Label: f.Name, Href: f.href()})
 	}
 
 	// Fast path: when browsing (not searching) and every synced
@@ -694,7 +656,7 @@ func (app *Application) buildAssetsPage(ctx context.Context, userID int64, chara
 		view.Directory = app.buildAssetDirectoryFromStore(ctx, userID, syncedChars, st)
 		for _, e := range view.Directory {
 			if e.All {
-				view.Stacks, view.TotalItems = e.Stacks, e.Items
+				view.ItemsText = esi.FormatInt(e.Items)
 				if e.HasValue {
 					view.TotalText, view.HasTotal = e.ValueText, true
 				}
@@ -730,14 +692,14 @@ func (app *Application) buildAssetsPage(ctx context.Context, userID int64, chara
 	if st.query != "" {
 		priced = assetSearchPricedItems(datas, st.query)
 	}
-	lk := app.buildAssetLookupsPriced(ctx, allItems, priced, st.buyBasis, 0)
+	lk := app.buildAssetLookupsPriced(ctx, allItems, priced, st.buyBasis)
 
 	// The directory, from the stored folds with a counts-only
 	// fallback for characters whose first fold has not landed.
 	view.Directory = app.buildAssetDirectory(ctx, userID, datas, st, lk)
 	for _, e := range view.Directory {
 		if e.All {
-			view.Stacks, view.TotalItems = e.Stacks, e.Items
+			view.ItemsText = esi.FormatInt(e.Items)
 			if e.HasValue {
 				view.TotalText, view.HasTotal = e.ValueText, true
 			}
@@ -757,14 +719,14 @@ func (app *Application) buildAssetsPage(ctx context.Context, userID int64, chara
 // buildAssetLookupsForItems builds bounded type and item-aware
 // abyssal lookups for a specific slice of assets (used by search,
 // ship inspector, and unfolded character fallback).
-func (app *Application) buildAssetLookupsForItems(ctx context.Context, items []esi.Asset, buyBasis bool, queueFor int64) assetLookups {
-	return app.buildAssetLookupsPriced(ctx, items, items, buyBasis, queueFor)
+func (app *Application) buildAssetLookupsForItems(ctx context.Context, items []esi.Asset, buyBasis bool) assetLookups {
+	return app.buildAssetLookupsPriced(ctx, items, items, buyBasis)
 }
 
 // buildAssetLookupsPriced is buildAssetLookupsForItems with prices and
 // abyssal rolls read for priced alone (a subset of items): the type
 // facts (ship, volume, group, meta, category) still cover every item.
-func (app *Application) buildAssetLookupsPriced(ctx context.Context, items, priced []esi.Asset, buyBasis bool, queueFor int64) assetLookups {
+func (app *Application) buildAssetLookupsPriced(ctx context.Context, items, priced []esi.Asset, buyBasis bool) assetLookups {
 	typeSet := make(map[int64]bool)
 	for _, it := range items {
 		typeSet[it.TypeID] = true
@@ -785,7 +747,7 @@ func (app *Application) buildAssetLookupsPriced(ctx context.Context, items, pric
 	if err != nil {
 		logging.Errorf("assets: prices: %v", err)
 	}
-	abyssals := app.loadAssetAbyssals(ctx, priced, pricedTypes, queueFor)
+	abyssals := app.loadAssetAbyssals(ctx, priced, pricedTypes, 0)
 	now := time.Now().UTC()
 
 	typePrice := func(typeID int64) (float64, bool) {
@@ -944,7 +906,7 @@ func (app *Application) buildAssetDirectory(ctx context.Context, userID int64, d
 		}
 	}
 
-	placeMemo := make(map[int64]placeRef)
+	placeMemo := make(map[int64]module.PlaceRef)
 	entries := make([]assetDirEntry, 0, len(byLoc))
 	var maxValue float64
 	for _, locID := range locOrder {
@@ -955,17 +917,16 @@ func (app *Application) buildAssetDirectory(ctx context.Context, userID int64, d
 		title := app.assetLocationTitle(ctx, locID, a.locType, nil, func(typeID int64) string {
 			return fmt.Sprintf("Type #%d", typeID)
 		}, nil)
-		// Titles read type names from the same caches the old page
-		// used; an item-parented place cannot occur at the top
-		// level, so the name lookup above is never the answer.
+		// An item-parented place cannot occur at the top level, so
+		// the name lookup above is never the answer.
 		e := assetDirEntry{
 			LocationID: locID, Title: title,
 			Stacks: a.stacks, Ships: a.ships, Items: a.items,
 			Value: a.value, volume: a.volume, HasValue: a.priced > 0, Unpriced: a.stacks - a.priced,
 		}
-		e.Loc = app.linkPlaceMemo(ctx, placeMemo, locID, title)
+		e.Loc = app.LinkPlaceMemo(ctx, placeMemo, locID, title)
 		if a.priced > 0 {
-			e.ValueText = assetISK(a.value)
+			e.ValueText = humanize.ISKCompact(a.value)
 		}
 		if sysID, ok := app.assetLocationSystem(ctx, locID, a.locType); ok {
 			if text, tier, known := app.SystemSecurity(ctx, sysID); known {
@@ -977,20 +938,12 @@ func (app *Application) buildAssetDirectory(ctx context.Context, userID int64, d
 		}
 		entries = append(entries, e)
 	}
-	sort.Slice(entries, func(i, j int) bool {
-		if entries[i].Value != entries[j].Value {
-			return entries[i].Value > entries[j].Value
-		}
-		if entries[i].Stacks != entries[j].Stacks {
-			return entries[i].Stacks > entries[j].Stacks
-		}
-		return entries[i].Title < entries[j].Title
+	slices.SortFunc(entries, func(a, b assetDirEntry) int {
+		return cmp.Or(cmp.Compare(b.Value, a.Value), cmp.Compare(b.Stacks, a.Stacks), cmp.Compare(a.Title, b.Title))
 	})
 	for i := range entries {
-		if maxValue > 0 && entries[i].Value > 0 {
-			entries[i].ShareClass = pctWidthClass(entries[i].Value / maxValue)
-		} else {
-			entries[i].ShareClass = "pw-0"
+		if maxValue > 0 {
+			entries[i].Share = 100 * entries[i].Value / maxValue
 		}
 		entries[i].Href = st.href(map[string]string{
 			"loc": strconv.FormatInt(entries[i].LocationID, 10), "can": "", "ship": "", "item": "", "q": "",
@@ -998,7 +951,7 @@ func (app *Application) buildAssetDirectory(ctx context.Context, userID int64, d
 	}
 
 	// The global row leads: every place in scope, summed.
-	global := assetDirEntry{All: true, Title: "All Locations", Loc: placeRef{Name: "All Locations"}, Href: st.href(map[string]string{"loc": "all", "can": "", "ship": "", "item": "", "q": ""})}
+	global := assetDirEntry{All: true, Title: "All Locations", Loc: module.PlaceRef{Name: "All Locations"}, Href: st.href(map[string]string{"loc": "all", "can": "", "ship": "", "item": "", "q": ""})}
 	for _, e := range entries {
 		global.Stacks += e.Stacks
 		global.Ships += e.Ships
@@ -1011,7 +964,7 @@ func (app *Application) buildAssetDirectory(ctx context.Context, userID int64, d
 		}
 	}
 	if global.HasValue {
-		global.ValueText = assetISK(global.Value)
+		global.ValueText = humanize.ISKCompact(global.Value)
 	}
 	return append([]assetDirEntry{global}, entries...)
 }
@@ -1034,9 +987,6 @@ func (app *Application) assetLocationSystem(ctx context.Context, locID int64, lo
 	}
 	return 0, false
 }
-
-// assetISK writes an asset value in the house compact form.
-func assetISK(v float64) string { return iskCompact(v) }
 
 // assetVolume formats a volume in m3: whole numbers with
 // thousands separators at any real size, one decimal below ten.
@@ -1061,11 +1011,11 @@ func (app *Application) attachAssetSparks(ctx context.Context, v *assetsPageView
 	if v.Search != nil {
 		lists = append(lists, v.Search.Rows)
 	}
-	var keys []sparkKey
+	var keys []module.SparkKey
 	for _, rows := range lists {
 		for _, r := range rows {
 			if r.ValueText != "" && !r.IsAbyssal {
-				keys = append(keys, sparkKey{RegionID: defaultMarketRegion, TypeID: r.TypeID})
+				keys = append(keys, module.SparkKey{RegionID: defaultMarketRegion, TypeID: r.TypeID})
 			}
 		}
 	}
@@ -1076,7 +1026,7 @@ func (app *Application) attachAssetSparks(ctx context.Context, v *assetsPageView
 	for _, rows := range lists {
 		for i := range rows {
 			if rows[i].ValueText != "" && !rows[i].IsAbyssal {
-				rows[i].Spark = cards[sparkKey{RegionID: defaultMarketRegion, TypeID: rows[i].TypeID}]
+				rows[i].Spark = cards[module.SparkKey{RegionID: defaultMarketRegion, TypeID: rows[i].TypeID}]
 			}
 		}
 	}

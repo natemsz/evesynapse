@@ -1,7 +1,7 @@
 // Killboard live feed: opens an EventSource to /intel/kills/stream
 // (carrying the page's scope and filters, if any) and slots each kill that
-// arrives after load into the list by kill time, in the same markup
-// the server renders. The list never grows past the page size: rows
+// arrives after load into the list by kill time, as the row the
+// server rendered for it. The list never grows past the page size: rows
 // past 40 drop off the bottom. A kill that lands unpriced shows
 // "pricing…" until its price event fills the value in. Only the
 // first page is live; an older page (?before=) or a date jump stays
@@ -25,120 +25,14 @@
 
   var PAGE_SIZE = 40; // killPageSize in killboard.go
   var SEEN_PREFIX = "kb-seen:";
-  var LIVE_MAX = 5; // rows highlighted at once
-  var source = null;
-  var streamURL = "";
-
-  function esc(s) {
-    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
-  }
-
-  function img(src, cls, size) {
-    return '<img class="' + cls + '" src="' + src + '" alt="" width="' + size + '" height="' + size + '" loading="lazy">';
-  }
-
-  // orgLinks renders the corporation and alliance links of one
-  // party, the same shape the server renders under a name.
-  function orgLinks(corpID, corpName, allianceID, allianceName) {
-    var out = "";
-    if (corpID) {
-      out += '<a class="kb-org" href="/intel/kills/?corporation=' + corpID + '">' +
-        img("https://images.evetech.net/corporations/" + corpID + "/logo?size=32", "", 14) +
-        '<span class="kb-org-n">' + esc(corpName) + "</span></a>";
-    }
-    if (allianceID) {
-      out += '<a class="kb-org" href="/intel/kills/?alliance=' + allianceID + '">' +
-        img("https://images.evetech.net/alliances/" + allianceID + "/logo?size=32", "", 14) +
-        '<span class="kb-org-n">' + esc(allianceName) + "</span></a>";
-    }
-    return out ? '<span class="kb-party-orgs">' + out + "</span>" : "";
-  }
-
-  function victimParty(ev) {
-    var info = '<div class="kb-party-info"><span class="kb-role">Victim</span>';
-    if (ev.structure) {
-      var face = ev.corp ? img("https://images.evetech.net/corporations/" + ev.corp + "/logo?size=64", "kb-face", 34) : "";
-      info += '<span class="kb-party-name">' +
-        (ev.corp ? '<a href="/intel/kills/?corporation=' + ev.corp + '">' + esc(ev.corpName) + "</a>" : "") +
-        "</span></div>";
-      return face + info;
-    }
-    info += '<span class="kb-party-name"><a href="/intel/kills/?character=' + ev.victim + '">' + esc(ev.victimName) + "</a></span>" +
-      orgLinks(ev.corp, ev.corpName, ev.alliance, ev.allianceName) + "</div>";
-    return img("https://images.evetech.net/characters/" + ev.victim + "/portrait?size=64", "kb-face", 34) + info;
-  }
-
-  function attackerParty(ev) {
-    if (ev.final) {
-      return img("https://images.evetech.net/characters/" + ev.final + "/portrait?size=64", "kb-face", 34) +
-        '<div class="kb-party-info"><span class="kb-role">Attacker</span>' +
-        '<span class="kb-party-name"><a href="/intel/kills/?character=' + ev.final + '">' + esc(ev.finalName) + "</a></span>" +
-        orgLinks(ev.finalCorp, ev.finalCorpName, ev.finalAlliance, ev.finalAllianceName) + "</div>";
-    }
-    if (ev.finalCorp) {
-      return img("https://images.evetech.net/corporations/" + ev.finalCorp + "/logo?size=64", "kb-face", 34) +
-        '<div class="kb-party-info"><span class="kb-role">Attacker</span>' +
-        '<span class="kb-party-name"><a href="/intel/kills/?corporation=' + ev.finalCorp + '">' + esc(ev.finalCorpName) + "</a></span>" +
-        (ev.finalAlliance ? '<span class="kb-party-orgs"><a class="kb-org" href="/intel/kills/?alliance=' + ev.finalAlliance + '">' +
-          img("https://images.evetech.net/alliances/" + ev.finalAlliance + "/logo?size=32", "", 14) +
-          '<span class="kb-org-n">' + esc(ev.finalAllianceName) + "</span></a></span>" : "") +
-        "</div>";
-    }
-    return "";
-  }
-
-  function rowHTML(ev) {
-    var tags = "";
-    if (ev.solo) tags += ' <span class="kb-tag">solo</span>';
-    if (ev.awox) tags += ' <span class="kb-tag warn">awox</span>';
-    if (ev.npc) tags += ' <span class="kb-tag dim">NPC</span>';
-    return '<li class="kb-kill' + (ev.big ? " big" : "") + '" data-kill-id="' + ev.id + '">' +
-      img("https://images.evetech.net/types/" + ev.shipType + "/icon?size=64", "kb-kill-ship", 44) +
-      '<div class="kb-kill-main">' +
-      '<a class="kb-kill-link" href="/intel/kill/' + ev.id + '/">' + esc(ev.ship) + "</a>" +
-      '<div class="kb-party">' + victimParty(ev) + "</div>" +
-      "</div>" +
-      '<div class="kb-party kb-atk">' + attackerParty(ev) + "</div>" +
-      '<div class="kb-kill-where"><span class="sec sec-' + ev.secTier + '">' + esc(ev.sec) + '</span> ' +
-      '<a href="/intel/kills/?system=' + ev.system + '">' + esc(ev.systemName) + '</a> ' +
-      '<a class="kb-kill-region" href="/intel/kills/?region=' + ev.region + '">' + esc(ev.regionName) + "</a></div>" +
-      '<div class="kb-kill-value">' + (ev.value ? esc(ev.value) : '<span class="muted">pricing…</span>') + "</div>" +
-      '<div class="kb-kill-meta"><time datetime="' + esc(ev.time) + '" title="' + esc(ev.when) + ' EVE">' + esc(ev.ago) + "</time>" +
-      '<span class="kb-att"> · ' + ev.attackers + " " + (ev.attackers === 1 ? "attacker" : "attackers") + "</span>" + tags + "</div>" +
-      "</li>";
-  }
 
   // --- Seen tracking ---------------------------------------------
-
-  // The newest kill seen, per scope (esLive.seen in app.js).
-  var seenStore = window.esLive.seen(function () { return SEEN_PREFIX + streamURLFor(); });
 
   function rowID(row) {
     return +row.getAttribute("data-kill-id") || 0;
   }
-
-  function markLive(row) {
-    seenStore.live(row, rowID);
-  }
-
-  // capLive keeps the highlight to the newest LIVE_MAX rows: an
-  // older highlighted row settles as seen. The list is newest first.
-  function capLive(list) {
-    var live = list.querySelectorAll("li.kb-kill.is-live");
-    for (var i = LIVE_MAX; i < live.length; i++) window.esLive.settle(live[i]);
-  }
-
-  // markUnseen highlights the newest rows that arrived since this
-  // scope's list was last seen, LIVE_MAX at most. A first visit
-  // highlights nothing and starts the record from the newest row on
-  // the page.
-  function markUnseen(list) {
-    if (list.getAttribute("data-kb-seen") === "1") return;
-    list.setAttribute("data-kb-seen", "1");
-    seenStore.markNew(list.querySelectorAll("li.kb-kill"), rowID, LIVE_MAX);
-  }
+  // One record of the newest kill seen per scope.
+  var feed = window.esLive.seen(function () { return SEEN_PREFIX + streamURLFor(); }, rowID, 5);
 
   // --- Rows --------------------------------------------------------
 
@@ -167,22 +61,13 @@
     if (!before && rows.length >= PAGE_SIZE) return;
     var empty = list.querySelector("li.prose");
     if (empty) empty.remove();
-    var head = list.querySelector("li.kb-head");
-    if (!head) {
-      head = document.createElement("li");
-      head.className = "kb-head";
-      head.setAttribute("aria-hidden", "true");
-      head.innerHTML = '<span class="kb-h-detail">Details</span><span class="kb-h-ship">Ship</span><span class="kb-h-main">Victim</span><span class="kb-h-atk">Final blow</span><span class="kb-h-where">System</span><span class="kb-h-value">Est. value</span>';
-      list.prepend(head);
-    }
     var holder = document.createElement("div");
-    holder.innerHTML = rowHTML(ev);
-    var row = holder.firstChild;
+    holder.innerHTML = ev.html;
+    var row = holder.firstElementChild;
     if (before) before.before(row);
     else list.append(row);
-    markLive(row);
-    capLive(list);
     rows = list.querySelectorAll("li.kb-kill");
+    feed.arrived(row, rows);
     for (var j = PAGE_SIZE; j < rows.length; j++) {
       window.esLive.drop(rows[j]);
       rows[j].remove();
@@ -241,36 +126,14 @@
     return "/intel/kills/stream" + (q ? "?" + q : "");
   }
 
-  function closeStream() {
-    if (source) {
-      source.close();
-      source = null;
-      streamURL = "";
-    }
-  }
-
-  function openStream() {
+  window.esLive.page(function () {
     var list = document.querySelector(".kb-list");
-    if (!list || /[?&](before|date)=/.test(location.search)) {
-      closeStream();
-      return;
-    }
-    markUnseen(list);
-    var url = streamURLFor();
-    if (source && streamURL === url) return;
-    if (source) {
-      source.close();
-      source = null;
-    }
-    streamURL = url;
-    source = window.esLive.stream(url, document.querySelector("[data-live-pill]"), {
-      kill: addKill,
-      "kill-price": setKillPrice,
-      stats: setStats
-    });
-  }
-
-  document.addEventListener("evesynapse:content-ready", openStream);
-  document.addEventListener("evesynapse:content-will-swap", closeStream);
-  openStream();
+    if (!list || /[?&](before|date)=/.test(location.search)) return null;
+    feed.opened(list, list.querySelectorAll("li.kb-kill"));
+    return {
+      url: streamURLFor(),
+      pill: document.querySelector("[data-live-pill]"),
+      on: { kill: addKill, "kill-price": setKillPrice, stats: setStats }
+    };
+  });
 })();

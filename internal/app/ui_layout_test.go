@@ -12,20 +12,11 @@ import (
 // when it migrates.
 var frameworkPageSheets = []string{"assets.css", "overview.css", "skillplans.css", "jobs.css", "mining.css", "structures.css", "colonies.css", "pi.css", "blueprints.css", "contacts.css", "mail.css", "wallet.css", "kill.css", "killmails.css", "lp.css", "trends.css", "baskets.css", "markettools.css", "finances.css", "profit.css", "corp.css", "intel.css", "killboard.css", "channels.css", "scans.css", "workbench.css", "dashboard.css", "fitting.css", "map.css", "items.css", "itemsheet.css", "appraisal.css", "battles.css", "pilot.css", "sov.css", "communities.css", "fleets.css", "home.css", "places.css", "account.css", "admin.css", "chainmap.css", "contracts.css", "fit.css", "heatmap.css", "link.css", "market.css", "plan.css", "reactions.css", "tradeideas.css"}
 
-// TestFrameworkPageSheetsMeasureTheirOwnSpace holds the layout
-// framework's first rule on every migrated page: a page's own sheet
-// never decides layout from the window. Window-width media queries
-// break the page whenever the sidebar takes or gives back room, and
-// they are how per-page layout patches crept in; a framework page
-// adapts through the framework's parts and container queries on the
-// space it actually has. Fixed positioning is out for the same
-// reason the framework bans it inside .l-page: the page is a size
-// container, so a fixed child would pin to the page, not the screen.
 // TestInspectorNavBarsStayOutOfThePane pins the framework's
 // inspector bar rule: a bar holding nothing but its back and
-// close links stays out of the pane at wide widths, where both
-// links hide -- otherwise every inspector hangs a blank sticky
-// strip across its top. Bars carrying a title, search, or
+// close links takes no height at wide widths: its close link sits
+// in the pane's corner -- otherwise every inspector hangs a blank
+// sticky strip across its top. Bars carrying a title, search, or
 // filters keep their room, and the pane keeps its top padding.
 func TestInspectorNavBarsStayOutOfThePane(t *testing.T) {
 	css := readStatic(t, "layout.css")
@@ -38,6 +29,15 @@ func TestInspectorNavBarsStayOutOfThePane(t *testing.T) {
 	}
 }
 
+// TestFrameworkPageSheetsMeasureTheirOwnSpace holds the layout
+// framework's first rule on every migrated page: a page's own sheet
+// never decides layout from the window. Window-width media queries
+// break the page whenever the sidebar takes or gives back room, and
+// they are how per-page layout patches crept in; a framework page
+// adapts through the framework's parts and container queries on the
+// space it actually has. Fixed positioning is out for the same
+// reason the framework bans it inside .l-page: the page is a size
+// container, so a fixed child would pin to the page, not the screen.
 func TestFrameworkPageSheetsMeasureTheirOwnSpace(t *testing.T) {
 	widthQuery := regexp.MustCompile(`@media[^{]*\((?:min-|max-)?(?:width|height)\b|@media[^{]*\(\s*\d[^)]*(?:width|height)`)
 	for _, name := range frameworkPageSheets {
@@ -127,7 +127,7 @@ func TestPhoneSheetAndFilterbarPrimitives(t *testing.T) {
 		}
 	}
 
-	buf, err := executeFragment("framework_parts.html", "filter-toggle", "demo-filters")
+	buf, err := drawTemplate("framework_parts.html", "filter-toggle", "demo-filters")
 	if err != nil {
 		t.Fatalf("execute filter-toggle: %v", err)
 	}
@@ -136,7 +136,7 @@ func TestPhoneSheetAndFilterbarPrimitives(t *testing.T) {
 	}
 
 	chips := []struct{ Label, Href string }{{Label: "Jita", Href: "/demo/"}}
-	buf, err = executeFragment("framework_parts.html", "filter-chips", chips)
+	buf, err = drawTemplate("framework_parts.html", "filter-chips", chips)
 	if err != nil {
 		t.Fatalf("execute filter-chips: %v", err)
 	}
@@ -144,7 +144,7 @@ func TestPhoneSheetAndFilterbarPrimitives(t *testing.T) {
 		t.Errorf("filter-chips output unexpected: %s", buf.String())
 	}
 
-	buf, err = executeFragment("framework_parts.html", "sheet-apply", "Apply filters")
+	buf, err = drawTemplate("framework_parts.html", "sheet-apply", "Apply filters")
 	if err != nil {
 		t.Fatalf("execute sheet-apply: %v", err)
 	}

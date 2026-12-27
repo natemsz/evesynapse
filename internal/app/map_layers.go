@@ -22,19 +22,22 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"errors"
-	json "github.com/goccy/go-json"
 	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // mapLayersPayload is the layers payload, as JSON. Mirrored as a
@@ -269,7 +272,7 @@ func (app *Application) buildMapLayers(ctx context.Context, snaps map[string]db.
 	var sov esi.SovMap
 	if at := decode(esi.GlobalSovMap, &sov); at > 0 {
 		p.Sov.At = at
-		sort.Slice(sov, func(i, j int) bool { return sov[i].SystemID < sov[j].SystemID })
+		slices.SortFunc(sov, func(a, b esi.SovSystem) int { return cmp.Compare(a.SystemID, b.SystemID) })
 		allianceIdx := map[int64]int{}
 		for _, s := range sov {
 			if s.AllianceID == 0 && s.FactionID == 0 {
@@ -313,7 +316,7 @@ func (app *Application) buildMapLayers(ctx context.Context, snaps map[string]db.
 	var fw esi.FWSystems
 	if at := decode(esi.GlobalFWSystems, &fw); at > 0 {
 		p.FW.At = at
-		sort.Slice(fw, func(i, j int) bool { return fw[i].SolarSystemID < fw[j].SolarSystemID })
+		slices.SortFunc(fw, func(a, b esi.FWSystem) int { return cmp.Compare(a.SolarSystemID, b.SolarSystemID) })
 		for _, s := range fw {
 			pct := 0
 			if s.VictoryPointsThreshold > 0 {

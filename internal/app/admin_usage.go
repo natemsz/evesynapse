@@ -1,16 +1,19 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"html/template"
 	"net/http"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -27,13 +30,6 @@ const (
 	usageViewSigned   = "signed"
 	usageViewPublic   = "public"
 )
-
-type usageAudienceChoice struct {
-	Key    string
-	Label  string
-	Href   string
-	Active bool
-}
 
 type usageRouteRow struct {
 	Area      string
@@ -76,7 +72,7 @@ type adminUsageView struct {
 	Audience    string
 	AudienceLbl string
 	Links       []analyticsRangeLink
-	Audiences   []usageAudienceChoice
+	Audiences   []module.NavLink
 
 	KPIs []analyticsKPI
 
@@ -264,9 +260,7 @@ func (app *Application) buildAdminUsage(ctx context.Context, rangeKey, rawAudien
 		if choice.key != usageViewTogether {
 			href += "&audience=" + choice.key
 		}
-		v.Audiences = append(v.Audiences, usageAudienceChoice{
-			Key: choice.key, Label: choice.label, Href: href, Active: choice.key == audKey,
-		})
+		v.Audiences = append(v.Audiences, module.NavLink{Label: choice.label, Href: href, Active: choice.key == audKey})
 	}
 
 	// 1. Audience totals (signed, public, bot, signin) and real user errors.
@@ -417,9 +411,9 @@ func (app *Application) buildAdminUsage(ctx context.Context, rangeKey, rawAudien
 		}
 		if anySeries {
 			dates := make([]string, buckets)
-			for i := 0; i < buckets; i++ {
+			for i := range buckets {
 				ts := b.from.Add(time.Duration(i) * time.Duration(b.rng.Step) * time.Second)
-				dates[i] = adminTipDate(ts)
+				dates[i] = humanize.Moment(ts)
 			}
 			xTicks := adminTimeTicks(b.from, b.from.Add(b.to.Sub(b.from)/2), b.to, b.rng.Hourly)
 			var barSeries []adminBarSeries
@@ -466,7 +460,7 @@ func (app *Application) buildAdminUsage(ctx context.Context, rangeKey, rawAudien
 	}
 	if anyHour {
 		hDates := make([]string, 24)
-		for h := 0; h < 24; h++ {
+		for h := range 24 {
 			hDates[h] = fmt.Sprintf("%02d:00 UTC (EVE time)", h)
 		}
 		var hSeries []adminBarSeries
@@ -478,7 +472,7 @@ func (app *Application) buildAdminUsage(ctx context.Context, rangeKey, rawAudien
 		}
 		v.HourChart = stackedBarsChartSVG(hSeries, 560, 155, hDates, [3]string{"00:00", "12:00 UTC", "23:00"}, "by hour of day", esi.FormatInt)
 		peakH, peakN := 0, int64(0)
-		for h := 0; h < 24; h++ {
+		for h := range 24 {
 			if n := hourSeries[0][h] + hourSeries[1][h]; n > peakN {
 				peakH, peakN = h, n
 			}
@@ -522,7 +516,7 @@ func (app *Application) buildAdminUsage(ctx context.Context, rangeKey, rawAudien
 				Public:    esi.FormatInt(r.pub),
 				Total:     esi.FormatInt(r.total),
 				PublicPct: pctText(r.pub, r.signed+r.pub),
-				Bar:       barSVG(barPct(r.total, maxN)),
+				Bar:       barSVG(sharePct(r.total, maxN)),
 				SignedRaw: r.signed,
 				PublicRaw: r.pub,
 				TotalRaw:  r.total,
@@ -557,9 +551,9 @@ func (app *Application) buildAdminUsage(ctx context.Context, rangeKey, rawAudien
 		for _, r := range signRows {
 			v.SignInBars = append(v.SignInBars, analyticsBar{
 				Name:  usageAreaLabel(r.route),
-				Pct:   barPct(r.n, maxN),
+				Pct:   sharePct(r.n, maxN),
 				Value: esi.FormatInt(r.n),
-				Bar:   barSVG(barPct(r.n, maxN)),
+				Bar:   barSVG(sharePct(r.n, maxN)),
 			})
 		}
 		v.SignInNote = "Pages visitors were on when they clicked Sign in with EVE (from next or Referer)."
@@ -620,11 +614,8 @@ func (app *Application) buildAdminUsage(ctx context.Context, rangeKey, rawAudien
 			HitsN:  tot,
 		})
 	}
-	sort.Slice(v.SlowRoutes, func(i, j int) bool {
-		if v.SlowRoutes[i].P95Raw != v.SlowRoutes[j].P95Raw {
-			return v.SlowRoutes[i].P95Raw > v.SlowRoutes[j].P95Raw
-		}
-		return v.SlowRoutes[i].HitsN > v.SlowRoutes[j].HitsN
+	slices.SortFunc(v.SlowRoutes, func(a, b usageSlowRow) int {
+		return cmp.Or(cmp.Compare(b.P95Raw, a.P95Raw), cmp.Compare(b.HitsN, a.HitsN))
 	})
 	if len(v.SlowRoutes) > 15 {
 		v.SlowRoutes = v.SlowRoutes[:15]
@@ -689,7 +680,7 @@ func (app *Application) buildAdminUsage(ctx context.Context, rangeKey, rawAudien
 		rDates := make([]string, raw.buckets)
 		for i := 0; i < raw.buckets; i++ {
 			ts := b.from.Add(time.Duration(i) * time.Duration(b.rng.Step) * time.Second)
-			rDates[i] = adminTipDate(ts)
+			rDates[i] = humanize.Moment(ts)
 		}
 		rTicks := adminTimeTicks(b.from, b.from.Add(b.to.Sub(b.from)/2), b.to, b.rng.Hourly)
 		mix := fmt.Sprintf("Total %s · 2xx %s · 3xx %s · 4xx %s · 5xx %s",

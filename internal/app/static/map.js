@@ -7,7 +7,7 @@
  *     names label the picture; system names appear as you zoom in.
  *   - Tactical: one region alone, on its own decluttered layout
  *     (computed at import, never here), every system named, gates to
- *     neighbouring regions drawn as labelled stubs that lead there.
+ *     neighbouring regions drawn as labeled stubs that lead there.
  *
  * Clicking a region name enters its tactical view; zooming back
  * out of one returns to New Eden at the same place. Zooming deep
@@ -61,7 +61,7 @@
 
   // --- Security, as EVE shows it (core_linkfuncs.go secRound) ---
   function secRounded(s) {
-    var r = Math.round(s * 10) / 10;
+    var r = Math.sign(s) * Math.round(Math.abs(s) * 10) / 10;
     if (s > 0 && s < 0.05) r = 0.1;
     return r;
   }
@@ -503,11 +503,9 @@
     return render(function (k) { return k === 0 || k === n - 1 || !!stops[k].mark; });
   }
 
-  // The Improved Projection's preference key. The "2" is load-
-  // bearing: the first key ("evesynapse-map-projection") predates
-  // the projection becoming the default, so an off stored under
-  // it was the old default talking, not a reader's choice, and it
-  // is not read any more. Choices made now persist under this key.
+  // The Improved Projection's preference key. Keep the "2": the key
+  // without it can hold an off that was a default, never a reader's
+  // choice.
   var PROJ_PREF_KEY = "evesynapse-map-projection-2";
 
   // resolveProj settles the projection for one visit: a link's
@@ -657,7 +655,7 @@
   // 0 the quietest to 1 the busiest, ties sharing their middle rank.
   // A share of the single busiest made everything glow (one system
   // with 30,000 jumps puts one with 100 near half); a rank spreads
-  // the colours over what is actually there. order lists the active
+  // the colors over what is actually there. order lists the active
   // systems quietest first.
   function heatRanks(vals, order) {
     var pct = new Float32Array(vals.length), n = order.length;
@@ -1089,10 +1087,11 @@
     try { zoomTactical = window.localStorage.getItem(ZOOM_TACTICAL_KEY) === "1"; } catch (e) { /* private mode */ }
 
     var cw = 0, ch = 0, dpr = 1;
-    // Name pictures for 3D (labelSprite), by font, colour and text;
-    // made again once a web font arrives, or a scheme changes colours.
+    // Name pictures for 3D (labelSprite), by font, color and text;
+    // made again once a web font arrives, or a scheme changes colors.
     var spriteCache = {}, spriteCount = 0;
-    if (root.fonts && root.fonts.addEventListener) root.fonts.addEventListener("loadingdone", function () { spriteCache = {}; spriteCount = 0; });
+    function onFonts() { spriteCache = {}; spriteCount = 0; }
+    if (root.fonts && root.fonts.addEventListener) root.fonts.addEventListener("loadingdone", onFonts);
     var mode = "universe", region = -1;
     var cam = { x: 0, y: 0, k: 1 };
     // 3D: the true positions, orbited (project3). t runs from 0 (the
@@ -1130,7 +1129,7 @@
       // color for each security class (the 1.0 blue, the 0.4
       // amber, the 0.0 magenta), muted -- structure, not a
       // rainbow. Border-crossing jumps stroke stronger than
-      // in-region ones, as the old inter-region color did.
+      // in-region ones.
       function lineColor(tier, alpha) {
         var rgb = rgbOf(sec[tier]);
         return "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + "," + alpha + ")";
@@ -1599,6 +1598,17 @@
     // that is showing (and lose it back the next frame): names stop
     // blinking in and out as the scale changes.
     var shownLabels = {};
+    // sparse: until it is zoomed in, a compact map names only what is
+    // newsworthy, and no constellation or system past the region's edge.
+    function sparse() { return compact && cam.k <= fitK() * 2; }
+    // newsworthy is the systems with intel on them, and those next to the
+    // open one.
+    function newsworthy() {
+      var out = {};
+      marks.concat(pings.map(function (p) { return p.i; }), IN && intelOn ? IN.systems : [], sel >= 0 ? G.adj[sel] : [])
+        .forEach(function (i) { out[i] = 1; });
+      return out;
+    }
     // While the 3D view turns (its angle changed since the last frame),
     // names already showing hold their places and no new ones come in:
     // systems slide past each other as it turns, and in crowded space
@@ -1713,7 +1723,7 @@
         // names claim their cells first, at display size, and the
         // region names stay visible behind them -- smaller,
         // thinner, still there to click. Everywhere else region
-        // names claim first, as before.
+        // names claim first.
         var terrSov = layer === "sov" && sovView === "territory" && LY && !V3;
         if (terrSov) layerLabels(k, ox, oy, label, inPlaceFirst);
         var F3l = focus3();
@@ -1776,15 +1786,17 @@
       }
 
       // Tactical: the layer's own labels, every system, the exits.
+      var named = sparse() ? newsworthy() : null;
       layerLabels(k, ox, oy, label, inPlaceFirst);
       intelLabels(k, ox, oy, label, inPlaceFirst);
       dataLabels(k, ox, oy, label, inPlaceFirst);
       inPlaceFirst(G.membersPrio[region], function (s) { return "t" + s; }, function (s) {
+        if (named && !named[s]) return;
         label(S.n[s], wx(s) * k + ox, wy(s) * k + oy + r + 3, 12, colors.label, null, false, "t" + s);
       });
       var ex = G.exits[region], seen = {}, exits = [];
       for (i = 0; i < ex.length; i++) {
-        if (seen[ex[i][1]]) continue;
+        if (named || seen[ex[i][1]]) continue;
         seen[ex[i][1]] = 1;
         exits.push(ex[i]);
       }
@@ -1847,14 +1859,14 @@
       c = heatOrder[name] = { vals: vals, order: order, pct: heatRanks(vals, order) };
       return c;
     }
-    // heatBar: the legend's colour scale, every step of the ramp
+    // heatBar: the legend's color scale, every step of the ramp
     // (from is where a layer's quietest mark starts on it).
     function heatBar(g, from) {
       var stops = [], lo = from || 0;
       for (var s = 0; s <= 6; s++) stops.push(heatColor(lo + (1 - lo) * s / 6, 1));
       g.style.background = "linear-gradient(to right," + stops.join(",") + ")";
     }
-    // heatNote: what the brightest colours stand for, in the layer's
+    // heatNote: what the brightest colors stand for, in the layer's
     // own numbers, at the scale set now.
     function heatNote(box, name, c) {
       if (!c || c.order.length < 10) return;
@@ -1870,13 +1882,13 @@
     }
     // drawHeat: the heat for the systems in order (quietest first)
     // that are in list (null: all of them), each at tOf(i), 0 to 1.
-    // Glows and dots are batched in HEAT_STEPS colour steps, one path
+    // Glows and dots are batched in HEAT_STEPS color steps, one path
     // a step, so a frame fills a few dozen paths, not thousands, and
     // overlapping glows of one step do not stack. Only from
-    // HEAT_GLOW_FROM up does a system glow, and a glow's colour stops
+    // HEAT_GLOW_FROM up does a system glow, and a glow's color stops
     // short of white (HEAT_GLOW_TOP) so neighbouring glows on the
     // additive blend do not merge into white blobs; every active
-    // system keeps its coloured dot, white only at the very top.
+    // system keeps its colored dot, white only at the very top.
     var HEAT_STEPS = 24, HEAT_GLOW_FROM = 0.3, HEAT_GLOW_TOP = 0.62;
     // Threat glows as it always has: every danger level glows, full
     // size, up to white-hot at Extreme, since there the white is the
@@ -1927,7 +1939,7 @@
       }
     }
     // Sovereignty can show as dots (each system its holder's color)
-    // or as territory: the old influence-map look, each holder's
+    // or as territory: the influence-map look, each holder's
     // space filled and edged where it meets a neighbour's.
     var SOV_KEY = "evesynapse-map-sov", sovView = "systems", sovFields = {};
     try { if (localStorage.getItem(SOV_KEY) === "territory") sovView = "territory"; } catch (e) { /* private mode */ }
@@ -2257,7 +2269,7 @@
         syncURL();
         // Opened with a jump route: the view closes in on it. Opened
         // on the whole of New Eden: the turned galaxy, which has its
-        // own shape, is framed and centred.
+        // own shape, is framed and centered.
         if (focus3()) fitRoute();
         else if (v3.wide) flyFit();
       } else finish2D();
@@ -2626,7 +2638,7 @@
     // over the hour; one that has just arrived rings out. The stream
     // is open only while the layer shows.
     var FEED_KEEP_MS = 3600000, FEED_RING_MS = 3200, FEED_MAX = 300;
-    var KF = { rows: [], byID: {}, src: null, state: "", fetched: false, watch: false, open: null, frame: 0 };
+    var KF = { rows: [], byID: {}, src: null, state: "", fetched: false, open: null, frame: 0 };
     // Following new kills: the camera flies to each new kill and
     // shows its card for a few seconds. Kills in one system are one
     // stop (the card shows the newest), a system just shown waits
@@ -2665,12 +2677,6 @@
       if (!("EventSource" in window)) { feedState("down"); return; }
       var src = KF.src = new EventSource("/intel/kills/stream");
       feedState("retry");
-      // A swap that takes the map away closes the stream at once,
-      // not at the next kill it sends.
-      if (!KF.watch && window.EveSynapseContent && window.EveSynapseContent.onReady) {
-        KF.watch = true;
-        window.EveSynapseContent.onReady(function () { if (!el.isConnected) feedStop(); });
-      }
       src.addEventListener("open", function () { feedState("live"); });
       src.addEventListener("error", function () { feedState(src.readyState === EventSource.CLOSED ? "down" : "retry"); });
       function on(name, fn) {
@@ -3034,7 +3040,7 @@
     }
 
     // Battles as heat: a system with a report from the last days is lit
-    // by what its costliest battle destroyed. The colour carries the
+    // by what its costliest battle destroyed. The color carries the
     // ISK and the glow keeps one small size, so a big battle never
     // covers the systems around it. Even the smallest starts well up
     // the ramp, clear of the quiet systems.
@@ -3091,7 +3097,7 @@
           ctx.setLineDash([]);
         }
         // Threat by its fixed danger levels; the others by rank, so
-        // the colours spread over what is actually there.
+        // the colors spread over what is actually there.
         var tOf;
         if (layer === "threat") tOf = function (i) { return heatT(vals[i], max); };
         else {
@@ -3558,7 +3564,7 @@
         heatNote(box, layer, heatRanked(layer, LY[layer]));
       } else if (layer === "sov") {
         var view = root.createElement("div");
-        view.className = "map-layer-ctl map-layer-seg";
+        view.className = "l-seg map-layer-ctl map-layer-seg";
         view.setAttribute("role", "radiogroup");
         view.setAttribute("aria-label", "Show sovereignty as");
         [["systems", "Systems"], ["territory", "Territory"]].forEach(function (v) {
@@ -3768,7 +3774,7 @@
         }
       }
       if (HEAT[layer]) {
-        // The scale: a slider, ends labelled by what they do.
+        // The scale: a slider, ends labeled by what they do.
         var sc = root.createElement("label");
         sc.className = "map-layer-ctl map-scale";
         var lo = root.createElement("span");
@@ -3968,6 +3974,7 @@
     // Tactical constellation names: a faint backdrop drawn before
     // the systems, so they never take a system name's place.
     function drawConstellations(k, ox, oy) {
+      if (sparse()) return;
       var cr = projOn ? G.consP : G.consU, size = Math.min(13 + (cam.k / fitK() - 1) * 2, 20);
       ctx.font = "600 " + size + "px " + font;
       ctx.fillStyle = colors.cons;
@@ -4098,7 +4105,7 @@
       stopMotion();
       mode = "universe";
       region = -1;
-      // Out to just below the entry threshold, centred where we
+      // Out to just below the entry threshold, centered where we
       // were, gliding back from a little closer in. The start
       // stays below that threshold too (0.95 x 1.15 < 1.25), so
       // the next zoom step cannot re-enter the region at once.
@@ -4184,7 +4191,7 @@
       if (sel < 0 || cardWaits) { card.hidden = true; return; }
       var i = sel, rg = P.regions[S.r[i]];
       card.hidden = false;
-      card.querySelector(".map-card-name").textContent = S.n[i];
+      card.querySelector(".map-card-system").textContent = S.n[i];
       var sec = card.querySelector(".map-card-sec");
       sec.className = "map-card-sec sec sec-" + G.tier[i];
       sec.textContent = secText(S.s[i]);
@@ -4891,7 +4898,7 @@
         routePath.forEach(function (i, at) {
           if (!at) return;
           var seg = root.createElement("span");
-          seg.className = "sec sec-" + G.tier[i] + (LY && LY.campOf[i] >= 0 ? " camp" : LY && threatLevel(LY.threat[i]) >= 2 ? " hot" : "");
+          seg.className = "sec-" + G.tier[i] + (LY && LY.campOf[i] >= 0 ? " camp" : LY && threatLevel(LY.threat[i]) >= 2 ? " hot" : "");
           seg.title = S.n[i] + " " + secText(S.s[i]);
           strip.appendChild(seg);
         });
@@ -5261,7 +5268,7 @@
     function intelNow() { return Date.now() / 1000 + intelSkew; }
     function fetchIntel(always) {
       if (!signedIn || (!always && document.visibilityState === "hidden")) return;
-      fetch("/map/intel.json", { credentials: "same-origin" }).then(function (r) {
+      fetch(el.getAttribute("data-map-reports") || "/map/intel.json", { credentials: "same-origin" }).then(function (r) {
         return r.ok ? r.json() : null;
       }).then(function (D) {
         if (!D || !el.isConnected) return;
@@ -6185,9 +6192,8 @@
       if (sel >= 0) select(-1);
     }
     // The wheel always zooms about the cursor (wheelZoomFactor);
-    // it never pans. Guessing mouse-vs-touchpad from the delta
-    // misread smooth-scroll mice as touchpads and slid the map
-    // around instead of zooming, so there is no guess any more.
+    // it never pans. The delta cannot tell a smooth-scroll mouse
+    // from a touchpad, so nothing here tries to.
     function onWheel(e) {
       e.preventDefault();
       closeMenu();
@@ -6875,7 +6881,7 @@
 
     var ro = new ResizeObserver(resize);
     ro.observe(stage);
-    // The theme, the scheme and the colour-blind mode recolor the
+    // The theme, the scheme and the color-blind mode recolor the
     // page; the canvas follows. Other classes come and go on the
     // root too (full screen, the nav); only a real change of colors
     // throws the territory away.
@@ -6951,6 +6957,8 @@
 
     function teardown() {
       clearTimeout(spin.timer);
+      feedStop();
+      if (root.fonts && root.fonts.removeEventListener) root.fonts.removeEventListener("loadingdone", onFonts);
       ro.disconnect();
       mo.disconnect();
       clearInterval(layersTimer);

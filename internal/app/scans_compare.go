@@ -10,11 +10,15 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
-	json "github.com/goccy/go-json"
+	"cmp"
 	"net/http"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	"evesynapse/internal/humanize"
@@ -68,23 +72,23 @@ type scanTypeDiff struct {
 func signedText(d int) string {
 	switch {
 	case d > 0:
-		return "+" + itoa(d)
+		return "+" + strconv.Itoa(d)
 	case d < 0:
-		return "-" + itoa(-d)
+		return "-" + strconv.Itoa(-d)
 	}
 	return "—"
 }
 
 // scanDScanDiff is two d-scans diffed.
 type scanDScanDiff struct {
-	ShipsBefore, ShipsAfter, ShipsDelta int
-	ShipsDeltaText                      string
-	GridBefore, GridAfter               int
-	Types                               []scanTypeDiff
-	Classes                             []scanTypeDiff
-	Moves                               []scanTypeDiff
-	NotableArrived, NotableLeft         []scanCount
-	ValueBefore, ValueAfter             string // short ISK, "" when unpriced
+	ShipsBefore, ShipsAfter     int
+	ShipsDeltaText              string
+	GridBefore, GridAfter       int
+	Types                       []scanTypeDiff
+	Classes                     []scanTypeDiff
+	Moves                       []scanTypeDiff
+	NotableArrived, NotableLeft []scanCount
+	ValueBefore, ValueAfter     string // short ISK, "" when unpriced
 }
 
 // scanLocalDiff is two local readings diffed.
@@ -153,7 +157,7 @@ func extractScanID(s string) string {
 func diffScanCounts(a, b []scanCount) []scanTypeDiff {
 	key := func(c scanCount) string {
 		if c.ID > 0 {
-			return "i" + itoa(int(c.ID))
+			return "i" + strconv.Itoa(int(c.ID))
 		}
 		return "n" + c.Name
 	}
@@ -310,9 +314,9 @@ func diffLocal(a, b *localReading) *scanLocalDiff {
 			d.Left = append(d.Left, p)
 		}
 	}
-	sort.Slice(d.Arrived, func(i, j int) bool { return d.Arrived[i].Name < d.Arrived[j].Name })
-	sort.Slice(d.Left, func(i, j int) bool { return d.Left[i].Name < d.Left[j].Name })
-	sort.Slice(d.Moved, func(i, j int) bool { return d.Moved[i].Name < d.Moved[j].Name })
+	slices.SortFunc(d.Arrived, func(a, b localPilot) int { return cmp.Compare(a.Name, b.Name) })
+	slices.SortFunc(d.Left, func(a, b localPilot) int { return cmp.Compare(a.Name, b.Name) })
+	slices.SortFunc(d.Moved, func(a, b scanLocalMove) int { return cmp.Compare(a.Name, b.Name) })
 	d.ArrivedN, d.LeftN = len(d.Arrived), len(d.Left)
 	if len(d.Arrived) > 100 {
 		d.ArrivedMore = len(d.Arrived) - 100
@@ -393,7 +397,7 @@ func diffLocalGroups(a, b *localReading, corps bool) []scanOrgDiff {
 func compareHeadline(res scanResult) string {
 	switch {
 	case res.DScan != nil:
-		return humanize.Plural(res.DScan.Ships, "ship") + " · " + itoa(res.DScan.ShipsGrid) + " on grid"
+		return humanize.Plural(res.DScan.Ships, "ship") + " · " + strconv.Itoa(res.DScan.ShipsGrid) + " on grid"
 	case res.Local != nil:
 		return humanize.Plural(len(res.Local.Pilots)+len(res.Local.Unknown), "pilot")
 	case res.Fleet != nil:
@@ -458,7 +462,6 @@ func (app *Application) handleScanCompare(w http.ResponseWriter, r *http.Request
 		case aRes.DScan != nil:
 			dd := &scanDScanDiff{
 				ShipsBefore: aRes.DScan.Ships, ShipsAfter: bRes.DScan.Ships,
-				ShipsDelta:     bRes.DScan.Ships - aRes.DScan.Ships,
 				ShipsDeltaText: signedText(bRes.DScan.Ships - aRes.DScan.Ships),
 				GridBefore:     aRes.DScan.ShipsGrid, GridAfter: bRes.DScan.ShipsGrid,
 				Types:   diffScanCounts(aRes.DScan.Types, bRes.DScan.Types),
@@ -471,10 +474,10 @@ func (app *Application) handleScanCompare(w http.ResponseWriter, r *http.Request
 				}
 			}
 			if aRes.DScan.Value > 0 {
-				dd.ValueBefore = iskCompact(aRes.DScan.Value)
+				dd.ValueBefore = humanize.ISKCompact(aRes.DScan.Value)
 			}
 			if bRes.DScan.Value > 0 {
-				dd.ValueAfter = iskCompact(bRes.DScan.Value)
+				dd.ValueAfter = humanize.ISKCompact(bRes.DScan.Value)
 			}
 			v.DScan = dd
 		case aRes.Local != nil:

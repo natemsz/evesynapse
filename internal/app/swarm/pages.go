@@ -13,14 +13,15 @@ package swarm
 import (
 	"context"
 	"errors"
-	"evesynapse/internal/humanize"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -122,7 +123,7 @@ func (app *Mod) LoadSwarmPeers(ctx context.Context) []SwarmPeerRow {
 			ID: p.InstanceID, Display: app.SwarmDisplayPeer(p.InstanceID, p.BaseUrl, p.Source),
 			URL: p.BaseUrl, Source: p.Source,
 			Approved: p.Approved, Excluded: p.Excluded,
-			Trust: percentOf(SwarmTrustPercent(p.GoodChecks, p.BadChecks), 100),
+			Trust: module.PercentOf(SwarmTrustPercent(p.GoodChecks, p.BadChecks), 100),
 			Good:  esi.FormatInt(p.GoodChecks), Bad: esi.FormatInt(p.BadChecks),
 		}
 		row.ShowAddress = row.Display == p.BaseUrl
@@ -168,7 +169,7 @@ func (app *Mod) LoadSwarmPeers(ctx context.Context) []SwarmPeerRow {
 	return out
 }
 
-// SwarmTrustPercent renders a trust score 0-100 for percentOf.
+// SwarmTrustPercent is a trust score as a whole percentage.
 func SwarmTrustPercent(good, bad int64) int64 {
 	return int64(SwarmTrust(good, bad)*100 + 0.5)
 }
@@ -213,7 +214,7 @@ func (app *Mod) LoadSwarmMetrics(ctx context.Context) *SwarmMetricsView {
 	if app.Cfg.Allowlisted() {
 		mode = "Allowlist"
 	}
-	view.Status = mode + " — " + humanize.Plural(approved, "peer") + " sharing, " + humanize.Plural(excluded, "peer") + " excluded"
+	view.Status = mode + " · " + humanize.Plural(approved, "peer") + " sharing, " + humanize.Plural(excluded, "peer") + " excluded"
 	counters := app.SwarmCounterMap(ctx)
 	view.Rows = []SwarmMetricRow{
 		{Label: "Spot checks passed", Value: esi.FormatInt(counters[SwarmCounterSpotPassed])},

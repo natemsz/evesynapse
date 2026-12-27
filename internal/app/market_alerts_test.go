@@ -18,45 +18,11 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/markethistory"
 )
-
-func histRow(date string, avg float64) db.MarketHistory {
-	return db.MarketHistory{RegionID: 10000002, TypeID: 34, Date: date, Average: avg, Highest: avg, Lowest: avg, Volume: 1000, OrderCount: 10}
-}
-
-func TestHistoryChangePct(t *testing.T) {
-	cases := []struct {
-		name string
-		rows []db.MarketHistory
-		days int
-		want float64
-		ok   bool
-	}{
-		{"exact week", []db.MarketHistory{histRow("2026-09-24", 100), histRow("2026-09-27", 101), histRow("2026-10-01", 110)}, 7, 10, true},
-		{"nearest within tolerance", []db.MarketHistory{histRow("2026-09-25", 100), histRow("2026-10-01", 105)}, 7, 5, true},
-		{"gap too wide", []db.MarketHistory{histRow("2026-09-20", 100), histRow("2026-10-01", 110)}, 7, 0, false},
-		{"month exact", []db.MarketHistory{histRow("2026-09-01", 100), histRow("2026-10-01", 120)}, 30, 20, true},
-		{"month within tolerance", []db.MarketHistory{histRow("2026-08-28", 100), histRow("2026-10-01", 120)}, 30, 20, true},
-		{"month gap too wide", []db.MarketHistory{histRow("2026-08-20", 100), histRow("2026-10-01", 120)}, 30, 0, false},
-		{"single row", []db.MarketHistory{histRow("2026-10-01", 110)}, 7, 0, false},
-		{"zero base", []db.MarketHistory{histRow("2026-09-24", 0), histRow("2026-10-01", 110)}, 7, 0, false},
-		{"down move", []db.MarketHistory{histRow("2026-09-24", 100), histRow("2026-10-01", 90)}, 7, -10, true},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got, ok := markethistory.ChangePct(tc.rows, tc.days)
-			if ok != tc.ok {
-				t.Fatalf("ok: got %v, want %v (pct %v)", ok, tc.ok, got)
-			}
-			if ok && (got-tc.want > 0.001 || tc.want-got > 0.001) {
-				t.Fatalf("pct: got %v, want %v", got, tc.want)
-			}
-		})
-	}
-}
 
 func postForm(t *testing.T, app *Application, cookie *http.Cookie, path string, form url.Values) (int, string) {
 	t.Helper()
@@ -205,7 +171,7 @@ func TestMarketWorkerHistoryDrainAndGate(t *testing.T) {
 		t.Fatalf("stored history for type 1000: rows=%d err=%v, want 2", len(rows), err)
 	}
 	state, err := q.GetMarketFetchState(ctx, "history_10000002_1000")
-	if err != nil || state.State != fetchStateOK {
+	if err != nil || state.State != module.FetchStateOK {
 		t.Fatalf("fetch state: state=%v err=%v, want ok", state.State, err)
 	}
 
@@ -354,7 +320,7 @@ func seedMarketSignals(t *testing.T, q *db.Queries, userID int64, undercutOrders
 		t.Fatalf("seed type name: %v", err)
 	}
 	now := time.Now().UTC()
-	for i := 0; i < undercutOrders; i++ {
+	for i := range undercutOrders {
 		if err := q.UpsertOrderHealth(ctx, db.UpsertOrderHealthParams{
 			CharacterID: fixtureCharA, OrderID: int64(700 + i), TypeID: 34,
 			RegionID: 10000002, LocationID: 60003760, MyPrice: 10,
@@ -447,7 +413,7 @@ func TestMarketPageSectionsZeroOutbound(t *testing.T) {
 		t.Fatalf("market: status %d", code)
 	}
 	mustContain(t, "/market/", body,
-		"Watchlist", "Tritanium", "&#43;8.0%", "up 8.0% over 7 days",
+		"Watchlist", "Tritanium", `<span class="pos">+8.0%</span>`, "up 8.0% over 7 days",
 	)
 	if got := transport.calls.Load(); got != 0 {
 		t.Fatalf("market render made %d outbound calls, want 0", got)

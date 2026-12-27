@@ -24,11 +24,12 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -37,6 +38,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -46,6 +48,7 @@ import (
 	"evesynapse/internal/intelchat"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/scan"
+	"evesynapse/internal/standing"
 )
 
 const (
@@ -69,10 +72,10 @@ type intelIdentity struct {
 	alliances    []int64
 	groups       []int64
 	// standing is the account's standing (internal/standing), for
-	// organisation channels' rules; managed, the organisations whose
+	// organization channels' rules; managed, the organizations whose
 	// channels it manages (channels_orgs.go).
-	standing orgStanding
-	managed  []orgOwner
+	standing standing.Standing
+	managed  []standing.Owner
 	// poster is the character a report is posted as: the session
 	// character when it is one of the account's, else the first.
 	posterID   int64
@@ -104,7 +107,7 @@ func (app *Application) intelIdentityFor(ctx context.Context, userID, session in
 		if r.CorporationID > 0 && !seenCorp[r.CorporationID] {
 			seenCorp[r.CorporationID] = true
 			id.corporations = append(id.corporations, r.CorporationID)
-			if a, _ := app.corpAlliance(ctx, r.CorporationID); a > 0 && !seenAlliance[a] {
+			if a, _ := app.CorpAlliance(ctx, r.CorporationID); a > 0 && !seenAlliance[a] {
 				seenAlliance[a] = true
 				id.alliances = append(id.alliances, a)
 			}
@@ -119,7 +122,7 @@ func (app *Application) intelIdentityFor(ctx context.Context, userID, session in
 			}
 		}
 	}
-	if st, err := app.standingFor(ctx, id.userID); err == nil {
+	if st, err := app.StandingFor(ctx, id.userID); err == nil {
 		id.standing = st
 		id.managed = app.intelManagedOrgs(ctx, st)
 	} else {
@@ -157,6 +160,26 @@ type systemDict struct {
 	loaded time.Time
 }
 
+// systemByIDOrName finds a system by its ID or by its exact name.
+func (app *Application) systemByIDOrName(ctx context.Context, v string) (int64, bool) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return 0, false
+	}
+	if id, err := strconv.ParseInt(v, 10, 64); err == nil {
+		if sys, ok := app.sdeSystem(id); ok {
+			return sys.ID, true
+		}
+		s, err := app.queries.GetSDESystem(ctx, id)
+		return s.SystemID, err == nil
+	}
+	if sys, ok := app.sdeSystemByName(v); ok {
+		return sys.ID, true
+	}
+	s, err := app.queries.GetSDESystemByName(ctx, v)
+	return s.SystemID, err == nil
+}
+
 func (app *Application) systemLookup(ctx context.Context) intelchat.Lookup {
 	d := &app.intelSystems
 	d.mu.Lock()
@@ -180,10 +203,12 @@ func (app *Application) systemLookup(ctx context.Context) intelchat.Lookup {
 // --- Views ---
 
 type channelListView struct {
+	// Tabs are the channels and EveSynapse Axon.
+	Tabs     *pageTabs
 	Channels []channelRow
 	Error    string
 	// Owners are who a new channel can belong to: just the reader,
-	// or an organisation whose channels they manage.
+	// or an organization whose channels they manage.
 	Owners []channelOwnerOption
 	// EveSynapse Axon (intel_tokens.go): the account's paired
 	// devices, the downloads, and a pairing code just made.
@@ -201,8 +226,31 @@ type channelRow struct {
 	Description string
 	Owner       bool // the reader manages it
 	CanPost     bool
-	Org         string // the owner organisation's name, "" for a personal channel
+	Org         string // the owner organization's name, "" for a personal channel
+	// Last is the channel's newest report, nil for none, and Day how many
+	// it had in the last day, up to channelDayMost.
+	Last *channelLast
+	Day  int32
 }
+
+// channelLast is a channel's newest report in a few words: what it said of
+// which system, and when.
+type channelLast struct {
+	Kind       string
+	SystemID   int64
+	SystemName string
+	SecText    string
+	SecTier    int
+	Ago        string
+	Time       time.Time
+}
+
+// channelDayMost is how many of a channel's newest reports are counted.
+const channelDayMost = 100
+
+// Many reports that the channel had more reports in the last day than are
+// counted.
+func (c channelRow) Many() bool { return c.Day >= channelDayMost }
 
 type grantView struct {
 	Kind    string
@@ -267,9 +315,45 @@ type reportView struct {
 	Time time.Time `json:"-"`
 }
 
+// A card shows a report's first few ships and pilots; its workbench page has
+// them all.
+const (
+	cardShips  = 8
+	cardPilots = 6
+)
+
+// Key places the report in a feed: when it was seen, to the microsecond the
+// feed is sorted by, and its ID.
+func (r reportView) Key() string {
+	return strconv.FormatInt(r.Time.UnixMicro(), 10) + "." + strconv.FormatInt(r.ID, 10)
+}
+
+// CardShips are the ships the card names.
+func (r reportView) CardShips() []reportShip { return r.Ships[:min(len(r.Ships), cardShips)] }
+
+// CardPilots are the pilots the card names, the friendly ones last.
+func (r reportView) CardPilots() []reportPilot {
+	pilots := slices.Clone(r.Pilots)
+	slices.SortStableFunc(pilots, func(a, b reportPilot) int {
+		switch {
+		case a.Friendly == b.Friendly:
+			return 0
+		case b.Friendly:
+			return -1
+		}
+		return 1
+	})
+	return pilots[:min(len(pilots), cardPilots)]
+}
+
+// More is how many ships and pilots the card leaves out.
+func (r reportView) More() int {
+	return max(0, len(r.Ships)-cardShips) + max(0, len(r.Pilots)-cardPilots)
+}
+
 // reportSeg is one segment of a report's standing-split bar:
 // its name, its count, its share of the whole in percent, and
-// its class, which names its colour in channels.css.
+// its class, which names its color in channels.css.
 type reportSeg struct {
 	Name  string `json:"name"`
 	N     int    `json:"n"`
@@ -287,12 +371,16 @@ type channelView struct {
 	Owner       bool
 	CanPost     bool
 	Poster      string
-	Reports     []reportView
-	Older       string
-	LastID      int64
-	Grants      []grantView
-	Groups      []groupChoice
-	// Org is the owner organisation's name ("" for a personal
+	// Tabs are the reports and, for whoever runs the channel, who can see
+	// it and its settings.
+	Tabs    *pageTabs
+	Reports []reportView
+	Older   olderLink
+	Live    string // where the page asks for new reports, "" on an older page
+	LastID  int64
+	Grants  []grantView
+	Groups  []groupChoice
+	// Org is the owner organization's name ("" for a personal
 	// channel); RuleChoices, who in it the channel can be shared with.
 	Org         string
 	RuleChoices []whoChoice
@@ -306,14 +394,20 @@ type channelView struct {
 
 func (app *Application) handleChannels(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	data := app.publicPage(ctx)
-	v := &channelListView{}
+	app.renderChannels(ctx, w, app.channelList(ctx, r.URL.Query().Get("tab")))
+}
+
+// channelList is the channels page, with the tab named open.
+func (app *Application) channelList(ctx context.Context, tab string) *channelListView {
 	id := app.intelIdentity(ctx)
-	for _, c := range app.accessibleChannels(ctx, id) {
-		v.Channels = append(v.Channels, app.channelRowOf(ctx, c))
-	}
-	v.Owners = app.channelOwnerOptions(ctx, id)
+	v := &channelListView{Channels: app.channelRows(ctx, app.accessibleChannels(ctx, id)), Owners: app.channelOwnerOptions(ctx, id),
+		Tabs: buildPageTabs("Intel channels", "/intel/channels/", "tab", "channels-", tab, []pageTabDef{{"list", "Channels"}, {axonTab, "EveSynapse Axon"}})}
 	app.fillAxon(ctx, v, id.userID)
+	return v
+}
+
+func (app *Application) renderChannels(ctx context.Context, w http.ResponseWriter, v *channelListView) {
+	data := app.publicPage(ctx)
 	data.Channels = v
 	data.HeadMeta = app.HeadMeta(module.PageMeta{Title: "Intel Channels", Description: "Shared intel channels: report hostiles, paste intel chat, and see it all on the map.", CanonicalPath: "/intel/channels/"})
 	app.render(ctx, w, http.StatusOK, "channels.html", data)
@@ -329,12 +423,12 @@ func (app *Application) handleChannelCreate(w http.ResponseWriter, r *http.Reque
 		back("A channel needs a name of up to 60 characters (and a description of up to 200).")
 		return
 	}
-	// Personal, or an organisation's the reader manages channels for.
-	var org orgOwner
+	// Personal, or an organization's the reader manages channels for.
+	var org standing.Owner
 	isOrg := false
 	if raw := r.PostFormValue("owner"); raw != "" {
-		o, ok := parseOrgOwner(raw)
-		if !ok || !ownersInclude(id.managed, o) {
+		o, ok := standing.ParseOwner(raw)
+		if !ok || !standing.Includes(id.managed, o) {
 			back("You can't make channels for that corporation or alliance.")
 			return
 		}
@@ -362,14 +456,23 @@ func (app *Application) handleChannelCreate(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if isOrg {
-		// An organisation's channel starts open to its members.
-		app.addChannelRule(ctx, org, cid, ruleMember, true)
-		app.flash(ctx, "Channel created. Every member of "+app.ownerName(ctx, org)+" can read and post; change who below.")
+		// An organization's channel starts open to its members.
+		app.addChannelRule(ctx, org, cid, standing.RuleMember, true)
+		app.flash(ctx, "Channel created. Every member of "+app.OwnerName(ctx, org)+" can read and post; change who below.")
 	} else {
-		app.flash(ctx, "Channel created. Grant access below to share it.")
+		app.flash(ctx, "Channel created. Give others access below to share it.")
 	}
-	http.Redirect(w, r, fmt.Sprintf("/intel/channels/%d/", cid), http.StatusSeeOther)
+	http.Redirect(w, r, channelSettingsPath(cid), http.StatusSeeOther)
 }
+
+// channelSettings is the key of a channel page's settings tab.
+const channelSettings = "settings"
+
+func channelPath(id int64) string { return fmt.Sprintf("/intel/channels/%d/", id) }
+
+// channelSettingsPath is where a change to a channel's access or settings
+// leads back to.
+func channelSettingsPath(id int64) string { return channelPath(id) + "?tab=" + channelSettings }
 
 func channelIDParam(r *http.Request) int64 {
 	id, _ := strconv.ParseInt(chi.URLParam(r, "channelID"), 10, 64)
@@ -389,37 +492,26 @@ func (app *Application) handleChannel(w http.ResponseWriter, r *http.Request) {
 	v := &channelView{ID: c.ID, Name: c.Name, Description: c.Description, Owner: c.Manage, CanPost: c.CanPost, Poster: id.posterName}
 	org, isOrg := c.Org()
 	if isOrg {
-		v.Org = app.ownerName(ctx, org)
+		v.Org = app.OwnerName(ctx, org)
 	}
 	if sys, err := strconv.ParseInt(r.URL.Query().Get("system"), 10, 64); err == nil && sys > 0 {
 		if s, err := app.queries.GetSDESystem(ctx, sys); err == nil {
 			v.PrefillSys = s.Name
 		}
 	}
-	// Pages go back by (seen, id): ?before=<unix>.<id>.
-	beforeAt, beforeID, paged := intelFeedTop(), int64(1<<62), false
-	if b := r.URL.Query().Get("before"); b != "" {
-		if dot := strings.IndexByte(b, '.'); dot > 0 {
-			sec, err1 := strconv.ParseInt(b[:dot], 10, 64)
-			bid, err2 := strconv.ParseInt(b[dot+1:], 10, 64)
-			if err1 == nil && err2 == nil {
-				beforeAt, beforeID, paged = time.Unix(sec, 0).UTC(), bid, true
-			}
-		}
-	}
-	v.Reports = app.channelReports(ctx, id, c.ID, 0, beforeAt, beforeID, intelFeedPage)
+	at, before, paged := reportsBefore(r.URL.Query())
+	v.Reports = app.channelReports(ctx, id, c.ID, 0, at, before, intelFeedPage)
 	v.Watch = app.channelWatch(ctx, c.ID)
-	if len(v.Reports) == intelFeedPage {
-		last := v.Reports[len(v.Reports)-1]
-		v.Older = fmt.Sprintf("/intel/channels/%d/?before=%d.%d", c.ID, last.At, last.ID)
-	}
-	// The live feed asks for what was posted after the newest post
-	// shown (a pasted line can be seen earlier than it was posted).
+	page := channelPath(c.ID)
+	v.Older = olderReports(page, v.Reports)
 	if !paged {
-		for _, rep := range v.Reports {
-			v.LastID = max(v.LastID, rep.ID)
-		}
+		v.Live, v.LastID = page+"reports", newestReport(v.Reports)
 	}
+	tabs := []pageTabDef{{"reports", "Reports"}}
+	if v.Owner {
+		tabs = append(tabs, pageTabDef{channelSettings, "Access & Settings"})
+	}
+	v.Tabs = buildPageTabs("Intel channel", page, "tab", "channel-", r.URL.Query().Get("tab"), tabs)
 	if v.Owner {
 		v.Grants = app.channelGrants(ctx, c.ID)
 		v.Groups = app.grantableGroups(ctx, id)
@@ -434,9 +526,6 @@ func (app *Application) handleChannel(w http.ResponseWriter, r *http.Request) {
 }
 
 // channelReports lists a channel's reports as the feed shows them.
-// intelFeedTop is a key past every report: the first page.
-func intelFeedTop() time.Time { return time.Now().Add(time.Hour).UTC() }
-
 func (app *Application) channelReports(ctx context.Context, id intelIdentity, channelID, after int64, beforeAt time.Time, beforeID int64, limit int) []reportView {
 	rows, err := app.queries.ListIntelReports(ctx, db.ListIntelReportsParams{ChannelID: channelID, AfterID: after, BeforeAt: beforeAt, BeforeID: beforeID, MaxRows: int32(limit)})
 	if err != nil {
@@ -452,9 +541,10 @@ func (app *Application) channelReports(ctx context.Context, id intelIdentity, ch
 
 // reportViewsOf turns stored reports into the cards the feed shows,
 // in the order given. A grouped report's card speaks for its group:
-// the composite's headline and counts, not its own alone. channelNames
-// names each card's channel; nil leaves the names off (one channel's
-// own page).
+// the composite's headline and counts, not its own alone. A clear speaks
+// for itself, because the group's picture is what was there before it.
+// channelNames names each card's channel; nil leaves the names off (one
+// channel's own page).
 func (app *Application) reportViewsOf(ctx context.Context, id intelIdentity, rows []db.ListIntelReportsAcrossChannelsRow, channelNames map[int64]string) []reportView {
 	names := app.newKillNames(ctx)
 	now := time.Now()
@@ -474,7 +564,7 @@ func (app *Application) reportViewsOf(ctx context.Context, id intelIdentity, row
 		sys := names.system(r.SystemID)
 		rv.SystemName = sys.Name
 		rv.SecText, rv.SecTier = secRound(sys.Security)
-		if comp, ok := comps[r.GroupID]; ok && len(comp.Members) > 1 {
+		if comp, ok := comps[r.GroupID]; ok && len(comp.Members) > 1 && r.Kind != intelanalyze.KindClear {
 			app.applyCompositeCard(ctx, &rv, r.Kind, comp, names)
 		} else {
 			applyAnalysis(&rv, r.Kind, r.Analysis, names)
@@ -487,180 +577,33 @@ func (app *Application) reportViewsOf(ctx context.Context, id intelIdentity, row
 	return out
 }
 
-func (app *Application) handleChannelFeed(w http.ResponseWriter, r *http.Request) {
+// handleChannelReports is GET /intel/channels/{id}/reports: the cards posted
+// after the newest the page shows.
+func (app *Application) handleChannelReports(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := app.intelIdentity(ctx)
 	c, ok := app.channelAccess(ctx, id, channelIDParam(r))
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "private, no-store")
 	if !ok {
-		w.WriteHeader(http.StatusNotFound)
-		_, _ = w.Write([]byte(`{"reports":[]}`))
+		http.NotFound(w, r)
 		return
 	}
 	after, _ := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
-	reports := app.channelReports(ctx, id, c.ID, after, intelFeedTop(), 1<<62, intelFeedPage)
-	if reports == nil {
-		reports = []reportView{}
-	}
-	_ = json.NewEncoder(w).Encode(map[string]any{"reports": reports})
-}
-
-// --- The cross-channel feed ---
-
-// intelFeedView is the feed page: the newest reports across every
-// channel its reader can reach, each card naming its channel.
-type intelFeedView struct {
-	Reports  []reportView
-	Older    string
-	LastID   int64
-	Channels int // how many channels feed it
-	// Systems is the front page's systems at a glance, busiest
-	// first: which systems the reports are about, how many
-	// reports and the largest hostile count among them.
-	Systems []feedSystem
-}
-
-// feedSystem is one system's line in the feed's summary: its
-// name and security (for the map link), how many of the page's
-// reports name it, the largest hostile count among them, and
-// the newest report's age.
-type feedSystem struct {
-	ID       int64
-	Name     string
-	SecText  string
-	SecTier  int
-	Reports  int
-	Hostiles int32
-	Ago      string
-}
-
-// feedSystems summarises the reports a feed page already holds
-// by system: no extra read, the page's own sixty at most.
-func feedSystems(reports []reportView) []feedSystem {
-	byID := map[int64]*feedSystem{}
-	var order []*feedSystem
-	for _, r := range reports {
-		if r.SystemID == 0 {
-			continue
-		}
-		s := byID[r.SystemID]
-		if s == nil {
-			s = &feedSystem{ID: r.SystemID, Name: r.SystemName, SecText: r.SecText, SecTier: r.SecTier, Ago: r.Ago}
-			byID[r.SystemID] = s
-			order = append(order, s)
-		}
-		s.Reports++
-		if !r.Clear && r.Hostiles > s.Hostiles {
-			s.Hostiles = r.Hostiles
-		}
-	}
-	sort.SliceStable(order, func(i, j int) bool {
-		if order[i].Reports != order[j].Reports {
-			return order[i].Reports > order[j].Reports
-		}
-		return order[i].Hostiles > order[j].Hostiles
-	})
-	if len(order) > 6 {
-		order = order[:6]
-	}
-	out := make([]feedSystem, 0, len(order))
-	for _, s := range order {
-		out = append(out, *s)
-	}
-	return out
-}
-
-// feedReports lists reports across channels as the feed shows them:
-// channelReports across more than one channel, each view naming
-// its channel.
-func (app *Application) feedReports(ctx context.Context, id intelIdentity, channels []accessChannel, after int64, beforeAt time.Time, beforeID int64, limit int) []reportView {
-	if len(channels) == 0 {
-		return nil
-	}
-	ids := make([]int64, 0, len(channels))
-	namesByID := make(map[int64]string, len(channels))
-	for _, c := range channels {
-		ids = append(ids, c.ID)
-		namesByID[c.ID] = c.Name
-	}
-	rows, err := app.queries.ListIntelReportsAcrossChannels(ctx, db.ListIntelReportsAcrossChannelsParams{ChannelIds: ids, AfterID: after, BeforeAt: beforeAt, BeforeID: beforeID, MaxRows: int32(limit)})
-	if err != nil {
-		logging.Warnf("channels: feed reports: %v", err)
-		return nil
-	}
-	return app.reportViewsOf(ctx, id, rows, namesByID)
-}
-
-func (app *Application) handleIntelFeed(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	id := app.intelIdentity(ctx)
-	channels := app.accessibleChannels(ctx, id)
-	data := app.publicPage(ctx)
-	v := &intelFeedView{Channels: len(channels)}
-	// Pages go back by (seen, id), as a channel's do: ?before=<unix>.<id>.
-	beforeAt, beforeID, paged := intelFeedTop(), int64(1<<62), false
-	if b := r.URL.Query().Get("before"); b != "" {
-		if dot := strings.IndexByte(b, '.'); dot > 0 {
-			sec, err1 := strconv.ParseInt(b[:dot], 10, 64)
-			bid, err2 := strconv.ParseInt(b[dot+1:], 10, 64)
-			if err1 == nil && err2 == nil {
-				beforeAt, beforeID, paged = time.Unix(sec, 0).UTC(), bid, true
-			}
-		}
-	}
-	v.Reports = app.feedReports(ctx, id, channels, 0, beforeAt, beforeID, intelFeedPage)
-	if !paged {
-		v.Systems = feedSystems(v.Reports)
-	}
-	if len(v.Reports) == intelFeedPage {
-		last := v.Reports[len(v.Reports)-1]
-		v.Older = fmt.Sprintf("/intel/feed/?before=%d.%d", last.At, last.ID)
-	}
-	if !paged {
-		for _, rep := range v.Reports {
-			v.LastID = max(v.LastID, rep.ID)
-		}
-	}
-	data.IntelFeed = v
-	data.HeadMeta = app.HeadMeta(module.PageMeta{Title: "Intel Feed", Description: "The newest reports across your intel channels.", CanonicalPath: "/intel/feed/"})
-	app.render(ctx, w, http.StatusOK, "feed.html", data)
-}
-
-// handleIntelFeedJSON is GET /intel/feed.json: the feed page's live
-// poll, the reports across the reader's channels posted after
-// after_id.
-func (app *Application) handleIntelFeedJSON(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	id := app.intelIdentity(ctx)
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "private, no-store")
-	after, _ := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
-	reports := app.feedReports(ctx, id, app.accessibleChannels(ctx, id), after, intelFeedTop(), 1<<62, intelFeedPage)
-	if reports == nil {
-		reports = []reportView{}
-	}
-	_ = json.NewEncoder(w).Encode(map[string]any{"reports": reports})
+	app.writeReportCards(w, app.channelReports(ctx, id, c.ID, after, intelFeedTop(), 1<<62, intelFeedPage))
 }
 
 // --- Posting ---
-
-// wantsJSON: the map's quick report and the feed post by script.
-func wantsJSON(r *http.Request) bool {
-	return r.Header.Get("X-Requested-With") == "XMLHttpRequest"
-}
 
 func (app *Application) handleChannelReport(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := app.intelIdentity(ctx)
 	cid := channelIDParam(r)
-	page := fmt.Sprintf("/intel/channels/%d/", cid)
+	page := channelPath(cid)
 	// postedReportID, once a post below lands one report, rides
 	// the JSON reply: the workbench's paste drawer navigates to
 	// the report it just made.
 	var postedReportID int64
 	reply := func(status int, msg string, n int) {
-		if wantsJSON(r) {
+		if module.FromScript(r) {
 			body := map[string]any{"ok": status < 300, "message": msg, "posted": n}
 			if postedReportID > 0 {
 				body["reportId"] = postedReportID
@@ -694,7 +637,7 @@ func (app *Application) handleChannelReport(w http.ResponseWriter, r *http.Reque
 		// named in the answer: shown to the poster as written, never
 		// silently dropped.
 		linesReply := func(status int, msg string, n int, skipped []string) {
-			if wantsJSON(r) {
+			if module.FromScript(r) {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(status)
 				_ = json.NewEncoder(w).Encode(map[string]any{"ok": status < 300, "message": msg, "posted": n, "skippedLines": skipped})
@@ -707,7 +650,7 @@ func (app *Application) handleChannelReport(w http.ResponseWriter, r *http.Reque
 				}
 				quoted := make([]string, len(shown))
 				for i, s := range shown {
-					quoted[i] = "“" + clipRunes(s, 80) + "”"
+					quoted[i] = "“" + module.ClipRunes(s, 80) + "”"
 				}
 				msg += " Not read: " + strings.Join(quoted, " · ")
 				if len(skipped) > len(shown) {
@@ -737,24 +680,12 @@ func (app *Application) handleChannelReport(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	sysName := strings.TrimSpace(r.PostForm.Get("system"))
-	if sid, err := strconv.ParseInt(r.PostForm.Get("system_id"), 10, 64); err == nil && sid > 0 {
-		if sys, ok := app.sdeSystem(sid); ok {
-			base.SystemID = sys.ID
-		} else if s, err := app.queries.GetSDESystem(ctx, sid); err == nil {
-			base.SystemID = s.SystemID
-		}
-	} else if sysName != "" {
-		if sys, ok := app.sdeSystemByName(sysName); ok {
-			base.SystemID = sys.ID
-		} else if s, err := app.queries.GetSDESystemByName(ctx, sysName); err == nil {
-			base.SystemID = s.SystemID
-		}
-	}
+	// The map names the system by its ID, the channel's form by its name.
+	base.SystemID, _ = app.systemByIDOrName(ctx, cmp.Or(r.PostForm.Get("system_id"), r.PostForm.Get("system")))
 	base.Source = "form"
 	base.Clear = r.PostForm.Get("clear") != ""
 	text := strings.TrimSpace(r.PostForm.Get("text"))
-	base.Text = clipRunes(text, intelMaxText)
+	base.Text = module.ClipRunes(text, intelMaxText)
 	base.Pilots = base.Text
 	if n, err := strconv.ParseInt(strings.TrimSpace(r.PostForm.Get("hostiles")), 10, 32); err == nil && n > 0 && !base.Clear {
 		base.Hostiles = int32(min(n, 999)) // n fits 32 bits: ParseInt above
@@ -814,18 +745,18 @@ type chatPostResult struct {
 	SkippedLines []string `json:"skippedLines,omitempty"`
 }
 
-// posterSystemID is the system the poster's character is in, as
-// the site last synced it: their stored location snapshot. It is
-// the fallback system for a paste that names none -- the site
-// knows where its reporter is, and a roster from there is about
-// there. 0 when no location is on file: no location is ever
-// invented, and the paste is refused exactly as before.
+// posterSystemID is the system the poster's character is in, as the site
+// last synced it: their stored location snapshot. It is the fallback
+// system for a paste that names none -- the site knows where its
+// reporter is, and a roster from there is about there. 0 when no
+// location is on file: no location is ever invented, and the paste is
+// refused.
 func (app *Application) posterSystemID(ctx context.Context, characterID int64) int64 {
 	if characterID <= 0 {
 		return 0
 	}
 	var loc esi.Location
-	if !app.loadCorpSnapshot(ctx, characterID, esi.SnapLocation, &loc) {
+	if !app.LoadSnapshot(ctx, characterID, esi.SnapLocation, &loc) {
 		return 0
 	}
 	return loc.SolarSystemID
@@ -1011,21 +942,19 @@ const (
 	msgFailed // a scan, but the store failed: handled, never prose
 )
 
-// postScanMessage offers one chat message the scan readings
-// before it is read as chat. A message carrying tabs gets the
-// scan tool's plain reading of it; a scan the client fused into
-// the message gets the fused re-reading; either is stored as
-// the scan report it is, not as prose. A message that is
-// neither falls through as msgNotScan, to be read as chat
-// exactly as before -- without tabs a single message cannot be
-// a tabbed paste, and the plain reading's one-line kinds (a
-// local list of one name, above all) must not swallow ordinary
-// chat. The speaker and moment are the message's own, as for
-// any chat report.
+// postScanMessage offers one chat message the scan readings before it is
+// read as chat. A message carrying tabs gets the scan tool's plain
+// reading of it; a scan the client fused into the message gets the fused
+// re-reading; either is stored as the scan report it is, not as prose. A
+// message that is neither falls through as msgNotScan, to be read as
+// chat: without tabs a single message cannot be a tabbed paste, and the
+// plain reading's one-line kinds (a local list of one name, above all)
+// must not swallow ordinary chat. The speaker and moment are the
+// message's own, as for any chat report.
 func (app *Application) postScanMessage(ctx context.Context, base db.InsertIntelReportParams, raw string, systemID int64, speaker string, at time.Time) int {
 	b := base
 	if speaker != "" {
-		b.Reporter = clipRunes(speaker, 40)
+		b.Reporter = module.ClipRunes(speaker, 40)
 	}
 	if !at.IsZero() && at.Before(base.CreatedAt.Add(time.Minute)) && at.After(base.CreatedAt.Add(-intelRetention)) {
 		b.SeenAt = at
@@ -1080,7 +1009,7 @@ func (app *Application) postChatLinesWith(ctx context.Context, base db.InsertInt
 		// character at the keyboard): what it makes is filed as
 		// theirs, not the account's first character's, so a roster
 		// naming them counts them as the reporter.
-		base.AuthorCharacterID, base.Reporter = speakerID, clipRunes(batchSpeaker, 40)
+		base.AuthorCharacterID, base.Reporter = speakerID, module.ClipRunes(batchSpeaker, 40)
 	}
 	asChat := ov.Kind == submitKindChat
 	// A scan pasted as chat lines is a scan, not chat: the same
@@ -1102,7 +1031,7 @@ func (app *Application) postChatLinesWith(ctx context.Context, base db.InsertInt
 	if ov.scanKind() != "" {
 		// The player said which scan this is, and it does not
 		// read as one: it is not read as chat behind their back.
-		for _, l := range strings.Split(lines, "\n") {
+		for l := range strings.SplitSeq(lines, "\n") {
 			if strings.TrimSpace(l) != "" {
 				res.Skipped++
 			}
@@ -1180,10 +1109,10 @@ func (app *Application) postChatLinesWith(ctx context.Context, base db.InsertInt
 		}
 		p := base
 		p.Source, p.SystemID, p.Clear, p.Hostiles = source, rep.SystemID, rep.Clear, int32(min(max(rep.Hostiles, 0), 999))
-		p.Text = clipRunes(rep.Text, intelMaxText)
+		p.Text = module.ClipRunes(rep.Text, intelMaxText)
 		p.Pilots = p.Text
 		if rep.Speaker != "" {
-			p.Reporter = clipRunes(rep.Speaker, 40)
+			p.Reporter = module.ClipRunes(rep.Speaker, 40)
 		}
 		if !rep.At.IsZero() && rep.At.Before(now.Add(time.Minute)) && rep.At.After(now.Add(-intelRetention)) {
 			p.SeenAt = rep.At
@@ -1226,7 +1155,7 @@ const (
 // failing that the poster's, and the sentence says so, as it
 // does for a scan paste. A rescued report is stored as the re-read is stored
 // (insertIntelReport): the reading as its scan with the line
-// kept as the paste, the sentence for a headline, recognised
+// kept as the paste, the sentence for a headline, recognized
 // again by its pilot set. A roster the re-read cannot make --
 // its names are pilots the site has not verified yet, so the
 // segmentation cannot clear the bar however real they are --
@@ -1235,7 +1164,7 @@ const (
 // one refusal left, and every skip here logs its reason and
 // the line's first fragment.
 func (app *Application) rescueRosterLine(ctx context.Context, base db.InsertIntelReportParams, nr intelchat.Report, source string) int {
-	frag := clipRunes(nr.Raw, 60)
+	frag := module.ClipRunes(nr.Raw, 60)
 	if strings.TrimSpace(nr.Text) == "" {
 		// Nothing but the chat's own shorthand ("clr", "nv",
 		// "+3"): with no system named, no roster stands in it.
@@ -1272,7 +1201,7 @@ func (app *Application) rescueRosterLine(ctx context.Context, base db.InsertInte
 	}
 	p.Clear = false
 	if nr.Speaker != "" {
-		p.Reporter = clipRunes(nr.Speaker, 40)
+		p.Reporter = module.ClipRunes(nr.Speaker, 40)
 	}
 	if !nr.At.IsZero() && nr.At.Before(base.CreatedAt.Add(time.Minute)) && nr.At.After(base.CreatedAt.Add(-intelRetention)) {
 		p.SeenAt = nr.At
@@ -1317,7 +1246,7 @@ func (app *Application) storeVerifiedRosterLine(ctx context.Context, base db.Ins
 	p.Pilots = p.Text
 	p.Clear = false
 	if nr.Speaker != "" {
-		p.Reporter = clipRunes(nr.Speaker, 40)
+		p.Reporter = module.ClipRunes(nr.Speaker, 40)
 	}
 	if !nr.At.IsZero() && nr.At.Before(base.CreatedAt.Add(time.Minute)) && nr.At.After(base.CreatedAt.Add(-intelRetention)) {
 		p.SeenAt = nr.At
@@ -1391,18 +1320,11 @@ func (app *Application) handleScanPost(w http.ResponseWriter, r *http.Request) {
 	back("Posted to " + c.Name + ".")
 }
 
-func clipRunes(s string, n int) string {
-	if utf8.RuneCountInString(s) <= n {
-		return s
-	}
-	return string([]rune(s)[:n])
-}
-
 func (app *Application) handleReportDelete(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := app.intelIdentity(ctx)
 	cid := channelIDParam(r)
-	back := app.flashBack(w, r, fmt.Sprintf("/intel/channels/%d/", cid))
+	back := app.flashBack(w, r, channelPath(cid))
 	c, ok := app.channelAccess(ctx, id, cid)
 	rid, _ := strconv.ParseInt(chi.URLParam(r, "reportID"), 10, 64)
 	rep, err := app.queries.GetIntelReportFull(ctx, rid)
@@ -1424,7 +1346,7 @@ func (app *Application) handleReportDelete(w http.ResponseWriter, r *http.Reques
 // --- Managing (the owner only) ---
 
 // ownedChannel finds a channel the account manages: its own, or one
-// of an organisation it manages channels for.
+// of an organization it manages channels for.
 func (app *Application) ownedChannel(ctx context.Context, r *http.Request) (db.IntelChannel, intelIdentity, bool) {
 	id := app.intelIdentity(ctx)
 	c, err := app.queries.GetIntelChannel(ctx, channelIDParam(r))
@@ -1437,7 +1359,7 @@ func (app *Application) ownedChannel(ctx context.Context, r *http.Request) (db.I
 func (app *Application) handleChannelEdit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	c, _, ok := app.ownedChannel(ctx, r)
-	back := app.flashBack(w, r, fmt.Sprintf("/intel/channels/%d/", channelIDParam(r)))
+	back := app.flashBack(w, r, channelSettingsPath(channelIDParam(r)))
 	if !ok {
 		back("Only whoever runs the channel can change it.")
 		return
@@ -1458,16 +1380,17 @@ func (app *Application) handleChannelEdit(w http.ResponseWriter, r *http.Request
 func (app *Application) handleChannelDelete(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	c, _, ok := app.ownedChannel(ctx, r)
+	back := app.flashBack(w, r, channelSettingsPath(channelIDParam(r)))
 	if !ok {
-		app.flashBack(w, r, fmt.Sprintf("/intel/channels/%d/", channelIDParam(r)))("Only whoever runs the channel can delete it.")
+		back("Only whoever runs the channel can delete it.")
 		return
 	}
 	if r.PostFormValue("confirm") != c.Name {
-		app.flashBack(w, r, fmt.Sprintf("/intel/channels/%d/", c.ID))("Type the channel's name to delete it.")
+		back("Type the channel's name to delete it.")
 		return
 	}
 	if err := app.queries.DeleteIntelChannel(ctx, c.ID); err != nil {
-		app.flashBack(w, r, fmt.Sprintf("/intel/channels/%d/", c.ID))("That did not go through. Please try again.")
+		back("That did not go through. Please try again.")
 		return
 	}
 	app.flashBack(w, r, "/intel/channels/")("Deleted " + c.Name + ".")
@@ -1478,7 +1401,7 @@ var grantKinds = map[string]bool{"character": true, "corporation": true, "allian
 func (app *Application) handleGrantAdd(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	c, id, ok := app.ownedChannel(ctx, r)
-	back := app.flashBack(w, r, fmt.Sprintf("/intel/channels/%d/#access", channelIDParam(r)))
+	back := app.flashBack(w, r, channelSettingsPath(channelIDParam(r)))
 	if !ok {
 		back("Only whoever runs the channel can grant access.")
 		return
@@ -1491,13 +1414,13 @@ func (app *Application) handleGrantAdd(w http.ResponseWriter, r *http.Request) {
 		back(fmt.Sprintf("A channel holds up to %d grants.", intelMaxGrants))
 		return
 	}
-	// An organisation's channel shared by rule (channels_orgs.go).
+	// An organization's channel shared by rule (channels_orgs.go).
 	if kind == "rule" {
 		if c.OwnerKind == "" {
 			back("Only a corporation's or alliance's channel can be shared by role or rank.")
 			return
 		}
-		label, ok := app.addChannelRule(ctx, orgOwner{Kind: c.OwnerKind, ID: c.OwnerID}, c.ID, r.PostFormValue("who"), canPost)
+		label, ok := app.addChannelRule(ctx, standing.Owner{Kind: c.OwnerKind, ID: c.OwnerID}, c.ID, r.PostFormValue("who"), canPost)
 		if !ok {
 			back("Choose who in the corporation or alliance to share with.")
 			return
@@ -1602,7 +1525,7 @@ func (app *Application) resolveGrantName(ctx context.Context, kind, name string)
 func (app *Application) handleGrantRemove(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	c, _, ok := app.ownedChannel(ctx, r)
-	back := app.flashBack(w, r, fmt.Sprintf("/intel/channels/%d/#access", channelIDParam(r)))
+	back := app.flashBack(w, r, channelSettingsPath(channelIDParam(r)))
 	if !ok {
 		back("Only whoever runs the channel can change access.")
 		return
@@ -1684,7 +1607,8 @@ func (app *Application) grantableGroups(ctx context.Context, id intelIdentity) [
 // --- The map ---
 
 // handleMapIntel is GET /map/intel.json: the channels its reader can
-// see, and their last 30 minutes of reports.
+// see, and their last 30 minutes of reports. An address with picks narrows
+// both, as it does the feed.
 func (app *Application) handleMapIntel(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	type channel struct {
@@ -1699,6 +1623,7 @@ func (app *Application) handleMapIntel(w http.ResponseWriter, r *http.Request) {
 		By    string `json:"by"`
 		Text  string `json:"text"`
 		N     int32  `json:"n"`
+		Said  string `json:"said,omitempty"` // what N counts, when that is not hostiles
 		Clear bool   `json:"clear,omitempty"`
 		Scan  string `json:"scan,omitempty"`
 		At    int64  `json:"at"`
@@ -1713,24 +1638,36 @@ func (app *Application) handleMapIntel(w http.ResponseWriter, r *http.Request) {
 		Channels []channel `json:"channels"`
 		Reports  []report  `json:"reports"`
 	}{Now: time.Now().Unix(), Channels: []channel{}, Reports: []report{}}
-	id := app.intelIdentity(ctx)
+	channels := app.accessibleChannels(ctx, app.intelIdentity(ctx))
+	pick := app.readFeedPick(ctx, r.URL.Query(), channels)
 	var ids []int64
-	for _, c := range app.accessibleChannels(ctx, id) {
+	for _, c := range pick.from(channels) {
 		out.Channels = append(out.Channels, channel{ID: c.ID, Name: c.Name, Post: c.CanPost})
 		ids = append(ids, c.ID)
 	}
 	if len(ids) > 0 {
-		rows, err := app.queries.ListRecentIntelReports(ctx, db.ListRecentIntelReportsParams{ChannelIds: ids, Since: time.Now().Add(-intelLive)})
+		rows, err := app.queries.ListRecentIntelReports(ctx, db.ListRecentIntelReportsParams{ChannelIds: ids, SystemIds: append([]int64{}, pick.Systems...), Since: time.Now().Add(-intelLive)})
 		if err != nil {
 			logging.Warnf("channels: map reports: %v", err)
 		}
 		names := app.newKillNames(ctx)
 		for _, r := range rows {
 			rep := report{ID: r.ID, Ch: r.ChannelID, Sys: r.SystemID, By: r.Reporter, Text: r.Text, N: r.Hostiles, Clear: r.Clear, Scan: r.ScanID, At: r.SeenAt.Unix(), Kind: r.Kind}
-			// The reading travels with the row already; the
-			// gate is read off it, never looked up per report.
+			// The reading travels with the row already; the gate and
+			// the standings are read off it, never looked up per report.
 			var a intelanalyze.Analysis
-			if r.Analysis != "" && json.Unmarshal([]byte(r.Analysis), &a) == nil && a.Gate > 0 {
+			if r.Analysis != "" && json.Unmarshal([]byte(r.Analysis), &a) != nil {
+				a = intelanalyze.Analysis{}
+			}
+			if !r.Clear {
+				rep.N, rep.Said = reportThreat(r.Hostiles, a)
+			}
+			// A scan of friends alone is calm, however many they are.
+			// Neutrals are not: scouts call them in as hostile.
+			if a.Counts != nil && a.Counts.Friendly > 0 && a.Counts.Friendly == a.Counts.Total() {
+				rep.Kind = intelanalyze.KindFriendly
+			}
+			if a.Gate > 0 {
 				rep.Gate = a.Gate
 				if r.ScanID == "" {
 					if s, ok := gateReadingSentence(r.Kind, a, names.system(r.SystemID).Name, names.system(a.Gate).Name); ok {

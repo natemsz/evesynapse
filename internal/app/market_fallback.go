@@ -18,7 +18,7 @@ package app
 //
 // The read side swaps per (type, region): our sweep's row
 // while it is fresh (fallbackOwnFresh), else the fallback row
-// while it is inside its hard expiry (fallbackHardExpiry),
+// while it is inside its hard expiry (pricing.OutsideFallbackHardExpiry),
 // else our sweep's row however old -- a sweep row shows its
 // age wherever it renders, so it is never a quiet fossil, and
 // a page that shows a price today never loses it to this
@@ -32,21 +32,24 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/csv"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
-	"github.com/klauspost/compress/gzip"
 	"io"
 	"math"
 	"net/http"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/klauspost/compress/gzip"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/pricing"
@@ -79,11 +82,6 @@ const (
 	// type whose orders sit unchanged is verified by every
 	// sweep that fetches it, however old updated_at reads.
 	fallbackOwnFresh = 3 * time.Hour
-	// fallbackHardExpiry is the fallback's use-by: past it the
-	// row renders as no price at all, however empty the page
-	// looks without it. A stale third-party number presented
-	// as current is the failure this layer exists to avoid.
-	fallbackHardExpiry = 48 * time.Hour
 	// fallbackMinRows is the sanity floor for one snapshot:
 	// a real one holds on the order of 200,000 (region, type)
 	// rows, so anything under this is a truncated or broken
@@ -131,12 +129,6 @@ type fallbackAggregate struct {
 	SellVolume, BuyVolume                  float64
 }
 
-// ownVerifiedAt is when a completed sweep last verified a
-// row's orders: the row's swept_at, the later of its own stamp
-// and its region's latest sweep. A row that carries
-// no sweep stamp (a zero time in memory, or the column's epoch
-// default) reads its last-changed stamp instead, so nothing
-// unstored gains freshness it never had.
 // refreshFallbackPrices is the worker pass: poll the orderset
 // counter on the hourly gate, and when it has advanced past
 // the orderset the table holds, download the aggregate file
@@ -163,7 +155,7 @@ func (app *Application) refreshFallbackPrices(ctx context.Context) bool {
 	}
 	if orderset > 0 && orderset == haveOrderset {
 		// Unchanged: the poll was the whole cost of this hour.
-		app.recordMarketFetch(ctx, fuzzworkFetchKind, fetchStateOK, "")
+		app.recordMarketFetch(ctx, fuzzworkFetchKind, module.FetchStateOK, "")
 		return false
 	}
 
@@ -200,17 +192,11 @@ func (app *Application) refreshFallbackPrices(ctx context.Context) bool {
 	for key := range rows {
 		keys = append(keys, key)
 	}
-	sort.Slice(keys, func(i, j int) bool {
-		if keys[i].RegionID != keys[j].RegionID {
-			return keys[i].RegionID < keys[j].RegionID
-		}
-		return keys[i].TypeID < keys[j].TypeID
+	slices.SortFunc(keys, func(a, b fallbackKey) int {
+		return cmp.Or(cmp.Compare(a.RegionID, b.RegionID), cmp.Compare(a.TypeID, b.TypeID))
 	})
 	for start := 0; start < len(keys); start += sweepBatchSize {
-		end := start + sweepBatchSize
-		if end > len(keys) {
-			end = len(keys)
-		}
+		end := min(start+sweepBatchSize, len(keys))
 		chunk := keys[start:end]
 		n := len(chunk)
 		regIDs := make([]int64, n)
@@ -289,7 +275,7 @@ func (app *Application) refreshFallbackPrices(ctx context.Context) bool {
 			logging.Errorf("worker: fallback prices: materialize region %d: %v", regID, err)
 		}
 	}
-	app.recordMarketFetch(ctx, fuzzworkFetchKind, fetchStateOK, "")
+	app.recordMarketFetch(ctx, fuzzworkFetchKind, module.FetchStateOK, "")
 	logging.Infof("worker: fallback prices stored (orderset %d, %d region/type rows, as of %s)",
 		fileOrderset, len(rows), asof.Format(time.RFC3339))
 	return true

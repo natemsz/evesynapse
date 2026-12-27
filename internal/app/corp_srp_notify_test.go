@@ -4,7 +4,9 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/standing"
 )
 
 // The SRP notification source counts an account's corporations
@@ -32,7 +34,7 @@ func seedPaidSRPRequest(t *testing.T, f *notifyFixture, decidedAt time.Time) {
 		t.Fatalf("create op: %v", err)
 	}
 	id, err := f.q.CreateSRPRequest(f.ctx, db.CreateSRPRequestParams{
-		CorporationID: fixtureCorpA, OwnerKind: ownerCorporation, OwnerID: fixtureCorpA, OpID: opID, KillmailID: 777001, KillmailHash: "fixturehash",
+		CorporationID: fixtureCorpA, OwnerKind: standing.OwnerCorporation, OwnerID: fixtureCorpA, OpID: opID, KillmailID: 777001, KillmailHash: "fixturehash",
 		CharacterID: f.ch.CharacterID, UserID: f.userID, ShipTypeID: 34,
 		SolarSystemID: 30000142, LostAt: decidedAt.Add(-time.Hour), LossValue: 12000000,
 		CreatedAt: decidedAt.Add(-time.Hour),
@@ -42,7 +44,7 @@ func seedPaidSRPRequest(t *testing.T, f *notifyFixture, decidedAt time.Time) {
 	}
 	if _, err := f.q.DecideSRPRequest(f.ctx, db.DecideSRPRequestParams{
 		Status: "paid", Payout: 10000000, HandledBy: 987654,
-		HandledAt: timeSet(decidedAt), ID: id,
+		HandledAt: module.TimeSet(decidedAt), ID: id,
 	}); err != nil {
 		t.Fatalf("decide srp request: %v", err)
 	}
@@ -70,7 +72,7 @@ func TestNotifySRPRevokedLinkStaysQuiet(t *testing.T) {
 	f := newNotifyFixture(t)
 	seedSRPCorp(t, f)
 	if err := f.q.SetCharacterLinkState(f.ctx, db.SetCharacterLinkStateParams{
-		LinkState: linkStateTokenDead, LinkStateAt: timeSet(notifyT0), CharacterID: f.ch.CharacterID,
+		LinkState: linkStateTokenDead, LinkStateAt: module.TimeSet(notifyT0), CharacterID: f.ch.CharacterID,
 	}); err != nil {
 		t.Fatalf("revoke link: %v", err)
 	}

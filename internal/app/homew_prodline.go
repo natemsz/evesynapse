@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 func init() {
@@ -57,7 +58,7 @@ func prodLineViewOf(w *prodLineWidget) *prodLineView {
 	v.Lead = wLead{Label: "Lines needing you", Value: esi.FormatInt(int64(w.Attention)),
 		Full: fmt.Sprintf("%d of %d pinned lines need you", w.Attention, len(w.Lines)), Sub: strings.Join(parts, ", ")}
 	if w.Attention == 0 {
-		v.Lead.Sub = fmt.Sprintf("%d line%s running", len(w.Lines), pluralSuffix(len(w.Lines)))
+		v.Lead.Sub = fmt.Sprintf("%d line%s running", len(w.Lines), humanize.PluralSuffix(len(w.Lines)))
 	}
 	return v
 }

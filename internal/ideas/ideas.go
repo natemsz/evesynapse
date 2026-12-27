@@ -9,22 +9,17 @@ package ideas
 import (
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html/template"
 	"strconv"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 )
 
-// Row is one scanner row of the CSV a trade-ideas answer was written
-// from, exactly as it was sent to the model: the 1-based row number
-// the model's "(#n)" references name, and the pre-formatted figure
-// strings (never re-derived numbers). The answer stores its rows
-// beside its body (trade_ideas.rows), and Parse composes each idea's
-// figure segment from them, so the model never transcribes, and
-// never slips on, the figures it used to copy out of the CSV.
 // CanonicalStrategies lists the fixed EVE Online trade strategies
 // Trade Ideas organizes opportunities into. Strategy headings matching
 // one of these titles normalize to its canonical label, order, and
@@ -38,6 +33,12 @@ var CanonicalStrategies = []string{
 	"Momentum & Breakouts",
 }
 
+// Row is one scanner row of the CSV a trade-ideas answer was written
+// from, exactly as it was sent to the model: the 1-based row number the
+// model's "(#n)" references name, and the pre-formatted figure strings
+// (never re-derived numbers). The answer stores its rows beside its body
+// (trade_ideas.rows), and Parse composes each idea's figure segment from
+// them, so the model never copies a figure out of the CSV.
 type Row struct {
 	N       int    `json:"n"`
 	TypeID  int64  `json:"type_id,omitempty"`
@@ -58,7 +59,7 @@ type Row struct {
 	Volatility  string `json:"volatility,omitempty"`   // 30-day price volatility % (e.g. "6.4%")
 	HubArb      string `json:"hub_arb,omitempty"`      // best net inter-hub arb (e.g. "Amarr +14.2%")
 	ContractGap string `json:"contract_gap,omitempty"` // contract true value vs station best sell (e.g. "+18.4%")
-	// Momentum against the value anchor (markethistory.ReadValueTrend),
+	// Momentum against the value anchor (markethistory.ValueTrend),
 	// as sent; empty on rows stored before they were sent.
 	Value   string `json:"value,omitempty"`      // estimated value, ISK
 	Value7  string `json:"value_7d,omitempty"`   // the estimated value's 7-day move, with its "%"
@@ -111,7 +112,7 @@ func ModelLabel(model string) string {
 	if rest, ok := strings.CutPrefix(model, "gemini-"); ok {
 		// Named from the ID: gemini-4-neon is "Gemini 4 Neon".
 		label := "Gemini"
-		for _, word := range strings.Split(rest, "-") {
+		for word := range strings.SplitSeq(rest, "-") {
 			if word != "" {
 				label += " " + strings.ToUpper(word[:1]) + word[1:]
 			}
@@ -143,7 +144,7 @@ func Stored(ctx context.Context, q *db.Queries, configured bool) *Widget {
 	}
 	w.Groups = Parse(body, DecodeRows(rows))
 	w.HasIdeas = len(w.Groups) > 0
-	w.AsOf = asOf.UTC().Format("Jan 2, 3:04 PM")
+	w.AsOf = humanize.Moment(asOf)
 	w.Model = ModelLabel(model)
 	return w
 }
@@ -158,7 +159,7 @@ func StoredPage(ctx context.Context, q *db.Queries, configured bool) *Widget {
 	w := &Widget{Configured: configured, Detailed: true}
 	w.Groups = Parse(row.Body, DecodeRows(row.Rows.String))
 	w.HasIdeas = len(w.Groups) > 0
-	w.AsOf = row.AsOf.UTC().Format("Jan 2, 3:04 PM")
+	w.AsOf = humanize.Moment(row.AsOf)
 	w.Model = ModelLabel(row.Model)
 	return w
 }
@@ -412,9 +413,8 @@ func normalizeStrategyKey(s string) string {
 }
 
 // composeIdeaCard resolves one idea bullet against the answer's stored
-// row set, returning both the legacy single-line string (for home
-// widgets and backward-compatible rendering) and a structured Card for
-// the Trade Ideas page.
+// row set, returning both a single-line string (for the Home widget) and
+// a structured Card for the Trade Ideas page.
 func composeIdeaCard(content string, rowByN map[int]Row) (string, Card) {
 	if len(rowByN) == 0 {
 		return content, Card{Reason: Inline(content)}

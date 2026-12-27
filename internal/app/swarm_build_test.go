@@ -13,12 +13,12 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
-	"evesynapse/internal/app/swarm"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/swarm"
 	db "evesynapse/internal/db/sqlc"
 )
 

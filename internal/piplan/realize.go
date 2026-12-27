@@ -1,8 +1,11 @@
 package piplan
 
 import (
+	"cmp"
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -227,7 +230,7 @@ func realize(sol *Solution, req Request, classes []*planetClass, zs []zref, keep
 			pc.Summary = "Keep as it stands."
 		case in.col.adv+in.col.ht > 0:
 			spec.Factories = nil
-			for _, p := range sortedKeys(assign[i]) {
+			for _, p := range slices.Sorted(maps.Keys(assign[i])) {
 				spec.Factories = append(spec.Factories, FactorySpec{Product: p, Count: assign[i][p]})
 				s := Schematics[p]
 				// The share of the built factories that runs.
@@ -262,7 +265,7 @@ func realize(sol *Solution, req Request, classes []*planetClass, zs []zref, keep
 			for p, q := range in.col.out {
 				pc.Out[p] += q
 			}
-			pc.Summary = extractionSummary(spec, pc.Out)
+			pc.Summary = extractionSummary(spec)
 		}
 		if pc.Colony == nil {
 			spec.Name = fmt.Sprintf("%s: %s", cl.ptype, pc.Role)
@@ -313,7 +316,7 @@ func realize(sol *Solution, req Request, classes []*planetClass, zs []zref, keep
 		clean(pc.Out)
 		clean(pc.In)
 	}
-	sol.Flows = matchFlows(sol.Colonies, buyVar, sellVar, x)
+	sol.Flows = matchFlows(sol.Colonies, buyVar, x)
 	for _, f := range sol.Flows {
 		sol.HaulM3Day += f.M3Day
 	}
@@ -346,7 +349,7 @@ func trimHead(c *Colony) bool {
 
 // matchFlows pairs what colonies send out with what others need,
 // market purchases filling gaps and sales taking the rest.
-func matchFlows(cols []PlannedColony, buyVar, sellVar map[string]int, x []float64) []Flow {
+func matchFlows(cols []PlannedColony, buyVar map[string]int, x []float64) []Flow {
 	type lot struct {
 		at  int
 		qty float64
@@ -372,7 +375,7 @@ func matchFlows(cols []PlannedColony, buyVar, sellVar map[string]int, x []float6
 		}
 		flows = append(flows, Flow{From: from, To: to, Item: it, PerDay: perHour * 24, M3Day: perHour * 24 * AllCommodities[it].Volume})
 	}
-	for _, it := range sortedKeys(supply) {
+	for _, it := range slices.Sorted(maps.Keys(supply)) {
 		sup := supply[it]
 		dem := demand[it]
 		di := 0
@@ -391,11 +394,8 @@ func matchFlows(cols []PlannedColony, buyVar, sellVar map[string]int, x []float6
 			}
 		}
 	}
-	sort.SliceStable(flows, func(i, j int) bool {
-		if flows[i].From != flows[j].From {
-			return flows[i].From < flows[j].From
-		}
-		return flows[i].Item < flows[j].Item
+	slices.SortStableFunc(flows, func(a, b Flow) int {
+		return cmp.Or(cmp.Compare(a.From, b.From), cmp.Compare(a.Item, b.Item))
 	})
 	return flows
 }
@@ -412,13 +412,13 @@ func factorySummary(spec ColonySpec) string {
 	return s + "."
 }
 
-func extractionSummary(spec ColonySpec, out map[string]float64) string {
+func extractionSummary(spec ColonySpec) string {
 	byRaw := map[string][]int{}
 	for _, e := range spec.ECUs {
 		byRaw[e.Raw] = append(byRaw[e.Raw], e.Heads)
 	}
 	var parts []string
-	for _, raw := range sortedKeys(byRaw) {
+	for _, raw := range slices.Sorted(maps.Keys(byRaw)) {
 		h := byRaw[raw]
 		total := 0
 		for _, v := range h {

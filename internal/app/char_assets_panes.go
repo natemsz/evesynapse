@@ -1,21 +1,25 @@
 package app
 
 import (
+	"cmp"
 	"context"
-	"evesynapse/internal/eveimg"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+
 	"evesynapse/internal/app/contracts"
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/eveimg"
 	"evesynapse/internal/fitview"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
 )
@@ -276,7 +280,7 @@ func (app *Application) attachAssetInspectorLinks(ctx context.Context, insp *ass
 					if ip, ok := prices[ab.SourceTypeID]; ok {
 						p, side := ip.Mark, module.AppraisalModeMark
 						if p > 0 {
-							insp.BasePriceText = assetISK(p)
+							insp.BasePriceText = humanize.ISKCompact(p)
 							tier := pricingTierForItemPrice(ip, side)
 							insp.BasePriceNote = variationPriceNote(module.AppraisedLine{Tier: tier, AsOf: ip.UpdatedAt}, now)
 						}
@@ -297,7 +301,7 @@ func (app *Application) attachAssetInspectorLinks(ctx context.Context, insp *ass
 				insp.RollScore = itemsheet.ScoreText(ab.Score.Float64)
 			}
 			if ab.EstValue.Valid && ab.EstValue.Float64 > 0 && insp.ValueText == "" {
-				insp.ValueText = assetISK(ab.EstValue.Float64)
+				insp.ValueText = humanize.ISKCompact(ab.EstValue.Float64)
 				var asof time.Time
 				if ab.ScoredAt.Valid {
 					asof = ab.ScoredAt.Time
@@ -399,7 +403,7 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 		cands = append(cands, r...)
 		cans = append(cans, c...)
 	}
-	sort.Slice(cans, func(i, j int) bool { return cans[i].Name < cans[j].Name })
+	slices.SortFunc(cans, func(a, b assetCanCard) int { return cmp.Compare(a.Name, b.Name) })
 	for i := range cans {
 		cans[i].HueClass = fmt.Sprintf("can-h%d", i%4)
 	}
@@ -422,7 +426,7 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 		m.InCan = name
 		m.CanBack = st.href(map[string]string{"can": "", "ship": "", "item": ""})
 		m.Title = name
-		m.Loc = placeRef{Name: name}
+		m.Loc = module.PlaceRef{Name: name}
 		m.Stacks = int64(total)
 		value, priced, stacks := canCD.ix.subtreeValue(canItem, lk.itemPrice)
 		if unit, ok := lk.itemPrice(canItem); ok {
@@ -432,7 +436,7 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 		stacks--
 		m.Unpriced = int64(stacks - priced)
 		if priced > 0 {
-			m.ValueText = assetISK(value)
+			m.ValueText = humanize.ISKCompact(value)
 		} else {
 			m.ValueText = ""
 		}
@@ -447,8 +451,8 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 		if t.id != "all" {
 			n = counts[t.id]
 		}
-		m.Tabs = append(m.Tabs, assetTab{
-			ID: t.id, Label: t.label, Count: n, Active: st.tab == t.id,
+		m.Tabs = append(m.Tabs, module.NavLink{
+			Label: t.label, Count: esi.FormatInt(int64(n)), Active: st.tab == t.id,
 			Href: st.href(map[string]string{"tab": t.id, "can": "", "ship": "", "item": ""}),
 		})
 	}
@@ -462,10 +466,7 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 	sortAssetRows(filtered, st.sort, st.dir)
 
 	totalRows := len(filtered)
-	pages := (totalRows + maxMatrixRows - 1) / maxMatrixRows
-	if pages < 1 {
-		pages = 1
-	}
+	pages := max((totalRows+maxMatrixRows-1)/maxMatrixRows, 1)
 	page := st.page
 	// When opening a specific stack or ship without an explicit ?page=
 	// (e.g. clicking through from search), jump to the page holding it.
@@ -481,12 +482,7 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 			}
 		}
 	}
-	if page < 1 {
-		page = 1
-	}
-	if page > pages {
-		page = pages
-	}
+	page = min(max(page, 1), pages)
 	stPage := st
 	stPage.page = page
 	start := (page - 1) * maxMatrixRows
@@ -507,20 +503,20 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 			if row.ItemHref != "" {
 				row.ItemHref = stPage.href(map[string]string{
 					"item": strconv.FormatInt(row.ItemID, 10), "ship": "",
-					"loc": rowLoc, "page": pageParam(page),
+					"loc": rowLoc, "page": module.PageParam(page),
 				})
 			}
 			if row.ShipHref != "" {
 				row.ShipHref = stPage.href(map[string]string{
 					"ship": strconv.FormatInt(row.ItemID, 10),
-					"loc":  rowLoc, "can": "", "page": pageParam(page),
+					"loc":  rowLoc, "can": "", "page": module.PageParam(page),
 				})
 			}
 		}
 		m.Rows = append(m.Rows, row)
 	}
-	m.Pager = buildPageNav(page, pages, totalRows, "assets-list-top", func(p int) string {
-		return stPage.href(map[string]string{"page": pageParam(p), "ship": "", "item": ""})
+	m.Pager = module.BuildPageNav(page, pages, totalRows, "assets-list-top", func(p int) string {
+		return stPage.href(map[string]string{"page": module.PageParam(p), "ship": "", "item": ""})
 	})
 
 	if shipCD != nil && (global || (sel != nil && shipPlace == sel.LocationID)) {
@@ -564,7 +560,7 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 				TypeName:  typeName,
 				GroupName: row.GroupName,
 				IconURL:   row.IconURL,
-				CloseHref: stPage.href(map[string]string{"item": "", "page": pageParam(page)}),
+				CloseHref: stPage.href(map[string]string{"item": "", "page": module.PageParam(page)}),
 				ValueText: row.ValueText,
 				ValueNote: row.ValueNote,
 			}
@@ -713,7 +709,7 @@ func collectCharRows(cd *assetCharData, locFilter, canFilter int64, st assetPage
 					Href:   st.href(map[string]string{"can": strconv.FormatInt(it.ItemID, 10), "ship": "", "loc": strconv.FormatInt(locID, 10)}),
 				}
 				if inside := val - own; inside > 0 {
-					card.ValueText = assetISK(inside)
+					card.ValueText = humanize.ISKCompact(inside)
 				}
 				cans = append(cans, card)
 				continue // the card stands for the container in this view
@@ -751,7 +747,7 @@ func plainRowCand(it esi.Asset, division string, lk assetLookups, row assetMatri
 	if unit, ok := lk.itemPrice(it); ok {
 		cand.value = unit * float64(it.Quantity)
 		cand.hasValue = true
-		cand.row.ValueText = assetISK(cand.value)
+		cand.row.ValueText = humanize.ISKCompact(cand.value)
 	}
 	cand.row.ValueNote = lk.itemPriceNote(it)
 	cand.row.IsAbyssal = lk.isMutated(it.TypeID)
@@ -768,7 +764,7 @@ func shipRowCand(cd *assetCharData, it esi.Asset, st assetPageState, lk assetLoo
 	value, priced, _ := cd.ix.subtreeValue(it, lk.itemPrice)
 	if priced > 0 {
 		cand.value, cand.hasValue = value, true
-		cand.row.ValueText = assetISK(value)
+		cand.row.ValueText = humanize.ISKCompact(value)
 	}
 	cand.volume = lk.volumeOf(it.TypeID) * float64(it.Quantity)
 	cand.row.VolumeText = assetVolume(cand.volume)
@@ -821,7 +817,7 @@ func (app *Application) buildAssetInspector(ctx context.Context, cd *assetCharDa
 
 	total, priced, stacks := cd.ix.subtreeValue(ship, lk.itemPrice)
 	if priced > 0 {
-		insp.TotalText = assetISK(total)
+		insp.TotalText = humanize.ISKCompact(total)
 	}
 	if priced < stacks {
 		insp.PricedNote = fmt.Sprintf("Priced from %d of %d stacks; the rest have no house price yet.", priced, stacks)
@@ -886,9 +882,7 @@ func (app *Application) buildAssetInspector(ctx context.Context, cd *assetCharDa
 			return
 		}
 		nested := append([]esi.Asset(nil), cd.ix.children[parent.ItemID]...)
-		sort.SliceStable(nested, func(i, j int) bool {
-			return cd.ix.nameOf(nested[i].TypeID) < cd.ix.nameOf(nested[j].TypeID)
-		})
+		slices.SortStableFunc(nested, func(a, b esi.Asset) int { return cmp.Compare(cd.ix.nameOf(a.TypeID), cd.ix.nameOf(b.TypeID)) })
 		sub := "in " + strings.Join(chain, " › ")
 		if bay != "" {
 			sub = bay + " · " + sub
@@ -903,9 +897,7 @@ func (app *Application) buildAssetInspector(ctx context.Context, cd *assetCharDa
 	}
 
 	kids := append([]esi.Asset(nil), cd.ix.children[ship.ItemID]...)
-	sort.SliceStable(kids, func(i, j int) bool {
-		return cd.ix.nameOf(kids[i].TypeID) < cd.ix.nameOf(kids[j].TypeID)
-	})
+	slices.SortStableFunc(kids, func(a, b esi.Asset) int { return cmp.Compare(cd.ix.nameOf(a.TypeID), cd.ix.nameOf(b.TypeID)) })
 	for _, kid := range kids {
 		fam := assetFlagFamily(kid.LocationFlag)
 		sub := ""
@@ -941,7 +933,7 @@ func (app *Application) buildAssetInspector(ctx context.Context, cd *assetCharDa
 				Highlighted: g.highlighted,
 			}
 			if unit, ok := lk.itemPrice(g.sample); ok {
-				row.ValueText = assetISK(unit * float64(g.qty))
+				row.ValueText = humanize.ISKCompact(unit * float64(g.qty))
 			}
 			if lk.isMutated(g.typeID) && g.sample.IsSingleton && g.qty == 1 && lk.abyssalOf != nil {
 				if ab, ok := lk.abyssalOf(g.sample.ItemID); ok {
@@ -995,7 +987,7 @@ func (app *Application) buildAssetInspector(ctx context.Context, cd *assetCharDa
 	}
 
 	fitDoc := assetFitDoc(cd, ship, lk)
-	insp.EFT = app.fitBuilder().FormatEFT(ctx, fitDoc)
+	insp.EFT = app.FitBuilder().FormatEFT(ctx, fitDoc)
 	if raw, err := json.Marshal(fitDoc); err == nil {
 		insp.FitDocJSON = string(raw)
 	}
@@ -1073,11 +1065,6 @@ func assetFitDoc(cd *assetCharData, ship esi.Asset, lk assetLookups) *fitview.Fi
 	return doc
 }
 
-// buildAssetSearch assembles the search pane: every stack in
-// scope whose type name or given name matches, flat, each saying
-// which place it is in, what it is inside, and whose it is. The
-// old page grouped these by character and place; the matrix
-// carries the same facts on the row.
 // assetSearchHit reports whether an asset matches a search: its type
 // name or its given name contains needle (lower case).
 func assetSearchHit(cd *assetCharData, it esi.Asset, needle string) bool {
@@ -1112,6 +1099,9 @@ func assetSearchPricedItems(datas []*assetCharData, query string) []esi.Asset {
 	return out
 }
 
+// buildAssetSearch assembles the search pane: every stack in
+// scope whose type name or given name matches, flat, each saying
+// which place it is in, what it is inside, and whose it is.
 func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetCharData, st assetPageState, directory []assetDirEntry, lk assetLookups) *assetSearch {
 	needle := strings.ToLower(st.query)
 	titles := make(map[int64]string)
@@ -1189,7 +1179,7 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 				value, priced, _ := cd.ix.subtreeValue(it, lk.itemPrice)
 				if priced > 0 {
 					cand.value, cand.hasValue = value, true
-					cand.row.ValueText = assetISK(value)
+					cand.row.ValueText = humanize.ISKCompact(value)
 				}
 				if it.IsSingleton && it.Quantity == 1 {
 					cand.row.Assembled = true
@@ -1198,7 +1188,7 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 				if unit, ok := lk.itemPrice(it); ok {
 					cand.value = unit * float64(it.Quantity)
 					cand.hasValue = true
-					cand.row.ValueText = assetISK(cand.value)
+					cand.row.ValueText = humanize.ISKCompact(cand.value)
 				}
 				cand.row.ValueNote = lk.itemPriceNote(it)
 				cand.row.IsAbyssal = lk.isMutated(it.TypeID)
@@ -1219,10 +1209,7 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 	view.TotalStacks = len(cands)
 	view.Characters = len(hitChars)
 	sortAssetRows(cands, st.sort, st.dir)
-	pages := (len(cands) + maxMatrixRows - 1) / maxMatrixRows
-	if pages < 1 {
-		pages = 1
-	}
+	pages := max((len(cands)+maxMatrixRows-1)/maxMatrixRows, 1)
 	page := st.page
 	if !st.hasPage && pages > 1 && (st.item != 0 || st.ship != 0) {
 		targetID := st.item
@@ -1236,15 +1223,10 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 			}
 		}
 	}
-	if page < 1 {
-		page = 1
-	}
-	if page > pages {
-		page = pages
-	}
+	page = min(max(page, 1), pages)
 	stPage := st
 	stPage.page = page
-	pParam := pageParam(page)
+	pParam := module.PageParam(page)
 	start := (page - 1) * maxMatrixRows
 	end := min(start+maxMatrixRows, len(cands))
 	if start < len(cands) {
@@ -1276,8 +1258,8 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 			view.Rows = append(view.Rows, row)
 		}
 	}
-	view.Pager = buildPageNav(page, pages, len(cands), "assets-list-top", func(p int) string {
-		return stPage.href(map[string]string{"page": pageParam(p), "ship": "", "item": ""})
+	view.Pager = module.BuildPageNav(page, pages, len(cands), "assets-list-top", func(p int) string {
+		return stPage.href(map[string]string{"page": module.PageParam(p), "ship": "", "item": ""})
 	})
 
 	// Keep the search results open beside the inspector when a search hit
@@ -1290,7 +1272,7 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 		// The inspector shows the whole ship, so it prices the ship's
 		// whole subtree, the same bound the stored-rows inspector uses.
 		subItems := collectSubtreeAssets(shipCD.ix, shipItem)
-		shipLK := app.buildAssetLookupsForItems(ctx, subItems, st.buyBasis, 0)
+		shipLK := app.buildAssetLookupsForItems(ctx, subItems, st.buyBasis)
 		view.Inspector = app.buildAssetInspector(ctx, shipCD, shipItem, stPage, shipLK)
 	} else if itemCD != nil {
 		var matched *assetMatrixRow
@@ -1318,7 +1300,7 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 		if matched != nil {
 			valText, valNote, volText, iconURL = matched.ValueText, matched.ValueNote, matched.VolumeText, matched.IconURL
 		} else if unit, ok := lk.itemPrice(itemSel); ok {
-			valText = assetISK(unit * float64(itemSel.Quantity))
+			valText = humanize.ISKCompact(unit * float64(itemSel.Quantity))
 		}
 		insp := &assetInspector{
 			Fallback:     true,
@@ -1343,11 +1325,6 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 	return view
 }
 
-// buildAssetMatrixFromStore builds the Assets matrix pane directly from
-// stored asset_item_values rows using SQL ORDER BY and
-// LIMIT, without unmarshaling snapshots or pricing items on render.
-// Only opening a ship inspector loads that one ship owner's snapshot
-// and prices the items inside that ship.
 func initAssetMatrixSelection(st assetPageState, directory []assetDirEntry, entries map[int64]*assetDirEntry, globalEntry *assetDirEntry, hasCan bool, canPlace int64, hasShip bool, shipPlace int64, hasItem bool, itemPlace int64) (*assetMatrix, *assetDirEntry, int64) {
 	global := false
 	var sel *assetDirEntry
@@ -1399,7 +1376,7 @@ func initAssetMatrixSelection(st assetPageState, directory []assetDirEntry, entr
 		m.Stacks, m.Unpriced = sel.Stacks, sel.Unpriced
 		m.VolumeText = assetVolume(sel.volume)
 		if sel.HasValue {
-			m.ValueText = assetISK(sel.Value)
+			m.ValueText = humanize.ISKCompact(sel.Value)
 		}
 	} else if globalEntry != nil {
 		m.Title = "All Locations"
@@ -1408,12 +1385,17 @@ func initAssetMatrixSelection(st assetPageState, directory []assetDirEntry, entr
 		m.Stacks, m.Unpriced = globalEntry.Stacks, globalEntry.Unpriced
 		m.VolumeText = assetVolume(globalEntry.volume)
 		if globalEntry.HasValue {
-			m.ValueText = assetISK(globalEntry.Value)
+			m.ValueText = humanize.ISKCompact(globalEntry.Value)
 		}
 	}
 	return m, sel, locFilter
 }
 
+// buildAssetMatrixFromStore builds the Assets matrix pane directly from
+// stored asset_item_values rows using SQL ORDER BY and
+// LIMIT, without unmarshaling snapshots or pricing items on render.
+// Only opening a ship inspector loads that one ship owner's snapshot
+// and prices the items inside that ship.
 func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID int64, chars []db.Character, st assetPageState, directory []assetDirEntry) *assetMatrix {
 	charIDs := make([]int64, 0, len(chars))
 	charByID := make(map[int64]db.Character, len(chars))
@@ -1493,7 +1475,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 				inside = c.InsideValueBuy
 			}
 			if inside > 0 {
-				card.ValueText = assetISK(inside)
+				card.ValueText = humanize.ISKCompact(inside)
 			}
 			cans = append(cans, card)
 			m.CansStacks += card.Stacks
@@ -1519,7 +1501,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 		m.InCan = canRow.Name
 		m.CanBack = st.href(map[string]string{"can": "", "ship": "", "item": ""})
 		m.Title = canRow.Name
-		m.Loc = placeRef{Name: canRow.Name}
+		m.Loc = module.PlaceRef{Name: canRow.Name}
 		m.Stacks = int64(total)
 		m.Unpriced = int64(canRow.InsideUnpriced)
 		insideVal := canRow.InsideEstValue
@@ -1527,7 +1509,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 			insideVal = canRow.InsideValueBuy
 		}
 		if insideVal > 0 && canRow.InsideStacks > canRow.InsideUnpriced {
-			m.ValueText = assetISK(insideVal)
+			m.ValueText = humanize.ISKCompact(insideVal)
 		} else {
 			m.ValueText = ""
 		}
@@ -1544,8 +1526,8 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 		if t.id != "all" {
 			n = tabCounts[t.id]
 		}
-		m.Tabs = append(m.Tabs, assetTab{
-			ID: t.id, Label: t.label, Count: n, Active: st.tab == t.id,
+		m.Tabs = append(m.Tabs, module.NavLink{
+			Label: t.label, Count: esi.FormatInt(int64(n)), Active: st.tab == t.id,
 			Href: st.href(map[string]string{"tab": t.id, "can": "", "ship": "", "item": ""}),
 		})
 	}
@@ -1554,10 +1536,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 	if st.tab != "all" {
 		totalRows = divCounts[st.tab]
 	}
-	pages := (totalRows + maxMatrixRows - 1) / maxMatrixRows
-	if pages < 1 {
-		pages = 1
-	}
+	pages := max((totalRows+maxMatrixRows-1)/maxMatrixRows, 1)
 	page := st.page
 	sortAsc := st.dir == "asc"
 	if !st.hasPage && pages > 1 && (shipRow != nil || itemRow != nil) {
@@ -1573,12 +1552,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 			page = int((rn-1)/maxMatrixRows) + 1
 		}
 	}
-	if page < 1 {
-		page = 1
-	}
-	if page > pages {
-		page = pages
-	}
+	page = min(max(page, 1), pages)
 	stPage := st
 	stPage.page = page
 
@@ -1614,12 +1588,12 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 	rowHrefParam := func(r db.AssetItemValue) (itemHref, shipHref string) {
 		itemHref = stPage.href(map[string]string{
 			"item": strconv.FormatInt(r.ItemID, 10), "ship": "",
-			"loc": rowLoc, "page": pageParam(page),
+			"loc": rowLoc, "page": module.PageParam(page),
 		})
 		if r.Assembled {
 			shipHref = stPage.href(map[string]string{
 				"ship": strconv.FormatInt(r.ItemID, 10),
-				"loc":  rowLoc, "can": "", "page": pageParam(page),
+				"loc":  rowLoc, "can": "", "page": module.PageParam(page),
 			})
 		}
 		return itemHref, shipHref
@@ -1638,7 +1612,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 		}
 		valText := ""
 		if hasVal {
-			valText = assetISK(val)
+			valText = humanize.ISKCompact(val)
 		}
 		var asof time.Time
 		if r.PriceAsof.Valid {
@@ -1678,8 +1652,8 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 		}
 		m.Rows = append(m.Rows, row)
 	}
-	m.Pager = buildPageNav(page, pages, totalRows, "assets-list-top", func(p int) string {
-		return stPage.href(map[string]string{"page": pageParam(p), "ship": "", "item": ""})
+	m.Pager = module.BuildPageNav(page, pages, totalRows, "assets-list-top", func(p int) string {
+		return stPage.href(map[string]string{"page": module.PageParam(p), "ship": "", "item": ""})
 	})
 
 	// Ship inspector: load only the one owner's snapshot and price
@@ -1690,7 +1664,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 				ix := app.newAssetIndex(ctx, items)
 				if shipIt, ok := ix.byID[shipRow.ItemID]; ok {
 					subItems := collectSubtreeAssets(ix, shipIt)
-					lk := app.buildAssetLookupsForItems(ctx, subItems, st.buyBasis, 0)
+					lk := app.buildAssetLookupsForItems(ctx, subItems, st.buyBasis)
 					cd := &assetCharData{ch: ch, items: items, ix: ix}
 					m.Inspector = app.buildAssetInspector(ctx, cd, shipIt, stPage, lk)
 				}
@@ -1718,7 +1692,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 		}
 		valText := ""
 		if hasVal {
-			valText = assetISK(val)
+			valText = humanize.ISKCompact(val)
 		}
 		var asof time.Time
 		if itemRow.PriceAsof.Valid {
@@ -1731,7 +1705,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 			TypeName:     itemRow.TypeName,
 			GroupName:    gname,
 			IconURL:      assetIconFromMeta(itemRow.TypeID, itemRow.IsShip, itemRow.CategoryID),
-			CloseHref:    stPage.href(map[string]string{"item": "", "page": pageParam(page)}),
+			CloseHref:    stPage.href(map[string]string{"item": "", "page": module.PageParam(page)}),
 			QuantityText: esi.FormatInt(itemRow.Quantity),
 			VolumeText:   assetVolume(itemRow.Volume),
 			ValueText:    valText,

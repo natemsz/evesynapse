@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -8,10 +9,12 @@ import (
 	"math"
 	"net/http"
 	"net/url"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -20,7 +23,6 @@ import (
 	"evesynapse/internal/markethistory"
 	"evesynapse/internal/pricing"
 	"evesynapse/internal/tradefees"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -44,12 +46,8 @@ var marketRegions = []marketRegionOption{
 	{10000042, "Metropolis"},
 }
 
-// marketHubStations is each hub region's main trade station
-// (defined once in pricing, which reads the hub book's spread).
-var marketHubStations = pricing.HubStations
-
 // marketHubSystems is the solar system of each hub station in
-// marketHubStations, used to check solarsystem and jump-range buy orders.
+// pricing.HubStations, used to check solarsystem and jump-range buy orders.
 var marketHubSystems = map[int64]int64{
 	10000002: 30000142, // Jita
 	10000043: 30002187, // Amarr
@@ -162,12 +160,12 @@ func marketStaticRegionName(id int64) (string, bool) {
 	return "", false
 }
 
-// marketRegionName names a region the market may show: the five trade
+// MarketRegionName names a region the market may show: the five trade
 // hubs by their short names, the global PLEX market, every other
 // K-space region (marketOuterRegions) by its SDE name, and the two
 // made-up regions, Universe and Trade hubs, outside low-RAM mode. The
 // bool is false for any other region.
-func (app *Application) marketRegionName(ctx context.Context, id int64) (string, bool) {
+func (app *Application) MarketRegionName(ctx context.Context, id int64) (string, bool) {
 	if name, ok := marketStaticRegionName(id); ok {
 		return name, true
 	}
@@ -196,7 +194,7 @@ type marketMatch struct {
 type marketOrderRow struct {
 	Price   string // esi.FormatISK
 	Volume  string // esi.FormatInt of volume_remain
-	Loc     placeRef
+	Loc     module.PlaceRef
 	VsBest  string // "Best", "+1.2%", "-1.5%"
 	Range   string // buy order range label when present
 	SecText string // rounded system security ("0.9") when known in SDE
@@ -240,11 +238,9 @@ type marketItem struct {
 	BookSweptAt   time.Time // when that sweep ran; the page ticks BookStoredAt from it
 	BookStoredTop int       // orders per side the stored rows keep; 0 unless the book came from them
 	bookPath      string    // the book this view read (held, live, recent, stored, fetched, pending), for the slow-view log
-	// The engine's figures for the selected region (The Forge's when the
-	// region has none, labeled): Value is Mark; BuyPrice (Ask) is what
-	// buying the fill target costs now and SellsNow (Bid) what selling
-	// it fetches now, both at HubScope.
-	EstimatedSell     string // Value: esi.FormatISK of Mark, "" when unpriced
+	// The engine's figure for the selected region (The Forge's when the
+	// region has none, labeled).
+	EstimatedSell     string // esi.FormatISK of Mark, "" when unpriced
 	EstimatedSellNote string
 	// EstimatedSellFig is EstimatedSell with the engine's value note
 	// (pricing.ValueNote, the hub's orders for a no-market item) behind
@@ -252,10 +248,7 @@ type marketItem struct {
 	EstimatedSellFig template.HTML
 	ValueRaw         float64 // Mark behind EstimatedSell, for the live tile's flash direction
 	HubScope         string  // where the executable prices and best orders count: "Jita"
-	MarkPrice        string  // flow-neutral fair mark
 	FlowBadge        string  // "Buy-dump heavy" or "Ask-lift heavy" when strongly skewed
-	PriceConfidence  string  // high | medium | low | fallback
-	PriceSourceLabel string  // plain-English provenance label
 	RegionID         int64
 	RegionName       string
 	// Coverage says how many member regions a combined region's
@@ -265,8 +258,8 @@ type marketItem struct {
 	BestBuy         string // esi.FormatISK, "" when no buy orders
 	BestSellVol     string // volume remaining at best sell
 	BestBuyVol      string // volume remaining at best buy
-	BestSellLoc     placeRef
-	BestBuyLoc      placeRef
+	BestSellLoc     module.PlaceRef
+	BestBuyLoc      module.PlaceRef
 	Spread          string // "12.3%", net of broker fees and sales tax; "" unless both sides exist and the book is deep enough
 	SpreadGross     string // the raw gap, "14.9%", kept as the card's secondary line
 	SpreadAt        string // where the spread is read: "Between best buy and best sell at the hub station"
@@ -476,7 +469,7 @@ type yourOrderRow struct {
 	Side   string // "Sell" or "Buy"
 	Left   string // volume remaining
 	Price  string
-	Loc    placeRef
+	Loc    module.PlaceRef
 	Status string
 	Bad    bool // undercut: highlighted
 }
@@ -503,7 +496,6 @@ type marketBrowseGroup struct {
 	ID       int64
 	Name     string
 	Icon     template.HTML
-	IconKey  string
 	HasTypes bool
 }
 
@@ -521,27 +513,26 @@ func (app *Application) handleMarket(w http.ResponseWriter, r *http.Request) {
 		Region: defaultMarketRegion,
 	}
 	if rid, err := strconv.ParseInt(q.Get("region"), 10, 64); err == nil {
-		if _, ok := app.marketRegionName(ctx, rid); ok {
+		if _, ok := app.MarketRegionName(ctx, rid); ok {
 			view.Region = rid
 		}
 	}
 	data.Market = view
 	userID := app.userID(ctx)
-	// Anonymous renders never fetch and never queue anything but
-	// market wants: search reads the local SDE only, no guesses,
-	// but market history wants are theirs to leave too (the public
-	// market endpoints carry a huge ESI allowance, and the Market
-	// page is a public-facing tool) -- unless the anonymous-market
-	// switch is off (market_anon.go), which restores the old rule
-	// that a signed-in visit warms what an anonymous one then reads.
+	// Anonymous renders never fetch and never queue anything but market
+	// wants: search reads the local SDE only, no guesses, but market history
+	// wants are theirs to leave too (the public market endpoints carry a
+	// huge ESI allowance, and the Market page is a public-facing tool) --
+	// unless the anonymous-market switch is off (market_anon.go): then only
+	// a signed-in visit warms what an anonymous one reads.
 	anon := userID == 0
 	anonMarket := anon && !app.anonMarketBlocked()
 	var bookTook time.Duration // until the item's book was read, for the slow-view log
 
 	typeParam, _ := strconv.ParseInt(q.Get("type"), 10, 64)
 	if !globalMarketTypes[typeParam] {
-		ids := append(app.marketCombinedRegions(), app.marketAllRegions(ctx)...)
-		view.RegionPicker = &module.RegionPicker{Picks: app.regionPicks(ctx, ids, view.Region, module.RegionHref(r, "region"))}
+		ids := append(app.MarketCombinedRegions(), app.MarketAllRegions(ctx)...)
+		view.RegionPicker = &module.RegionPicker{Picks: app.RegionPicks(ctx, ids, view.Region, module.RegionHref(r, "region"))}
 	}
 	if typeID, err := strconv.ParseInt(q.Get("type"), 10, 64); err == nil && typeID > 0 {
 		view.Region = marketRegionForType(typeID, view.Region)
@@ -574,7 +565,7 @@ func (app *Application) handleMarket(w http.ResponseWriter, r *http.Request) {
 			view.Item.ScopeParam = feeSel.param()
 			// The item view shares with its card; it names no
 			// canonical, since /market/ alone is not this view.
-			regionName, _ := app.marketRegionName(ctx, view.Region)
+			regionName, _ := app.MarketRegionName(ctx, view.Region)
 			data.HeadMeta = app.HeadMeta(module.PageMeta{
 				Title:       item.Name + " · Market",
 				Description: item.Name + " in " + regionName + ": swept orders, best prices, spread and price history.",
@@ -600,14 +591,12 @@ func (app *Application) handleMarket(w http.ResponseWriter, r *http.Request) {
 			app.notePageWant(ctx, pageWantHistory, typeID, view.Region)
 		}
 	} else if view.Query != "" {
-		// A search no longer renders a matches panel: the name
-		// filters the category browser's list below instead. The
-		// search itself still runs for its side effects: the
-		// exact-name lookup starts resolving an unknown name from
-		// ESI in the background, and every result's history is
-		// wanted now, so a tap on any of them lands on a chart
-		// instead of a wait. Anonymous searches prefetch too
-		// while the market switch is on.
+		// A search has no matches panel: the name filters the category browser's
+		// list below. The search itself runs for its side effects: the
+		// exact-name lookup starts resolving an unknown name from ESI in the
+		// background, and every result's history is wanted now, so a tap on any
+		// of them lands on a chart instead of a wait. Anonymous searches
+		// prefetch too while the market switch is on.
 		matches := app.searchTypes(ctx, view.Query, anon)
 		if !anon || anonMarket {
 			app.noteSearchHistoryWants(ctx, view.Region, matches)
@@ -649,7 +638,6 @@ func marketBrowseGroupRow(row db.SdeMarketGroup) marketBrowseGroup {
 		ID:       row.MarketGroupID,
 		Name:     row.Name,
 		Icon:     marketGroupIconSVG(row.Name, row.MarketGroupID),
-		IconKey:  marketGroupIconKey(row.Name, row.MarketGroupID),
 		HasTypes: row.HasTypes > 0,
 	}
 }
@@ -660,7 +648,7 @@ func marketBrowseGroupRow(row db.SdeMarketGroup) marketBrowseGroup {
 // filtered out by an arbitrary cutoff.
 func (app *Application) recentHistoryRows(ctx context.Context, regionID, typeID int64, limit int) []db.MarketHistory {
 	if app.historyMemOn() {
-		return app.recentHistoryMem(marketKey{RegionID: regionID, TypeID: typeID}, limit)
+		return app.recentHistoryMem(module.MarketKey{RegionID: regionID, TypeID: typeID}, limit)
 	}
 	rows, err := app.queries.ListMarketHistory(ctx, db.ListMarketHistoryParams{
 		RegionID: regionID, TypeID: typeID, RowLimit: int64(limit),
@@ -732,23 +720,6 @@ func (app *Application) vizSetup(ctx context.Context, item *marketItem, rangeKey
 	item.ShowVizGear = !app.isDemoUser(ctx, userID)
 }
 
-// attachHistory fills an item view's history section from stored
-// rows (never the network) and sets HistoryState, which the
-// template turns into a deliberate body:
-//
-//   - pending: no rows and the worker hasn't settled the fetch,
-//     the section says history is on its way, and the view leaves
-//     a want for the worker.
-//   - empty: the worker fetched and ESI returned no trades at
-//     all, the section says so and the want settles (the 20h
-//     refetch gate, keyed on the fetch-state record, is what
-//     re-checks later; repeat views do not re-arm the want).
-//   - few: some trades but not enough to draw, the section shows
-//     the summary numbers instead of a chart.
-//   - chart: enough rows, the chart plus stats; when the newest
-//     row is stale, HistoryLastDay captions when trading stopped.
-//
-// A nil item (the live item view failed) still records the want,
 // noteSearchHistoryWants records history wants for every type a
 // search just rendered, so whichever result the user taps has its
 // fetch already queued at top priority. Bounded by the number of
@@ -779,6 +750,23 @@ func (app *Application) noteSearchHistoryWants(ctx context.Context, regionID int
 	}
 }
 
+// attachHistory fills an item view's history section from stored
+// rows (never the network) and sets HistoryState, which the
+// template turns into a deliberate body:
+//
+//   - pending: no rows and the worker hasn't settled the fetch,
+//     the section says history is on its way, and the view leaves
+//     a want for the worker.
+//   - empty: the worker fetched and ESI returned no trades at
+//     all, the section says so and the want settles (the 20h
+//     refetch gate, keyed on the fetch-state record, is what
+//     re-checks later; repeat views do not re-arm the want).
+//   - few: some trades but not enough to draw, the section shows
+//     the summary numbers instead of a chart.
+//   - chart: enough rows, the chart plus stats; when the newest
+//     row is stale, HistoryLastDay captions when trading stopped.
+//
+// A nil item (the live item view failed) still records the want,
 // the user asked about this type either way.
 func (app *Application) attachHistory(ctx context.Context, item *marketItem, typeID, regionID, userID int64, viewer *tradeViewer) {
 	// The chart's own read: the displayed days plus warmup, so
@@ -789,13 +777,7 @@ func (app *Application) attachHistory(ctx context.Context, item *marketItem, typ
 	if item != nil {
 		rangeKey, displayDays = vizRangeDays(item.ChartRange)
 	}
-	read := markethistory.ChartRows
-	if displayDays+vizWarmupRows > read {
-		read = displayDays + vizWarmupRows
-	}
-	if read > 395 {
-		read = 395
-	}
+	read := min(max(displayDays+vizWarmupRows, markethistory.ChartRows), 395)
 	rows := app.recentHistoryRows(ctx, regionID, typeID, read)
 	win := rows
 	if len(win) > markethistory.ChartRows {
@@ -833,7 +815,7 @@ func (app *Application) attachHistory(ctx context.Context, item *marketItem, typ
 				hubSell, hubBuy = ip.AskBest, ip.BidBest
 			}
 		}
-		if stationID, ok := marketHubStations[regionID]; ok {
+		if stationID, ok := pricing.HubStations[regionID]; ok {
 			broker, salesTax, _ = app.tradeRatesFor(ctx, viewer, stationID)
 		} else {
 			broker, salesTax = app.tradeRatesNoStation(viewer)
@@ -960,7 +942,7 @@ func (app *Application) attachValueHistory(ctx context.Context, item *marketItem
 			}
 		}
 		if c, ok := markethistory.BuildValueChart(days, displayDays); ok {
-			name, _ := app.marketRegionName(ctx, rid)
+			name, _ := app.MarketRegionName(ctx, rid)
 			item.Chart, item.HistoryState = &c, markethistory.StateValue
 			item.ValueSource = "Estimated value, daily close in " + name
 			return
@@ -1004,8 +986,8 @@ func nearDepthText(units int64, orders int) string {
 // that distinguishes "ESI has no trades for this" (empty state)
 // from "never asked" (pending state).
 func (app *Application) historyFetchSettled(ctx context.Context, regionID, typeID int64) bool {
-	state, err := app.queries.GetMarketFetchState(ctx, marketFetchKind("history", marketKey{RegionID: regionID, TypeID: typeID}))
-	return err == nil && state.State == fetchStateOK
+	state, err := app.queries.GetMarketFetchState(ctx, module.MarketFetchKind("history", module.MarketKey{RegionID: regionID, TypeID: typeID}))
+	return err == nil && state.State == module.FetchStateOK
 }
 
 // exactTypeLookupRetry is how long a background exact-name
@@ -1015,13 +997,12 @@ func (app *Application) historyFetchSettled(ctx context.Context, regionID, typeI
 // on every search.
 const exactTypeLookupRetry = 10 * time.Minute
 
-// searchTypes merges exact hits (first) with partial matches
-// from the local SDE type table. The exact hits are read from
-// the stored type_names cache; a name the cache cannot settle
-// is resolved from ESI in the background and stored for the
-// next search, so the request thread never waits on the
-// lookup. Anonymous searches are the local SDE only, exactly
-// as before: no cache read, no lookup noted.
+// searchTypes merges exact hits (first) with partial matches from the
+// local SDE type table. The exact hits are read from the stored
+// type_names cache; a name the cache cannot settle is resolved from ESI
+// in the background and stored for the next search, so the request
+// thread never waits on the lookup. Anonymous searches are the local SDE
+// only: no cache read, no lookup noted.
 func (app *Application) searchTypes(ctx context.Context, query string, localOnly bool) []marketMatch {
 	var matches []marketMatch
 	seen := make(map[int64]bool)
@@ -1050,7 +1031,7 @@ func (app *Application) searchTypes(ctx context.Context, query string, localOnly
 	}
 	if len(rows) == 0 && len(matches) == 0 {
 		// Nothing as typed: read it with its misspellings fixed.
-		if fix, ok := app.correctSearch(query); ok {
+		if fix, ok := app.CorrectSearch(query); ok {
 			rows, _ = app.queries.SearchSDETypes(ctx, "%"+fix+"%")
 		}
 	}
@@ -1155,32 +1136,16 @@ func (app *Application) attachEstimatedValue(ctx context.Context, item *marketIt
 		note = pricing.JoinNotes(note, pricing.BookNote(ip.BidBest, ip.AskBest))
 	}
 	if item.EstimatedSell != "" {
-		item.EstimatedSellFig = priceNoted(item.EstimatedSell, "", note)
+		item.EstimatedSellFig = module.PriceNoted(item.EstimatedSell, "", note)
 	}
 	if int64(ip.RegionID) != item.RegionID || item.HubScope == "" {
-		name, _ := app.marketRegionName(ctx, int64(ip.RegionID))
+		name, _ := app.MarketRegionName(ctx, int64(ip.RegionID))
 		item.HubScope = marketHubScopeName(int64(ip.RegionID), name)
-	}
-	if ip.Mark > 0 {
-		item.MarkPrice = esi.FormatISK(ip.Mark)
 	}
 	if ip.FlowAlpha > 0 && ip.FlowAlpha < 0.25 {
 		item.FlowBadge = "Buy-dump heavy"
 	} else if ip.FlowAlpha > 0.75 {
 		item.FlowBadge = "Ask-lift heavy"
-	}
-	item.PriceConfidence = ip.Confidence
-	switch ip.Source {
-	case "region_microstructure":
-		item.PriceSourceLabel = "Regional order book and history"
-	case "hub_microstructure":
-		item.PriceSourceLabel = "The Forge reference"
-	case "contract_history":
-		item.PriceSourceLabel = "Contract history"
-	case "outside_fallback":
-		item.PriceSourceLabel = "Outside aggregate fallback"
-	case "build_cost":
-		item.PriceSourceLabel = "Material build cost"
 	}
 }
 
@@ -1207,7 +1172,7 @@ func (app *Application) houseValue(ctx context.Context, typeID, regionID int64, 
 		place := "The Forge"
 		if int64(ip.RegionID) == globalMarketRegion {
 			place = "global PLEX market"
-		} else if name, ok := app.marketRegionName(ctx, int64(ip.RegionID)); ok && name != "" {
+		} else if name, ok := app.MarketRegionName(ctx, int64(ip.RegionID)); ok && name != "" {
 			place = name
 		}
 		note = "Value in " + place
@@ -1314,7 +1279,6 @@ type itemBookFigures struct {
 	sellOrders, buyOrders int
 	bestSell              float64 // the lowest positive sell
 	sell, buy             bookStats
-	hasSell, hasBuy       bool
 }
 
 // orderFigures reads the figures off a whole book read as rows (sells
@@ -1334,8 +1298,8 @@ func orderFigures(sells, buys []esi.MarketOrder, station int64, sellAnchor, buyA
 	for _, o := range buys {
 		fig.note(seen, station, o.Price, o.LocationID, o.VolumeRemain, true)
 	}
-	fig.sell, fig.hasSell = sortedBookStats(sells, false, sellAnchor)
-	fig.buy, fig.hasBuy = sortedBookStats(buys, true, buyAnchor)
+	fig.sell, _ = sortedBookStats(sells, false, sellAnchor)
+	fig.buy, _ = sortedBookStats(buys, true, buyAnchor)
 	return fig
 }
 
@@ -1370,7 +1334,7 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 			item.Breadcrumbs = app.marketTypeBreadcrumbs(ctx, t.MarketGroupID)
 		}
 	}
-	item.RegionName, _ = app.marketRegionName(ctx, regionID)
+	item.RegionName, _ = app.MarketRegionName(ctx, regionID)
 	item.Reactions = app.marketReactionsFor(ctx, typeID)
 	if n, err := app.queries.CountSDEBlueprintsUsingMaterial(ctx, typeID); err == nil && n > 0 {
 		item.Manufactured, item.ManufacturedText = n, esi.FormatInt(n)
@@ -1396,7 +1360,7 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 	// The held book is served at any age, with its sweep time: the
 	// last whole book the sweep read is better than none.
 	held := app.heldHubBook(regionID)
-	key := marketKey{RegionID: regionID, TypeID: typeID}
+	key := module.MarketKey{RegionID: regionID, TypeID: typeID}
 	if anon && app.anonMarketBlocked() {
 		// The switch is off: only a book a signed-in view fetched lately.
 		e, ok := app.books.get(key, time.Now())
@@ -1457,8 +1421,8 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 	}
 	item.Truncated = truncated
 	if !presorted {
-		sort.Slice(sells, func(i, j int) bool { return sells[i].Price < sells[j].Price })
-		sort.Slice(buys, func(i, j int) bool { return buys[i].Price > buys[j].Price })
+		slices.SortFunc(sells, func(a, b esi.MarketOrder) int { return cmp.Compare(a.Price, b.Price) })
+		slices.SortFunc(buys, func(a, b esi.MarketOrder) int { return cmp.Compare(b.Price, a.Price) })
 	}
 	if !heldView {
 		// The stored rows' typicals come from their stats row: no
@@ -1468,7 +1432,7 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 			sellAnchor = app.viewBookAnchor(ctx, regionID, typeID)
 			buyAnchor = sellAnchor
 		}
-		fig = orderFigures(sells, buys, marketHubStations[regionID], sellAnchor, buyAnchor)
+		fig = orderFigures(sells, buys, pricing.HubStations[regionID], sellAnchor, buyAnchor)
 	}
 	if fromSnapshot != nil {
 		item.SellOrders = int(fromSnapshot.SellOrders)
@@ -1487,13 +1451,13 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 	// render only ever reads the cache (a queue note, same as the
 	// history want an item view leaves).
 	if !anon {
-		app.noteStructureIDs(ctx, fig.structures...)
+		app.NoteStructureIDs(ctx, fig.structures...)
 	}
 
 	// Places per view: most rows share a few stations, and each place
 	// costs name and SDE lookups.
-	places := make(map[[2]int64]placeRef, 16)
-	placeOf := func(locationID, systemID int64) placeRef {
+	places := make(map[[2]int64]module.PlaceRef, 16)
+	placeOf := func(locationID, systemID int64) module.PlaceRef {
 		k := [2]int64{locationID, systemID}
 		if ref, ok := places[k]; ok {
 			return ref
@@ -1559,7 +1523,7 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 			bestBuy, bestSell := item.BestBuyRaw, item.BestSellRaw
 			var broker, salesTax float64
 			var estimated bool
-			if stationID, ok := marketHubStations[regionID]; ok {
+			if stationID, ok := pricing.HubStations[regionID]; ok {
 				broker, salesTax, estimated = app.tradeRatesFor(ctx, viewer, stationID)
 			} else {
 				broker, salesTax = app.tradeRatesNoStation(viewer)
@@ -1672,9 +1636,6 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 	return item, nil
 }
 
-// marketTypeBreadcrumbs walks an item's SDE market-group chain up
-// to the root category so the item header can render clickable
-// category breadcrumbs.
 // marketReactions is the market page's line into the Reactions tools.
 type marketReactions struct {
 	PlanHref string // set when a reaction formula makes the item
@@ -1703,6 +1664,9 @@ func (app *Application) marketReactionsFor(ctx context.Context, typeID int64) *m
 	return r
 }
 
+// marketTypeBreadcrumbs walks an item's SDE market-group chain up
+// to the root category so the item header can render clickable
+// category breadcrumbs.
 func (app *Application) marketTypeBreadcrumbs(ctx context.Context, marketGroupID int64) []marketBrowseCrumb {
 	if marketGroupID <= 0 {
 		return nil
@@ -1772,12 +1736,12 @@ func (app *Application) storedBook(ctx context.Context, regionID, typeID int64) 
 // NPC station or system the SDE knows links to its page; a player
 // structure stays text. Cache-only on top of orderLocation's own
 // resolution.
-func (app *Application) orderPlace(ctx context.Context, locationID, systemID int64) placeRef {
+func (app *Application) orderPlace(ctx context.Context, locationID, systemID int64) module.PlaceRef {
 	id := locationID
 	if id == 0 {
 		id = systemID
 	}
-	return app.linkPlace(ctx, id, app.orderLocation(ctx, locationID, systemID))
+	return app.LinkPlace(ctx, id, app.orderLocation(ctx, locationID, systemID))
 }
 
 // orderLocation renders where an order sits: the NPC station name
@@ -1790,7 +1754,7 @@ func (app *Application) orderLocation(ctx context.Context, locationID, systemID 
 	// Upwell structure IDs live up around 1e12, far above the
 	// station (6e7) and system (3e7) ranges.
 	if locationID > 1_000_000_000 {
-		if name := app.resolvedStructureTitle(ctx, locationID); name != "" {
+		if name := app.ResolvedStructureTitle(ctx, locationID); name != "" {
 			return name
 		}
 		return fmt.Sprintf("Structure #%d", locationID)
@@ -1804,10 +1768,10 @@ func (app *Application) orderLocation(ctx context.Context, locationID, systemID 
 }
 
 // marketRegionLabel names a region for display: a market region by
-// marketRegionName, anything else from the SDE region names (memory,
+// MarketRegionName, anything else from the SDE region names (memory,
 // then the table), and a placeholder for ids neither knows.
 func (app *Application) marketRegionLabel(ctx context.Context, regionID int64) string {
-	if name, ok := app.marketRegionName(ctx, regionID); ok {
+	if name, ok := app.MarketRegionName(ctx, regionID); ok {
 		return name
 	}
 	if name, ok := app.sdeRegion(regionID); ok && name != "" {
@@ -1973,9 +1937,9 @@ func (app *Application) watchlistRows(ctx context.Context, entries []db.MarketWa
 	// Hover cards read the stat pack's stored 30-day lines, one
 	// read per region for the whole list.
 	if sparkOn {
-		keys := make([]sparkKey, len(out))
+		keys := make([]module.SparkKey, len(out))
 		for i, r := range out {
-			keys[i] = sparkKey{RegionID: r.RegionID, TypeID: r.TypeID}
+			keys[i] = module.SparkKey{RegionID: r.RegionID, TypeID: r.TypeID}
 		}
 		cards := app.priceSparks(ctx, keys)
 		for i := range out {
@@ -2003,12 +1967,7 @@ func (app *Application) applyWatchBasketChange(ctx context.Context, userID, bask
 		if v, err := strconv.ParseFloat(thresholdText, 64); err == nil && !math.IsNaN(v) {
 			threshold = v
 		}
-		if threshold < 1 {
-			threshold = 1
-		}
-		if threshold > 50 {
-			threshold = 50
-		}
+		threshold = min(max(threshold, 1), 50)
 		if err := app.queries.UpsertWatchlistBasket(ctx, db.UpsertWatchlistBasketParams{
 			UserID: userID, BasketID: basketID, ThresholdPct: threshold,
 		}); err != nil {
@@ -2051,11 +2010,8 @@ func (app *Application) buildYourOrders(ctx context.Context, userID int64, types
 		if !ok {
 			continue
 		}
-		sort.SliceStable(orders, func(i, j int) bool {
-			if orders[i].TypeID != orders[j].TypeID {
-				return orders[i].TypeID < orders[j].TypeID
-			}
-			return orders[i].OrderID < orders[j].OrderID
+		slices.SortStableFunc(orders, func(a, b esi.CharOrder) int {
+			return cmp.Or(cmp.Compare(a.TypeID, b.TypeID), cmp.Compare(a.OrderID, b.OrderID))
 		})
 		for _, o := range orders {
 			if o.VolumeRemain <= 0 || !types[o.TypeID] {
@@ -2069,7 +2025,7 @@ func (app *Application) buildYourOrders(ctx context.Context, userID int64, types
 				Side:   "Sell",
 				Left:   esi.FormatInt(o.VolumeRemain),
 				Price:  esi.FormatISK(o.Price) + " ISK",
-				Loc:    app.linkPlace(ctx, o.LocationID, app.econLocationTitle(ctx, o.LocationID)),
+				Loc:    app.LinkPlace(ctx, o.LocationID, app.EconLocationTitle(ctx, o.LocationID)),
 				Status: "Not checked against the order book yet",
 			}
 			if o.IsBuyOrder {
@@ -2119,7 +2075,7 @@ func (app *Application) handleMarketWatch(w http.ResponseWriter, r *http.Request
 	userID := app.userID(ctx)
 	next := "/market/"
 	if err := r.ParseForm(); err == nil {
-		if n := r.Form.Get("next"); safeLocalNext(n) {
+		if n := r.Form.Get("next"); module.IsLocalPath(n) {
 			next = n
 		}
 		if userID > 0 {
@@ -2142,12 +2098,7 @@ func (app *Application) handleMarketWatch(w http.ResponseWriter, r *http.Request
 				if v, err := strconv.ParseFloat(r.Form.Get("threshold"), 64); err == nil && !math.IsNaN(v) {
 					threshold = v
 				}
-				if threshold < 1 {
-					threshold = 1
-				}
-				if threshold > 50 {
-					threshold = 50
-				}
+				threshold = min(max(threshold, 1), 50)
 				if typeID > 0 {
 					if err := app.queries.UpsertWatchlistEntry(ctx, db.UpsertWatchlistEntryParams{
 						UserID: userID, TypeID: typeID, RegionID: regionID,

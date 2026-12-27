@@ -23,6 +23,7 @@ import (
 
 	"golang.org/x/oauth2"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -124,7 +125,7 @@ func TestLinkVerifiedCharacterLifecycle(t *testing.T) {
 	if ch.LinkState != linkStateOwnerChanged || ch.OwnerHash != "hash-two" {
 		t.Fatalf("after owner change: state %q hash %q", ch.LinkState, ch.OwnerHash)
 	}
-	if characterSyncs(ch) {
+	if module.CharacterSyncs(ch) {
 		t.Fatal("owner-changed character still syncs")
 	}
 
@@ -134,7 +135,7 @@ func TestLinkVerifiedCharacterLifecycle(t *testing.T) {
 		t.Fatalf("re-verify: got %+v, want clean", res)
 	}
 	ch, _ = q.GetCharacter(ctx, fixtureCharA)
-	if ch.LinkState != linkStateOK || !characterSyncs(ch) {
+	if ch.LinkState != linkStateOK || !module.CharacterSyncs(ch) {
 		t.Fatalf("after re-verify: state %q", ch.LinkState)
 	}
 }
@@ -585,8 +586,8 @@ func TestTokenDeadClassificationAndWorkerSkip(t *testing.T) {
 	// markCharacterTokenDead only parks healthy links.
 	app.markCharacterTokenDead(ctx, dead.CharacterID)
 	ch, _ := q.GetCharacter(ctx, fixtureCharB)
-	if ch.LinkState != linkStateTokenDead || characterSyncs(ch) {
-		t.Fatalf("dead character state %q, syncs=%v", ch.LinkState, characterSyncs(ch))
+	if ch.LinkState != linkStateTokenDead || module.CharacterSyncs(ch) {
+		t.Fatalf("dead character state %q, syncs=%v", ch.LinkState, module.CharacterSyncs(ch))
 	}
 
 	// An owner_changed flag is stronger and is not overwritten.

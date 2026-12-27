@@ -1,14 +1,16 @@
 package app
 
 import (
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/eveimg"
-	"evesynapse/internal/itemsheet"
 	"fmt"
 	"html"
 	"html/template"
 	"math"
+	"regexp"
 	"strings"
+
+	"evesynapse/internal/app/module"
+	"evesynapse/internal/eveimg"
+	"evesynapse/internal/itemsheet"
 )
 
 // =====================================================================
@@ -73,17 +75,6 @@ func templateItemRef(typeID any, name string) itemsheet.ItemRef {
 	return itemsheet.NewItemRef(id, name)
 }
 
-// publicItemLink is the link the crawler-safe templates use.
-// It targets the same Item Database type page as itemLink,
-// that page is public, so anonymous readers land on the one
-// canonical item page rather than a public twin.
-func publicItemLink(typeID int64, name string) template.HTML {
-	if typeID <= 0 || name == "" {
-		return template.HTML(html.EscapeString(name))
-	}
-	return template.HTML(fmt.Sprintf(`<a href="/items/type/%d/">%s</a>`, typeID, html.EscapeString(name)))
-}
-
 // itemSublink is itemLink carrying the sublink class: a link
 // that sits in a card directly under a header that is itself
 // a link (the ship line under a fit card's name) keeps the
@@ -107,14 +98,6 @@ func charLink(viewer map[int64]bool, charID int64, name string) template.HTML {
 		return template.HTML(fmt.Sprintf(`<a href="/character/?character=%d">%s</a>`, charID, html.EscapeString(name)))
 	}
 	return template.HTML(fmt.Sprintf(`<a href="/pilot/?character=%d">%s</a>`, charID, html.EscapeString(name)))
-}
-
-// killCharLink is charLink for kill contexts (killmail listings,
-// kill pages). The destination is the same as anywhere else,
-// the character's own sheet or the public pilot page, kept as
-// its own helper so kill templates name the context they mean.
-func killCharLink(viewer map[int64]bool, charID int64, name string) template.HTML {
-	return charLink(viewer, charID, name)
 }
 
 // killPageLink renders the "View kill" link for one killmail,
@@ -182,8 +165,11 @@ func regionLink(regionID int64, name string) template.HTML {
 // step, 0 (null) to 10 (1.0).
 func secRound(sec float64) (text string, tier int) {
 	r := math.Round(sec*10) / 10
-	if sec > 0 && sec < 0.05 {
+	switch {
+	case sec > 0 && sec < 0.05:
 		r = 0.1
+	case r == 0:
+		r = 0 // never "-0.0"
 	}
 	if r <= 0 {
 		return fmt.Sprintf("%.1f", r), 0
@@ -195,38 +181,49 @@ func secRound(sec float64) (text string, tier int) {
 // map's legend, whose swatches the canvas reads its colors from.
 func mapSecTiers() []int { return []int{10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0} }
 
-// pctWidthClass maps a 0..1 fraction to the shared pw-N width
-// class (the .pw-0 to .pw-100 utilities in style.css). Bar fills
-// use it because the CSP allows no inline styles: any bar on any
-// page sizes its fill this way.
-func pctWidthClass(frac float64) string {
-	n := int(math.Round(frac * 100))
-	if n < 0 {
-		n = 0
-	}
-	if n > 100 {
-		n = 100
-	}
-	return fmt.Sprintf("pw-%d", n)
-}
-
-// secStatus renders a security status in its in-game color.
+// secStatus renders a security status in its in-game color. It goes
+// before the system's name, where a column of them lines up.
 func secStatus(sec float64) template.HTML {
-	text, tier := secRound(sec)
-	return template.HTML(fmt.Sprintf(`<span class="sec sec-%d">%s</span>`, tier, text))
+	return secBadge(secRound(sec))
 }
 
-// signClass is "neg" for a formatted amount below zero, "pos" for one
-// above, "" for zero or blank: red and green in the money columns.
+// secBadge is secStatus for a status secRound already read.
+func secBadge(text string, tier int) template.HTML {
+	return template.HTML(fmt.Sprintf(`<span class="sec sec-%d">%s</span>`, tier, html.EscapeString(text)))
+}
+
+// signClass is the color of an amount that is gained or lost: "neg" for
+// one written below zero, "pos" for one above, "" for zero or words.
 func signClass(amount string) string {
-	a := strings.TrimSpace(amount)
+	a := strings.TrimPrefix(strings.TrimSpace(amount), "+")
 	switch {
+	case strings.Trim(a, "-−—0.,% ISK") == "":
+		return ""
 	case strings.HasPrefix(a, "-") || strings.HasPrefix(a, "−"):
 		return "neg"
-	case strings.Trim(a, "0.,+ ") == "":
-		return ""
+	case a[0] >= '0' && a[0] <= '9':
+		return "pos"
 	}
-	return "pos"
+	return ""
+}
+
+// signedAmount is an amount written with its sign, and its unit.
+var signedAmount = regexp.MustCompile(`(?:^|[\s(])([+\-−]\d+(?:,\d{3})*(?:\.\d+)?(?:[\s\x{00a0}]?(?:%|[KMBT]\b|ISK\b))*)`)
+
+// signed writes text with its signed amounts in the color of their sign,
+// and leaves every other figure as it is.
+func signed(text string) template.HTML {
+	var b strings.Builder
+	at := 0
+	for _, m := range signedAmount.FindAllStringSubmatchIndex(text, -1) {
+		amount := text[m[2]:m[3]]
+		if class := signClass(amount); class != "" {
+			b.WriteString(html.EscapeString(text[at:m[2]]) + `<span class="` + class + `">` + html.EscapeString(amount) + `</span>`)
+			at = m[3]
+		}
+	}
+	b.WriteString(html.EscapeString(text[at:]))
+	return template.HTML(b.String())
 }
 
 // stationLink renders an NPC station name as a link to the
@@ -249,17 +246,9 @@ func structureLink(structureID int64, name string) template.HTML {
 	return template.HTML(fmt.Sprintf(`<a href="/structure/?structure=%d">%s</a>`, structureID, html.EscapeString(name)))
 }
 
-// placeRef is one rendered location: its display title (resolved
-// with the usual fallbacks) plus the page it links to when the
-// location is a kind the link policy covers, StationID for an
-// NPC station, SystemID for a solar system, StructureID for a
-// player structure whose name or context the app holds, all 0
-// for containers and unresolved ids, which stay text.
-type placeRef = module.PlaceRef
-
-// placeLink renders a placeRef by the policy: station wins, then
+// placeLink renders a module.PlaceRef by the policy: station wins, then
 // structure, then system, otherwise the plain title.
-func placeLink(ref placeRef) template.HTML {
+func placeLink(ref module.PlaceRef) template.HTML {
 	if ref.StationID > 0 {
 		return stationLink(ref.StationID, ref.Name)
 	}
@@ -272,54 +261,29 @@ func placeLink(ref placeRef) template.HTML {
 	return template.HTML(html.EscapeString(ref.Name))
 }
 
-// skillLevel renders the in-game 5-box skill level indicator:
-// five small squares, filled for trained levels (gold when the
-// skill is fully trained to V), blue-pulsing for the level
-// currently training, darker blue for queued levels, dark for
-// untrained. trained is 0-5, next is the training/queued level
-// (0 when none), state is "training", "queued", or "".
+// skillLevel draws the level boxes of a queue row: next is the level
+// in training or queued, by state ("training", "queued" or "").
 func skillLevel(trained, next int, state string) template.HTML {
-	if trained < 0 {
-		trained = 0
-	}
-	if trained > 5 {
-		trained = 5
-	}
-	label := fmt.Sprintf("Level %d of 5", trained)
+	l := module.SkillLevels{Trained: trained}
 	switch state {
 	case "training":
-		if next >= 1 && next <= 5 {
-			label += fmt.Sprintf(", training level %d", next)
-		}
+		l.Training = next
 	case "queued":
-		if next >= 1 && next <= 5 {
-			label += fmt.Sprintf(", level %d queued", next)
-		}
+		l.Queued = next
 	}
-	var b strings.Builder
-	b.WriteString(`<span class="lvl" role="img" aria-label="`)
-	b.WriteString(html.EscapeString(label))
-	b.WriteString(`">`)
-	for i := 1; i <= 5; i++ {
-		cls := ""
-		switch {
-		case state == "training" && i == next:
-			cls = ` class="training"`
-		case state == "queued" && i > trained && i <= next:
-			cls = ` class="queued"`
-		case i <= trained:
-			if trained >= 5 {
-				cls = ` class="on max"`
-			} else {
-				cls = ` class="on"`
-			}
-		}
-		b.WriteString("<i")
-		b.WriteString(cls)
-		b.WriteString("></i>")
-	}
-	b.WriteString(`</span>`)
-	return template.HTML(b.String())
+	return l.Boxes()
+}
+
+// switchLinks is a row of links, the active one lit.
+type switchLinks struct {
+	Label, Class string
+	Links        []module.NavLink
+}
+
+// viewModeLink shows a page's results the other way.
+type viewModeLink struct {
+	Name, Glyph, Href string
+	Count             int // how many the other way shows, when that differs
 }
 
 // linkFuncMap is the template function set carrying the link
@@ -333,10 +297,8 @@ func linkFuncMap() template.FuncMap {
 		"gallery":        galleryURL,
 		"fullWallpapers": fullWallpapers,
 		"itemLink":       itemLink,
-		"publicItemLink": publicItemLink,
 		"itemSublink":    itemSublink,
 		"charLink":       charLink,
-		"killCharLink":   killCharLink,
 		"killPageLink":   killPageLink,
 		"corpLink":       corpLink,
 		"allianceLink":   allianceLink,
@@ -344,6 +306,7 @@ func linkFuncMap() template.FuncMap {
 		"mapJump":        mapJump,
 		"regionLink":     regionLink,
 		"secStatus":      secStatus,
+		"secBadge":       secBadge,
 		"mapSecTiers":    mapSecTiers,
 		"stationLink":    stationLink,
 		"structureLink":  structureLink,
@@ -368,16 +331,32 @@ func linkFuncMap() template.FuncMap {
 		// Not a link: the classes that size or place an element
 		// without script (ui_geometry.go, geo.css).
 		"geo": geoClass,
-		// Not a link: an amount's sign as a class, "neg" or "pos".
-		"signClass": signClass,
+		// Not links: an amount's sign as a class, and its color in a text.
+		"signClass": signClass, "signed": signed,
 		// Not a link: how a stored time is written out (core_timestamps.go).
-		"rfc3339": rfc3339,
+		"rfc3339": module.RFC3339,
 		// Not a link: a whole number with thousands separators (the
 		// fight analysis's cards).
 		"battleNum": battleNum,
-		// Not a link: the colour class of a part in a fleet (DPS,
+		// Not a link: the color class of a part in a fleet (DPS,
 		// Logistics...), shared by fleets and doctrines.
 		"roleClass": fleetRoleClass,
+		// The view switch (framework_parts.html): the other view's name,
+		// which is its glyph's too (ico-list, ico-grid, ico-timeline), and
+		// the address that shows it, with its count where the two differ.
+		"viewMode": func(name, href string, count ...int) viewModeLink {
+			v := viewModeLink{Name: name, Glyph: strings.ToLower(name), Href: href}
+			if len(count) > 0 {
+				v.Count = count[0]
+			}
+			return v
+		},
+		// The row of links that shows a page one of a few ways (the
+		// "switch" part), under a name for screen readers and with the
+		// page's own classes, if any.
+		"switchOf": func(label string, links []module.NavLink, class ...string) switchLinks {
+			return switchLinks{Label: label, Links: links, Class: strings.Join(class, " ")}
+		},
 		// Not a link: a fleet report's party table with its column
 		// headings, for the one row template both tables share.
 		"fleetTableHead": func(t fleetPartyTable, a, b, c string) fleetTableWithHead {

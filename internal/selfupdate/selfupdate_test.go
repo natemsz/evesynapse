@@ -20,9 +20,6 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
-	"evesynapse/internal/pidfile"
-	"evesynapse/internal/pidfile/pidfiletest"
-	"evesynapse/internal/releasesig"
 	"fmt"
 	"io"
 	"net/http"
@@ -35,6 +32,10 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"evesynapse/internal/pidfile"
+	"evesynapse/internal/pidfile/pidfiletest"
+	"evesynapse/internal/releasesig"
 )
 
 // testVersion is the version the updater under test believes it is
@@ -218,7 +219,7 @@ func TestCompareVersions(t *testing.T) {
 		{"0.4.01.003", "0.4.1.4", -1},
 		{"0.4.1.4-dev", "0.4.01.003", 1},
 		{"0.4.01.003", "0.4.1.3", 0},
-		// The padded numbering, as before.
+		// The padded numbering.
 		{"0.3.17.1", "0.3.16.9", 1},
 		{"0.3.16.9", "0.3.17.1", -1},
 		{"0.3.17.001", "0.3.17.1", 0},
@@ -1595,7 +1596,7 @@ func trustPidfiles(t *testing.T) {
 // TestRunUpdateNeverSignalsAForeignProcess: the pidfile is written
 // by the service account and read by an update running as root, so
 // a pidfile naming some other program must not get that program
-// signalled. The update itself still lands.
+// signaled. The update itself still lands.
 func TestRunUpdateNeverSignalsAForeignProcess(t *testing.T) {
 	if _, err := os.Stat("/proc/self/exe"); err != nil {
 		t.Skip("no /proc here: a process's program can't be checked on this system")

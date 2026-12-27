@@ -49,45 +49,9 @@
 }
 .kb-scope-x:hover { color: var(--text-bright); background: var(--row-hover); }
 .kb-fleet { margin: 0; font-size: var(--fs-sm); }
-.kb-chips { display: flex; gap: 0.35rem; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-.kb-chips::-webkit-scrollbar { display: none; }
-.kb-chips a {
-  flex: none;
-  padding: 0.3rem 0.75rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-sm);
-  background: var(--surface-inset);
-  color: var(--muted-2);
-  text-decoration: none;
-  white-space: nowrap;
-}
-.kb-chips a:hover { color: var(--text); border-color: var(--glass-edge); }
-.kb-chips a.active { color: var(--text-bright); border-color: var(--sel-edge); background: var(--sel-bg); }
 
 /* --- Filters --- */
-/* A disclosure: closed until a filter is on, hidden again at will. */
-.kb-fbox { display: flex; flex-direction: column; gap: var(--space-2); }
-.kb-fsum { align-self: flex-start; display: inline-flex; align-items: center; gap: var(--space-2); padding: 0.3rem 0.75rem; border: 1px solid var(--hairline); border-radius: var(--r-xs); background: var(--surface-inset); color: var(--muted); font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
-.kb-fsum:hover, .kb-fbox[open] > .kb-fsum { color: var(--text-bright); border-color: var(--glass-edge); }
-.kb-fcount { color: var(--accent); }
-/* One wrapping row of labelled pickers; on a phone each picker takes
-   half the row so the labels stay readable. */
-.kb-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0; }
-.kb-f { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
-.kb-f-l { white-space: nowrap; }
-/* The region picker in a filter row: its own box, sized like a select. */
-.kb-f .charselector { margin: 0; width: 14rem; max-width: 100%; }
-.kb-f select, .kb-f input:not(.charselector-input) { min-height: var(--control-h); min-width: 0; max-inline-size: 12rem; padding: 0.2rem 0.5rem; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--input-bg); color: var(--text); font: inherit; font-size: var(--fs-sm); }
-.kb-f select:focus-visible, .kb-f input:not(.charselector-input):focus-visible { border-color: var(--accent); outline: none; }
-.kb-pill { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.25rem 0.6rem; border: 1px solid var(--sel-edge); border-radius: var(--r-xs); background: var(--sel-bg); color: var(--text-bright); font-size: var(--fs-xs); text-decoration: none; }
-.kb-pill:hover { border-color: var(--accent); }
-.kb-f-clear { font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); letter-spacing: 0.06em; text-transform: uppercase; }
 .kb-scan-note { margin: 0; color: var(--muted-2); font-size: var(--fs-sm); text-align: center; }
-@container page (max-width: 36rem) {
-  .kb-f { flex: 1 1 calc(50% - var(--space-3)); flex-direction: column; align-items: stretch; gap: 0.2rem; }
-  .kb-f select, .kb-f input:not(.charselector-input) { max-inline-size: none; width: 100%; }
-  .kb-f .charselector { width: 100%; }
-}
 
 /* --- The feed --- */
 /* The list and its leaderboards: side by side on a wide page, the
@@ -149,6 +113,8 @@
   text-transform: uppercase;
 }
 .kb-head > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A list without kills has nothing to label. */
+.kb-head:has(+ .prose) { display: none; }
 .kb-h-detail { display: none; }
 .kb-h-ship { grid-area: ship; }
 .kb-h-main { grid-area: main; }
@@ -182,29 +148,15 @@
 .kb-kill-link:focus-visible { outline: none; }
 .kb-kill-link:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-sm); }
 .kb-kill a:not(.kb-kill-link) { position: relative; z-index: 1; }
-.kb-kill-who { font-size: var(--fs-xs); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kb-kill-who a, .kb-kill-where a { color: inherit; text-decoration: none; }
-.kb-kill-who a:hover, .kb-kill-where a:hover { color: var(--accent); }
-.kb-kill-org { color: var(--muted-2) !important; }
+.kb-kill-where a { color: inherit; text-decoration: none; }
+.kb-kill-where a:hover { color: var(--accent); }
 .kb-kill-where { grid-area: where; align-self: end; font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* The pill leads the line here, so it takes no left margin: the
-   .sec-pill default offsets it from a preceding system name. */
-.kb-kill-where .sec-pill { margin-left: 0; }
 .kb-kill-region { color: var(--muted-2) !important; margin-left: 0.2rem; }
 .kb-kill-value { grid-area: value; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text-bright); }
 .kb-kill-meta { grid-area: meta; align-self: start; font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kb-tag {
-  display: inline-block;
-  padding: 0 0.35rem;
-  border: 1px solid currentColor;
-  border-radius: var(--r-xs);
-  line-height: 1.35;
-  color: var(--accent);
-  vertical-align: 0.06em;
-}
-.kb-tag.warn { color: var(--danger); }
+.kb-tag { display: inline-block; color: var(--accent); vertical-align: 0.06em; }
+.kb-tag.warn { color: var(--bad); }
 .kb-tag.dim { color: var(--muted); }
-.kb-more { margin: 0; text-align: center; }
 
 /* --- Leaderboards --- */
 .kb-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-3); }
@@ -251,12 +203,14 @@
   .kb-search .btn { flex: none; white-space: nowrap; }
   .kb-kill {
     grid-template-columns: 2.6rem minmax(0, 1fr) minmax(0, auto);
-    grid-template-areas: "ship main value" "ship atk value" "ship where meta";
+    grid-template-areas: "ship name value" "ship victim victim" "ship atk atk" "ship where meta";
     gap: 0.1rem 0.65rem;
     padding: 0.55rem 0.65rem;
   }
   .kb-kill-ship { width: 2.6rem; height: 2.6rem; align-self: center; }
-  .kb-kill-value { align-self: center; }
+  .kb-kill-main { display: contents; }
+  .kb-kill-main .kb-kill-link { grid-area: name; }
+  .kb-kill-main .kb-party { grid-area: victim; }
   .kb-kill-meta { text-align: right; align-self: center; }
   .kb-kill-where { align-self: center; }
   .kb-kill-region { display: none; }
@@ -298,6 +252,7 @@
 /* --- Leaderboards page (killboard_top.html) --- */
 .kbt { display: flex; flex-direction: column; gap: var(--space-4); }
 .kbt-bar { align-items: center; gap: var(--space-2) var(--space-3); }
+.kbt-bar .charselector { width: 14rem; max-width: 100%; margin: 0; }
 .kbt-back { font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); letter-spacing: 0.06em; text-transform: uppercase; }
 .kbt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--space-3); align-items: start; }
 .kbt-grid.kbt-one { grid-template-columns: minmax(0, 52rem); }

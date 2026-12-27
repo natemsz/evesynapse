@@ -58,7 +58,7 @@
         var hay = fleetRows[i].getAttribute("data-search") || "";
         var ok = (!q || hay.indexOf(q) !== -1) && (!activeTag || hay.indexOf(activeTag) !== -1) &&
           (!idleOnly || fleetRows[i].hasAttribute("data-idle"));
-        fleetRows[i].style.display = ok ? "" : "none";
+        fleetRows[i].hidden = !ok;
         var detail = detailOf(fleetRows[i]);
         if (detail) detail.style.display = ok ? "" : "none";
         if (ok) shown++;
@@ -185,7 +185,7 @@
         prev.addEventListener("click", function () { page(-1); });
         next.addEventListener("click", function () { page(1); });
         list.addEventListener("scroll", update, { passive: true });
-        window.addEventListener("resize", update);
+        window.EveSynapseContent.whileHere(window, "resize", update);
         var tabs = root.querySelectorAll("[data-brief]");
         for (var t = 0; t < tabs.length; t++) {
           tabs[t].addEventListener("click", function () { setTimeout(update, 60); });
@@ -931,14 +931,6 @@
       if (!shown[l] && homeListBox(live[l]) !== live[l]) homeCut(homeListBox(live[l]), true);
     }
   }
-  // homeFitCard fits one card's body to its box. fit is false where
-  // cards take their content's height, and the server's cap holds
-  // (its rows past the cap are cut the same way). Lists give up rows
-  // first; when the card still overflows, its parts after the first
-  // are not drawn, the last first, until it fits (.w-drop): a card
-  // shows the whole parts that fit, never a part cut in half. A kit
-  // body (.w-body) is the box its parts fit, the one drawn when the
-  // card has a phone body beside it.
   // homeGrows: the card's form at its size is as tall as its content
   // (its size is listed in data-grow).
   function homeGrows(card) {
@@ -969,6 +961,14 @@
       list.style.overflowY = "auto";
     }
   }
+  // homeFitCard fits one card's body to its box. fit is false where
+  // cards take their content's height, and the server's cap holds
+  // (its rows past the cap are cut the same way). Lists give up rows
+  // first; when the card still overflows, its parts after the first
+  // are not drawn, the last first, until it fits (.w-drop): a card
+  // shows the whole parts that fit, never a part cut in half. A kit
+  // body (.w-body) is the box its parts fit, the one drawn when the
+  // card has a phone body beside it.
   function homeFitCard(card, fit) {
     var body = card.querySelector(":scope > .card-body");
     if (!body) return;
@@ -1271,7 +1271,7 @@
       if (!document.contains(grid)) { window.clearInterval(timer); return; }
       refresh();
     }, 30 * 1000);
-    document.addEventListener("visibilitychange", refresh);
+    window.EveSynapseContent.whileHere(document, "visibilitychange", refresh);
   }
   onContentReady(initHomeGrid);
   initHomeGrid(document);

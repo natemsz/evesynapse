@@ -27,7 +27,7 @@
 </div>
 {{end}}
 
-{{define "prof-sov-system"}}<span class="sov-sys">{{placeLink .Place}}<span class="sec-pill sec-{{.SecTier}}">{{.SecText}}</span>{{if .Region}}<span class="sov-region-n">{{.Region}}</span>{{end}}</span>{{end}}
+{{define "prof-sov-system"}}<span class="sov-sys">{{secBadge .SecText .SecTier}} {{placeLink .Place}}{{if .Region}}<span class="sov-region-n">{{.Region}}</span>{{end}}</span>{{end}}
 
 {{define "alliance-title"}}
 {{if eq .State "missing"}}
@@ -40,7 +40,7 @@
 {{end}}
 
 {{define "alliance-body"}}
-<div class="l-panel l-focus prof-record" data-poll-state="{{.State}}"{{if eq .State "loading"}} data-live-region data-poll-url="/alliance/fragment?alliance={{.AllianceID}}"{{end}}{{if eq .State "ready"}} data-title-text="{{.Name}}{{if .Ticker}} [{{.Ticker}}]{{end}}"{{end}}>
+<div class="l-panel prof-record" data-poll-state="{{.State}}"{{if eq .State "loading"}} data-live-region data-poll-url="/alliance/fragment?alliance={{.AllianceID}}"{{end}}{{if eq .State "ready"}} data-title-text="{{.Name}}{{if .Ticker}} [{{.Ticker}}]{{end}}"{{end}}>
 
 {{if eq .State "missing"}}
 <p><small>EVE has no public record for that alliance.</small></p>
@@ -69,15 +69,12 @@
 
 {{if .Members}}
 <h2>Member corporations</h2>
-<div class="tw">
-<table>
-  <tbody>
-  {{range .Members}}
-    <tr><td>{{if .NamePending}}<span data-live-region data-poll-url="/labels/corporation-fragment?id={{.CorpID}}" data-poll-state="pending"><span class="loading-pulse" aria-hidden="true"></span> Loading name for {{.Name}}…</span>{{else}}{{corpLink .CorpID .Name}}{{end}}</td></tr>
+<ul class="prof-corps">
+  {{range $i, $m := .Members}}{{if eq $i 60}}</ul><ul class="prof-corps" id="prof-corps-more" data-wmore>{{end}}
+    <li>{{if .NamePending}}<span data-live-region data-poll-url="/labels/corporation-fragment?id={{.CorpID}}" data-poll-state="pending"><span class="loading-pulse" aria-hidden="true"></span> Loading name for {{.Name}}…</span>{{else}}{{corpLink .CorpID .Name}}{{end}}</li>
   {{end}}
-  </tbody>
-</table>
-</div>
+</ul>
+{{if gt (len .Members) 60}}<button type="button" class="btn btn-quiet" data-expand="prof-corps-more" data-less="Show fewer">Show all {{len .Members}}</button>{{end}}
 {{end}}
 
 {{end}}

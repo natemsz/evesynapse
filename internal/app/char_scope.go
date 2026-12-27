@@ -3,9 +3,11 @@ package app
 import (
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/tags"
 )
@@ -31,7 +33,7 @@ func parseCharScope(raw string, characters []db.Character) charScope {
 		return charScope{ids: []int64{}}
 	}
 	picked := make(map[int64]bool)
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		if id, err := strconv.ParseInt(strings.TrimSpace(part), 10, 64); err == nil {
 			picked[id] = true
 		}
@@ -52,12 +54,7 @@ func (s charScope) has(id int64) bool {
 	if s.all {
 		return true
 	}
-	for _, x := range s.ids {
-		if x == id {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(s.ids, id)
 }
 
 // param is the scope's query value; "" for all characters.
@@ -68,7 +65,7 @@ func (s charScope) param() string {
 	if len(s.ids) == 0 {
 		return "none"
 	}
-	return joinIDList(s.ids)
+	return module.JoinIDs(s.ids)
 }
 
 // buildScopeSelector shapes the scope control: a reset row plus one
@@ -111,7 +108,7 @@ func buildScopeSelector(characters []db.Character, s charScope, href func(scope 
 		case len(next) == 0:
 			param = "none"
 		case len(next) < len(characters):
-			param = joinIDList(next)
+			param = module.JoinIDs(next)
 		}
 		sel.Chars = append(sel.Chars, assetCharOption{
 			ID: ch.CharacterID, Name: ch.Name, Image: portraitURL(ch.CharacterID, 64),

@@ -1,17 +1,19 @@
 package orders
 
 import (
+	"cmp"
 	"context"
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/humanize"
 	"fmt"
 	"html/template"
 	"net/http"
+	"slices"
 	"sort"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -39,7 +41,7 @@ type orderRow struct {
 	// closed history carry none, by design).
 	Status string
 	Bad    bool // Status is a needs-attention verdict (undercut)
-	// Tone colours the status: bad (beaten here), warn (beaten
+	// Tone colors the status: bad (beaten here), warn (beaten
 	// elsewhere in the region), good (best price here).
 	Tone  string
 	State string // history rows: humanized state
@@ -69,7 +71,7 @@ type orderRow struct {
 	Line template.HTML
 	// IssuedOn is Issued's date alone.
 	IssuedOn string
-	// StateTone colours a history row's state: good when filled.
+	// StateTone colors a history row's state: good when filled.
 	StateTone string
 }
 
@@ -372,7 +374,7 @@ func (app *mod) handleOrders(w http.ResponseWriter, r *http.Request) {
 		}
 		// Newest issued first (ESI returns them ordered, but the
 		// page contract is ours).
-		sort.SliceStable(rows, func(i, j int) bool { return rows[i].Issued > rows[j].Issued })
+		slices.SortStableFunc(rows, func(a, b orderRow) int { return cmp.Compare(b.Issued, a.Issued) })
 		if len(rows) > maxLedgerRows {
 			view.HistoryCut = len(rows) - maxLedgerRows
 			rows = rows[:maxLedgerRows]

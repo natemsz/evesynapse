@@ -8,8 +8,9 @@ package app
 // leaves stored ranges untouched instead of wiping them.
 
 import (
+	"cmp"
 	"context"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -41,7 +42,7 @@ func TestParseSDEDynRanges(t *testing.T) {
 			got = append(got, r)
 		}
 	}
-	sort.Slice(got, func(i, j int) bool { return got[i].attributeID < got[j].attributeID })
+	slices.SortFunc(got, func(a, b sdeDynRangeRow) int { return cmp.Compare(a.attributeID, b.attributeID) })
 	want := []sdeDynRangeRow{
 		{mutatorTypeID: 47735, attributeID: 6, minMult: 1.0, maxMult: 2.0},
 		{mutatorTypeID: 47735, attributeID: 50, minMult: 0.85, maxMult: 1.3},

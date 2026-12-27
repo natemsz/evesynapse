@@ -1,0 +1,82 @@
+{{define "title"}}{{with .Settings}}{{.Name}} Settings{{end}}{{end}}
+{{define "pagetitle"}}<h1><span class="gt">Community Settings</span></h1>{{end}}
+{{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
+{{define "content"}}
+
+{{if .Error}}<p class="err">{{.Error}}</p>{{end}}
+
+<div class="l-page cm-page controls-lg">
+{{with .Settings}}
+{{template "owner-head" .Head}}
+{{if .Closed}}
+<section class="l-panel l-stack" aria-labelledby="cs-closed">
+  <h2 id="cs-closed">Closed</h2>
+  {{if .CanReopen}}
+  <p class="prose">It is out of the directory and takes no new members. Its people and settings are kept.{{if not .Leads}} It has no leader, so reopening it makes you the leader.{{end}}</p>
+  <form method="post" action="{{.Path}}reopen"><button type="submit" class="btn">Reopen community</button></form>
+  {{else}}
+  <p class="prose">Only the leader can reopen it.</p>
+  {{end}}
+</section>
+{{else}}
+<section class="l-panel" aria-labelledby="cs-title">
+  <h2 id="cs-title">Settings</h2>
+  <form method="post" action="{{.Path}}settings" class="l-stack" aria-labelledby="cs-title">
+    <div class="l-settings">
+      <div class="l-setting">
+        <div><label for="cs-name">Name</label></div>
+        <input type="text" id="cs-name" name="name" value="{{.Name}}" maxlength="60" required autocomplete="off">
+      </div>
+      <div class="l-setting">
+        <div><label for="cs-about">What it is for</label><p id="cs-about-hint">Optional. It shows on the community's page and in the directory.</p></div>
+        <textarea id="cs-about" name="description" maxlength="500" rows="3" aria-describedby="cs-about-hint">{{.Description}}</textarea>
+      </div>
+      <div class="l-setting">
+        <div><b>New members</b><p>How people join.</p></div>
+        <fieldset class="cm-choices">
+          <legend class="visually-hidden">New members</legend>
+          {{range .Policies}}
+          <label><input type="radio" name="join_policy" value="{{.Value}}"{{if .Selected}} checked{{end}}><span>{{.Label}}<small>{{.Hint}}</small></span></label>
+          {{end}}
+        </fieldset>
+      </div>
+      <div class="l-setting">
+        <div><b>Directory</b><p id="cs-list-hint">Listed, anyone can find it on the Communities page. Not listed, people need its private link.</p></div>
+        <label class="check-row"><input type="checkbox" aria-describedby="cs-list-hint" name="listed" value="1"{{if .Listed}} checked{{end}}> <span>List it</span></label>
+      </div>
+    </div>
+    <div class="form-actions"><button type="submit" class="btn">Save settings</button></div>
+  </form>
+</section>
+
+{{if .InviteURL}}
+<section class="l-panel" aria-labelledby="cs-link">
+  <h2 id="cs-link">Private link</h2>
+  <div class="l-settings">
+    <div class="l-setting">
+      <div><label for="cs-url">Invite people</label><p id="cs-url-hint">{{.InviteHint}}</p></div>
+      <div class="cm-link"><input type="text" id="cs-url" value="{{.InviteURL}}" readonly aria-describedby="cs-url-hint"><button type="button" class="btn" data-copy data-copy-from="cs-url">Copy</button></div>
+    </div>
+    <div class="l-setting">
+      <div><b>Replace it</b><p>The link you have now stops working. People who already joined stay.</p></div>
+      <form method="post" action="{{.Path}}invite" data-confirm="Make a new link? The current link stops working."><button type="submit" class="btn btn-quiet">Make a new link</button></form>
+    </div>
+  </div>
+</section>
+{{end}}
+
+{{if .Leads}}
+<section class="l-panel" aria-labelledby="cs-close">
+  <h2 id="cs-close">Close the community</h2>
+  <div class="l-settings">
+    <div class="l-setting">
+      <div><b>Close {{.Name}}</b><p>It leaves the directory and takes no new members. You can reopen it here.</p></div>
+      <form method="post" action="{{.Path}}close" data-confirm="Close {{.Name}}? It leaves the directory and takes no new members. You can reopen it."><button type="submit" class="btn btn-danger">Close community</button></form>
+    </div>
+  </div>
+</section>
+{{end}}
+{{end}}
+{{end}}
+</div>
+{{end}}

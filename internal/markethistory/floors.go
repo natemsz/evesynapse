@@ -1,5 +1,7 @@
 package markethistory
 
+import "strconv"
+
 // Shared activity and move-threshold defaults across Trends, Market Movers,
 // What changed, baskets, market browse, scanner, trade finder, and trade ideas.
 const (
@@ -46,6 +48,18 @@ func DefaultMinISK(regionID int64) int64 {
 		return DefaultMinISKForge
 	}
 	return DefaultMinISKHub
+}
+
+// ResolveMinISK parses a query parameter ("", "auto", "0", or a positive ISK
+// amount) into a daily ISK-traded floor and its normalized select value.
+func ResolveMinISK(raw string, regionID int64) (int64, string) {
+	if raw == "" || raw == "auto" {
+		return DefaultMinISK(regionID), "auto"
+	}
+	if n, err := strconv.ParseInt(raw, 10, 64); err == nil && n >= 0 {
+		return n, strconv.FormatInt(n, 10)
+	}
+	return DefaultMinISK(regionID), "auto"
 }
 
 // DefaultChangeMinMove returns the minimum percentage move recorded by the

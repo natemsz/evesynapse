@@ -1,12 +1,12 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
-	"github.com/jackc/pgx/v5"
+	"maps"
 	"math"
 	"slices"
 	"sort"
@@ -14,6 +14,10 @@ import (
 	"sync"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/buildplan"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
@@ -108,7 +112,7 @@ type tvCorpusContract struct {
 
 // The evidence tiers behind an estimated sell, weakest last
 // in this listing but strongest first where they are spent
-// (estimatedSellTiered): a recorded sale outranks a watched
+// (rankEvidenceTiers): a recorded sale outranks a watched
 // listing that vanished before expiry (likely sold -- an
 // issuer can also delete a listing, so it is never certain),
 // and both outrank a live listing, which is only an ask.
@@ -124,7 +128,7 @@ const (
 	// tvEvidenceOnlyMinListings: a contract-only item has no build cost
 	// to band its samples against, so its live asks alone price it
 	// only on at least this many listings. Sales tiers keep the usual
-	// two (estimatedSellTiered).
+	// two (rankEvidenceTiers).
 	tvEvidenceOnlyMinListings = 5
 
 	// Blueprint vanished observations stay for 90 days (non-blueprint
@@ -137,7 +141,6 @@ const (
 	// keeping stale rows up to 30 days with their original stamp.
 	tvBPPriceStampKind  = "true_value_blueprint_prices"
 	tvBPPriceRefreshAge = time.Hour
-	tvBPAskWindow       = 7 * 24 * time.Hour
 	tvBPAskKeepFor      = 30 * 24 * time.Hour
 	tvBPMinConfirmed    = 2
 	tvBPMinLikely       = 5
@@ -421,7 +424,7 @@ func (app *Application) refreshTrueValues(ctx context.Context) {
 	// COST input only: what a builder pays to make the leaf is the
 	// honest basis for a parent's build cost, and it is quoted as
 	// nobody's sell price anywhere). The guide's average is banned
-	// as a price source (my ruling, 2026-10-17) and the adjusted
+	// as a price source and the adjusted
 	// price is not one either: a leaf no house source knows is
 	// unpriced, and whatever builds from it stays unpriced with it,
 	// an honest gap, never a fossil. The EIV base for job fees
@@ -1071,9 +1074,7 @@ func (app *Application) storeTVObservations(ctx context.Context, observed map[in
 	if st.observed == nil {
 		st.observed = make(map[int64]db.TrueValueContractObservation)
 	}
-	for id, o := range observed {
-		st.observed[id] = o
-	}
+	maps.Copy(st.observed, observed)
 }
 
 // isThinType reports whether a type lacks a real market: The
@@ -1106,7 +1107,7 @@ func medianSamplePrice(samples []tvContractSample) float64 {
 	for _, s := range samples {
 		prices = append(prices, s.price)
 	}
-	sort.Float64s(prices)
+	slices.Sort(prices)
 	mid := len(prices) / 2
 	if len(prices)%2 == 1 {
 		return prices[mid]
@@ -1127,7 +1128,7 @@ func weightedMedianSamplePrice(samples []tvContractSample, now time.Time) float6
 		in = append(in, pw{s.price, w})
 		total += w
 	}
-	sort.Slice(in, func(i, j int) bool { return in[i].price < in[j].price })
+	slices.SortFunc(in, func(a, b pw) int { return cmp.Compare(a.price, b.price) })
 	half, eps := total/2, 1e-6*total
 	cum := 0.0
 	for i, x := range in {
@@ -1159,17 +1160,6 @@ func newestSampleAt(samples []tvContractSample, source string) time.Time {
 	return newest
 }
 
-// estimatedSellTiered spends samples by evidence tier: the
-// strongest tier holding at least two samples sets the
-// estimate -- its median, its name, and its count. A tier
-// with a single sample cannot speak, however strong: one
-// observation is an anecdote at every tier. When no tier
-// speaks, ok is false and the count is every sample (the
-// informational count the stored row carries).
-func estimatedSellTiered(samples []tvContractSample) (est float64, source string, count int, ok bool) {
-	return rankEvidenceTiers(samples, tvRuleBuilt, time.Now())
-}
-
 // tvEvidenceRule is how one class of contract evidence becomes a price.
 // Every class ranks the same tiers the same way (rankContractEvidence):
 // recorded sales, then likely sales, then live asks, the first tier with
@@ -1194,12 +1184,12 @@ var (
 	// tvRuleContractOnly: contract-only items, with no build cost to band
 	// their samples, so asks alone need tvEvidenceOnlyMinListings.
 	tvRuleContractOnly = tvEvidenceRule{SaleWindow: tvEvidenceRetention, AskWindow: tvEvidenceRetention, MinSold: 2, MinLikely: 2, MinAsk: tvEvidenceOnlyMinListings, Decay: true}
-	// tvRuleBlueprint: copies and researched originals (E2 rulings
-	// 2026-12-02): sales trade slowly, so likely sales count back to the
-	// blueprint evidence retention, and likely sales and asks need 5.
+	// tvRuleBlueprint: copies and researched originals: they trade slowly, so
+	// likely sales count back to the blueprint evidence retention, and likely
+	// sales and asks need 5.
 	tvRuleBlueprint = tvEvidenceRule{SaleWindow: tvBPEvidenceRetention, AskWindow: tvSampleWindow, MinSold: tvBPMinConfirmed, MinLikely: tvBPMinLikely, MinAsk: tvBPMinAsk}
 	// tvRuleAnySale: the last word for an item with no real market whose
-	// stronger rules found too few samples (Nate 2026-12-03): any recorded
+	// stronger rules found too few samples: any recorded
 	// or likely sale speaks, labeled with its count, before an outside
 	// aggregate prices a 600B hull at 1.4M. Asks alone never speak here.
 	// Ships and contract-only items only: never blueprints, whose
@@ -1208,14 +1198,11 @@ var (
 	tvRuleAnySale = tvEvidenceRule{SaleWindow: math.MaxInt64, AskWindow: tvEvidenceRetention, MinSold: 1, MinLikely: 1, MinAsk: math.MaxInt, Decay: true}
 )
 
-// rankContractEvidence prices one type's (or blueprint variant's)
-// contract samples under rule: the samples outside their tier's window
-// drop, then the tiers rank.
 // tvObservationSample is one watched listing as evidence: a recorded
 // sale when ESI confirmed it accepted (pub_contracts_sales.go), a likely
 // sale when it left before expiry, and an ask while it is still live. A
-// listing its issuer relisted cheaper within a day (an undercut relist,
-// Nate 2026-12-02) is no sale and is dropped.
+// listing its issuer relisted cheaper within a day (an undercut relist)
+// is no sale and is dropped.
 func tvObservationSample(row db.ListTVObservationSamplesRow) (tvContractSample, bool) {
 	s := tvContractSample{price: row.SamplePrice, contractID: row.ContractID}
 	switch {
@@ -1246,6 +1233,9 @@ func tvEvidenceLevel(source string) string {
 	}
 }
 
+// rankContractEvidence prices one type's (or blueprint variant's)
+// contract samples under rule: the samples outside their tier's window
+// drop, then the tiers rank.
 func rankContractEvidence(samples []tvContractSample, rule tvEvidenceRule, now time.Time) (est float64, source string, count int, ok bool) {
 	fresh := make([]tvContractSample, 0, len(samples))
 	for _, s := range samples {
@@ -1358,20 +1348,6 @@ func dedupeSamplesByContract(samples []tvContractSample) []tvContractSample {
 	return out
 }
 
-// priceThinShips is the ship side of the pass: it fits the
-// learned pricing model (truevalue_learn.go) over every thin
-// ship type's contract evidence and returns the rows for the
-// pass's thin hulls (pending) and the evidence-only types (no
-// blueprint, hence no build cost and no ladder: priced by
-// their learned level inside the same fit). The fit waits
-// until every hull's corpus is in the cache: a family fitted
-// on part of its evidence would price its hulls wrong.
-//
-// Evidence assembly per type mirrors the tiered path's: the
-// corpus speaks first, then the vanished/confirmed tier
-// read back from the
-// observation store, and the fulfilled harvest -- deduped
-// by contract at the strongest tier.
 // classifyTVShipFamily assigns a thin ship's learned-fit family and reports
 // whether its SDE build-cost ladder must be suppressed (forceLevel = true).
 // Special Edition hulls (Alliance Tournament, Championship, collector prizes),
@@ -1403,6 +1379,20 @@ func classifyTVShipFamily(typeID int64, groupName string, marketGroupID int64, m
 	return groupName, false
 }
 
+// priceThinShips is the ship side of the pass: it fits the
+// learned pricing model (truevalue_learn.go) over every thin
+// ship type's contract evidence and returns the rows for the
+// pass's thin hulls (pending) and the evidence-only types (no
+// blueprint, hence no build cost and no ladder: priced by
+// their learned level inside the same fit). The fit waits
+// until every hull's corpus is in the cache: a family fitted
+// on part of its evidence would price its hulls wrong.
+//
+// Evidence assembly per type mirrors the tiered path's: the
+// corpus speaks first, then the vanished/confirmed tier
+// read back from the
+// observation store, and the fulfilled harvest -- deduped
+// by contract at the strongest tier.
 func (app *Application) priceThinShips(ctx context.Context, pending []int64, evidenceTypes []int64, subjects map[int64]bool, ladders map[int64]float64, vanished map[int64][]tvContractSample, graph *tvBlueprintGraph, listingsOf func(int64) ([]tvContractSample, bool), now time.Time) ([]db.TrueValue, map[int64]bool) {
 	st := &app.trueValuePass
 	shipSubjects := make(map[int64]bool, len(subjects))
@@ -1416,7 +1406,7 @@ func (app *Application) priceThinShips(ctx context.Context, pending []int64, evi
 	if len(shipSubjects) == 0 {
 		return nil, nil
 	}
-	sort.Slice(subjectIDs, func(i, j int) bool { return subjectIDs[i] < subjectIDs[j] })
+	slices.Sort(subjectIDs)
 
 	samplesByType := make(map[int64][]tvContractSample, len(subjectIDs))
 	for _, typeID := range subjectIDs {
@@ -1567,8 +1557,8 @@ func tvStoredPricerFrom(market tvMarketSell, stored map[int64]db.TrueValue) tvSt
 //   vanished -- public listings the corpus accepted and that
 //     left before expiry: likely sold. An
 //     issuer can delete a listing instead, so this tier is
-//     probable, never certain, and is labelled that way.
-//   listing -- live public listings: asks, as before.
+//     probable, never certain, and is labeled that way.
+//   listing -- live public listings: asks.
 // ---------------------------------------------------------------------------
 
 const (
@@ -1624,7 +1614,7 @@ func (app *Application) syncBlueprintObservations(ctx context.Context, now time.
 			logging.Errorf("true values: blueprint backfill: %v", err)
 			return
 		}
-		app.recordMarketFetchAt(ctx, tvBPObsCursorKind, fetchStateOK, "", now)
+		app.RecordMarketFetchAt(ctx, tvBPObsCursorKind, module.FetchStateOK, "", now)
 	case err != nil:
 		logging.Errorf("true values: blueprint cursor: %v", err)
 		return
@@ -1634,7 +1624,7 @@ func (app *Application) syncBlueprintObservations(ctx context.Context, now time.
 			logging.Errorf("true values: blueprint incremental ingest: %v", err)
 			return
 		}
-		app.recordMarketFetchAt(ctx, tvBPObsCursorKind, fetchStateOK, "", now)
+		app.RecordMarketFetchAt(ctx, tvBPObsCursorKind, module.FetchStateOK, "", now)
 	}
 	if _, err := app.queries.MarkTVBlueprintObservationsVanished(ctx); err != nil {
 		logging.Errorf("true values: mark blueprint vanished: %v", err)
@@ -1657,7 +1647,7 @@ func (app *Application) refreshBlueprintPrices(ctx context.Context, now time.Tim
 		logging.Errorf("true values: blueprint prices: %v", err)
 		return 0
 	}
-	app.recordMarketFetchAt(ctx, tvBPPriceStampKind, fetchStateOK, "", now.UTC())
+	app.RecordMarketFetchAt(ctx, tvBPPriceStampKind, module.FetchStateOK, "", now.UTC())
 	if written > 0 {
 		logging.Infof("true values: blueprint pricing updated %d rows", written)
 	}

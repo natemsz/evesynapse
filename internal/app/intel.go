@@ -3,11 +3,12 @@ package app
 import (
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html/template"
-	"sort"
+	"slices"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -32,14 +33,14 @@ var globalKindOrder = []string{
 	esi.GlobalSovCampaigns,
 }
 
-// userCorporationIDs returns every corporation the given user's
+// UserCorporationIDs returns every corporation the given user's
 // characters belong to, from the worker-maintained
 // character → corporation map. The wars page uses it to flag
 // wars that involve the user's corporations. The query is
 // scoped to the signed-in user: another user's corporations
 // are never flagged as yours. Map errors degrade to "no known
 // corporations" (nothing flagged).
-func (app *Application) userCorporationIDs(ctx context.Context, userID int64) map[int64]bool {
+func (app *Application) UserCorporationIDs(ctx context.Context, userID int64) map[int64]bool {
 	ids, err := app.queries.ListCorporationIDsByUser(ctx, userID)
 	if err != nil {
 		logging.Errorf("intel: list user corporations: %v", err)
@@ -63,10 +64,10 @@ const maxWarsShown = 50
 // warming. Never networks.
 func (app *Application) orgDisplay(ctx context.Context, corporationID, allianceID int64) template.HTML {
 	if allianceID > 0 {
-		return allianceLink(allianceID, app.allianceDisplayName(ctx, allianceID))
+		return allianceLink(allianceID, app.AllianceDisplayName(ctx, allianceID))
 	}
 	if corporationID > 0 {
-		return corpLink(corporationID, app.corpDisplayName(ctx, corporationID))
+		return corpLink(corporationID, app.CorpDisplayName(ctx, corporationID))
 	}
 	return "—"
 }
@@ -75,9 +76,9 @@ func (app *Application) orgDisplay(ctx context.Context, corporationID, allianceI
 // Server status (Home page line).
 // ---------------------------------------------------------------------------
 
-// serverStatusView is the Home page's Tranquility line. Nil on
-// pageData until the first status refresh lands the status
-// snapshot, Home renders exactly as before without it.
+// serverStatusView is the Home page's Tranquility line. Nil on pageData
+// until the first status refresh lands the status snapshot; Home leaves
+// the line out then.
 type serverStatusView struct {
 	Players string // formatted
 }
@@ -86,7 +87,7 @@ type serverStatusView struct {
 // Home page line. DB only; false until the snapshot exists.
 func (app *Application) loadServerStatus(ctx context.Context) (*serverStatusView, bool) {
 	var status esi.ServerStatus
-	if !app.loadGlobalSnapshot(ctx, esi.GlobalStatus, &status) {
+	if !app.LoadGlobalSnapshot(ctx, esi.GlobalStatus, &status) {
 		return nil, false
 	}
 	return &serverStatusView{Players: esi.FormatInt(status.Players)}, true
@@ -255,7 +256,7 @@ func (app *Application) degradedRouteAreas(ctx context.Context, now time.Time) [
 			areas = append(areas, area)
 		}
 	}
-	sort.Strings(areas)
+	slices.Sort(areas)
 	return areas
 }
 

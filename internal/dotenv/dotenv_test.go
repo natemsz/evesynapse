@@ -79,8 +79,7 @@ func TestLoadUnreadable(t *testing.T) {
 }
 
 // TestLoadLongLine: a value past the scanner's 64KB default still
-// loads, with the lines after it. The old loader silently dropped
-// the file from the long line on.
+// loads, with the lines after it.
 func TestLoadLongLine(t *testing.T) {
 	key := "DOTENV_TEST_LONG"
 	os.Unsetenv(key)

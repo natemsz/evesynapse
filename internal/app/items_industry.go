@@ -1,11 +1,13 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"math"
 	"net/url"
-	"sort"
+	"slices"
 	"strconv"
 	"time"
 
@@ -300,7 +302,7 @@ func (app *Application) attachItemIndustry(ctx context.Context, detail *itemType
 			}
 			rows = append(rows, r)
 		}
-		sort.Slice(rows, func(i, j int) bool { return rows[i].Name < rows[j].Name })
+		slices.SortFunc(rows, func(a, b itemMaterialRow) int { return cmp.Compare(a.Name, b.Name) })
 		totalStr := ""
 		if allPriced && total > 0 {
 			totalStr = esi.FormatISK(total)
@@ -372,7 +374,7 @@ func (app *Application) attachItemIndustry(ctx context.Context, detail *itemType
 				rv.OutputValue = esi.FormatISK(p.UnitPrice * float64(max(1, selfBP.ProductQuantity)))
 			}
 			if moduleCompiledIn("reactions") && selfBP.ProductTypeID > 0 {
-				href := "/industry/reactions/plan/?target=" + idString(selfBP.ProductTypeID)
+				href := "/industry/reactions/plan/?target=" + module.IDString(selfBP.ProductTypeID)
 				rv.PlanHref, rv.PlanLabel = href, "Plan reaction"
 				detail.ReactionPlanURL = href
 			}
@@ -407,7 +409,7 @@ func (app *Application) attachItemIndustry(ctx context.Context, detail *itemType
 				rv.OutputValue = esi.FormatISK(p.UnitPrice * float64(max(1, selfBP.ProductQuantity)))
 			}
 			if moduleCompiledIn("buildplanner") && selfBP.ProductTypeID > 0 {
-				href := "/planner/?product=" + idString(selfBP.ProductTypeID)
+				href := "/planner/?product=" + module.IDString(selfBP.ProductTypeID)
 				rv.PlanHref, rv.PlanLabel = href, "Plan manufacturing"
 				detail.BuildPlanURL = href
 			}
@@ -427,7 +429,7 @@ func (app *Application) attachItemIndustry(ctx context.Context, detail *itemType
 				rv.OutputValue = esi.FormatISK(p.UnitPrice * float64(max(1, prodRx.ProductQuantity)))
 			}
 			if moduleCompiledIn("reactions") {
-				href := "/industry/reactions/plan/?target=" + idString(typeID)
+				href := "/industry/reactions/plan/?target=" + module.IDString(typeID)
 				rv.PlanHref, rv.PlanLabel = href, "Plan reaction"
 				detail.ReactionPlanURL = href
 			}
@@ -446,7 +448,7 @@ func (app *Application) attachItemIndustry(ctx context.Context, detail *itemType
 				rv.OutputValue = esi.FormatISK(p.UnitPrice * float64(max(1, prodBP.ProductQuantity)))
 			}
 			if moduleCompiledIn("buildplanner") {
-				href := "/planner/?product=" + idString(typeID)
+				href := "/planner/?product=" + module.IDString(typeID)
 				rv.PlanHref, rv.PlanLabel = href, "Open in Build Planner"
 				detail.BuildPlanURL = href
 			}
@@ -502,11 +504,7 @@ func (app *Application) attachItemIndustry(ctx context.Context, detail *itemType
 			pv.Facility = string(sc.Facility) + " Industry Facility"
 			pv.CycleTime = humanize.Duration(time.Duration(sc.CycleSec) * time.Second)
 			pv.OutputQty = esi.FormatInt(sc.OutputQty)
-			var inNames []string
-			for inName := range sc.Inputs {
-				inNames = append(inNames, inName)
-			}
-			sort.Strings(inNames)
+			inNames := slices.Sorted(maps.Keys(sc.Inputs))
 			total := 0.0
 			allPriced := len(inNames) > 0
 			for _, inName := range inNames {
@@ -538,7 +536,7 @@ func (app *Application) attachItemIndustry(ctx context.Context, detail *itemType
 				})
 			}
 		}
-		sort.Slice(pv.UsedIn, func(i, j int) bool { return pv.UsedIn[i].Name < pv.UsedIn[j].Name })
+		slices.SortFunc(pv.UsedIn, func(a, b itemPIUseRow) int { return cmp.Compare(a.Name, b.Name) })
 		if c.Tier != piplan.TierRaw && moduleCompiledIn("piplanner") {
 			href := "/industry/pi/?product=" + url.QueryEscape(piName)
 			pv.PlanHref = href
@@ -576,12 +574,10 @@ func (app *Application) attachItemIndustry(ctx context.Context, detail *itemType
 				detail.UsedInReactions = append(detail.UsedInReactions, entry)
 			} else if len(detail.UsedIn) < maxUsed {
 				detail.UsedIn = append(detail.UsedIn, entry)
-			} else {
-				detail.UsedInMore = true
 			}
 		}
 		if len(detail.UsedInReactions) > 0 && moduleCompiledIn("reactions") {
-			detail.UsedInReactionsURL = "/industry/reactions/?uses=" + idString(typeID)
+			detail.UsedInReactionsURL = "/industry/reactions/?uses=" + module.IDString(typeID)
 		}
 	} else {
 		logging.Errorf("items: list blueprints using %d: %v", typeID, uerr)

@@ -8,13 +8,14 @@ package app
 import (
 	"context"
 	"errors"
-	"evesynapse/internal/app/module"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"net/http"
 	"strconv"
 	"time"
 
+	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -81,9 +82,9 @@ func (app *Application) seedAllianceUniverse(ctx context.Context, allowance *fet
 	return len(ids), false
 }
 
-// drainCorporationPass fills up to limit due corporation records.
-// Callers hold the organization lock (the cycle wrappers above,
-// the urgent drain).
+// drainOrgPass fills the listed records one by one and stops at ESI's
+// error limit. Callers hold the organization lock (the cycle wrappers
+// above, the urgent drain).
 func drainOrgPass(ctx context.Context, kind string, ids []int64, err error, drainOne func(int64) (bool, bool)) (drained int, limited bool) {
 	if err != nil {
 		logging.Errorf("worker: %s records: list drains: %v", kind, err)
@@ -104,16 +105,9 @@ func drainOrgPass(ctx context.Context, kind string, ids []int64, err error, drai
 	return drained, false
 }
 
+// drainCorporationPass fills up to limit due corporation records.
 func (app *Application) drainCorporationPass(ctx context.Context, allowance *fetchBudget, limit int, now time.Time) (drained int, limited bool) {
-	ids, err := app.queries.ListCorporationDrains(ctx, db.ListCorporationDrainsParams{
-		TypingPriority: wantTyping,
-		TypingAssumed:  typingAssumedHit,
-		TypingWeight:   typingAssumedWeight,
-		TypingSince:    now.Add(-typingLearnWindow),
-		StaleCutoff:    now.Add(-orgStaleAfter),
-		TypingLimit:    int64(app.typingSlice()),
-		DrainLimit:     int64(limit),
-	})
+	ids, err := app.queries.ListCorporationDrains(ctx, app.orgDrains(limit, now))
 	return drainOrgPass(ctx, "corporation", ids, err, func(id int64) (bool, bool) {
 		return app.drainCorporationRecord(ctx, id, allowance, now)
 	})
@@ -121,7 +115,16 @@ func (app *Application) drainCorporationPass(ctx context.Context, allowance *fet
 
 // drainAlliancePass is drainCorporationPass for alliances.
 func (app *Application) drainAlliancePass(ctx context.Context, allowance *fetchBudget, limit int, now time.Time) (drained int, limited bool) {
-	ids, err := app.queries.ListAllianceDrains(ctx, db.ListAllianceDrainsParams{
+	ids, err := app.queries.ListAllianceDrains(ctx, db.ListAllianceDrainsParams(app.orgDrains(limit, now)))
+	return drainOrgPass(ctx, "alliance", ids, err, func(id int64) (bool, bool) {
+		return app.drainAllianceRecord(ctx, id, allowance, now)
+	})
+}
+
+// orgDrains says which records are next: the most wanted, then the
+// stale ones.
+func (app *Application) orgDrains(limit int, now time.Time) db.ListCorporationDrainsParams {
+	return db.ListCorporationDrainsParams{
 		TypingPriority: wantTyping,
 		TypingAssumed:  typingAssumedHit,
 		TypingWeight:   typingAssumedWeight,
@@ -129,10 +132,31 @@ func (app *Application) drainAlliancePass(ctx context.Context, allowance *fetchB
 		StaleCutoff:    now.Add(-orgStaleAfter),
 		TypingLimit:    int64(app.typingSlice()),
 		DrainLimit:     int64(limit),
-	})
-	return drainOrgPass(ctx, "alliance", ids, err, func(id int64) (bool, bool) {
-		return app.drainAllianceRecord(ctx, id, allowance, now)
-	})
+	}
+}
+
+// fetchRecord reads the public ESI profile behind a record into out. A
+// 404 or 422 is ESI's definitive answer that there is no such thing:
+// missing stores it, and the record is settled. settled and limited are
+// the drain's answer whenever found is false.
+func (app *Application) fetchRecord(ctx context.Context, kind, path string, id int64, out any, missing func() error) (found, settled, limited bool) {
+	err := app.esi.Get(ctx, "", fmt.Sprintf(path, id), out)
+	if err == nil {
+		return true, false, false
+	}
+	if errors.Is(err, esi.ErrErrorLimit) {
+		logging.Warnf("worker: %s records: ESI error limit hit resolving %s %d; backing off until next cycle", kind, kind, id)
+		return false, false, true
+	}
+	if code, has := esi.StatusCode(err); !has || (code != http.StatusNotFound && code != http.StatusUnprocessableEntity) {
+		logging.Errorf("worker: %s records: fetch %s %d: %v", kind, kind, id, err)
+		return false, false, false
+	}
+	if err := missing(); err != nil {
+		logging.Errorf("worker: %s records: record miss for %d: %v", kind, id, err)
+		return false, false, false
+	}
+	return false, true, false
 }
 
 // drainCorporationRecord assembles and stores one corporation's
@@ -149,29 +173,19 @@ func (app *Application) drainCorporationRecord(ctx context.Context, id int64, al
 		return false, false
 	}
 	var corp esi.Corporation
-	if err := app.esi.Get(ctx, "", fmt.Sprintf("/corporations/%d/", id), &corp); err != nil {
-		if errors.Is(err, esi.ErrErrorLimit) {
-			logging.Warnf("worker: corporation records: ESI error limit hit resolving corporation %d; backing off until next cycle", id)
-			return false, true
-		}
-		if code, has := esi.StatusCode(err); has && (code == http.StatusNotFound || code == http.StatusUnprocessableEntity) {
-			if serr := app.setCorporationRecord(ctx, db.SetCorporationRecordParams{
-				CorporationID: id, Payload: "", State: orgStateMissing, FetchedAt: timeSet(now),
-			}); serr != nil {
-				logging.Errorf("worker: corporation records: record miss for %d: %v", id, serr)
-				return false, false
-			}
-			return true, false
-		}
-		logging.Errorf("worker: corporation records: fetch corporation %d: %v", id, err)
-		return false, false
+	if found, settled, limited := app.fetchRecord(ctx, "corporation", "/corporations/%d/", id, &corp, func() error {
+		return app.setCorporationRecord(ctx, db.SetCorporationRecordParams{
+			CorporationID: id, Payload: "", State: orgStateMissing, FetchedAt: module.TimeSet(now),
+		})
+	}); !found {
+		return settled, limited
 	}
 	app.esi.StoreCorpName(id, corp.Name)
 
-	payload := corporationRecordPayload{Corp: corp}
+	payload := module.CorporationRecordPayload{Corp: corp}
 	// One hop out: the alliance this corporation is in.
 	if corp.AllianceID > 0 {
-		if err := app.wantAlliance(ctx, corp.AllianceID, wantHop); err != nil {
+		if err := app.WantAlliance(ctx, corp.AllianceID, wantHop); err != nil {
 			logging.Errorf("worker: corporation records: note alliance %d of corporation %d: %v", corp.AllianceID, id, err)
 		}
 	}
@@ -197,7 +211,7 @@ func (app *Application) drainCorporationRecord(ctx context.Context, id int64, al
 		return false, false
 	}
 	if err := app.setCorporationRecord(ctx, db.SetCorporationRecordParams{
-		CorporationID: id, Payload: string(encoded), State: orgStateReady, FetchedAt: timeSet(now),
+		CorporationID: id, Payload: string(encoded), State: module.OrgStateReady, FetchedAt: module.TimeSet(now),
 	}); err != nil {
 		logging.Errorf("worker: corporation records: store record for %d: %v", id, err)
 		return false, false
@@ -221,26 +235,16 @@ func (app *Application) drainAllianceRecord(ctx context.Context, id int64, allow
 		return false, false
 	}
 	var alliance esi.Alliance
-	if err := app.esi.Get(ctx, "", fmt.Sprintf("/alliances/%d/", id), &alliance); err != nil {
-		if errors.Is(err, esi.ErrErrorLimit) {
-			logging.Warnf("worker: alliance records: ESI error limit hit resolving alliance %d; backing off until next cycle", id)
-			return false, true
-		}
-		if code, has := esi.StatusCode(err); has && (code == http.StatusNotFound || code == http.StatusUnprocessableEntity) {
-			if serr := app.setAllianceRecord(ctx, db.SetAllianceRecordParams{
-				AllianceID: id, Payload: "", State: orgStateMissing, FetchedAt: timeSet(now),
-			}); serr != nil {
-				logging.Errorf("worker: alliance records: record miss for %d: %v", id, serr)
-				return false, false
-			}
-			return true, false
-		}
-		logging.Errorf("worker: alliance records: fetch alliance %d: %v", id, err)
-		return false, false
+	if found, settled, limited := app.fetchRecord(ctx, "alliance", "/alliances/%d/", id, &alliance, func() error {
+		return app.setAllianceRecord(ctx, db.SetAllianceRecordParams{
+			AllianceID: id, Payload: "", State: orgStateMissing, FetchedAt: module.TimeSet(now),
+		})
+	}); !found {
+		return settled, limited
 	}
 	app.esi.StoreAllianceName(id, alliance.Name)
 
-	payload := allianceRecordPayload{Alliance: alliance}
+	payload := module.AllianceRecordPayload{Alliance: alliance}
 
 	if allowance.take() {
 		var corpIDs []int64
@@ -253,10 +257,7 @@ func (app *Application) drainAllianceRecord(ctx context.Context, id int64, allow
 			logging.Warnf("worker: alliance records: fetch member corporations for %d: %v (storing profile only)", id, err)
 		} else {
 			// Every member name in one pass: the bulk names
-			// endpoint resolves a whole roster (up to 1000 IDs)
-			// per call, where the old pass baked a capped few
-			// names through one fetch apiece and left the rest
-			// to trickle in through the corporation queue.
+			// endpoint resolves a whole roster (up to 1000 IDs) per call.
 			names, limited := app.resolveCorpNames(ctx, allowance, corpIDs)
 			if limited {
 				// ESI said stop: the record waits for a cycle that
@@ -265,7 +266,7 @@ func (app *Application) drainAllianceRecord(ctx context.Context, id int64, allow
 				return false, true
 			}
 			for _, corpID := range corpIDs {
-				payload.Corporations = append(payload.Corporations, allianceMemberCorp{ID: corpID, Name: names[corpID]})
+				payload.Corporations = append(payload.Corporations, module.AllianceMemberCorp{ID: corpID, Name: names[corpID]})
 			}
 			// The roster doubles as the corporation universe's
 			// index: queue a public record for every member so
@@ -284,7 +285,7 @@ func (app *Application) drainAllianceRecord(ctx context.Context, id int64, allow
 		return false, false
 	}
 	if err := app.setAllianceRecord(ctx, db.SetAllianceRecordParams{
-		AllianceID: id, Payload: string(encoded), State: orgStateReady, FetchedAt: timeSet(now),
+		AllianceID: id, Payload: string(encoded), State: module.OrgStateReady, FetchedAt: module.TimeSet(now),
 	}); err != nil {
 		logging.Errorf("worker: alliance records: store record for %d: %v", id, err)
 		return false, false

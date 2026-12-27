@@ -6,12 +6,13 @@ package tradeideas
 import (
 	"context"
 	"encoding/json"
-	"evesynapse/internal/app/module"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
+
+	"evesynapse/internal/app/module"
 )
 
 // cloudflareStub plays Workers AI: it checks the request the

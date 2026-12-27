@@ -1,15 +1,14 @@
-// Package contacts is the Contacts module: the character contacts page and its name fragment. It reads the
-// snapshots core keeps fetched; the fetch itself is core's.
+// Package contacts is the Contacts module: the character contacts page and its
+// name fragment. It reads the snapshots core keeps fetched; the fetch itself
+// is core's.
 package contacts
 
 import (
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/esi"
-	"net/http"
-
 	"github.com/go-chi/chi/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/esi"
 )
 
 // Module is the Contacts module's registration.
@@ -34,9 +33,7 @@ var Module = module.Module{
 		},
 	}},
 	Routes: func(r chi.Router, deps module.Deps) {
-		h := func(f func(*mod, http.ResponseWriter, *http.Request)) http.HandlerFunc {
-			return func(w http.ResponseWriter, req *http.Request) { f(newMod(deps), w, req) }
-		}
+		h := module.Handlers(deps, newMod)
 		auth := r.With(deps.RequireAuth())
 		auth.Get("/contacts/", h((*mod).handleContacts))
 		auth.Get("/contacts/name-fragment", h((*mod).handleContactNameFragment))

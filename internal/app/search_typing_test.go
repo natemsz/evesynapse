@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 )
 
@@ -173,7 +174,7 @@ func TestTypingGuessesReplacePerKeystroke(t *testing.T) {
 	// leaves it alone.
 	app.noteTypingDetailGuess(ctx, viewBox, 38, now)
 	if err := q.SetTypeDetail(ctx, db.SetTypeDetailParams{
-		TypeID: 38, Description: "has text", FetchedAt: timeSet(now),
+		TypeID: 38, Description: "has text", FetchedAt: module.TimeSet(now),
 	}); err != nil {
 		t.Fatalf("seed fetched detail: %v", err)
 	}
@@ -189,9 +190,9 @@ func TestTypingSliceCapInDrain(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 
-	for i := int64(0); i < 20; i++ {
+	for i := range int64(20) {
 		if err := q.UpsertPilotWant(ctx, db.UpsertPilotWantParams{
-			CharacterID: 93400001 + i, Priority: wantTyping, NotedAt: timeSet(now),
+			CharacterID: 93400001 + i, Priority: wantTyping, NotedAt: module.TimeSet(now),
 		}); err != nil {
 			t.Fatalf("seed typing want: %v", err)
 		}
@@ -228,7 +229,7 @@ func TestDrainOrderViewedTypingOrbit(t *testing.T) {
 	seedPilot := func(id, closeness int64, noted time.Time) {
 		t.Helper()
 		if err := q.UpsertPilotWant(ctx, db.UpsertPilotWantParams{
-			CharacterID: id, Priority: closeness, NotedAt: timeSet(noted),
+			CharacterID: id, Priority: closeness, NotedAt: module.TimeSet(noted),
 		}); err != nil {
 			t.Fatalf("seed pilot %d: %v", id, err)
 		}
@@ -295,7 +296,7 @@ func TestTypingSliceSpendsLearnedRateFirst(t *testing.T) {
 
 	// Winner: guessed once, opened once, but noted first.
 	if err := q.UpsertPilotWant(ctx, db.UpsertPilotWantParams{
-		CharacterID: 93600001, Priority: wantTyping, NotedAt: timeSet(now.Add(-2 * time.Minute)),
+		CharacterID: 93600001, Priority: wantTyping, NotedAt: module.TimeSet(now.Add(-2 * time.Minute)),
 	}); err != nil {
 		t.Fatalf("seed winner want: %v", err)
 	}
@@ -313,7 +314,7 @@ func TestTypingSliceSpendsLearnedRateFirst(t *testing.T) {
 	}
 	// Loser: guessed once, never opened, noted later.
 	if err := q.UpsertPilotWant(ctx, db.UpsertPilotWantParams{
-		CharacterID: 93600002, Priority: wantTyping, NotedAt: timeSet(now.Add(-time.Minute)),
+		CharacterID: 93600002, Priority: wantTyping, NotedAt: module.TimeSet(now.Add(-time.Minute)),
 	}); err != nil {
 		t.Fatalf("seed loser want: %v", err)
 	}
@@ -348,7 +349,7 @@ func TestTypingSliceSpendsLearnedRateFirst(t *testing.T) {
 
 	// A viewed row still jumps both, learned rates or not.
 	if err := q.UpsertPilotWant(ctx, db.UpsertPilotWantParams{
-		CharacterID: 93600003, Priority: wantViewed, NotedAt: timeSet(now),
+		CharacterID: 93600003, Priority: wantViewed, NotedAt: module.TimeSet(now),
 	}); err != nil {
 		t.Fatalf("seed viewed want: %v", err)
 	}
@@ -552,7 +553,7 @@ func TestTypingConcurrentKeystrokesDoNotMix(t *testing.T) {
 	app, conn, _ := buildCorpTestApp(t, &countingTransport{})
 	ctx := context.Background()
 	box := "7|market"
-	for round := 0; round < 40; round++ {
+	for round := range 40 {
 		a, b := int64(1000+round*2), int64(1001+round*2)
 		var wg sync.WaitGroup
 		wg.Add(2)

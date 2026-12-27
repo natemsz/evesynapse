@@ -6,6 +6,7 @@
 // and fetch and drives init through require like the page does.
 const assert = require("node:assert");
 const test = require("node:test");
+const content = require("./load_app.js")();
 
 function makeEl() {
   return {
@@ -57,6 +58,7 @@ function install(payload, opts) {
   // Not enumerable: the view loops walk the element ids.
   Object.defineProperty(els, "__listeners", { value: {}, enumerable: false });
   const win = {
+    EveSynapseContent: content,
     location: { href: "https://x.test/planner/?product=1", search: "?product=1", pathname: "/planner/" },
     history: {},
     matchMedia: opts.matchMedia || function () { return { matches: false }; },
@@ -94,7 +96,7 @@ function leafNode(id) {
     id: id, name: "Leaf " + id, depth: 3, build: false,
     need: 10, have: 0, short: 10, runs: 0, produced: 0, surplus: 0,
     me: 0, te: 0, meSrc: "", timeSec: 0, materials: 50, complete: true,
-    unit: 5, known: true, buy: 50, job: 0, jobKnown: true,
+    unit: 5, known: true, buy: 50, feesKnown: true,
     save: 0, saveKnown: true, delta: -10, deltaOn: true,
     cycle: false, capped: false
   };
@@ -105,7 +107,7 @@ function buildNode(id, name, depth, kids, timeSec) {
     id: id, name: name, depth: depth, build: true,
     need: 1, have: 0, short: 1, runs: 1, produced: 1, surplus: 0,
     me: 0, te: 0, meSrc: "", timeSec: timeSec, materials: 500, complete: true,
-    unit: 5000, known: true, buy: 9000, job: 100, jobKnown: true,
+    unit: 5000, known: true, buy: 9000, feesKnown: true,
     save: 0, saveKnown: true, delta: 100, deltaOn: true,
     cycle: false, capped: false, kids: kids
   };
@@ -132,14 +134,15 @@ function capitalPayload() {
   root.job = 5000;
   const totals = {
     materials: 150000, fees: 5000, feesKnown: true, complete: true,
-    unpriced: 0, buyValue: 150000, bought: 90000, built: 60000,
+    unpriced: 0, bought: 90000, built: 60000,
+    verdict: "Building saves 450.00 ISK", verdictCls: "build",
     landed: 155000, value: 200000, valueKnown: true, profit: 45000,
     profKnown: true, marginPct: 22.5, elapsed: 7200,
     jobs: [{ id: 10001, name: "Cap Hull", start: 0, end: 3600, slot: 1, critical: true }],
     shopping: [{ id: 90001, name: "Cap Leaf", qty: 60, unit: 5, known: true, cost: 300 }]
   };
   return {
-    product: 10001, slots: 5, marketName: "Jita", stockVal: 0,
+    product: 10001, slots: 5, marketName: "Jita",
     root: root, full: totals, optimized: totals, buyComp: totals
   };
 }
@@ -149,7 +152,7 @@ const rendered = {
   "plan-gantt": "plan-gbar",
   "plan-buylist": "plan-copy",
   "plan-fall": "plan-frow",
-  "plan-inspector": "Node inspector"
+  "plan-inspector": "insp-head"
 };
 
 test("capital-scale plan renders every view on first load", async function () {
@@ -167,7 +170,7 @@ test("capital-scale plan renders every view on first load", async function () {
   assert.ok(els["plan-buylist"].innerHTML.indexOf("<tfoot>") !== -1, "buylist has a total row");
   // Decision-map cards: state chip on the face, and the root
   // (1h of a 2h elapsed) trips the bottleneck flag.
-  assert.ok(els["plan-map"].innerHTML.indexOf("plan-chip") !== -1, "map cards carry a state chip");
+  assert.ok(els["plan-map"].innerHTML.indexOf("cmap-chip") !== -1, "map cards carry a state chip");
   assert.ok(els["plan-map"].innerHTML.indexOf("BOTTLENECK") !== -1, "map flags the bottleneck");
 });
 
@@ -203,16 +206,15 @@ test("decision map renders as stage columns by depth", async function () {
   assert.ok(s0 !== -1 && s1 !== -1, "root and component stages render");
   assert.ok(s0 < s1, "stages run shallow to deep, left to right");
   // The columns carry no depth labels.
-  assert.ok(map.indexOf("plan-stage-label") === -1, "no stage heading");
+  assert.ok(map.indexOf("cmap-stage-h") === -1, "no stage heading");
   assert.ok(map.indexOf("Final assembly") === -1 && map.indexOf("Sub-components") === -1, "no depth label text");
-  // Branches start collapsed: depth 2 exists in the payload but
-  // must not render until its parent is expanded.
-  assert.ok(map.indexOf('data-depth="2"') === -1, "no third stage before any expansion");
-  assert.ok(map.indexOf("Sub 0.0") === -1, "collapsed subs are not rendered");
+  // The first branch that can open starts open, the others closed.
+  assert.ok(map.indexOf('data-depth="2"') !== -1, "the open branch fills the third stage");
+  assert.strictEqual(map.split('aria-label="collapse ').length - 1, 1, "one branch starts open");
   // Cards know their parent (the map's connective tissue), and a
   // crowded stage switches to the dense card size.
   assert.ok(map.indexOf('data-parent="0"') !== -1, "component cards name the root as parent");
-  assert.ok(map.indexOf("plan-stage-dense") !== -1, "the 30-card stage renders dense");
+  assert.ok(map.indexOf("cmap-stage-dense") !== -1, "the 30-card stage renders dense");
 });
 
 test("narrow screens keep the classic indented card stack", async function () {
@@ -224,10 +226,10 @@ test("narrow screens keep the classic indented card stack", async function () {
   }, "map render");
   const map = els["plan-map"].innerHTML;
   assert.ok(map.indexOf("plan-map-cols") === -1, "no stage columns on a narrow screen");
-  assert.ok(map.indexOf("plan-stage") === -1, "no stage markup in list mode");
+  assert.ok(map.indexOf("cmap-stage") === -1, "no stage markup in list mode");
   assert.ok(map.indexOf("plan-kids") !== -1, "children nest in the indenting wrapper in list mode");
   assert.ok(map.indexOf("data-pad-left") === -1, "no content padding carries depth in list mode");
-  assert.ok(map.indexOf("plan-chip") !== -1, "list cards keep their state chips");
+  assert.ok(map.indexOf("cmap-chip") !== -1, "list cards keep their state chips");
 });
 
 test("PI leaf cards carry the origin line and the PI planner link", async function () {
@@ -246,26 +248,6 @@ test("PI leaf cards carry the origin line and the PI planner link", async functi
   assert.ok(map.indexOf("/industry/pi/?product=") !== -1, "origin line links to the PI planner by its product parameter");
 });
 
-test("a plan that buys the product says so, with no saving line", async function () {
-  const payload = capitalPayload();
-  // Optimized buys the hull outright: its cost is the market
-  // price, a margin of exactly zero.
-  payload.root.delta = -500;
-  payload.optimized = Object.assign({}, payload.optimized, {
-    rootBought: true, materials: 200000, fees: 0, landed: 200000,
-    bought: 200000, built: 0, buyValue: 200000, profit: 0, marginPct: 0,
-    elapsed: 0, jobs: [], shopping: []
-  });
-  const els = install(payload);
-  await waitFor(function () {
-    return els["plan-map"] && els["plan-map"].innerHTML.indexOf("plan-node") !== -1;
-  }, "map render");
-  assert.strictEqual(els["plan-verdict"].textContent, "Buy it on the market: building costs more");
-  assert.strictEqual(els["plan-verdict"].className, "plan-verdict buy");
-  assert.strictEqual(els["plan-verdict"].hidden, false);
-  assert.ok(els["plan-verdict"].textContent.indexOf("saves") === -1, "no saving line for a buy decision");
-});
-
 // The failure class this harness exists for: the script reaches
 // for an element the page does not have, throws, and takes every
 // view down with it.
@@ -273,9 +255,9 @@ test("missing optional elements leave every view rendered", async function () {
   const missing = [
     "plan-hubsplit", "plan-inspector", "plan-verdict", "plan-serverflag",
     "plan-landed-sub", "plan-margin", "plan-margin-sub", "plan-data",
-    "plan-form", "me-toggle", "me-modal", "me-apply",
+    "plan-form", "me-toggle", "me-modal", "me-all", "te-all", "me-reset",
     "plan-settings-toggle", "plan-settings-modal",
-    "judge-q", "judge-suggest", "system-q", "plan-market-q", "market-value"
+    "system-q", "plan-market-q", "market-value"
   ];
   const els = install(capitalPayload(), { missing: missing });
   await waitFor(function () {
@@ -325,8 +307,7 @@ test("verdict line, margin color and node chip toggles render", async function (
   await waitFor(function () {
     return els["plan-map"] && els["plan-map"].innerHTML.indexOf("plan-node") !== -1;
   }, "map render");
-  // The verdict above the presets: the optimized profit worded
-  // as a saving, classed for the build color.
+  // The verdict above the presets, in the winning side's color.
   assert.strictEqual(els["plan-verdict"].textContent, "Building saves 450.00 ISK");
   assert.strictEqual(els["plan-verdict"].className, "plan-verdict build");
   // Positive profit colors the margin (and its ISK/hour sub).
@@ -386,27 +367,26 @@ test("a plan swapped in after a page without one renders", async function () {
 // association (the shell lifts the dialogs out of the form's
 // subtree), and a submission is turned into a fetch + swap by
 // onRecalc. These tests pin that flow: the fetch carries the
-// form's values plus the submitter, a successful swap retires
-// the parked dialogs, and any failure falls back to exactly one
-// native submission that keeps its submitter, a judge pick
-// rides on the submitter, and a bare form.submit() would drop it.
+// form's values, the pilot among them, without the boxes left
+// blank; a successful swap retires the old dialogs; and any
+// failure falls back to exactly one native submission.
 function installRecalc(opts) {
   opts = opts || {};
   const els = {};
   const docListeners = {};
   const form = {
-    __entries: opts.entries || [["product", "587"], ["runs", "1"], ["structure", "35827"], ["rig", "t2"], ["me_691", "10"]],
+    __entries: opts.entries || [["product", "587"], ["runs", "1"], ["judge", "allv"], ["structure", "35827"], ["rig", "t2"], ["me_691", "10"], ["te_691", ""]],
     __submitListeners: [],
     __requestSubmit: [],
     __submitCalls: 0,
     addEventListener: function (type, fn) { if (type === "submit") this.__submitListeners.push(fn); },
-    requestSubmit: function (sub) { this.__requestSubmit.push(sub === undefined ? null : sub); },
+    requestSubmit: function () { this.__requestSubmit.push(1); },
     submit: function () { this.__submitCalls++; }
   };
   const hostWrap = makeEl();
   const freshWrap = { innerHTML: "<div class=\"fresh-plan\">swapped</div>" };
-  const parkedSettings = { id: "plan-settings-modal", removed: false, remove: function () { this.removed = true; } };
-  const parkedME = { id: "me-modal", removed: false, remove: function () { this.removed = true; } };
+  const parkedSettings = Object.assign(makeEl(), { removed: false, remove: function () { this.removed = true; } });
+  const parkedME = Object.assign(makeEl(), { removed: false, remove: function () { this.removed = true; } });
   const fetched = [], replaced = [], closedModals = [];
   const doc = {
     readyState: "complete",
@@ -414,6 +394,8 @@ function installRecalc(opts) {
     getElementById: function (id) {
       if (id === "plan-form") return form;
       if (id === "plan-wrap") return hostWrap;
+      if (id === "plan-settings-modal") return parkedSettings;
+      if (id === "me-modal") return parkedME;
       if (id === "plan-data") {
         if (!els["plan-data"]) {
           els["plan-data"] = makeEl();
@@ -424,20 +406,17 @@ function installRecalc(opts) {
       if (!els[id]) els[id] = makeEl();
       return els[id];
     },
-    querySelector: function (sel) {
-      if (sel === "body > #plan-settings-modal") return parkedSettings;
-      if (sel === "body > #me-modal") return parkedME;
-      if (sel === "#plan-form button[type=\"submit\"]") return makeEl();
-      return null;
-    },
+    querySelector: function () { return null; },
     querySelectorAll: function () { return []; },
     addEventListener: function (type, fn) {
       (docListeners[type] = docListeners[type] || []).push(fn);
-    }
+    },
+    dispatchEvent: function (ev) { (docListeners[ev.type] || []).forEach(function (fn) { fn(ev); }); }
   };
   const win = {
+    EveSynapseContent: Object.assign({}, content, { keepScroll: function (url) { replaced.push(url); } }),
     location: { href: "https://x.test/planner/?product=587", search: "?product=587", pathname: "/planner/" },
-    history: { replaceState: function (a, b, url) { replaced.push(url); } },
+    history: {},
     matchMedia: function () { return { matches: false }; },
     scrollTo: function () {},
     EveSynapseModal: { open: function () {}, close: function (el) { closedModals.push(el); } }
@@ -465,22 +444,21 @@ function installRecalc(opts) {
   return { form, hostWrap, freshWrap, parkedSettings, parkedME, fetched, replaced, closedModals };
 }
 
-function fireSubmit(rig, submitter) {
+function fireSubmit(rig) {
   const rec = { prevented: 0 };
-  const ev = { preventDefault: function () { rec.prevented++; }, submitter: submitter };
+  const ev = { preventDefault: function () { rec.prevented++; } };
   rig.form.__submitListeners.forEach(function (fn) { fn(ev); });
   return rec;
 }
 
-test("recalc fetches the form values plus the submitter and swaps the plan in", async function () {
+test("recalc fetches the form values, pilot included, and swaps the plan in", async function () {
   const rig = installRecalc({});
-  const rec = fireSubmit(rig, { name: "judge", value: "allv" });
+  const rec = fireSubmit(rig);
   assert.strictEqual(rec.prevented, 1, "the async path intercepts the submission");
   await waitFor(function () { return rig.hostWrap.innerHTML === rig.freshWrap.innerHTML; }, "plan swap");
   const url = rig.fetched[0] || "";
-  for (const want of ["product=587", "structure=35827", "rig=t2", "me_691=10", "judge=allv"]) {
-    assert.ok(url.indexOf(want) !== -1, "recalc URL carries " + want + " (got " + url + ")");
-  }
+  assert.strictEqual(url, "/planner/?product=587&runs=1&judge=allv&structure=35827&rig=t2&me_691=10",
+    "the pilot is part of the form and a blank box is left out");
   assert.deepStrictEqual(rig.replaced, [url], "the address bar follows the recalc");
   assert.strictEqual(rig.form.__requestSubmit.length, 0, "no native fallback on success");
   assert.strictEqual(rig.form.__submitCalls, 0, "no bare submit on success");
@@ -488,7 +466,7 @@ test("recalc fetches the form values plus the submitter and swaps the plan in", 
 
 test("a successful recalc closes and removes the dialogs parked at body level", async function () {
   const rig = installRecalc({});
-  fireSubmit(rig, { name: "", value: "" });
+  fireSubmit(rig);
   await waitFor(function () { return rig.hostWrap.innerHTML === rig.freshWrap.innerHTML; }, "plan swap");
   assert.deepStrictEqual(rig.closedModals, [rig.parkedSettings, rig.parkedME],
     "parked dialogs are closed through the modal owner");
@@ -496,31 +474,16 @@ test("a successful recalc closes and removes the dialogs parked at body level", 
   assert.ok(rig.parkedME.removed, "parked ME dialog removed");
 });
 
-test("a failed recalc falls back natively with the judge pick still on the submission", async function () {
+test("a failed recalc falls back to one native submission", async function () {
   const rig = installRecalc({ fetchFails: true });
-  const pick = { name: "judge", value: "char:42" };
-  const rec = fireSubmit(rig, pick);
-  assert.strictEqual(rec.prevented, 1, "the async path intercepts the submission");
+  assert.strictEqual(fireSubmit(rig).prevented, 1, "the async path intercepts the submission");
   await waitFor(function () { return rig.form.__requestSubmit.length === 1; }, "native fallback");
-  assert.strictEqual(rig.form.__requestSubmit[0], pick,
-    "the fallback re-submits through the same button, so the pick rides along");
-  assert.strictEqual(rig.form.__submitCalls, 0, "the submitter-less form.submit() is never the fallback");
   // The fallback's own submission passes the listener untouched:
   // it must neither be intercepted nor fetch a second time.
-  const rec2 = fireSubmit(rig, pick);
-  assert.strictEqual(rec2.prevented, 0, "the fallback submission is not intercepted");
+  assert.strictEqual(fireSubmit(rig).prevented, 0, "the fallback submission is not intercepted");
   assert.strictEqual(rig.fetched.length, 1, "the fallback does not fetch again");
   // The pass is spent: the next user submission recalcs in page.
-  const rec3 = fireSubmit(rig, pick);
-  assert.strictEqual(rec3.prevented, 1, "later submissions recalc in page again");
-});
-
-test("a failed recalc without a submitter still falls back through requestSubmit", async function () {
-  const rig = installRecalc({ fetchFails: true });
-  fireSubmit(rig, undefined);
-  await waitFor(function () { return rig.form.__requestSubmit.length === 1; }, "native fallback");
-  assert.strictEqual(rig.form.__requestSubmit[0], null, "no submitter to preserve: a plain requestSubmit");
-  assert.strictEqual(rig.form.__submitCalls, 0, "the submitter-less form.submit() is never the fallback");
+  assert.strictEqual(fireSubmit(rig).prevented, 1, "later submissions recalc in page again");
 });
 
 // Deep columns follow the selection: open two components and a
@@ -544,7 +507,9 @@ test("deeper columns hold only the selected branch", async function () {
       };
     });
   };
-  // Re-render through the reboot so the stand-ins get wired.
+  // Re-render through a swap, which brings a new plan, so the stand-ins
+  // get wired.
+  delete els.plan;
   els.__listeners["evesynapse:content-ready"].forEach(function (fn) { fn({ detail: {} }); });
   await waitFor(function () { return !!folds["0.3"]; }, "fold buttons wired");
   ["0.3", "0.3.5", "0.4", "0.4.1"].forEach(function (path) {

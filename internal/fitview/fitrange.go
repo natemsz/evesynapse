@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"math"
 	"slices"
-	"sort"
 	"strings"
 
 	"evesynapse/internal/fit"
@@ -63,13 +62,13 @@ type FitRangeData struct {
 // reaches.
 type FitRangeGroup struct {
 	Label string           `json:"label"`
-	Kind  string           `json:"kind,omitempty"` // the glyph and colour (itemsheet kinds)
+	Kind  string           `json:"kind,omitempty"` // the glyph and color (itemsheet kinds)
 	Reach string           `json:"reach"`
 	Mix   []FitDamageShare `json:"mix,omitempty"`
 }
 
 // FitDamageShare is one damage type's part of a mix as shown: Kind
-// names its glyph (fg-<kind>), Class its colour, Pct its share of the
+// names its glyph (fg-<kind>), Class its color, Pct its share of the
 // typed damage and DPS its damage per second.
 type FitDamageShare struct {
 	Kind  string `json:"kind"`
@@ -91,10 +90,10 @@ func FitDamageShares(m fit.DamageMix) []FitDamageShare {
 		kind, class, label string
 		v                  float64
 	}{
-		{"em", "res-em", "EM", m.EM},
-		{"thermal", "res-th", "Thermal", m.Thermal},
-		{"kinetic", "res-kin", "Kinetic", m.Kinetic},
-		{"explosive", "res-exp", "Explosive", m.Explosive},
+		{itemsheet.KindEM, "res-em", "EM", m.EM},
+		{itemsheet.KindThermal, "res-th", "Thermal", m.Thermal},
+		{itemsheet.KindKinetic, "res-kin", "Kinetic", m.Kinetic},
+		{itemsheet.KindExplosive, "res-exp", "Explosive", m.Explosive},
 	} {
 		pct := math.Round(d.v / total * 100)
 		if pct < 1 {
@@ -225,7 +224,7 @@ func fitRangeBase(res *fit.Result, nameOf func(int64) string, atKm float64) (*Fi
 	if atKm > 0 && atKm <= endKm {
 		xs = append(xs, atKm)
 	}
-	sort.Float64s(xs)
+	slices.Sort(xs)
 	xs = dedupeKm(xs)
 
 	data := &FitRangeData{EndKm: endKm, Km: xs, Curves: map[string][][]float64{}, Speed: math.Round(res.Velocity), Breacher: breacher}

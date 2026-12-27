@@ -21,7 +21,7 @@ type FitChargeStat struct {
 type FitChargeFig struct {
 	Label string `json:"label"`
 	Value string `json:"value"`
-	Kind  string `json:"kind"` // the glyph and colour (itemsheet.KindForLabel)
+	Kind  string `json:"kind"` // the glyph and color (itemsheet.KindForLabel)
 }
 
 // FitChargeStats answers what each charge the weapon type takes does

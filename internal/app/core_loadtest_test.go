@@ -29,12 +29,14 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"math/rand"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -441,10 +443,7 @@ func TestLoadWebTier(t *testing.T) {
 func seedLoadRows(t *testing.T, tx *sql.Tx, table string, rowSQL []string) {
 	t.Helper()
 	for i := 0; i < len(rowSQL); i += 400 {
-		end := i + 400
-		if end > len(rowSQL) {
-			end = len(rowSQL)
-		}
+		end := min(i+400, len(rowSQL))
 		stmt := "INSERT INTO " + table + " VALUES " + strings.Join(rowSQL[i:end], ",")
 		if _, err := tx.ExecContext(context.Background(), stmt); err != nil {
 			t.Fatalf("seed %s rows %d-%d: %v", table, i, end, err)
@@ -668,11 +667,7 @@ func writeLoadReport(t *testing.T, results []loadStageResult, stubCalls int64) {
 	for _, r := range results {
 		fmt.Fprintf(&b, "\nConcurrency %d:\n\n", r.Concurrency)
 		b.WriteString("| Page | Views | p50 | p95 | p99 |\n|---|---:|---:|---:|---:|\n")
-		keys := make([]string, 0, len(r.Pages))
-		for key := range r.Pages {
-			keys = append(keys, key)
-		}
-		sort.Strings(keys)
+		keys := slices.Sorted(maps.Keys(r.Pages))
 		for _, key := range keys {
 			s := r.Pages[key]
 			fmt.Fprintf(&b, "| %s | %d | %v | %v | %v |\n", key, s.Count,

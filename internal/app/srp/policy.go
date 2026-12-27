@@ -317,7 +317,7 @@ func (app *mod) fileClaim(ctx context.Context, op db.Op, killmailID, userID int6
 		return "Pick the loss to claim.", false
 	}
 	if km.Victim.CharacterID == 0 || !mine(km.Victim.CharacterID) {
-		return "That loss is not one of your characters'.", false
+		return "That loss is not one of your characters', or its EVE sign-in has ended.", false
 	}
 	at, err := time.Parse(time.RFC3339, km.KillmailTime)
 	if err != nil {
@@ -404,7 +404,7 @@ func srpPolicySummary(p db.SrpPolicy) string {
 		parts = append(parts, "The handler decides the amount")
 	}
 	if p.MaxPayout > 0 {
-		parts = append(parts, "up to "+srpISK(p.MaxPayout))
+		parts = append(parts, "up to "+module.WholeISK(p.MaxPayout))
 	}
 	if p.RequiresDoctrine {
 		parts = append(parts, "doctrine ships only")

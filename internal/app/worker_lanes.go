@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 )
 
@@ -41,7 +42,7 @@ const fetchesPerLane = 120
 // default when unset or unreadable, else the number kept between 1
 // and mostWorkerLanes.
 func parseWorkerLanes(raw string) int {
-	return intSetting("WORKER_LANES", raw, 1, mostWorkerLanes, defaultWorkerLanes)
+	return module.IntSetting("WORKER_LANES", raw, 1, mostWorkerLanes, defaultWorkerLanes)
 }
 
 func workerLanesEnvRaw() (string, bool) {
@@ -251,12 +252,6 @@ func (s *sharedCycleBudget) otherUnused(role budgetRole) bool {
 	}
 }
 
-func (app *Application) resetCycleBudget() {
-	app.cycleBudgetMu.Lock()
-	app.cycleBudget = nil
-	app.cycleBudgetMu.Unlock()
-}
-
 func (app *Application) cycleFetchBudget(role budgetRole, now time.Time) *fetchBudget {
 	total := app.fetchesPerCycle()
 	app.cycleBudgetMu.Lock()
@@ -381,12 +376,7 @@ func (c *cycleState) refreshCharactersWithLanes(ctx context.Context, characters 
 	if len(characters) == 0 {
 		return
 	}
-	if lanes < 1 {
-		lanes = 1
-	}
-	if lanes > len(characters) {
-		lanes = len(characters)
-	}
+	lanes = min(max(lanes, 1), len(characters))
 
 	pending := append([]db.Character(nil), characters...)
 	inFlight := make(map[int64]int)
@@ -461,9 +451,7 @@ func (c *cycleState) refreshCharactersWithLanes(ctx context.Context, characters 
 
 	var wg sync.WaitGroup
 	for i := 0; i < lanes; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for {
 				ch, ok := nextJob()
 				if !ok {
@@ -473,7 +461,7 @@ func (c *cycleState) refreshCharactersWithLanes(ctx context.Context, characters 
 				one.refreshCharacterGuarded(ctx, ch)
 				doneJob(ch.UserID, one)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 }

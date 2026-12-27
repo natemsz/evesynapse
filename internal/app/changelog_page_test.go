@@ -145,8 +145,8 @@ If this is your first install, use the installer.
 	if v.Heading != "1.1.2.x" {
 		t.Fatalf("default heading = %q, want 1.1.2.x", v.Heading)
 	}
-	if !v.IsLatestMinor || v.IsSingleRev {
-		t.Errorf("default view flags = (latest=%v, single=%v), want (true, false)", v.IsLatestMinor, v.IsSingleRev)
+	if !v.IsLatestMinor {
+		t.Error("the default view is not marked as the latest")
 	}
 	body := string(v.Body)
 	for _, want := range []string{
@@ -188,8 +188,8 @@ If this is your first install, use the installer.
 
 	// Single revision filter shows only that build.
 	vRev := idx.view("1", "1", "2", "1")
-	if vRev.Heading != "v1.1.2.1" || !vRev.IsSingleRev {
-		t.Fatalf("single revision view = (%q, single=%v), want (v1.1.2.1, true)", vRev.Heading, vRev.IsSingleRev)
+	if vRev.Heading != "v1.1.2.1" {
+		t.Fatalf("single revision heading = %q, want v1.1.2.1", vRev.Heading)
 	}
 	if !strings.Contains(string(vRev.Body), "Add market alerts (@carol) (v1.1.2.1)") {
 		t.Errorf("v1.1.2.1 body missing its feature")
@@ -200,7 +200,7 @@ If this is your first install, use the installer.
 
 	// Invalid child params clamp cleanly to the newest valid minor under release 0.
 	vClamp := idx.view("0", "99", "99", "99")
-	if vClamp.Heading != "0.1.2.x" || vClamp.IsSingleRev {
-		t.Errorf("clamped view = (%q, single=%v), want (0.1.2.x, false)", vClamp.Heading, vClamp.IsSingleRev)
+	if vClamp.Heading != "0.1.2.x" {
+		t.Errorf("clamped heading = %q, want 0.1.2.x", vClamp.Heading)
 	}
 }

@@ -1,9 +1,9 @@
 package app
 
 import (
+	"cmp"
 	"fmt"
-	"sort"
-	"strings"
+	"slices"
 
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -160,7 +160,6 @@ type linkEnhancement struct {
 
 // linkResolved is a choice turned into features and scopes.
 type linkResolved struct {
-	Choice       linkChoice
 	Features     []linkFeatureRow
 	Required     []string // the scopes the features cannot work without
 	Enhancements []linkEnhancement
@@ -211,7 +210,7 @@ func resolveLinkWith(c linkChoice, extras []linkEnhancement) (linkResolved, erro
 			return linkResolved{}, fmt.Errorf("unknown activity %q", id)
 		}
 		for _, f := range all {
-			if id == activityEverything || contains(f.Activities, id) {
+			if id == activityEverything || slices.Contains(f.Activities, id) {
 				pinned[f.ID] = true
 			}
 		}
@@ -243,7 +242,7 @@ func resolveLinkWith(c linkChoice, extras []linkEnhancement) (linkResolved, erro
 		add(id)
 	}
 
-	res := linkResolved{Choice: c}
+	res := linkResolved{}
 	required := map[string]bool{}
 	optional := map[string]linkEnhancement{}
 	roles := map[string]linkRoleOptIn{}
@@ -316,12 +315,8 @@ func resolveLinkWith(c linkChoice, extras []linkEnhancement) (linkResolved, erro
 		}
 		res.Enhancements = append(res.Enhancements, e)
 	}
-	sort.Slice(res.Enhancements, func(i, j int) bool {
-		a, b := res.Enhancements[i], res.Enhancements[j]
-		if a.Feature != b.Feature {
-			return a.Feature < b.Feature
-		}
-		return a.Scope < b.Scope
+	slices.SortFunc(res.Enhancements, func(a, b linkEnhancement) int {
+		return cmp.Or(cmp.Compare(a.Feature, b.Feature), cmp.Compare(a.Scope, b.Scope))
 	})
 	for _, scope := range roleOrder {
 		res.RoleOptIns = append(res.RoleOptIns, roles[scope])
@@ -329,11 +324,11 @@ func resolveLinkWith(c linkChoice, extras []linkEnhancement) (linkResolved, erro
 	for _, e := range serverExtra {
 		res.ServerExtras = append(res.ServerExtras, e)
 	}
-	sort.Slice(res.ServerExtras, func(i, j int) bool { return res.ServerExtras[i].Scope < res.ServerExtras[j].Scope })
+	slices.SortFunc(res.ServerExtras, func(a, b linkEnhancement) int { return cmp.Compare(a.Scope, b.Scope) })
 	for scope := range required {
 		res.Required = append(res.Required, scope)
 	}
-	sort.Strings(res.Required)
+	slices.Sort(res.Required)
 	union := map[string]bool{}
 	for _, s := range res.Required {
 		union[s] = true
@@ -348,7 +343,7 @@ func resolveLinkWith(c linkChoice, extras []linkEnhancement) (linkResolved, erro
 func fullLinkChoiceWith(extras []linkEnhancement) linkChoice {
 	c := linkChoice{Activities: []string{activityEverything}}
 	add := func(scope string) {
-		if !contains(c.Enhance, scope) {
+		if !slices.Contains(c.Enhance, scope) {
 			c.Enhance = append(c.Enhance, scope)
 		}
 	}
@@ -396,28 +391,8 @@ func portalSubset(want map[string]bool) []string {
 		}
 		out = append(out, s)
 	}
-	sort.Strings(out)
+	slices.Sort(out)
 	return out
-}
-
-func contains(list []string, want string) bool {
-	for _, s := range list {
-		if s == want {
-			return true
-		}
-	}
-	return false
-}
-
-// titleList says feature titles in a sentence: "A", "A and B", "A, B and C".
-func titleList(titles []string) string {
-	switch len(titles) {
-	case 0:
-		return ""
-	case 1:
-		return titles[0]
-	}
-	return strings.Join(titles[:len(titles)-1], ", ") + " and " + titles[len(titles)-1]
 }
 
 // mergeScopes is the union of two scope lists, sorted, kept to the

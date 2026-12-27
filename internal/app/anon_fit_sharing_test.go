@@ -72,7 +72,7 @@ func TestAnonymousFitSharing(t *testing.T) {
 		t.Fatalf("fit flags public=%v draft=%v anon=%v, want link-only anonymous", isPublic, isDraft, isAnon)
 	}
 
-	app.refreshPublicFitPages(ctx)
+	app.RefreshPublicFitPages(ctx)
 
 	// Anyone with the link gets the read-only public view.
 	code, body = getAnon(t, app, saved.ShareURL)

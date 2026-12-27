@@ -8,7 +8,7 @@
 {{else}}{{template "w-empty" .Empty}}{{end}}{{end}}</div>{{end}}
 
 {{define "w-walletflow-wide"}}<div class="w-body w-split {{.BodyClass}}">{{with .Data}}{{if .Any}}
-<div class="w-side">{{template "w-lead" .Lead}}<p class="wf-inout">{{.InOut}}</p></div>
+<div class="w-side">{{template "w-lead" .Lead}}<p class="wf-inout">{{signed .InOut}}</p></div>
 {{with .Line}}{{template "w-chart" .}}{{end}}
 {{else}}{{template "w-empty" .Empty}}{{end}}{{end}}</div>{{end}}
 
@@ -43,7 +43,7 @@
 
 {{/* Income and spend as bars on one scale, a row each: name, bar,
      figure. */}}
-{{define "w-walletflow-io"}}<ul class="wf-io">{{range .}}<li><span class="wf-io-name">{{.Name}}</span><span class="wf-io-bar" aria-hidden="true"><span class="{{.Tone}} {{geo "w" .Pct}}"></span></span><span class="wf-io-val">{{.Text}}</span></li>{{end}}</ul>{{end}}
+{{define "w-walletflow-io"}}<ul class="wf-io">{{range .}}<li><span class="wf-io-name">{{.Name}}</span><span class="wf-io-bar" aria-hidden="true"><span class="{{.Tone}} {{geo "w" .Pct}}"></span></span><span class="wf-io-val">{{signed .Text}}</span></li>{{end}}</ul>{{end}}
 
 {{/* In, out and net over 7 and 30 days, short, with the whole
      figures as titles. */}}

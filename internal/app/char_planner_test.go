@@ -1,6 +1,6 @@
 package app
 
-// Hermetic tests for industry build planner:
+// Hermetic tests for the Build Planner:
 //
 //   - Importer: the SDE's blueprints table parses with the
 //     manufacturing-activity filter into blueprint rows.
@@ -220,7 +220,7 @@ func TestPlannerRendersFromLocalData(t *testing.T) {
 		"Building saves 857.84 ISK",
 		"Landed cost",
 		"Build tree",
-		"Double-click to expand/collapse a node",
+		"Double-click to expand or collapse it.",
 	)
 	if got := transport.calls.Load(); got != 0 {
 		t.Fatalf("handler made %d outbound calls, want 0", got)
@@ -402,8 +402,8 @@ func TestPlannerJitaMarket(t *testing.T) {
 	if p.Optimized.Landed != 3000 || p.Optimized.Value != 110000 {
 		t.Errorf("jita landed/value = %v/%v, want 3000/110000", p.Optimized.Landed, p.Optimized.Value)
 	}
-	if p.Market != "10000002" || !strings.Contains(p.PricesNote, "Inputs at The Forge sell walk; output at sell as of") {
-		t.Errorf("market/note = %q/%q, want region id + walk note", p.Market, p.PricesNote)
+	if p.Market != "10000002" || !strings.Contains(p.PricesNote, "Inputs at The Forge sell; output at sell as of") {
+		t.Errorf("market/note = %q/%q, want region id + sell note", p.Market, p.PricesNote)
 	}
 	code, body = getPage(t, app, cookie, "/planner/?product=1001&runs=1&market=jita")
 	if code != http.StatusOK {
@@ -433,8 +433,8 @@ func TestPlannerJitaMarket(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &d); err != nil {
 		t.Fatalf("planner domain json decodes: %v", err)
 	}
-	if d.Market != "10000043" || !strings.Contains(d.PricesNote, "Inputs at Domain sell walk; output at sell as of") {
-		t.Errorf("domain market/note = %q/%q, want region id + walk note", d.Market, d.PricesNote)
+	if d.Market != "10000043" || !strings.Contains(d.PricesNote, "Inputs at Domain sell; output at sell as of") {
+		t.Errorf("domain market/note = %q/%q, want region id + sell note", d.Market, d.PricesNote)
 	}
 	code, csv = getPage(t, app, cookie, "/planner/?product=1001&runs=1&market=10000043&format=csv")
 	if code != http.StatusOK {
@@ -489,7 +489,7 @@ func TestPlannerRegionWithoutRowsFallsBackToGuide(t *testing.T) {
 	if p.Market != "10000043" {
 		t.Errorf("market = %q, want the picked region id", p.Market)
 	}
-	if !strings.Contains(p.PricesNote, "has no market prices on file yet; default prices shown.") {
+	if !strings.Contains(p.PricesNote, "has no market prices on file yet; The Forge's prices shown.") {
 		t.Errorf("prices note = %q, want the fallback note", p.PricesNote)
 	}
 	// Same totals as the plain Jita-market plan: 142.16 landed
@@ -569,6 +569,16 @@ func TestPlannerStructureBonuses(t *testing.T) {
 	_, qty := shoppingQty("/planner/?product=1001&runs=1&format=json")
 	if qty != 5 {
 		t.Fatalf("station tritanium qty = %d, want 5", qty)
+	}
+	// Leaving the reader's assets out buys all 20. Only a saved choice
+	// holds for the next plan.
+	for _, c := range []struct {
+		query string
+		want  int64
+	}{{"&hangar=0", 20}, {"", 5}, {"&hangar=0&save=1", 20}, {"", 20}, {"&hangar=1&save=1", 5}, {"", 5}} {
+		if _, qty := shoppingQty("/planner/?product=1001&runs=1&format=json" + c.query); qty != c.want {
+			t.Errorf("tritanium to buy with %q = %d, want %d", c.query, qty, c.want)
+		}
 	}
 	// Raitaru + T1 rigs: widget ceil(10 × 0.9702) = 10, component
 	// ceil(5×2×0.92 × 0.9702) = 9 → 19 needed, 4 to buy; the job

@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -31,7 +32,7 @@ func seedForgeBook(t *testing.T, app *Application, q *db.Queries, transport *reg
 		}
 	}
 	page := []esi.MarketOrder{}
-	for i := int64(0); i < 7; i++ {
+	for i := range int64(7) {
 		page = append(page, esi.MarketOrder{
 			OrderID: 100 + i, TypeID: 34, IsBuyOrder: false,
 			Price: float64(5 + i), VolumeRemain: 100 * (i + 1),
@@ -94,7 +95,7 @@ func TestRegionSweepStoresBookSnapshot(t *testing.T) {
 		t.Fatalf("age stored book: %v", err)
 	}
 	var page2 []esi.MarketOrder
-	for i := int64(0); i < 7; i++ {
+	for i := range int64(7) {
 		vol := 100 * (i + 1)
 		if i == 0 {
 			vol = 999
@@ -106,7 +107,7 @@ func TestRegionSweepStoresBookSnapshot(t *testing.T) {
 	}
 	transport.books[10000002] = [][]esi.MarketOrder{page2}
 	if err := q.UpsertMarketFetchState(ctx, db.UpsertMarketFetchStateParams{
-		Kind: regionSweepKind(10000002), State: fetchStateOK,
+		Kind: regionSweepKind(10000002), State: module.FetchStateOK,
 		AttemptedAt: time.Now().Add(-2 * time.Hour).UTC(),
 	}); err != nil {
 		t.Fatalf("age sweep record: %v", err)
@@ -136,7 +137,7 @@ func TestRegionSweepStoresBookSnapshot(t *testing.T) {
 		{{OrderID: 300, TypeID: 35, IsBuyOrder: false, Price: 42.0, VolumeRemain: 3, LocationID: 60003760, SystemID: 30000142}},
 	}
 	if err := q.UpsertMarketFetchState(ctx, db.UpsertMarketFetchStateParams{
-		Kind: regionSweepKind(10000002), State: fetchStateOK,
+		Kind: regionSweepKind(10000002), State: module.FetchStateOK,
 		AttemptedAt: time.Now().Add(-2 * time.Hour).UTC(),
 	}); err != nil {
 		t.Fatalf("age sweep record: %v", err)

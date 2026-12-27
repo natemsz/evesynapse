@@ -1,11 +1,12 @@
 package module
 
 import (
-	json "github.com/goccy/go-json"
 	"html"
 	"html/template"
 	"net/url"
 	"strings"
+
+	json "github.com/goccy/go-json"
 )
 
 // ---------------------------------------------------------------------------

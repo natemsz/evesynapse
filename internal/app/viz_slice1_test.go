@@ -27,7 +27,7 @@ func vizFixtureRows() []db.MarketHistory {
 	base := time.Date(2026, 8, 28, 0, 0, 0, 0, time.UTC)
 	avgs := []float64{200, 204, 208, 212, 216}
 	rows := make([]db.MarketHistory, 0, 35)
-	for g := 0; g < 35; g++ {
+	for g := range 35 {
 		avg := avgs[g%5]
 		if g == 34 {
 			avg = 220
@@ -50,7 +50,7 @@ func vizFixtureRows() []db.MarketHistory {
 func vizPoints(t *testing.T, points string) [][2]int {
 	t.Helper()
 	var out [][2]int
-	for _, p := range strings.Fields(points) {
+	for p := range strings.FieldsSeq(points) {
 		xy := strings.Split(p, ",")
 		if len(xy) != 2 {
 			t.Fatalf("point %q is not x,y", p)

@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/logging"
 )
 
@@ -69,7 +70,7 @@ func (app *Application) saveHubBooks(ctx context.Context) {
 	file := hubBookFile{Format: hubBookFileFormat, Regions: make(map[int64]hubBookFileRegion, len(books))}
 	for regionID, b := range books {
 		state, err := app.queries.GetMarketFetchState(ctx, regionSweepKind(regionID))
-		if err != nil || state.State != fetchStateOK {
+		if err != nil || state.State != module.FetchStateOK {
 			continue
 		}
 		types := make(map[int64]hubBookFileType, len(b.types))
@@ -143,7 +144,7 @@ func (app *Application) restoreHubBooks(ctx context.Context) {
 	restored := 0
 	for regionID, saved := range file.Regions {
 		state, err := app.queries.GetMarketFetchState(ctx, regionSweepKind(regionID))
-		if err != nil || state.State != fetchStateOK || !state.AttemptedAt.Equal(saved.AttemptedAt) {
+		if err != nil || state.State != module.FetchStateOK || !state.AttemptedAt.Equal(saved.AttemptedAt) {
 			continue
 		}
 		b := &hubBook{

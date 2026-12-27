@@ -9,10 +9,12 @@ import (
 	"runtime/debug"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -178,9 +180,9 @@ func (app *Application) buildAdminOverview(ctx context.Context, rangeKey string,
 		for _, r := range tops {
 			v.TopFeatures = append(v.TopFeatures, analyticsBar{
 				Name:  usageAreaLabel(r.route),
-				Pct:   barPct(r.total, maxN),
+				Pct:   sharePct(r.total, maxN),
 				Value: esi.FormatInt(r.total),
-				Bar:   barSVG(barPct(r.total, maxN)),
+				Bar:   barSVG(sharePct(r.total, maxN)),
 			})
 		}
 	} else {
@@ -323,7 +325,7 @@ func (app *Application) buildAdminOverview(ctx context.Context, rangeKey string,
 					Label:    label,
 					State:    state,
 					Live:     live,
-					When:     row.CreatedAt.UTC().Format("Jan 2, 15:04") + " UTC",
+					When:     humanize.Moment(row.CreatedAt),
 				})
 			}
 		}

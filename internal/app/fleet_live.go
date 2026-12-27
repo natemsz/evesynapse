@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -11,7 +12,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -19,8 +19,10 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -123,7 +125,7 @@ type fleetMemberRow struct {
 	Plain bool `json:"-"`
 }
 
-// RoleClass is the colour class of the pilot's part in the fleet.
+// RoleClass is the color class of the pilot's part in the fleet.
 func (m fleetMemberRow) RoleClass() string { return fleetRoleClass(m.Role()) }
 
 // Commands says the pilot leads a unit: the fleet, a wing or a squad.
@@ -435,27 +437,21 @@ func (app *Application) composeFleet(ctx context.Context, op db.Op, read fleetRe
 	for _, h := range hulls {
 		comp.Hulls = append(comp.Hulls, *h)
 	}
-	sort.Slice(comp.Hulls, func(i, j int) bool {
-		if comp.Hulls[i].Count != comp.Hulls[j].Count {
-			return comp.Hulls[i].Count > comp.Hulls[j].Count
-		}
-		return comp.Hulls[i].Name < comp.Hulls[j].Name
+	slices.SortFunc(comp.Hulls, func(a, b fleetHull) int {
+		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Name, b.Name))
 	})
 	for _, s := range systems {
 		comp.Systems = append(comp.Systems, *s)
 	}
-	sort.Slice(comp.Systems, func(i, j int) bool {
-		if comp.Systems[i].Count != comp.Systems[j].Count {
-			return comp.Systems[i].Count > comp.Systems[j].Count
-		}
-		return comp.Systems[i].Name < comp.Systems[j].Name
+	slices.SortFunc(comp.Systems, func(a, b fleetSystem) int {
+		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Name, b.Name))
 	})
 	for id, w := range wings {
 		w.Squads = len(squads[id])
 		for squad := range squads[id] {
 			w.Units = append(w.Units, fleetSquad{ID: squad, Name: units.Squads[squad]})
 		}
-		sort.Slice(w.Units, func(i, j int) bool { return w.Units[i].ID < w.Units[j].ID })
+		slices.SortFunc(w.Units, func(a, b fleetSquad) int { return cmp.Compare(a.ID, b.ID) })
 		for i := range w.Units {
 			if w.Units[i].Name == "" {
 				w.Units[i].Name = "Squad " + strconv.Itoa(i+1)
@@ -463,7 +459,7 @@ func (app *Application) composeFleet(ctx context.Context, op db.Op, read fleetRe
 		}
 		comp.Wings = append(comp.Wings, *w)
 	}
-	sort.Slice(comp.Wings, func(i, j int) bool { return comp.Wings[i].ID < comp.Wings[j].ID })
+	slices.SortFunc(comp.Wings, func(a, b fleetWing) int { return cmp.Compare(a.ID, b.ID) })
 	number := 0
 	for i := range comp.Wings {
 		switch {
@@ -485,8 +481,8 @@ func (app *Application) composeFleet(ctx context.Context, op db.Op, read fleetRe
 	for name := range missing {
 		comp.MissingHulls = append(comp.MissingHulls, name)
 	}
-	sort.Strings(comp.MissingHulls)
-	sort.Slice(comp.Members, func(i, j int) bool { return comp.Members[i].Name < comp.Members[j].Name })
+	slices.Sort(comp.MissingHulls)
+	slices.SortFunc(comp.Members, func(a, b fleetMemberRow) int { return cmp.Compare(a.Name, b.Name) })
 	comp.assign(tags)
 	return comp
 }
@@ -544,78 +540,34 @@ func (app *Application) saveFleetRead(ctx context.Context, op db.Op, comp *fleet
 // page only moves its as-of time. Fleets with no open page cost nothing.
 // ---------------------------------------------------------------------------
 
-type fleetLiveSub struct {
-	ch   chan []byte
-	ip   string
-	opID int64
-}
-
 type fleetLiveHub struct {
-	mu    sync.Mutex
-	subs  map[*fleetLiveSub]struct{}
-	slots liveSlots
+	liveHub[int64]
 	// last is the revision each fleet's streams were last told of.
 	last map[int64]int64
 }
 
-func (h *fleetLiveHub) subscribeFrom(ip string, opID int64) (*fleetLiveSub, bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if !h.slots.acquire(ip, fleetLiveMaxSubs) {
-		return nil, false
-	}
-	if h.subs == nil {
-		h.subs = make(map[*fleetLiveSub]struct{})
-	}
-	sub := &fleetLiveSub{ch: make(chan []byte, liveFeedChanCap), ip: ip, opID: opID}
-	h.subs[sub] = struct{}{}
-	return sub, true
-}
-
-func (h *fleetLiveHub) unsubscribe(sub *fleetLiveSub) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if _, ok := h.subs[sub]; !ok {
-		return
-	}
-	delete(h.subs, sub)
-	h.slots.release(sub.ip)
-}
-
 // publish tells a fleet's open pages about a stored read: a "fleet"
-// event when its revision moved, else a "read" event with its time. A
-// full channel drops the event instead of blocking the worker.
+// event when its revision moved, else a "read" event with its time.
 func (h *fleetLiveHub) publish(opID, rev int64, at time.Time) {
 	h.mu.Lock()
-	if h.last == nil {
-		h.last = make(map[int64]int64)
-	}
-	changed := h.last[opID] != rev
-	h.last[opID] = rev
-	var subs []*fleetLiveSub
-	for sub := range h.subs {
-		if sub.opID == opID {
-			subs = append(subs, sub)
-		}
-	}
-	if len(subs) == 0 {
+	watched, changed := len(h.subs[opID]) > 0, h.last[opID] != rev
+	switch {
+	case !watched:
 		delete(h.last, opID) // a page that opens later fetches on its own
+	case h.last == nil:
+		h.last = map[int64]int64{opID: rev}
+	default:
+		h.last[opID] = rev
 	}
 	h.mu.Unlock()
-	if len(subs) == 0 {
+	if !watched {
 		return
 	}
-	event, payload := "read", fmt.Sprintf(`{"at":%q}`, at.UTC().Format(time.RFC3339))
 	if changed {
-		event, payload = "fleet", fmt.Sprintf(`{"rev":%d}`, rev)
+		h.send(opID, sseFrame("fleet", fmt.Appendf(nil, `{"rev":%d}`, rev)))
+		return
 	}
-	frame := sseFrame(event, []byte(payload))
-	for _, sub := range subs {
-		select {
-		case sub.ch <- frame:
-		default:
-		}
-	}
+	h.send(opID, sseFrame("read", fmt.Appendf(nil, `{"at":%q}`, at.UTC().Format(time.RFC3339))))
 }
 
 // handleFleetStream is GET /fleets/{id}/composition/stream: the fleet's
@@ -625,13 +577,7 @@ func (app *Application) handleFleetStream(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	sub, ok := app.fleetLive.subscribeFrom(clientAddr(r), op.ID)
-	if !ok {
-		http.Error(w, "Too many live feeds are open right now. Try again shortly.", http.StatusServiceUnavailable)
-		return
-	}
-	defer app.fleetLive.unsubscribe(sub)
-	serveSSE(w, r, sub.ch)
+	app.fleetLive.serve(w, r, fleetLiveMaxSubs, op.ID, nil)
 }
 
 // ---------------------------------------------------------------------------
@@ -706,13 +652,12 @@ type fleetLiveView struct {
 	// and how many pilots the chips keep. ListQuery carries the reader's
 	// choice through a saved edit.
 	Mode      string
-	Modes     []fleetChip
+	Modes     []module.NavLink
 	Flat      bool
-	Groupings []fleetChip
-	Classes   []fleetChip
-	Ships     []fleetChip
+	Groupings []module.NavLink
+	Classes   []module.NavLink
+	Ships     []typedLink
 	List      []fleetListGroup
-	ListShown int
 	ListQuery string
 	// Summary is the Overview's line per ship class for a flat fleet.
 	Summary  []fleetListGroup
@@ -829,18 +774,12 @@ func fleetStructure(comp fleetComposition, sight fleetSight, edit bool) []fleetU
 // "Nobody is flying EWAR or Command. No Claymore or Falcon in the
 // fleet." Empty when nothing is missing.
 func fleetGapText(roles, hulls []string) string {
-	or := func(words []string) string {
-		if len(words) < 2 {
-			return strings.Join(words, "")
-		}
-		return strings.Join(words[:len(words)-1], ", ") + " or " + words[len(words)-1]
-	}
 	var parts []string
 	if len(roles) > 0 {
-		parts = append(parts, "Nobody is flying "+or(roles)+".")
+		parts = append(parts, "Nobody is flying "+humanize.List(roles, "or")+".")
 	}
 	if len(hulls) > 0 {
-		parts = append(parts, "No "+or(hulls)+" in the fleet.")
+		parts = append(parts, "No "+humanize.List(hulls, "or")+" in the fleet.")
 	}
 	return strings.Join(parts, " ")
 }
@@ -942,34 +881,31 @@ func mergeFleetHulls(into, add []fleetHull) []fleetHull {
 }
 
 func sortFleetHulls(h []fleetHull) {
-	sort.Slice(h, func(i, j int) bool {
-		if h[i].Count != h[j].Count {
-			return h[i].Count > h[j].Count
-		}
-		return h[i].Name < h[j].Name
+	slices.SortFunc(h, func(a, b fleetHull) int {
+		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Name, b.Name))
 	})
 }
 
-func fleetCompositionPath(id int64) string { return opURL(id) + "composition" }
+func fleetCompositionPath(id int64) string { return module.OpURL(id) + "composition" }
 
 // fleetTabs is the second tab row on one fleet's pages. Each tab is
 // offered only to those who can open it.
-func fleetTabs(id int64, overview, composition, srp, report bool, active string) []navLink {
+func fleetTabs(id int64, overview, composition, srp, report bool, active string) []module.NavLink {
 	if !composition && !srp && !report {
 		return nil
 	}
-	var tabs []navLink
+	var tabs []module.NavLink
 	if overview {
-		tabs = append(tabs, navLink{Href: opURL(id), Label: "Overview", Active: active == "overview"})
+		tabs = append(tabs, module.NavLink{Href: module.OpURL(id), Label: "Overview", Active: active == "overview"})
 	}
 	if composition {
-		tabs = append(tabs, navLink{Href: fleetCompositionPath(id), Label: "Composition", Active: active == "composition"})
+		tabs = append(tabs, module.NavLink{Href: fleetCompositionPath(id), Label: "Composition", Active: active == "composition"})
 	}
 	if srp {
-		tabs = append(tabs, navLink{Href: opURL(id) + "srp", Label: "Ship Replacement", Active: active == "srp"})
+		tabs = append(tabs, module.NavLink{Href: module.OpURL(id) + "srp", Label: "Ship Replacement", Active: active == "srp"})
 	}
 	if report {
-		tabs = append(tabs, navLink{Href: fleetReportPath(id), Label: "Report", Active: active == "report"})
+		tabs = append(tabs, module.NavLink{Href: fleetReportPath(id), Label: "Report", Active: active == "report"})
 	}
 	if len(tabs) < 2 {
 		return nil
@@ -1055,14 +991,14 @@ func (s fleetSight) row(m fleetMemberRow, edit bool) fleetMemberRow {
 
 // fleetLiveOpen: the fleet is inside the window it is read in.
 func fleetLiveOpen(op db.Op, now time.Time) bool {
-	return !op.CancelledAt.Valid && now.Before(opEnd(op).Add(opCaptureTail)) && !now.Before(op.StartsAt.Add(-opCaptureLead))
+	return !op.CancelledAt.Valid && now.Before(module.OpEnd(op).Add(opCaptureTail)) && !now.Before(op.StartsAt.Add(-opCaptureLead))
 }
 
 // seesFleetLive: the Composition tab is for pilots in the fleet, and for
 // those running it until it closes, who see its setup status and not
 // its pilots. A share link alone never opens it.
 func seesFleetLive(op db.Op, a fleetAccess, sight fleetSight, now time.Time) bool {
-	return sight.In || (a.Manage && !op.CancelledAt.Valid && now.Before(opEnd(op).Add(opCaptureTail)))
+	return sight.In || (a.Manage && !op.CancelledAt.Valid && now.Before(module.OpEnd(op).Add(opCaptureTail)))
 }
 
 // fleetLiveRead is the stored read of a running fleet and what one viewer
@@ -1134,7 +1070,7 @@ func (app *Application) liveFleetFromURL(w http.ResponseWriter, r *http.Request,
 		case fragment:
 			http.Error(w, "Forbidden", http.StatusForbidden)
 		default:
-			http.Redirect(w, r, opURL(op.ID), http.StatusSeeOther)
+			http.Redirect(w, r, module.OpURL(op.ID), http.StatusSeeOther)
 		}
 		return db.Op{}, v, fleetAccess{}, fleetLiveRead{}, false
 	}
@@ -1209,7 +1145,7 @@ func (app *Application) fleetLiveFor(ctx context.Context, op db.Op, v fleetViewe
 		// The stream stays open until the fleet closes, not only inside its
 		// read window: a commander who opens the tab early sees the fleet
 		// arrive with its first read.
-		Live:      !op.CancelledAt.Valid && now.Before(opEnd(op).Add(opCaptureTail)),
+		Live:      !op.CancelledAt.Valid && now.Before(module.OpEnd(op).Add(opCaptureTail)),
 		LiveURL:   fleetCompositionPath(op.ID) + "/live",
 		StreamURL: fleetCompositionPath(op.ID) + "/stream",
 		Page:      1, Pages: 1,
@@ -1282,7 +1218,7 @@ func (app *Application) fleetLiveFor(ctx context.Context, op db.Op, v fleetViewe
 // fillFleetInvite lists who said they are coming and is not in the
 // fleet yet, for the FC to invite in game.
 func (app *Application) fillFleetInvite(ctx context.Context, view *fleetLiveView, op db.Op, members []fleetMemberRow, v fleetViewer) {
-	if op.CancelledAt.Valid || opEnd(op).Before(time.Now()) {
+	if op.CancelledAt.Valid || module.OpEnd(op).Before(time.Now()) {
 		return
 	}
 	signups, err := app.queries.ListOpSignups(ctx, op.ID)
@@ -1318,7 +1254,7 @@ func (app *Application) fillFleetInvite(ctx context.Context, view *fleetLiveView
 		if s.Response != opYes || inFleet[s.CharacterID] {
 			continue
 		}
-		row := fleetInviteRow{ID: s.CharacterID, Name: app.displayCharacter(ctx, s.CharacterID), Ready: s.ReadyAt.Valid}
+		row := fleetInviteRow{ID: s.CharacterID, Name: app.DisplayCharacter(ctx, s.CharacterID), Ready: s.ReadyAt.Valid}
 		if row.Ready {
 			readyAt[row.ID] = s.ReadyAt.Time
 			row.ReadyFor = fleetRunningText(now.Sub(s.ReadyAt.Time))
@@ -1362,7 +1298,7 @@ func (app *Application) fillFleetInvite(ctx context.Context, view *fleetLiveView
 	// through has allowed them. Its owner is offered the grant.
 	view.InviteAction = "/fleets/" + strconv.FormatInt(op.ID, 10) + "/invite"
 	if boss := op.CaptureBossID; boss != 0 {
-		view.InviteFrom = app.displayCharacter(ctx, boss)
+		view.InviteFrom = app.DisplayCharacter(ctx, boss)
 		if ch, err := app.queries.GetCharacter(ctx, boss); err == nil && scopeSet(ch.Scopes)[fleetInviteScope] {
 			view.CanInvite = true
 		} else if slices.ContainsFunc(v.Characters, func(c accountCharacter) bool { return c.CharacterID == boss }) {
@@ -1416,13 +1352,13 @@ func (app *Application) handleFleetLive(w http.ResponseWriter, r *http.Request) 
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	app.renderFragment(w, "fleet_composition.html", "fleet-live", app.fleetLiveFor(ctx, op, v, a, live, fleetListQueryOf(r), time.Now()))
+	app.RenderFragment(w, "fleet_composition.html", "fleet-live", app.fleetLiveFor(ctx, op, v, a, live, fleetListQueryOf(r), time.Now()))
 }
 
 // parseFleetTags reads the tag box: comma separated, short, no repeats.
 func parseFleetTags(raw string) []string {
 	var out []string
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		tag := strings.Join(strings.Fields(strings.Map(func(c rune) rune {
 			if unicode.IsControl(c) {
 				return ' '
@@ -1557,7 +1493,7 @@ func (app *Application) handleFleetTry(w http.ResponseWriter, r *http.Request) {
 	if page, _ := strconv.Atoi(r.FormValue("page")); page > 0 {
 		q.Page = page
 	}
-	app.renderFragment(w, "fleet_composition.html", "fleet-live", app.fleetLiveFor(ctx, op, v, a, live, q, time.Now()))
+	app.RenderFragment(w, "fleet_composition.html", "fleet-live", app.fleetLiveFor(ctx, op, v, a, live, q, time.Now()))
 }
 
 // saveFleetPilot replaces one pilot's role and tags together.

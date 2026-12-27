@@ -14,12 +14,13 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"math"
 	"net/http"
 	"strconv"
 	"sync"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -46,11 +47,10 @@ const (
 	abyssalWantFailed   = "failed"
 )
 
-// refreshAbyssalWants is the worker pass.
-// What one requester may have waiting in the abyssal queue (Nate
-// 2026-12-02), so one large paste or estate cannot hold everyone
-// else's items back; the worker drains abyssalWantsPerCycle a cycle
-// whatever the queue holds. API keys keep their own daily cap.
+// What one requester may have waiting in the abyssal queue, so one large
+// paste or estate cannot hold everyone else's items back; the worker
+// drains abyssalWantsPerCycle a cycle whatever the queue holds. API keys
+// keep their own daily cap.
 const (
 	abyssalWantsPerAccount     = 500  // pending per signed-in account, appraisal and assets together
 	abyssalWantsPerAnonRequest = 50   // new items one signed-out paste may queue (no IP is stored)
@@ -162,9 +162,9 @@ func (app *Application) abyssalErrorRoom() bool {
 
 // abyssalLookups is each requester's allowance of new ESI lookups,
 // held in memory only (an address is never stored).
-func (app *Application) abyssalLookups() *anonThrottle {
+func (app *Application) abyssalLookups() *module.Throttle {
 	app.abyssalLookupOnce.Do(func() {
-		app.abyssalLookupThrottle = newAnonThrottle(abyssalLookupPerMinute, abyssalLookupBurst)
+		app.abyssalLookupThrottle = module.NewThrottle(abyssalLookupPerMinute, abyssalLookupBurst)
 	})
 	return app.abyssalLookupThrottle
 }
@@ -241,7 +241,7 @@ func (app *Application) AbyssalRequester(r *http.Request) string {
 	if id := app.userID(ctx); id > 0 && !app.sessionIsDemo(ctx) {
 		return "u:" + strconv.FormatInt(id, 10)
 	}
-	return "ip:" + clientAddr(r)
+	return "ip:" + module.ClientAddr(r)
 }
 
 // claimAbyssalRead marks an item as being read from ESI now, so the
@@ -264,7 +264,6 @@ func (app *Application) releaseAbyssalRead(itemID int64) {
 // ESI's error budget is low. The result maps each item it read to
 // whether its score landed in time (false: still scoring, fills in
 // live); the caller queues what is not in it.
-
 func (app *Application) ReadAbyssalItems(ctx context.Context, wants []module.AbyssalWant, wait time.Duration) map[int64]bool {
 	read := map[int64]bool{}
 	requester := module.AbyssalRequesterFrom(ctx)
@@ -297,7 +296,7 @@ func (app *Application) ReadAbyssalItems(ctx context.Context, wants []module.Aby
 		if !app.claimAbyssalRead(w.ItemID) {
 			continue // another request or the drain is reading it now
 		}
-		if ok, _ := app.abyssalLookups().allow(requester); !ok {
+		if ok, _ := app.abyssalLookups().Allow(requester); !ok {
 			app.releaseAbyssalRead(w.ItemID)
 			break
 		}
@@ -328,7 +327,7 @@ func (app *Application) ReadAbyssalItems(ctx context.Context, wants []module.Aby
 			if state, err := app.fetchAbyssalWant(lctx, w.ItemID, w.TypeID, now); err == nil && state == abyssalWantFetched {
 				// A queued want for it is done: the drain skips it.
 				if err := app.queries.SetAbyssalWantState(ctx, db.SetAbyssalWantStateParams{
-					ItemID: w.ItemID, State: abyssalWantFetched, TriedAt: timeSet(now),
+					ItemID: w.ItemID, State: abyssalWantFetched, TriedAt: module.TimeSet(now),
 				}); err != nil {
 					logging.Errorf("abyssal wants: mark %d read: %v", w.ItemID, err)
 				}
@@ -407,7 +406,7 @@ func (app *Application) refreshAbyssalWants(ctx context.Context) (stored int, li
 			}
 		}
 		if err := app.queries.SetAbyssalWantState(ctx, db.SetAbyssalWantStateParams{
-			ItemID: w.ItemID, State: state, TriedAt: timeSet(now),
+			ItemID: w.ItemID, State: state, TriedAt: module.TimeSet(now),
 		}); err != nil {
 			logging.Errorf("worker: abyssal wants: mark %d: %v", w.ItemID, err)
 		}

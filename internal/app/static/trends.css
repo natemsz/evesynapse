@@ -5,25 +5,15 @@
    page's own: the filter row, the ranked column's highlight, the
    rank badges, confirmation/warning badges, and the inspector's figures. */
 
-/* Keep all four views reachable when their labels outgrow one row. */
-@container page (width < 25rem) {
-  .seg[aria-labelledby="tr-view-lbl"] { display: grid; grid-template-columns: repeat(2, 1fr); }
-  .seg[aria-labelledby="tr-view-lbl"] > a { justify-content: center; }
-  .seg[aria-labelledby="tr-view-lbl"] > a:nth-child(odd) { border-left: 0; }
-  .seg[aria-labelledby="tr-view-lbl"] > a:nth-child(n+3) { border-top: 1px solid var(--box-edge); }
-}
-
 .tr-pickers, .tr-filters .filter-fields > label.tr-kind { display: none; }
 
 .tr .l-panes { --l-insp: 21rem; }
 
-.tr-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); padding: var(--space-3); }
-.tr-filters .filter-fields > label { display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 10rem; min-width: 0; }
-.tr-filters .filter-fields > label :is(input, select) { width: 100%; min-height: var(--tap); }
 .tr-filters:has(> .as-sheet) > .region-pick { flex-basis: 10rem; }
-.tr-filters > .btn { flex: 0 0 auto; min-height: var(--tap); margin-left: auto; }
-.tr-filters .tr-checks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); flex: 0 1 auto; min-height: var(--tap); }
-.tr-checks label { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--tap); white-space: nowrap; font-size: var(--fs-sm); cursor: pointer; }
+/* Each field is as wide as its name before they share the spare room. */
+.tr-filters .filter-fields > label { flex-basis: min-content; min-width: 8rem; white-space: nowrap; }
+.tr-filters .tr-checks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); flex: 0 1 auto; min-height: var(--control-h); }
+.tr-checks label { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--control-h); white-space: nowrap; font-size: var(--fs-sm); cursor: pointer; }
 
 /* Plain-English Signal & column key (collapsible, zero vertical bloat when closed). */
 .tr-key { margin: 0 0 var(--space-2); }
@@ -55,7 +45,7 @@
   line-height: 1.45;
   color: var(--prose);
 }
-.tr-key-col h3 { margin: 0 0 0.5rem; color: var(--gold); font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); letter-spacing: 0.08em; text-transform: uppercase; }
+.tr-key-col h3 { margin: 0 0 var(--space-2); }
 .tr-key-list {
   list-style: none;
   margin: 0;
@@ -70,14 +60,15 @@
 .tr-key-list strong { color: var(--text); font-weight: 600; white-space: nowrap; }
 
 .tr-chip { cursor: default; color: var(--muted); }
+/* A label of what the list shows, not a control: no finger needs room on it. */
+@media (pointer: coarse) { .tr-chip { min-height: 0; padding-block: var(--space-1); } }
 .tr-sym { text-transform: none; }
-.tr-card-rank { flex: none; color: var(--gold); font-family: var(--font-num); font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
+.tr-card-rank { flex: none; color: var(--text-bright); font-family: var(--font-num); font-size: var(--fs-xs); font-weight: var(--fw-display); font-variant-numeric: tabular-nums; }
 .tr-item { display: flex; flex-wrap: nowrap; align-items: center; gap: 0.55rem; min-width: 0; }
 .tr-item-body { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.45rem; min-width: 0; }
 .tr-item img { flex: none; border-radius: var(--r-xs); }
 .tr-rank { flex: none; min-width: 1.6rem; color: var(--muted); font-family: var(--font-num); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; text-align: right; }
 .tr-rankcell { width: 1%; white-space: nowrap; }
-.tr-table th { white-space: normal; vertical-align: bottom; line-height: 1.2; }
 .tr-table th, .tr-table td { padding-inline: 0.42rem; }
 .tr-table td.tr-itemcell { white-space: normal; min-width: 10.5rem; }
 #main-content .tr-table.is-narrow > tbody > tr > td.tr-rankcell { display: none; }
@@ -98,14 +89,14 @@
   white-space: nowrap;
 }
 .tr-hub-badge {
-  color: var(--v-good-ink, #7fe0a3);
-  background: color-mix(in srgb, var(--v-good, #4cc38a) 16%, transparent);
-  border: 1px solid color-mix(in srgb, var(--v-good, #4cc38a) 35%, transparent);
+  color: var(--good);
+  background: color-mix(in srgb, var(--good) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--good) 35%, transparent);
 }
 .tr-warn {
-  color: var(--v-warn, #e8b04a);
-  background: color-mix(in srgb, var(--v-warn, #e8b04a) 15%, transparent);
-  border: 1px solid color-mix(in srgb, var(--v-warn, #e8b04a) 38%, transparent);
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warn) 38%, transparent);
 }
 
 /* The column the ranking sorts by reads in the highlight. */
@@ -117,8 +108,8 @@
 .tr-table[data-rank="iskmove"] .tr-iskmove { background: var(--sel-row); }
 .tr-table[data-rank="sigma"] td.tr-sigma,
 .tr-table[data-rank="swing"] td.tr-swing,
-.tr-table[data-rank="iskmove"] td.tr-iskmove { color: var(--gold); }
-.tr-table[data-rank="sigma"] .tr-rank { color: var(--gold); font-weight: 600; }
+.tr-table[data-rank="iskmove"] td.tr-iskmove { color: var(--text-bright); }
+.tr-table[data-rank="sigma"] .tr-rank { color: var(--text-bright); font-weight: 600; }
 .tr-table th.tr-period-on { color: var(--text-bright); box-shadow: inset 0 -2px 0 var(--accent); }
 
 .tr-note { margin: var(--space-3) 0 0; color: var(--muted); }
@@ -133,18 +124,17 @@
 .tr-meter { margin: var(--space-2) 0 0; }
 
 /* The trend column: each item's period-matched value line (7d or 30d),
-   coloured by that period's direction. */
+   colored by that period's direction. */
 .tr-trend { width: 1%; padding-inline: 0.5rem; white-space: nowrap; }
 .tr-line { display: block; width: 4rem; height: 1.4rem; }
 .tr-line polyline { fill: none; stroke: var(--muted); stroke-width: 1.4; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.tr-line.up polyline { stroke: var(--success); }
-.tr-line.down polyline { stroke: var(--danger); }
+.tr-line.up polyline { stroke: var(--good); }
+.tr-line.down polyline { stroke: var(--bad); }
 
 /* Signal badge (.tr-sig) lives in market.css so market item KPIs and
    /market/trends/ share one definition. */
 .tr-sigcol { white-space: nowrap; }
 
-.tr-filters .market-chips { flex: 1 1 100%; }
 #main-content .tr-table.is-narrow[data-rank="sigma"] td.tr-sigma,
 #main-content .tr-table.is-narrow[data-rank="swing"] td.tr-swing,
 #main-content .tr-table.is-narrow[data-rank="chg1"] td.tr-chg1,

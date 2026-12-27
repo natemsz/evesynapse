@@ -17,13 +17,15 @@ package app
 // answer moments ago.
 //
 // Low-RAM mode (LOW_RAM_MODE=1) keeps no book between sweeps: each
-// sweep then writes every item, as before, and the surfaces ask ESI.
+// sweep then writes every item, and the surfaces ask ESI.
 
 import (
-	"sort"
+	"cmp"
+	"slices"
 	"time"
 
 	"evesynapse/internal/esi"
+	"evesynapse/internal/pricing"
 )
 
 // bookOrder is one order as the hub book holds it.
@@ -132,11 +134,8 @@ func (t *bookTotals) note(seen map[int64]bool, station int64, price float64, loc
 }
 
 func sortBookSide(side []bookOrder) {
-	sort.Slice(side, func(i, j int) bool {
-		if side[i].Price != side[j].Price {
-			return side[i].Price < side[j].Price
-		}
-		return side[i].OrderID < side[j].OrderID
+	slices.SortFunc(side, func(a, b bookOrder) int {
+		return cmp.Or(cmp.Compare(a.Price, b.Price), cmp.Compare(a.OrderID, b.OrderID))
 	})
 }
 
@@ -227,7 +226,7 @@ func (app *Application) holdHubBook(regionID int64, b *hubBook) {
 	if app.cfg.lowRAMMode {
 		return
 	}
-	b.noteTotals(marketHubStations[regionID])
+	b.noteTotals(pricing.HubStations[regionID])
 	app.hubBooksMu.Lock()
 	defer app.hubBooksMu.Unlock()
 	if app.hubBooks == nil {
@@ -300,12 +299,12 @@ func (b *hubBook) itemView(typeID int64, rows int, sellAnchor, buyAnchor float64
 	if n := len(tb.sells); n > 0 {
 		low, high := bookSideBand90(tb.sells)
 		median := trimSorted(n, func(i int) float64 { return tb.sells[i].Price }, sellAnchor).Median
-		fig.sell, fig.hasSell = bookStats{Median: median, Low90: low, High90: high}, true
+		fig.sell = bookStats{Median: median, Low90: low, High90: high}
 	}
 	if n := len(tb.buys); n > 0 {
 		low, high := bookSideBand90(tb.buys)
 		median := trimSorted(n, func(i int) float64 { return tb.buys[n-1-i].Price }, buyAnchor).Median
-		fig.buy, fig.hasBuy = bookStats{Median: median, Low90: low, High90: high}, true
+		fig.buy = bookStats{Median: median, Low90: low, High90: high}
 	}
 	return sells, buys, fig
 }

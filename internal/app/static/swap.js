@@ -1,10 +1,9 @@
 // EveSynapse persistent shell: internal navigations swap only the
 // <main> content instead of reloading the whole document. The shell
 // (sidebar, top bar, footer) renders once and is never touched;
-// every behavior below degrades to a plain full navigation, so with
-// JavaScript disabled (or when anything is off) the site works
-// exactly as before: links stay real links and every page is still
-// server-rendered.
+// every behavior below degrades to a plain full navigation: with
+// JavaScript disabled (or when anything is off) links are real links
+// and every page is server-rendered.
 //
 // What qualifies for a swap (see shouldSwapClick): an unmodified
 // left-click on a same-origin link with no target/download marker.
@@ -163,26 +162,6 @@
     return out;
   }
 
-  // Pure: pick the sidebar link to mark active for path. Exact
-  // matches win; otherwise the longest href that is a whole path
-  // segment prefix of the target.
-  function bestNavHref(hrefs, path) {
-    var want = normalizePath(path);
-    var i, h;
-    for (i = 0; i < hrefs.length; i++) {
-      if (normalizePath(hrefs[i]) === want) return hrefs[i];
-    }
-    var best = null;
-    for (i = 0; i < hrefs.length; i++) {
-      h = normalizePath(hrefs[i]);
-      if (h === "/") continue;
-      if (want.indexOf(h) === 0 && (want.length === h.length || want.charAt(h.length) === "/")) {
-        if (!best || h.length > normalizePath(best).length) best = hrefs[i];
-      }
-    }
-    return best;
-  }
-
   // Pure: skip prefetching on metered or very slow connections.
   function isSlowConnection(conn) {
     if (!conn) return false;
@@ -220,7 +199,6 @@
       scriptKey: scriptKey,
       scriptsMissing: scriptsMissing,
       stylesMissing: stylesMissing,
-      bestNavHref: bestNavHref,
       normalizePath: normalizePath,
       isSlowConnection: isSlowConnection,
       applyImgFallback: applyImgFallback,
@@ -367,20 +345,32 @@
     return bar ? bar.innerHTML : null;
   }
 
-  // Which menu the server lit for a document: its section and the
-  // link marked in the sidebar (the phone bar reads its mark back off
-  // the sidebar on content-ready). A page listed under
-  // two sections (Doctrines sits under Corporation and Fleets) is lit
-  // where the server put it, which the address alone cannot tell.
+  // A document's menus as the server drew them: the section, the
+  // address of every menu link (some name the pilot or the corporation
+  // the page is about) and which of them is lit.
+  var NAV_LINKS = ".sidenav a[href], a.phone-sheet-row[href]";
   function navMarks(doc) {
-    if (!doc || !doc.querySelector) return null;
     var side = doc.querySelector(".sidenav");
     if (!side) return null;
-    var link = side.querySelector(".menu a.active, a.navlink.active");
-    return {
-      section: side.getAttribute("data-section") || "",
-      href: link ? link.getAttribute("href") : ""
-    };
+    var links = doc.querySelectorAll(NAV_LINKS);
+    var marks = { section: side.getAttribute("data-section") || "", hrefs: [], lit: -1 };
+    for (var i = 0; i < links.length; i++) {
+      marks.hrefs.push(links[i].getAttribute("href"));
+      if (marks.lit < 0 && links[i].classList.contains("active") && side.contains(links[i])) marks.lit = i;
+    }
+    return marks;
+  }
+
+  // A page listed in two sections (Doctrines, under Corporation and
+  // Fleets) is drawn in the one its reader came from, so a fetched copy
+  // serves a link only from the section it was drawn in. app.js keeps
+  // that section in a cookie.
+  function drawnForHere(entry) {
+    var marks = entry.nav;
+    if (!marks || marks.lit < 0) return true;
+    var lit = marks.hrefs[marks.lit].split("?")[0];
+    var listed = document.querySelectorAll('.sidenav a[href="' + lit + '"], .sidenav a[href^="' + lit + '?"]');
+    return listed.length < 2 || document.cookie.split("; ").indexOf("evesynapse-section=" + marks.section) >= 0;
   }
 
   // A document's stylesheet links as { href, path, media }, in
@@ -597,52 +587,30 @@
   }
 
   function lightBranch(branch) {
-    if (!branch) return;
     branch.classList.add("active");
     if (document.documentElement.getAttribute("data-nav") !== "rail") {
       branch.open = true;
     }
   }
 
-  // Marks the sidebar for the page just painted:
-  // as the server lit them when the entry carries its marks, else by
-  // the address (an entry cached before marks existed).
-  function syncActiveNav(path, marks) {
-    var sidebar = document.getElementById("site-nav");
-    if (!sidebar) return;
-    var side = sidebar.querySelector(".sidenav");
-    var links = sidebar.querySelectorAll(".sidenav a[href]");
-    var hrefs = [];
-    for (var i = 0; i < links.length; i++) hrefs.push(links[i].getAttribute("href") || "");
-    for (var j = 0; j < links.length; j++) {
-      links[j].classList.remove("active");
+  // Draws the menus as the server drew them for the page just painted
+  // (the phone bar reads its mark back off the sidebar on content-ready).
+  function syncNav(marks) {
+    var side = document.querySelector(".sidenav");
+    if (!side || !marks) return;
+    side.setAttribute("data-section", marks.section);
+    var branches = side.querySelectorAll("details.branch");
+    for (var b = 0; b < branches.length; b++) {
+      branches[b].classList.remove("active");
+      if (branches[b].getAttribute("data-nav-category") === marks.section) lightBranch(branches[b]);
     }
-    var branches = sidebar.querySelectorAll(".sidenav details.branch");
-    for (var k = 0; k < branches.length; k++) branches[k].classList.remove("active");
-    if (marks && marks.section) {
-      if (side) side.setAttribute("data-section", marks.section);
-      var home = null;
-      for (var b = 0; b < branches.length; b++) {
-        if (branches[b].getAttribute("data-nav-category") === marks.section) home = branches[b];
-      }
-      lightBranch(home);
-      var scope = home ? home.querySelectorAll("a[href]") : sidebar.querySelectorAll(".sidenav a.navlink[href]");
-      for (var n = 0; n < scope.length; n++) {
-        if (marks.href && scope[n].getAttribute("href") === marks.href) {
-          scope[n].classList.add("active");
-          break;
-        }
-      }
-      return;
-    }
-    var match = bestNavHref(hrefs, path);
-    if (!match) return;
-    for (var m = 0; m < links.length; m++) {
-      if (links[m].getAttribute("href") === match) {
-        links[m].classList.add("active");
-        lightBranch(links[m].closest ? links[m].closest("details.branch") : null);
-        break;
-      }
+    var links = document.querySelectorAll(NAV_LINKS);
+    // A menu that has gained or lost a link since is set right by the
+    // next full load.
+    var same = links.length === marks.hrefs.length;
+    for (var i = 0; i < links.length; i++) {
+      if (same) links[i].setAttribute("href", marks.hrefs[i]);
+      if (side.contains(links[i])) links[i].classList.toggle("active", same && i === marks.lit);
     }
   }
 
@@ -654,7 +622,7 @@
   // so the footer rides to its new place instead of jumping
   // there. Nothing is ever snapshotted, so the glass stays live
   // and blurred for the whole move. History restores and
-  // reduced-motion readers swap instantly, as before.
+  // reduced-motion readers swap instantly.
   var GLIDE_MS = 480;
   var DRAW_MS = 210;
   var DRAW_STAGGER_MS = 28;
@@ -742,7 +710,9 @@
     if (!fromH || Math.abs(toH - fromH) < 2) return;
     motionLock = true;
     main.style.height = fromH + "px";
-    main.style.overflow = "hidden";
+    // Clipped, not hidden: hidden would make the column the scroller
+    // its sticky bars stick to, and drop them by the menu's height.
+    main.style.overflow = "clip";
     void main.offsetHeight;
     anim = main.animate(
       [{ height: fromH + "px" }, { height: toH + "px" }],
@@ -759,9 +729,9 @@
     document.dispatchEvent(new CustomEvent("evesynapse:content-will-swap", {
       detail: { url: url }
     }));
-    // The nav drawer belongs to the page being left: a full load
-    // used to close it for free, so a swap closes it too. app.js
-    // syncs its controls off the toggle's change event.
+    // The nav drawer belongs to the page being left, so a swap closes
+    // it, as a full load does. app.js syncs its controls off the
+    // toggle's change event.
     var drawer = document.getElementById("nav-drawer-toggle");
     if (drawer && drawer.checked) {
       drawer.checked = false;
@@ -778,14 +748,13 @@
       if (bar && entry.subnav != null) bar.innerHTML = entry.subnav;
       hoistModals(main);
       if (entry.title) document.title = entry.title;
-      syncActiveNav(new URL(url, window.location.href).pathname, entry.nav);
+      syncNav(entry.nav);
       if (push === "top" || push === "instant") {
         window.scrollTo(0, 0);
       } else if (typeof push === "string" && push.indexOf("target:") === 0) {
         scrollToTarget(push.slice(7));
         try {
-          window.history.replaceState(
-            { esSwap: 1, scroll: window.scrollY }, "", url);
+          keepScroll(url);
         } catch (e) { /* private mode: the landing still holds */ }
       } else if (push === "region") {
         // The new view starts at the top of its window: the
@@ -797,8 +766,7 @@
         if (anchor) {
           anchor.scrollIntoView({ block: "start" });
           try {
-            window.history.replaceState(
-              { esSwap: 1, scroll: window.scrollY }, "", url);
+            keepScroll(url);
           } catch (e) { /* private mode: the landing still holds */ }
         } else {
           window.scrollTo(0, 0);
@@ -809,7 +777,7 @@
     };
     // applySwapped resolves once the new content is painted and
     // its motion (if any) is under way. The content-ready
-    // dispatch is not its tail any more: performSwap fires it
+    // dispatch is not its tail: performSwap fires it
     // after the page's scripts are adopted, so a page script is
     // listening (or has run) by the time widgets reboot, the
     // sequence a full load produces.
@@ -835,13 +803,6 @@
     });
   }
 
-  // performSwap(url, entry, push, isCurrent), one complete swap:
-  // adopt the page's stylesheets, paint, adopt its missing
-  // scripts, prune the sheets the new page does not carry, then
-  // fire content-ready. An asset that fails or stalls hands the
-  // navigation to the browser instead of stranding a half-styled
-  // or inert page. isCurrent() reports whether a newer navigation
-  // has superseded this one; a superseded swap stops quietly.
   // fontsSettled resolves once the document's fonts have loaded,
   // or after a short cap. The swap measures the new page's
   // height before its motion starts, so text caught mid font
@@ -874,6 +835,27 @@
       narrow: tbl.classList.contains("is-narrow")
     };
   }
+
+  // keepScroll writes where the reader is into this page's history
+  // entry, beside what the entry already holds (url: its new address).
+  function keepScroll(url) {
+    window.history.replaceState(
+      Object.assign({}, window.history.state, { esSwap: 1, scroll: window.scrollY }), "", url || window.location.href);
+    if (url) docURL = window.location.href.split("#")[0];
+  }
+  // stepTo is a history step a page takes by itself: it already shows what
+  // is at url (a pane it opened in place), and Back returns to where the
+  // reader was. The address it is at already is no step.
+  function stepTo(url) {
+    if (new URL(url, window.location.href).href === window.location.href) return;
+    try {
+      keepScroll();
+      window.history.pushState({ esSwap: 1, scroll: window.scrollY }, "", url);
+      docURL = window.location.href.split("#")[0];
+    } catch (e) { /* private mode: the page changed all the same */ }
+  }
+  window.EveSynapseContent.keepScroll = keepScroll;
+  window.EveSynapseContent.stepTo = stepTo;
 
   function scrollToTarget(id) {
     var el = id && document.getElementById ? document.getElementById(id) : null;
@@ -929,6 +911,13 @@
     }
   }
 
+  // performSwap(url, entry, push, isCurrent), one complete swap:
+  // adopt the page's stylesheets, paint, adopt its missing
+  // scripts, prune the sheets the new page does not carry, then
+  // fire content-ready. An asset that fails or stalls hands the
+  // navigation to the browser instead of stranding a half-styled
+  // or inert page. isCurrent() reports whether a newer navigation
+  // has superseded this one; a superseded swap stops quietly.
   function performSwap(url, entry, push, isCurrent, anchor) {
     var current = function () { return !isCurrent || isCurrent(); };
     return adoptStyles(entry.styles).then(function () {
@@ -973,10 +962,9 @@
   // state change lands: "keep" holds the reader's scroll, "top"
   // starts the new view at the page top with the draw-in motion,
   // "instant" starts it at the page top with no motion (a live
-  // search swap while typing), and "region" starts it
-  // at the top of the window the view renders into (the new
-  // content's [data-land-top] element). from and to are the
-  // current and target query strings as URLSearchParams.
+  // search swap while typing), and "target:<id>" starts it at that
+  // element. from and to are the current and target query strings
+  // as URLSearchParams.
   function landingFor(pathname, from, to) {
     var path = (pathname || "").replace(/\/$/, "");
     if (path === "/assets") {
@@ -1010,17 +998,6 @@
       }
       return "keep";
     }
-    if (path === "/character") {
-      // The sheet's surfaces (trained skills, skill browse,
-      // clones and implants) are views of one window: switching
-      // surface starts that window at its top, wherever the
-      // link was clicked from. Picks inside a surface (a skill
-      // group, a clone) keep the reader's place.
-      var surfOf = function (params) {
-        return params.get("surface") || "sheet";
-      };
-      return surfOf(from) !== surfOf(to) ? "region" : "keep";
-    }
     if (path === "/market") {
       // The browser and every item page share one path: opening an
       // item, or a different one, is a new page and starts at the
@@ -1035,15 +1012,6 @@
       return "top";
     }
     return "keep";
-  }
-
-  // consoleMode reports how many panes the page's console shows
-  // right now (layout.css sets --l-mode per width), 0 without one.
-  // The job board (jobs.css) is a console of its own.
-  function consoleMode() {
-    var panes = main && main.querySelector(".l-console .l-panes, .jb");
-    if (!panes) return 0;
-    return parseInt(window.getComputedStyle(panes).getPropertyValue("--l-mode"), 10) || 1;
   }
 
   function navigate(url, opts) {
@@ -1069,13 +1037,13 @@
         // A link between console levels (data-l-step) opens a new
         // screen while the console shows one pane: it lands at the
         // console's top. Side by side, the page's own rule holds.
-        else if (opts.step && consoleMode() === 1) landing = "region";
+        else if (opts.step && window.EveSynapseContent.panes(main && main.querySelector(".l-console")) === 1) landing = "region";
         landScroll = landing === "keep" ? window.scrollY : landing;
         if (landing === "top" || landing === "instant") samePage = false;
       }
     } catch (e) { /* an unparseable target navigates normally */ }
     var hit = cacheGet(url);
-    if (hit) {
+    if (hit && (opts.push === false || drawnForHere(hit))) {
       if (hit.prefetched) {
         // Opening a prefetched page is the view: tell the server
         // once, with a plain request whose answer is not needed.
@@ -1084,8 +1052,7 @@
       }
       if (opts.push !== false) {
         try {
-          window.history.replaceState(
-            { esSwap: 1, scroll: window.scrollY }, "", window.location.href);
+          keepScroll();
           window.history.pushState({ esSwap: 1, scroll: samePage ? window.scrollY : 0 }, "", url);
         } catch (e) { /* private mode: the swap still lands */ }
       }
@@ -1106,8 +1073,7 @@
       cachePut(url, page);
       if (opts.push !== false) {
         try {
-          window.history.replaceState(
-            { esSwap: 1, scroll: window.scrollY }, "", window.location.href);
+          keepScroll();
           window.history.pushState({ esSwap: 1, scroll: samePage ? window.scrollY : 0 }, "", url);
         } catch (e) { /* the swap still lands */ }
       }
@@ -1124,7 +1090,7 @@
     inflight[url] = true;
     fetchPage(url, null, true).then(function (page) {
       delete inflight[url];
-      if (page && !page.reason) {
+      if (page && !page.reason && !cacheGet(url)) {
         page.prefetched = true;
         cachePut(url, page);
       }
@@ -1190,12 +1156,10 @@
   // Remember where this shell started: popping back past the first
   // swap restores it from here instead of reloading. Its assets
   // ride along so the restore prunes and adopts like any swap.
-  // The snapshot reads main as the server rendered it, modals
-  // inside, the shape every fetched page's entry has: the first
-  // hoist runs after it, because a snapshot taken once the modals
-  // had left main would restore a page with no modals at all.
+  // Main is as the server rendered it (app.js reads it before any
+  // widget runs), the shape every fetched page's entry has.
   cachePut(window.location.href, {
-    main: main.innerHTML,
+    main: window.EveSynapseContent.firstMain,
     subnav: subnavHTML(document),
     nav: navMarks(document),
     title: document.title,
@@ -1204,7 +1168,7 @@
   });
   hoistModals(document);
   try {
-    window.history.replaceState({ esSwap: 1, scroll: window.scrollY }, "", window.location.href);
+    keepScroll();
   } catch (e) { /* private mode: back button still fetches */ }
 
   window.addEventListener("popstate", function (ev) {

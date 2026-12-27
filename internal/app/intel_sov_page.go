@@ -9,12 +9,13 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
 	"net/http"
 	"net/url"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -24,6 +25,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -69,7 +71,7 @@ type sovPageView struct {
 	HasPrev bool
 	// VulnChips switch the windows list between every window, the
 	// open ones and the ones opening in the next 24 hours.
-	VulnChips []sovChip
+	VulnChips []module.NavLink
 	// Alliances: the standings (top sovAllianceRows); AllianceOpts:
 	// every holding alliance, for the picker.
 	Alliances     []sovAllianceRow
@@ -120,16 +122,11 @@ type sovEndedFight struct {
 // sovFightFigOf dresses a fight's stored figures.
 func sovFightFigOf(id, kills int64, isk float64, dl int64, dli float64, dk int64, dki float64) sovFightFig {
 	return sovFightFig{
-		ID: id, Kills: kills, ISK: iskCompact(isk),
-		DefLost: dl, DefLostV: iskCompact(dli),
-		DefKilled: dk, DefKillV: iskCompact(dki),
+		ID: id, Kills: kills, ISK: humanize.ISKCompact(isk),
+		DefLost: dl, DefLostV: humanize.ISKCompact(dli),
+		DefKilled: dk, DefKillV: humanize.ISKCompact(dki),
 		Href: "/intel/kills/?fight=" + strconv.FormatInt(id, 10),
 	}
-}
-
-type sovChip struct {
-	Label, Href string
-	On          bool
 }
 
 type sovAllianceOpt struct {
@@ -144,7 +141,7 @@ type sovTile struct {
 
 // sovSystem is a system cell: link, security pill and region.
 type sovSystem struct {
-	Place   placeRef
+	Place   module.PlaceRef
 	SecText string
 	SecTier int
 	Region  string
@@ -159,7 +156,6 @@ type sovOrg struct {
 }
 
 type sovContestRow struct {
-	CampaignID int64
 	// Fight is the contest's sov fight: its kills so far
 	// (sov_fights.go). The live script bumps the count.
 	Fight    sovFightFig
@@ -168,8 +164,7 @@ type sovContestRow struct {
 	Event    string // the structure, named only when it is not a hub
 	ADMTier  string
 	ADMPct   int
-	Def, Att int // scores, percent
-	DefValue string
+	Def, Att int    // scores, percent
 	Leading  string // "defender" | "attackers" | "even"
 	Starts   time.Time
 	StartsIn string // server text, refreshed by the countdown script
@@ -227,7 +222,7 @@ type sovAllianceRow struct {
 	On       bool
 }
 
-var sovPageCache = newViewCache[sovPageView](30*time.Second, 128)
+var sovPageCache = module.NewViewCache[sovPageView](30*time.Second, 128)
 
 func normalizeSovWindow(w string) string {
 	if w == "open" || w == "soon" {
@@ -239,7 +234,7 @@ func normalizeSovWindow(w string) string {
 func (app *Application) cachedSovPage(ctx context.Context, regionID, allianceID int64, window string) *sovPageView {
 	w := normalizeSovWindow(window)
 	key := fmt.Sprintf("%p:%d:%d:%s", app, regionID, allianceID, w)
-	return sovPageCache.getOrBuild(key, func() (*sovPageView, bool) {
+	return sovPageCache.GetOrBuild(key, func() (*sovPageView, bool) {
 		v := app.loadSovPage(ctx, regionID, allianceID, w, time.Now().UTC())
 		return v, !v.Warming
 	})
@@ -401,20 +396,20 @@ func (app *Application) loadSovPage(ctx context.Context, regionID, allianceID in
 		return "/intel/sov/?" + u.Encode()
 	}
 	v.ClearHref = href(regionID, 0)
-	chip := func(label, w string) sovChip {
+	chip := func(label, w string) module.NavLink {
 		saved := window
 		window = w
 		h := href(regionID, allianceID) + "#sov-vuln"
 		window = saved
-		return sovChip{Label: label, Href: h, On: window == w}
+		return module.NavLink{Label: label, Href: h, Active: window == w}
 	}
-	v.VulnChips = []sovChip{chip("All", ""), chip("Open now", "open"), chip("Opening in 24h", "soon")}
+	v.VulnChips = []module.NavLink{chip("All", ""), chip("Open now", "open"), chip("Opening in 24h", "soon")}
 	pickIDs := make([]int64, 0, len(regions))
 	pickNames := make([]string, 0, len(regions))
 	for _, r := range regions {
 		pickIDs, pickNames = append(pickIDs, r.RegionID), append(pickNames, r.Name)
 	}
-	v.RegionPicker = namedRegionPicker("region", "All regions", regionID, pickIDs, pickNames)
+	v.RegionPicker = namedRegionPicker("All regions", regionID, pickIDs, pickNames)
 
 	// The tiles.
 	if sumErr == nil {
@@ -438,7 +433,6 @@ func (app *Application) loadSovPage(ctx context.Context, regionID, allianceID in
 			ADMPct:   admPct(c.Adm),
 			Def:      sovPct(c.DefenderScore),
 			Att:      sovPct(c.AttackersScore),
-			DefValue: strconv.FormatFloat(c.DefenderScore, 'f', 2, 64),
 			Starts:   c.StartTime.UTC(),
 			Started:  !c.StartTime.After(now),
 			ADM:      admText(c.Adm),
@@ -446,7 +440,6 @@ func (app *Application) loadSovPage(ctx context.Context, regionID, allianceID in
 		if c.EventType != "ihub_defense" {
 			row.Event = sovEventLabel(c.EventType)
 		}
-		row.CampaignID = c.CampaignID
 		fs := fightStats[c.CampaignID]
 		row.Fight = sovFightFigOf(c.CampaignID, fs.Kills, fs.Isk, fs.DefenderLost, fs.DefenderLostIsk, fs.DefenderKilled, fs.DefenderKilledIsk)
 		switch {
@@ -537,8 +530,8 @@ func (app *Application) loadSovPage(ctx context.Context, regionID, allianceID in
 	for _, a := range standings {
 		v.AllianceOpts = append(v.AllianceOpts, sovAllianceOpt{ID: a.AllianceID, Name: alliance(a.AllianceID).Name, Selected: a.AllianceID == allianceID})
 	}
-	sort.SliceStable(v.AllianceOpts, func(i, j int) bool {
-		return strings.ToLower(v.AllianceOpts[i].Name) < strings.ToLower(v.AllianceOpts[j].Name)
+	slices.SortStableFunc(v.AllianceOpts, func(a, b sovAllianceOpt) int {
+		return cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
 	})
 	for i, a := range standings {
 		if i >= sovAllianceRows && a.AllianceID != allianceID {
@@ -606,7 +599,7 @@ func foldRows[T any](rows []T) (shown, more []T) {
 
 func sovSystemOf(id int64, name string, sec float64, region string) sovSystem {
 	text, tier := secRound(sec)
-	return sovSystem{Place: placeRef{Name: name, SystemID: id}, SecText: text, SecTier: tier, Region: region}
+	return sovSystem{Place: module.PlaceRef{Name: name, SystemID: id}, SecText: text, SecTier: tier, Region: region}
 }
 
 // sovEventLabel names a contest's structure in plain words.
@@ -818,7 +811,7 @@ func (app *Application) handleSovFight(w http.ResponseWriter, r *http.Request) {
 	for _, k := range rows {
 		p.Kills = append(p.Kills, sovFightKillRow{Kill: names.row(k.Kill), Side: k.Side})
 	}
-	buf, err := executeFragment("intel_sov.html", "sov-fight-panel", p)
+	buf, err := drawTemplate("intel_sov.html", "sov-fight-panel", p)
 	if err != nil {
 		logging.Errorf("sov: fight %d panel: %v", id, err)
 		http.Error(w, "The fight could not be shown.", http.StatusInternalServerError)

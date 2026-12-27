@@ -1,21 +1,24 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"net/http"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/intelanalyze"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -399,10 +402,10 @@ func (app *Application) loadRegionView(ctx context.Context, id int64) *regionPag
 		switch {
 		case h.AllianceID > 0:
 			line.AllianceID = h.AllianceID
-			line.AllianceName = app.allianceDisplayName(ctx, h.AllianceID)
+			line.AllianceName = app.AllianceDisplayName(ctx, h.AllianceID)
 		case h.CorporationID > 0:
 			line.CorpID = h.CorporationID
-			line.CorpName = app.corpDisplayName(ctx, h.CorporationID)
+			line.CorpName = app.CorpDisplayName(ctx, h.CorporationID)
 		case h.FactionID > 0:
 			line.FactionName = h.FactionName
 			if line.FactionName == "" {
@@ -423,9 +426,9 @@ func (app *Application) loadRegionView(ctx context.Context, id int64) *regionPag
 			}
 			line := regionHubLine{
 				OpenOrders: esi.FormatInt(h.OpenOrders),
-				SellValue:  iskCompact(h.SellValue),
-				BuyValue:   iskCompact(h.BuyValue),
-				OpenValue:  iskCompact(h.OpenValue),
+				SellValue:  humanize.ISKCompact(h.SellValue),
+				BuyValue:   humanize.ISKCompact(h.BuyValue),
+				OpenValue:  humanize.ISKCompact(h.OpenValue),
 			}
 			if isStructureID(h.LocationID) {
 				if sn, serr := app.queries.GetStructureName(ctx, h.LocationID); serr == nil && sn.Name != "" {
@@ -524,7 +527,7 @@ func (app *Application) loadSystemView(ctx context.Context, id int64) *systemPag
 		view.MarketOrders = esi.FormatInt(totalOrders)
 	}
 	if totalValue > 0 {
-		view.MarketValue = iskCompact(totalValue)
+		view.MarketValue = humanize.ISKCompact(totalValue)
 	}
 
 	if stats, aerr := app.queries.GetSystemActivityStats(ctx, id); aerr == nil {
@@ -541,10 +544,10 @@ func (app *Application) loadSystemView(ctx context.Context, id int64) *systemPag
 		switch {
 		case sov.AllianceID > 0:
 			view.SovAllianceID = sov.AllianceID
-			view.SovAllianceName = app.allianceDisplayName(ctx, sov.AllianceID)
+			view.SovAllianceName = app.AllianceDisplayName(ctx, sov.AllianceID)
 		case sov.CorporationID > 0:
 			view.SovCorpID = sov.CorporationID
-			view.SovCorpName = app.corpDisplayName(ctx, sov.CorporationID)
+			view.SovCorpName = app.CorpDisplayName(ctx, sov.CorporationID)
 		case sov.FactionID > 0:
 			view.SovFactionName = sov.FactionName
 			if view.SovFactionName == "" {
@@ -628,11 +631,8 @@ func mergeSystemKills(limit int, sources ...[]systemKill) []db.Kill {
 	for _, k := range byID {
 		out = append(out, k)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if !out[i].KillmailTime.Equal(out[j].KillmailTime) {
-			return out[i].KillmailTime.After(out[j].KillmailTime)
-		}
-		return out[i].KillmailID > out[j].KillmailID
+	slices.SortFunc(out, func(a, b db.Kill) int {
+		return cmp.Or(b.KillmailTime.Compare(a.KillmailTime), cmp.Compare(b.KillmailID, a.KillmailID))
 	})
 	if len(out) > limit {
 		out = out[:limit]
@@ -726,11 +726,8 @@ func (app *Application) systemIntelReports(ctx context.Context, names *killNames
 	for _, r := range gateRows {
 		all = append(all, sysReport{row: db.ListIntelReportsBySystemRow(r), far: true})
 	}
-	sort.SliceStable(all, func(i, j int) bool {
-		if !all[i].row.SeenAt.Equal(all[j].row.SeenAt) {
-			return all[i].row.SeenAt.After(all[j].row.SeenAt)
-		}
-		return all[i].row.ID > all[j].row.ID
+	slices.SortStableFunc(all, func(a, b sysReport) int {
+		return cmp.Or(b.row.SeenAt.Compare(a.row.SeenAt), cmp.Compare(b.row.ID, a.row.ID))
 	})
 	if len(all) > systemReportsMax {
 		all = all[:systemReportsMax]
@@ -794,7 +791,7 @@ func (app *Application) loadStationView(ctx context.Context, id int64) *stationP
 			}
 		}
 		if view.OwnerCorpName == "" {
-			if name, ok := app.resolvedCorpName(ctx, st.CorporationID); ok && name != "" {
+			if name, ok := app.ResolvedCorpName(ctx, st.CorporationID); ok && name != "" {
 				view.OwnerCorpName = name
 			}
 		}
@@ -968,7 +965,7 @@ func (app *Application) loadSystemStationLines(ctx context.Context, systemID, re
 			}
 		}
 		if line.OwnerCorpName == "" && st.CorporationID > 0 {
-			if name, ok := app.resolvedCorpName(ctx, st.CorporationID); ok && name != "" {
+			if name, ok := app.ResolvedCorpName(ctx, st.CorporationID); ok && name != "" {
 				line.OwnerCorpName = name
 			}
 		}
@@ -977,7 +974,7 @@ func (app *Application) loadSystemStationLines(ctx context.Context, systemID, re
 		}
 		if lb, ok := lbByStation[st.StationID]; ok && lb.OpenOrders > 0 {
 			line.OpenOrders = esi.FormatInt(lb.OpenOrders)
-			line.OpenValue = iskCompact(lb.OpenValue)
+			line.OpenValue = humanize.ISKCompact(lb.OpenValue)
 			totalOrders += lb.OpenOrders
 			totalValue += lb.OpenValue
 			hasMarket = true
@@ -992,12 +989,12 @@ func stationMarketViewOf(lb db.MarketStationLeaderboard, now time.Time) *station
 		OpenOrders: esi.FormatInt(lb.OpenOrders),
 		SellOrders: esi.FormatInt(lb.SellOrders),
 		BuyOrders:  esi.FormatInt(lb.BuyOrders),
-		OpenValue:  iskCompact(lb.OpenValue),
-		SellValue:  iskCompact(lb.SellValue),
-		BuyValue:   iskCompact(lb.BuyValue),
+		OpenValue:  humanize.ISKCompact(lb.OpenValue),
+		SellValue:  humanize.ISKCompact(lb.SellValue),
+		BuyValue:   humanize.ISKCompact(lb.BuyValue),
 	}
 	if lb.TradeWorth > 0 {
-		v.TradeWorth = iskCompact(lb.TradeWorth)
+		v.TradeWorth = humanize.ISKCompact(lb.TradeWorth)
 	}
 	if !lb.UpdatedAt.IsZero() {
 		v.UpdatedAge = ageText(now, lb.UpdatedAt)
@@ -1005,14 +1002,14 @@ func stationMarketViewOf(lb db.MarketStationLeaderboard, now time.Time) *station
 	return v
 }
 
-// linkPlace classifies a rendered location title for the name policy:
+// LinkPlace classifies a rendered location title for the name policy:
 // an NPC station links to the station page, a solar system to the
 // system page, and a player structure to the structure page once there
 // is a resolved name or stored context to show. Anything else stays
 // plain text, so a link never lands on a page that cannot render.
 // Cache-only.
-func (app *Application) linkPlace(ctx context.Context, locationID int64, title string) placeRef {
-	ref := placeRef{Name: title}
+func (app *Application) LinkPlace(ctx context.Context, locationID int64, title string) module.PlaceRef {
+	ref := module.PlaceRef{Name: title}
 	if locationID <= 0 {
 		return ref
 	}
@@ -1035,15 +1032,15 @@ func (app *Application) linkPlace(ctx context.Context, locationID int64, title s
 	return ref
 }
 
-// linkPlaceMemo is linkPlace with a per-render memo: row-building
+// LinkPlaceMemo is LinkPlace with a per-render memo: row-building
 // loops that touch the same locations repeatedly (corp orders,
 // assets, killmails) resolve each location once instead of
 // re-querying the SDE tables per row.
-func (app *Application) linkPlaceMemo(ctx context.Context, memo map[int64]placeRef, locationID int64, title string) placeRef {
+func (app *Application) LinkPlaceMemo(ctx context.Context, memo map[int64]module.PlaceRef, locationID int64, title string) module.PlaceRef {
 	if ref, ok := memo[locationID]; ok {
 		return ref
 	}
-	ref := app.linkPlace(ctx, locationID, title)
+	ref := app.LinkPlace(ctx, locationID, title)
 	memo[locationID] = ref
 	return ref
 }

@@ -1,15 +1,17 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
+
+	"github.com/jackc/pgx/v5"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 func init() {
@@ -96,7 +98,7 @@ func (d readyDoctrineView) ReadyText() string {
 	return fmt.Sprintf("%d of %s ready", d.Ready, pluralCount(int64(d.Pilots), "pilot", "pilots"))
 }
 
-// Tone is the meter's colour: bad when no pilot can fly it.
+// Tone is the meter's color: bad when no pilot can fly it.
 func (d readyDoctrineView) Tone() string {
 	if d.Ready == 0 {
 		return "bad"
@@ -181,7 +183,7 @@ func buildDoctrinesWidget(ctx context.Context, app *Application, in *widgetInput
 			}
 		}
 		// Closest to flying first: the fewest skill points to go.
-		sort.SliceStable(v.Nearest, func(i, j int) bool { return v.Nearest[i].sp < v.Nearest[j].sp })
+		slices.SortStableFunc(v.Nearest, func(a, b readyGapView) int { return cmp.Compare(a.sp, b.sp) })
 	}
 	if in.Draws("large") {
 		if len(ids) > doctrinesFitDoctrines {

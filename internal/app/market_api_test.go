@@ -95,7 +95,7 @@ func TestMarketAPIAccessAndPricing(t *testing.T) {
 	}
 
 	// Quota of 3: one spent above, two more pass, the fourth is refused.
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		if rec := do("GET", "api.example.test", "/api/market/v1/key", key, "", ""); rec.Code != http.StatusOK {
 			t.Fatalf("request %d: status %d", i+2, rec.Code)
 		}
@@ -339,22 +339,22 @@ func TestRefreshMarketValueMovesSignalParity(t *testing.T) {
 	}
 	for _, tc := range cases {
 		val := (pricing.ItemPrice{Mark: tc.mark, BookPrice: tc.book}).SpotPrice()
-		goVT, ok := markethistory.ReadValueTrend(val, tc.vwap7, tc.vwap30, tc.trend, tc.vol)
-		if !ok {
-			t.Fatalf("type %d: ReadValueTrend returned !ok", tc.typeID)
+		gap, band := (val-tc.vwap7)/tc.vwap7*100, markethistory.ValueBandNoVol
+		if tc.vol.Valid {
+			band = max(markethistory.ValueBandFloor, 2*tc.vol.Float64)
 		}
-		sqlRow, ok := byID[tc.typeID]
+		row, ok := byID[tc.typeID]
 		if !ok {
 			t.Fatalf("type %d: missing SQL row", tc.typeID)
 		}
-		if sqlRow.Signal != tc.want || sqlRow.Signal != goVT.Label {
-			t.Errorf("type %d: sql signal=%q go=%q want=%q", tc.typeID, sqlRow.Signal, goVT.Label, tc.want)
+		if row.Signal != tc.want {
+			t.Errorf("type %d: signal = %q, want %q", tc.typeID, row.Signal, tc.want)
 		}
-		if !sqlRow.VsValuePct.Valid || math.Abs(sqlRow.VsValuePct.Float64-goVT.Gap) > 1e-6 {
-			t.Errorf("type %d: sql gap=%v go=%v", tc.typeID, sqlRow.VsValuePct, goVT.Gap)
+		if !row.VsValuePct.Valid || math.Abs(row.VsValuePct.Float64-gap) > 1e-6 {
+			t.Errorf("type %d: gap = %v, want %v", tc.typeID, row.VsValuePct, gap)
 		}
-		if !sqlRow.ValueBand.Valid || math.Abs(sqlRow.ValueBand.Float64-goVT.Band) > 1e-6 {
-			t.Errorf("type %d: sql band=%v go=%v", tc.typeID, sqlRow.ValueBand, goVT.Band)
+		if !row.ValueBand.Valid || math.Abs(row.ValueBand.Float64-band) > 1e-6 {
+			t.Errorf("type %d: band = %v, want %v", tc.typeID, row.ValueBand, band)
 		}
 	}
 }

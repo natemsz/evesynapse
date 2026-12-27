@@ -43,7 +43,7 @@
 {{else}}{{template "w-empty" .Empty}}{{end}}{{end}}</div>{{end}}
 
 {{/* A system's name, security and last hour. */}}
-{{define "w-local-head"}}<span class="ar-system">{{systemLink .System.Place.SystemID .System.Place.Name}}<span class="sec-pill sec-{{.System.SecTier}}">{{.System.SecText}}</span></span>
+{{define "w-local-head"}}<span class="ar-system">{{secBadge .System.SecText .System.SecTier}} {{systemLink .System.Place.SystemID .System.Place.Name}}</span>
 <span class="ar-figs">{{if .HasStats}}<span class="{{if .Kills}}ar-kills{{end}}"{{if .Kills}} title="{{.KillsTitle}}"{{end}}>{{.KillsText}}</span>, {{.JumpsText}}{{else}}No figures yet{{end}}</span>{{end}}
 
 {{/* A gate camp: who holds it, how many kills, since when and where.

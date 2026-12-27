@@ -1,7 +1,7 @@
 package app
 
-// Hermetic tests for (market item depth + planner
-// judging): chart day-data and recent-days geometry as pure
+// Hermetic tests for the item page's market depth and the planner's
+// judging: chart day-data and recent-days geometry as pure
 // functions, the trader snapshot's window math, the item page's
 // interactive markup and snapshot strip rendered against a stub
 // book, and planner "Judge as" scoping, skill gates, scoped
@@ -32,7 +32,7 @@ func tradeRow(date string, avg, high, low float64, vol int64) db.MarketHistory {
 func TestTraderStatsWindowsAndMargin(t *testing.T) {
 	var rows []db.MarketHistory
 	base := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
-	for i := 0; i < 40; i++ {
+	for i := range 40 {
 		avg := float64(100 + i)
 		rows = append(rows, tradeRow(base.AddDate(0, 0, i).Format(markethistory.DateLayout), avg, avg+1, avg-1, 2000))
 	}
@@ -93,7 +93,7 @@ func TestMarketItemChartMarkupAndSnapshot(t *testing.T) {
 	cookie := seedItemPage(t, app, q)
 
 	today := time.Now().UTC()
-	for i := 0; i < 20; i++ {
+	for i := range 20 {
 		avg := float64(100 + i)
 		day := today.AddDate(0, 0, i-19).Format(markethistory.DateLayout)
 		if err := q.UpsertMarketHistory(ctx, db.UpsertMarketHistoryParams{
@@ -232,20 +232,16 @@ func TestPlannerJudgeCharacterBuildable(t *testing.T) {
 		t.Fatalf("judge char page: status %d", code)
 	}
 	mustContain(t, path, body,
-		`name="judge"`,
-		fmt.Sprintf(`value="char:%d"`, fixtureCharA),
-		`aria-current="true"`,
-		`id="judge-q"`,
-		`value="Fixture Ceo"`,
+		`<select name="judge"`,
+		fmt.Sprintf(`<option value="char:%d" selected>Fixture Ceo</option>`, fixtureCharA),
 		`plan-skillglyph ok`,
 		`aria-label="Can Fixture Ceo build this? All skills covered."`,
 		`class="cmap-tip"`,
 		`cmap-skillbadge" aria-hidden="true">✓`,
 		// 20 Tritanium needed, 15 on hand → 5 to buy at 5 ISK.
-		"<h3>Profit Analysis</h3>",
 		"25.00 ISK",
 		"975.00 ISK", // profit = 1,000.00 value − 25.00 cost
-		"97.5% of the sell value",
+		"97.5% of market value",
 	)
 }
 
@@ -293,8 +289,7 @@ func TestPlannerJudgeTagBestOfAndCombinedStock(t *testing.T) {
 	path := "/planner/?product=1001&runs=1&judge=tag:indy"
 	_, body := getPage(t, app, cookie, path)
 	mustContain(t, path, body,
-		`value="tag:indy"`,
-		`aria-current="true"`,
+		`<option value="tag:indy" selected>`,
 		`plan-skillglyph ok`,
 		`aria-label="Can your &#34;indy&#34; characters build this? All skills covered."`,
 		`class="cmap-tip"`,
@@ -330,19 +325,18 @@ func TestPlannerJudgePricesIncomplete(t *testing.T) {
 	path := fmt.Sprintf("/planner/?product=1001&runs=1&judge=char:%d", fixtureCharA)
 	_, body := getPage(t, app, cookie, path)
 	mustContain(t, path, body,
-		"<h3>Profit Analysis</h3>",
 		"Prices incomplete",
 	)
-	if strings.Contains(body, "Profit per run") {
-		t.Fatal("verdict quoted a profit on unknown prices")
+	if strings.Contains(body, "Profit before job fees") {
+		t.Fatal("the breakdown quotes a profit on unknown prices")
 	}
 }
 
-// TestPlannerMESummaryCollapsed: the ME wall ships inside a
-// hidden centered modal behind a static button plus a summary
-// line, with the set-all action and the tree tab's global
-// expand/collapse controls beside it.
-func TestPlannerMESummaryCollapsed(t *testing.T) {
+// TestPlannerBlueprintSettings: the ME/TE dialog holds one row per
+// blueprint, each box with the figure in use and the one it starts from.
+// The page sends only a figure that differs, so a recalculation for
+// another pilot never carries this pilot's blueprints over.
+func TestPlannerBlueprintSettings(t *testing.T) {
 	app, q, cookie := plannerScopeApp(t)
 	seedTritanium(t, q, fixtureCharA, 15)
 	seedSnapshot(t, q, fixtureCharA, esi.SnapBlueprints, esi.Blueprints{
@@ -350,30 +344,21 @@ func TestPlannerMESummaryCollapsed(t *testing.T) {
 	})
 	seedPlannerPrices(t, app)
 
-	_, body := getPage(t, app, cookie, "/planner/?product=1001&runs=1")
-	mustContain(t, "/planner/ (me summary)", body,
-		`id="plan-form"`,
-		`id="plan-wrap"`,
-		`id="me-toggle"`,
-		`aria-haspopup="dialog"`,
-		`>Blueprint ME</button>`,
-		`Fixture Component at ME8 (owned), 1 at ME0 (assumed)`,
+	_, body := getPage(t, app, cookie, "/planner/?product=1001&runs=1&me=5&te_2002=40")
+	mustContain(t, "/planner/ (blueprint settings)", body,
+		`>Blueprint ME/TE</a>`,
 		`id="me-modal" hidden`,
-		`id="me-fields"`,
-		`class="me-summary"`,
-		`class="me-grid"`,
-		`class="me-cell"`,
-		`class="me-name"`,
-		`id="me-setall"`,
-		`id="me-apply"`,
-		// The ME inputs name the plan form as their owner, like
-		// the settings dialog's controls: association by attribute
-		// survives the dialog being lifted out of the form.
-		`name="me_2002" form="plan-form"`,
-		`data-me-src="owned"`,
+		// Every control names the plan form as its owner: the shell
+		// lifts dialogs out of the form.
+		`name="me" form="plan-form" value="5"`,
+		`name="te" form="plan-form" value=""`,
+		// One ME for all beats the owned blueprint's own, and a figure
+		// set for one is held to the game's limit.
+		`name="me_2002" form="plan-form" value="5" data-own="8"`,
+		`name="te_2002" form="plan-form" value="20" data-own="12"`,
+		`name="me_2001" form="plan-form" value="5" data-own="0"`,
 		`data-plan-expand-all`,
 		`data-plan-collapse-all`,
-		"Fixture Component", // labels still render inside the collapsed block
 	)
 }
 
@@ -391,11 +376,10 @@ func TestPlannerSettingsModal(t *testing.T) {
 
 	_, body := getPage(t, app, cookie, "/planner/?product=1001&runs=1")
 	mustContain(t, "/planner/ (settings)", body,
-		`id="plan-settings-toggle"`,
-		`aria-label="Build settings"`,
+		`data-open-modal="plan-settings-modal"`,
+		`aria-label="Plan settings"`,
 		`aria-haspopup="dialog"`,
 		`id="plan-settings-modal" hidden`,
-		`id="plan-settings-close"`,
 		`class="plan-settings-fields plan-setgrid"`,
 		`name="runs"`,
 		`name="market"`,
@@ -408,7 +392,7 @@ func TestPlannerSettingsModal(t *testing.T) {
 		// and the explicit association is what keeps the control a
 		// working part of the form wherever the dialog sits.
 		`name="runs" form="plan-form"`,
-		`name="judge" form="plan-form"`,
+		`<select name="judge" form="plan-form" data-autosubmit>`,
 		`name="market" form="plan-form"`,
 		`id="system-q" name="system" form="plan-form"`,
 		`<select name="structure" form="plan-form">`,
@@ -461,17 +445,17 @@ func seedCapSDE(t *testing.T, app *Application) {
 	}
 	bps = append(bps, "(20001, 10001, 1, 0, 3600)")
 	var rootMats []string
-	for i := 0; i < 40; i++ {
+	for i := range 40 {
 		compID := 11000 + i
 		bps = append(bps, fmt.Sprintf("(%d, %d, 1, 0, 600)", 21000+i, compID))
 		rootMats = append(rootMats, fmt.Sprintf("(20001, %d, 1)", compID))
 		skills = append(skills, fmt.Sprintf("(%d, 3380, 1)", 21000+i))
-		for j := 0; j < 15; j++ {
+		for j := range 15 {
 			subID := 12000 + i*15 + j
 			bps = append(bps, fmt.Sprintf("(%d, %d, 1, 0, 60)", 22000+i*15+j, subID))
 			mats = append(mats, fmt.Sprintf("(%d, %d, 1)", 21000+i, subID))
 			skills = append(skills, fmt.Sprintf("(%d, 3380, 1)", 22000+i*15+j))
-			for k := 0; k < 8; k++ {
+			for k := range 8 {
 				mats = append(mats, fmt.Sprintf("(%d, %d, 10)", 22000+i*15+j, 9034+k))
 			}
 		}
@@ -479,10 +463,7 @@ func seedCapSDE(t *testing.T, app *Application) {
 	mats = append(mats, rootMats...)
 	chunk := func(rows []string, stmt string) {
 		for i := 0; i < len(rows); i += 400 {
-			end := i + 400
-			if end > len(rows) {
-				end = len(rows)
-			}
+			end := min(i+400, len(rows))
 			if _, err := app.db.ExecContext(ctx, stmt+strings.Join(rows[i:end], ",")); err != nil {
 				t.Fatalf("seed cap sde: %v", err)
 			}
@@ -503,7 +484,7 @@ func capNodeCount(root *buildplan.Node) int {
 // TestPlannerPrefetchMatchesLazy: the batched closure warm covers
 // the whole capital tree (every blueprint memoized, leaves marked
 // misses), and expanding over it matches a lazy expansion exactly
-// , same nodes, same shopping, same money. Prefetch changes the
+// , same nodes, same money. Prefetch changes the
 // read pattern, never the plan.
 func TestPlannerPrefetchMatchesLazy(t *testing.T) {
 	app, _, _ := plannerScopeApp(t)
@@ -511,7 +492,7 @@ func TestPlannerPrefetchMatchesLazy(t *testing.T) {
 	ctx := context.Background()
 
 	lazy := buildplanner.NewSDESource(app, ctx)
-	resLazy, err := buildplan.Build(lazy, 10001, buildplan.Input{Runs: 1})
+	rootLazy, err := buildplan.Build(lazy, 10001, buildplan.Input{Runs: 1})
 	if err != nil {
 		t.Fatalf("lazy build: %v", err)
 	}
@@ -520,27 +501,16 @@ func TestPlannerPrefetchMatchesLazy(t *testing.T) {
 	if warm.Memoized() != 641 {
 		t.Fatalf("prefetch memoized %d blueprints, want 641 (hull + 40 + 600)", warm.Memoized())
 	}
-	resWarm, err := buildplan.Build(warm, 10001, buildplan.Input{Runs: 1})
+	rootWarm, err := buildplan.Build(warm, 10001, buildplan.Input{Runs: 1})
 	if err != nil {
 		t.Fatalf("warm build: %v", err)
 	}
-	if resWarm.TooLarge || resLazy.TooLarge {
-		t.Fatalf("TooLarge warm=%v lazy=%v, want neither", resWarm.TooLarge, resLazy.TooLarge)
-	}
-	if got, want := capNodeCount(resWarm.Root), capNodeCount(resLazy.Root); got != want || got != 5441 {
+	if got, want := capNodeCount(rootWarm), capNodeCount(rootLazy); got != want || got != 5441 {
 		t.Fatalf("nodes warm=%d lazy=%d, want both 5441", got, want)
 	}
-	if len(resWarm.Shopping) != len(resLazy.Shopping) {
-		t.Fatalf("shopping lines warm=%d lazy=%d", len(resWarm.Shopping), len(resLazy.Shopping))
-	}
-	for i := range resWarm.Shopping {
-		if resWarm.Shopping[i] != resLazy.Shopping[i] {
-			t.Fatalf("shopping line %d differs: %+v vs %+v", i, resWarm.Shopping[i], resLazy.Shopping[i])
-		}
-	}
-	if resWarm.Root.LineCost != resLazy.Root.LineCost || resWarm.Root.CostComplete != resLazy.Root.CostComplete {
+	if rootWarm.LineCost != rootLazy.LineCost || rootWarm.CostComplete != rootLazy.CostComplete {
 		t.Fatalf("root money differs: warm %v/%v lazy %v/%v",
-			resWarm.Root.LineCost, resWarm.Root.CostComplete, resLazy.Root.LineCost, resLazy.Root.CostComplete)
+			rootWarm.LineCost, rootWarm.CostComplete, rootLazy.LineCost, rootLazy.CostComplete)
 	}
 }
 
@@ -601,12 +571,8 @@ func TestPlannerDefaultScopeIsActiveCharacter(t *testing.T) {
 		"25.00 ISK",                // 20 needed, 15 on hand: 5 to buy at 5 ISK
 		"materials (fees unknown)", // no cost-index row: fees stay unknown
 		"Landed cost",
-		`id="judge-q"`,
-		`value="Fixture Ceo"`, // the picker shows the acting character
-		fmt.Sprintf(`value="char:%d"`, fixtureCharA),
-		`aria-current="true"`,
+		fmt.Sprintf(`<option value="char:%d" selected>Fixture Ceo</option>`, fixtureCharA), // the picker shows the acting character
 		"Can Fixture Ceo build this?",
-		"<h3>Profit Analysis</h3>",
 	)
 	// One character: nothing to say about spanning.
 	if strings.Contains(body, "Jobs timed and slotted as") {
@@ -629,14 +595,12 @@ func TestPlannerExplicitGeneralScope(t *testing.T) {
 	mustContain(t, "/planner/ (general)", body,
 		"Fixture Component",
 		"25.00 ISK",
-		`value="Everyone together"`,
+		`<option value="" selected>Everyone together</option>`,
 		// The plan spans both characters and says whose jobs these
 		// are: the acting character.
 		"Jobs timed and slotted as Fixture Ceo; stock and blueprints pooled from 2 characters",
 	)
-	for _, absent := range []string{"build this?", "<h3>Profit Analysis</h3>"} {
-		if strings.Contains(body, absent) {
-			t.Fatalf("general plan grew a scoped block: %q present", absent)
-		}
+	if strings.Contains(body, "build this?") {
+		t.Fatal("general plan grew the one-pilot skill check")
 	}
 }

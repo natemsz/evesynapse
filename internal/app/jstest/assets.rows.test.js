@@ -144,7 +144,7 @@ test("initMatrixRows: data-row-sel routes clicks through its matching link and i
   row.querySelectorAll = function (sel) { return sel === "a[href]" ? [link] : []; };
   app.initMatrixRows({
     querySelectorAll(sel) {
-      return sel.indexOf("tr[data-row-sel][data-sel]") >= 0 ? [row] : [];
+      return sel.indexOf("[data-row-sel][data-sel]") >= 0 ? [row] : [];
     },
   });
   global.getSelection = function () { return { type: "Range", toString() { return "Blueprint"; } }; };

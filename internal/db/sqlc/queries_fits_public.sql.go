@@ -124,12 +124,12 @@ WHERE lf.is_public AND NOT lf.is_draft
   AND ($2::text = '' OR lf.name ILIKE '%' || $2::text || '%'
     OR COALESCE(NULLIF(st.name, ''), tn.name, '') ILIKE '%' || $2::text || '%'
     OR (SELECT c.name FROM characters c WHERE c.user_id = lf.user_id ORDER BY c.character_id LIMIT 1) ILIKE '%' || $2::text || '%')
-  AND ($3::text = '' OR EXISTS (
+  AND (COALESCE(cardinality($3::text[]), 0) = 0 OR EXISTS (
         SELECT 1 FROM jsonb_array_elements_text(
             CASE WHEN jsonb_typeof(lf.items_json::jsonb -> 'tags') = 'array' THEN lf.items_json::jsonb -> 'tags' ELSE '[]'::jsonb END) AS t(tag)
-        WHERE lower(t.tag) = lower($3::text)))
+        WHERE lower(t.tag) = ANY($3::text[])))
   AND ($4::text = '' OR (sg.category_id = 65) = ($4::text = 'structures'))
-  AND ($5::text = '' OR sg.name = $5::text)
+  AND (COALESCE(cardinality($5::text[]), 0) = 0 OR lower(sg.name) = ANY($5::text[]))
   AND ($6::text = '' OR COALESCE(NULLIF(st.name, ''), tn.name, '') ILIKE '%' || $6::text || '%')
   AND ($7::float8 <= 0 OR (lf.rating_count > 0 AND lf.rating_sum::float8 / lf.rating_count >= $7::float8))
   AND ($8::bigint <= 0 OR EXISTS (
@@ -151,10 +151,10 @@ WHERE lf.is_public AND NOT lf.is_draft
             SELECT 1 FROM jsonb_array_elements(
                 CASE WHEN jsonb_typeof(lf.items_json::jsonb -> 'items') = 'array' THEN lf.items_json::jsonb -> 'items' ELSE '[]'::jsonb END) AS it
             JOIN sde_type_attributes ma ON ma.type_id = (it->>'typeId')::bigint AND ma.attribute_id = 1692 AND ma.value = 2)))
-  AND ($13::text = '' OR EXISTS (
+  AND (COALESCE(cardinality($13::text[]), 0) = 0 OR EXISTS (
         SELECT 1 FROM jsonb_array_elements_text(
             CASE WHEN jsonb_typeof(lf.items_json::jsonb -> 'tags') = 'array' THEN lf.items_json::jsonb -> 'tags' ELSE '[]'::jsonb END) AS t(tag)
-        WHERE lower(t.tag) = lower($13::text)))
+        WHERE lower(t.tag) = ANY($13::text[])))
 ORDER BY
   CASE WHEN $14::text = 'rank' THEN public_fit_rank(lf.rating_sum, lf.rating_count, (SELECT public_fit_mean())) END DESC NULLS LAST,
   CASE WHEN $14::text = 'views' THEN lf.view_count END DESC NULLS LAST,
@@ -169,22 +169,22 @@ LIMIT $16::bigint OFFSET $15::bigint
 `
 
 type ListPublicFitsParams struct {
-	Sincedays int32   `json:"sincedays"`
-	Q         string  `json:"q"`
-	Role      string  `json:"role"`
-	Kind      string  `json:"kind"`
-	Hull      string  `json:"hull"`
-	Hullq     string  `json:"hullq"`
-	Minstars  float64 `json:"minstars"`
-	Include   int64   `json:"include"`
-	Exclude   int64   `json:"exclude"`
-	Faction   string  `json:"faction"`
-	Maxprice  float64 `json:"maxprice"`
-	Alpha     bool    `json:"alpha"`
-	Tag       string  `json:"tag"`
-	Sort      string  `json:"sort"`
-	Roffset   int64   `json:"roffset"`
-	Rlimit    int64   `json:"rlimit"`
+	Sincedays int32    `json:"sincedays"`
+	Q         string   `json:"q"`
+	Roles     []string `json:"roles"`
+	Kind      string   `json:"kind"`
+	Hulls     []string `json:"hulls"`
+	Hullq     string   `json:"hullq"`
+	Minstars  float64  `json:"minstars"`
+	Include   int64    `json:"include"`
+	Exclude   int64    `json:"exclude"`
+	Faction   string   `json:"faction"`
+	Maxprice  float64  `json:"maxprice"`
+	Alpha     bool     `json:"alpha"`
+	Tags      []string `json:"tags"`
+	Sort      string   `json:"sort"`
+	Roffset   int64    `json:"roffset"`
+	Rlimit    int64    `json:"rlimit"`
 }
 
 type ListPublicFitsRow struct {
@@ -229,9 +229,9 @@ func (q *Queries) ListPublicFits(ctx context.Context, arg ListPublicFitsParams) 
 	rows, err := q.db.Query(ctx, listPublicFits,
 		arg.Sincedays,
 		arg.Q,
-		arg.Role,
+		arg.Roles,
 		arg.Kind,
-		arg.Hull,
+		arg.Hulls,
 		arg.Hullq,
 		arg.Minstars,
 		arg.Include,
@@ -239,7 +239,7 @@ func (q *Queries) ListPublicFits(ctx context.Context, arg ListPublicFitsParams) 
 		arg.Faction,
 		arg.Maxprice,
 		arg.Alpha,
-		arg.Tag,
+		arg.Tags,
 		arg.Sort,
 		arg.Roffset,
 		arg.Rlimit,
@@ -508,7 +508,7 @@ FROM local_fittings lf,
 WHERE lf.is_public AND NOT lf.is_draft
 GROUP BY lower(t.tag)
 ORDER BY COUNT(DISTINCT lf.id) DESC, MIN(t.tag)
-LIMIT 30
+LIMIT 80
 `
 
 type PublicFitTagFacetsRow struct {

@@ -32,8 +32,8 @@ func TestAbyssalPriorFeatureSpecDropsLogM(t *testing.T) {
 	}
 
 	rolls := map[int64]float64{68: 440, 73: 3800}
-	vPooledSmall := abyssalExtractFeatures(pooledSpec, rolls, canonBase, 0.2, 0.3, 0, math.Log(10e6))
-	vPooledCap := abyssalExtractFeatures(pooledSpec, rolls, canonBase, 0.2, 0.3, 0, math.Log(5e9))
+	vPooledSmall := abyssalExtractFeatures(pooledSpec, rolls, canonBase, 0.2, 0.3, math.Log(10e6))
+	vPooledCap := abyssalExtractFeatures(pooledSpec, rolls, canonBase, 0.2, 0.3, math.Log(5e9))
 	if len(vPooledSmall) != len(pooledSpec.Monotone) {
 		t.Fatalf("pooled feature len = %d, want %d", len(vPooledSmall), len(pooledSpec.Monotone))
 	}
@@ -41,8 +41,8 @@ func TestAbyssalPriorFeatureSpecDropsLogM(t *testing.T) {
 		t.Fatalf("Tier-2 pooled spec should still include logM")
 	}
 
-	vSmall := abyssalExtractFeatures(priorSpec, rolls, canonBase, 0.2, 0.3, 0, math.Log(10e6))
-	vCapital := abyssalExtractFeatures(priorSpec, rolls, canonBase, 0.2, 0.3, 0, math.Log(5e9))
+	vSmall := abyssalExtractFeatures(priorSpec, rolls, canonBase, 0.2, 0.3, math.Log(10e6))
+	vCapital := abyssalExtractFeatures(priorSpec, rolls, canonBase, 0.2, 0.3, math.Log(5e9))
 	if len(vSmall) != len(priorSpec.Monotone) {
 		t.Fatalf("prior feature len = %d, want %d", len(vSmall), len(priorSpec.Monotone))
 	}
@@ -61,7 +61,7 @@ func TestAbyssalPriorFeatureSpecDropsLogM(t *testing.T) {
 		rows[i] = abyssalLearnRow{
 			ItemID:   int64(1000 + i),
 			IssuerID: int64(5000 + i),
-			X:        abyssalExtractFeatures(priorSpec, r, canonBase, zL, zL+0.1, 0, math.Log(10e6)),
+			X:        abyssalExtractFeatures(priorSpec, r, canonBase, zL, zL+0.1, math.Log(10e6)),
 			Y:        zL + 0.15 + 0.01*float64(i%5),
 			W:        1,
 			ZL:       zL,
@@ -112,35 +112,6 @@ func TestAbyssalPoolSubtypeSplitsMWDAndAfterburner(t *testing.T) {
 	)
 	if otherSub != "" {
 		t.Errorf("non-propulsion subtype = %q, want empty", otherSub)
-	}
-}
-
-func TestAbyssalPriorBeatsStandaloneGate(t *testing.T) {
-	standaloneGood := &abyssalLearned{Fit: abyssalFamilyFitRecord{UseModel: true, HasBacktest: true, MAEModel: 0.22}}
-	priorWorse := &abyssalLearned{Fit: abyssalFamilyFitRecord{UseModel: true, HasBacktest: true, MAEModel: 0.31}}
-	priorTie := &abyssalLearned{Fit: abyssalFamilyFitRecord{UseModel: true, HasBacktest: true, MAEModel: 0.22}}
-	priorBetter := &abyssalLearned{Fit: abyssalFamilyFitRecord{UseModel: true, HasBacktest: true, MAEModel: 0.19}}
-	standaloneFailedBetter := &abyssalLearned{Fit: abyssalFamilyFitRecord{UseModel: false, HasBacktest: true, MAEModel: 0.25}}
-	standaloneUnused := &abyssalLearned{Fit: abyssalFamilyFitRecord{UseModel: false, HasBacktest: false}}
-	priorUnused := &abyssalLearned{Fit: abyssalFamilyFitRecord{UseModel: false, HasBacktest: true, MAEModel: 0.10}}
-
-	if abyssalPriorBeatsStandalone(standaloneGood, priorWorse) {
-		t.Error("worse famPrior must not override standalone")
-	}
-	if abyssalPriorBeatsStandalone(standaloneGood, priorTie) {
-		t.Error("tied famPrior must not override standalone")
-	}
-	if !abyssalPriorBeatsStandalone(standaloneGood, priorBetter) {
-		t.Error("strictly better famPrior should be accepted")
-	}
-	if abyssalPriorBeatsStandalone(standaloneFailedBetter, priorWorse) {
-		t.Error("worse famPrior must NOT override standalone even when standalone failed the ladder gate")
-	}
-	if !abyssalPriorBeatsStandalone(standaloneUnused, priorWorse) {
-		t.Error("usable famPrior should be accepted when standalone has no backtest")
-	}
-	if abyssalPriorBeatsStandalone(standaloneUnused, priorUnused) {
-		t.Error("unusable famPrior must not be accepted")
 	}
 }
 
@@ -299,8 +270,9 @@ func TestAbyssalTypeFitTakesPrecedenceOverFamilyFit(t *testing.T) {
 		VALUES (47742, 'propulsion_module', 18, 12, 0, 3, NULL, NULL, NULL, false, $1, 'fp_500mn', 0, NULL, NULL)`,
 		now.Add(-time.Hour))
 
-	// 50MN MWD item page must show its own type_fit stats ("of this kind", 320 clean listings, High confidence),
-	// NOT the noisy family_fit (1,900 clean listings).
+	// 50MN MWD item page must show its own type_fit stats ("of this kind", 320
+	// clean listings, High confidence), NOT the noisy family_fit (1,900 clean
+	// listings).
 	code, mwdBody := getAnon(t, app, "/items/abyssal/970001/")
 	if code != http.StatusOK {
 		t.Fatalf("GET 50MN MWD status = %d", code)
@@ -310,14 +282,16 @@ func TestAbyssalTypeFitTakesPrecedenceOverFamilyFit(t *testing.T) {
 		t.Error("50MN MWD item page fell back to blended family_fit instead of abyssal_type_fit")
 	}
 
-	// 10MN AB (47741) has no abyssal_type_fit row, so it must fall back cleanly to abyssal_family_fit ("in this family").
+	// 10MN AB (47741) has no abyssal_type_fit row, so it must fall back
+	// cleanly to abyssal_family_fit ("in this family").
 	code, abBody := getAnon(t, app, "/items/abyssal/970002/")
 	if code != http.StatusOK {
 		t.Fatalf("GET 10MN AB status = %d", code)
 	}
 	mustContain(t, "10MN AB family_fit fallback", abBody, "1,900 clean listings in this family")
 
-	// 500MN MWD (47742) has an unusable thin type_fit row, so it must also fall back to abyssal_family_fit.
+	// 500MN MWD (47742) has an unusable thin type_fit row, so it must also
+	// fall back to abyssal_family_fit.
 	code, mwd500Body := getAnon(t, app, "/items/abyssal/970003/")
 	if code != http.StatusOK {
 		t.Fatalf("GET 500MN MWD status = %d", code)

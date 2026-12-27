@@ -25,7 +25,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -34,6 +33,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -149,16 +150,16 @@ func fitFight(f *gamelog.Fight, now time.Time) string {
 	}
 	for i := range f.Tackles {
 		t := &f.Tackles[i]
-		t.From, t.To = truncate(t.From, battleMaxNameLen), truncate(t.To, battleMaxNameLen)
+		t.From, t.To = module.Clip(t.From, battleMaxNameLen), module.Clip(t.To, battleMaxNameLen)
 	}
 	for i := range f.Parties {
 		p := &f.Parties[i]
-		p.Name, p.Hull, p.Ticker = truncate(p.Name, battleMaxNameLen), truncate(p.Hull, battleMaxNameLen), truncate(p.Ticker, 16)
+		p.Name, p.Hull, p.Ticker = module.Clip(p.Name, battleMaxNameLen), module.Clip(p.Hull, battleMaxNameLen), module.Clip(p.Ticker, 16)
 		if len(p.Weapons) > battleMaxWeapons {
 			p.Weapons = p.Weapons[:battleMaxWeapons]
 		}
 		for j := range p.Weapons {
-			p.Weapons[j].Weapon = truncate(p.Weapons[j].Weapon, battleMaxNameLen)
+			p.Weapons[j].Weapon = module.Clip(p.Weapons[j].Weapon, battleMaxNameLen)
 		}
 	}
 	return ""
@@ -409,7 +410,7 @@ func battleIngestText(t battleIngest) string {
 // body is read.
 func (app *Application) battleAPIGate(w http.ResponseWriter, r *http.Request, userID int64) (func(), bool) {
 	if why, wait := app.battleQueue().admit(userID, true, r.ContentLength, time.Now()); why != "" {
-		retryAfter(w, wait)
+		module.RetryAfter(w, wait)
 		intelAPIError(w, http.StatusTooManyRequests, why)
 		return nil, false
 	}
@@ -434,7 +435,7 @@ func (app *Application) handleAPIGameLog(w http.ResponseWriter, r *http.Request)
 	j.name = j.session
 	listener := gamelog.Listener(body)
 	if listener == "" {
-		listener = truncate(strings.TrimSpace(q.Get("listener")), battleMaxNameLen)
+		listener = module.Clip(strings.TrimSpace(q.Get("listener")), battleMaxNameLen)
 	}
 	charID := gamelog.SessionCharacter(j.session)
 	if listener == "" && charID == 0 {
@@ -449,7 +450,7 @@ func (app *Application) handleAPIGameLog(w http.ResponseWriter, r *http.Request)
 	j.charID, j.listener = id, name
 	ahead, why, wait := app.battleQueue().enqueue(j, time.Now())
 	if why != "" {
-		retryAfter(w, wait)
+		module.RetryAfter(w, wait)
 		intelAPIError(w, http.StatusServiceUnavailable, why)
 		return
 	}
@@ -459,11 +460,6 @@ func (app *Application) handleAPIGameLog(w http.ResponseWriter, r *http.Request)
 		Queued bool `json:"queued"`
 		Ahead  int  `json:"ahead"`
 	}{true, ahead})
-}
-
-// retryAfter sets Retry-After in whole seconds, at least one.
-func retryAfter(w http.ResponseWriter, d time.Duration) {
-	w.Header().Set("Retry-After", strconv.Itoa(max(1, int(d.Seconds()+0.999))))
 }
 
 // accountCharacterFor resolves a log's listener to one of the
@@ -599,7 +595,7 @@ func (app *Application) storeFight(ctx context.Context, userID, charID int64, f 
 		return 0, false, err
 	}
 	row, err := q.UpsertBattleFight(ctx, db.UpsertBattleFightParams{
-		UserID: userID, CharacterID: charID, Listener: f.Listener, SessionFile: truncate(f.Session, 64),
+		UserID: userID, CharacterID: charID, Listener: f.Listener, SessionFile: module.Clip(f.Session, 64),
 		StartedAt: f.Start.UTC(), EndedAt: f.End.UTC(),
 		DamageOut: dmgOut, DamageIn: dmgIn, RepsOut: repOut, RepsIn: repIn, CapIn: capIn,
 		PeakInDps: peak, PeakInAt: int32(peakAt), Pilots: int32(pilots),
@@ -608,7 +604,7 @@ func (app *Application) storeFight(ctx context.Context, userID, charID int64, f 
 	if err != nil {
 		return 0, false, err
 	}
-	if err := q.UpsertBattleFightSeries(ctx, db.UpsertBattleFightSeriesParams{FightID: row.ID, Series: string(series), Slices: string(slices), Aligned: string(aligned), AlignedAt: timeSet(now)}); err != nil {
+	if err := q.UpsertBattleFightSeries(ctx, db.UpsertBattleFightSeriesParams{FightID: row.ID, Series: string(series), Slices: string(slices), Aligned: string(aligned), AlignedAt: module.TimeSet(now)}); err != nil {
 		return 0, false, err
 	}
 	if err := q.DeleteBattleFightWeapons(ctx, row.ID); err != nil {
@@ -662,16 +658,3 @@ func (app *Application) storeFight(ctx context.Context, userID, charID int64, f 
 	}
 	return row.ID, row.Inserted, nil
 }
-
-// truncate cuts s to at most n bytes on a rune boundary.
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	for n > 0 && !utf8RuneStart(s[n]) {
-		n--
-	}
-	return s[:n]
-}
-
-func utf8RuneStart(b byte) bool { return b&0xC0 != 0x80 }

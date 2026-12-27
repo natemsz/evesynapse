@@ -1,28 +1,28 @@
 package buildplanner
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"html/template"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
-	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"evesynapse/internal/app/chainmap"
 	"evesynapse/internal/app/module"
 	"evesynapse/internal/buildplan"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
-	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/reactionplan"
 	"evesynapse/internal/tags"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -36,19 +36,10 @@ import (
 
 // plannerView is the Planner page body.
 type plannerView struct {
-	Warming  bool // planner tables empty: SDE industry import outstanding
-	Query    string
-	Searched bool
-	Fix      string // the corrected query the results answer when Query as typed found nothing
-	Results  []plannerResultRow
-	Notice   string // soft dead-end (pick can't be manufactured, plan too large)
-	Plan     *planView
-}
-
-// plannerResultRow is one product search hit.
-type plannerResultRow struct {
-	Name string
-	URL  string // /planner/?product=<type id>
+	Warming bool // planner tables empty: SDE industry import outstanding
+	Find    chainmap.Finder
+	Notice  string // soft dead-end (pick can't be manufactured, plan too large)
+	Plan    *planView
 }
 
 // planView is one computed build plan, display-ready.
@@ -62,12 +53,11 @@ type planView struct {
 	Market         string // "guide" (The Forge) | a region id
 	MarketName     string // "The Forge" | the picked region's name
 	SystemName     string
+	SystemNote     string // why the build system cannot build this, "" when it can
 	IndexLine      string
 	SlotsLine      string
 	TimeFactorNote string
-	OwnerNote      string // set when the plan spans characters (planOwnerNote)
-	VerdictText    string
-	VerdictCls     string
+	OwnerNote      string // set when the plan spans characters
 	FacilityNote   string
 	FeeTerms       string // "facility tax 0.25% · SCC surcharge 4%"
 	FacilityTaxPct string // the facility tax in use, as a percentage
@@ -78,10 +68,9 @@ type planView struct {
 	// SavedStructures the viewer's saved engineering complexes, and
 	// SavedStructure the one in use ("" for the presets).
 	Reactions       planReactionView
-	SavedStructures []plannerChoice
-	CorpStructures  []plannerChoice
+	SavedStructures []module.Option
+	CorpStructures  []module.Option
 	SavedStructure  string
-	HdrProfitCls    string
 	HdrLanded       string
 	HdrLandedSub    string
 	HdrValue        string
@@ -92,34 +81,24 @@ type planView struct {
 	Runs            int64
 	ProducedLine    string // "1,200 units (12 runs × 100 per run)"
 	StockNote       string // "Requirements are netted against everything your characters hold."
+	CountAssets     bool   // what the characters own is taken off what the plan needs
 	MaxRunNote      string // blueprint max production limit, "" when unknown
-	Skills          []string
-	Rows            []planRowView
-	MEInputs        []planMEInput
-	MESummary       string        // one-line rollup of MEInputs; "" when none
-	Shopping        []planRowView // reuses the row shape; only name/qty/price cells fill
-	ShoppingTotal   string        // "" when some lines are unpriced
-	TotalTime       string
-	ProductValue    string
-	Margin          string
-	MarginNote      string
-	PricesNote      string
+	Blueprints      []planBlueprintGroup
+	BlueprintNote   string // where the ME/TE figures start
+
+	// The ME and TE the reader set for every blueprint, "" for none.
+	SetME, SetTE string
 
 	// "Judge as" scoping (character or tag), empty/nil when the
 	// plan is judged generally: a skill check against the
-	// scope's trained skills and a worth-making verdict priced
-	// from the same stored sources as the rest of the page.
-	JudgeOptions []judgeOption
-	JudgeLabel   string // current scope's display name; "Everyone together" when general
+	// scope's trained skills.
+	JudgeOptions []module.Option
 	SkillsJudge  *skillsJudge
-	Verdict      *planVerdict
-}
 
-// judgeOption is one entry of the "Judge as" select.
-type judgeOption struct {
-	Value    string // "" | "char:<id>" | "tag:<name>"
-	Label    string
-	Selected bool
+	Breakdown chainmap.Breakdown // the pop-up behind the margin tile
+
+	root   *buildplan.Node // the full build, for the CSV
+	nameOf func(int64) string
 }
 
 // skillJudgeLine is one required skill held up against a scope.
@@ -139,83 +118,91 @@ type skillsJudge struct {
 	Tip      string // hover text for the glyph: coverage summary, or the short skills
 }
 
-// planVerdict is the worth-making economics of a scoped plan.
-type planVerdict struct {
-	Heading   string // "Worth it?, judged as …"
-	Cost      string // net buy cost after stock, "" when unpriceable
-	SellValue string // expected value of the output, "" when unknown
-	Profit    string // whole plan before job fees, "" unless both sides known
-	Fees      string // job fees of every build in the tree, "" when any is unknown
-	// ProfitAfterFees is the profit less the job fees, "" unless
-	// the profit and every fee are known; AfterFeesCls colours it.
-	ProfitAfterFees string
-	AfterFeesCls    string
-	ProfitPerRun    string
-	MarginPct       string
-	Incomplete      bool // some input price is missing
-	Note            string
-}
-
-// planRowView is one display row of the plan tree (or, with fewer
-// cells filled, of the shopping list).
-type planRowView struct {
-	Pad        int // indent in px (depth × 18)
-	Name       string
-	URL        string // item details page
-	Badge      string // "Build" | "Buy" | "Have"
-	Base       string // "×86 per run"
-	Need       string
-	Have       string
-	ToBuy      string
-	RunsLine   string // "3 runs → 300 produced"
-	ME         string // "10% (owned blueprint)"
-	Time       string
-	UnitPrice  string
-	LineCost   string
-	BvB        string // Buy-vs-build delta ("Build saves 1.2M" / "Buy saves 500K")
-	Note       string // surplus / cycle / covered-by-stock notes
-	SkillsLine string
-}
-
-// planMEInput is one blueprint's ME override field in the plan form.
-type planMEInput struct {
-	FieldName string // me_<blueprint type id>
-	Label     string // product built from this blueprint
-	Value     int
-	Source    string // engine MESource: "override" | "owned" | "assumed"
-}
-
-// planMESummary compresses the ME wall into one line: the
-// all-default case names the count, otherwise every non-default
-// blueprint is listed and the rest collapse into one tail.
-func planMESummary(inputs []planMEInput) string {
-	if len(inputs) == 0 {
-		return ""
+// runsLine writes a part's runs and, when they are split, over how many
+// jobs: "18 runs in 5 jobs" (plan.js has the same words).
+func runsLine(runs, jobs int64) string {
+	line := module.CountOf(runs, "run")
+	if jobs > 1 {
+		line += " in " + module.CountOf(jobs, "job")
 	}
-	var parts []string
-	rest := 0
-	restAssumed := true
-	for _, in := range inputs {
-		if in.Value != 0 {
-			parts = append(parts, in.Label+" at ME"+strconv.Itoa(in.Value)+" ("+in.Source+")")
+	return line
+}
+
+// planBlueprint is one blueprint's row in the ME/TE settings: the
+// figures the plan uses, and the ones it starts from.
+type planBlueprint struct {
+	ID      int64 // blueprint type ID, behind the me_ and te_ fields
+	Product string
+	ME, TE  int
+	Owned   bool
+	Own     buildplan.OwnedBlueprint
+}
+
+// planBlueprintGroup is the blueprints of one kind of product. The
+// first group is the planned product's own blueprint and has no name.
+type planBlueprintGroup struct {
+	Name string
+	Rows []planBlueprint
+	Open bool
+}
+
+// planBlueprintsOpen is the most blueprints the ME/TE settings list with
+// every group open. Past it a group opens when it holds a set figure.
+const planBlueprintsOpen = 12
+
+// planBlueprintGroups lists each blueprint the tree builds from once,
+// grouped by what it makes, and says whether any is owned. Reaction
+// formulas cannot be researched, so they are left out.
+func planBlueprintGroups(root *buildplan.Node, groups map[int64]string, in buildplan.Input, nameOf func(int64) string) (out []planBlueprintGroup, anyOwned bool) {
+	seen := map[int64]bool{}
+	at := map[string]int{}
+	buildplan.Walk(root, func(n *buildplan.Node) {
+		if n.Blueprint == nil || n.Blueprint.Reaction || seen[n.Blueprint.BlueprintTypeID] {
+			return
+		}
+		id := n.Blueprint.BlueprintTypeID
+		seen[id] = true
+		row := planBlueprint{ID: id, Product: nameOf(n.TypeID), ME: n.ME, TE: n.TE}
+		row.Own, row.Owned = in.Owned[id]
+		anyOwned = anyOwned || row.Owned
+		_, meSet := in.MEOverride[id]
+		_, teSet := in.TEOverride[id]
+		name := ""
+		if n != root {
+			name = cmp.Or(groups[n.TypeID], "Other")
+		}
+		i, ok := at[name]
+		if !ok {
+			i = len(out)
+			at[name] = i
+			out = append(out, planBlueprintGroup{Name: name})
+		}
+		out[i].Rows = append(out[i].Rows, row)
+		out[i].Open = out[i].Open || meSet || teSet
+	})
+	for i := range out {
+		out[i].Open = out[i].Open || len(seen) <= planBlueprintsOpen
+		slices.SortFunc(out[i].Rows, func(a, b planBlueprint) int { return cmp.Compare(a.Product, b.Product) })
+	}
+	slices.SortFunc(out, func(a, b planBlueprintGroup) int { return cmp.Compare(a.Name, b.Name) })
+	return out, anyOwned
+}
+
+// planEfficiencies reads the figures set for single blueprints: me_ or
+// te_ and the blueprint type ID. An empty box sets nothing.
+func planEfficiencies(q url.Values, prefix string, most float64) map[int64]int {
+	out := map[int64]int{}
+	for key := range q {
+		raw, ok := strings.CutPrefix(key, prefix)
+		if !ok {
 			continue
 		}
-		rest++
-		if in.Source != "assumed" {
-			restAssumed = false
+		id, err := strconv.ParseInt(raw, 10, 64)
+		if v, set := planNumber(q.Get(key), 0, most); set && err == nil {
+			out[id] = int(v)
 		}
 	}
-	if rest > 0 {
-		tail := strconv.Itoa(rest) + " at ME0"
-		if rest == len(inputs) {
-			tail = strconv.Itoa(rest) + " component" + humanize.PluralSuffix(rest) + " at ME0"
-		}
-		if restAssumed {
-			tail += " (assumed)"
-		}
-		parts = append(parts, tail)
-	}
-	return strings.Join(parts, ", ")
+	return out
 }
 
 // plannerMaxRunsInput clamps the runs form field; the node cap in
@@ -306,26 +293,30 @@ func (app *planner) page(w http.ResponseWriter, r *http.Request) {
 	}
 
 	q := r.URL.Query()
-	view.Query = strings.TrimSpace(q.Get("q"))
-	if view.Query != "" {
-		view.Searched = true
-		hits, err := app.queries.SearchManufacturableProducts(ctx, view.Query)
+	find := &view.Find
+	*find = chainmap.Finder{
+		Path: "/planner/", Param: "product", Suggest: "/items/search.json?pool=planner",
+		Hint: "Find something to build, e.g. Rifter", Label: "Product to build", Query: strings.TrimSpace(q.Get("q")),
+		NoMatch: "No manufacturable products match that name.", Browse: module.NavLink{Href: "/industry/", Label: "Blueprints"},
+		Tiles: []string{"Landed cost", "Market value", "Projected margin", "Elapsed time"},
+		Tabs:  []string{"Build tree", "Timeline", "Buy list", "Cost flow"},
+		Blank: "Search for a product above to see its build tree, timeline and buy list, or start from a blueprint you own on the",
+	}
+	if find.Query != "" {
+		hits, err := app.queries.SearchManufacturableProducts(ctx, find.Query)
 		if err == nil && len(hits) == 0 {
-			if fix, ok := app.deps.CorrectSearch(view.Query); ok {
+			if fix, ok := app.deps.CorrectSearch(find.Query); ok {
 				if hits, err = app.queries.SearchManufacturableProducts(ctx, fix); err == nil && len(hits) > 0 {
-					view.Fix = fix
+					find.Fix = fix
 				}
 			}
 		}
 		if err != nil {
-			logging.Errorf("planner: search %q: %v", view.Query, err)
+			logging.Errorf("planner: search %q: %v", find.Query, err)
 			data.Error = "Search failed; check the server log."
 		}
 		for _, hit := range hits {
-			view.Results = append(view.Results, plannerResultRow{
-				Name: hit.Name,
-				URL:  fmt.Sprintf("/planner/?product=%d", hit.TypeID),
-			})
+			find.Matches = append(find.Matches, module.NavLink{Label: hit.Name, Href: fmt.Sprintf("/planner/?product=%d", hit.TypeID)})
 		}
 	}
 
@@ -339,11 +330,11 @@ func (app *planner) page(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if r.URL.Query().Get("format") == "csv" && view.Plan != nil {
+	if q.Get("format") == "csv" && view.Plan != nil {
 		app.servePlannerCSV(w, view.Plan)
 		return
 	}
-	if r.URL.Query().Get("format") == "json" && view.Plan != nil && view.Plan.Payload != "" {
+	if q.Get("format") == "json" && view.Plan != nil && view.Plan.Payload != "" {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_, _ = w.Write([]byte(view.Plan.Payload))
 		return
@@ -351,39 +342,23 @@ func (app *planner) page(w http.ResponseWriter, r *http.Request) {
 	app.deps.Render(ctx, w, http.StatusOK, "planner.html", data)
 }
 
-// servePlannerCSV writes the build plan's material rows and
-// shopping list as a CSV download.
-func (app *planner) servePlannerCSV(w http.ResponseWriter, plan *planView) {
-	header := []string{"Item", "Per run", "Need", "Have", "To buy", "Build", "ME/TE", "Time", "Unit price", "Buy cost", "Buy vs build"}
-	rows := make([][]string, 0, len(plan.Rows)+len(plan.Shopping)+2)
-	for _, row := range plan.Rows {
-		rows = append(rows, []string{
-			row.Name,
-			row.Base,
-			row.Need,
-			row.Have,
-			row.ToBuy,
-			row.RunsLine,
-			row.ME,
-			row.Time,
-			row.UnitPrice,
-			row.LineCost,
-			row.BvB,
-		})
+// countsAssets is whether a plan takes what the characters own off what
+// it needs: the request's own choice, else the one the account made last.
+// The Reactions Planner's "Subtract hangar stock" is the same choice,
+// kept once for both.
+func (app *planner) countsAssets(ctx context.Context, q url.Values) bool {
+	userID := app.deps.UserID(ctx)
+	if !q.Has("hangar") {
+		pref, err := app.queries.GetUserReactionPrefs(ctx, userID)
+		return err != nil || pref.SubHangar
 	}
-	if len(plan.Shopping) > 0 {
-		rows = append(rows, []string{}) // blank separator
-		rows = append(rows, []string{"Shopping list", "Qty", "Unit price", "Line cost"})
-		for _, row := range plan.Shopping {
-			rows = append(rows, []string{
-				row.Name,
-				row.Need,
-				row.UnitPrice,
-				row.LineCost,
-			})
+	count := q.Get("hangar") != "0"
+	if userID > 0 && q.Get("save") == "1" {
+		if err := app.queries.SetSubtractsHangarStock(ctx, db.SetSubtractsHangarStockParams{UserID: userID, SubHangar: count}); err != nil {
+			logging.Errorf("planner: remember the assets choice of user %d: %v", userID, err)
 		}
 	}
-	app.deps.ServeCSV(w, "build-plan", header, rows)
+	return count
 }
 
 // buildPlanView runs the engine for one product pick and shapes
@@ -400,24 +375,16 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	}
 	structPick := app.planSavedStructure(ctx, q, allCharIDs)
 	runs := int64(1)
-	if raw := q.Get("runs"); raw != "" {
-		if n, err := strconv.ParseInt(raw, 10, 64); err == nil && n >= 1 {
-			runs = n
-		}
+	if n, ok := planNumber(q.Get("runs"), 1, plannerMaxRunsInput); ok {
+		runs = int64(n)
 	}
-	if runs > plannerMaxRunsInput {
-		runs = plannerMaxRunsInput
-	}
-	overrides := map[int64]int{}
-	for key, vals := range q {
-		if !strings.HasPrefix(key, "me_") || len(vals) == 0 {
-			continue
+	setForAll := func(name string, most float64) *int {
+		v, ok := planNumber(q.Get(name), 0, most)
+		if !ok {
+			return nil
 		}
-		bpID, err1 := strconv.ParseInt(strings.TrimPrefix(key, "me_"), 10, 64)
-		me, err2 := strconv.Atoi(vals[0])
-		if err1 == nil && err2 == nil && bpID > 0 && me >= 0 && me <= 10 {
-			overrides[bpID] = me
-		}
+		n := int(v)
+		return &n
 	}
 
 	src := &sdePlannerSource{app: app, ctx: ctx, memo: make(map[int64]*buildplan.Blueprint), none: make(map[int64]bool), reactions: q.Get("react") == "1"}
@@ -443,21 +410,24 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	}
 	scoped := app.plannerInputsForChars(ctx, inputChars)
 	owned, stock := scoped.Owned, scoped.Stock
-	// One expansion per plan. The price source is settled before
-	// it: a region needs only the type IDs of the blueprint
-	// closure, which the warm above already holds. Every figure
-	// on the page, in the CSV and in the plan data then comes from
-	// the one result. Plan prices resolve from the stored house
-	// sources (planPriceMap); job fees are charged on adjusted
-	// prices, whatever the market, so the fee base still comes
-	// from the guide.
+	// Owned blueprints set the ME and TE either way.
+	countAssets := app.countsAssets(ctx, q)
+	if !countAssets {
+		stock = nil
+	}
+	// The price source is settled before the plan is expanded: a
+	// region needs only the type IDs of the blueprint closure, which
+	// the warm above already holds. Every figure on the page, in the
+	// CSV and in the plan data then comes from the same expansions
+	// (expandPlan). Job fees are charged on adjusted prices,
+	// whatever the market, so the fee base comes from the guide.
 	guide := app.deps.ValuationPrices(ctx)
 	closure := src.closureTypes(productID)
-	prices, market, marketName, pricesNote := app.planMarket(ctx, q, closure, productID, app.planPriceMap(ctx, closure))
+	market := app.planMarket(ctx, q, closure, productID)
 	adjusted := planAdjustedMap(guide)
-	systemID, systemName, costIndex, indexKnown := app.planBuildSystem(ctx, q.Get("system"))
+	systemID, systemName, costIndex := app.planBuildSystem(ctx, q.Get("system"))
 	if structPick.HasSCIOverride {
-		costIndex, indexKnown = structPick.SCIOverride/100, true
+		costIndex = new(structPick.SCIOverride / 100)
 	}
 
 	meRig, teRig := q.Get("rig"), q.Get("rig")
@@ -466,24 +436,24 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	}
 	facMat, facTime, facCost, facNote, facStructure, facRig := app.planFacility(ctx, q.Get("structure"), meRig, teRig, systemID)
 	facTax, alphaClone, feeTerms := planJobTaxes(q, facStructure)
-	rxLevel, rxKnown := 5, false
-	if owner := planOwner(inputChars, app.deps.SessionCharacterID(ctx)); owner != nil {
-		if trained, ok := scoped.Skills[owner.CharacterID]; ok {
-			rxLevel, rxKnown = trained[reactionplan.ReactionsSkill], true
-		}
+	owner := planOwner(inputChars, app.deps.SessionCharacterID(ctx))
+	if scope.Kind == judgeAllV {
+		owner = &allVPilot
 	}
-	charIDs := make([]int64, 0, len(inputChars))
-	for _, c := range inputChars {
-		charIDs = append(charIDs, c.CharacterID)
-	}
-	rxView, rxFac := app.planReactions(ctx, q, charIDs, rxLevel, rxKnown)
+	rxLevel, rxKnown := scoped.reactionsLevel(owner)
+	rxView, rxFac := app.planReactions(ctx, q, allCharIDs, rxLevel, rxKnown)
+	crew := app.planCrewFor(ctx, q, src.memo, scoped, owner, inputChars)
 
-	res, err := buildplan.Build(src, productID, buildplan.Input{
+	in := buildplan.Input{
 		Runs:               runs,
-		MEOverride:         overrides,
+		MEOverride:         planEfficiencies(q, "me_", 10),
+		TEOverride:         planEfficiencies(q, "te_", 20),
 		Owned:              owned,
+		MEAll:              setForAll("me", 10),
+		TEAll:              setForAll("te", 20),
 		Stock:              stock,
-		Prices:             prices,
+		Prices:             market.Prices,
+		Orders:             market.Orders,
 		CostIndex:          costIndex,
 		Adjusted:           adjusted,
 		FacilityMatFactor:  facMat,
@@ -492,30 +462,28 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 		FacilityTax:        facTax,
 		AlphaClone:         alphaClone,
 		Reaction:           rxFac,
-	})
-	if errors.Is(err, buildplan.ErrNotManufacturable) {
-		return nil, "That item has no manufacturing blueprint in the local data, so it can't be planned."
+		SkillTime:          crew.Pilots[0].Time,
 	}
-	if err != nil {
+	trees, err := expandPlan(src, productID, in, crew, q)
+	switch {
+	case errors.Is(err, buildplan.ErrNotManufacturable):
+		return nil, "That item has no manufacturing blueprint in the local data, so it can't be planned."
+	case errors.Is(err, buildplan.ErrTooLarge):
+		return nil, "That plan is too large to lay out."
+	case err != nil:
 		logging.Errorf("planner: build plan for product %d: %v", productID, err)
 		return nil, "That plan couldn't be computed; check the server log."
-	}
-	if res.TooLarge {
-		return nil, "That plan is too large to lay out."
 	}
 
 	// Names for everything on screen: tree items, shopping items,
 	// blueprints, skills.
-	ids := []int64{productID}
-	buildplan.Walk(res.Root, func(n *buildplan.Node) {
-		ids = append(ids, n.TypeID)
-		if n.Blueprint != nil {
-			ids = append(ids, n.Blueprint.BlueprintTypeID)
-			for _, s := range n.Blueprint.Skills {
-				ids = append(ids, s.TypeID)
-			}
+	ids := slices.Clone(closure)
+	for _, bp := range src.memo {
+		ids = append(ids, bp.BlueprintTypeID)
+		for _, s := range bp.Skills {
+			ids = append(ids, s.TypeID)
 		}
-	})
+	}
 	names := app.deps.CachedTypeNames(ctx, ids)
 	nameOf := func(id int64) string {
 		if n, ok := names[id]; ok && n != "" {
@@ -524,53 +492,50 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 		return fmt.Sprintf("Type #%d", id)
 	}
 
-	root := res.Root
+	root := trees.Full
 	rootBP := root.Blueprint
 	view := &planView{
 		ProductTypeID: productID,
 		ProductName:   nameOf(productID),
 		Runs:          runs,
+		root:          root,
+		nameOf:        nameOf,
 	}
 	if rootBP != nil {
 		view.BlueprintName = nameOf(rootBP.BlueprintTypeID)
 		perRun := buildplan.QuantityPerRun(rootBP)
 		if perRun > 1 {
-			view.ProducedLine = fmt.Sprintf("%s units (%s runs × %s per run)",
-				esi.FormatInt(root.ProducedQty), esi.FormatInt(root.Runs), esi.FormatInt(perRun))
+			view.ProducedLine = fmt.Sprintf("%s (%s × %s per run)",
+				module.CountOf(root.ProducedQty, "unit"), module.CountOf(root.Runs, "run"), esi.FormatInt(perRun))
 		} else {
-			view.ProducedLine = fmt.Sprintf("%s units (%s runs)", esi.FormatInt(root.ProducedQty), esi.FormatInt(root.Runs))
+			view.ProducedLine = fmt.Sprintf("%s (%s)", module.CountOf(root.ProducedQty, "unit"), module.CountOf(root.Runs, "run"))
 		}
 		if rootBP.MaxProductionLimit > 0 {
-			view.MaxRunNote = fmt.Sprintf("Blueprint max production limit: %s runs", esi.FormatInt(rootBP.MaxProductionLimit))
-		}
-		for _, s := range rootBP.Skills {
-			view.Skills = append(view.Skills, fmt.Sprintf("%s %s", nameOf(s.TypeID), esi.RomanLevel(int(s.Level))))
+			view.MaxRunNote = "Blueprint max production limit: " + module.CountOf(rootBP.MaxProductionLimit, "run")
 		}
 	}
-	if scope.active() {
+	view.CountAssets = countAssets
+	if !countAssets {
+		view.StockNote = "Your assets are not counted: everything in this plan is built or bought."
+	} else if scope.active() {
 		view.StockNote = scopeStockNote(scope, scoped)
 	} else if len(stock) > 0 {
 		view.StockNote = "Requirements are net of everything your linked characters currently hold."
 	}
 	view.JudgeOptions = judgeOptions
-	view.JudgeLabel = "Everyone together"
-	if scope.active() {
-		view.JudgeLabel = scope.Label
-	}
 	if scope.active() {
 		view.SkillsJudge = judgeSkills(scope, scoped, requiredSkillLevels(root), nameOf)
-		view.Verdict = planVerdictFor(res, prices, productID)
 	}
 
 	// The header figures come from this payload, so the page
 	// carries it too (planner.html, #plan-data): plan.js reads it
 	// there and never asks for the plan a second time.
+	groups := app.planTypeGroups(ctx, slices.Collect(maps.Keys(names)))
 	payload, meta := app.buildPlanPayloadView(ctx, planPayloadArgs{
-		Query: q, Result: res, Prices: prices,
-		Market: market, MarketName: marketName, PricesNote: pricesNote,
-		Stock: stock, Scoped: scoped, Chars: inputChars, ProductID: productID,
-		SystemID: systemID, SystemName: systemName, Index: costIndex, IndexKnown: indexKnown,
-		NameOf: nameOf,
+		Query: q, Trees: trees, Pricing: market,
+		Scoped: scoped, Chars: inputChars, Crew: crew, ProductID: productID,
+		SystemID: systemID, SystemName: systemName, Index: costIndex,
+		NameOf: nameOf, Groups: groups,
 	})
 	view.Payload = payload
 	view.Meta = meta
@@ -578,24 +543,21 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	view.Market = meta.Market
 	view.MarketName = meta.MarketName
 	view.SystemName = meta.SystemName
+	view.SystemNote = app.supercapitalNote(ctx, view.ProductName, groups[productID], systemID, systemName)
 	if meta.IndexKnown {
 		view.IndexLine = strconv.FormatFloat(meta.IndexPct, 'f', 2, 64) + "%"
 	} else {
 		view.IndexLine = "unknown"
 	}
-	view.SlotsLine = strconv.Itoa(meta.Slots) + " slot"
-	if meta.Slots != 1 {
-		view.SlotsLine += "s"
-	}
+	view.SlotsLine = module.CountOf(int64(meta.Slots), "slot")
 	if rxView.On {
-		view.SlotsLine += " · " + strconv.Itoa(meta.RxSlots) + " reaction slot"
-		if meta.RxSlots != 1 {
-			view.SlotsLine += "s"
-		}
+		view.SlotsLine += " · " + module.CountOf(int64(meta.RxSlots), "reaction slot")
 	}
-	view.TimeFactorNote = meta.TimeNote
+	if meta.Split {
+		view.SlotsLine += " · long jobs split"
+	}
+	view.TimeFactorNote = crew.TimeNote
 	view.OwnerNote = meta.OwnerNote
-	view.VerdictText, view.VerdictCls = planVerdictLine(meta)
 	view.FacilityNote = facNote
 	view.FeeTerms = feeTerms
 	view.FacilityTaxPct = strconv.FormatFloat(facTax*100, 'f', -1, 64)
@@ -604,169 +566,37 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	view.RigTier = facRig
 	view.Reactions = rxView
 	view.SavedStructures, view.CorpStructures, view.SavedStructure = structPick.SavedChoices, structPick.CorpChoices, structPick.Name
-	if meta.Optimized.ProfKnown {
-		switch {
-		case meta.Optimized.Profit > 0:
-			view.HdrProfitCls = "pos"
-		case meta.Optimized.Profit < 0:
-			view.HdrProfitCls = "neg"
-		}
-	}
 	view.HdrLanded, view.HdrLandedSub, view.HdrValue, view.HdrMargin, view.HdrMarginSub, view.HdrElapsed, view.HdrElapsedSub = planHeaderLines(meta)
+	view.Breakdown = planBreakdown(meta, &meta.Optimized)
 
-	// Flatten the tree; collect the ME inputs once per blueprint.
-	seenME := make(map[int64]bool)
-	buildplan.Walk(root, func(n *buildplan.Node) {
-		view.Rows = append(view.Rows, planRow(n, nameOf))
-		if n.Blueprint != nil && !seenME[n.Blueprint.BlueprintTypeID] {
-			seenME[n.Blueprint.BlueprintTypeID] = true
-			view.MEInputs = append(view.MEInputs, planMEInput{
-				FieldName: fmt.Sprintf("me_%d", n.Blueprint.BlueprintTypeID),
-				Label:     nameOf(n.TypeID),
-				Value:     n.ME,
-				Source:    n.MESource,
-			})
-		}
-	})
-	sort.Slice(view.MEInputs, func(i, j int) bool { return view.MEInputs[i].Label < view.MEInputs[j].Label })
-	view.MESummary = planMESummary(view.MEInputs)
-
-	// The shopping list (CSV) is the full build's, each line priced by
-	// walking the sell orders for its quantity (planFinishPreset), so it
-	// matches the list the page draws.
-	var shopTotal int64
-	unpriced := 0
-	for _, line := range meta.Full.Shopping {
-		row := planRowView{
-			Name: line.Name,
-			URL:  fmt.Sprintf("/items/type/%d/", line.TypeID),
-			Need: esi.FormatInt(line.Qty),
-		}
-		if line.Known {
-			row.UnitPrice = isk(float64(line.Unit) / 100)
-			row.LineCost = isk(float64(line.Cost) / 100)
-			shopTotal += line.Cost
-		} else {
-			row.UnitPrice = "no price data"
-			unpriced++
-		}
-		view.Shopping = append(view.Shopping, row)
+	blueprints, anyOwned := planBlueprintGroups(root, groups, in, nameOf)
+	view.Blueprints = blueprints
+	view.BlueprintNote = "Your own blueprints start at their real ME and TE, the rest at 0."
+	if !anyOwned {
+		view.BlueprintNote = "None of these blueprints are owned by " + cmp.Or(scope.Label, "your characters") + ", so each starts at 0."
 	}
-	sort.Slice(view.Shopping, func(i, j int) bool { return view.Shopping[i].Name < view.Shopping[j].Name })
-
-	view.TotalTime = humanize.Duration(time.Duration(res.TotalSeconds) * time.Second)
-
-	if unpriced > 0 {
-		view.PricesNote = fmt.Sprintf("Shopping lines walk the sell orders for their quantity; %d have no price data, so totals are partial.", unpriced)
-	} else {
-		view.PricesNote = "Shopping lines walk the sell orders for their quantity."
-		view.ShoppingTotal = isk(float64(shopTotal) / 100)
+	if in.MEAll != nil {
+		view.SetME = strconv.Itoa(*in.MEAll)
 	}
-
-	// The margin stands on the tree priced at best sell (the buy
-	// cost the tree rolled up), not on the walked shopping list.
-	buyTotal := root.LineCost
-
-	if p, ok := buildplan.UnitPrice(prices, productID); ok {
-		value := p * float64(root.ProducedQty)
-		view.ProductValue = isk(value)
-		if root.CostComplete && res.UnpricedLines == 0 && value > 0 {
-			margin := value - buyTotal
-			view.Margin = isk(margin)
-			view.MarginNote = fmt.Sprintf("%.1f%% of market value", margin/value*100)
-		} else if root.CostComplete && res.UnpricedLines == 0 && value <= 0 {
-			view.MarginNote = "No margin to compute at a zero market value."
-		} else {
-			view.MarginNote = "Margin needs a full buy cost; some prices are missing."
-		}
-	} else {
-		view.MarginNote = "No market price for the finished product yet, so no margin to show."
+	if in.TEAll != nil {
+		view.SetTE = strconv.Itoa(*in.TEAll)
 	}
 
 	return view, ""
 }
 
-// isk formats a float as a template-ready price string.
-func isk(f float64) string {
-	return esi.FormatISK(f) + " ISK"
-}
-
-// planRow shapes one engine node for the tree table.
-func planRow(n *buildplan.Node, nameOf func(int64) string) planRowView {
-	row := planRowView{
-		Pad:  n.Depth * 18,
-		Name: nameOf(n.TypeID),
-		URL:  fmt.Sprintf("/items/type/%d/", n.TypeID),
-		Need: esi.FormatInt(n.RequiredQty),
-	}
-	if n.BasePerRun > 0 {
-		row.Base = "×" + esi.FormatInt(n.BasePerRun)
-	}
-	if n.Have > 0 {
-		row.Have = esi.FormatInt(n.Have)
-	}
+// coveredBy says what covers a part nobody has to make or buy: the
+// stock on hand, what another job of the plan leaves over, or both
+// (plan.js coveredBy).
+func coveredBy(have, spare int64) string {
 	switch {
-	case n.Blueprint != nil:
-		row.Badge = "Build"
-		row.RunsLine = fmt.Sprintf("%s runs → %s", esi.FormatInt(n.Runs), esi.FormatInt(n.ProducedQty))
-		switch n.MESource {
-		case "owned":
-			row.ME = fmt.Sprintf("ME %d%% · TE %d%% (owned blueprint)", n.ME, n.TE)
-		case "override":
-			row.ME = fmt.Sprintf("ME %d%% · TE %d%% (your override)", n.ME, n.TE)
-		default:
-			row.ME = fmt.Sprintf("ME %d%% (assumed unresearched)", n.ME)
-		}
-		row.Time = humanize.Duration(time.Duration(n.TimeSeconds) * time.Second)
-		if len(n.Blueprint.Skills) > 0 {
-			parts := make([]string, 0, len(n.Blueprint.Skills))
-			for _, s := range n.Blueprint.Skills {
-				parts = append(parts, fmt.Sprintf("%s %s", nameOf(s.TypeID), esi.RomanLevel(int(s.Level))))
-			}
-			row.SkillsLine = "Requires " + strings.Join(parts, ", ")
-		}
-		var notes []string
-		if n.SurplusQty > 0 {
-			notes = append(notes, fmt.Sprintf("%s left over", esi.FormatInt(n.SurplusQty)))
-		}
-		if n.Shortfall <= 0 {
-			notes = append(notes, "covered by stock on hand")
-		}
-		row.Note = strings.Join(notes, " · ")
-		if n.CostComplete {
-			row.LineCost = isk(n.LineCost)
-		} else {
-			row.LineCost = "partial"
-		}
-		// Per-node buy-vs-build delta.
-		if n.BvBApplicable && n.PriceKnown {
-			if n.BvBDelta > 0 {
-				row.BvB = "Build saves " + isk(n.BvBDelta)
-			} else if n.BvBDelta < 0 {
-				row.BvB = "Buy saves " + isk(-n.BvBDelta)
-			} else {
-				row.BvB = "Even"
-			}
-		}
-	case n.Shortfall <= 0:
-		row.Badge = "Have"
-		row.Note = "covered by stock on hand"
+	case spare <= 0:
+		return "covered by stock"
+	case have > 0:
+		return "covered by stock and another job's leftovers"
 	default:
-		row.Badge = "Buy"
-		row.ToBuy = esi.FormatInt(n.Shortfall)
-		if n.PriceKnown {
-			row.UnitPrice = isk(n.UnitPrice)
-			row.LineCost = isk(n.LineCost)
-		} else {
-			row.UnitPrice = "no price data"
-		}
-		if n.Cycle {
-			row.Note = "part of a build cycle, buy it"
-		} else if n.DepthCapped {
-			row.Note = "chain cut off here, buy it"
-		}
+		return "left over from another job in this plan"
 	}
-	return row
 }
 
 // sdePlannerSource resolves blueprints from the local SDE tables,
@@ -999,6 +829,35 @@ type plannerScopeData struct {
 	Skills       map[int64]map[int64]int
 }
 
+// allVPilot stands in for a pilot with every skill at V. It is no
+// character on file and owns nothing.
+var allVPilot = db.Character{Name: "All V pilot"}
+
+// hasSkills reports whether a pilot's skills are on file.
+func (d plannerScopeData) hasSkills(ch *db.Character) bool {
+	return ch == &allVPilot || (ch != nil && d.Skills[ch.CharacterID] != nil)
+}
+
+// level is one pilot's trained level in a skill, 0 without a pilot.
+func (d plannerScopeData) level(ch *db.Character, skillID int64) int {
+	switch ch {
+	case nil:
+		return 0
+	case &allVPilot:
+		return 5
+	}
+	return d.Skills[ch.CharacterID][skillID]
+}
+
+// reactionsLevel is a pilot's Reactions skill, V when their skills are not
+// on file.
+func (d plannerScopeData) reactionsLevel(ch *db.Character) (level int, known bool) {
+	if !d.hasSkills(ch) {
+		return 5, false
+	}
+	return d.level(ch, reactionplan.ReactionsSkill), true
+}
+
 // plannerInputsForChars aggregates owned blueprints (best copy
 // per blueprint type), total stockpile, and trained skills over
 // exactly the given characters, the whole account for the
@@ -1015,7 +874,9 @@ func (app *planner) plannerInputsForChars(ctx context.Context, chars []db.Charac
 		me, te   int
 	}
 	best := make(map[int64]ownedBest)
+	copies := make(map[int64]int64)
 	consider := func(bp esi.Blueprint) {
+		copies[bp.TypeID] += max(1, int64(bp.Quantity)) // a stack of originals has its count
 		cand := ownedBest{
 			original: bp.Quantity == -1, // ESI: -1 original, -2 copy
 			me:       int(bp.MaterialEfficiency),
@@ -1040,13 +901,13 @@ func (app *planner) plannerInputsForChars(ctx context.Context, chars []db.Charac
 
 	for _, ch := range chars {
 		var bps esi.Blueprints
-		if app.deps.LoadCorpSnapshot(ctx, ch.CharacterID, esi.SnapBlueprints, &bps) {
+		if app.deps.LoadSnapshot(ctx, ch.CharacterID, esi.SnapBlueprints, &bps) {
 			for _, bp := range bps {
 				consider(bp)
 			}
 		}
 		var assets []esi.Asset
-		if app.deps.LoadCorpSnapshot(ctx, ch.CharacterID, esi.SnapAssets, &assets) {
+		if app.deps.LoadSnapshot(ctx, ch.CharacterID, esi.SnapAssets, &assets) {
 			data.AssetsLoaded++
 			for _, a := range assets {
 				if a.Quantity > 0 {
@@ -1055,7 +916,7 @@ func (app *planner) plannerInputsForChars(ctx context.Context, chars []db.Charac
 			}
 		}
 		var skills esi.Skills
-		if app.deps.LoadCorpSnapshot(ctx, ch.CharacterID, esi.SnapSkills, &skills) {
+		if app.deps.LoadSnapshot(ctx, ch.CharacterID, esi.SnapSkills, &skills) {
 			trained := make(map[int64]int, len(skills.Skills))
 			for _, s := range skills.Skills {
 				trained[s.SkillID] = s.TrainedSkillLevel
@@ -1064,7 +925,7 @@ func (app *planner) plannerInputsForChars(ctx context.Context, chars []db.Charac
 		}
 	}
 	for typeID, b := range best {
-		data.Owned[typeID] = buildplan.OwnedBlueprint{ME: b.me, TE: b.te}
+		data.Owned[typeID] = buildplan.OwnedBlueprint{ME: b.me, TE: b.te, Copies: copies[typeID]}
 	}
 	return data
 }
@@ -1084,10 +945,6 @@ func (s judgeScope) active() bool { return s.Kind == judgeAllV || (s.Kind != "" 
 // anonymous visitor's plans are judged as, and a pick for everyone.
 const judgeAllV = "allv"
 
-// resolveJudgeScope validates a raw `judge` parameter against
-// the account and builds the picker's options with the current
-// pick marked. Anything stale or foreign degrades to the
-// general view, never an empty judgment.
 func defaultJudgeParam(chars []db.Character, actingID int64) string {
 	for _, ch := range chars {
 		if ch.CharacterID == actingID {
@@ -1100,12 +957,16 @@ func defaultJudgeParam(chars []db.Character, actingID int64) string {
 	return judgeAllV
 }
 
-func resolveJudgeScope(raw string, chars []db.Character) (judgeScope, []judgeOption) {
+// resolveJudgeScope validates a raw `judge` parameter against
+// the account and builds the picker's options with the current
+// pick marked. Anything stale or foreign degrades to the
+// general view, never an empty judgment.
+func resolveJudgeScope(raw string, chars []db.Character) (judgeScope, []module.Option) {
 	scope := judgeScope{}
 	selected := ""
 	switch {
 	case raw == judgeAllV:
-		scope = judgeScope{Kind: judgeAllV, Label: "All V pilot"}
+		scope = judgeScope{Kind: judgeAllV, Label: allVPilot.Name}
 		selected = raw
 	case strings.HasPrefix(raw, "char:"):
 		if id, err := strconv.ParseInt(strings.TrimPrefix(raw, "char:"), 10, 64); err == nil && id > 0 {
@@ -1130,14 +991,14 @@ func resolveJudgeScope(raw string, chars []db.Character) (judgeScope, []judgeOpt
 		}
 	}
 
-	options := []judgeOption{{Value: "", Label: "Everyone together"}, {Value: judgeAllV, Label: "All V pilot", Selected: selected == judgeAllV}}
+	options := []module.Option{{Value: "", Label: "Everyone together", Selected: selected == ""}, {Value: judgeAllV, Label: allVPilot.Name, Selected: selected == judgeAllV}}
 	for _, ch := range chars {
 		value := "char:" + strconv.FormatInt(ch.CharacterID, 10)
-		options = append(options, judgeOption{Value: value, Label: ch.Name, Selected: value == selected})
+		options = append(options, module.Option{Value: value, Label: ch.Name, Selected: value == selected})
 	}
 	for _, tag := range tags.InUse(chars) {
 		value := "tag:" + tag
-		options = append(options, judgeOption{Value: value, Label: "Tag: " + tag, Selected: value == selected})
+		options = append(options, module.Option{Value: value, Label: "Tag: " + tag, Selected: value == selected})
 	}
 	return scope, options
 }
@@ -1237,7 +1098,7 @@ func judgeSkills(scope judgeScope, data plannerScopeData, reqs map[int64]int64, 
 	for id := range reqs {
 		ids = append(ids, id)
 	}
-	sort.Slice(ids, func(i, j int) bool { return nameOf(ids[i]) < nameOf(ids[j]) })
+	slices.SortFunc(ids, func(a, b int64) int { return cmp.Compare(nameOf(a), nameOf(b)) })
 
 	judge.CanBuild = true
 	var short []string
@@ -1284,73 +1145,4 @@ func judgeSkills(scope judgeScope, data plannerScopeData, reqs map[int64]int64, 
 		}
 	}
 	return judge
-}
-
-// planVerdictFor prices a scoped plan's judgement: the net buy
-// cost after stock against the expected sell value of what
-// comes out. Unknown prices stay unknown, the verdict says so
-// instead of pricing missing inputs at zero.
-func planVerdictFor(res *buildplan.Result, prices map[int64]esi.MarketPrice, productID int64) *planVerdict {
-	root := res.Root
-	verdict := &planVerdict{Heading: "Profit Analysis"}
-	var notes []string
-
-	if fees, ok := planJobFees(root); ok {
-		verdict.Fees = isk(fees)
-	}
-	costKnown := root.CostComplete && res.UnpricedLines == 0
-	if costKnown {
-		verdict.Cost = isk(root.LineCost)
-	} else if res.UnpricedLines > 0 {
-		verdict.Incomplete = true
-		notes = append(notes, fmt.Sprintf("Prices incomplete: %d shopping items have no price yet, so a profit figure would be a guess.", res.UnpricedLines))
-	}
-
-	if p, ok := buildplan.UnitPrice(prices, productID); ok {
-		value := p * float64(root.ProducedQty)
-		verdict.SellValue = isk(value)
-		if costKnown && value > 0 {
-			profit := value - root.LineCost
-			verdict.Profit = isk(profit)
-			// Per run and the margin follow the profit after fees
-			// when every fee is known, before fees otherwise.
-			net := profit
-			if fees, ok := planJobFees(root); ok {
-				net = profit - fees
-				verdict.ProfitAfterFees = isk(net)
-				switch {
-				case net > 0:
-					verdict.AfterFeesCls = "pos"
-				case net < 0:
-					verdict.AfterFeesCls = "neg"
-				}
-			}
-			if root.Runs > 0 {
-				verdict.ProfitPerRun = isk(net / float64(root.Runs))
-			}
-			verdict.MarginPct = fmt.Sprintf("%.1f%% of the sell value", net/value*100)
-		}
-	} else {
-		notes = append(notes, "No market price for the finished item yet, so there's no sell value to judge against.")
-	}
-	verdict.Note = strings.Join(notes, " ")
-	return verdict
-}
-
-// planJobFees sums the installation fee of every build in the tree
-// (the full build the cash view describes). ok is false when any
-// build's fee is unknown: a partial sum would read as a real total.
-func planJobFees(root *buildplan.Node) (float64, bool) {
-	total, ok := 0.0, true
-	buildplan.Walk(root, func(n *buildplan.Node) {
-		if n.Blueprint == nil || n.Cycle || n.Runs <= 0 {
-			return
-		}
-		if !n.JobKnown {
-			ok = false
-			return
-		}
-		total += n.JobCost
-	})
-	return total, ok
 }

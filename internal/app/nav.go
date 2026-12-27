@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"evesynapse/internal/app/module"
+	"evesynapse/internal/standing"
 )
 
 // ---------------------------------------------------------------------------
@@ -14,15 +15,6 @@ import (
 // category menus and the tab strip under each page's title both
 // render from it, so the two can never disagree.
 // ---------------------------------------------------------------------------
-
-// navEntry is one page in a section's nav: its link, its label, and
-// the template files that count as being on it (a list page and its
-// detail page can share one entry).
-type navEntry struct {
-	Href  string
-	Label string
-	Pages []string
-}
 
 var (
 	registeredModules []module.Module
@@ -41,7 +33,6 @@ func registerModules(modules []module.Module) {
 		registeredModules = append(registeredModules, m)
 		for _, sec := range m.Nav {
 			for _, e := range sec.Entries {
-				entry := navEntry{Href: e.Href, Label: e.Label, Pages: e.Pages}
 				list := sectionNav[sec.Section]
 				at := len(list)
 				for i, existing := range list {
@@ -50,10 +41,7 @@ func registerModules(modules []module.Module) {
 						break
 					}
 				}
-				list = append(list, navEntry{})
-				copy(list[at+1:], list[at:])
-				list[at] = entry
-				sectionNav[sec.Section] = list
+				sectionNav[sec.Section] = slices.Insert(list, at, e)
 			}
 		}
 		for _, p := range m.Pages {
@@ -90,67 +78,67 @@ func moduleCompiledIn(id string) bool {
 
 // sectionNav is every nav category's pages, in menu order. The keys
 // are the section keys sectionForPage returns.
-var sectionNav = map[string][]navEntry{
+var sectionNav = map[string][]module.NavEntry{
 	"pilot": {
-		{"/character/", "Overview", []string{"character.html"}},
-		{"/characters/", "Characters", []string{"characters.html"}},
-		{"/assets/", "Assets", []string{"assets.html"}},
-		{"/killmails/", "Killmails", []string{"killmails.html"}},
+		{Href: "/character/", Label: "Overview", Pages: []string{"character.html"}},
+		{Href: "/characters/", Label: "Characters", Pages: []string{"characters.html"}},
+		{Href: "/assets/", Label: "Assets", Pages: []string{"assets.html"}},
+		{Href: "/profit/", Label: "Profit Analysis", Pages: []string{"profit.html", "profit_blueprint.html"}},
+		{Href: "/killmails/", Label: "Killmails", Pages: []string{"killmails.html"}},
 	},
 	"fitting": {},
 	"industry": {
-		{"/industry/", "Blueprints", []string{"industry.html"}},
-		{"/industry/jobs/", "My Jobs", []string{"industry_jobs.html"}},
-		{"/industry/mining/", "Mining Ledger", []string{"industry_mining.html"}},
-		{"/industry/structures/", "My Structures", []string{"industry_structures.html"}},
-		{"/planets/", "My Colonies", []string{"planets.html"}},
+		{Href: "/industry/", Label: "Blueprints", Pages: []string{"industry.html"}},
+		{Href: "/industry/jobs/", Label: "My Jobs", Pages: []string{"industry_jobs.html"}},
+		{Href: "/industry/mining/", Label: "Mining Ledger", Pages: []string{"industry_mining.html"}},
+		{Href: "/industry/structures/", Label: "My Structures", Pages: []string{"industry_structures.html"}},
+		{Href: "/planets/", Label: "My Colonies", Pages: []string{"planets.html"}},
 	},
 	"market": {
-		{"/market/", "Market", []string{"market.html"}},
-		{"/market/trends/", "Trends", []string{"market_trends.html"}},
-		{"/market/lp/", "LP Store", []string{"market_lp.html"}},
-		{"/market/baskets/", "Baskets", []string{"market_baskets.html", "market_basket.html"}},
-		{"/profit/", "Profit Analysis", []string{"profit.html", "profit_blueprint.html"}},
+		{Href: "/market/", Label: "Market", Pages: []string{"market.html"}},
+		{Href: "/market/trends/", Label: "Trends", Pages: []string{"market_trends.html"}},
+		{Href: "/market/lp/", Label: "LP Store", Pages: []string{"market_lp.html"}},
+		{Href: "/market/baskets/", Label: "Baskets", Pages: []string{"market_baskets.html", "market_basket.html"}},
 	},
 	"corporation": {
-		{"/corporations/", "Overview", []string{"corporations.html"}},
-		{"/corporations/killmails/", "Killmails", []string{"killmails.html"}},
-		{"/corporations/settings/", "Settings", []string{"corp_settings.html"}},
+		{Href: "/corporations/", Label: "Overview", Pages: []string{"corporations.html"}},
+		{Href: "/corporations/killmails/", Label: "Killmails", Pages: []string{"killmails.html"}},
+		{Href: "/corporations/settings/", Label: "Settings", Pages: []string{"corp_settings.html"}, PerOwner: true},
 	},
 	"tools": {
-		{"/items/", "Item Browser", []string{"items.html"}},
+		{Href: "/items/", Label: "Item Browser", Pages: []string{"items.html"}},
 	},
 	"map": {
-		{"/map/", "Map", []string{"map.html"}},
+		{Href: "/map/", Label: "Map", Pages: []string{"map.html"}},
 	},
 	"fleets": {
-		{"/fleets/", "Fleets", []string{"fleets.html", "fleet.html", "fleet_composition.html", "fleet_form.html", "fleet_hidden.html", "fleet_permissions.html", "fleet_srp.html", "fleet_example.html"}},
-		{fleetReportsPath, "Fleet Reports", []string{"fleet_reports.html", "fleet_report.html"}},
-		{"/fleets/history/", "History", []string{"fleet_history.html"}},
-		{"/fleets/leaderboard/", "Leaderboards", []string{"fleet_leaders.html"}},
+		{Href: "/fleets/", Label: "Fleets", Pages: []string{"fleets.html", "fleet.html", "fleet_composition.html", "fleet_form.html", "fleet_hidden.html", "fleet_permissions.html", "fleet_srp.html", "fleet_example.html"}},
+		{Href: fleetHistoryPath, Label: "Past Fleets", Pages: []string{"fleet_history.html", "fleet_report.html"}},
+		{Href: "/fleets/leaderboard/", Label: "Leaderboards", Pages: []string{"fleet_leaders.html"}},
 	},
 }
-
-// navLink is one rendered nav link: the sidebar menu item and the
-// section tab are the same thing.
-type navLink = module.NavLink
 
 // navLinksFor renders every section's links for one page. A link is
 // active when the page is one of its pages and the page belongs to
 // the link's section: the killmails page under Corporation lights
 // Corporation > Killmails, not Pilot > Killmails. A page asked for one
 // character (?character=) passes it on to its own section's links, so
-// moving between a pilot's pages, or a corporation's, keeps it.
-func navLinksFor(section, page string, character int64) map[string][]navLink {
-	out := make(map[string][]navLink, len(sectionNav))
+// moving between a pilot's pages, or a corporation's, keeps it. A page
+// about one owner does the same for the pages kept per owner.
+func navLinksFor(section, page string, character int64, owner string) map[string][]module.NavLink {
+	out := make(map[string][]module.NavLink, len(sectionNav))
 	for sec, entries := range sectionNav {
-		links := make([]navLink, len(entries))
+		links := make([]module.NavLink, len(entries))
 		for i, e := range entries {
 			href := e.Href
-			if sec == section && character > 0 && !strings.Contains(href, "?") {
+			switch {
+			case sec != section:
+			case e.PerOwner && owner != "":
+				href = standing.Address(href, owner)
+			case character > 0 && !strings.Contains(href, "?"):
 				href += "?character=" + strconv.FormatInt(character, 10)
 			}
-			links[i] = navLink{Href: href, Label: e.Label, Active: sec == section && slices.Contains(e.Pages, page)}
+			links[i] = module.NavLink{Href: href, Label: e.Label, Active: sec == section && slices.Contains(e.Pages, page)}
 		}
 		out[sec] = links
 	}
@@ -161,7 +149,7 @@ func navLinksFor(section, page string, character int64) map[string][]navLink {
 // section's links, shown on the section's own pages only (a detail
 // page reached from elsewhere, like a public pilot or a station,
 // keeps its plain header) and only where there is a choice to make.
-func sectionTabsFor(links map[string][]navLink, section string) []navLink {
+func sectionTabsFor(links map[string][]module.NavLink, section string) []module.NavLink {
 	tabs := links[section]
 	if len(tabs) < 2 {
 		return nil
@@ -188,13 +176,13 @@ type navGroup struct {
 // href order. A link whose href the group does not declare (the
 // coverage pins say there are none) keeps its place after the
 // declared ones, in nav order.
-func orderGroup(links []navLink, hrefs []string) []navLink {
+func orderGroup(links []module.NavLink, hrefs []string) []module.NavLink {
 	rank := make(map[string]int, len(hrefs))
 	for i, h := range hrefs {
 		rank[h] = i
 	}
 	out := slices.Clone(links)
-	slices.SortStableFunc(out, func(a, b navLink) int {
+	slices.SortStableFunc(out, func(a, b module.NavLink) int {
 		ra, ok := rank[baseHref(a.Href)]
 		if !ok {
 			ra = len(hrefs)
@@ -224,7 +212,7 @@ func orderGroup(links []navLink, hrefs []string) []navLink {
 var sectionGroups = map[string][]navGroup{
 	"pilot": {
 		{Label: "Character", Hrefs: []string{"/character/", "/characters/", "/skills/plans", "/killmails/"}},
-		{Label: "Assets & Money", Hrefs: []string{"/assets/", "/wallet/"}},
+		{Label: "Assets & Money", Hrefs: []string{"/assets/", "/wallet/", "/orders/", "/contracts/", "/profit/"}},
 		{Label: "Comms", Hrefs: []string{"/mail/", "/calendar/", "/contacts/"}},
 	},
 	"industry": {
@@ -236,23 +224,21 @@ var sectionGroups = map[string][]navGroup{
 	"market": {
 		{Label: "Browse", Hrefs: []string{"/market/", "/contracts/search/", "/market/abyssal/", "/market/lp/"}},
 		{Label: "Tools & Analysis", Hrefs: []string{"/market/trends/", "/market/heatmap/", "/market/baskets/", "/market/ideas/", "/market/scanner/", "/market/tradefinder/", "/market/restock/", "/market/leaderboard/"}},
-		{Label: "My Finances", Hrefs: []string{"/orders/", "/contracts/", "/profit/"}},
 	},
 	"intel": {
 		{Label: "Killboard", Hrefs: []string{"/intel/kills/", "/intel/kills/top/", "/intel/battles/", "/intel/fights/"}},
-		{Label: "Live intel", Hrefs: []string{"/intel/feed/", "/intel/channels/", "/intel/workbench/", "/intel/scan/"}},
+		{Label: "Live intel", Hrefs: []string{"/intel/workbench/", "/intel/feed/", "/intel/channels/", "/intel/scan/"}},
 		{Label: "Territory", Hrefs: []string{"/intel/sov/", "/intel/fw/", "/intel/wars/", "/intel/incursions/"}},
 	},
 	"fleets": {
-		{Label: "Operations", Hrefs: []string{"/fleets/", "/fleets/communities/"}},
-		{Label: "Reports", Hrefs: []string{fleetReportsPath, "/fleets/history/", "/fleets/leaderboard/"}},
+		{Label: "Operations", Hrefs: []string{"/fleets/", fleetHistoryPath, "/fleets/leaderboard/", "/fleets/communities/"}},
 		{Label: "Programs", Hrefs: []string{"/doctrines/", "/doctrines/fits/", "/srp/"}},
 	},
 	"corporation": {
-		{Label: "People", Hrefs: []string{"/corporations/", "/corporations/members/", "/corporations/killmails/", "/groups/"}},
+		{Label: "People", Hrefs: []string{"/corporations/", "/corporations/members/", "/corporations/killmails/"}},
 		{Label: "Assets & Money", Hrefs: []string{"/corporations/wallets/", "/corporations/orders/", "/corporations/contracts/", "/corporations/assets/", "/corporations/structures/"}},
 		{Label: "Programs", Hrefs: []string{"/doctrines/", "/doctrines/fits/", "/srp/"}},
-		{Label: "Comms & Admin", Hrefs: []string{"/discord/servers", "/corporations/settings/"}},
+		{Label: "Comms & Admin", Hrefs: []string{"/discord/servers", "/groups/", "/corporations/settings/"}},
 	},
 }
 
@@ -271,20 +257,18 @@ var navGroupIcons = map[string]template.HTML{
 	"Settings":         `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/></g></svg>`,
 	"Browse":           `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></g></svg>`,
 	"Tools & Analysis": `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v15.5h16"/><path d="M7.5 15.5 11 10l3 2.5 4.5-5"/></g></svg>`,
-	"My Finances":      `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="6.5" width="17" height="12" rx="2"/><path d="M3.5 10.5h17"/></g><circle cx="16.8" cy="14.5" r="1.4" fill="currentColor"/></svg>`,
 	"Killboard":        `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="6.2"/><path d="M12 2.8v3.4M12 17.8v3.4M2.8 12h3.4M17.8 12h3.4"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/></g></svg>`,
 	"Live intel":       `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><path d="M8.4 15.6a5 5 0 0 1 0-7.2M15.6 8.4a5 5 0 0 1 0 7.2M5.8 18.2a9 9 0 0 1 0-12.4M18.2 5.8a9 9 0 0 1 0 12.4"/></g></svg>`,
 	"Territory":        `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 21.5v-19"/><path d="M5.5 3.8c4-2.2 7 1.6 12-.2v7.8c-5 1.8-8-2-12 .2"/></g></svg>`,
 	"People":           `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="9" r="3.4"/><path d="M3.2 19.6c.7-2.9 2.9-4.6 5.8-4.6 1.5 0 2.8.5 3.8 1.3"/><path d="M15.5 6.4a3.4 3.4 0 1 1 .9 4.5"/><path d="M16.8 15.3c2 .4 3.4 1.9 4 4.3"/></g></svg>`,
 	"Operations":       `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 11.5 7-7 7 7"/><path d="m5 19 7-7 7 7"/></g></svg>`,
-	"Reports":          `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5H15l4 4v13H5.5z"/><path d="M9 12h6.5M9 16h6.5"/></g></svg>`,
 	"Programs":         `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 19 6v5.2c0 4.4-2.9 7.5-7 9.3-4.1-1.8-7-4.9-7-9.3V6z"/></g></svg>`,
 	"Comms & Admin":    `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h9"/><path d="M17 7h3"/><path d="M4 12h3"/><path d="M11 12h9"/><path d="M4 17h11"/><path d="M19 17h1"/></g><g fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></g></svg>`,
 }
 
 // sectionTabsGrouped is a page's tab strip data: for an ungrouped
 // section, its pages and no sub-row. For a grouped one, the strip
-// shows the groups, labelled by cluster, linking at the cluster's
+// shows the groups, labeled by cluster, linking at the cluster's
 // first page in the group's declared order, active when one of its pages is, and
 // the sub-row shows the active group's pages. A group with no
 // compiled-in pages is skipped. A strip the group map does not
@@ -292,7 +276,7 @@ var navGroupIcons = map[string]template.HTML{
 // group claims can never vanish from the nav; TestSectionGroups
 // pins the map against the registry so the fallback stays a
 // safety net, not a state anyone ships in.
-func sectionTabsGrouped(links map[string][]navLink, section string) ([]navLink, []navLink) {
+func sectionTabsGrouped(links map[string][]module.NavLink, section string) ([]module.NavLink, []module.NavLink) {
 	tabs := sectionTabsFor(links, section)
 	groups, grouped := sectionGroups[section]
 	if !grouped || tabs == nil {
@@ -304,8 +288,8 @@ func sectionTabsGrouped(links map[string][]navLink, section string) ([]navLink, 
 			member[h] = gi
 		}
 	}
-	byBase := make(map[string]navLink, len(tabs))
-	buckets := make([][]navLink, len(groups))
+	byBase := make(map[string]module.NavLink, len(tabs))
+	buckets := make([][]module.NavLink, len(groups))
 	for _, t := range tabs {
 		b := baseHref(t.Href)
 		byBase[b] = t
@@ -315,13 +299,13 @@ func sectionTabsGrouped(links map[string][]navLink, section string) ([]navLink, 
 		}
 		buckets[gi] = append(buckets[gi], t)
 	}
-	var groupTabs, sub []navLink
+	var groupTabs, sub []module.NavLink
 	for gi, g := range groups {
 		pages := orderGroup(buckets[gi], g.Hrefs)
 		if len(pages) == 0 {
 			continue
 		}
-		gt := navLink{Href: pages[0].Href, Label: g.Label}
+		gt := module.NavLink{Href: pages[0].Href, Label: g.Label}
 		for _, p := range pages {
 			if p.Active {
 				gt.Active = true
@@ -336,11 +320,11 @@ func sectionTabsGrouped(links map[string][]navLink, section string) ([]navLink, 
 	return groupTabs, sub
 }
 
-func extraSubLinks(byBase map[string]navLink, hrefs []string) []navLink {
+func extraSubLinks(byBase map[string]module.NavLink, hrefs []string) []module.NavLink {
 	if len(hrefs) == 0 {
 		return nil
 	}
-	var out []navLink
+	var out []module.NavLink
 	for _, h := range hrefs {
 		if l, ok := byBase[h]; ok {
 			l.Active = false
@@ -359,7 +343,7 @@ func extraSubLinks(byBase map[string]navLink, hrefs []string) []navLink {
 // group claims, a group with no compiled-in pages) is left
 // out, and its menu renders the flat list whole, the same
 // safety net sectionTabsGrouped keeps for the strip.
-func navGroupsFor(links map[string][]navLink) map[string][]module.NavGroup {
+func navGroupsFor(links map[string][]module.NavLink) map[string][]module.NavGroup {
 	out := make(map[string][]module.NavGroup, len(sectionGroups))
 	for section, groups := range sectionGroups {
 		flat := links[section]
@@ -372,7 +356,7 @@ func navGroupsFor(links map[string][]navLink) map[string][]module.NavGroup {
 				member[h] = gi
 			}
 		}
-		buckets := make([][]navLink, len(groups))
+		buckets := make([][]module.NavLink, len(groups))
 		claimed := 0
 		for _, l := range flat {
 			gi, ok := member[baseHref(l.Href)]
@@ -444,7 +428,7 @@ var bottomSheetSections = []struct{ section, label string }{
 // sectionLanding is a section's landing href: its first nav
 // page's path. Empty when the section has no pages (a module
 // that is not compiled in).
-func sectionLanding(links map[string][]navLink, section string) string {
+func sectionLanding(links map[string][]module.NavLink, section string) string {
 	ls := links[section]
 	if len(ls) == 0 {
 		return ""
@@ -457,7 +441,7 @@ func sectionLanding(links map[string][]navLink, section string) string {
 // first pages' labels, so a reader sees what a row opens before
 // opening it. A one-page section has nothing to summarize: its
 // row goes straight to the page.
-func sectionSummary(groups map[string][]module.NavGroup, links map[string][]navLink, section string) string {
+func sectionSummary(groups map[string][]module.NavGroup, links map[string][]module.NavLink, section string) string {
 	var parts []string
 	if gs := groups[section]; len(gs) > 0 {
 		for _, g := range gs {
@@ -482,7 +466,7 @@ func sectionSummary(groups map[string][]module.NavGroup, links map[string][]navL
 // tab. The menu marks its section; each section's own screen in
 // the menu renders from the NavGroups and NavLinks the sidebar
 // menus use.
-func bottomNavFor(links map[string][]navLink, groups map[string][]module.NavGroup, section string) ([]module.BottomNavItem, []module.BottomSection) {
+func bottomNavFor(links map[string][]module.NavLink, groups map[string][]module.NavGroup, section string) ([]module.BottomNavItem, []module.BottomSection) {
 	bar := []module.BottomNavItem{
 		{Label: "Home", Href: "/", Section: "home", Active: section == "home"},
 	}
@@ -529,7 +513,7 @@ const sheetSwitcherCells = 6
 // sheetSwitcherCap caps the sheet's switcher entries to the
 // grid: every entry when they fit, else the entries that fill
 // all but the last cell, with the count left for the tile.
-func sheetSwitcherCap(entries []switcherEntry) ([]switcherEntry, int) {
+func sheetSwitcherCap(entries []module.SwitcherEntry) ([]module.SwitcherEntry, int) {
 	if len(entries) <= sheetSwitcherCells {
 		return entries, 0
 	}

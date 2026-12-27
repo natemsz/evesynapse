@@ -8,7 +8,6 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"io"
 	"net"
 	"net/http"
@@ -18,8 +17,11 @@ import (
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
+	json "github.com/goccy/go-json"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -155,39 +157,22 @@ func (app *Application) webauthnUserFor(ctx context.Context, userID int64, name 
 	return u, nil
 }
 
+const webauthnMaxBodyBytes = 64 << 10
+
+var factorRecoverRate = module.NewThrottle(10, 5)
+
 // webauthnFor builds the relying party for this request's host.
 // RP ID and origins derive from the deployment's own hostname,
 // never from configuration: a key enrolled on one hostname does
 // not assert on another, and the enrollment copy says so.
-const webauthnMaxBodyBytes = 64 << 10
-
-var factorRecoverRate = newAnonThrottle(10, 5)
-
-func isLoopbackPeer(r *http.Request) bool {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		host = r.RemoteAddr
-	}
-	peer := net.ParseIP(host)
-	return peer != nil && peer.IsLoopback()
-}
-
 func webauthnFor(r *http.Request) (*webauthn.WebAuthn, error) {
 	host := r.Host
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
 	}
-	scheme := "https"
-	if r.TLS == nil {
-		scheme = "http"
-		if isLoopbackPeer(r) {
-			if proto := r.Header.Get("X-Forwarded-Proto"); proto != "" {
-				p := strings.ToLower(strings.TrimSpace(strings.Split(proto, ",")[0]))
-				if p == "http" || p == "https" {
-					scheme = p
-				}
-			}
-		}
+	scheme := "http"
+	if module.RequestIsSecure(r) {
+		scheme = "https"
 	}
 	return webauthn.New(&webauthn.Config{
 		RPDisplayName: "EveSynapse",
@@ -322,21 +307,20 @@ func (app *Application) satisfyFactor(ctx context.Context) {
 // the last factorFreshFor. Sensitive management actions need
 // it; anything older re-asserts first.
 func (app *Application) factorFresh(ctx context.Context) bool {
-	at := app.sessions.GetInt64(ctx, session2FASatisfiedAt)
-	if at == 0 {
-		return false
-	}
-	return time.Since(time.Unix(at, 0)) < factorFreshFor
+	return app.stampedWithin(ctx, session2FASatisfiedAt, factorFreshFor)
+}
+
+// stampedWithin reports whether the session's time under key is set and
+// less than window ago.
+func (app *Application) stampedWithin(ctx context.Context, key string, window time.Duration) bool {
+	at := app.sessions.GetInt64(ctx, key)
+	return at != 0 && time.Since(time.Unix(at, 0)) < window
 }
 
 // pendingAlive reports whether the pending state is still
 // within its lifetime.
 func (app *Application) pendingAlive(ctx context.Context) bool {
-	at := app.sessions.GetInt64(ctx, session2FAPendingAt)
-	if at == 0 {
-		return false
-	}
-	return time.Since(time.Unix(at, 0)) < pendingLifetime
+	return app.stampedWithin(ctx, session2FAPendingAt, pendingLifetime)
 }
 
 // noteFactorFailure counts one failed attempt. It returns false
@@ -371,7 +355,7 @@ func (app *Application) factorDisplayName(ctx context.Context, userID int64) str
 // transports: a platform authenticator is a passkey, anything
 // else a security key. Display only.
 func credentialKind(transports string) string {
-	for _, t := range strings.Split(transports, ",") {
+	for t := range strings.SplitSeq(transports, ",") {
 		if strings.TrimSpace(t) == "internal" {
 			return "passkey"
 		}
@@ -494,9 +478,8 @@ func (app *Application) pruneWebAuthnEvents(ctx context.Context) {
 // factorView is the second-factor page (templates/factor.html):
 // the key assertion plus the recovery code form.
 type factorView struct {
-	Error      string
-	HasCodes   bool
-	Deadlocked bool // expired or exhausted: sign in again
+	Error    string
+	HasCodes bool
 }
 
 // enrollView is the forced-enrollment page for admins with no
@@ -743,8 +726,8 @@ func (app *Application) handleFactorRecover(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	if allowed, wait := factorRecoverRate.allow(clientAddr(r)); !allowed {
-		w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
+	if allowed, wait := factorRecoverRate.Allow(module.ClientAddr(r)); !allowed {
+		module.RetryAfter(w, wait)
 		http.Error(w, "Too many recovery attempts. Try again shortly.", http.StatusTooManyRequests)
 		return
 	}
@@ -911,10 +894,7 @@ func factorRegName(r *http.Request) string {
 		Name string `json:"name"`
 	}
 	json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&body)
-	name := strings.TrimSpace(body.Name)
-	if len(name) > 64 {
-		name = name[:64]
-	}
+	name := module.Clip(strings.TrimSpace(body.Name), 64)
 	if name == "" {
 		name = "Security key"
 	}
@@ -1046,11 +1026,11 @@ func (app *Application) securityViewFor(ctx context.Context, r *http.Request, us
 	for _, row := range rows {
 		last := "never used"
 		if row.LastUsedAt.Valid {
-			last = row.LastUsedAt.Time.Format("2 Jan 2006, 15:04")
+			last = humanize.Moment(row.LastUsedAt.Time)
 		}
 		view.Credentials = append(view.Credentials, securityCredentialView{
 			ID: row.ID, Name: row.Name, Kind: credentialKind(row.Transports),
-			Created: row.CreatedAt.Format("2 Jan 2006, 15:04"), LastUsed: last,
+			Created: humanize.Moment(row.CreatedAt), LastUsed: last,
 		})
 	}
 	if n, err := app.queries.CountUnusedWebAuthnRecoveryCodesByUser(ctx, userID); err == nil {
@@ -1059,7 +1039,7 @@ func (app *Application) securityViewFor(ctx context.Context, r *http.Request, us
 	if events, err := app.queries.ListWebAuthnEventsByUser(ctx, userID); err == nil {
 		for _, ev := range events {
 			view.Events = append(view.Events, securityEventView{
-				Label: factorEventLabel(ev.Kind), At: ev.CreatedAt.Format("2 Jan 2006, 15:04"),
+				Label: factorEventLabel(ev.Kind), At: humanize.Moment(ev.CreatedAt),
 			})
 		}
 	}

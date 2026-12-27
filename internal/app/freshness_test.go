@@ -63,7 +63,7 @@ func TestStatusFreshnessEndpoint(t *testing.T) {
 			t.Fatalf("seed region sweep %d: %v", region.ID, err)
 		}
 	}
-	app.updateWorkerStatus(func(s *workerStatus) { s.LastRunAt = now })
+	seedWorkerRun(app, now)
 
 	get := func(cookie *http.Cookie) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodGet, "/status/freshness", nil)

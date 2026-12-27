@@ -76,7 +76,7 @@ func TestFlowPieShares(t *testing.T) {
 		t.Errorf("shares %s, want 60/20/10/5/3/2", got)
 	}
 	if pie.Slices[5].Index != flowPieSlices {
-		t.Errorf("Other wears palette %d, want the Other colour %d", pie.Slices[5].Index, flowPieSlices)
+		t.Errorf("Other wears palette %d, want the Other color %d", pie.Slices[5].Index, flowPieSlices)
 	}
 	whole := buildFlowPie(map[string]float64{"bounty_prizes": 10})
 	if len(whole.Slices) != 1 || whole.Slices[0].Pct != "100.0%" || strings.Count(whole.Slices[0].D, "M") != 2 {

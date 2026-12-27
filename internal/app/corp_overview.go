@@ -1,18 +1,21 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html"
+	"net/http"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 
-	"net/http"
+	json "github.com/goccy/go-json"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/standing"
 )
 
 // corpView is one corporation block on the Corporation page. All
@@ -64,15 +67,15 @@ func (app *Application) corporationOverview(ctx context.Context, corpID, charact
 	var corp esi.Corporation
 	var alliance esi.Alliance
 	held := false
-	if rec, err := app.queries.GetCorporationRecord(ctx, corpID); err == nil && rec.State == orgStateReady && rec.Payload != "" {
-		var payload corporationRecordPayload
+	if rec, err := app.queries.GetCorporationRecord(ctx, corpID); err == nil && rec.State == module.OrgStateReady && rec.Payload != "" {
+		var payload module.CorporationRecordPayload
 		if json.Unmarshal([]byte(rec.Payload), &payload) == nil && payload.Corp.Name != "" {
 			corp, alliance, held = payload.Corp, payload.Alliance, true
 		}
 	}
 	if !held {
 		app.notePageWant(ctx, pageWantCorporation, corpID, 0)
-		held = characterID != 0 && app.loadCorpSnapshot(ctx, characterID, esi.SnapCorpInfo, &corp) && corp.Name != ""
+		held = characterID != 0 && app.LoadSnapshot(ctx, characterID, esi.SnapCorpInfo, &corp) && corp.Name != ""
 	}
 	if !held {
 		view.Pending = true
@@ -89,7 +92,7 @@ func (app *Application) corporationOverview(ctx context.Context, corpID, charact
 	if corp.CEOID > 0 {
 		view.CEOID = corp.CEOID
 		view.CEOPortraitURL = portraitURL(corp.CEOID, 64)
-		view.CEOName = app.displayCharacter(ctx, corp.CEOID)
+		view.CEOName = app.DisplayCharacter(ctx, corp.CEOID)
 	}
 	if corp.AllianceID > 0 {
 		view.AllianceID = corp.AllianceID
@@ -107,7 +110,7 @@ func (app *Application) corporationOverview(ctx context.Context, corpID, charact
 		}
 	}
 	if corp.HomeStationID > 0 {
-		view.HomeStation = app.locationTitle(ctx, corp.HomeStationID, "station")
+		view.HomeStation = app.LocationTitle(ctx, corp.HomeStationID, "station")
 	}
 	return view
 }
@@ -158,7 +161,7 @@ func (app *Application) handleCorporations(w http.ResponseWriter, r *http.Reques
 	linkChar := make(map[int64]int64)
 	for _, ch := range characters {
 		var pub esi.Character
-		if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapProfile, &pub) {
+		if !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapProfile, &pub) {
 			continue
 		}
 		if pub.CorporationID == 0 {
@@ -179,7 +182,7 @@ func (app *Application) handleCorporations(w http.ResponseWriter, r *http.Reques
 	if corpID, options := app.pickCorporation(ctx, r, offered); corpID != 0 {
 		view := app.corporationOverview(ctx, corpID, linkChar[corpID])
 		chars := byCorp[corpID]
-		sort.Slice(chars, func(i, j int) bool { return chars[i].Name < chars[j].Name })
+		slices.SortFunc(chars, func(a, b corpCharacterRef) int { return cmp.Compare(a.Name, b.Name) })
 		view.Characters = chars
 		for _, ref := range app.pulseCorps(ctx, characters) {
 			if ref.CorpID == corpID {
@@ -189,7 +192,7 @@ func (app *Application) handleCorporations(w http.ResponseWriter, r *http.Reques
 		// The section tabs open the corporation subpages for one of
 		// the user's characters in it: those pages follow the
 		// selected character's corporation.
-		data.NavCharacter = linkChar[corpID]
+		data.NavCharacter, data.NavOwner = linkChar[corpID], standing.Owner{Kind: standing.OwnerCorporation, ID: corpID}
 		data.Corps = []corpView{view}
 		data.CorpOptions = options
 	}

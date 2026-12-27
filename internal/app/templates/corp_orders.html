@@ -8,7 +8,7 @@
 
 <div class="l-page">
 <div class="l-head">
-  <div class="l-head-pick">{{template "charselector" .CorpChars}}</div>
+  {{if gt (len .CorpOptions) 1}}<div class="l-head-pick">{{template "corpselector" .CorpOptions}}</div>{{end}}
   {{with .CorpOrders}}<p class="l-head-sum"><b>{{corpLink .CorpID .CorpTitle}}</b>: the corporation's open market orders.{{with .SnapshotAge}} <span class="fo-age">{{.}}</span>{{end}}</p>{{end}}
 </div>
 
@@ -26,7 +26,7 @@
   {{else if .Warming}}
   <div class="l-panel co-gate"><p>Still syncing.{{if $.IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</p></div>
   {{else if .Loaded}}
-  <div class="l-tiles">
+  <div class="l-split l-focus">
     <a class="l-stat" href="#co-sell"><span class="l-stat-label">Sell orders</span><span class="l-stat-value">{{.Sells}}</span><span class="l-stat-sub">{{.SellValue}} ISK still listed</span></a>
     <a class="l-stat" href="#co-buy"><span class="l-stat-label">Buy orders</span><span class="l-stat-value">{{.Buys}}</span><span class="l-stat-sub">{{.BuyEscrow}} ISK in escrow</span></a>
     <div class="l-stat{{if .Beaten}} warn{{else}} ok{{end}}"><span class="l-stat-label">Beaten</span><span class="l-stat-value">{{.Beaten}}</span><span class="l-stat-sub">{{if .Beaten}}Another player is ahead at the station{{else}}Nothing beaten that we check{{end}}</span></div>
@@ -36,8 +36,8 @@
   <div class="l-panel fo-tabs">
     <div class="co-bar">
       <div class="l-seg fo-seg" role="tablist" aria-label="Orders" data-tabs hidden>
-        <button type="button" role="tab" id="co-sell-tab" aria-controls="co-sell" aria-selected="true">Sell <span class="fo-cnt">{{.Sells}}</span></button>
-        <button type="button" role="tab" id="co-buy-tab" aria-controls="co-buy" aria-selected="false">Buy <span class="fo-cnt">{{.Buys}}</span></button>
+        <button type="button" role="tab" id="co-sell-tab" aria-controls="co-sell" aria-selected="true">Sell <span class="cnt">{{.Sells}}</span></button>
+        <button type="button" role="tab" id="co-buy-tab" aria-controls="co-buy" aria-selected="false">Buy <span class="cnt">{{.Buys}}</span></button>
       </div>
       <input type="search" class="co-filter" data-table-filter="co-orders" data-row-class="co-orow" placeholder="Filter by item, place or pilot" aria-label="Filter the orders">
     </div>
@@ -46,16 +46,16 @@
       <h3 class="fo-h">Sell orders</h3>
       {{if .Sells}}<div class="tw">
 <table class="fo-table co-otable" data-narrow="cards">
-  <thead><tr><th data-col="title">Item</th><th class="mt-num">Price</th><th data-col="extra">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="mt-num">Left</th><th>Location</th><th>Expires</th><th>Issued by</th></tr></thead>
+  <thead><tr><th data-col="title">Item</th><th class="num" data-col="figure">Price</th><th class="mid" data-col="extra">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="num">Left</th><th>Location</th><th>Expires</th><th>Issued by</th></tr></thead>
   <tbody>
   {{range .SellRows}}
     <tr class="co-orow{{if .Bad}} order-beaten{{end}}" data-search="{{.Item}} {{.Location.Name}} {{.Region}} {{.IssuedBy}}">
       <td><span class="fo-item"><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg">{{itemLink .TypeID .Item}}</span></td>
-      <td class="mt-num">{{sparkFigFallback .Price .Spark}}</td>
-      <td class="fo-trend" data-col="extra">{{.Line}}</td>
+      <td class="num">{{sparkFigFallback .Price .Spark}}</td>
+      <td class="mid fo-trend" data-col="extra">{{.Line}}</td>
       <td>{{if .Status}}<span class="fo-pill {{.Tone}}">{{.Status}}</span>{{end}}</td>
       <td>{{if .Heat}}<span class="fo-heat {{.HeatTone}}" title="{{.HeatNote}}">{{.Heat}}</span>{{end}}</td>
-      <td class="mt-num"><span class="fo-vol">{{.Volume}}</span>{{template "meter" .LeftPct}}</td>
+      <td class="num"><span class="fo-vol">{{.Volume}}</span>{{template "meter" .LeftPct}}</td>
       <td>{{placeLink .Location}}<small class="fo-sub">{{.Region}}</small></td>
       <td><span class="fo-when" title="{{.Expires}}">{{if .Left}}{{.Left}}{{else}}{{.Expires}}{{end}}</span>{{if .ExpiresOn}}<small class="fo-sub">{{.ExpiresOn}}</small>{{end}}</td>
       <td>{{charLink $.ViewerChars .IssuedByID .IssuedBy}}</td>
@@ -69,16 +69,16 @@
       <h3 class="fo-h">Buy orders</h3>
       {{if .Buys}}<div class="tw">
 <table class="fo-table co-otable" data-narrow="cards">
-  <thead><tr><th data-col="title">Item</th><th class="mt-num">Price</th><th data-col="extra">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="mt-num">Left</th><th>Location</th><th>Expires</th><th>Issued by</th></tr></thead>
+  <thead><tr><th data-col="title">Item</th><th class="num" data-col="figure">Price</th><th class="mid" data-col="extra">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="num">Left</th><th>Location</th><th>Expires</th><th>Issued by</th></tr></thead>
   <tbody>
   {{range .BuyRows}}
     <tr class="co-orow{{if .Bad}} order-beaten{{end}}" data-search="{{.Item}} {{.Location.Name}} {{.Region}} {{.IssuedBy}}">
       <td><span class="fo-item"><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg">{{itemLink .TypeID .Item}}</span></td>
-      <td class="mt-num">{{sparkFigFallback .Price .Spark}}</td>
-      <td class="fo-trend" data-col="extra">{{.Line}}</td>
+      <td class="num">{{sparkFigFallback .Price .Spark}}</td>
+      <td class="mid fo-trend" data-col="extra">{{.Line}}</td>
       <td>{{if .Status}}<span class="fo-pill {{.Tone}}">{{.Status}}</span>{{end}}</td>
       <td>{{if .Heat}}<span class="fo-heat {{.HeatTone}}" title="{{.HeatNote}}">{{.Heat}}</span>{{end}}</td>
-      <td class="mt-num"><span class="fo-vol">{{.Volume}}</span>{{template "meter" .LeftPct}}</td>
+      <td class="num"><span class="fo-vol">{{.Volume}}</span>{{template "meter" .LeftPct}}</td>
       <td>{{placeLink .Location}}<small class="fo-sub">{{.Region}}</small></td>
       <td><span class="fo-when" title="{{.Expires}}">{{if .Left}}{{.Left}}{{else}}{{.Expires}}{{end}}</span>{{if .ExpiresOn}}<small class="fo-sub">{{.ExpiresOn}}</small>{{end}}</td>
       <td>{{charLink $.ViewerChars .IssuedByID .IssuedBy}}</td>
@@ -89,8 +89,8 @@
 </div>{{else}}<p class="co-note"><small>No open buy orders.</small></p>{{end}}
     </section>
     </div>
+    <div class="l-panel-foot"><p class="l-note">Prices in ISK. Left is what each order still has to sell or buy, out of what it listed. The status line covers orders one of your own characters placed for the corporation: the order book check runs on what they sync.</p></div>
   </div>
-  <p class="prose">Prices in ISK. Left is what each order still has to sell or buy, out of what it listed. The status line covers orders one of your own characters placed for the corporation: the order book check runs on what they sync.</p>
   {{else}}
   <div class="l-panel co-gate"><p>No open corporation orders.</p></div>
   {{end}}

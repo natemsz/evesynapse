@@ -4,28 +4,22 @@ import (
 	"context"
 	"net/url"
 	"strconv"
-	"strings"
 
 	"evesynapse/internal/app/chainmap"
 	"evesynapse/internal/app/industryfac"
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/buildplan"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/reactionplan"
 )
 
-// plannerChoice is one option in a planner settings select.
-type plannerChoice struct {
-	Value, Label string
-	Selected     bool
-}
-
 // planReactionView is what the settings and the plan say about
 // reaction chains: whether they expand, in which refinery, and the
 // facility's figures in one line.
 type planReactionView struct {
 	On         bool
-	Facilities []plannerChoice
+	Facilities []module.Option
 	Note       string
 }
 
@@ -38,7 +32,7 @@ func (app *planner) planReactions(ctx context.Context, q url.Values, characterID
 	opts := industryfac.Refineries(ctx, app.deps, app.deps.UserID(ctx), characterIDs)
 	pick := industryfac.Pick(opts, q.Get("rfac"))
 	for i, o := range opts {
-		view.Facilities = append(view.Facilities, plannerChoice{Value: o.Key, Label: o.Label, Selected: i == pick})
+		view.Facilities = append(view.Facilities, module.Option{Value: o.Key, Label: o.Label, Selected: i == pick})
 	}
 	o := opts[pick]
 	fac := o.Fac
@@ -47,7 +41,9 @@ func (app *planner) planReactions(ctx context.Context, q url.Values, characterID
 		level = "Reactions " + strconv.Itoa(reactionsLevel)
 	}
 	sci := "SCI not on file"
+	var index *float64
 	if o.SCIKnown {
+		index = &fac.SCI
 		sci = "SCI " + strconv.FormatFloat(fac.SCI*100, 'f', 2, 64) + "% (" + o.SCINote + ")"
 	}
 	rigs := ""
@@ -61,27 +57,9 @@ func (app *planner) planReactions(ctx context.Context, q url.Values, characterID
 	return view, buildplan.ReactionFacility{
 		MatFactor:  fac.MaterialFactor(),
 		TimeFactor: fac.TimeFactor(reactionsLevel),
-		CostIndex:  fac.SCI,
+		CostIndex:  index,
 		Tax:        fac.Tax,
 	}
-}
-
-// planReactionSlots is how many reaction jobs run at once: the rslots
-// setting, else the acting pilot's 1 + Mass Reactions + Advanced Mass
-// Reactions, else one.
-func planReactionSlots(raw string, data plannerScopeData, owner *db.Character) (int, string) {
-	if n, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil && n >= 1 && n <= reactionplan.MaxSlotsPerCharacter {
-		return n, "Manual reaction slot count."
-	}
-	if owner == nil {
-		return 1, "One reaction slot: no Mass Reactions on file."
-	}
-	trained, ok := data.Skills[owner.CharacterID]
-	if !ok {
-		return 1, "One reaction slot: no skills on file for " + owner.Name + "."
-	}
-	n := reactionplan.Slots(trained[reactionplan.MassReactionsSkill], trained[reactionplan.AdvancedMassReactionSkill])
-	return n, owner.Name + "'s reaction slots (Mass Reactions)."
 }
 
 // planFreeReactionSlots counts how many reaction slots are currently
@@ -98,7 +76,7 @@ func (app *planner) planFreeReactionSlots(ctx context.Context, chars []db.Charac
 		total += capSlots
 		used := 0
 		var jobs esi.IndustryJobs
-		if app.deps.LoadCorpSnapshot(ctx, ch.CharacterID, esi.SnapIndustryJobs, &jobs) {
+		if app.deps.LoadSnapshot(ctx, ch.CharacterID, esi.SnapIndustryJobs, &jobs) {
 			for _, j := range jobs {
 				if (j.ActivityID == 9 || j.ActivityID == 11) && j.InstallerID == ch.CharacterID && (j.Status == "active" || j.Status == "ready" || j.Status == "paused") {
 					used++
@@ -115,7 +93,7 @@ func (app *planner) planFreeReactionSlots(ctx context.Context, chars []db.Charac
 // JavaScript see the complete stage map, costs and cross-planner links;
 // plan.js upgrades #plan-map in place when JavaScript is on.
 func buildPlanChainMap(meta *planPayload) *chainmap.Map {
-	if meta == nil || meta.Root == nil {
+	if meta == nil || meta.Optimized.Root == nil {
 		return nil
 	}
 	type entry struct {
@@ -125,8 +103,8 @@ func buildPlanChainMap(meta *planPayload) *chainmap.Map {
 	}
 	byDepth := map[int][]entry{}
 	maxDepth := 0
-	var walk func(n *planNodeDTO, depth int, isRoot bool)
-	walk = func(n *planNodeDTO, depth int, isRoot bool) {
+	var walk func(n *planNodeDTO, depth int)
+	walk = func(n *planNodeDTO, depth int) {
 		if n == nil {
 			return
 		}
@@ -134,34 +112,29 @@ func buildPlanChainMap(meta *planPayload) *chainmap.Map {
 		switch {
 		case n.Short <= 0:
 			dec = "have"
-		case isRoot && n.Build:
+		case n.Build && !n.Bought:
 			dec = "build"
-		case n.Build:
-			if !n.DeltaOn || n.Delta >= 0 {
-				dec = "build"
-			}
 		}
 		cost := n.Buy
-		if dec == "build" {
-			cost = n.BuildCost
-		} else if dec == "have" {
+		switch dec {
+		case "have":
 			cost = 0
+		case "build":
+			cost = n.BuildCost
 		}
 		byDepth[depth] = append(byDepth[depth], entry{node: n, dec: dec, cost: cost})
 		if depth > maxDepth {
 			maxDepth = depth
 		}
-		if dec == "build" {
-			for _, k := range n.Kids {
-				walk(k, depth+1, false)
-			}
+		for _, k := range n.Kids {
+			walk(k, depth+1)
 		}
 	}
-	walk(meta.Root, 0, true)
+	walk(meta.Optimized.Root, 0)
 
-	rxLinkFor := func(n *planNodeDTO) (href, cls, title string) {
+	rxLinkFor := func(n *planNodeDTO) (href, title string) {
 		if !meta.RxEnabled {
-			return "", "", ""
+			return "", ""
 		}
 		href = "/industry/reactions/plan/?target=" + strconv.FormatInt(n.ID, 10)
 		if n.Runs > 0 {
@@ -173,18 +146,15 @@ func buildPlanChainMap(meta *planPayload) *chainmap.Map {
 		if meta.Market != "" && meta.Market != "guide" {
 			href += "&region=" + url.QueryEscape(meta.Market)
 		}
-		cls = "cmap-rx-link"
 		title = "Open chain in Reaction Planner"
 		if meta.RxSlotsKnown {
 			if meta.RxSlotsFree > 0 {
-				cls += " cmap-rx-free"
 				title = strconv.Itoa(meta.RxSlotsFree) + " of " + strconv.Itoa(meta.RxSlotsTotal) + " reaction slots free: open chain in Reaction Planner"
 			} else {
-				cls += " cmap-rx-full"
 				title = "All " + strconv.Itoa(meta.RxSlotsTotal) + " reaction slots in use: open chain in Reaction Planner"
 			}
 		}
-		return href, cls, title
+		return href, title
 	}
 
 	var stages []chainmap.Stage
@@ -214,14 +184,17 @@ func buildPlanChainMap(meta *planPayload) *chainmap.Map {
 			c := chainmap.Card{TypeID: n.ID, Name: n.Name}
 			switch e.dec {
 			case "have":
-				c.Chip, c.Tone, c.Cost, c.Meta, c.HideBar = "HAVE", "have", "Covered", "covered by stock", true
+				c.Chip, c.Tone, c.Cost, c.Meta, c.HideBar = "HAVE", "have", "Covered", coveredBy(n.Have, n.Spare), true
 			case "build":
 				c.Chip, c.Tone = "BUILD", "build"
 				if n.Reaction {
 					c.Chip = "REACT"
 				}
 				c.Cost = iskCompactCents(e.cost)
-				c.Meta = strconv.FormatInt(n.Runs, 10) + " runs · " + planShortDur(n.TimeSec)
+				c.Meta = runsLine(n.Runs, n.Jobs) + " · " + planShortDur(n.TimeSec)
+				if !n.Complete {
+					c.Meta += " · some prices missing"
+				}
 			default:
 				c.Chip, c.Tone, c.BarTone = "BUY", "buy", "buy"
 				if n.Known {
@@ -231,6 +204,9 @@ func buildPlanChainMap(meta *planPayload) *chainmap.Map {
 					c.Cost = "-"
 					c.Meta = esi.FormatInt(n.Short) + " units"
 				}
+				if n.OnSale != "" {
+					c.Meta += " · " + n.OnSale
+				}
 			}
 			if !n.Build && n.Origin == "pi" {
 				c.Note = "Planetary interaction"
@@ -238,14 +214,13 @@ func buildPlanChainMap(meta *planPayload) *chainmap.Map {
 					c.Note += " · " + n.OriginTier
 				}
 				c.LinkHref = "/industry/pi/?product=" + url.QueryEscape(n.Name)
-				c.LinkLabel = "PI planner"
-			} else if n.Reaction {
-				href, cls, title := rxLinkFor(n)
-				c.LinkHref, c.LinkLabel, c.LinkClass, c.LinkTitle = href, "Reaction Planner", cls, title
-			} else if !n.Build && n.Origin == "reaction" {
-				c.Note = "Reaction product"
-				href, cls, title := rxLinkFor(n)
-				c.LinkHref, c.LinkLabel, c.LinkClass, c.LinkTitle = href, "Reaction Planner", cls, title
+				c.LinkLabel, c.LinkPI = "PI Planner", true
+			} else if n.Reaction || !n.Build && n.Origin == "reaction" {
+				if !n.Reaction {
+					c.Note = "Reaction product"
+				}
+				c.LinkHref, c.LinkTitle = rxLinkFor(n)
+				c.LinkLabel = "Reaction Planner"
 			}
 			w := 0.0
 			if topCost > 0 && e.cost > 0 {
@@ -302,8 +277,8 @@ type planStructurePick struct {
 	HasOverride    bool
 	HasSCIOverride bool
 	SCIOverride    float64 // percent
-	SavedChoices   []plannerChoice
-	CorpChoices    []plannerChoice
+	SavedChoices   []module.Option
+	CorpChoices    []module.Option
 }
 
 // planSavedStructure turns structure=s:<id> (one of the viewer's
@@ -326,7 +301,7 @@ func (app *planner) planSavedStructure(ctx context.Context, q url.Values, charac
 	}
 	var pick planStructurePick
 	for _, o := range opts {
-		ch := plannerChoice{Value: o.Key, Label: o.Label, Selected: o.Key == want}
+		ch := module.Option{Value: o.Key, Label: o.Label, Selected: o.Key == want}
 		if o.Group == industryfac.GroupCorpComplexes {
 			pick.CorpChoices = append(pick.CorpChoices, ch)
 		} else {

@@ -293,22 +293,18 @@ func TestPagesLinkVersionedAssets(t *testing.T) {
 }
 
 func TestTemplatesAreParsedOnce(t *testing.T) {
-	// The same shared files render uses: this test fills the cache
-	// render reads, and a list of its own that fell behind left every
-	// later page of the test run without the notifications partial.
-	shared := pageTemplateFiles("home.html")
-	first, err := parsedTemplate(&pageTemplates, "base", "home.html", shared...)
+	first, err := pageTemplate("home.html")
 	if err != nil {
 		t.Fatalf("parse home.html: %v", err)
 	}
-	second, err := parsedTemplate(&pageTemplates, "base", "home.html", shared...)
+	second, err := pageTemplate("home.html")
 	if err != nil {
 		t.Fatalf("parse home.html again: %v", err)
 	}
 	if first != second {
 		t.Fatal("home.html was parsed again instead of being reused")
 	}
-	if _, err := parsedTemplate(&pageTemplates, "base", "no-such-page.html", shared...); err == nil {
+	if _, err := pageTemplate("no-such-page.html"); err == nil {
 		t.Fatal("a page that does not exist parsed without error")
 	}
 }
@@ -324,15 +320,13 @@ func TestConcurrentRendersShareTemplates(t *testing.T) {
 	codes := make([]int, requests)
 	bodies := make([]string, requests)
 	var wg sync.WaitGroup
-	for i := 0; i < requests; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for i := range requests {
+		wg.Go(func() {
 			req := httptest.NewRequest(http.MethodGet, "/", nil)
 			rec := httptest.NewRecorder()
 			handler.ServeHTTP(rec, req)
 			codes[i], bodies[i] = rec.Code, rec.Body.String()
-		}()
+		})
 	}
 	wg.Wait()
 	for i := range codes {
@@ -433,7 +427,7 @@ func TestStaticWallpaperVersionTokens(t *testing.T) {
 }
 
 // The wallpaper's JPEG XL tiers only paint if the file server
-// labels them image/jxl: the content sniffer does not recognise
+// labels them image/jxl: the content sniffer does not recognize
 // the format, so without the explicit registration in
 // staticHandler the response degrades to octet-stream.
 func TestStaticServesJXLContentType(t *testing.T) {

@@ -1,20 +1,23 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"maps"
 	"math"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // Blueprint buildability: for every blueprint an
@@ -66,10 +69,7 @@ func checkBuild(me int64, inputs []db.SdeBlueprintMaterial, reqs []db.SdeBluepri
 	}
 	c.Missing = strings.Join(missing, ", ")
 	for _, m := range inputs {
-		perRun := int64(math.Ceil(float64(m.Quantity) * (1 - float64(me)/100)))
-		if perRun < 1 {
-			perRun = 1
-		}
+		perRun := max(int64(math.Ceil(float64(m.Quantity)*(1-float64(me)/100))), 1)
 		if stock[m.MaterialTypeID] < perRun {
 			c.Short++
 		}
@@ -86,11 +86,7 @@ func checkBuild(me int64, inputs []db.SdeBlueprintMaterial, reqs []db.SdeBluepri
 func foldBlueprintBuildable(owned map[int64]esi.Blueprints, pilots map[int64]buildPilot, pooled map[int64]int64,
 	mats map[int64][]db.SdeBlueprintMaterial, reqs map[int64][]db.SdeBlueprintSkill,
 	skillName func(int64) string) []blueprintVerdict {
-	ids := make([]int64, 0, len(pilots))
-	for id := range pilots {
-		ids = append(ids, id)
-	}
-	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	ids := slices.Sorted(maps.Keys(pilots))
 	var out []blueprintVerdict
 	for charID, bps := range owned {
 		for _, bp := range bps {
@@ -117,11 +113,8 @@ func foldBlueprintBuildable(owned map[int64]esi.Blueprints, pilots map[int64]bui
 			out = append(out, v)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].CharacterID != out[j].CharacterID {
-			return out[i].CharacterID < out[j].CharacterID
-		}
-		return out[i].ItemID < out[j].ItemID
+	slices.SortFunc(out, func(a, b blueprintVerdict) int {
+		return cmp.Or(cmp.Compare(a.CharacterID, b.CharacterID), cmp.Compare(a.ItemID, b.ItemID))
 	})
 	if len(out) > 1 {
 		dedup := out[:1]
@@ -143,11 +136,8 @@ func foldBlueprintBuildable(owned map[int64]esi.Blueprints, pilots map[int64]bui
 // and the active SDE import stamp.
 func blueprintBuildableFoldKey(charIDs []int64, stamps []db.ListSnapshotStampsRow, sdeStamp string) string {
 	sortedStamps := append([]db.ListSnapshotStampsRow(nil), stamps...)
-	sort.Slice(sortedStamps, func(i, j int) bool {
-		if sortedStamps[i].CharacterID != sortedStamps[j].CharacterID {
-			return sortedStamps[i].CharacterID < sortedStamps[j].CharacterID
-		}
-		return sortedStamps[i].Kind < sortedStamps[j].Kind
+	slices.SortFunc(sortedStamps, func(a, b db.ListSnapshotStampsRow) int {
+		return cmp.Or(cmp.Compare(a.CharacterID, b.CharacterID), cmp.Compare(a.Kind, b.Kind))
 	})
 	h := sha256.New()
 	h.Write([]byte("chars:"))
@@ -184,7 +174,7 @@ func (app *Application) blueprintBuildableInputs(ctx context.Context, userID int
 	for i, c := range chars {
 		charIDs[i] = c.CharacterID
 	}
-	sort.Slice(charIDs, func(i, j int) bool { return charIDs[i] < charIDs[j] })
+	slices.Sort(charIDs)
 
 	kinds := []string{esi.SnapBlueprints, esi.SnapAssets, esi.SnapSkills}
 	stamps, err := app.queries.ListSnapshotStamps(ctx, db.ListSnapshotStampsParams{CharacterIds: charIDs, Kinds: kinds})

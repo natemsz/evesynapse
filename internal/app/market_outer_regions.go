@@ -7,10 +7,10 @@ package app
 // sweeps on its own rhythm whatever the outer reader is doing.
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
-	"sort"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -119,7 +119,7 @@ func heldBookMaxAge(regionID int64) time.Duration {
 // rows has no orders there rather than not being read yet.
 func (app *Application) regionSweepCurrent(ctx context.Context, regionID int64, now time.Time) bool {
 	state, err := app.queries.GetMarketFetchState(ctx, regionSweepKind(regionID))
-	if err != nil || state.State != fetchStateOK {
+	if err != nil || state.State != module.FetchStateOK {
 		return false
 	}
 	return now.Sub(state.AttemptedAt) <= 2*regionGate(regionID)
@@ -127,7 +127,7 @@ func (app *Application) regionSweepCurrent(ctx context.Context, regionID int64, 
 
 // runMarketLaneStep is one tick of the market lane: the outer reads
 // start on their own goroutines when none are running, then the hub pass
-// runs as before.
+// runs.
 func (app *Application) runMarketLaneStep(ctx context.Context) {
 	if app.outerSweepBusy.CompareAndSwap(false, true) {
 		if !app.startBackground(func() {
@@ -312,21 +312,21 @@ var hubPickTags = map[int64]string{
 	10000042: "Hek",
 }
 
-// marketAllRegions lists every region the market sweeps for items:
+// MarketAllRegions lists every region the market sweeps for items:
 // the trade hubs, then the outer regions. The global market is not
 // among them; it carries only its own items.
-func (app *Application) marketAllRegions(ctx context.Context) []int64 {
+func (app *Application) MarketAllRegions(ctx context.Context) []int64 {
 	return append(marketHubRegionIDs(), app.marketOuterRegions(ctx)...)
 }
 
-// regionPicks builds a region picker's options for ids: Universe and
+// RegionPicks builds a region picker's options for ids: Universe and
 // Trade hubs when given, then the hubs in the given order, then every
 // other region by name. current is active; href, when given, is each
 // option's address (link mode).
-func (app *Application) regionPicks(ctx context.Context, ids []int64, current int64, href func(regionID int64) string) []module.RegionPick {
+func (app *Application) RegionPicks(ctx context.Context, ids []int64, current int64, href func(regionID int64) string) []module.RegionPick {
 	var combined, hubs, others []module.RegionPick
 	for _, id := range ids {
-		name, ok := app.marketRegionName(ctx, id)
+		name, ok := app.MarketRegionName(ctx, id)
 		if !ok {
 			continue
 		}
@@ -354,7 +354,7 @@ func (app *Application) regionPicks(ctx context.Context, ids []int64, current in
 		}
 		others = append(others, p)
 	}
-	sort.SliceStable(others, func(i, j int) bool { return others[i].Name < others[j].Name })
+	slices.SortStableFunc(others, func(a, b module.RegionPick) int { return cmp.Compare(a.Name, b.Name) })
 	return append(append(combined, hubs...), others...)
 }
 
@@ -382,9 +382,9 @@ func (app *Application) regionTypeCount(regionID int64) (n int, known bool) {
 // namedRegionPicker is a field-mode region picker over a page's own
 // region list, ids with their names in the page's order, for a filter
 // form outside the market: anywhere (the page's "no region" wording)
-// comes first, and a pick submits the form under field.
-func namedRegionPicker(field, anywhere string, current int64, ids []int64, names []string) module.RegionPicker {
-	p := module.RegionPicker{Field: field, Value: current, Label: "Region", Submit: true}
+// comes first, and a pick submits the form.
+func namedRegionPicker(anywhere string, current int64, ids []int64, names []string) module.RegionPicker {
+	p := module.RegionPicker{Field: "region", Value: current, Label: "Region", Submit: true}
 	p.Picks = append(p.Picks, module.RegionPick{Name: anywhere, Tags: "any all anywhere", Active: current == 0})
 	for i, id := range ids {
 		p.Picks = append(p.Picks, module.RegionPick{ID: id, Name: names[i], Active: id == current})
@@ -394,7 +394,7 @@ func namedRegionPicker(field, anywhere string, current int64, ids []int64, names
 
 // killOptRegionPicker is namedRegionPicker over a killboard page's
 // region options (the selected one is current).
-func killOptRegionPicker(opts []killOpt, anywhere string) module.RegionPicker {
+func killOptRegionPicker(opts module.Options, anywhere string) module.RegionPicker {
 	var current int64
 	ids := make([]int64, 0, len(opts))
 	names := make([]string, 0, len(opts))
@@ -408,5 +408,5 @@ func killOptRegionPicker(opts []killOpt, anywhere string) module.RegionPicker {
 			current = id
 		}
 	}
-	return namedRegionPicker("region", anywhere, current, ids, names)
+	return namedRegionPicker(anywhere, current, ids, names)
 }

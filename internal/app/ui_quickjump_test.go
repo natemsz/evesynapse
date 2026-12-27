@@ -12,10 +12,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -33,7 +34,7 @@ func TestTopbarSearchIncludesOrganizations(t *testing.T) {
 	cookie := sessionCookie(t, app, user.ID, fixtureCharA, "Fixture Ceo")
 	seedNext1SDE(t, conn)
 
-	corpPayload, err := json.Marshal(corporationRecordPayload{
+	corpPayload, err := json.Marshal(module.CorporationRecordPayload{
 		Corp: esi.Corporation{Name: "Fixture Corp", Ticker: "FXC"},
 	})
 	if err != nil {
@@ -41,11 +42,11 @@ func TestTopbarSearchIncludesOrganizations(t *testing.T) {
 	}
 	if err := q.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
 		CorporationID: fixtureCorpA, Payload: string(corpPayload),
-		State: orgStateReady, FetchedAt: mustNullTime("2026-10-01T00:00:00Z"),
+		State: module.OrgStateReady, FetchedAt: mustNullTime("2026-10-01T00:00:00Z"),
 	}); err != nil {
 		t.Fatalf("seed corporation record: %v", err)
 	}
-	alliancePayload, err := json.Marshal(allianceRecordPayload{
+	alliancePayload, err := json.Marshal(module.AllianceRecordPayload{
 		Alliance: esi.Alliance{Name: "Fixture Alliance", Ticker: "FXA"},
 	})
 	if err != nil {
@@ -53,7 +54,7 @@ func TestTopbarSearchIncludesOrganizations(t *testing.T) {
 	}
 	if err := q.SetAllianceRecord(ctx, db.SetAllianceRecordParams{
 		AllianceID: 99000001, Payload: string(alliancePayload),
-		State: orgStateReady, FetchedAt: mustNullTime("2026-10-01T00:00:00Z"),
+		State: module.OrgStateReady, FetchedAt: mustNullTime("2026-10-01T00:00:00Z"),
 	}); err != nil {
 		t.Fatalf("seed alliance record: %v", err)
 	}
@@ -188,8 +189,8 @@ func TestQuickJumpPagesMatchNav(t *testing.T) {
 			extra = append(extra, u)
 		}
 	}
-	sort.Strings(missing)
-	sort.Strings(extra)
+	slices.Sort(missing)
+	slices.Sort(extra)
 	if len(missing) > 0 {
 		t.Errorf("palette misses nav destinations: %v", missing)
 	}

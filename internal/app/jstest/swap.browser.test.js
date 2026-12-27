@@ -164,6 +164,7 @@ function makeEnv(opts) {
       if (id === "nav-drawer-toggle") return drawer;
       return null;
     },
+    querySelector: function () { return null; },
     querySelectorAll: function () { return []; },
     head: headEl,
     createElement: function (tag) {
@@ -225,6 +226,7 @@ function makeEnv(opts) {
   };
   const pushes = [];
   const win = {
+    EveSynapseContent: {},
     location: { href: "https://app.test/characters/", origin: "https://app.test" },
     history: {
       replaceState: function () {},
@@ -332,6 +334,7 @@ function loadSwap(env) {
   global.DOMParser = env.win.DOMParser;
   global.CustomEvent = env.win.CustomEvent;
   global.URL = URL;
+  env.win.EveSynapseContent.firstMain = env.mainEl.innerHTML; // app.js, which runs first
   delete require.cache[require.resolve("../static/swap.js")];
   require("../static/swap.js");
   // Globals stay installed: the swap handlers resolve document and
@@ -457,6 +460,20 @@ test("a fragment-only history move is left to the browser", async function () {
   assert.deepEqual(env.win.fetched, []);
   assert.equal(env.mainEl.innerHTML, "HOME");
   assert.deepEqual(env.scrolls, []);
+});
+
+test("back closes a pane the page opened in place", async function () {
+  const env = makeEnv();
+  loadSwap(env);
+  env.win.EveSynapseContent.stepTo("https://app.test/characters/?open=1");
+  env.mainEl.innerHTML = "HOME, OPEN";
+  env.win.location.href = "https://app.test/characters/";
+  env.firePopstate({ esSwap: 1, scroll: 0 });
+  await waitFor(function () { return env.mainEl.innerHTML === "HOME"; }, "the page without its pane");
+  // Opening what is open already is no step: Back would seem dead.
+  const steps = env.pushes.length;
+  env.win.EveSynapseContent.stepTo(env.win.location.href);
+  assert.equal(env.pushes.length, steps);
 });
 
 test("back to a cached page restores without fetching or pushing", async function () {

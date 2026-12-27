@@ -25,10 +25,10 @@ type goalView struct {
 	PerDayStr   string
 	Pilots      []pilotOption
 	SignedIn    bool
-	ResetChoice []choice
-	HaulChoice  []choice
-	CCChoice    []choice
-	JumpChoice  []choice
+	ResetChoice []module.Option
+	HaulChoice  []module.Option
+	CCChoice    []module.Option
+	JumpChoice  []module.Option
 }
 
 type pilotOption struct {
@@ -36,12 +36,6 @@ type pilotOption struct {
 	Name    string
 	Checked bool
 	Detail  string
-}
-
-type choice struct {
-	Value    string
-	Label    string
-	Selected bool
 }
 
 // planView is a stored plan, ready to render.
@@ -107,13 +101,13 @@ type flowRow struct {
 	M3       string
 }
 
-func goalChoices(f planForm) (reset, haul, cc, jumps []choice) {
+func goalChoices(f planForm) (reset, haul, cc, jumps []module.Option) {
 	for _, h := range piplan.ProgramLengths {
 		label := fmt.Sprintf("Every %d days", int(h/24))
 		if h == 24 {
 			label = "Every day"
 		}
-		reset = append(reset, choice{fmt.Sprint(h), label, h == f.ResetHours})
+		reset = append(reset, module.Option{Value: fmt.Sprint(h), Label: label, Selected: h == f.ResetHours})
 	}
 	for _, h := range []float64{12, 24, 48, 72, 168} {
 		label := fmt.Sprintf("Every %d days", int(h/24))
@@ -125,10 +119,10 @@ func goalChoices(f planForm) (reset, haul, cc, jumps []choice) {
 		case 168:
 			label = "Once a week"
 		}
-		haul = append(haul, choice{fmt.Sprint(h), label, h == f.HaulHours})
+		haul = append(haul, module.Option{Value: fmt.Sprint(h), Label: label, Selected: h == f.HaulHours})
 	}
 	for l := 0; l <= 5; l++ {
-		cc = append(cc, choice{fmt.Sprint(l), fmt.Sprintf("Level %d", l), l == f.CCLevel})
+		cc = append(cc, module.Option{Value: fmt.Sprint(l), Label: fmt.Sprintf("Level %d", l), Selected: l == f.CCLevel})
 	}
 	for j := 0; j <= 5; j++ {
 		label := fmt.Sprintf("Within %d jumps", j)
@@ -137,7 +131,7 @@ func goalChoices(f planForm) (reset, haul, cc, jumps []choice) {
 		} else if j == 1 {
 			label = "Within 1 jump"
 		}
-		jumps = append(jumps, choice{fmt.Sprint(j), label, j == f.Jumps})
+		jumps = append(jumps, module.Option{Value: fmt.Sprint(j), Label: label, Selected: j == f.Jumps})
 	}
 	return
 }

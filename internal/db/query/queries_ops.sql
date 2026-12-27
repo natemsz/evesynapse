@@ -11,6 +11,17 @@ JOIN character_corporations cc ON cc.character_id = c.character_id
 WHERE c.user_id = $1
 ORDER BY c.character_id;
 
+-- The corporation of each of an account's characters, and whether it holds
+-- a copy of one corporation snapshot kind that a page may show: a refusal
+-- hides the copy (CorpSection).
+-- name: ListCorpReadersByUser :many
+SELECT cc.character_id, cc.corporation_id, (s.character_id IS NOT NULL AND f.state IS DISTINCT FROM 'role_missing')::boolean AS reads
+FROM characters c
+JOIN character_corporations cc ON cc.character_id = c.character_id
+LEFT JOIN character_snapshots s ON s.character_id = c.character_id AND s.kind = sqlc.arg(kind)
+LEFT JOIN snapshot_fetch_state f ON f.character_id = c.character_id AND f.kind = sqlc.arg(kind)
+WHERE c.user_id = sqlc.arg(user_id);
+
 -- name: CreateOp :one
 INSERT INTO ops (corporation_id, title, description, starts_at, duration_minutes, doctrine, form_up, fc_character_id, created_by_character, created_at, doctrine_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, sqlc.arg(doctrine_id))
@@ -121,15 +132,6 @@ WHERE visibility = 'public' AND cancelled_at IS NULL
   AND starts_at < sqlc.arg(starts_before)
   AND starts_at + (duration_minutes * interval '1 minute') >= sqlc.arg(ends_after)
 ORDER BY starts_at, id
-LIMIT sqlc.arg(row_limit);
-
--- Fleets of some owners that have ended, latest first.
--- name: ListPastFleetsForOwners :many
-SELECT * FROM ops
-WHERE (owner_kind, owner_id) IN (SELECT unnest(sqlc.arg(owner_kinds)::text[]), unnest(sqlc.arg(owner_ids)::bigint[]))
-  AND starts_at < sqlc.arg(ended_before)
-  AND starts_at + (duration_minutes * interval '1 minute') < sqlc.arg(ended_before)
-ORDER BY starts_at DESC, id DESC
 LIMIT sqlc.arg(row_limit);
 
 -- name: ListOpAccessRules :many
@@ -291,23 +293,17 @@ WHERE op_id = sqlc.arg(op_id) AND source = 'manual'
 -- name: ListOpAttendance :many
 SELECT * FROM op_attendance WHERE op_id = $1 ORDER BY character_id;
 
--- Attendance counts for an owner's fleets since a date, per character:
--- the most active first. A fleet counts once it is over, so the totals
--- do not show who is in a running fleet.
--- name: ListOwnerPAPs :many
+-- Who flew a set of fleets, the most active first: when each of their
+-- fleets started, and how many pilots there are in all.
+-- name: ListOpsAttendance :many
 SELECT a.character_id,
-       COUNT(*)::bigint AS total,
-       COUNT(*) FILTER (WHERE o.starts_at >= sqlc.arg(recent_since))::bigint AS recent,
-       MAX(o.starts_at)::timestamptz AS last_op
+       array_agg(o.starts_at ORDER BY o.starts_at DESC)::timestamptz[] AS flown,
+       COUNT(*) OVER ()::bigint AS pilots
 FROM op_attendance a
 JOIN ops o ON o.id = a.op_id
-WHERE o.owner_kind = sqlc.arg(owner_kind)
-  AND o.owner_id = sqlc.arg(owner_id)
-  AND o.cancelled_at IS NULL
-  AND o.starts_at >= sqlc.arg(since)
-  AND o.starts_at + (o.duration_minutes * interval '1 minute') < sqlc.arg(ended_before)
+WHERE a.op_id = ANY(sqlc.arg(op_ids)::bigint[])
 GROUP BY a.character_id
-ORDER BY total DESC, a.character_id
+ORDER BY COUNT(*) DESC, a.character_id
 LIMIT 100;
 
 -- name: ListOpRoleCounts :many

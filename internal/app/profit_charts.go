@@ -1,10 +1,10 @@
 package app
 
 // The Profit page's charts: server-rendered SVG geometry the
-// template only places. Colours come from classes on theme
-// tokens (the semantic --recycled, --kept, --lost and
-// --unverified among them), words from HTML around the marks.
-// The hero merges the old running-total panels into one: earned
+// template only places. Colors come from classes on theme
+// tokens (--recycled, --good, --bad and --unverified
+// among them), words from HTML around the marks.
+// The hero puts the running totals in one panel: earned
 // as a filled area, net worth change as a line over it, and the
 // gap between them where ISK sits in stock and assets. Below it,
 // a waterfall walks gross in down to net earned, and the trading
@@ -15,14 +15,16 @@ package app
 // the margin line dashes there rather than pretending.
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"math"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
@@ -53,7 +55,7 @@ type pfChart struct {
 	ShowZeroLine     bool
 	Hits             []pfHit    // one hover column per bucket, for the site's chart tip
 	YTicks           []pfTick   // value gridlines and their labels
-	YTicksR          []pfTick   // a second value scale, labelled on the right
+	YTicksR          []pfTick   // a second value scale, labeled on the right
 	XTicks           []pfTick   // date labels under the plot
 	Strip            []coverSeg // the coverage strip under the x-axis
 }
@@ -70,9 +72,8 @@ type pfHit struct {
 }
 
 // pfTick is one axis label: Y (plot units) for its gridline, Pos
-// (a whole percent of the plot, a pf-y-N or pf-x-N class: the CSP
-// allows no inline style) for the HTML label laid over it, so the
-// words stay crisp however the plot stretches.
+// (a whole percent of the plot) for the HTML label laid over it, so
+// the words stay crisp however the plot stretches.
 type pfTick struct {
 	Y          float64
 	Pos, Label string
@@ -105,8 +106,8 @@ type pfCharts struct {
 	Bucket     string // "day" or "week"
 }
 
-// pfActivityClass names each activity's colour class; the same
-// activity takes the same colour on every chart.
+// pfActivityClass names each activity's color class; the same
+// activity takes the same color on every chart.
 var pfActivityClass = map[string]string{
 	actTrading: "pf-a-trading", actIndustry: "pf-a-industry", actBounties: "pf-a-bounties",
 	actPI: "pf-a-pi", actContracts: "pf-a-contracts", actSales: "pf-a-sales", actLP: "pf-a-lp",
@@ -163,62 +164,38 @@ func buildRhythmSpark(nets []float64, upClass string, maxAbs float64) *rhythmSpa
 	return s
 }
 
-// bulletBar is one turnover bullet: a track whose width is the
-// gross the series moved, and a bright bar for the net it kept
-// (the lost token when the net is negative).
-type bulletBar struct {
-	Label    string
-	W, H     int
-	TrackW   float64
-	NetW     float64
-	NetClass string // sem-kept | sem-lost
-	Readout  string // the kept figure the mode asks for
-	Moved    string // gross moved, short form
+// turnoverBar is an activity's bar in the By activity table: the
+// track is all the ISK it moved, in and out, and the bright part
+// what it kept, or lost when more went out than came in.
+type turnoverBar struct {
+	W, H         int
+	Track, Kept  float64
+	Class, Moved string  // sem-kept or sem-lost; the ISK moved, in short form
+	ISK          float64 // the ISK moved, for sorting
 }
 
-// buildBullets shapes the By activity totals into turnover
-// bullets, widest mover first. Mode "pct" reads the readout as
-// the retention share; anything else reads ISK kept.
-func buildBullets(byAct map[string]db.ListProfitByActivityRow, mode string) []bulletBar {
-	type kv struct {
-		label        string
-		income, cost float64
-	}
-	var rows []kv
-	maxMoved := 0.0
-	for _, l := range profitActivityLabels {
-		a, ok := byAct[l.key]
-		if !ok || a.Income+a.Costs <= 0 {
-			continue
-		}
-		rows = append(rows, kv{l.label, a.Income, a.Costs})
-		maxMoved = math.Max(maxMoved, a.Income+a.Costs)
-	}
-	if maxMoved <= 0 {
-		return nil
-	}
-	sort.SliceStable(rows, func(i, j int) bool { return rows[i].income+rows[i].cost > rows[j].income+rows[j].cost })
-	out := make([]bulletBar, 0, len(rows))
+// drawTurnover draws the rows' turnover bars on one scale, the widest
+// for the activity that moved the most.
+func drawTurnover(rows []profitActivityRow) {
+	most := 0.0
 	for _, r := range rows {
-		moved, net := r.income+r.cost, r.income-r.cost
-		b := bulletBar{Label: r.label, W: 200, H: 12, NetClass: "sem-kept", Moved: pfShortISK(moved)}
-		b.TrackW = math.Max(moved/maxMoved*200, 3)
-		b.NetW = math.Abs(net) / moved * b.TrackW
-		if net < 0 {
-			b.NetClass = "sem-lost"
-		}
-		if mode == "pct" {
-			if r.income > 0 {
-				b.Readout = fmt.Sprintf("%.1f%% kept", net/r.income*100)
-			} else {
-				b.Readout = "nothing in"
-			}
-		} else {
-			b.Readout = signedISK(net)
-		}
-		out = append(out, b)
+		most = math.Max(most, r.Turnover.ISK)
 	}
-	return out
+	if most <= 0 {
+		return
+	}
+	for i := range rows {
+		b := &rows[i].Turnover
+		b.W, b.H, b.Moved = 120, 8, pfShortISK(b.ISK)
+		b.Track = math.Max(b.ISK/most*float64(b.W), 2)
+		if b.ISK > 0 {
+			b.Kept = math.Abs(rows[i].net) / b.ISK * b.Track
+		}
+		b.Class = "sem-kept"
+		if rows[i].net < 0 {
+			b.Class = "sem-lost"
+		}
+	}
 }
 
 // coverSeg is one segment of a coverage strip: a kept segment
@@ -275,7 +252,7 @@ func pfBand(n int) (band, width float64) {
 	return band, math.Max(band*0.7, 1)
 }
 
-// pfBar spans a value from base to base+v on a scale.
+// bar spans a value from base to base+v on a scale.
 func (s pfScale) bar(x, w, base, v float64, class, tip string) pfBar {
 	y0, y1 := s.y(base), s.y(base+v)
 	return pfBar{X: x, Y: math.Min(y0, y1), W: w, H: math.Max(math.Abs(y1-y0), 0.5), Class: class, Tip: tip}
@@ -443,12 +420,28 @@ type profitHero struct {
 }
 
 // heroEnd is one end label at a series' last point: its text and
-// its vertical place as a pf-y-N percent class.
+// its vertical place in percent.
 type heroEnd struct {
 	Text, Pos, Class string
 }
 
 const pfHeroH = 176
+
+// Where an end label may stand, in percent of the plot: hard against
+// an edge it would sit half outside the panel.
+const heroEndTop, heroEndBottom = 6, 96
+
+// spreadEnds keeps two end labels apart and inside the plot, in the
+// order their series end.
+func spreadEnds(a, b int) (int, int) {
+	const apart = 9
+	if a > b {
+		b, a = spreadEnds(b, a)
+		return a, b
+	}
+	a = min(max(a, heroEndTop), heroEndBottom-apart)
+	return a, min(max(b, a+apart), heroEndBottom)
+}
 
 // heroScale maps values onto the hero's taller plot.
 type heroScale struct {
@@ -520,8 +513,7 @@ type pfWfConn struct {
 	X1, X2, Y float64
 }
 
-// pfWfLabel is one HTML label over the plot: XPos a pf-x-N
-// percent class, YPos a pf-y-N percent class.
+// pfWfLabel is one HTML label over the plot, placed in percent.
 type pfWfLabel struct {
 	Text, XPos, YPos string
 }
@@ -610,7 +602,7 @@ func (app *Application) buildProfitCharts(ctx context.Context, view *profitView,
 		if uncovered[i] {
 			m := view.Modes
 			m.Uncovered = b
-			strip[i] = coverSeg{Class: "sem-unverified", Href: view.modeHref(m, "#items"),
+			strip[i] = coverSeg{Class: "sem-unverified", Href: view.itemsHref(m),
 				Label: fmt.Sprintf("%s: %s units sold with no known cost, see them in the item table", label(b), esi.FormatInt(uncUnits[i]))}
 		} else {
 			strip[i] = coverSeg{Class: "sem-kept", Label: label(b) + ": every sale has a known cost"}
@@ -744,9 +736,8 @@ type stackSeries struct {
 	cum                           []float64
 }
 
-// stackAreas stacks ordered cumulative series into area
-// polygons: positive totals stack up from zero, negative ones
-// down, as the old by-character chart drew them. It returns the
+// stackAreas stacks ordered cumulative series into area polygons:
+// positive totals stack up from zero, negative ones down. It returns the
 // polygons and the stack's upper and lower edges per bucket.
 func stackAreas(series []stackSeries, x func(int) float64, sc heroScale) (areas []pfLine, pos, neg []float64) {
 	n := 0
@@ -882,7 +873,7 @@ func buildProfitHero(view *profitView, buckets []string, band float64, unit stri
 			hero.Sub = fmt.Sprintf("%s brought the most: %s ISK net. ", top, signedISK(topNet)) + hero.Sub
 		}
 		if modes.Activity != "" {
-			hero.Sub += " Showing " + actLabel(modes.Activity) + " in full colour."
+			hero.Sub += " Showing " + actLabel(modes.Activity) + " in full color."
 		}
 		if len(hero.Gaps) > 0 {
 			hero.Legend = append(hero.Legend, pfLegend{Class: "pf-gap", Label: "Partly covered"})
@@ -925,11 +916,8 @@ func buildProfitHero(view *profitView, buckets []string, band float64, unit stri
 			}
 			order = append(order, id)
 		}
-		sort.Slice(order, func(a, b int) bool {
-			if per[order[a]][n-1] != per[order[b]][n-1] {
-				return per[order[a]][n-1] > per[order[b]][n-1]
-			}
-			return order[a] < order[b]
+		slices.SortFunc(order, func(a, b int64) int {
+			return cmp.Or(cmp.Compare(per[b][n-1], per[a][n-1]), cmp.Compare(a, b))
 		})
 		for k, id := range order {
 			name := names[id]
@@ -959,7 +947,7 @@ func buildProfitHero(view *profitView, buckets []string, band float64, unit stri
 			}
 			cums[k] = cum
 		}
-		sort.SliceStable(keys, func(a, b int) bool { return cums[keys[a]][n-1] > cums[keys[b]][n-1] })
+		slices.SortStableFunc(keys, func(a, b string) int { return cmp.Compare(cums[b][n-1], cums[a][n-1]) })
 		for _, k := range keys {
 			series = append(series, stackSeries{label: actLabel(k), areaClass: "pf-area-a " + pfActivityClass[k], legendClass: pfActivityClass[k], cum: cums[k]})
 		}
@@ -1060,36 +1048,18 @@ func buildProfitHero(view *profitView, buckets []string, band float64, unit stri
 		}
 		hero.Hits = append(hero.Hits, pfHitFor(buckets[i], i, band, label, rows, uncovered[i]))
 	}
-	// End labels, nudged apart when the two series end close.
+	// End labels at each series' last point.
 	posOf := func(sc heroScale, v float64) int {
 		return int(math.Round(sc.y(v) / float64(pfHeroH) * 100))
 	}
-	earnedEnd := heroEnd{Text: "earned " + pfShortISK(edge[n-1]), Pos: strconv.Itoa(posOf(earnScale, edge[n-1])), Class: "pf-end-earned"}
-	hero.Ends = append(hero.Ends, earnedEnd)
+	earnedAt := posOf(earnScale, edge[n-1])
 	if hasChange {
-		nwEnd := heroEnd{Text: "worth " + pfShortISK(nwCum[n-1]), Pos: strconv.Itoa(posOf(nwScale, nwCum[n-1])), Class: "pf-end-nw"}
-		ep, _ := strconv.Atoi(earnedEnd.Pos)
-		np, _ := strconv.Atoi(nwEnd.Pos)
-		if d := math.Abs(float64(np - ep)); d < 10 {
-			shift := int(math.Ceil((10 - d) / 2))
-			if np <= ep {
-				np, ep = np-shift, ep+shift
-			} else {
-				np, ep = np+shift, ep-shift
-			}
-			nwEnd.Pos = strconv.Itoa(max(min(np, 100), 0))
-			hero.Ends[0].Pos = strconv.Itoa(max(min(ep, 100), 0))
-		}
-		hero.Ends = append(hero.Ends, nwEnd)
+		worthAt, below := spreadEnds(posOf(nwScale, nwCum[n-1]), earnedAt)
+		earnedAt = below
+		hero.Ends = append(hero.Ends, heroEnd{Text: "worth " + pfShortISK(nwCum[n-1]), Pos: strconv.Itoa(worthAt), Class: "pf-end-nw"})
 		hero.Legend = append(hero.Legend, pfLegend{Class: "pf-hero-sw-nw", Label: "Net worth change", Value: signedISK(nwCum[n-1])})
 	}
-	// End labels stay inside the plot: hard against the top or
-	// bottom edge a label sits half outside the panel and crowds
-	// the mode pills above it.
-	for i := range hero.Ends {
-		p, _ := strconv.Atoi(hero.Ends[i].Pos)
-		hero.Ends[i].Pos = strconv.Itoa(max(min(p, 96), 6))
-	}
+	hero.Ends = append(hero.Ends, heroEnd{Text: "earned " + pfShortISK(edge[n-1]), Pos: strconv.Itoa(min(max(earnedAt, heroEndTop), heroEndBottom)), Class: "pf-end-earned"})
 	for _, s := range series {
 		hero.Legend = append(hero.Legend, pfLegend{Class: s.legendClass, Label: s.label, Value: signedISK(s.cum[n-1])})
 	}
@@ -1190,13 +1160,7 @@ func buildWaterfall(view *profitView, gross, ind, earned, covCost, uncovRev floa
 		wf.Values = append(wf.Values, pfWfLabel{Text: val,
 			XPos: strconv.Itoa(int(math.Round((stepX[i] + barW/2) / w * 100))),
 			YPos: strconv.Itoa(int(math.Round(vy / h * 100)))})
-		cls := "pf-x-mid"
-		if i == 0 {
-			cls = "pf-x-start"
-		} else if i == len(steps)-1 {
-			cls = "pf-x-end"
-		}
-		wf.Names = append(wf.Names, pfTick{Pos: strconv.Itoa(int(math.Round((stepX[i] + barW/2) / w * 100))), Label: s.short, Class: cls})
+		wf.Names = append(wf.Names, pfTick{Pos: strconv.Itoa(int(math.Round((stepX[i] + barW/2) / w * 100))), Label: s.short})
 		rows := [][3]string{{s.name, signedISK(s.val) + " ISK", s.class}}
 		if i == 4 && uncovRev > 0 {
 			rows = append(rows, [3]string{"Of which no known cost", esi.FormatISK(uncovRev) + " ISK", "sem-unverified"})
@@ -1205,7 +1169,7 @@ func buildWaterfall(view *profitView, gross, ind, earned, covCost, uncovRev floa
 		wf.Hits = append(wf.Hits, pfHit{X: stepX[i] - 25, W: 114, Date: s.name, Label: s.name, Rows: string(js)})
 	}
 	// Dashed connectors at each level between neighbouring bars.
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		lvl := levels[i]
 		if i == 3 {
 			lvl = earned
@@ -1221,7 +1185,7 @@ func buildWaterfall(view *profitView, gross, ind, earned, covCost, uncovRev floa
 		wf.Cap = &pfWfBar{X: net.X, Y: net.Y, W: net.W, H: capH, Class: "pf-wf-cap"}
 		m := view.Modes
 		m.Uncovered = "1"
-		wf.CapHref = view.modeHref(m, "#items")
+		wf.CapHref = view.itemsHref(m)
 	}
 	wf.Legend = []pfLegend{
 		{Class: "sem-recycled", Label: "Capital recycled (COGS)", Value: esi.FormatISK(covCost)},
@@ -1443,7 +1407,7 @@ func (app *Application) buildEfficiencyChart(ctx context.Context, view *profitVi
 		}
 		var units, covUnits int64
 		var rev, cost float64
-		for k := 0; k < 30; k++ {
+		for k := range 30 {
 			r, ok := byDay[end.AddDate(0, 0, -k).Format("2006-01-02")]
 			if !ok {
 				continue

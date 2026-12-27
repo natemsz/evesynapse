@@ -6,9 +6,11 @@ package app
 // addresses show plainly.
 
 import (
-	"evesynapse/internal/app/swarm"
+	"slices"
 	"strings"
 	"testing"
+
+	"evesynapse/internal/app/swarm"
 )
 
 func TestSwarmMembersSealRoundtrip(t *testing.T) {
@@ -64,12 +66,7 @@ func TestSwarmAliasShape(t *testing.T) {
 		t.Fatalf("alias %q is not adjective.noun.number", first)
 	}
 	inList := func(word string, list []string) bool {
-		for _, w := range list {
-			if w == word {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(list, word)
 	}
 	if !inList(parts[0], swarm.SwarmAliasAdjectives) || !inList(parts[1], swarm.SwarmAliasNouns) {
 		t.Fatalf("alias %q uses words outside the pools", first)

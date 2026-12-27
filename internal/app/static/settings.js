@@ -1,11 +1,11 @@
 // Settings page: the tab switch and the Interface tab's theme
-// picker, colour-blind mode included. Loaded on that page only.
+// picker, color-blind mode included. Loaded on that page only.
 //
 // The theme is an account setting: every pick is posted to the
 // account (POST /settings/theme, ui_theme.go), which renders it
 // onto <html> on every signed-in load, on every device. The
 // localStorage copy stays as this browser's pre-paint cache and
-// the signed-out behaviour, and boot.js applies it before first
+// the signed-out behavior, and boot.js applies it before first
 // paint. Picking a scheme leaves the saved backdrop alone, so
 // returning to the default brings back the backdrop strength
 // the default was left at.
@@ -48,10 +48,7 @@
           else tabLinks[i].removeAttribute('aria-current');
         }
         if (window.history && window.history.replaceState) {
-          // The shell's state shape rides along: a bare state
-          // here would cost the entry its scroll record.
-          window.history.replaceState(
-            { esSwap: 1, scroll: window.scrollY }, '', '#' + id);
+          window.EveSynapseContent.keepScroll('#' + id);
         }
       };
       for (var t = 0; t < tabLinks.length; t++) {
@@ -208,8 +205,8 @@
       markStarsOnly();
     }
 
-    // The colour-blind mode sits beside the scheme: it retunes the
-    // status colours of whichever scheme is on (bg.css), so a pick
+    // The color-blind mode sits beside the scheme: it retunes the
+    // status colors of whichever scheme is on (bg.css), so a pick
     // here leaves the scheme, its tier and the backdrop alone.
     var visionButtons = document.querySelectorAll('[data-vision-row] [data-vision]');
     function markVision() {
@@ -235,7 +232,7 @@
 
     // Starfield-only switch: swaps every interior page backdrop to
     // the pure black tiled starfield while leaving the scheme, tier
-    // and colour-blind setting untouched. Turned off and disabled in
+    // and color-blind setting untouched. Turned off and disabled in
     // Minimalistic mode so the two backdrops never conflict.
     var starsRow = document.querySelector('[data-stars-only-row]');
     var starsButtons = document.querySelectorAll('[data-stars-only-row] [data-stars-only]');

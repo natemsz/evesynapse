@@ -42,7 +42,21 @@ JavaScript to work from 320 to 1600 pixels.
 {{end}}
 ```
 
-**2. Pick pieces.** `/dev/kit/` on the dev server shows every one at phone,
+**2. Take the kind of page it is.** Every page is one of these. Open the
+one named, and keep its order from top to bottom:
+
+| The page | Top to bottom | Read |
+|---|---|---|
+| A list of the reader's own things | figures as an `.l-split.l-focus`, then the table in an `.l-panel` | orders.html |
+| One thing: a pilot, a place, a fleet | `.l-subject` in an `.l-panel.l-focus`, its figures, then a panel per section, or an `.l-tabbar` over four sections or more | station.html, battle_report.html |
+| A screener: many rows, a few fields | `.l-panel.l-filterbar.l-focus`, then the table in its own `.l-panel`, with chips for the filters in force and a `pager` | market_tradefinder.html |
+| A search with many filters, or a list that opens what is picked | the console: filters or the list in the list pane, results or the picked one beside it | contract_search.html, skillplans.html |
+| A place to run something: settings, permissions | the `owner-head` partial, then an `.l-panel` with `.l-settings` for each group of choices | corp_settings.html |
+| A planner | the search (`planner-find`), what is planned with its buttons in an `.l-panel.l-focus`, the result as `.l-tiles.l-tiles--money`, then one work panel with an `.l-tabbar` for its views | planner.html, reactions_plan.html |
+
+A page that fits none of them is usually two pages.
+
+**3. Pick pieces.** `/dev/kit/` on the dev server shows every one at phone,
 tablet and desktop width, with its markup to copy. "The kit" below is the
 same list in writing. What a piece becomes without room is always the same
 attribute in the same place, `data-narrow`:
@@ -58,9 +72,9 @@ attribute in the same place, `data-narrow`:
 | `data-narrow="wrap"` | chips | as many lines as they need |
 | `data-narrow="sheet"` | filter fields | a sheet that a Filters button opens |
 
-**3. Serve it.** See "A page of your own, as a module" under "Adding things".
+**4. Serve it.** See "A page of your own, as a module" under "Adding things".
 
-**4. Check it.** Open `/dev/kit/check`, type the page's address and press
+**5. Check it.** Open `/dev/kit/check`, type the page's address and press
 Check this page. Then run the tests under "Checking a page".
 
 When a page needs something no piece does, add it to the piece, as a
@@ -75,7 +89,7 @@ sheet styles only what is special to its content.
   unfolded. Every script is progressive enhancement, never a
   requirement.
 - **No framework, no bundler, no TypeScript, no npm.** This is
-  deliberate and settled (my ruling). The deploy artifact is
+  deliberate and settled. The deploy artifact is
   one Go binary with its core assets embedded (scheme wallpapers
   can come from the asset CDN, and the landing gallery loads from
   `cdn.evesynapse.app`), and nothing in the deploy path may depend
@@ -130,9 +144,11 @@ sheet styles only what is special to its content.
   so a feature with substantial styles gets its own file, linked
   in base.html after `plan.css`, see `plan.css`,
   `tradeideas.css`), `bg.css` (wallpaper and the color
-  schemes). There is one theme, the
-  dark one; the faction colour schemes (`html[data-scheme]`) and the
-  colour-blind modes (`html[data-vision]`) re-tone its tokens.
+  schemes), `phone.css` (what a phone changes on every page: the
+  bottom bar, touch sizes), `geo.css` (generated: the sizes and
+  places the `geo` template function writes). There is one theme, the
+  dark one; the faction color schemes (`html[data-scheme]`) and the
+  color-vision modes (`html[data-vision]`) set its tokens again.
 - Every asset URL carries `?v={{.AssetVersion}}`. Cache-busting
   depends on it; never link a static file without it.
 
@@ -160,6 +176,9 @@ Rules that follow from this:
   double-binding or torn down on `content-will-swap` (the
   countdown ticker and the page-sync loop are the worked
   examples in app.js).
+  `EveSynapseContent.whileHere(window, "resize", fn)` does the
+  tearing down for a listener one page needs. A listener left on
+  the window keeps the whole old page in the tab's memory.
 - **Shell code binds once and never re-runs**, if it needs to
   react to new content (the modal closer, the character-selector
   pruner), it listens for the lifecycle events itself.
@@ -184,10 +203,17 @@ commit.
 
 ### Modal
 
-One implementation behind every pop-up (add-module, fit picker,
-planner dialogs, quick jump). Markup: a `.modal-backdrop`
-wrapping a `.modal`, rendered hidden. Drive it through
-`EveSynapseModal`:
+A window over the page is one of three:
+
+| It is | Use |
+| --- | --- |
+| a form, a list or details the page already holds | a `.modal-backdrop` around a `.modal`, below |
+| a question before something is lost | `data-confirm`, or `EveSynapseContent.ask` from a script |
+| a card image to pass on | the share dialog |
+
+**A window of the page's own.** Render the `.modal-backdrop` hidden.
+A button or link with `data-open-modal="<id>"` opens it; a script drives
+it through `EveSynapseModal`:
 
 - `open(el, {onClose, focus})`, shows the backdrop in the
   browser's top layer (manual popover, so the blur covers top
@@ -198,6 +224,19 @@ wrapping a `.modal`, rendered hidden. Drive it through
 - Backdrop click, any `[data-close-modal]` inside, or Escape
   closes the topmost. Dialogs inside swapped-out content close
   with the swap.
+- A window that holds a form must open without JavaScript too. Write the
+  opener as a link, `<a href="#<id>" data-open-modal="<id>">`, and the
+  close button as `<a class="modal-close" href="#<the form>"
+  data-close-modal>`. The Build Planner's two windows are the worked
+  example.
+
+**A question.** A form with `data-confirm="Delete this basket? Its value
+history goes with it."` asks before it submits: the first question is the
+title, the rest is the sentence under it, and the pressed button's own words
+go on the button that goes ahead. `EveSynapseContent.ask({title, text, yes,
+no}, go)` asks from a script and runs `go` on yes only. No has the focus, and
+Escape or a click outside means no. Ask only when something is lost for good.
+Never `window.confirm`.
 
 A window with no backdrop (the fitting modelers, manual popovers)
 closes on a click outside it and stops that click, so a missed
@@ -212,8 +251,8 @@ the card's preview, loaded only when the dialog first opens, with
 the link's full address in a read-only box with its Copy URL button,
 then Copy image, Download and the device's own share sheet (the
 copy image and share buttons show only where the browser supports
-them). Any element with `data-share-card="{id}"` opens
-it through `EveSynapseModal`; an opener may carry
+them). It is a native `<dialog>`. Any element with
+`data-share-card="{id}"` opens it; an opener may carry
 `data-share-image`, `data-share-link`, `data-share-download` and
 `data-share-name` to point the dialog at another card (the
 fitting tool does, once a fit has a page). The address box is
@@ -233,7 +272,16 @@ JS unhides the list, shows one panel at a time, and adds
 `.tabs-on` to the container so CSS can drop the per-panel
 headings. Arrow keys move along the list; a URL hash naming a
 panel, or anything inside one, opens it. The trade-ideas page and
-home module are the worked example.
+home module are the worked example. The build planner's views use it
+too: a script that replaces the block with the tabs in it fires
+`evesynapse:content-ready` for the new block, and the picked tab stays
+open.
+
+A tab the reader picked stays open while the page's path stays the
+same: for another corporation, character or page of rows. Where the
+server picks the tab from the address or a form, write
+`data-tabs="served"` and its choice wins. PI Planner is the worked
+example.
 
 **Link tabs** split one page into tabs that can be shared. Build a
 `*pageTabs` with `buildPageTabs` (core_pagetabs.go): the tabs in
@@ -241,8 +289,8 @@ order, each present only when it has something to show, the first
 being the page's default. Render the bar with
 `{{template "ui-tabbar" $tabs}}` (sectiontabs.html) and each panel
 as `{{with $tabs.Panel "key"}}<div {{template "ui-tabpanel" .}}>…</div>{{end}}`.
-Each tab is a link to `?tab=<key>` (the first has no parameter), the
-server renders every panel and hides all but the chosen one, so the
+Each tab is a link to `?tab=<key>` (the first has no parameter, and the
+page's own address may carry others), the server renders every panel and hides all but the chosen one, so the
 page works with JS off and a shared link opens on its tab. app.js
 switches panels in place with no reload and writes the tab's address
 into the location bar. A page with one tab renders no bar and plain
@@ -250,7 +298,8 @@ panels. Links that page a section inside a tab, or change its chart
 range, should name the tab or let the server infer it (the item
 page's `layoutTabs` does both). The bar is `.l-tabbar` (style.css):
 display-face capitals over a hairline, the shown tab underlined in
-the accent, scrolling sideways when it overflows. The fitting tool's
+the accent, scrolling sideways when it overflows, faded at an end with more past
+it. The fitting tool's
 Fit / Browse tabs wear the same class. The item page
 (`itemTypeDetail.layoutTabs`, items_tabs.go) is the worked example:
 its Overview leads with what that kind of item is looked up for.
@@ -262,49 +311,78 @@ The bar is then a plain `<nav class="l-tabbar">` of links to
 battle report (battle_report.html) is the worked example. It has no tab
 roles: those are for panels that are all on the page.
 
-### Segmented filter & mode selectors (`.seg`) and in-page tablists (`.l-seg`)
+### Switches (`.l-seg`)
 
-- **Filter, view, window, and status switches (`.seg`, style.css):**
-  Use `.seg` whenever a page switches between mutually exclusive views,
-  time windows, listing states, or filter type toggles. Joined segments
-  sit inside one bordered box with full-height vertical `1px` dividers
-  and solid accent fill on the selected segment (`.on`,
-  `aria-current="page"`, `aria-selected="true"`, or a checked
-  `<input>`). Never invent page-local pill switches for this pattern.
-  - **Checkbox / multi-toggle groups** wrap `<label>` items inside
-    `<div class="seg ..." role="group">`. Contract Search's
-    `Item Exchange | Auctions | Couriers` bar (`contract_search.html`,
-    `.seg.cs-types`) is the worked example.
-  - **Link mode switches** wrap `<a href="...">` items inside
-    `<nav class="seg">` and mark the active link with `class="on"` and
-    `aria-current="page"`.
-  - **Labeled switch rows** place one or more `.seg` controls inside
-    `.seg-row > .seg-group` with a `.seg-label` linked via
-    `aria-labelledby` (avoid redundant `role="navigation"` on `<nav>`).
-    Add `.seg-row--end` to right-align a switch row above a filter
-    panel. Market Trends (`market_trends.html`) and Abyssal Market
-    (`abyssal_marketplace.html`) are the worked examples.
-- **In-page tablists (`.l-seg`, layout.css):** Reserve `.l-seg` for
-  progressive-enhancement `[data-tabs]` tablists
-  (`<div class="l-seg" role="tablist" data-tabs hidden>`) whose
-  `<button role="tab" aria-selected="true|false" aria-controls="...">`
-  controls toggle local panels without a reload.
+`.l-seg` (layout.css) is the one switch: a joined box, as tall as a
+field, for a few choices of which one is always on. Views, time windows,
+listing states and local panels all use it. It is lit from above like the
+landing page's buttons: the box is glass, and the pick is filled with
+`--accent`, running to the box's edges, with its text in `--on-accent`. A
+count goes in a `.cnt`: it gets its parentheses there (in a tab bar and a
+chip too) and stays in the words' face, so both share a line.
+
+- **Links:** `{{template "switch" (switchOf "Time shown" .Spans)}}`
+  (framework_parts.html) draws it from a `[]module.NavLink`: the address,
+  the words, a count when there is one, and which one is active. The words
+  in `switchOf` are its name for screen readers; a page's own classes can
+  follow the list. For a fixed list of choices, `module.Options` holds
+  them and its `Links` makes the row.
+- **Panels on the page:** `<div class="l-seg" role="tablist" data-tabs
+  hidden>` around `<button role="tab" aria-selected="true|false"
+  aria-controls="...">` items (see "Tabs").
+- **Checkboxes**, where several can be on: `<div class="l-seg"
+  role="group">` around `<label>` items. Contract Search's
+  `Item Exchange | Auctions | Couriers` is the worked example.
+- **With a label:** `.seg-row > .seg-group`, with a `.seg-label` before the
+  switch. Add `.seg-row--end` to put the row at the right edge.
+  Market Trends and Abyssal Market are the worked examples.
+- **Radio buttons** drawn by a script: `role="radiogroup"` around
+  `<button role="radio" aria-checked="true|false">` items (the map).
+- **Too many for one line:** it wraps, and the lines join up. Where the
+  height is short, like over the map or the fitting tool's module search,
+  `.l-seg--row` keeps one line that scrolls inside the box, and fades
+  out at an end that has more.
+- **Its own color on a choice:** a dot before the words (a reaction
+  family, a trade strategy). The fill stays the theme's.
+
+Two switches never touch: side by side in a toolbar they keep apart, and
+straight in a panel each takes its own row.
+
+A filter that can be off is a chip (`.fchip`), and so is a pick from a list
+that grows with the reader's own data, like their tags. Sections of a page or
+of a work panel are tabs (`.l-tabbar`).
+
+### View mode (`view-mode`)
+
+Where a page shows the same results in two ways, one button at the right
+end of the row names the other: `{{template "view-mode" (viewMode "List"
+$href)}}` (framework_parts.html). The name is `Grid`, `List`, `Timeline`,
+`Table` or `Heatmap`, and picks its glyph (`#ico-list` in base.html).
+Where the other way shows another number of results, that number follows
+the address: `viewMode "List" $href 14` reads "List (14)". The
+Abyssal Market, My Jobs and the Sector Heatmap are the worked examples.
 
 ### Expanders (More / Less)
 
 One mechanism for every summary/detail pair: the detail block
 carries `data-wmore`, its control carries `data-expand` naming
-the block's id. Table rows that own a detail row render their
+the block's id. `data-less` on the control holds its words while
+the block is open: `<button class="btn btn-quiet"
+data-expand="x-more" data-less="Show fewer">Show all 40</button>`,
+with the rest of a table in a second `<tbody id="x-more"
+data-wmore>`. Table rows that own a detail row render their
 control server-side and use the same switch. Without JS every
 detail block renders open. Home widgets do not use it: a card is
 exactly its cells, so it has Expand instead (below).
 
 ### Collapsible sections
 
-A section marked `data-fold="closed"` starts folded; fold
-buttons are added per node by app.js, so fresh swapped content
-folds the same way. Fold at the smallest sensible unit on the
-page, not around whole pages.
+Panels stay open. Only what most readers don't need folds, and it is
+a `<details>`, so it works without a script: `<details class="l-group">`
+in a panel or a list of filters, `<details class="l-panel">` for a panel
+of its own, its title an `<h2>` in the `<summary>`. Open it from the
+server when it holds something to act on. An address that names the
+fold's `id` after the `#` opens it, on arrival and on the same page.
 
 ### Section tabs (the sub-nav)
 
@@ -347,6 +425,18 @@ with the pointer; closing cancels any pending timer or in-flight
 fetch. Without JS, or without a feed, the plain form submits
 exactly as before.
 
+A box that names its own feed needs no script: `data-suggest="<url>"`,
+with `data-suggest-target="<id>"` for a hidden field that takes the
+picked id, or `data-suggest-go="<parameter>"` where a pick opens the
+form's own page with that parameter set. **Several names in one box** (a mail's recipients): add
+`data-suggest-list`. The names are separated by commas, the suggestions
+are for the one the caret is in, and a pick writes the row's `value`, or
+its name. The box is the only record of what was picked, so where a name
+can mean two things the feed's `value` says which: Mail writes `Signal
+Works (corporation)`. A checkbox with `data-adds-to="<box id>"` puts its value in
+that box and takes it out again; Mail's contact book is the worked
+example.
+
 ### Quick jump
 
 Ctrl+K opens the palette, a modal over two sources: pages,
@@ -373,9 +463,8 @@ recipe under "Adding things".
 - A button that navigates carries `data-href="/path"` (same-
   site paths only), CSP allows no inline handlers, so there is
   no `onclick`, ever.
-- A form that needs a confirm carries `data-confirm="…"`; the
-  ask happens before submit, and the form still works without
-  JS as a plain submit.
+- A form that needs a confirm carries `data-confirm="…"` (see
+  "Modal"); it still works without JS as a plain submit.
 - A filter control that should apply immediately carries
   `data-autosubmit`; its form keeps its submit button for
   no-JS readers.
@@ -444,10 +533,14 @@ Spread Scanner, Industry Jobs, Assets, and the LP Store use it.
 
 Reusable pagination controls live in `templates/pager.html`
 (`{{template "pager" .}}` with a `*module.PageNav` from
-`module/pager.go`, styled by `.l-pager` in `layout.css`; inside
-package app it is `pageNav`/`buildPageNav`, and module pages call
-`module.BuildPageNav`, with `module.PageWindow` for the slice bounds): first (`«`), previous (`‹`),
-`Page X of Y`, next (`›`), and last (`»`). Links carrying
+`module.BuildPageNav`, and `module.PageWindow` for the slice bounds;
+styled by `.l-pager` in `layout.css`): first, previous, `Page X of Y`,
+next and last. Set `Count` ("61 types") and it reads
+`61 types · page X of Y`, also on a single page (the Item Browser). Any
+button that steps draws its arrow with `{{template "step-ico" "prev"}}`
+("first", "prev", "next" or "last"), never a typed character, which sits
+low in its button and changes size with the font.
+Links carrying
 `data-land-target="<id>"` tell `swap.js` to swap the new page in place
 without a full reload and scroll straight to `#<id>` cleanly below any
 sticky pane bar (Assets is the worked example).
@@ -455,7 +548,7 @@ sticky pane bar (Assets is the worked example).
 To swap only one part of the page instead (a feed under its own
 filters), give the part an `id` and `data-frag-root`, serve the part
 from a fragment endpoint, and call `WithFragments(fragFor)` on the
-`*pageNav`: each link then carries `data-frag-url`, and `app.js`
+`*module.PageNav`: each link then carries `data-frag-url`, and `app.js`
 fetches it and replaces the `[data-frag-root]` element with the same
 `id` from the response, keeping the address bar on the plain link,
 which still loads the whole page with JS off. The Trends change feed
@@ -505,12 +598,15 @@ off.
   pictures), `Count n` ("x5" after the name),
   `CountFirst n` ("5 x" before it), `WithSub`, `Tier key` (the pip:
   `itemsheet.MetaTier(group).Key`: t2, t3, storyline, faction,
-  officer, deadspace, abyssal, or bpc). Classes: `.itm`,
+  officer, deadspace, abyssal, or bpc). In Go, `Warn` is a line under
+  the sub-line in the warning color, and `Picture` is an address of its
+  own for a row that is no item: the Intel Workbench's pilots are the
+  same row as its ships. Classes: `.itm`,
   `.itm--{xs,sm,md,lg}`, `.itm--trunc`, `.itm--noicon`, `.itm-pic`,
   `.itm-icon`, `.itm-meta.meta-<tier>`, `.itm-name`, `.itm-qty`,
-  `.itm-sub`.
+  `.itm-sub`, `.itm-warn`.
 - **`{{template "ui-attr-row" .}}`** takes an `itemsheet.AttrRow`:
-  the kind's glyph and colour, label, value (linked when `Link` is
+  the kind's glyph and color, label, value (linked when `Link` is
   set), and under a changed value its base and change, `good` or
   `bad`; a row with `Resists` draws as a resist row. Classes:
   `.attr-list` (`.attr-list--full` at the data size), `.attr-row`,
@@ -518,7 +614,7 @@ off.
 - **`{{template "ui-resists" .}}`** takes an `itemsheet.ResistsView`
   (rows, and `Full` for item sheets and fitting): each layer with its
   four cells filled to their figures in the vision scheme's damage
-  colours. Full is the headed grid the item page's Defense and the
+  colors. Full is the headed grid the item page's Defense and the
   fitting workbench's Defense panel show (`FitStatsView.TankView`); a
   row's or cell's `Fig` puts the workbench's `data-fit-fig` hook on
   its layer or cell.
@@ -582,7 +678,7 @@ off.
 ### Figure kinds (`k-*` and `#fg-*`)
 
 A fitting figure (DPS, optimal, tracking, CPU, shield HP and so on)
-carries a kind: one word that picks its glyph and its colour. A kind
+carries a kind: one word that picks its glyph and its color. A kind
 looks the same everywhere: the workbench and its tooltips, the search
 and Browse rows, the charge rows, the item sheet and the inspectors.
 
@@ -594,19 +690,22 @@ and Browse rows, the charge rows, the item sheet and the inspectors.
   `skill` (required skill levels, attribute modifiers), `ewar`
   (electronic warfare strengths and resistances), `charge` (charge
   size, groups, charges per cycle), `meta` (tech and meta level),
-  `restrict` (where an item may be used or fitted), `mining`.
-- **Colour:** the class `k-<kind>` sets `--k` from the `--k-<kind>`
+  `restrict` (where an item may be used or fitted), `mining`,
+  `signature`. A weapon can say which one it is: `turret`, `missile`,
+  `bomb`, `breacher`, `smartbomb`, `doomsday`, `fighter`.
+- **Color:** the class `k-<kind>` sets `--k` from the `--k-<kind>`
   token (item_primitives.css). Everything inside reads `var(--k)`: the glyph's
   stroke, and the value where the markup tints it (a 70% mix of `--k`
   into `--text`). A `good` or `bad` class on a value wins with its
-  status colour.
+  status color.
 - **Glyph:** the symbol `#fg-<kind>` in base.html, drawn as
   `<svg class="fit-g" viewBox="0 0 16 16" aria-hidden="true"><use href="#fg-<kind>"/></svg>`:
   `{{template "fit-g" "<kind>"}}` in the workbench templates,
   `FitTipUI.glyph(kind)` in JS (class `fit-tip-g`, the same rule).
-- **Damage types:** `#fg-em`, `#fg-thermal`, `#fg-kinetic` and
-  `#fg-explosive` are glyphs, not kinds: they wear the resist colours
-  (`res-em`, `res-th`, `res-kin`, `res-exp`). `fitview.FitDamageShares`
+- **Damage types:** `em`, `thermal`, `kinetic` and `explosive` have a
+  glyph (`#fg-em`) and a class (`k-em`) like a kind, and their color is
+  the resist's (`--res-em`, `--res-th`, `--res-kin`, `--res-exp`). A
+  resistance row wears the type it resists. `fitview.FitDamageShares`
   turns a `fit.DamageMix` into the types dealt, in game order, each
   with its glyph, class, share and DPS. The `fit-dmg-mix` partial
   draws one in a line (glyph, bold share, DPS in brackets, a slash
@@ -615,7 +714,7 @@ and Browse rows, the charge rows, the item sheet and the inspectors.
 - **Ship modes:** `#fg-mode-defense`, `#fg-mode-sharpshooter`,
   `#fg-mode-propulsion` and `#fg-mode-1` to `#fg-mode-3` are glyphs
   too, drawn after the game's own mode icons. The workbench's mode
-  picker (`.seg.fit-modes`, over the hardpoint tiles) wears them.
+  picker (`.l-seg.fit-modes`, over the hardpoint tiles) wears them.
 - **Where a kind comes from:** the server, never a template's own
   pick, and always the one registry in `internal/itemsheet/kinds.go`.
   A fitted figure's is `itemsheet.KindForLabel(label)` (the tooltip
@@ -642,7 +741,7 @@ and Browse rows, the charge rows, the item sheet and the inspectors.
     value), the `fit-chip-sub` partial.
   - Search, Browse and charge rows: `.sug-fact.k-<kind>` (glyph,
     text), `factEl` in fit.js. A bare figure is `.sug-fig`: the value
-    in the kind's colour, its label in the title, a slash between
+    in the kind's color, its label in the title, a slash between
     figures (`chargeFigs`).
   - Panels and the item sheet's attribute lists: the row carries
     `k-<kind>` and its `dt` leads with the glyph; the item sheet
@@ -658,12 +757,21 @@ and Browse rows, the charge rows, the item sheet and the inspectors.
   radius. fit.js asks once
   per weapon and fit state (`chargeStats`) and filters as you type.
 
+### Security status (`.sec`)
+
+A solar system's name has its security status before it, as a badge in
+EVE's colors: `{{secStatus .Security}} {{systemLink .ID .Name}}`, or
+`{{secBadge .SecText .SecTier}}` for a status already rounded. A script
+writes `<span class="sec sec-N">0.3</span>` itself. Every badge has the
+same width, so names under each other line up. `.sec-N` without `.sec`
+is only the plain color, for a dot or a bar.
+
 ### Change cues (`data-fit-fig`, `.fit-delta`, `.fit-pulse`)
 
 When an edit in the fitting workbench moves a figure, fit.js shows it
 where the figure stands: a chip with the change (`.fit-delta`, `good` or
 `bad`), a glow on the box that holds it (`.fit-pulse`, in the box's
-`--k` or a resist cell's damage colour), and its bar running from the
+`--k` or a resist cell's damage color), and its bar running from the
 old level to the new. The chip stands right beside its number, except a
 resist's, which rides its cell's top edge for want of room. The cues
 never widen or move a box; reduced motion keeps the chip and a still
@@ -701,6 +809,7 @@ Delegated in app.js, so swapped pages need nothing:
 | `data-autosubmit` on a control | submits its form when it changes (the form's button stays for readers without JavaScript) |
 | `data-href="/path"` on a button | goes to that same-site path on click (no inline handlers under the CSP) |
 | `data-open-modal="<id>"` on a button | opens that dialog through `EveSynapseModal` |
+| `data-from-opener="<attribute>"` on a control in a dialog | when several openers share the dialog, the control takes that attribute of the one pressed |
 | `data-row-sel` + `data-sel="/path"` on a `tr` | clicking anywhere in the row activates its matching link |
 | `data-land-target="<id>"` on an `a` | after a `swap.js` swap, scrolls cleanly to `#<id>` below sticky pane bars |
 | `data-history-fragment="<url>"` on `.viz-ranges a` | swaps `.history-body` in place without reloading or leaving the page |
@@ -736,6 +845,13 @@ the note in the same layer, under the sparkline when `card` has one
 come from the pricing engine (`pricing.ValueNote`, `pricing.BookNote`),
 never from a page.
 
+A planner counts on the sell orders that are really there, so it keeps
+their price and warns when it is over 1.5 times the item's estimated
+value: `pricing.SellOrderWarning` words it for a line of a buy list
+(`.price-warn`), and `pricing.OutputWarning` says above the page what the
+batch is worth at that value. A gain counted on such a price takes the
+warning color, not the gain's.
+
 ### Chart hover columns
 
 A chart in a `.pchart` with `data-chart-scrub` gets the shared
@@ -746,14 +862,25 @@ Don't write a chart tooltip of your own.
 
 ### Live feeds
 
-`window.esLive` is the shared live-feed treatment (killboard,
-market item page, public contracts): `stream` opens a page's event
-stream, `mark` gives a row that streamed in `.is-live` (it glows
-in and fades back once it has been seen in a visible tab), `flash`
-marks a value that changed in place (`.live-changed`, `data-dir`
-up or down), `pill` drives the `[data-live-pill]` stream state, and
-`retime` keeps `time[data-live-ago]` ages current. A new live page
-uses it rather than its own stream or glow.
+`window.esLive` is the shared live-feed treatment. `page(find)` holds
+a page's event stream: `find` returns `{ url, pill, on, back }` (the
+address, the `[data-live-pill]` that shows its state, a handler per
+event, what to run after a dropped connection) or null, and it is
+asked on load and after every swap. `mark` gives a row that streamed in
+`.is-live`: it glows in and fades back once it has been seen in a
+visible tab. `seen(key, idOf, max)` does that for a whole feed and
+remembers the newest row, so the next visit highlights what arrived
+meanwhile. `flash` marks a value that changed in place
+(`.live-changed`, `data-dir` up or down), and `retime` keeps
+`time[data-live-ago]` ages current. A live page uses these, never its
+own `EventSource` or glow.
+
+A row that streams in is the page's own row: the server renders it from
+the define the page lists it with and sends it as `html` in the event.
+No script builds a row's markup a second time. A page that asks instead
+of listening gets the same rows from a fragment: the intel feed and an
+intel channel (channels.js) ask every ten seconds for the reports after
+the newest shown and get their cards from the same define, or a 204.
 
 A page whose render differs per viewer, or is too big to send in
 an event, takes an event that only says something changed and
@@ -795,8 +922,8 @@ a hull's Fits tab. Don't write a fit card by hand.
   "Modules" preview and "Copy". Call it once, on the
   cards the page shows. `module.NameFitHulls` names the hull classes and
   sets each card's `Kind`, `FitKindShip` or `FitKindStructure`.
-- `{{template "fitbrowser" .Browser}}` draws the search and the filters in
-  a column, and beside them the count, the sort list, the cards and the
+- `{{template "fitbrowser" .Browser}}` draws a console: the search and
+  the filters in its list pane, and beside them the count, the sort list, the cards and the
   pager, from a `*module.FitBrowserView`. `Where` follows the count
   ("263 fits saved in …") and `NewURL` adds the "New fit" button.
 - `module.FitBrowser` says where the page lives and what it filters and
@@ -806,11 +933,30 @@ a hull's Fits tab. Don't write a fit card by hand.
 - To add a filter, add a `module.FitFilter`: its address key, its title
   and the values a fit has. Its row, counts, active chip and links follow.
   `module.FilterFitKind` is the ships or structures filter: it shows
-  itself once a list holds both.
+  itself once a list holds both. `FilterFitRole`, `FilterFitHull` and
+  `FilterFitTag` are the same on every page. Their order is always: what the
+  page is about (a doctrine, where a fit is saved), then kind, role, hull
+  class and tag.
+- With `Many` a reader can pick several values, and a fit needs one of
+  them. Use it wherever the values are open-ended. A page that filters in
+  SQL hands its counts to `Offer`.
 - Rows in `Rows` show every value with its count: use them for what the
-  fits have, such as hull classes. Rows in `Selects` are pick lists.
+  fits have, such as hull classes. More than nine scroll in a box of their
+  own. Rows in `Selects` are pick lists for a few set choices.
+- A form with `data-auto-submit` keeps the reader's place: the control that
+  was used has the focus in the new page, and its list and the page are
+  where they were.
 - `AddTo(doctrine, roles)` swaps each card's button for the form that
   copies the fit into a doctrine.
+- **A list to buy in the game:** add the items to a `humanize.Multibuy` and
+  put its text behind a `data-copy` button. The appraisal, the fitting tool,
+  the Reaction Planner and a fit's shopping list all copy that one format.
+- **Add to a doctrine from any card:** set each card's `Pick`, the fit's
+  name for the server (`local:12`, `eve:90000001:5`, `copy:7`,
+  `public:3`), and hand the cards to `module.OfferDoctrines` with the
+  doctrines the reader may change (`Deps.DoctrinesKept`). The cards get an
+  icon, and the view's `AddWindow` is the one window they share. Without a
+  doctrine to offer, neither is drawn.
 
 A page that draws either one needs `fitlist.css` and `fitlist.js`: add its
 template to their two lines in `base.html`.
@@ -885,7 +1031,7 @@ column of parts:
   its body, so a later part that no longer fits is not drawn.
 - `w-spark`: the same line with no labels, filling its slot.
 - `w-bars` and `w-barspark` (`wBarChart`): one bar per day above or
-  below a zero line (gains in `--kept`, losses in `--lost`), with
+  below a zero line (gains in `--good`, losses in `--bad`), with
   the chart's ticks, hover columns and table twin; the spark form
   draws the bars alone.
 - `w-segbar` (`wSegments`): one whole split into up to six parts,
@@ -909,10 +1055,12 @@ part (or a `.w-side`) beside the rest when the card is much wider
 than tall (a size container's aspect ratio, so cards that take
 their content's height stack); `.w-head` sets the lead beside its
 tiles (on one line where rows are fixed: tiles that do not fit
-beside the lead are not drawn); `.w-cols` sets the chart beside a side list. Series colours
-are `--w-s1` to `--w-s4` (`.w-s1` on a mark), one categorical
-order checked for colour-blind separation on the card surface;
-text never takes them.
+beside the lead are not drawn); `.w-cols` sets the chart beside a side list. Series colors
+are `--w-s1` to `--w-s5` (`.w-s1` on a mark), one categorical
+order checked for color-blind separation on the card surface;
+text never takes them. They stay the same in every scheme, and so do
+the pie slices (`--pie-*`): an order that follows the accent loses its
+separation as soon as the accent is one of its own hues.
 
 **Expand.** Each card's heading has an Expand button (shown by
 home.js): it opens the widget's largest form in the shared modal,
@@ -1086,12 +1234,12 @@ its own heading, with classes named for it (`training-*`, `fl-*`).
   cell) and ends a long name in an ellipsis, the full name in the
   title.
 - Sizes and families come only from the type tokens (`--fs-*`,
-  `--font-*`); colours from the theme tokens, statuses from `--v-*`,
-  chart series from `--w-s1` to `--w-s4`.
+  `--font-*`); colors from the theme tokens (see "Tokens"),
+  chart series from `--w-s1` to `--w-s5`.
 
 **Options.** Declared, never drawn by the widget: `optScope()`
 (all characters, one, or a tag), `optCorp()`, `optChoice(key,
-label, default, "value:Label", ...)`, `optToggle(key, label, on)`
+label, default, "value:Label", ...)`, `optToggle(key, label)`
 and `optMulti(key, label, defaults, max, ...)`, with `withHint` for
 a sentence under the field. Customize draws the settings sheet from
 them, stores the values per layout key and checks them against the
@@ -1118,6 +1266,14 @@ section links carry the parameter from there. Character-
 scoped pages take the selected character from the shared page
 data, don't parse the parameter or build a second picker.
 
+A page about one corporation, alliance or community takes it from
+`PickOwner` (`?owner=`) and sets `data.NavOwner` to it. The menu's
+links to every page marked `PerOwner` in its `NavEntry` then name that
+owner, so a pick made on Doctrines is still there on Ship Replacement.
+Such a page can be listed under Corporation and Fleets both: a
+corporation's opens in the menu the reader came from, an alliance's or
+a community's always under Fleets (`sectionFor`, core_pages.go).
+
 The selector's script is shared by every picker on its markup
 (`.charselector[data-charselector]`): typing filters the options by
 `data-name` and `data-tags`, ArrowDown moves from the box into the
@@ -1135,11 +1291,12 @@ fallback.
 ### Select lists
 
 Write a plain single-choice `<select>` with a label; never build a
-dropdown of your own. app.js ("Select lists") gives every one, on
-every page and in markup a script builds, the selector's styled list
-in place of the browser's popup: one delegated handler, nothing to
-wire. The select stays the control. Its box, label, form field and
-value are untouched; a pick sets the value and fires `input` and
+dropdown of your own. Its choices are a `module.Options`, drawn with
+`{{template "options" .Sorts}}`; `Pick` marks the one in force. app.js
+("Select lists") gives every one, on every page and in markup a script
+builds, the selector's styled list in place of the browser's popup: one
+delegated handler, nothing to wire. The select stays the control. Its
+box, label, form field and value are untouched; a pick sets the value and fires `input` and
 `change`, so `data-autosubmit` and a script's change handler work as
 before, and a script that sets `.value` or rebuilds the options needs
 nothing more (the list is built from the options on each open). The
@@ -1155,7 +1312,7 @@ The closed select wears the selector's accent chevron
 (`select:not([multiple]):not([size])` in style.css). The chevron and
 the select's right padding are marked important, so a page sheet's
 `background` or `padding` shorthand cannot wipe the arrow; a page
-sets only the select's colours, border and other sides. Touch screens
+sets only the select's colors, border and other sides. Touch screens
 keep the system picker; `data-native` on a select keeps the browser's
 popup for that one. Multiple and sized selects are left alone.
 Without JavaScript the select is the browser's own, so the fallback
@@ -1257,7 +1414,7 @@ same place:
 | `data-narrow` | On a phone, or in any box too narrow |
 |---|---|
 | `list` (the default) | a title with its facts under it, each with its label |
-| `cards` | a framed card with its facts in boxes, two across |
+| `cards` | a framed card with its facts side by side: two on a phone, as many as fit on a wider page |
 | `rows` | two or three short lines without labels, for a long list people scan |
 | `strip` | a title with up to four short figures in one line under it |
 | `scroll` | it stays a table and scrolls sideways in its own box, only for comparing columns: order books, price history, the calendar |
@@ -1285,17 +1442,34 @@ on the markup:
 - `data-narrow="rows"` shows the title, up to two figures, two text
   columns and two `.num` columns. Give every other column
   `data-col="extra"`. `TestRowsHaveAPlaceForEveryColumn` fails a table
-  with more. Fleet Reports is the worked example.
+  with more. Past Fleets is the worked example.
 - `data-col="extra"` on a header cell leaves that column out when there
   is no room.
+- `class="mid"` on a header cell and its cells centers a short mark of
+  its own width under its heading: a badge, a trend line, a percent
+  change. Figures stay `.num`, aligned right.
+- `<th scope="rowgroup" colspan="…">` in a row of its own names the rows
+  under it, one `tbody` a group (the Intel Workbench's pilots by
+  alliance). It reads as a kicker in a table and in its narrow form.
+- `class="wrap-heads"` on a table of many columns lets its headings
+  wrap, so the figures set the widths and it stays a table longer
+  (Trends, the Reaction Screener).
 - `.narrow-only` on text in a cell shows it only in the narrow form,
   such as a unit the header gave. `.wide-only` shows it only while the
   table is a table, such as a second line a phone can do without.
 - Action-only cells (a Pin, move arrows) gather on the
-  bottom row, the last at the right edge. app.js marks them itself. A table's shrink-to-fit
+  bottom row, the last at the right edge. app.js marks them itself. A
+  picker that saves as it changes (`data-autosubmit`) is a value and
+  keeps its column's label (Skill Plans' Planned). A table's shrink-to-fit
   cell (`width: 1%`) is reset on cards, so it never collapses.
 - The Sort picker sits inside the table's wrapper, so a table laid
   out in a grid keeps its place.
+- A narrow table with over 30 rows shows its first 25 and a **Show
+  all** button. The first 25 are of the rows showing, so a sort or a
+  filter picks them again, and Back returns to an opened list. Mark any
+  other long list `data-long` for the same (Wars).
+- Column widths set with a `<colgroup>` hold only while the table is a
+  table.
 - With `data-narrow="scroll"` the text columns wrap on phones.
 - Key/value tables (`th` + `td` rows, no header row) wrap their
   values on phones on their own.
@@ -1303,7 +1477,7 @@ on the markup:
   paint, the pinned first cell included; as a card the highlight is
   the card's own.
 - A row marks itself with an edge (ready to build, a loss, an
-  order outbid) by setting `--row-edge` (a colour) and
+  order outbid) by setting `--row-edge` (a color) and
   `--row-edge-w` (a width) on the `tr`, never a box-shadow of its
   own: the edge rides the first cell in a table and the card's side
   as cards, so it never lands beside a control.
@@ -1347,8 +1521,16 @@ For a removable filter chip, `module.FilterResetLink` builds a link
 from the page path, query, parameter name and visible label. It drops
 that filter, pagination, the selected row and export mode. Use the
 resolved filter values for the labels and keep default settings out
-of the chip list. Use `.fchips.market-chips` with `.fchip` links and
-an accessible reset label. See Spread Scanner and Trade Finder.
+of the chip list. `{{template "filter-chips" .ActiveFilters}}` draws
+them. See Spread Scanner and Trade Finder.
+
+Views the reader names and keeps (the Assets filters, the Intel Feed's
+quick views) are a `module.SavedViews`, drawn inside a `.fchips` row by
+`{{template "saved-views" .Saved}}`: a chip and a cross for each, and the
+chip that names the view shown. The page's own fields go in `Shown`, so
+its handlers get them back with the name. On the server the entries are a
+saved list (saved_list.go): `savedList`, `saveNamed` and `dropNamed`, the
+oldest of twelve leaving first.
 
 A data or market ranking table uses `data-narrow="cards"`, with
 `data-col="title"` on the item header and `data-col="figure"` on the key
@@ -1429,6 +1611,14 @@ for its page. Touch taps still follow the element's link. Keep a
 while the tooltip shows. Rows without a glyph kind drop the glyph
 column. The Sector HMAP's tiles are the worked example.
 
+An explanation longer than a phrase hangs from its label: a focusable
+label with a `role="tooltip"` child the stylesheet shows on hover and
+focus. Mark the label `data-tip-lift` and app.js opens the child in the
+top layer, so a scrolling pane or table never cuts it off. The
+stylesheet places it (`position-area`), and must give it a position only
+while it is not lifted (`:not(:popover-open)`). `.ab-howto`
+(`abyssalhowto.html`, contracts.css) is the worked example.
+
 ### Chain map
 
 `templates/chain_map.html` (`{{template "chain-map" .}}`) and
@@ -1441,6 +1631,31 @@ under `@container page (max-width: 46rem)`. Setting `Interactive`
 adds `data-cmap-node`, `data-cmap-feeds` and `data-cmap-uses`
 for click-path highlighting.
 
+Both planners open the same way, from a `chainmap.Finder`:
+`{{template "planner-find" .}}` is the search for what to plan, with a
+button to the page to pick from instead and the matches for a typed name;
+`{{template "planner-blank" .}}` shows the figures and views empty until
+something is picked. Under it the card with the plan's name carries the
+buttons (`.plan-headrow`, `.cmap-act`).
+
+Both planners draw the same card: the item's icon and name, its
+decision, its cost with the facts beside it, and a bar for its share.
+A card has one color, its decision's, on the left edge and the bar.
+A click picks a card the same way in both: one outline, its lines,
+and its own inputs in the next column. The Build Planner's columns
+come from plan.js, which writes this markup again for its live edits,
+so a change to the card goes in both.
+
+A card's name links to the item's page. A part that another planner makes
+has a pill to it (`.cmap-link`): blue to the Reaction Planner, green to
+the PI Planner (`.cmap-link--pi`). `.cmap-legend` names the colors.
+
+The profit pop-up is shared too. A planner fills a `chainmap.Breakdown`
+and renders it once with `{{template "profit-breakdown" .}}`. Its margin
+tile opens it: `<a class="l-stat bd-tile" href="#profit-lines"
+data-open-modal="profit-breakdown">`. Without JavaScript the same figures
+stand at the end of the page.
+
 ### ISK figures
 
 One compact form for ISK everywhere: two decimals, a no-break space,
@@ -1451,8 +1666,19 @@ so the unit never wraps away from its number), a whole number under
 "-1.74 B"). Share cards draw the no-break space as a plain space
 (not every card font has the glyph).
 
-- Go: `humanize.ISKCompact` and `humanize.ISKCompactSigned`; inside
-  package app, `iskCompact` and `iskCompactSigned`.
+A loss is red and a gain is green on every page. The amount's own sign
+decides, through two template functions:
+
+- `class="{{signClass .Amount}}"` where every figure is a gain or a loss:
+  a journal, a profit, a margin. It returns `neg` or `pos`, and an amount
+  without a sign is a gain.
+- `{{signed .Text}}` for any other text: it colors the amounts written with
+  a sign ("in +581.42 M, out -904.42 M") and leaves the rest as it is.
+
+Zero, a dash and words stay plain. plan.js has its own `signClass(number)`. Text
+that sits on a colored bar, and a chart's scale, keep the text color.
+
+- Go: `humanize.ISKCompact` and `humanize.ISKCompactSigned`.
 - JS: `EveSynapseContent.iskCompact(v)` in app.js, the same rules
   (pinned by jstest/isk.test.js against the Go cases). Don't write
   a local formatter in a page script.
@@ -1467,6 +1693,65 @@ A page composes from its parts; its own sheet styles what the
 content looks like, never where it goes or when it stacks. That
 is the whole rule, and `TestFrameworkPageSheetsMeasureTheirOwnSpace`
 holds it for every page on the framework.
+
+### The design language
+
+One job has one part, and the part looks the same on every page. A
+reader who has learned one page then knows the next one before reading
+it. Find the job here and use its part as it is.
+
+| The job | The part | Why this one |
+| --- | --- | --- |
+| Figures that belong together: what a page opens with, a hull's slots, a report's totals | one `.l-split` of `.l-stat`, under the page's toolbar or subject. It measures itself, so the same card works in a panel or a drawer | one block with dividers reads as one set of facts, and has one light instead of five side by side |
+| ISK destroyed and lost over time | `{{template "isk-flow" .}}` from a `module.ISKFlow`: Killmails by day, Past Fleets by week | one chart, so the same bar means the same thing on both |
+| The training ahead of a character | `{{template "training-bar" .}}` from a `module.TrainingBar`: the character page and Skill Plans | the same colors mean the same thing on both: in training, queued, planned, pulled in by a plan |
+| When in the day something happens | `{{template "hours" .}}` from `module.DayHours`: the pilot page and the Intel Workbench's pilot inspector | 24 bars show at a glance when a pilot plays, and both pages show the same ones |
+| Figures with a state each: ISK won or lost, a widget's counts | `.l-tiles` of `.l-stat`, with `.l-tiles--money` where the state is a gain or a loss | the state lights the tile it belongs to, and nothing beside it: that is what separate tiles are for |
+| What a page is about: a pilot, a place, an item | `.l-subject` in an `.l-panel` | the picture, name, tags and ways onward sit in the same place every time |
+| How far a block stands out | flat, without a class. Raised (lit from above, with a shadow) are a tile in the color of its state, the row of tiles a page opens with (`.l-focus`) and Home's glance tiles. `--edge-light` is the color, for a state | the light has something to say there. On a plain tile it only looks heavy, and across a wide card, or behind fields, rows and text, it reads as a hollow |
+| The one block a page opens with | `.l-focus`: a bright line along the top of the subject, the filter bar, the split card or the row of tiles | it says "start here", so a page has one, and a pop-up has its own |
+| Light inside a block | figures with `.l-focus`, Home's glance tiles, pop-ups, and a linked figure under the pointer | light picks out the few blocks that matter; light on all of them picks out none. It is a state's color, or the theme's; on the neutral schemes it is grey, because their ground is |
+| The block under the pointer | the same light, brighter, with its fade kept: in the state's color, or the theme's where there is no state. A card that is flat at rest catches it along its top and right | the fade is what makes it light; one color all the way around is only a box |
+| A line inside a block: under a heading, between rows | `--hairline`, a neutral gray | the theme's color is for a pick or an action, and a divider is neither |
+| A gain, a loss, a warning | `--good`, `--bad`, `--warn`; an amount takes its color from its sign with `signClass` or `signed` ("ISK figures") | one color for each meaning, no page decides it for itself, and the color vision modes re-color all three in one place |
+| Something that opens | `--gold`; the pills from one planner to another keep the color of what they lead to (`.cmap-link`) | a gold word is always a link, so a figure or a warning is never gold |
+| The pick in force | a switch fills with `--accent`, lit like the landing page's main button; a chip, a card or a row in a list takes `--sel-bg` and `--sel-edge`. A switch that means good or bad keeps that color, on and off: Deals only is `--good` | a switch always has one pick, so it can be loud; a list can have many |
+| Things people choose by their look: fits, rolled modules | `.l-cards` of `.l-card`, each with its picture's color behind it | the picture is how a reader finds one again; facts people compare down a column stay a table, and a page can offer both |
+| A list with many filters | the console, filters in the list pane | the filters stay beside the results, and both sit in one frame |
+| A search with a few fields | `.l-panel.l-filterbar` over the results' own `.l-panel` | the question and the answer are two blocks |
+| A field with a name | the name over the control: a `<label>` with a `<small>` in a filter bar, `.field` with a `.field-label` in a form; a `<summary>` that stands among selects wears `.as-select` | a name above its box keeps the box's full width at any size, and the names of a row line up |
+| Choices that each need a sentence: settings, permissions | `.l-settings` of `.l-setting`: what it is and what it does at the left, its control at the right | a choice with a consequence is made with its sentence in sight; a field whose name says it all stays a `.field` |
+| Moving between the pages one corporation, alliance or community is run from | the `owner-head` partial (sectiontabs.html): the chooser or the name, then an alliance's or a community's pages as an `.l-tabbar`; a corporation's are in the site menu, which keeps the one picked | the one picked stays picked from page to page, where an alliance's or a community's link in the menu starts over with the first one |
+| The size of the controls | two sizes, never mixed in one component. Regular: a page's head, the bar it opens with, a form, a page of settings, a pop-up (`.l-head`, `.l-filterbar`, `.seg-row`, `.l-settings`, `.modal`, or `.controls-lg` on anything else). Small: six filters or more together, a pane, a table, a pop-up that is a list of boxes (`.l-filterbar--stack`, `.l-filterbar--side`, or `.controls-sm`). The size is the height, `--control-h`; the text in both is `--fs-xs` | what the page is for is easy to hit; a dense set stays in sight without a scroll |
+| A pane of filters | no scroll until the reader opens something: short fields two to a row, and the closed control says what is chosen | the button that sends it stays in sight |
+| Rows that fold under a heading, in a pane of filters or a pop-up | `.l-group`, a `<details>` with a `<small>` count in its `<summary>` | a long list opens as its few headings, and works without a script |
+| A number the page can work out by itself | the box holds that figure, and `data-own` names it so the page sends only one the reader changed. The server holds it to its limits and shows the one it used. A typed figure stays until its box is emptied. Without a script every box is sent as it stands | a figure nobody typed never sticks to the next pilot or structure |
+| Narrowing one table | a box or a switch in that table's panel head | it changes that table and nothing else |
+| A question before something is lost | `data-confirm` on the form, or `EveSynapseContent.ask` from a script ("Modal") | the button that goes ahead says what it does, and No has the focus, so a stray press loses nothing |
+| One of a few: a view, with one always on, or a set of filters, with none open at first | `.l-seg` | a joined box says "pick one" |
+| Filters that can be off | `.fchip`; the ones in force from the `filter-chips` partial | loose chips say "any of these" |
+| A view worth coming back to | the `saved-views` partial, beside the filters in force | the reader names it where they made it, and it is one press from then on |
+| The channel a report came from | `.ch-from`: the `ch-ico` mark, then its name, ahead of who and when | the same mark in the same place says where intel is from before it is read |
+| Sections of a page or a work panel | `.l-tabbar` | an underline says "more of the same thing" |
+| The one thing a page is for | `.btn.btn-main` | it is only loud when it is alone, so a small filter bar's Search is a plain `.btn`; Contract Search, which is a search page, fills it |
+| A status word or a kind | a badge, which sets its color and nothing else | the box comes from the word's color (style.css, "The box a badge") |
+| The state of a row or a card | a colored left edge | it lines up down a list; a colored top would read as an opening figure |
+| A share of a whole | `.l-meter`, in `--data` unless it carries a state | a colored bar means something is good, bad or running out |
+| A skill's levels | the five boxes of `module.SkillLevels` | light is trained, blue is in the queue, light blue is only planned, and gold is level V: the colors of the game's own skill window |
+| More pages | the `pager` partial; a feed that has no count puts its "Older" link in `.l-pager` | one place and one look for "there is more" |
+| A point in time | `humanize.Moment`: `Jan 24, 16:05 UTC`, with the year when it is not this one; a column of records keeps `2026-01-24 16:05 UTC` (`humanize.Finish`) | a sentence reads like a sentence, and a column lines up |
+
+Three times keep a form of their own. A planned fleet names its weekday
+first (`Tue 2026-12-29 03:00 UTC`), because people plan by the day. A
+clock with no date says `EVE`, the clock in the game. A chart's axis
+writes `Dec 24`, because a label has little room.
+
+**Before you make a new part**, look for the job above and in "The kit".
+If a part does the job, use it, and change the part itself when it falls
+short, so every page gains. A new part needs a job that none of these
+does. Give it a row here with its reason, and a piece in the kit, in the
+same pull request. `TestPageSheetsDoNotRestylePieces` fails a page sheet
+that restyles a kit piece.
 
 ### Three rules
 
@@ -1515,17 +1800,41 @@ holds it for every page on the framework.
   | `--row-alt` | a box on a panel; see-through, so a box inside that one is a step lighter again |
   | `--surface-pane`, `--surface-float` | drawers, bars, anything over content |
 
+- Colors, each with one meaning. A scheme and a color-vision mode set
+  the same names again, so a page never writes a hex value or names a
+  scheme:
+
+  | Token | For |
+  | --- | --- |
+  | `--accent`, `--on-accent` | an action or a pick, and the text on it |
+  | `--ink` | the text on any other bright fill: a pill in `--good`, a bar's segment |
+  | `--gold` | a link |
+  | `--glyph` | an icon that belongs to the site's own frame |
+  | `--good`, `--bad`, `--warn` | a gain, a loss, a warning |
+  | `--info`, `--info-ink` | a note that is neither, and its text |
+  | `--neutral`, `--unknown` | a share with no side, a value not known |
+  | `--level-v`, `--level-queued` | a skill at level V, and a level in the queue |
+  | `--ser-*` | a chart's series: line, total, volume, averages, orders |
+  | `--pie-0` to `--pie-5` | a pie's slices, largest first |
+  | `--sec-0` to `--sec-10` | security status, from -1.0 to 1.0 |
+  | `--res-*`, `--res-*-bar` | the four damage types, as text and as a bar |
+
+- Layers, lowest first: `--z-pop` (a pop-over), `--z-bar` (the top and
+  bottom bars), `--z-sheet` (a drawer), `--z-full` (full screen),
+  `--z-modal`, `--z-palette` (quick jump). A plain number only orders the
+  pieces inside one part.
 - Lines: `--hairline` goes around a block and between rows,
   `--glass-edge` around what people press or type in (a button, a field,
-  a menu). Both follow the theme. `TestLinesUseSharedColors` fails a
-  border in a fixed gray.
+  a menu). The first is neutral in every theme, mixed from its text
+  color, and the second takes the theme's accent.
+  `TestLinesUseSharedColors` fails a border in a fixed gray.
 - Ground: `--ground` is the color of the
   block something sits in: `.l-panel`, `.l-panes` and `.l-pane--dir` set
   it, and whatever pins itself over scrolling content (a table's first
   column, a pane's bar) paints with it. A block with its own background
   sets `--ground` too.
 - Selection: `--sel-bg`, `--sel-edge` and `--sel-row`, all from the
-  theme's accent, so every scheme highlights in its own colour. Never a fixed colour for "selected".
+  theme's accent, so every scheme highlights in its own color. Never a fixed color for "selected".
 - Figures and bars: `--track` is a bar's groove, `--data` its fill.
   `--good`, `--bad` and `--warn` are a figure's states and follow the
   colorblind modes.
@@ -1539,7 +1848,7 @@ holds it for every page on the framework.
 - Accent: it marks the action and the selection, nothing else. As text
   it is `--accent-text` (three schemes have an accent too deep to read),
   and text on a filled accent is `--on-accent`.
-  Anything in the theme's colour names `var(--accent)`,
+  Anything in the theme's color names `var(--accent)`,
   and a wash, edge or glow mixes it to strength with
   `color-mix(in srgb, var(--accent) N%, transparent)`. Never a
   literal ember (`#ff6a1a`, `rgba(255, 106, 26, …)`): a scheme
@@ -1547,16 +1856,24 @@ holds it for every page on the framework.
   re-tints only the few rules whose default is a lighter or darker
   ember than the accent.
 - Hologram: `--holo`, `--holo-hi` and `--holo-lo` (bg.css), the
-  fitting hologram's glow, line and shadow colours, by default the
-  scheme's ring colours. fitholo.js reads them resolved from its
+  fitting hologram's glow, line and shadow colors, by default the
+  scheme's ring colors. fitholo.js reads them resolved from its
   canvas and again when `<html>` changes scheme, so a scheme
   re-tones the hologram by setting these three.
 - `--tap`: the smallest touch target (2.75rem).
-- Depth: light comes from above. `--lit` is a lit top edge; `--lift`
-  adds the shadow under a block (`.l-panel`, `.l-panes`, `.l-stat`,
-  `.kpi`). A new tile class adds `box-shadow: var(--lift)`; a box
-  inside a block has neither. `--focus-wash` is the corner light on
-  `.l-focus` (Page parts); the default look has none.
+- `--t-quick`: how long a control takes to answer a hover or a press
+  (140ms).
+- Depth: light comes from above. Every block standing on its own has
+  the same frame: one hairline and `--lift`, the shadow under it
+  (`.l-panel`, `.l-panes`, `.l-split`), and lies flat. A button adds
+  `--lit`, a lit top edge. A tile with a state's color is raised, and
+  `.l-focus` draws the line a page starts with (layout.css, "Depth"). The classes only set tokens,
+  and one rule draws them, so what uses a tile somewhere else changes
+  these and nothing more: `--edge-light` (the color of the
+  light and of the top line: a state's; neutral light and the theme's
+  line without it), `--edge-ground` (what the block is made of; Home sets
+  glass), `--edge-line` (its border), `--edge-glow` (how strong the light
+  inside is) and `--edge-lamp` (the light under the pointer).
 - The default look is the `:root` values in style.css and layout.css: a
   neutral dark whose lines and washes are white. A scheme (bg.css) names
   its own `--panel` and inks, and the steps follow from them, so a new
@@ -1582,15 +1899,16 @@ reader learns it once and reads every page by it:
 - **Color** says what the text does. Gold (`--gold`) opens
   something. `--text` is plain data, `--text-bright` the name of a
   row that does not link. `--muted` is secondary (sub-lines, units,
-  timestamps). Status colors (`--v-*`, `--kept`, `--danger`) carry
-  a state and nothing else. Titles and figures are plain, so gold
-  always means a link and the accent always means an action.
+  timestamps). Status colors (`--good`, `--bad`,
+  `--warn`) carry a state and nothing else. Titles and figures are
+  plain, so gold always means a link and the accent always means an
+  action.
 
 | Role | Face | Size | Weight | Color |
 | --- | --- | --- | --- | --- |
 | Page title (h1) | display caps | `--fs-4xl` | `--fw-display-strong` | `--text-bright` |
-| Panel title (h2) | display caps | `--fs-xl` | `--fw-display` | `--text-bright` |
-| Card or pane title (h3, `.l-pane-title`) | display caps | `--fs-md` | `--fw-display` | `--text-bright` |
+| Panel title (the heading a panel opens with, h2 or h3) | display caps | `--fs-xl` | `--fw-display` | `--text-bright` |
+| Card, pane or Home widget title (h3, `.l-pane-title`) | display caps | `--fs-md` | `--fw-display` | `--text-bright` |
 | Kicker (a sub-section inside a panel) | display caps | `--fs-xs` | `--fw-display` | `--text-bright` |
 | Label (field label, filter group, legend; `.l-label`) | display caps | `--fs-2xs` | `--fw-display` | `--muted-2` |
 | Column header (`thead th`) | display caps | `--fs-2xs` | `--fw-display` | `--text-bright` |
@@ -1662,24 +1980,40 @@ it. These are the rules that go with them:
   a phone. Actions too wide for that take their own row.
 - **Tiles** (`.l-tiles`) count themselves, so a tile that is only
   sometimes there needs nothing extra, and a row never splits 3 and 1.
-  `.l-tiles--strip` joins them into one strip a third of the height, for a
-  summary above the work. They count from the page's width, so a row inside
+  They count from the page's width, so a row inside
   a panel or a side pane takes `.l-tiles--fit`, which counts from its own.
+- **A split card** (`.l-split`) counts and measures itself, wherever it
+  stands: two to a row on a phone, up to six in one row, seven to ten in
+  two even rows until there is room for one (64rem for seven or eight,
+  80rem for nine or ten), and the last row always fills. A name of several words
+  does not fit a cell: put that in a list of facts.
 - **What holds a block spaces it.** A panel has no margin of its own, and
   tabs, headings and buttons drop theirs inside a stack, a row or a heading
   row. If two blocks touch, put them in an `.l-stack`; never give one a
   margin.
-- **A panel** (`.l-panel`) that stands on its own in the page body is
-  raised: hairline edge, a top highlight and the lift. That holds for the
-  older `.card`, `.foldable`, `.panel` and `.searchpanel` too (style.css,
+- **A panel** (`.l-panel`) that stands on its own in the page body has one
+  hairline and the shadow under it, and lies flat. That holds for the
+  older `.card` and `.searchpanel` too (style.css,
   "A block standing on its own"). A block inside another one flattens to
   a cell, because the outer block carries the depth. Nest a block only
   when it really sits in another.
-- **The focus block** (`.l-focus`) goes beside the block's own classes,
-  once per page, at the top. Its wash is a pseudo-element, so the block's
-  own background stays. While something in it has focus or a search list
-  is open it comes forward (z-index 20, zero specificity), so its lists
-  draw over the blocks below.
+- **A tile is flat** like every other block, until its state gives it a
+  color (`.l-tiles--money`): then it is raised and lit in that color, and
+  stands out from the plain ones beside it. `.l-focus` goes on one block,
+  at the top: the subject, the filter bar, the split card or the row of
+  tiles, which it raises. It draws the bright line, and on figures a light
+  in the corner too. Tiles with a state set `--edge-light`. The frame is drawn on the tile's `::after`, so
+  a tile cannot use its own for anything else.
+- **The neutral schemes** (the default look and Minmatar V3) have grey
+  ground, so their light is grey too, or none: `--focus-light` and
+  `--focus-wash` in `bg.css`. Color there marks an action, a pick or a
+  state.
+- **Tiles that filter a list:** build a `figureTile`, give it its filter
+  with `.filters(current, value, href)`, and draw it with
+  `{{template "figure" .}}`. Pressing the tile in force clears it.
+- **The subject** (`.l-subject`) is what the page is about: `.l-pic` for
+  the picture, `.l-subject-id` for the name, the tags and the ways onward.
+  It comes first, in an `.l-panel`, and the page's figures follow it.
 - **`.l-root`** marks what belongs to the page's top level (summary cards,
   overview tables, banners). On a narrow page it steps aside once the
   reader goes below the console's top level.
@@ -1790,6 +2124,15 @@ Assets and the Character overview are the worked examples.
   with nothing picked (the directory is the reader's place), 1 with
   a directory entry open, 2 with a row open in the inspector. The
   server already knows this from the query; no script decides it.
+- **A script asks how many panes show.** `EveSynapseContent.panes(con)`
+  is 1 in the phone's form, 2 or 3 side by side, and 0 without a
+  console. Don't measure the width for it.
+- **A script that opens a pane in place says so.**
+  `EveSynapseContent.stepTo(href)` adds the step to the browser's
+  history, so Back closes the pane again. Call it before the page
+  changes, while the reader's place can still be read. Never call
+  `pushState` yourself: Back would change the address and leave the
+  page as it is.
 - **The console shows as many panes as fit, always the deepest.**
   70rem and up: all three side by side (the inspector's column
   opens with it). 46 to 70rem: directory and main, and an open
@@ -1800,7 +2143,8 @@ Assets and the Character overview are the worked examples.
   top in every form. `.l-back` in the bar returns one level; it
   shows only while the pane it returns to is off screen, so it is
   the native back control on a phone and invisible on a desktop.
-  `.l-close` closes a drawer.
+  `.l-close` closes the inspector: every one has it, in this bar, and
+  it shows wherever the inspector can be closed.
 - **Level links carry `data-l-step`** (`in` or `out`). With one
   pane showing they land at the console's top like a new screen;
   side by side they keep the reader's place (swap.js).
@@ -1813,12 +2157,15 @@ Assets and the Character overview are the worked examples.
   ranking table. The drawer form holds up to 120rem, so opening an
   item never squeezes or hides the list's columns; only from 120rem,
   where both fit, does the inspector sit beside it.
-- **Escape closes an open drawer** (app.js), the same as its close
-  link, while the drawer shows and the reader is not typing or in a
-  dialog.
-- **A list pane that holds only filters** takes `data-narrow="above"`:
-  on a phone it stays above the main pane instead of being a screen of
-  its own (the LP Store).
+- **Escape leaves an open inspector** (app.js) by the way out that
+  shows, `.l-close` or on a phone `.l-back`, unless the reader is typing
+  or in a dialog. A page writes no close link or key handler of its own.
+- **A list pane that holds only filters** takes `data-narrow="above"`: it
+  stays beside the results down to 34rem, and under that it goes above
+  them instead of being a screen of its own. Its bar says "Filters", with
+  "Clear filters" there only while one is in force, and its button names
+  what it brings: "Show offers", "Show fits", "Show contracts". LP Store,
+  Contract Search and the loadout lists are the worked examples.
 - **A main pane made of panels** goes in `.l-panes.l-panes--bare`, which
   draws no frame around them (the market's item page, whose watchlist is
   an inspector over the page).
@@ -1883,16 +2230,21 @@ With less room: the picker and the action share the first row, and the summary r
 - `.l-head-act`: holds the main action and sits at the far end
 - `.l-subtab-note-fallback`: repeats a tab's note in the page on a phone, where the tab row has no room for it
 
-**Panel** (`/dev/kit/panel`). The standard solid block. Put one section of the page in each, and do not nest them. It has no margin of its own: put it in the page, a stack or a grid, which space it.
+**Panel** (`/dev/kit/panel`). The standard solid block. Put one section of the page in each, and do not nest them. It lies flat: only a tile in the color of a state, and the row a page opens with, are raised. It has no margin of its own: put it in the page, a stack or a grid, which space it.
 With less room: it takes the full width. The heading row's link or tabs move under the heading when both do not fit.
 
+- `.l-focus`: a bright line along its top: the one block a page starts with. On a split card and on tiles, light in the theme's color also falls inside
+- `--edge-light`: on a tile: the color of its light and its line, for a state. Without it the light is neutral and the line is the theme's
 - `.l-panel-head`: the heading row: the heading, then its link, note or tabs at the far end. Put things that stay next to the heading in an .l-cluster with it
 - `.l-panel-foot`: the last row: a note, then its pages or links at the far end
 - `.l-keepcase`: on a heading that is an item, pilot or place name: it keeps the case the game writes it in
 - `.l-note`: a sentence at the foot: how a figure is worked out
 
-**Focus** (`/dev/kit/focus`). The block at the top that holds what the page is about, such as an item's name and picture. Use it once per page.
-With less room: it takes the full width and stays at the top.
+**Subject** (`/dev/kit/subject`). The one thing a page is about: its picture, its name, what it is and where to go from here. It opens the page, and its figures follow it as Stats.
+With less room: the picture gets smaller and the text wraps beside it.
+
+- `.l-pic`: the picture. --l-pic on the block is its size
+- `.l-subject-id`: the name, a line of what it is, and the links onward in an .l-cluster
 
 **Console** (`/dev/kit/console`). A list, what you picked from it, and the detail of one row, side by side. Use it for any page where people pick from a list.
 With less room: it shows one pane at a time, like the screens of a phone app, with a back link at the top.
@@ -1949,25 +2301,45 @@ With less room: it stays as it is, up to its height.
 
 ### Kit: Data
 
-**Stats** (`/dev/kit/stats`). A row of headline figures, each with a label and a short line under it.
+**Stats** (`/dev/kit/stats`). Figures in tiles of their own, each with a label and a short line under it. Use them when a figure has a state that colors its tile, such as money won or lost, and on Home. Figures that only belong together go in a Split card.
 With less room: two to a row. With an odd number, the first one takes the whole row.
 
 - `data-narrow="figures"`: without room: two to a row, and only the figures: the lines under them go, so the work below starts higher.
-- `.l-tiles--cards`: on the row: for taller cards that hold several lines, which stay one to a row until a pair fits
-- `.l-tiles--strip`: on the row: joins the stats into one low strip, for a summary above the work
+- `.l-tiles--cards`: on the row: for panels in place of stats, where each figure needs several lines. They stay one to a row until a pair fits
+- `.l-tiles--money`: on the row, for ISK won or lost: a tile is lit in the color of its state (.ok, .warn, .hot), or of the sign its figure carries (.pos, .neg)
 - `.l-tiles--fit`: on the row: as many to a row as the row itself has room for. Use it inside a panel or a side pane. --l-tile is the narrowest one may be
-- `.warn`: on a stat: the figure in the warning color (.hot for bad, .ok for good)
+- `.warn`: on a stat: the figure in the warning color (.hot for bad, .ok for good, .todo for something that waits for the reader, in the theme's color)
 - `.pos, .neg`: on a figure or its line: good news in green, bad news in red, in the reader's own colors
 - `.keep`: on a line under a figure: it stays when the others go
-- `.on`: on a stat that is a link: this filter is in force
+- `.on`: on a stat that is a link: this filter is in force, and pressing it again clears it
 - `.l-stat-value.text`: the figure is words, so it may wrap
 - `--l-stat-color`: on a stat: a color that means something on that page, such as a side in a battle
 - `--fs-stat`: on the row or a stat: the largest step of the type scale a figure may reach. --l-stat-fit is how fast it grows with its tile, 9cqw unless you set it
 
+**Split card** (`/dev/kit/split`). Figures that belong together, in one block with a divider between them. It measures itself, so it works in a page, a panel or a drawer: up to six stand in one row, seven to ten in two even rows. Give it .l-focus when the page opens with it.
+With less room: two to a row. With an odd number, the last one takes the whole row.
+
+- `data-narrow="figures"`: without room: two to a row, and only the figures: the lines under them go, so the work below starts higher.
+- `.l-stat`: each figure is a stat, with the same marks as in Stats. One that is a link fills under the pointer
+- `.l-focus`: on the card: the bright line along its top, and a faint light in its top left corner. The neutral schemes leave the light out
+- `--fs-stat`: on a stat: the largest step of the type scale its figure may reach
+
+**Picture cards** (`/dev/kit/cards`). Things people choose by their look and a few figures: a fit, a rolled module. The top of a card takes its color from the picture, and a press anywhere above its bottom line opens its link.
+With less room: as many to a row as there is room for, down to one.
+
+- `.l-card-wash`: in a card: the same picture again, blurred, for the color. Leave it and the picture out for a card without one
+- `.l-card-more`: in a card: more facts, across its whole width
+- `.l-card-foot`: in a card: one line of what can be done with it, apart from the card's own link. .l-card-icon stands at its far end
+- `.yours`: on a card: it is highlighted
+- `--l-card`: on the row: the narrowest a card may be, 21rem unless you set it
+- `--l-pic`: on the row: the picture's size, 4.5rem unless you set it
+- `--l-wash`: on the row: how strong the color is, 0.28 unless you set it. An icon needs more than a ship's picture
+- `--l-card-gap`: on the row: the space between the things in a card's last line
+
 **Table** (`/dev/kit/table`). Rows of data under a header row. It stays a table for as long as its columns fit, and people can sort it by any header.
 
 - `data-narrow="list"`: without room: each row becomes a title with its facts under it, each with its label. A figure gets a line of its own. This is the default.
-- `data-narrow="cards"`: without room: each row becomes a framed card with its facts in boxes, two across.
+- `data-narrow="cards"`: without room: each row becomes a framed card with its facts side by side: two on a phone, as many as fit on a wider page.
 - `data-narrow="rows"`: without room: each row becomes two or three short lines without labels. Use it for a long list people scan. It has places for a title, two figures, two text columns and two .num columns; mark the rest data-col="extra".
 - `data-narrow="strip"`: without room: each row becomes a title with its facts in one line under it. Use it for up to four short figures.
 - `data-narrow="scroll"`: without room: it stays a table and scrolls sideways in its own box. Use it only when people compare across columns, such as an order book.
@@ -1975,10 +2347,13 @@ With less room: two to a row. With an odd number, the first one takes the whole 
 - `data-col="figure"`: on a header cell: this column is the headline figure, on the title's line at the right edge
 - `data-col="extra"`: on a header cell: this column is left out when there is no room
 - `.num`: on a header cell and its cells: figures, aligned right
+- `.mid`: on a header cell and its cells: a short mark of its own width (a badge, a trend line, a percent change), centered under its heading
 - `.pos, .neg`: on a cell: good news in green, bad news in red, in the reader's own colors
 - `.narrow-only`: on text in a cell: it shows only when the table is not a table, such as a unit the header gave
 - `.wide-only`: on text in a cell: it shows only while the table is a table, such as a second line a phone can do without
+- `<th scope="rowgroup">`: alone in a row, with colspan: it names the rows under it. Give each group its own tbody
 - `.yours`: on a row: it is highlighted
+- `data-long`: on any other list of over 30 entries: on a phone it shows 25 and a Show all button, as a table does by itself
 - `data-row-sel`: on a row, with data-sel naming the address of a link in it: the whole row can be clicked
 - `data-sort`: on a cell: the plain value to sort by
 - `data-nosort`: on the table: people cannot sort it
@@ -2007,7 +2382,19 @@ With less room: the bar moves under its figure when there is no room beside it. 
 - `--l-meter-fill`: the same way: the bar's color
 - `--l-meter-figure`: around a list of them: one width for every figure, so the bars line up
 
-**Pager** (`/dev/kit/pager`). First, previous, next and last page. Build it with module.BuildPageNav. It draws nothing when there is only one page.
+**Hours of the day** (`/dev/kit/hours`). When in the day something happens, in EVE time: a bar an hour, each as tall as its share of the busiest. Build it with module.DayHours from the 24 counts, which returns nil when nothing was counted; module.BusiestHours puts the busiest three into words.
+With less room: it is as wide as the block it sits in. Its height is --l-hours-h.
+
+**Training timeline** (`/dev/kit/training-bar`). The training still ahead of a character, to scale from now on: a segment for each level, dates under it, and a legend. Build it from a module.TrainingBar with module.NewTrainingBar, then Segment, Tick and Key. The kinds are module.TrainingNow, TrainingQueued, TrainingPlanned and TrainingPrereq, each with its own color; CutAt marks a segment drawn shorter than it is.
+With less room: it is as wide as the block it sits in. Tick leaves out a date that would touch another, and shows one that fits only a wider bar only there.
+
+**ISK flow** (`/dev/kit/isk-flow`). What was destroyed and what was lost over time: a column a day or a week, above and below one line. Build it with module.NewISKFlow, add each fight, and draw what Drawn returns. It returns nil when no fight was counted.
+With less room: it is as wide as the block it sits in, and its height follows.
+
+**Level boxes** (`/dev/kit/levels`). A skill's five levels as boxes: trained, in training, queued, planned (light blue) or none. All of them are gold at level V, in every color scheme. Build them with module.SkillLevels, which also writes them out for a screen reader.
+With less room: they stay on one line.
+
+**Pager** (`/dev/kit/pager`). First, previous, next and last page. Build it with module.BuildPageNav. It draws nothing when there is only one page. With Count set it says how many things the pages hold, also on a single page.
 With less room: it stays on one line.
 
 **Local time** (`/dev/kit/local-time`). The reader's own time next to an EVE time. The browser fills it in, and it stays hidden without JavaScript.
@@ -2037,20 +2424,44 @@ With less room: each row's name goes over its chips. On a phone the rows are in 
 - `{{template "filter-rows" .}}`: draws a list of module.FilterRow as chips
 - `{{template "filter-selects" .}}`: draws the same list as pick lists, for values that need no count
 - `Any`: on a row: the choice that takes the filter off. Without it each choice is its own yes or no
-- `Fold(12)`: on a row: values past the first 12 go behind a more button
+- `Many`: on a row: several values can be picked, each with a tick box, and Any is a link
+- `Lead`: on a value: drawn before its name, such as a system's security
+- `over 9 values`: the row scrolls in a box of its own; app.js keeps its place while people pick
+
+**Folding group** (`/dev/kit/group`). Rows that fold under a heading, in a pane of filters or a pop-up, so a long list opens as its few headings. It is a details element, so it works without JavaScript.
+With less room: it keeps its shape; its rows wrap as they would on their own.
+
+- `open`: on the group: it starts open, as it does when a row inside is set
+- `small`: in the summary: how many rows it holds
 
 **Chips** (`/dev/kit/chips`). A row of small links, such as the filters in force or the ways to sort.
 
 - `data-narrow="swipe"`: without room: the chips stay on one line that people swipe sideways. This is the default.
 - `data-narrow="wrap"`: without room: the chips wrap onto more lines.
 - `{{template "filter-chips" .}}`: draws the filters in force, each with a cross that removes it
+- `{{template "saved-views" .}}`: draws the reader's own named views of the page and the chip that names the one shown, from a module.SavedViews
 - `.on`: on a chip: it is the one in force
 
-**Switch** (`/dev/kit/switch`). Two to five choices where one is always on, such as a time window. Each is a link, so it works without JavaScript.
-With less room: it stays on one line, and moves under its label when the two do not fit side by side.
+**Switch** (`/dev/kit/switch`). A few choices where one is always on, such as a view or a time window, joined in one box as tall as a field. Each is a link, so it works without JavaScript.
+With less room: it moves under its label when the two do not fit side by side. With many choices it wraps, and each line fills its width.
 
-- `.on`: on the choice in force, with aria-current="page"
+- `{{template "switch" (switchOf "Slot" .Links)}}`: draws it from a list of module.NavLink, the active one lit. The words are its name for screen readers, and classes for it can follow the list
+- `Options.Links`: makes that list from a fixed list of choices (module.Options), given the one in force and what each choice's address is
+- `Count`: on a link: a figure after its words, quieter and in the same face
+- `.l-seg--row`: on the switch: it keeps to one line, which scrolls inside the box
 - `.seg-row--end`: on the row: it sits at the right edge
+
+**View mode** (`/dev/kit/view-mode`). One button that shows the same results the other way, such as a list for a grid. It goes at the right end of the row above them.
+With less room: it keeps its size and its words.
+
+- `{{template "view-mode" (viewMode "List" $href)}}`: draws it. The name is Grid, List, Timeline, Table or Heatmap, and picks the picture. A number after $href is how many the other way shows, when that differs
+
+**Show all** (`/dev/kit/show-all`). The rest of a long list, behind one button under it. Without JavaScript the whole list shows.
+With less room: a list can start shorter on a phone, and the button is tall enough to press with a thumb.
+
+- `data-expand`: on the button: the id of the part it opens
+- `data-less`: on the button: its words while that part is open
+- `data-wmore`: on the part, which has the id: it starts closed
 
 **Tabs** (`/dev/kit/tabs`). Several views of one thing in the same place, one shown at a time. Without JavaScript they all show, each under its own heading.
 With less room: the tabs wrap onto more lines.
@@ -2058,6 +2469,7 @@ With less room: the tabs wrap onto more lines.
 - `data-tabs`: on the list of tabs, with hidden: JavaScript shows it
 - `aria-controls`: on a tab: the id of the panel it shows. The tab's own id is that id with -tab at the end
 - `.l-tab-h`: a panel's heading, left out while the tabs show
+- `.l-tabbar`: a page's own tabs, each a link with its own address (the ui-tabbar part): one line that scrolls sideways, faded at an end with more past it
 
 **Buttons** (`/dev/kit/buttons`). One plain button for the main action, quiet ones for the rest, and a red one for anything that deletes.
 With less room: they keep their size and are tall enough to press with a thumb.
@@ -2070,8 +2482,23 @@ With less room: they keep their size and are tall enough to press with a thumb.
 - `data-confirm`: on a form: the question asked before it is sent
 - `data-copy-text`: on a button, with data-copy: the text it copies
 
-**Fields** (`/dev/kit/fields`). A form's fields. Each is a label around its caption and its control. A plain select gets the site's own list by itself.
-With less room: two fields to a row, with the button across the whole width under them.
+**Fields** (`/dev/kit/fields`). A form's fields, each with its name over its control. A plain select gets the site's own list by itself.
+With less room: the fields go under each other, each as wide as the form.
+
+- `.form-grid`: holds the fields: as many to a row as fit
+- `.field`: a label around its name, its control and its hint
+- `.field.wide`: a field that takes the whole row
+- `.field-label`: the name
+- `.field-hint`: a short line under the control
+- `.check-row`: a label around a checkbox and its words
+- `.form-actions`: holds the buttons under the fields
+- `{{template "options" .}}`: inside a select: its choices, from module.Options. Pick marks the one in force, Known falls back to the first one
+
+**Settings** (`/dev/kit/settings`). Choices that each need a sentence: what it is and what it does at the left, its control at the right. Use it for a page of settings, where Fields would leave the reader guessing. It measures itself, so it works in a panel or beside another one.
+With less room: the control moves under its words, as wide as the row.
+
+- `.l-setting`: one row: a block with the label and a sentence, then the control. Point the control at its sentence with aria-describedby
+- `.l-setting--wide`: on a row: the control is always under its words, for a long text
 
 **Dialog** (`/dev/kit/dialog`). A window over the page, for one short task. Escape, a press outside it or its close button closes it.
 With less room: it takes the width of the phone and scrolls inside itself.
@@ -2254,6 +2681,8 @@ package only; run the full gate once, on the final tree.
   (plus `window.FitBench` and `window.FitChart` for the fitting
   editor); extend those patterns rather than minting
   another.
+- No `hidden` on an element whose class sets `display` without a
+  `[hidden]` rule for that class: any `display` beats the attribute.
 - No document-level listener or timer without a will-swap
   teardown or a bind-once guard.
 - No fetching at render what ingest could have stored.

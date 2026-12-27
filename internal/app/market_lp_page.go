@@ -12,8 +12,8 @@ import (
 	"database/sql"
 	"encoding/csv"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html/template"
+	"maps"
 	"math"
 	"net/http"
 	"net/url"
@@ -22,10 +22,13 @@ import (
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+
 	"evesynapse/internal/app/contracts"
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -106,19 +109,12 @@ type marketLPView struct {
 	Depth      int
 	Offer      string // the open offer's key, "" with none
 	ListHref   string // the view with no offer open
-	Chips      []marketLPChip
+	Chips      []module.NavLink
 	Balances   []marketLPBalance
 	SignedIn   bool
 	Insp       *marketLPRow
 	InspLP     []marketLPPilotLP // the reader's pilots' LP with the open offer's store
 	InspAfford string            // redemptions that LP covers, "" when unknown
-}
-
-// marketLPChip is one active filter above the offers, with a link
-// that drops it.
-type marketLPChip struct {
-	Label string
-	Href  string
 }
 
 // marketLPBalance is the reader's LP with one store, summed over
@@ -150,14 +146,14 @@ func (app *Application) handleMarketLP(w http.ResponseWriter, r *http.Request) {
 	view.finishConsole(r.URL.Query())
 	if cards := app.PriceSparks(ctx, lpSparkKeys(view)); len(cards) > 0 {
 		for i := range view.Rows {
-			view.Rows[i].Spark = cards[sparkKey{RegionID: view.RegionID, TypeID: view.Rows[i].TypeID}]
+			view.Rows[i].Spark = cards[module.SparkKey{RegionID: view.RegionID, TypeID: view.Rows[i].TypeID}]
 		}
 	}
 	data.MarketLP = view
 	app.render(ctx, w, http.StatusOK, "market_lp.html", data)
 }
 
-var marketLPCache = newViewCache[marketLPView](30*time.Second, 256)
+var marketLPCache = module.NewViewCache[marketLPView](30*time.Second, 256)
 
 func canonicalMarketLPQuery(q map[string][]string) url.Values {
 	out := url.Values{}
@@ -180,7 +176,7 @@ func cloneMarketLPView(src *marketLPView) *marketLPView {
 func (app *Application) buildMarketLPView(ctx context.Context, q map[string][]string) *marketLPView {
 	canon := canonicalMarketLPQuery(q)
 	key := fmt.Sprintf("%p:%s", app, canon.Encode())
-	cached := marketLPCache.getOrBuild(key, func() (*marketLPView, bool) {
+	cached := marketLPCache.GetOrBuild(key, func() (*marketLPView, bool) {
 		view := app.buildMarketLPViewFresh(ctx, canon)
 		return view, view.HasStores
 	})
@@ -202,7 +198,7 @@ func (app *Application) buildMarketLPViewFresh(ctx context.Context, q map[string
 			view.RegionID = id
 		}
 	}
-	view.RegionName, _ = app.marketRegionName(ctx, view.RegionID)
+	view.RegionName, _ = app.MarketRegionName(ctx, view.RegionID)
 	if v, err := strconv.ParseInt(get("minvol"), 10, 64); err == nil && v >= 0 {
 		view.MinVolume = v
 	}
@@ -222,7 +218,7 @@ func (app *Application) buildMarketLPViewFresh(ctx context.Context, q map[string
 		view.MaxLP = v
 	}
 	view.Item = get("item")
-	view.Picker = module.RegionPicker{Picks: app.regionPicks(ctx, marketHubRegionIDs(), view.RegionID, module.RegionQueryHref("/market/lp/", q, "region"))}
+	view.Picker = module.RegionPicker{Picks: app.RegionPicks(ctx, marketHubRegionIDs(), view.RegionID, module.RegionQueryHref("/market/lp/", q, "region"))}
 	stores, err := app.queries.ListLPStoreCorps(ctx)
 	if err != nil {
 		logging.Errorf("lp store: store list: %v", err)
@@ -372,8 +368,8 @@ func (app *Application) buildMarketLPViewFresh(ctx context.Context, q map[string
 			ISKCost:      esi.FormatISK(r.IskCost),
 			Requirements: reqs[offerKey{r.CorporationID, r.OfferID}],
 			Value:        esi.FormatISK(unit * float64(r.Quantity)),
-			ValueShort:   iskCompact(unit * float64(r.Quantity)),
-			ISKCostShort: iskCompact(r.IskCost),
+			ValueShort:   humanize.ISKCompact(unit * float64(r.Quantity)),
+			ISKCostShort: humanize.ISKCompact(r.IskCost),
 			ISKPerLP:     esi.FormatISK(perLP.Float64),
 			TradedDay:    esi.FormatInt(int64(math.Round(r.DailyVolume))),
 			VolumeWarn:   volWarn,
@@ -528,9 +524,7 @@ func (v *marketLPView) finishConsole(q url.Values) {
 	}
 	with := func(k, val string) string {
 		vals := url.Values{}
-		for key, vs := range base {
-			vals[key] = vs
-		}
+		maps.Copy(vals, base)
 		if val == "" {
 			vals.Del(k)
 		} else {
@@ -588,29 +582,29 @@ func (v *marketLPView) finishConsole(q url.Values) {
 	// The active filters, each with a link that drops it.
 	for _, s := range v.Stores {
 		if s.Active {
-			v.Chips = append(v.Chips, marketLPChip{Label: "Store: " + s.Name, Href: with("corp", "")})
+			v.Chips = append(v.Chips, module.NavLink{Label: "Store: " + s.Name, Href: with("corp", "")})
 		}
 	}
 	if v.Item != "" {
-		v.Chips = append(v.Chips, marketLPChip{Label: "Item: " + v.Item, Href: with("item", "")})
+		v.Chips = append(v.Chips, module.NavLink{Label: "Item: " + v.Item, Href: with("item", "")})
 	}
 	if v.Instant {
-		v.Chips = append(v.Chips, marketLPChip{Label: "Selling to buy orders", Href: with("side", "")})
+		v.Chips = append(v.Chips, module.NavLink{Label: "Selling to buy orders", Href: with("side", "")})
 	}
 	if v.MinVolume != 10 {
-		v.Chips = append(v.Chips, marketLPChip{Label: "Sold per day ≥ " + esi.FormatInt(v.MinVolume), Href: with("minvol", "")})
+		v.Chips = append(v.Chips, module.NavLink{Label: "Sold per day ≥ " + esi.FormatInt(v.MinVolume), Href: with("minvol", "")})
 	}
 	if v.MinISKPerLP > 0 {
-		v.Chips = append(v.Chips, marketLPChip{Label: "ISK per LP ≥ " + strconv.FormatFloat(v.MinISKPerLP, 'f', -1, 64), Href: with("minisklp", "")})
+		v.Chips = append(v.Chips, module.NavLink{Label: "ISK per LP ≥ " + strconv.FormatFloat(v.MinISKPerLP, 'f', -1, 64), Href: with("minisklp", "")})
 	}
 	if v.MaxISKPerLP > 0 {
-		v.Chips = append(v.Chips, marketLPChip{Label: "ISK per LP ≤ " + strconv.FormatFloat(v.MaxISKPerLP, 'f', -1, 64), Href: with("maxisklp", "")})
+		v.Chips = append(v.Chips, module.NavLink{Label: "ISK per LP ≤ " + strconv.FormatFloat(v.MaxISKPerLP, 'f', -1, 64), Href: with("maxisklp", "")})
 	}
 	if v.MinLP > 0 {
-		v.Chips = append(v.Chips, marketLPChip{Label: "LP ≥ " + esi.FormatInt(v.MinLP), Href: with("minlp", "")})
+		v.Chips = append(v.Chips, module.NavLink{Label: "LP ≥ " + esi.FormatInt(v.MinLP), Href: with("minlp", "")})
 	}
 	if v.MaxLP > 0 {
-		v.Chips = append(v.Chips, marketLPChip{Label: "LP ≤ " + esi.FormatInt(v.MaxLP), Href: with("maxlp", "")})
+		v.Chips = append(v.Chips, module.NavLink{Label: "LP ≤ " + esi.FormatInt(v.MaxLP), Href: with("maxlp", "")})
 	}
 }
 
@@ -782,10 +776,10 @@ func (app *Application) handleMarketLPExportJSON(w http.ResponseWriter, r *http.
 
 // lpSparkKeys names each listed offer's product in the view's region
 // for its price hover card.
-func lpSparkKeys(v *marketLPView) []sparkKey {
-	keys := make([]sparkKey, len(v.Rows))
+func lpSparkKeys(v *marketLPView) []module.SparkKey {
+	keys := make([]module.SparkKey, len(v.Rows))
 	for i, r := range v.Rows {
-		keys[i] = sparkKey{RegionID: v.RegionID, TypeID: r.TypeID}
+		keys[i] = module.SparkKey{RegionID: v.RegionID, TypeID: r.TypeID}
 	}
 	return keys
 }

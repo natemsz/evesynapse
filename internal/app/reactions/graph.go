@@ -1,9 +1,11 @@
 package reactions
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -98,7 +100,6 @@ func readGraph(ctx context.Context, deps module.Deps) (*graph, error) {
 			continue
 		}
 		f := &reactionplan.Formula{
-			FormulaTypeID:   r.BlueprintTypeID,
 			ProductTypeID:   r.ProductTypeID,
 			ProductQuantity: max(1, r.ProductQuantity),
 			TimeSeconds:     r.ManufacturingTimeSeconds,
@@ -145,20 +146,47 @@ func readGraph(ctx context.Context, deps module.Deps) (*graph, error) {
 			}
 		}
 	}
-	sort.SliceStable(g.formulas, func(i, j int) bool {
-		return g.names[g.formulas[i].ProductTypeID] < g.names[g.formulas[j].ProductTypeID]
+	slices.SortStableFunc(g.formulas, func(a, b *reactionplan.Formula) int {
+		return cmp.Compare(g.names[a.ProductTypeID], g.names[b.ProductTypeID])
 	})
 	return g, nil
 }
 
 // typeIDs is every type the formulas touch: products and inputs.
 func (g *graph) typeIDs() []int64 {
-	out := make([]int64, 0, len(g.names))
-	for id := range g.names {
-		out = append(out, id)
+	return slices.Sorted(maps.Keys(g.names))
+}
+
+// find lists the formulas with q in their product's name, those that
+// start with it first. When none has it, fix is q with its misspellings
+// corrected, if that finds some.
+func (g *graph) find(deps module.Deps, q string) (hits []*reactionplan.Formula, fix string) {
+	if q == "" {
+		return nil, ""
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
-	return out
+	if hits = g.named(q); len(hits) > 0 {
+		return hits, ""
+	}
+	if fixed, ok := deps.CorrectSearch(q); ok {
+		if hits = g.named(fixed); len(hits) > 0 {
+			return hits, fixed
+		}
+	}
+	return nil, ""
+}
+
+func (g *graph) named(q string) []*reactionplan.Formula {
+	q = strings.ToLower(q)
+	var first, rest []*reactionplan.Formula
+	for _, f := range g.formulas {
+		switch name := strings.ToLower(g.name(f.ProductTypeID)); {
+		case strings.HasPrefix(name, q):
+			first = append(first, f)
+		case strings.Contains(name, q):
+			rest = append(rest, f)
+		}
+	}
+	return append(first, rest...)
 }
 
 // name is a type's name, or its ID when the SDE has none.

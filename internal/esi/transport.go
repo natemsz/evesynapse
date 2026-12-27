@@ -83,16 +83,21 @@ const bulkMaxConns = 64
 // pages need parallel connections. Bulk reads on their own
 // connections also stop starving the shared client's small calls.
 func NewBulkHTTPClient() *http.Client {
+	return pooledHTTPClient(bulkMaxConns, bulkRequestTimeout)
+}
+
+// pooledHTTPClient is an HTTP/1.1 client with up to conns connections of
+// its own, one per request in flight: ESI paces each connection by
+// itself, and over HTTP/2 every request would share one connection's
+// pace. An empty TLSNextProto keeps the transport off HTTP/2 even where
+// the server offers it.
+func pooledHTTPClient(conns int, timeout time.Duration) *http.Client {
 	transport := newESITransport()
-	// HTTP/1.1, one connection per request in flight: ESI paces
-	// each connection on its own, and over HTTP/2 every bulk page
-	// shares one connection's pace. An empty TLSNextProto keeps
-	// the transport off HTTP/2 even where the server offers it.
 	transport.ForceAttemptHTTP2 = false
 	transport.TLSNextProto = map[string]func(string, *tls.Conn) http.RoundTripper{}
-	transport.MaxConnsPerHost = bulkMaxConns
-	transport.MaxIdleConnsPerHost = bulkMaxConns
-	return &http.Client{Timeout: bulkRequestTimeout, Transport: transport}
+	transport.MaxConnsPerHost = conns
+	transport.MaxIdleConnsPerHost = conns
+	return &http.Client{Timeout: timeout, Transport: transport}
 }
 
 // historyRequestTimeout is the deadline for one market history read:
@@ -107,10 +112,5 @@ const historyRequestTimeout = 20 * time.Second
 // pool they never slow the region sweeps' pages or the shared
 // client's small calls.
 func NewHistoryHTTPClient(conns int) *http.Client {
-	transport := newESITransport()
-	transport.ForceAttemptHTTP2 = false
-	transport.TLSNextProto = map[string]func(string, *tls.Conn) http.RoundTripper{}
-	transport.MaxConnsPerHost = conns
-	transport.MaxIdleConnsPerHost = conns
-	return &http.Client{Timeout: historyRequestTimeout, Transport: transport}
+	return pooledHTTPClient(conns, historyRequestTimeout)
 }

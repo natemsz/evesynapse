@@ -2,16 +2,18 @@ package app
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"html/template"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	json "github.com/goccy/go-json"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 )
@@ -132,12 +134,7 @@ type widgetInput struct {
 // Draws reports whether this render draws the named form, so a builder
 // can skip data no drawn form shows.
 func (in *widgetInput) Draws(form string) bool {
-	for _, f := range in.Forms {
-		if f == form {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(in.Forms, form)
 }
 
 // widgetQuiet is implemented by widget data that can have nothing to
@@ -197,13 +194,18 @@ func optChoice(key, label, def string, choices ...string) widgetOption {
 	return o
 }
 
-// optToggle declares an on or off option.
-func optToggle(key, label string, on bool) widgetOption {
-	o := widgetOption{Key: key, Label: label, Kind: optKindToggle, Default: toggleOff}
-	if on {
-		o.Default = toggleOn
+// optOneOf is optChoice from a list a page offers too.
+func optOneOf(key, label, def string, choices module.Options) widgetOption {
+	o := widgetOption{Key: key, Label: label, Kind: optKindChoice, Default: def}
+	for _, c := range choices {
+		o.Choices = append(o.Choices, widgetChoice{Value: c.Value, Label: c.Label})
 	}
 	return o
+}
+
+// optToggle declares an on or off option, off until it is set.
+func optToggle(key, label string) widgetOption {
+	return widgetOption{Key: key, Label: label, Kind: optKindToggle, Default: toggleOff}
 }
 
 // optMulti declares an option that picks some of its choices (at most
@@ -307,7 +309,7 @@ func registerHomeWidget(def homeWidgetDef) {
 		if f.GrowRows < 0 || (f.GrowRows > 0 && !f.Grow) {
 			panic(fmt.Sprintf("home widget %s: form %s caps rows without growing", def.ID, f.Name))
 		}
-		for _, raw := range strings.Fields(f.Sizes) {
+		for raw := range strings.FieldsSeq(f.Sizes) {
 			s, ok := parseWSize(raw)
 			if !ok {
 				panic(fmt.Sprintf("home widget %s: form %s lists malformed size %q", def.ID, f.Name, raw))
@@ -335,11 +337,8 @@ func registerHomeWidget(def homeWidgetDef) {
 			panic(fmt.Sprintf("home widget %s: option %s defaults to %q, not one of its choices", def.ID, o.Key, o.Default))
 		}
 	}
-	sort.Slice(def.sizes, func(i, j int) bool {
-		if def.sizes[i].W != def.sizes[j].W {
-			return def.sizes[i].W < def.sizes[j].W
-		}
-		return def.sizes[i].H < def.sizes[j].H
+	slices.SortFunc(def.sizes, func(a, b wSize) int {
+		return cmp.Or(cmp.Compare(a.W, b.W), cmp.Compare(a.H, b.H))
 	})
 	if _, ok := def.scopeOption(); ok {
 		def.Multi = true
@@ -404,11 +403,8 @@ func homeWidgetCatalog() []*homeWidgetDef {
 			out = append(out, d)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if rank[out[i].Category] != rank[out[j].Category] {
-			return rank[out[i].Category] < rank[out[j].Category]
-		}
-		return out[i].Title < out[j].Title
+	slices.SortFunc(out, func(a, b *homeWidgetDef) int {
+		return cmp.Or(cmp.Compare(rank[a.Category], rank[b.Category]), cmp.Compare(a.Title, b.Title))
 	})
 	return out
 }
@@ -540,7 +536,7 @@ func (d *homeWidgetDef) narrowSize(s wSize) (wSize, bool) {
 	if !ok {
 		return wSize{}, false
 	}
-	for _, raw := range strings.Fields(d.Forms[i].Sizes) {
+	for raw := range strings.FieldsSeq(d.Forms[i].Sizes) {
 		if fs, _ := parseWSize(raw); fs.W < 2 {
 			return wSize{}, false
 		}
@@ -551,7 +547,7 @@ func (d *homeWidgetDef) narrowSize(s wSize) (wSize, bool) {
 		if c.W != 1 {
 			continue
 		}
-		if !found || absInt(c.H-s.H) < absInt(best.H-s.H) {
+		if !found || abs(c.H-s.H) < abs(best.H-s.H) {
 			best, found = c, true
 		}
 	}
@@ -572,7 +568,7 @@ func (d *homeWidgetDef) Snap(s wSize) wSize {
 		if c.W != s.W {
 			continue
 		}
-		if !found || absInt(c.H-s.H) < absInt(best.H-s.H) {
+		if !found || abs(c.H-s.H) < abs(best.H-s.H) {
 			best, found = c, true
 		}
 	}
@@ -590,7 +586,7 @@ func (d *homeWidgetDef) Snap(s wSize) wSize {
 	if found {
 		return best
 	}
-	dist := func(c wSize) int { return absInt(c.W-s.W) + absInt(c.H-s.H) }
+	dist := func(c wSize) int { return abs(c.W-s.W) + abs(c.H-s.H) }
 	best = d.sizes[0]
 	for _, c := range d.sizes[1:] {
 		if dist(c) < dist(best) || (dist(c) == dist(best) && c.W*c.H < best.W*best.H) {
@@ -598,13 +594,6 @@ func (d *homeWidgetDef) Snap(s wSize) wSize {
 		}
 	}
 	return best
-}
-
-func absInt(n int) int {
-	if n < 0 {
-		return -n
-	}
-	return n
 }
 
 // wLead is the hero figure a widget leads with, for the w-lead
@@ -727,7 +716,7 @@ func (s *homeShared) QueueEnds() map[int64]time.Time {
 			if !b.queueKnown {
 				continue
 			}
-			if t, ok := parseRFC3339(lastQueueFinish(b.queue)); ok {
+			if t, ok := module.ParseRFC3339(lastQueueFinish(b.queue)); ok {
 				s.queueEnds[b.ch.CharacterID] = t
 			}
 		}
@@ -862,26 +851,6 @@ func renderWidgetBodies(ts *template.Template, def *homeWidgetDef, w *homeWidget
 	return nil
 }
 
-// pageExtraTemplates are files a page is parsed with on top of the
-// shared ones: the home page carries every widget template.
-var pageExtraTemplates = map[string][]string{
-	"home.html": {"templates/widgets/*.html"},
-}
-
-// pageTemplateFiles is the shared file list a page is parsed with.
-func pageTemplateFiles(page string) []string {
-	extra := pageExtraTemplates[page]
-	if len(extra) == 0 {
-		return pageSharedTemplates
-	}
-	return append(append([]string{}, pageSharedTemplates...), extra...)
-}
-
-// homeTemplateSet is the parsed home page set, the one render uses.
-func homeTemplateSet() (*template.Template, error) {
-	return parsedTemplate(&pageTemplates, "base", "home.html", pageTemplateFiles("home.html")...)
-}
-
 // navLabelFor is the menu name of the page at href ("Wallet"), or ""
 // when no menu entry opens it.
 func navLabelFor(href string) string {
@@ -951,10 +920,10 @@ func (s *homeShared) fillCorpChoices(ctx context.Context, view *widgetSettingsVi
 				continue
 			}
 			cur := opts.Get(f.Key)
-			f.Choices = []widgetSettingsChoice{{Value: scopeAll, Label: "All corporations", Selected: cur == scopeAll}}
+			f.Choices = []module.Option{{Value: scopeAll, Label: "All corporations", Selected: cur == scopeAll}}
 			for _, c := range corps {
 				val := corpOptPfx + strconv.FormatInt(c.CorpID, 10)
-				f.Choices = append(f.Choices, widgetSettingsChoice{Value: val, Label: s.app.pulseCorpName(ctx, c), Selected: cur == val})
+				f.Choices = append(f.Choices, module.Option{Value: val, Label: s.app.pulseCorpName(ctx, c), Selected: cur == val})
 			}
 		}
 		fields = append(fields, f)

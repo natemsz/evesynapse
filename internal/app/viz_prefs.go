@@ -3,14 +3,16 @@ package app
 import (
 	"context"
 	"errors"
-	json "github.com/goccy/go-json"
 	"net/http"
 	"net/url"
 	"strings"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -165,7 +167,7 @@ func (app *Application) handleSettingsFittingSave(w http.ResponseWriter, r *http
 			return
 		}
 	}
-	if r.Header.Get("X-Requested-With") == "XMLHttpRequest" {
+	if module.FromScript(r) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
@@ -194,7 +196,7 @@ func vizReturnPath(r *http.Request) string {
 		return "/market/"
 	}
 	u, err := url.Parse(ref)
-	if err != nil || !safeLocalNext(u.Path) {
+	if err != nil || !module.IsLocalPath(u.Path) {
 		return "/market/"
 	}
 	if u.Host != "" && u.Host != r.Host {

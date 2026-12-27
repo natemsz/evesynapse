@@ -9,11 +9,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"evesynapse/internal/app/swarm"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -87,14 +89,12 @@ type analyticsFresh struct {
 }
 
 type analyticsView struct {
-	Range     string
-	Word      string
-	Links     []analyticsRangeLink
-	EmptyNote string // set when the recorder has nothing yet
+	Range string
+	Word  string
+	Links []analyticsRangeLink
 
 	KPIs []analyticsKPI
 
-	Traffic     template.HTML
 	Legend      []analyticsLegendItem
 	Mix         string
 	TrafficNote string
@@ -107,12 +107,6 @@ type analyticsView struct {
 	LanesChart   template.HTML
 	LanesSummary string
 
-	HostLoadChart template.HTML
-	HostMemChart  template.HTML
-	HostLoadNote  string
-	HostMemNote   string
-	HostFacts     []string
-	HostNote      string // set when no host samples exist
 	// Memory is the measured breakdown of the Go heap against its
 	// limit (admin_memory.go); nil until the first measure.
 	Memory *memoryView
@@ -200,11 +194,12 @@ func pctText(part, total int64) string {
 	return strings.TrimSuffix(s, ".0") + "%"
 }
 
-func barPct(part, max int64) float64 {
-	if max <= 0 {
+// sharePct is part of whole in percent, 0 without a whole.
+func sharePct[N int | int64](part, whole N) float64 {
+	if whole <= 0 {
 		return 0
 	}
-	return float64(part) * 100 / float64(max)
+	return float64(part) * 100 / float64(whole)
 }
 
 func msText(ms float64) string {
@@ -288,17 +283,13 @@ func (b *analyticsBuild) traffic() trafficData {
 	return out
 }
 
-// durationsAll reads the whole-site response histogram for the
-// window, in bucket-index order.
-
 // --- Cycles ------------------------------------------------------------------
 
 type cycleSummaryData struct {
-	count   int64
-	avgMs   float64
-	p95Ms   float64
-	hasP95  bool
-	fetches int64
+	count  int64
+	avgMs  float64
+	p95Ms  float64
+	hasP95 bool
 }
 
 func (b *analyticsBuild) cycleSummary() cycleSummaryData {
@@ -311,7 +302,7 @@ func (b *analyticsBuild) cycleSummary() cycleSummaryData {
 			}
 			return cycleSummaryData{}
 		}
-		return cycleSummaryData{count: row.Cycles, avgMs: floatOf(row.AvgMs), fetches: row.Fetches}
+		return cycleSummaryData{count: row.Cycles, avgMs: floatOf(row.AvgMs)}
 	}
 	row, err := b.app.queries.StatsCycleSummary(b.ctx, db.StatsCycleSummaryParams{FromTs: b.from, ToTs: b.to})
 	if err != nil {
@@ -320,7 +311,7 @@ func (b *analyticsBuild) cycleSummary() cycleSummaryData {
 		}
 		return cycleSummaryData{}
 	}
-	out := cycleSummaryData{count: row.Cycles, avgMs: row.AvgMs, fetches: row.Fetches}
+	out := cycleSummaryData{count: row.Cycles, avgMs: row.AvgMs}
 	if f := floatOf(row.P95Ms); f > 0 {
 		out.p95Ms, out.hasP95 = f, f > 0
 	}
@@ -422,7 +413,7 @@ func (b *analyticsBuild) cycleSection(v *analyticsView, sum cycleSummaryData) {
 		buckets := make([]string, len(times))
 		extraTips := make([][][3]string, len(times))
 		for i, ts := range times {
-			dates[i] = adminTipDate(ts)
+			dates[i] = humanize.Moment(ts)
 			buckets[i] = ts.UTC().Format(time.RFC3339)
 			extraTips[i] = phasesByBucket[ts.UTC().Unix()]
 		}
@@ -605,7 +596,6 @@ func uptimeText(since time.Time) string {
 type esiWindowData struct {
 	bars       []analyticsBar
 	totalCalls int64
-	totalErrs  int64
 	families   int
 }
 
@@ -635,13 +625,10 @@ func (b *analyticsBuild) esiWindow() esiWindowData {
 			logging.Errorf("admin analytics: esi window: %v", err)
 		}
 	}
-	var max int64
+	var most int64
 	for _, r := range rows {
 		out.totalCalls += r.Calls
-		out.totalErrs += r.Errors
-		if r.Calls > max {
-			max = r.Calls
-		}
+		most = max(most, r.Calls)
 	}
 	out.families = len(rows)
 	for _, r := range rows {
@@ -653,7 +640,7 @@ func (b *analyticsBuild) esiWindow() esiWindowData {
 		if name != "" {
 			name = strings.ToUpper(name[:1]) + name[1:]
 		}
-		out.bars = append(out.bars, analyticsBar{Name: name, Pct: barPct(r.Calls, max), Value: val})
+		out.bars = append(out.bars, analyticsBar{Name: name, Pct: sharePct(r.Calls, most), Value: val})
 	}
 	return out
 }
@@ -734,14 +721,12 @@ func (b *analyticsBuild) activitySection(v *analyticsView) {
 		{"Fits saved", fitsN},
 		{"Characters linked", linkedN},
 	}
-	var max int64
+	var most int64
 	for _, a := range acts {
-		if a.n > max {
-			max = a.n
-		}
+		most = max(most, a.n)
 	}
 	for _, a := range acts {
-		v.ActivityBars = append(v.ActivityBars, analyticsBar{Name: a.name, Pct: barPct(a.n, max), Value: esi.FormatInt(a.n)})
+		v.ActivityBars = append(v.ActivityBars, analyticsBar{Name: a.name, Pct: sharePct(a.n, most), Value: esi.FormatInt(a.n)})
 	}
 }
 
@@ -761,7 +746,7 @@ func (b *analyticsBuild) growth(v *analyticsView) {
 	values := make([]int64, 14)
 	dates := make([]string, 14)
 	var some bool
-	for i := 0; i < 14; i++ {
+	for i := range 14 {
 		day := from.Add(time.Duration(i) * 24 * time.Hour)
 		values[i] = byDay[day.Format("2006-01-02")]
 		dates[i] = day.UTC().Format("Mon Jan 2") + " UTC"
@@ -795,10 +780,7 @@ func (b *analyticsBuild) freshness(v *analyticsView) {
 		case r.never:
 			age = "never fetched"
 		case r.ok:
-			d := now.Sub(r.at)
-			if d < 0 {
-				d = 0
-			}
+			d := max(now.Sub(r.at), 0)
 			age = shortDuration(d)
 		}
 		v.Fresh = append(v.Fresh, analyticsFresh{Name: r.name, Age: age, Class: class[r.state(now)]})
@@ -824,7 +806,7 @@ func (b *analyticsBuild) freshness(v *analyticsView) {
 
 // floatOf unwraps the interface{} sqlc gives a coalesced
 // aggregate: a float64, or 0 when the value is null.
-func floatOf(v interface{}) float64 {
+func floatOf(v any) float64 {
 	if f, ok := v.(float64); ok {
 		return f
 	}
@@ -833,7 +815,7 @@ func floatOf(v interface{}) float64 {
 
 // latestOf unwraps the interface{} a max(timestamptz) read
 // returns through sqlc: a time.Time, or nil when no row exists.
-func latestOf(v interface{}, err error) (time.Time, bool) {
+func latestOf(v any, err error) (time.Time, bool) {
 	if err != nil {
 		return time.Time{}, false
 	}
@@ -916,10 +898,10 @@ func (b *analyticsBuild) inventory(v *analyticsView) {
 		v.InvNote = "No inventory snapshot yet. The worker snapshots the catalog once an hour."
 		return
 	}
-	var max int64
+	var most int64
 	for _, r := range rows {
-		if r.Name != "" && r.SizeBytes > max {
-			max = r.SizeBytes
+		if r.Name != "" {
+			most = max(most, r.SizeBytes)
 		}
 	}
 	shown := 0
@@ -931,7 +913,7 @@ func (b *analyticsBuild) inventory(v *analyticsView) {
 		v.InvBars = append(v.InvBars, analyticsBar{
 			Name:  r.Name,
 			Mono:  true,
-			Pct:   barPct(r.SizeBytes, max),
+			Pct:   sharePct(r.SizeBytes, most),
 			Value: fmt.Sprintf("%s rows · %s", esi.FormatInt(r.RowsEst), humanBytes(r.SizeBytes)),
 		})
 	}

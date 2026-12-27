@@ -25,16 +25,19 @@ package app
 import (
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"math"
 	"net/http"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -190,7 +193,7 @@ func (app *Application) inferLPPurchase(ctx context.Context, ch db.Character, co
 		q.Tier = "inferred"
 		if assets != nil {
 			q.AssetsBefore = heldOfType(assets.Payload, q.ProductTypeID)
-			q.AssetsAsOf = timeSet(assets.FetchedAt)
+			q.AssetsAsOf = module.TimeSet(assets.FetchedAt)
 		}
 		return q
 	}
@@ -444,7 +447,7 @@ func (app *Application) attachLP(ctx context.Context, view *profitView, poolKind
 	}
 	median := 0.0
 	if len(rates) > 0 {
-		sort.Float64s(rates)
+		slices.Sort(rates)
 		median = rates[len(rates)/2]
 		view.LPMedian = esi.FormatISK(median)
 	}
@@ -502,7 +505,7 @@ func (app *Application) attachLP(ctx context.Context, view *profitView, poolKind
 	}
 	for _, p := range picks {
 		pick := profitLPPick{ID: p.ID, Store: app.CorpDisplayName(ctx, p.CorporationID), LP: esi.FormatInt(p.LpSpent),
-			When: fmt.Sprintf("between %s and %s", p.FromAt.UTC().Format("Jan 2 15:04"), p.ToAt.UTC().Format("Jan 2 15:04"))}
+			When: fmt.Sprintf("between %s and %s", humanize.Moment(p.FromAt), humanize.Moment(p.ToAt))}
 		var cands []lpCandidate
 		_ = json.Unmarshal([]byte(p.Candidates), &cands)
 		if len(cands) > 0 {
@@ -532,7 +535,7 @@ func (app *Application) attachLP(ctx context.Context, view *profitView, poolKind
 func (app *Application) handleProfitLPPick(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := app.userID(ctx)
-	back := app.flashBack(w, r, "/profit/")
+	back := app.profitBack(w, r, "#lp")
 	if userID == 0 || r.ParseForm() != nil {
 		back("That form didn't come through. Try again.")
 		return
@@ -592,7 +595,7 @@ func (app *Application) handleProfitLPPick(w http.ResponseWriter, r *http.Reques
 func (app *Application) handleProfitLPValue(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := app.userID(ctx)
-	back := app.flashBack(w, r, "/profit/")
+	back := app.profitBack(w, r, "#lp")
 	if userID == 0 || r.ParseForm() != nil {
 		back("That form didn't come through. Try again.")
 		return

@@ -3,10 +3,11 @@ package contracts
 import (
 	"context"
 	"encoding/json"
-	db "evesynapse/internal/db/sqlc"
 	"net/url"
 	"testing"
 	"time"
+
+	db "evesynapse/internal/db/sqlc"
 )
 
 // TestParseRollBands pins the roll sliders' parameter

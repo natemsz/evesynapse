@@ -1,16 +1,17 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"slices"
-	"sort"
 	"strconv"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/humanize"
@@ -118,7 +119,7 @@ func (app *Application) captureOpAttendance(ctx context.Context, now time.Time) 
 			detail = nil
 		}
 		if err := app.queries.SetOpCaptureStatus(ctx, db.SetOpCaptureStatusParams{
-			CaptureStatus: out.Status, CheckedAt: timeSet(now.UTC()),
+			CaptureStatus: out.Status, CheckedAt: module.TimeSet(now.UTC()),
 			BossID: out.BossID, Detail: string(detail), ID: op.ID,
 		}); err != nil {
 			logging.Errorf("worker: record capture status for op %d: %v", op.ID, err)
@@ -279,7 +280,7 @@ type opAttendance struct {
 // captureExplanation words the capture state for the op's page.
 func captureExplanation(op db.Op, fc string, now time.Time, recorded int) string {
 	started := !now.Before(op.StartsAt.Add(-opCaptureLead))
-	over := now.After(opEnd(op).Add(opCaptureTail))
+	over := now.After(module.OpEnd(op).Add(opCaptureTail))
 	switch op.CaptureStatus {
 	case captureRunning:
 		if over {
@@ -319,7 +320,7 @@ func (app *Application) captureSummary(ctx context.Context, op db.Op, now time.T
 	if op.CaptureStatus == captureRunning && op.CaptureBossID != 0 {
 		reader = op.CaptureBossID
 	}
-	return captureExplanation(op, app.displayCharacter(ctx, reader), now, recorded), nil
+	return captureExplanation(op, app.DisplayCharacter(ctx, reader), now, recorded), nil
 }
 
 // captureNotes words each commander's failed read, when several were
@@ -347,7 +348,7 @@ func (app *Application) captureNotes(ctx context.Context, op db.Op) []string {
 	notes := make([]string, 0, len(attempts))
 	for _, a := range attempts {
 		if reason, ok := reasons[a.Status]; ok {
-			notes = append(notes, app.displayCharacter(ctx, a.CharacterID)+": "+reason+".")
+			notes = append(notes, app.DisplayCharacter(ctx, a.CharacterID)+": "+reason+".")
 		}
 	}
 	return notes
@@ -400,11 +401,11 @@ func (app *Application) opAttendanceFor(ctx context.Context, op db.Op, signups [
 			ship, shipID = app.typeNameOrID(ctx, row.ShipTypeID), row.ShipTypeID
 		}
 		att.Rows = append(att.Rows, opAttendanceRow{
-			CharacterID: row.CharacterID, Name: app.displayCharacter(ctx, row.CharacterID),
+			CharacterID: row.CharacterID, Name: app.DisplayCharacter(ctx, row.CharacterID),
 			Ship: ship, ShipTypeID: shipID, ByHand: row.Source == attendanceManual,
 		})
 	}
-	sort.Slice(att.Rows, func(i, j int) bool { return att.Rows[i].Name < att.Rows[j].Name })
+	slices.SortFunc(att.Rows, func(a, b opAttendanceRow) int { return cmp.Compare(a.Name, b.Name) })
 
 	att.MarkLater = canManage && hidesFleet
 	if canManage && !hidesFleet && !op.CancelledAt.Valid && !now.Before(op.StartsAt) {
@@ -417,7 +418,7 @@ func (app *Application) opAttendanceFor(ctx context.Context, op db.Op, signups [
 			listed[id] = true
 			row, here := present[id]
 			att.Ticks = append(att.Ticks, opTick{
-				CharacterID: id, Name: app.displayCharacter(ctx, id),
+				CharacterID: id, Name: app.DisplayCharacter(ctx, id),
 				Present: here, FromFleet: here && row.Source == attendanceFleet,
 			})
 		}
@@ -427,7 +428,7 @@ func (app *Application) opAttendanceFor(ctx context.Context, op db.Op, signups [
 		for _, row := range rows {
 			add(row.CharacterID)
 		}
-		sort.Slice(att.Ticks, func(i, j int) bool { return att.Ticks[i].Name < att.Ticks[j].Name })
+		slices.SortFunc(att.Ticks, func(a, b opTick) int { return cmp.Compare(a.Name, b.Name) })
 	}
 	return att
 }
@@ -505,5 +506,5 @@ func (app *Application) handleOpAttendance(w http.ResponseWriter, r *http.Reques
 		}
 		app.flash(ctx, "Attendance saved.")
 	}
-	http.Redirect(w, r, opURL(op.ID), http.StatusSeeOther)
+	http.Redirect(w, r, module.OpURL(op.ID), http.StatusSeeOther)
 }

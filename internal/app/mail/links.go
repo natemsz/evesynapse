@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"evesynapse/internal/app/module"
 )
 
 // EVE writes links into mail bodies in its own schemes. The links
@@ -90,7 +92,7 @@ func (app *mod) fitFromDNA(ctx context.Context, dna string) (mailFit, bool) {
 func replyHref(charID int64, d *mailDetail, back string) string {
 	v := url.Values{}
 	v.Set("character", strconv.FormatInt(charID, 10))
-	v.Set("to", d.From)
+	v.Set("to", d.ReplyTo)
 	v.Set("subject", prefixSubject("Re: ", d.Subject))
 	v.Set("back", back)
 	return "/mail/compose/?" + v.Encode()
@@ -134,7 +136,7 @@ func plainBody(raw string) string {
 
 // safeBack keeps a return path on the mail pages only.
 func safeBack(back string) string {
-	if strings.HasPrefix(back, "/mail/") && !strings.HasPrefix(back, "//") {
+	if strings.HasPrefix(back, "/mail/") && module.IsLocalPath(back) {
 		return back
 	}
 	return ""

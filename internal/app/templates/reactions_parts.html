@@ -112,13 +112,13 @@
     <input type="number" name="slots" form="rx-plan-form" min="1" max="500" step="1" value="{{$v.SlotsText}}">
   </label>
   <label class="rx-setcell"><span>Max job</span>
-    <select name="maxjob" form="rx-plan-form">{{range $v.MaxJobs}}<option value="{{.Key}}"{{if .On}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+    <select name="maxjob" form="rx-plan-form">{{template "options" $v.MaxJobs}}</select>
   </label>
   <label class="rx-setcell"><span>Stages</span>
-    <select name="stages" form="rx-plan-form">{{range $v.Stages}}<option value="{{.Key}}"{{if .On}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+    <select name="stages" form="rx-plan-form">{{template "options" $v.Stages}}</select>
   </label>
   <label class="rx-setcell"><span>Split for free slots</span>
-    <select name="minsplit" form="rx-plan-form">{{range $v.MinSplits}}<option value="{{.Key}}"{{if .On}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+    <select name="minsplit" form="rx-plan-form">{{template "options" $v.MinSplits}}</select>
   </label>
   <div class="rx-setcell rx-setwide rx-setchecks">
     <label class="rx-check"><input type="checkbox" name="sub" form="rx-plan-form" value="1"{{if $v.Sub}} checked{{end}}><input type="hidden" name="sub" form="rx-plan-form" value="0"> Subtract running jobs</label>
@@ -130,35 +130,3 @@
 </div>
 {{end}}
 
-{{define "rx-breakdown-body"}}
-{{if .Bars}}
-<div class="rx-bar-track" aria-hidden="true">
-  {{range .Bars}}<span class="rx-bar-seg {{.Cls}} {{geo "w" .W}}" title="{{.Label}}: {{.Value}} ({{.Pct}})"></span>{{end}}
-</div>
-<div class="rx-bar-legend">
-  {{range .Bars}}<span class="rx-bar-leg"><i class="rx-bar-dot {{.Cls}}"></i>{{.Label}} <small>{{.Pct}}</small></span>{{end}}
-</div>
-{{end}}
-<dl class="rx-bd-list">
-  <div><dt>Revenue</dt><dd>{{.Revenue}}</dd></div>
-  <div><dt>Inputs</dt><dd>{{.Inputs}}</dd></div>
-  <div><dt>Job fees</dt><dd>{{.JobFees}}</dd></div>
-  {{if .HasHauling}}<div><dt>Hauling</dt><dd>{{.Hauling}}</dd></div>{{end}}
-  <div><dt>Broker &amp; sales tax</dt><dd>{{.SalesFees}}</dd></div>
-  <div class="rx-bd-total"><dt>Net profit ({{.NetMargin}})</dt><dd class="{{if eq .Tone "good"}}pos{{else if eq .Tone "bad"}}neg{{end}}">{{.NetProfit}}</dd></div>
-  {{if .HasExcess}}<div><dt>Excess intermediates (not in profit)</dt><dd>{{.ExcessValue}}</dd></div>{{end}}
-</dl>
-{{if .Scenarios}}
-<h3 class="rx-h">Sale scenarios</h3>
-<div class="tw"><table class="rx-table rx-bd-table">
-  <thead><tr><th>Sale basis</th><th class="num">Unit</th><th class="num">Revenue</th><th class="num">Net profit</th><th class="num">Margin</th></tr></thead>
-  <tbody>{{range .Scenarios}}<tr{{if .Active}} class="rx-bd-active"{{end}}>
-    <td>{{.Label}}{{if .Note}}<small class="rx-sub">{{.Note}}</small>{{end}}</td>
-    <td class="num">{{.UnitPrice}}</td>
-    <td class="num">{{.Revenue}}</td>
-    <td class="num {{if eq .Tone "good"}}pos{{else if eq .Tone "bad"}}neg{{end}}">{{.NetProfit}}</td>
-    <td class="num {{if eq .Tone "good"}}pos{{else if eq .Tone "bad"}}neg{{end}}">{{.Margin}}</td>
-  </tr>{{end}}</tbody>
-</table></div>
-{{end}}
-{{end}}

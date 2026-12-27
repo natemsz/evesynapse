@@ -7,8 +7,10 @@ import (
 	"strconv"
 	"strings"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -172,7 +174,7 @@ func buildGlanceWidget(ctx context.Context, app *Application, in *widgetInput) a
 				t.Value, t.Full = "-", "Not known yet"
 			}
 			if lines && len(t.days) > 1 {
-				t.Line, _ = wLineChart(t.Label+" over the last 30 days", t.Label, 1, t.days)
+				t.Line, _ = wLineChart(t.Label+" over the last 30 days", t.Label, t.days)
 			}
 			v.Tiles = append(v.Tiles, t)
 		}
@@ -180,7 +182,7 @@ func buildGlanceWidget(ctx context.Context, app *Application, in *widgetInput) a
 	if len(v.Tiles) > 0 && in.Draws("small") {
 		f := v.Tiles[0]
 		if len(f.days) > 1 {
-			f.Line, _ = wLineChart(f.Label+" over the last 30 days", f.Label, 1, f.days)
+			f.Line, _ = wLineChart(f.Label+" over the last 30 days", f.Label, f.days)
 		}
 		v.First = f
 	}
@@ -202,11 +204,11 @@ func glanceMonth(nw *netWorthWidget, pick func(netWorthDay) float64) []wDay {
 
 // glanceISK fills a tile's figure as ISK, shown short.
 func glanceISK(t *glanceTile, v float64, full string) {
-	t.Value, t.Unit, t.Full, t.Hero = iskCompact(v), "ISK", full+" ISK", full
+	t.Value, t.Unit, t.Full, t.Hero = humanize.ISKCompact(v), "ISK", full+" ISK", full
 }
 
-// glanceBar is a share the net worth widget wrote as a data-w width
-// ("94.4"), as a tile's bar.
+// glanceBar is a tile's bar from the width the net worth widget wrote
+// for its own ("94.4").
 func glanceBar(w, label string) *glanceMeter {
 	pct, err := strconv.ParseFloat(w, 64)
 	if err != nil || w == "" {
@@ -367,14 +369,14 @@ func glanceProfit(ctx context.Context, g *glanceBuild) glanceTile {
 	if !ok {
 		return t
 	}
-	t.Value, t.Unit, t.Full = iskCompact(kept), "ISK", signedISK(kept)+" ISK kept over 30 days"
+	t.Value, t.Unit, t.Full = humanize.ISKCompact(kept), "ISK", signedISK(kept)+" ISK kept over 30 days"
 	if kept > 0 {
 		t.Value = "+" + t.Value
 		t.Tone = "ok"
 	} else if kept < 0 {
 		t.Tone = "hot"
 	}
-	t.Sub = "Gross in " + iskCompact(gross) + " ISK"
+	t.Sub = "Gross in " + humanize.ISKCompact(gross) + " ISK"
 	return t
 }
 
@@ -447,7 +449,7 @@ func glanceJobs(_ context.Context, g *glanceBuild) glanceTile {
 			case "active", "paused":
 				// A job whose end has passed is ready to deliver,
 				// whatever the snapshot last said.
-				if end, ok := parseRFC3339(j.EndDate); ok && !end.After(g.in.Now) {
+				if end, ok := module.ParseRFC3339(j.EndDate); ok && !end.After(g.in.Now) {
 					ready++
 				} else {
 					running++
@@ -514,13 +516,7 @@ func glanceExtractors(_ context.Context, g *glanceBuild) glanceTile {
 
 // clampPct keeps a share inside 0 to 100.
 func clampPct(p float64) float64 {
-	if p < 0 {
-		return 0
-	}
-	if p > 100 {
-		return 100
-	}
-	return p
+	return min(max(p, 0), 100)
 }
 
 // glanceMail is the unread EVE mail across the card's pilots, from the

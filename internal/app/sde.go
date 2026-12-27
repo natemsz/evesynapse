@@ -2,20 +2,22 @@ package app
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
 	"runtime/debug"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/fit"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -40,12 +42,11 @@ const sdeUserAgent = "EveSynapse SDE importer (github.com/natemsz/evesynapse)"
 // sdeStatus is the importer's user-visible state (Sync page),
 // guarded by app.sdeMu exactly like the worker status.
 type sdeStatus struct {
-	Running    bool
-	Phase      string // "checking" | "downloading" | "importing" while Running
-	Progress   string // human progress line while Running
-	Message    string // last completed outcome ("Imported 51,234 rows", "Up to date…")
-	LastError  string // last failure, "" when the last run succeeded
-	FinishedAt time.Time
+	Running   bool
+	Phase     string // "checking" | "downloading" | "importing" while Running
+	Progress  string // human progress line while Running
+	Message   string // last completed outcome ("Imported 51,234 rows", "Up to date…")
+	LastError string // last failure, "" when the last run succeeded
 }
 
 func (app *Application) snapshotSDEStatus() sdeStatus {
@@ -81,7 +82,6 @@ func (app *Application) sdeOpEnd() {
 		s.Running = false
 		s.Phase = ""
 		s.Progress = ""
-		s.FinishedAt = time.Now()
 	})
 }
 
@@ -841,9 +841,7 @@ func (parsed *parsedSDE) buildIndustryRows() {
 			isReaction:               parsed.indReaction[bpID],
 		})
 	}
-	sort.Slice(parsed.blueprints, func(i, j int) bool {
-		return parsed.blueprints[i].blueprintTypeID < parsed.blueprints[j].blueprintTypeID
-	})
+	slices.SortFunc(parsed.blueprints, func(a, b sdeBlueprintRow) int { return cmp.Compare(a.blueprintTypeID, b.blueprintTypeID) })
 
 	parsed.bpMaterials = parsed.bpMaterials[:0]
 	for key, qty := range parsed.indMats {
@@ -854,11 +852,11 @@ func (parsed *parsedSDE) buildIndustryRows() {
 			blueprintTypeID: key[0], materialTypeID: key[1], quantity: qty,
 		})
 	}
-	sort.Slice(parsed.bpMaterials, func(i, j int) bool {
-		if parsed.bpMaterials[i].blueprintTypeID != parsed.bpMaterials[j].blueprintTypeID {
-			return parsed.bpMaterials[i].blueprintTypeID < parsed.bpMaterials[j].blueprintTypeID
-		}
-		return parsed.bpMaterials[i].materialTypeID < parsed.bpMaterials[j].materialTypeID
+	slices.SortFunc(parsed.bpMaterials, func(a, b sdeBlueprintMaterialRow) int {
+		return cmp.Or(
+			cmp.Compare(a.blueprintTypeID, b.blueprintTypeID),
+			cmp.Compare(a.materialTypeID, b.materialTypeID),
+		)
 	})
 
 	parsed.bpSkills = parsed.bpSkills[:0]
@@ -870,11 +868,8 @@ func (parsed *parsedSDE) buildIndustryRows() {
 			blueprintTypeID: key[0], skillTypeID: key[1], level: lvl,
 		})
 	}
-	sort.Slice(parsed.bpSkills, func(i, j int) bool {
-		if parsed.bpSkills[i].blueprintTypeID != parsed.bpSkills[j].blueprintTypeID {
-			return parsed.bpSkills[i].blueprintTypeID < parsed.bpSkills[j].blueprintTypeID
-		}
-		return parsed.bpSkills[i].skillTypeID < parsed.bpSkills[j].skillTypeID
+	slices.SortFunc(parsed.bpSkills, func(a, b sdeBlueprintSkillRow) int {
+		return cmp.Or(cmp.Compare(a.blueprintTypeID, b.blueprintTypeID), cmp.Compare(a.skillTypeID, b.skillTypeID))
 	})
 }
 
@@ -976,9 +971,7 @@ func (parsed *parsedSDE) buildSkillRows() {
 			secondaryAttr: int64(attrs[dogmaAttrSecondary]),
 		})
 	}
-	sort.Slice(parsed.skillMeta, func(i, j int) bool {
-		return parsed.skillMeta[i].typeID < parsed.skillMeta[j].typeID
-	})
+	slices.SortFunc(parsed.skillMeta, func(a, b sdeSkillMetaRow) int { return cmp.Compare(a.typeID, b.typeID) })
 
 	levels := make(map[[2]int64]int64)
 	for typeID, attrs := range parsed.dogma {
@@ -987,13 +980,7 @@ func (parsed *parsedSDE) buildSkillRows() {
 			if skillID <= 0 {
 				continue
 			}
-			level := int64(attrs[pair[1]])
-			if level < 1 {
-				level = 1
-			}
-			if level > 5 {
-				level = 5
-			}
+			level := min(max(int64(attrs[pair[1]]), 1), 5)
 			key := [2]int64{typeID, skillID}
 			if level > levels[key] {
 				levels[key] = level
@@ -1006,11 +993,8 @@ func (parsed *parsedSDE) buildSkillRows() {
 			typeID: key[0], skillTypeID: key[1], level: level,
 		})
 	}
-	sort.Slice(parsed.skillReqs, func(i, j int) bool {
-		if parsed.skillReqs[i].typeID != parsed.skillReqs[j].typeID {
-			return parsed.skillReqs[i].typeID < parsed.skillReqs[j].typeID
-		}
-		return parsed.skillReqs[i].skillTypeID < parsed.skillReqs[j].skillTypeID
+	slices.SortFunc(parsed.skillReqs, func(a, b sdeRequirementRow) int {
+		return cmp.Or(cmp.Compare(a.typeID, b.typeID), cmp.Compare(a.skillTypeID, b.skillTypeID))
 	})
 }
 
@@ -1037,12 +1021,12 @@ func (app *Application) storeSDE(ctx context.Context, base string, parsed *parse
 
 	insert := func(query string, n int, fill func(i int) []any) error {
 		batch := &pgx.Batch{}
-		for i := 0; i < n; i++ {
+		for i := range n {
 			batch.Queue(query, fill(i)...)
 		}
 		br := tx.SendBatch(ctx, batch)
 		defer br.Close()
-		for i := 0; i < n; i++ {
+		for i := range n {
 			if _, err := br.Exec(); err != nil {
 				return fmt.Errorf("insert row %d of %s: %w", i, query, err)
 			}
@@ -1329,7 +1313,7 @@ func (app *Application) storeSDE(ctx context.Context, base string, parsed *parse
 	// The mutaplasmid roll ranges replace only
 	// when this import actually carried the dataset: a dump
 	// without it leaves the stored ranges untouched rather
-	// than wiping them for an absence (see sdeRangesFileName).
+	// than wiping them for an absence.
 	// sde_build records the dump's build, so a row can always
 	// say which dump it came from.
 	build := parsed.build
@@ -1554,12 +1538,8 @@ func (parsed *parsedSDE) buildInventionRows() {
 			probability:     parsed.invProb[key],
 		})
 	}
-	sort.Slice(parsed.invention, func(i, j int) bool {
-		a, b := parsed.invention[i], parsed.invention[j]
-		if a.blueprintTypeID != b.blueprintTypeID {
-			return a.blueprintTypeID < b.blueprintTypeID
-		}
-		return a.productTypeID < b.productTypeID
+	slices.SortFunc(parsed.invention, func(a, b sdeInventionRow) int {
+		return cmp.Or(cmp.Compare(a.blueprintTypeID, b.blueprintTypeID), cmp.Compare(a.productTypeID, b.productTypeID))
 	})
 	parsed.invMaterials = parsed.invMaterials[:0]
 	for key, qty := range parsed.invMats {
@@ -1567,11 +1547,10 @@ func (parsed *parsedSDE) buildInventionRows() {
 			parsed.invMaterials = append(parsed.invMaterials, sdeBlueprintMaterialRow{blueprintTypeID: key[0], materialTypeID: key[1], quantity: qty})
 		}
 	}
-	sort.Slice(parsed.invMaterials, func(i, j int) bool {
-		a, b := parsed.invMaterials[i], parsed.invMaterials[j]
-		if a.blueprintTypeID != b.blueprintTypeID {
-			return a.blueprintTypeID < b.blueprintTypeID
-		}
-		return a.materialTypeID < b.materialTypeID
+	slices.SortFunc(parsed.invMaterials, func(a, b sdeBlueprintMaterialRow) int {
+		return cmp.Or(
+			cmp.Compare(a.blueprintTypeID, b.blueprintTypeID),
+			cmp.Compare(a.materialTypeID, b.materialTypeID),
+		)
 	})
 }

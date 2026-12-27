@@ -1,8 +1,9 @@
 package app
 
 import (
+	"maps"
 	"math"
-	"sort"
+	"slices"
 
 	"evesynapse/internal/itemsheet"
 )
@@ -59,13 +60,7 @@ func buildVariations(parsed *parsedSDE) ([]sdeVariationColumn, []sdeVariationRow
 	for root, ms := range families {
 		// A base type is in invMetaTypes as its own tier only
 		// sometimes; it always belongs to its family.
-		found := false
-		for _, id := range ms {
-			if id == root {
-				found = true
-				break
-			}
-		}
+		found := slices.Contains(ms, root)
 		if !found {
 			ms = append(ms, root)
 			families[root] = ms
@@ -106,17 +101,13 @@ func buildVariations(parsed *parsedSDE) ([]sdeVariationColumn, []sdeVariationRow
 		m[ta.attributeID] = ta.value
 	}
 
-	roots := make([]int64, 0, len(families))
-	for root := range families {
-		roots = append(roots, root)
-	}
-	sort.Slice(roots, func(i, j int) bool { return roots[i] < roots[j] })
+	roots := slices.Sorted(maps.Keys(families))
 
 	var cols []sdeVariationColumn
 	var rows []sdeVariationRow
 	for _, root := range roots {
 		ms := families[root]
-		sort.Slice(ms, func(i, j int) bool { return ms[i] < ms[j] })
+		slices.Sort(ms)
 		attrs := itemsheet.VariationColumns(ms, values, info)
 		for i, id := range attrs {
 			cols = append(cols, sdeVariationColumn{rootTypeID: root, ord: int16(i), attributeID: id})

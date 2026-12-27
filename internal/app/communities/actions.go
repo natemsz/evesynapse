@@ -378,7 +378,7 @@ func (app *mod) handleLeave(w http.ResponseWriter, r *http.Request) {
 	back(row.Name + " left " + c.Name + ".")
 }
 
-// managedRequest is a form post from someone who runs the community.
+// managedRequest is a request from someone who runs the community.
 type managedRequest struct {
 	community db.Community
 	viewer    viewer
@@ -386,7 +386,10 @@ type managedRequest struct {
 	back      func(string)
 }
 
-func (app *mod) managedFrom(w http.ResponseWriter, r *http.Request) (managedRequest, bool) {
+// managedFrom reads the community a leader or admin is changing. The
+// answer goes back to page, one of the community's own ("settings"), or
+// to its people when page is empty. Anyone else is sent to its people.
+func (app *mod) managedFrom(w http.ResponseWriter, r *http.Request, page string) (managedRequest, bool) {
 	c, ok := app.communityFrom(r)
 	if !ok {
 		http.NotFound(w, r)
@@ -397,18 +400,18 @@ func (app *mod) managedFrom(w http.ResponseWriter, r *http.Request) (managedRequ
 	if show := r.Form.Get("show"); show == "requests" || show == "banned" {
 		path += "?show=" + show
 	}
-	back := app.deps.FlashBack(w, r, path)
 	v := app.viewerOf(r.Context())
 	role := managerRole(v, app.placesOf(r.Context(), c.ID, v))
 	if role == "" {
-		back(notYours)
+		app.deps.FlashBack(w, r, path)(notYours)
 		return managedRequest{}, false
 	}
+	back := app.deps.FlashBack(w, r, path+page)
 	return managedRequest{community: c, viewer: v, role: role, back: back}, true
 }
 
 func (app *mod) handleSettings(w http.ResponseWriter, r *http.Request) {
-	m, ok := app.managedFrom(w, r)
+	m, ok := app.managedFrom(w, r, settingsPage)
 	if !ok {
 		return
 	}
@@ -459,7 +462,7 @@ func (app *mod) handleSettings(w http.ResponseWriter, r *http.Request) {
 
 // handleNewInvite replaces the invite link; the old one stops working.
 func (app *mod) handleNewInvite(w http.ResponseWriter, r *http.Request) {
-	m, ok := app.managedFrom(w, r)
+	m, ok := app.managedFrom(w, r, settingsPage)
 	if !ok {
 		return
 	}
@@ -482,7 +485,7 @@ func (app *mod) handleNewInvite(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *mod) handleClose(w http.ResponseWriter, r *http.Request) {
-	m, ok := app.managedFrom(w, r)
+	m, ok := app.managedFrom(w, r, settingsPage)
 	if !ok {
 		return
 	}
@@ -501,7 +504,7 @@ func (app *mod) handleClose(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *mod) handleReopen(w http.ResponseWriter, r *http.Request) {
-	m, ok := app.managedFrom(w, r)
+	m, ok := app.managedFrom(w, r, settingsPage)
 	if !ok {
 		return
 	}
@@ -563,7 +566,7 @@ func (app *mod) handleReopen(w http.ResponseWriter, r *http.Request) {
 // handleMemberAction applies one action to a member. What is allowed
 // comes from actionsFor, the same list the page offers.
 func (app *mod) handleMemberAction(w http.ResponseWriter, r *http.Request) {
-	m, ok := app.managedFrom(w, r)
+	m, ok := app.managedFrom(w, r, "")
 	if !ok {
 		return
 	}

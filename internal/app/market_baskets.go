@@ -137,7 +137,7 @@ type basketLine struct {
 // "Tritanium\t1,000"). A line with no quantity counts one.
 func parseBasketLines(text string) []basketLine {
 	var out []basketLine
-	for _, raw := range strings.Split(text, "\n") {
+	for raw := range strings.SplitSeq(text, "\n") {
 		line := strings.TrimSpace(raw)
 		if line == "" {
 			continue
@@ -223,10 +223,7 @@ func (app *Application) saveBasketItemsByID(ctx context.Context, basketID int64,
 		if it.TypeID <= 0 {
 			continue
 		}
-		qty := it.Quantity
-		if qty < 1 {
-			qty = 1
-		}
+		qty := max(it.Quantity, 1)
 		if _, seen := merged[it.TypeID]; !seen {
 			order = append(order, it.TypeID)
 		}

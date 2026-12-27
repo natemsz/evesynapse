@@ -1,7 +1,7 @@
-// fitdrag.js -- the Loadout Workbench's pointer drag and drop, moved out
-// of fit.js. It runs after fit.js and reads the editor's shared state
-// and helpers through window.FitBench, which fit.js publishes only
-// when the page has an editor.
+// fitdrag.js -- the Loadout Workbench's pointer drag and drop. It runs
+// after fit.js and reads the editor's shared state and helpers through
+// window.FitBench, which fit.js publishes only when the page has an
+// editor.
 (function () {
   var B = window.FitBench;
   if (!B) return;
@@ -11,9 +11,8 @@
   // adds the row; a drag moves things. Sources: ring slots, rack,
   // bay and cargo rows, Browse rows and module search rows. What a
   // drop does is dropAction's call; a drop that would replace or
-  // remove a module it was not asked to is never one (my ruling,
-  // 2026-11-10: on a filled slot, swap places if they can,
-  // otherwise nothing happens).
+  // remove a module it was not asked to is never one: on a filled
+  // slot the two swap places if they can, otherwise nothing happens.
   //
   // Pointer Events, not HTML5 drag-and-drop: mobile browsers never
   // fire dragstart/dragover/drop for touch. One controller serves

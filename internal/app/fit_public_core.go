@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
-	json "github.com/goccy/go-json"
 	"time"
 
-	"evesynapse/internal/app/module"
+	json "github.com/goccy/go-json"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/fitview"
 )
 
@@ -26,14 +26,6 @@ func (app *Application) publicPage(ctx context.Context) pageData {
 // (the fit page's original escaping discipline, now with the
 // canonical and twitter card the mechanism adds).
 
-// publicFitsPath, publicFitCard and publicFitCardOf are the public fits
-// module's card, read by the item page of a ship.
-const publicFitsPath = module.PublicFitsPath
-
-type publicFitCard = module.FitCard
-
-var publicFitCardOf = module.PublicFitCardOf
-
 // PublicFitBody is the fit-derived part of a public fit's page: priced
 // now the way the fitting tool's stats panel does, and the modules,
 // simulation and EFT read from the stored page (char_fit_public_store.go);
@@ -46,7 +38,7 @@ func (app *Application) PublicFitBody(ctx context.Context, fitID int64, updatedA
 	if doc.ShipTypeID == 0 {
 		doc.ShipTypeID = shipTypeID
 	}
-	cost := app.fitBuilder().FitCost(ctx, &doc, nil)
+	cost := app.FitBuilder().FitCost(ctx, &doc, nil)
 	body := module.PublicFitBody{PriceKnown: cost.Known, PriceRaw: cost.TotalRaw, PriceTotal: cost.Total, PriceBuildPriced: cost.BuildPriced}
 	if stored, ok := app.loadPublicFitStored(ctx, fitID, updatedAt); ok {
 		body.Sections, body.EFT = stored.Sections, stored.EFT
@@ -60,7 +52,7 @@ func (app *Application) PublicFitBody(ctx context.Context, fitID int64, updatedA
 			if sim.Cost != nil {
 				multibuy = sim.Cost.Multibuy
 			}
-			sim.Cost = app.fitBuilder().FitCost(ctx, &doc, sim.FamilyOf())
+			sim.Cost = app.FitBuilder().FitCost(ctx, &doc, sim.FamilyOf())
 			sim.Cost.Multibuy = multibuy
 			view := &sim
 			if !app.FitHologram(ctx) {

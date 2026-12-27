@@ -61,7 +61,7 @@
      fleetLiveView; the Overview and the example fleet share it. */}}
 {{define "fleet-now-stats"}}{{$lv := .}}
   {{with .Comp}}
-  <div class="l-tiles">
+  <div class="l-split">
     <div class="l-stat"><span class="l-stat-label">Pilots</span><span class="l-stat-value">{{.Pilots}}</span>{{if $lv.InviteCount}}<span class="l-stat-sub">{{$lv.InviteCount}} signed up and not in yet</span>{{end}}</div>
     {{if $lv.Full}}
     {{if .HasDoctrine}}<div class="l-stat"><span class="l-stat-label">In doctrine hulls</span><span class="l-stat-value">{{.OnDoctrine}}</span><span class="l-stat-sub">of {{.Pilots}}{{if .OffDoctrine}}, {{.OffDoctrine}} in another hull{{end}}</span></div>{{end}}

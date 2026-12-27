@@ -17,7 +17,7 @@ body:is(.kit, .kit-stage) { padding-top: 0; }
 .kit-results { margin: 0; padding-left: 1.5rem; }
 .kit-results li { padding-block: var(--space-1); }
 .kit-results li.bad { color: var(--v-bad, #e5533d); }
-.kit-results li.good > span { color: var(--kept); }
+.kit-results li.good > span { color: var(--good); }
 /* The frames being measured: laid out for real, out of sight. */
 .kit-lab { height: 0; overflow: hidden; }
 .kit-lab iframe { display: block; height: 800px; border: 0; }

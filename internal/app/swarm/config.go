@@ -17,10 +17,10 @@ package swarm
 
 import (
 	"fmt"
-	"net"
 	"net/url"
 	"strings"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/logging"
 )
 
@@ -130,7 +130,7 @@ func ParseSwarmSeeds(raw string) ([]string, error) {
 		switch strings.ToLower(u.Scheme) {
 		case "https":
 		case "http":
-			if !SwarmHostIsLoopback(u.Hostname()) {
+			if !module.HostIsLocal(u.Hostname()) {
 				return nil, fmt.Errorf("SHARED_CACHE_SEEDS: %q must be https (http is only allowed on loopback)", part)
 			}
 		default:
@@ -141,20 +141,9 @@ func ParseSwarmSeeds(raw string) ([]string, error) {
 	return out, nil
 }
 
-// SwarmHostIsLoopback reports whether a hostname is this machine
-// itself: localhost names or a loopback IP.
-func SwarmHostIsLoopback(host string) bool {
-	host = strings.ToLower(strings.TrimSpace(host))
-	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
-}
-
 // ParseSwarmGossipHours reads SHARED_CACHE_GOSSIP_HOURS: unset or
 // unreadable means the default; anything outside 12–168 hours is
 // kept in bounds (which the log says).
 func ParseSwarmGossipHours(raw string) int {
-	return intSetting("SHARED_CACHE_GOSSIP_HOURS", raw, MinSwarmGossipHours, MaxSwarmGossipHours, DefaultSwarmGossipHours)
+	return module.IntSetting("SHARED_CACHE_GOSSIP_HOURS", raw, MinSwarmGossipHours, MaxSwarmGossipHours, DefaultSwarmGossipHours)
 }

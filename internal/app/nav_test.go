@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"evesynapse/internal/app/module"
 )
 
 // TestSectionTabs: a section's own pages carry its tabs under the
@@ -34,13 +36,12 @@ func TestSectionTabs(t *testing.T) {
 		t.Error("section tabs render inside .page-body; they belong above the glass, under the title")
 	}
 	// Trade Ideas sits in Tools & Analysis, one of the market
-	// section's three groups: the strip shows the groups, with
+	// section's two groups: the strip shows the groups, with
 	// Tools & Analysis marked, and the sub-row shows the
 	// group's pages with Trade Ideas itself marked.
 	for _, want := range []string{
 		`<a href="/market/">Browse</a>`,
 		`<a href="/market/trends/" class="active" aria-current="page">Tools &amp; Analysis</a>`,
-		`<a href="/orders/">My Finances</a>`,
 	} {
 		mustContain(t, "market group tabs", tabs, want)
 	}
@@ -63,8 +64,8 @@ func TestSectionTabs(t *testing.T) {
 		t.Errorf("market subtabs mark %d pages, want 1", strings.Count(sub, `class="active"`))
 	}
 	// The sidebar renders one market branch: its pages in
-	// group order, Browse first, then Tools & Analysis, then
-	// My Finances, and no branch for the groups themselves.
+	// group order, Browse first, then Tools & Analysis,
+	// and no branch for the groups themselves.
 	branch := func(category string) string {
 		at := strings.Index(body, `data-nav-category="`+category+`"`)
 		if at < 0 {
@@ -91,7 +92,7 @@ func TestSectionTabs(t *testing.T) {
 			last = at
 		}
 	}
-	inOrder(branch("market"), "/market/", "/contracts/search/", "/market/lp/", "/market/trends/", "/market/baskets/", "/market/ideas/", "/market/scanner/", "/market/tradefinder/", "/market/restock/", "/market/leaderboard/", "/orders/", "/contracts/")
+	inOrder(branch("market"), "/market/", "/contracts/search/", "/market/lp/", "/market/trends/", "/market/baskets/", "/market/ideas/", "/market/scanner/", "/market/tradefinder/", "/market/restock/", "/market/leaderboard/")
 
 	// The corporation strip is grouped: the strip shows the four
 	// clusters, and the page itself is marked in the sub-row under
@@ -115,7 +116,6 @@ func TestSectionTabs(t *testing.T) {
 	mustContain(t, "corp killmails subtabs", sub, `<a href="/corporations/killmails/" class="active" aria-current="page">Killmails</a>`)
 	mustContain(t, "corp killmails subtabs", sub, `<a href="/corporations/">Overview</a>`)
 	mustContain(t, "corp killmails subtabs", sub, `<a href="/corporations/members/">Members</a>`)
-	mustContain(t, "corp killmails subtabs", sub, `<a href="/groups/">Groups</a>`)
 	if strings.Count(sub, `class="active"`) != 1 {
 		t.Errorf("corp killmails subtabs mark %d pages, want 1", strings.Count(sub, `class="active"`))
 	}
@@ -131,7 +131,6 @@ func TestSectionTabs(t *testing.T) {
 	sub = sectionSubTabsBlock(t, body)
 	mustContain(t, "corp overview subtabs", sub, `<a href="/corporations/" class="active" aria-current="page">Overview</a>`)
 	mustContain(t, "corp overview subtabs", sub, `<a href="/corporations/members/">Members</a>`)
-	mustContain(t, "corp overview subtabs", sub, `<a href="/groups/">Groups</a>`)
 	mustContain(t, "corp overview subtabs", sub, `<a href="/corporations/killmails/">Killmails</a>`)
 
 	// A page asked for one character passes it to its section's
@@ -198,9 +197,9 @@ func TestSectionGroups(t *testing.T) {
 		}
 	}
 
-	links := navLinksFor("corporation", "corp_wallets.html", 0)
+	links := navLinksFor("corporation", "corp_wallets.html", 0, "")
 	tabs, sub := sectionTabsGrouped(links, "corporation")
-	wantTabs := []navLink{
+	wantTabs := []module.NavLink{
 		{Href: "/corporations/", Label: "People"},
 		{Href: "/corporations/wallets/", Label: "Assets & Money", Active: true},
 		{Href: "/doctrines/", Label: "Programs"},
@@ -231,9 +230,9 @@ func TestSectionGroups(t *testing.T) {
 	// flat, in section order, with no sub-row.
 	for _, tc := range []struct {
 		section, page string
-		want          []navLink
+		want          []module.NavLink
 	}{} {
-		flat, flatSub := sectionTabsGrouped(navLinksFor(tc.section, tc.page, 0), tc.section)
+		flat, flatSub := sectionTabsGrouped(navLinksFor(tc.section, tc.page, 0, ""), tc.section)
 		if flatSub != nil {
 			t.Errorf("%s strip has a sub-row, want none", tc.section)
 		}
@@ -249,8 +248,8 @@ func TestSectionGroups(t *testing.T) {
 
 	// The pilot strip: three clusters, the wallet in Assets &
 	// Money's sub-row.
-	ptabs, psub := sectionTabsGrouped(navLinksFor("pilot", "wallet.html", 0), "pilot")
-	wantPTabs := []navLink{
+	ptabs, psub := sectionTabsGrouped(navLinksFor("pilot", "wallet.html", 0, ""), "pilot")
+	wantPTabs := []module.NavLink{
 		{Href: "/character/", Label: "Character"},
 		{Href: "/assets/", Label: "Assets & Money", Active: true},
 		{Href: "/mail/", Label: "Comms"},
@@ -263,16 +262,16 @@ func TestSectionGroups(t *testing.T) {
 			t.Errorf("pilot group tab %d = %+v, want %+v", i, ptabs[i], want)
 		}
 	}
-	if len(psub) != 2 || psub[0].Href != "/assets/" || psub[1].Href != "/wallet/" || !psub[1].Active {
-		t.Errorf("pilot sub-row = %+v, want Assets and the active Wallet", psub)
+	if len(psub) != 5 || psub[0].Href != "/assets/" || psub[1].Href != "/wallet/" || !psub[1].Active || psub[2].Href != "/orders/" || psub[3].Href != "/contracts/" || psub[4].Href != "/profit/" {
+		t.Errorf("pilot sub-row = %+v, want Assets, the active Wallet, My Orders, My Contracts and Profit Analysis", psub)
 	}
 
 	// The industry strip: Production, Reactions, Planetary and
 	// Settings. My Structures lives under Settings in the sidebar
 	// and appears as a cross-link in both Production's and
 	// Reactions' sub-rows.
-	itabs, isub := sectionTabsGrouped(navLinksFor("industry", "planets.html", 0), "industry")
-	wantITabs := []navLink{
+	itabs, isub := sectionTabsGrouped(navLinksFor("industry", "planets.html", 0, ""), "industry")
+	wantITabs := []module.NavLink{
 		{Href: "/industry/", Label: "Production"},
 		{Href: "/industry/reactions/", Label: "Reactions"},
 		{Href: "/planets/", Label: "Planetary", Active: true},
@@ -289,27 +288,26 @@ func TestSectionGroups(t *testing.T) {
 	if len(isub) != 2 || isub[0].Href != "/planets/" || isub[1].Href != "/industry/pi/" || !isub[0].Active {
 		t.Errorf("industry sub-row = %+v, want My Colonies (active) and the PI Planner", isub)
 	}
-	_, prodSub := sectionTabsGrouped(navLinksFor("industry", "industry_jobs.html", 0), "industry")
+	_, prodSub := sectionTabsGrouped(navLinksFor("industry", "industry_jobs.html", 0, ""), "industry")
 	if len(prodSub) != 5 || prodSub[4].Href != "/industry/structures/" || prodSub[4].Active {
 		t.Errorf("production sub-row = %+v, want My Structures appended as a cross-link", prodSub)
 	}
-	_, rxSub := sectionTabsGrouped(navLinksFor("industry", "reactions.html", 0), "industry")
+	_, rxSub := sectionTabsGrouped(navLinksFor("industry", "reactions.html", 0, ""), "industry")
 	if len(rxSub) != 3 || rxSub[2].Href != "/industry/structures/" || rxSub[2].Active {
 		t.Errorf("reactions sub-row = %+v, want My Structures appended as a cross-link", rxSub)
 	}
-	stTabs, stSub := sectionTabsGrouped(navLinksFor("industry", "industry_structures.html", 0), "industry")
+	stTabs, stSub := sectionTabsGrouped(navLinksFor("industry", "industry_structures.html", 0, ""), "industry")
 	if len(stTabs) != 4 || !stTabs[3].Active || len(stSub) != 1 || stSub[0].Href != "/industry/structures/" || !stSub[0].Active {
 		t.Errorf("structures strip = %+v / %+v, want Settings active with My Structures", stTabs, stSub)
 	}
 
-	// The market strip: Browse, Tools & Analysis and My
-	// Finances, the trade ideas page in Tools & Analysis's
+	// The market strip: Browse and Tools & Analysis, the
+	// trade ideas page in Tools & Analysis's
 	// sub-row.
-	mtabs, msub := sectionTabsGrouped(navLinksFor("market", "market_tradeideas.html", 0), "market")
-	wantMTabs := []navLink{
+	mtabs, msub := sectionTabsGrouped(navLinksFor("market", "market_tradeideas.html", 0, ""), "market")
+	wantMTabs := []module.NavLink{
 		{Href: "/market/", Label: "Browse"},
 		{Href: "/market/trends/", Label: "Tools & Analysis", Active: true},
-		{Href: "/orders/", Label: "My Finances"},
 	}
 	if len(mtabs) != len(wantMTabs) {
 		t.Fatalf("market strip has %d group tabs, want %d", len(mtabs), len(wantMTabs))
@@ -324,7 +322,7 @@ func TestSectionGroups(t *testing.T) {
 	}
 
 	// An ungrouped section passes through flat, with no sub-row.
-	flat, flatSub := sectionTabsGrouped(navLinksFor("tools", "items.html", 0), "tools")
+	flat, flatSub := sectionTabsGrouped(navLinksFor("tools", "items.html", 0, ""), "tools")
 	if flatSub != nil || len(flat) != len(sectionNav["tools"]) {
 		t.Error("the tools strip changed shape under grouping")
 	}
@@ -338,16 +336,16 @@ func TestSectionGroups(t *testing.T) {
 // not the menu (or the other way round) fails here. Ungrouped
 // sections get no menu groups at all.
 func TestNavGroupsMirror(t *testing.T) {
-	links := navLinksFor("corporation", "corp_fits.html", 0)
+	links := navLinksFor("corporation", "corp_fits.html", 0, "")
 	groups := navGroupsFor(links)["corporation"]
 	want := []struct {
 		label string
 		hrefs []string
 	}{
-		{"People", []string{"/corporations/", "/corporations/members/", "/corporations/killmails/", "/groups/"}},
+		{"People", []string{"/corporations/", "/corporations/members/", "/corporations/killmails/"}},
 		{"Assets & Money", []string{"/corporations/wallets/", "/corporations/orders/", "/corporations/contracts/", "/corporations/assets/", "/corporations/structures/"}},
 		{"Programs", []string{"/doctrines/", "/doctrines/fits/", "/srp/"}},
-		{"Comms & Admin", []string{"/discord/servers", "/corporations/settings/"}},
+		{"Comms & Admin", []string{"/discord/servers", "/groups/", "/corporations/settings/"}},
 	}
 	if len(groups) != len(want) {
 		t.Fatalf("sidebar has %d corporation groups, want %d", len(groups), len(want))
@@ -397,7 +395,7 @@ func TestNavGroupsMirror(t *testing.T) {
 			hrefs []string
 		}{
 			{"Character", []string{"/character/", "/characters/", "/skills/plans", "/killmails/"}},
-			{"Assets & Money", []string{"/assets/", "/wallet/"}},
+			{"Assets & Money", []string{"/assets/", "/wallet/", "/orders/", "/contracts/", "/profit/"}},
 			{"Comms", []string{"/mail/", "/calendar/", "/contacts/"}},
 		}, 1, 1},
 		{"industry", "planets.html", []struct {
@@ -415,18 +413,17 @@ func TestNavGroupsMirror(t *testing.T) {
 		}{
 			{"Browse", []string{"/market/", "/contracts/search/", "/market/abyssal/", "/market/lp/"}},
 			{"Tools & Analysis", []string{"/market/trends/", "/market/heatmap/", "/market/baskets/", "/market/ideas/", "/market/scanner/", "/market/tradefinder/", "/market/restock/", "/market/leaderboard/"}},
-			{"My Finances", []string{"/orders/", "/contracts/", "/profit/"}},
 		}, 1, 3},
 		{"intel", "intel_fw.html", []struct {
 			label string
 			hrefs []string
 		}{
 			{"Killboard", []string{"/intel/kills/", "/intel/kills/top/", "/intel/battles/", "/intel/fights/"}},
-			{"Live intel", []string{"/intel/feed/", "/intel/channels/", "/intel/workbench/", "/intel/scan/"}},
+			{"Live intel", []string{"/intel/workbench/", "/intel/feed/", "/intel/channels/", "/intel/scan/"}},
 			{"Territory", []string{"/intel/sov/", "/intel/fw/", "/intel/wars/", "/intel/incursions/"}},
 		}, 2, 1},
 	} {
-		sgs := navGroupsFor(navLinksFor(tc.section, tc.page, 0))[tc.section]
+		sgs := navGroupsFor(navLinksFor(tc.section, tc.page, 0, ""))[tc.section]
 		if len(sgs) != len(tc.want) {
 			t.Fatalf("sidebar has %d %s groups, want %d", len(sgs), tc.section, len(tc.want))
 		}
@@ -459,7 +456,7 @@ func TestNavGroupsMirror(t *testing.T) {
 	// No group map, no grouped menu: the short sections stay
 	// flat.
 	for _, section := range []string{"fitting", "tools"} {
-		if _, ok := navGroupsFor(navLinksFor(section, "", 0))[section]; ok {
+		if _, ok := navGroupsFor(navLinksFor(section, "", 0, ""))[section]; ok {
 			t.Errorf("the %s menu gained groups; only mapped sections group", section)
 		}
 	}
@@ -497,14 +494,8 @@ func TestNavGroupsMirror(t *testing.T) {
 		}
 		last = i
 	}
-	peopleAt := strings.Index(menu, `People</p>`)
-	assetsAt := strings.Index(menu, `Assets &amp; Money</p>`)
-	groupsAt := strings.Index(menu, `href="/groups/"`)
-	if peopleAt < 0 || assetsAt < 0 || groupsAt < 0 {
-		t.Fatalf("sidebar menu landmarks missing: people %d, assets %d, groups link %d", peopleAt, assetsAt, groupsAt)
-	}
-	if !(peopleAt < groupsAt && groupsAt < assetsAt) {
-		t.Error("the Groups page does not render inside the sidebar's People group")
+	if groupsAt := strings.Index(menu, `href="/groups/"`); groupsAt < strings.Index(menu, `Comms &amp; Admin</p>`) {
+		t.Error("the Groups page does not render inside the sidebar's Comms & Admin group")
 	}
 
 	// Every grouped section's menu draws its headings: the map

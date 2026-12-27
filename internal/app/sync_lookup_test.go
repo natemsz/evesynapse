@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -57,10 +58,9 @@ func newFormRequest(t *testing.T, app *Application, cookie *http.Cookie, path st
 	return rec
 }
 
-// TestSyncShowsOneCharacter: the Sync page no longer prints every
-// character. It opens on the reader's own, and any other is found by
-// name or id through the search box; text that fits several lists them
-// to pick from.
+// TestSyncShowsOneCharacter: the Sync page opens on the reader's own
+// character, and any other is found by name or id through the search
+// box; text that fits several lists them to pick from.
 func TestSyncShowsOneCharacter(t *testing.T) {
 	f := newLookupFixture(t)
 
@@ -176,7 +176,7 @@ func TestAdminShowsOneAccount(t *testing.T) {
 	}
 	// A parked character says why.
 	if err := f.q.SetCharacterLinkState(context.Background(), db.SetCharacterLinkStateParams{
-		CharacterID: fixtureCharB, LinkState: linkStateTokenDead, LinkStateAt: timeSet(time.Now()),
+		CharacterID: fixtureCharB, LinkState: linkStateTokenDead, LinkStateAt: module.TimeSet(time.Now()),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -184,37 +184,6 @@ func TestAdminShowsOneAccount(t *testing.T) {
 	mustContain(t, "by account id", body, "No: its EVE sign-in has expired or was revoked", "<tr><td>Not syncing (have to sign in again)</td><td><strong>1</strong></td></tr>")
 	_, body = getPage(t, f.app, f.cookie, "/admin/accounts/?account=999999")
 	mustContain(t, "no such account", body, "No account has that id.")
-}
-
-// TestWorkerFiguresAsRows: the worker's figures are also given a row
-// each, which is how the Sync page sets them out.
-func TestWorkerFiguresAsRows(t *testing.T) {
-	at := time.Date(2026, 10, 9, 12, 0, 0, 0, time.UTC)
-	one := workerTiming{
-		At: at, Took: 5700 * time.Millisecond, Characters: 9, Active: 1, Watched: 7, Recent: 1, Fetches: 72, Budget: 960, Overdue: 59 * time.Second,
-		Phases:  []phaseTiming{{"characters", 5100 * time.Millisecond}, {"names", 300 * time.Millisecond}, {"ordering", time.Millisecond}},
-		Budgets: []esi.RateHeadroom{{Group: "char-killmail", Remaining: 27, Limit: "30/15m"}},
-	}
-	v := workerTimingViewFor(workerStatus{Timing: one, Recent: []workerTiming{one, one}})
-	row := func(rows []statRow, label string) string {
-		for _, r := range rows {
-			if r.Label == label {
-				return r.Value
-			}
-		}
-		return "(no such row)"
-	}
-	for label, want := range map[string]string{
-		"Took": "5.7s", "Characters": "9: 1 active, 7 watched, 1 recent, 0 dormant",
-		"Fetches": "72 of 960 allowed", "Stalest active data": "59s past its refresh time",
-	} {
-		if got := row(v.LastRows, label); got != want {
-			t.Errorf("last cycle, %s: %q, want %q", label, got, want)
-		}
-	}
-	if len(v.BudgetRows) != 1 || v.BudgetRows[0] != (budgetRow{Group: "char-killmail", Left: 27, Limit: "30/15m"}) {
-		t.Errorf("budgets: %+v", v.BudgetRows)
-	}
 }
 
 // TestAdminRemovesAnAccount: an administrator can remove another

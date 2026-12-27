@@ -1,9 +1,9 @@
 package app
 
-// Hermetic tests for the proactive-warming build: the market
-// coverage set (tiers, liquid core, orbit), search prefetch,
+// Hermetic tests for what the worker warms before anyone asks: the
+// market coverage set (tiers, liquid core, orbit), search prefetch,
 // the pilot counterparty orbit with drain priority, the urgent
-// want drain, the live-region fragments, and migration 016.
+// want drain, and the live-region fragments.
 // Renders run against a counting transport that must stay at
 // zero calls; worker drains run against path-routing stubs.
 
@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -52,7 +53,7 @@ func (s *errLimitTransport) RoundTrip(req *http.Request) (*http.Response, error)
 	}, nil
 }
 
-func keyIndex(keys []marketKey, regionID, typeID int64) int {
+func keyIndex(keys []module.MarketKey, regionID, typeID int64) int {
 	for i, k := range keys {
 		if k.RegionID == regionID && k.TypeID == typeID {
 			return i
@@ -122,7 +123,7 @@ func TestHistoryCandidatesCoverageTiers(t *testing.T) {
 		t.Fatalf("seed contract detail: %v", err)
 	}
 
-	keys, err := app.historyCandidates(ctx)
+	keys, err := app.HistoryCandidates(ctx)
 	if err != nil {
 		t.Fatalf("candidates: %v", err)
 	}
@@ -197,7 +198,7 @@ func TestHistoryCandidatesFetchableGate(t *testing.T) {
 		}
 	}
 
-	keys, err := app.historyCandidates(ctx)
+	keys, err := app.HistoryCandidates(ctx)
 	if err != nil {
 		t.Fatalf("candidates: %v", err)
 	}
@@ -598,7 +599,7 @@ func TestLiveRegionFragments(t *testing.T) {
 	ready, _ := json.Marshal(pilotPayload{Profile: esi.Character{Name: "Fixture Stranger", SecurityStatus: 0.5}})
 	if err := q.SetPilotRecord(ctx, db.SetPilotRecordParams{
 		CharacterID: 93300077, Payload: string(ready), State: pilotStateReady,
-		FetchedAt: timeSet(time.Now().UTC()),
+		FetchedAt: module.TimeSet(time.Now().UTC()),
 	}); err != nil {
 		t.Fatalf("seed pilot record: %v", err)
 	}

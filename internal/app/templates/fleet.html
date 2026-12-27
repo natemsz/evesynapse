@@ -68,7 +68,7 @@
     {{if .ReportURL}}<a class="btn btn-quiet" href="{{.ReportURL}}">Open the fleet report</a>{{end}}
   </div>
   {{with .Totals}}
-  <div class="l-tiles">
+  <div class="l-split">
     <div class="l-stat{{if .Kills}} fl-tone-kill{{end}}"><span class="l-stat-label">Kills</span><span class="l-stat-value">{{.Kills}}</span><span class="l-stat-sub">{{.Destroyed}} ISK destroyed</span></div>
     <div class="l-stat{{if .Losses}} fl-tone-loss{{end}}"><span class="l-stat-label">Losses</span><span class="l-stat-value">{{.Losses}}</span><span class="l-stat-sub">{{.Lost}} ISK lost</span></div>
   </div>
@@ -193,8 +193,8 @@
   {{end}}
   {{if .MarkLater}}<p class="fl-hint">You can mark attendance by hand once the fleet is over.</p>{{end}}
   {{if .CanMark}}
-  <section class="l-panel foldable"{{if or .Capturing .Rows}} data-fold="closed"{{end}}>
-  <h3>Mark attendance by hand</h3>
+  <details class="l-group"{{if not (or .Capturing .Rows)}} open{{end}}>
+  <summary><h3>Mark attendance by hand</h3></summary>
   <p class="fl-hint">{{if .Capturing}}Attendance is read from the fleet in EVE, so this is only for someone the read missed.{{else}}Tick who was there. Pilots seen in the fleet stay as they are.{{end}}</p>
   {{if .Ticks}}
   <form method="post" action="/fleets/{{$.Op.ID}}/attendance" class="fl-ticks">
@@ -206,7 +206,7 @@
   {{else}}
   <p class="fl-empty">Nobody has signed up, so there is nobody to tick yet. Pilots can still sign up while the fleet runs.</p>
   {{end}}
-  </section>
+  </details>
   {{end}}
 </details>
 {{end}}

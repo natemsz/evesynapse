@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -12,6 +14,7 @@ import (
 	json "github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/tags"
@@ -64,9 +67,6 @@ func (s widgetScope) Label() string {
 	return ""
 }
 
-// userTags lists every tag in use across the account's characters.
-func userTags(chars []db.Character) []string { return tags.InUse(chars) }
-
 // scopeOnAccount reports whether a scope value names this account's
 // characters: every character, a linked character, or a tag in use.
 func scopeOnAccount(v string, chars []db.Character) bool {
@@ -85,10 +85,8 @@ func scopeOnAccount(v string, chars []db.Character) bool {
 		}
 	case strings.HasPrefix(v, scopeTagPfx):
 		tag := strings.TrimPrefix(v, scopeTagPfx)
-		for _, t := range userTags(chars) {
-			if t == tag {
-				return true
-			}
+		if slices.Contains(tags.InUse(chars), tag) {
+			return true
 		}
 	}
 	return false
@@ -106,12 +104,7 @@ func applyScope(v string, chars []db.Character, bundles []*charSnaps) ([]db.Char
 	case strings.HasPrefix(v, scopeTagPfx):
 		tag := strings.TrimPrefix(v, scopeTagPfx)
 		keep = func(c db.Character) bool {
-			for _, t := range splitTags(c.Tags) {
-				if t == tag {
-					return true
-				}
-			}
-			return false
+			return slices.Contains(tags.Split(c.Tags), tag)
 		}
 		scope = widgetScope{Value: v, Tag: tag}
 	default:
@@ -206,15 +199,9 @@ type widgetSettingsView struct {
 // widgetSettingsField is one option as the sheet draws it.
 type widgetSettingsField struct {
 	Key, Label, Kind, Hint string
-	Choices                []widgetSettingsChoice // scope, choice and multi
-	On                     bool                   // toggle
-	Max                    int                    // multi: the most that may be picked, 0 for any number
-}
-
-// widgetSettingsChoice is one value a field offers.
-type widgetSettingsChoice struct {
-	Value, Label string
-	Selected     bool
+	Choices                []module.Option // scope, choice and multi
+	On                     bool            // toggle
+	Max                    int             // multi: the most that may be picked, 0 for any number
 }
 
 // settingsView is the sheet for a widget at its current values; nil
@@ -230,20 +217,20 @@ func (d *homeWidgetDef) settingsView(key string, opts widgetOptions, chars []db.
 		f := widgetSettingsField{Key: o.Key, Label: o.Label, Kind: o.Kind, Hint: o.Hint, Max: o.Max, On: cur == toggleOn}
 		switch o.Kind {
 		case optKindScope:
-			f.Choices = append(f.Choices, widgetSettingsChoice{Value: scopeAll, Label: "All characters", Selected: cur == scopeAll})
+			f.Choices = append(f.Choices, module.Option{Value: scopeAll, Label: "All characters", Selected: cur == scopeAll})
 			for _, c := range chars {
 				val := scopeCharPfx + strconv.FormatInt(c.CharacterID, 10)
-				f.Choices = append(f.Choices, widgetSettingsChoice{Value: val, Label: c.Name, Selected: cur == val})
+				f.Choices = append(f.Choices, module.Option{Value: val, Label: c.Name, Selected: cur == val})
 			}
-			for _, t := range userTags(chars) {
+			for _, t := range tags.InUse(chars) {
 				val := scopeTagPfx + t
-				f.Choices = append(f.Choices, widgetSettingsChoice{Value: val, Label: "Tag: " + t, Selected: cur == val})
+				f.Choices = append(f.Choices, module.Option{Value: val, Label: "Tag: " + t, Selected: cur == val})
 			}
 		case optKindChoice, optKindMulti:
 			picked := map[string]bool{cur: true}
 			if o.Kind == optKindMulti {
 				picked = map[string]bool{}
-				for _, p := range strings.Split(cur, ",") {
+				for p := range strings.SplitSeq(cur, ",") {
 					picked[p] = true
 				}
 			}
@@ -251,7 +238,7 @@ func (d *homeWidgetDef) settingsView(key string, opts widgetOptions, chars []db.
 				if !c.builtIn() {
 					continue
 				}
-				f.Choices = append(f.Choices, widgetSettingsChoice{Value: c.Value, Label: c.Label, Selected: picked[c.Value]})
+				f.Choices = append(f.Choices, module.Option{Value: c.Value, Label: c.Label, Selected: picked[c.Value]})
 			}
 		}
 		v.Fields = append(v.Fields, f)
@@ -269,9 +256,7 @@ func (d *homeWidgetDef) settingsView(key string, opts widgetOptions, chars []db.
 // one value per pick behind an empty marker.
 func (d *homeWidgetDef) formOptions(form map[string][]string, stored widgetOptions, chars []db.Character) (opts widgetOptions, ok bool) {
 	out := make(widgetOptions, len(stored))
-	for k, v := range stored {
-		out[k] = v
-	}
+	maps.Copy(out, stored)
 	for _, o := range d.Options {
 		vals, ok := form[o.Key]
 		if !ok || len(vals) == 0 {
@@ -326,7 +311,7 @@ func (app *Application) handleWidgetConfig(w http.ResponseWriter, r *http.Reques
 	next := "/?customize=1"
 	saved := false
 	if err := r.ParseForm(); err == nil {
-		if n := r.PostForm.Get("next"); safeLocalNext(n) {
+		if n := r.PostForm.Get("next"); module.IsLocalPath(n) {
 			next = n
 		}
 		key := r.PostForm.Get("key")
@@ -334,7 +319,7 @@ func (app *Application) handleWidgetConfig(w http.ResponseWriter, r *http.Reques
 			saved = app.saveWidgetOptions(ctx, userID, def, key, r.PostForm)
 		}
 	}
-	if r.Header.Get("X-Requested-With") == "XMLHttpRequest" {
+	if module.FromScript(r) {
 		w.Header().Set("Content-Type", "application/json")
 		if !saved {
 			w.WriteHeader(http.StatusBadRequest)
@@ -358,16 +343,21 @@ func (app *Application) saveWidgetOptions(ctx context.Context, userID int64, def
 	if !ok {
 		return false
 	}
-	blob, err := json.Marshal(opts)
-	if err != nil {
-		logging.Errorf("home: encode widget settings for user %d: %v", userID, err)
-		return false
-	}
-	if err := app.queries.UpsertWidgetConfig(ctx, db.UpsertWidgetConfigParams{
-		UserID: userID, WidgetID: key, Config: string(blob), UpdatedAt: time.Now().UTC(),
-	}); err != nil {
+	if err := app.storeConfig(ctx, userID, key, opts); err != nil {
 		logging.Errorf("home: save widget settings for user %d: %v", userID, err)
 		return false
 	}
 	return true
+}
+
+// storeConfig saves one of an account's settings as JSON: a home widget's,
+// or one kept beside them (the theme, notifications, saved asset filters).
+func (app *Application) storeConfig(ctx context.Context, userID int64, id string, config any) error {
+	blob, err := json.Marshal(config)
+	if err != nil {
+		return err
+	}
+	return app.queries.UpsertWidgetConfig(ctx, db.UpsertWidgetConfigParams{
+		UserID: userID, WidgetID: id, Config: string(blob), UpdatedAt: time.Now().UTC(),
+	})
 }

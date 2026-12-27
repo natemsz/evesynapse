@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 )
@@ -68,7 +69,7 @@ func (app *Application) fetchOneTypeDetail(ctx context.Context, id int64, now ti
 		return false, false
 	}
 	if serr := app.queries.SetTypeDetail(ctx, db.SetTypeDetailParams{
-		TypeID: id, Description: description, FetchedAt: timeSet(now),
+		TypeID: id, Description: description, FetchedAt: module.TimeSet(now),
 	}); serr != nil {
 		logging.Errorf("worker: type details: store %d: %v", id, serr)
 		return false, false

@@ -19,7 +19,7 @@
 </div>
 
 {{if .Result}}
-<div class="seg ap-switch" role="tablist" aria-label="Appraisal views" data-ap-switch hidden>
+<div class="l-seg ap-switch" role="tablist" aria-label="Appraisal views" data-ap-switch hidden>
   <button type="button" role="tab" data-ap-view-btn="input" aria-selected="false">1. Paste Input</button>
   <button type="button" role="tab" data-ap-view-btn="result" aria-selected="true">2. Valuation</button>
 </div>
@@ -58,7 +58,7 @@ Pyerite 250000</pre>
       </div>
     </details>
     <div class="ap-fld-head">
-      <label class="ap-label" for="ap-items">Items to appraise</label>
+      <label class="field-label" for="ap-items">Items to appraise</label>
       <span class="ap-fld-tools"><span class="ap-count" data-ap-linecount>0 / 1,000 lines</span> <button class="ap-clearlink" type="button" data-ap-paste hidden>Paste from clipboard</button> <button class="ap-clearlink" type="button" data-clear-appraise>✕ Clear</button></span>
     </div>
     <div class="ap-field">
@@ -68,30 +68,30 @@ Pyerite 250000</pre>
       <summary><span>Optional: Exclude items</span><span class="ap-badge" data-ap-exclude-badge hidden>Active</span></summary>
       <div class="ap-drawer-body">
         <div class="ap-field">
-          <label class="ap-label" for="ap-exclude">Exclude these items (optional)</label>
+          <label class="field-label" for="ap-exclude">Exclude these items (optional)</label>
           <textarea id="ap-exclude" name="exclude" rows="3" placeholder="Items and quantities to subtract from the list above"></textarea>
         </div>
       </div>
     </details>
     <div class="ap-params" id="ap-options" data-narrow="sheet" data-sheet-title="Appraisal options">
       <div class="ap-pgrid">
-        <div class="ap-pfield">
-          <span class="ap-label">Valuation hub</span>
+        <div class="field">
+          <span class="field-label">Valuation hub</span>
           {{template "regionselector" .Hubs}}
         </div>
-        <div class="ap-pfield">
-          <label class="ap-label" for="ap-mode">Pricing basis</label>
+        <div class="field">
+          <label class="field-label" for="ap-mode">Pricing basis</label>
           <select id="ap-mode" name="mode"><option value="sell"{{if eq .Basis.Mode "sell"}} selected{{end}}>Cost to buy</option><option value="buy"{{if eq .Basis.Mode "buy"}} selected{{end}}>Instant sale</option><option value="mark"{{if eq .Basis.Mode "mark"}} selected{{end}}>Estimated value</option><option value="split"{{if eq .Basis.Mode "split"}} selected{{end}}>Split</option></select>
         </div>
-        <div class="ap-pfield">
+        <div class="field">
           <div class="ap-lrow">
-            <label class="ap-label" for="ap-pct">Percent modifier</label>
+            <label class="field-label" for="ap-pct">Percent modifier</label>
             <span class="ap-presets"><button type="button" class="ap-preset{{if eq .Basis.Percent 85.0}} on{{end}}" data-ap-pct="85">85%</button><button type="button" class="ap-preset{{if eq .Basis.Percent 90.0}} on{{end}}" data-ap-pct="90">90%</button><button type="button" class="ap-preset{{if eq .Basis.Percent 95.0}} on{{end}}" data-ap-pct="95">95%</button><button type="button" class="ap-preset{{if eq .Basis.Percent 100.0}} on{{end}}" data-ap-pct="100">100%</button></span>
           </div>
           <input id="ap-pct" type="number" name="pct" min="50" max="200" step="1" value="{{.Basis.Percent}}">
         </div>
-        <div class="ap-pfield">
-          <label class="ap-label" for="ap-multiplier">Quantity multiplier</label>
+        <div class="field">
+          <label class="field-label" for="ap-multiplier">Quantity multiplier</label>
           <input id="ap-multiplier" type="number" name="multiplier" min="1" max="1000" step="1" value="1">
         </div>
       </div>
@@ -191,10 +191,10 @@ Pyerite 250000</pre>
 {{with $rp := .Reprocess}}
 <section class="l-panel ap-result ap-reprocess">
   <div class="ap-reshead">
-    <div class="seg ap-vtabs">
+    <div class="l-seg ap-vtabs">
       <a href="{{$rp.BackURL}}">Itemized appraisal</a>
       <span class="on">Reprocessing view</span>
-      <a href="{{$rp.BackURL}}">Multi-sell export</a>
+      <a href="{{$rp.BackURL}}">Multi-buy / Multi-sell</a>
     </div>
   </div>
   <p><small>{{$rp.BasisText}} Yields at a {{$rp.RateText}}% refine rate. <a href="{{$rp.BackURL}}">Back to the appraisal</a></small></p>
@@ -233,12 +233,15 @@ Pyerite 250000</pre>
 {{else}}
 <section class="l-panel ap-result">
   <div class="ap-reshead">
-    <div class="seg ap-vtabs" role="tablist" aria-label="Result views" data-tabs hidden>
-      <button type="button" role="tab" id="ap-tab-items" aria-controls="ap-panel-items" aria-selected="true">Itemized appraisal ({{len $r.Lines}})</button>
+    <div class="l-seg ap-vtabs" role="tablist" aria-label="Result views" data-tabs hidden>
+      <button type="button" role="tab" id="ap-tab-items" aria-controls="ap-panel-items" aria-selected="true">Itemized appraisal <span class="cnt">{{len $r.Lines}}</span></button>
       {{if $r.ShareURL}}<a href="{{$r.ShareURL}}reprocess">Reprocessing view</a>{{end}}
-      <button type="button" role="tab" id="ap-tab-multisell" aria-controls="ap-panel-multisell" aria-selected="false">Multi-sell export</button>
+      <button type="button" role="tab" id="ap-tab-multisell" aria-controls="ap-panel-multisell" aria-selected="false">Multi-buy / Multi-sell</button>
     </div>
-    {{if $r.Multisell}}<button class="btn small" type="button" data-copy data-copy-from="ap-multisell">Copy multi-sell list</button>{{end}}
+    <div class="l-cluster">
+      {{if $r.Multibuy}}<button class="btn small" type="button" data-copy data-copy-from="ap-multibuy" title="Copy every item with its quantity, for the game's Multibuy window">Copy multi-buy list</button>{{end}}
+      {{if $r.Multisell}}<button class="btn small" type="button" data-copy data-copy-from="ap-multisell" title="Copy every priced item with its price at this basis">Copy multi-sell list</button>{{end}}
+    </div>
   </div>
   <div id="ap-panel-items" role="tabpanel" aria-labelledby="ap-tab-items">
   {{if $r.Lines}}
@@ -279,6 +282,7 @@ Pyerite 250000</pre>
   {{range $r.Notes}}<p><small>{{.}}</small></p>{{end}}
   </div>
   <div id="ap-panel-multisell" role="tabpanel" aria-labelledby="ap-tab-multisell">
+  {{if $r.Multibuy}}<p><small>Multi-buy format, one <em>name quantity</em> line per item the market sells. Paste into the Multibuy window in game to buy them all:</small> <button class="btn small" type="button" data-copy data-copy-from="ap-multibuy">Copy multi-buy list</button></p><pre id="ap-multibuy">{{$r.Multibuy}}</pre>{{end}}
   {{if $r.Multisell}}<p><small>Multi-sell format, one <em>name price</em> line per priced item at this basis:</small> <button class="btn small" type="button" data-copy data-copy-from="ap-multisell">Copy multi-sell list</button></p><pre id="ap-multisell">{{$r.Multisell}}</pre>{{else}}<p><small>No priced lines to export.</small></p>{{end}}
   {{if $r.SellItems}}<p><small>Sell these items: undercut the cheapest sale order at {{$r.SellItemsStation}} by one tick. Paste into the MultiSell window in game to list them as new orders:</small> <button class="btn small" type="button" data-copy data-copy-from="ap-sellitems">Copy sell list</button></p><pre id="ap-sellitems">{{$r.SellItems}}</pre>{{end}}
   {{if $r.SellItemsNone}}<p><small>No sale order to undercut at {{$r.SellItemsStation}} for: {{$r.SellItemsNone}}.</small></p>{{end}}
@@ -288,7 +292,10 @@ Pyerite 250000</pre>
 {{end}}
 <div class="ap-dock" data-ap-dock hidden>
   <button class="btn small" type="button" data-ap-view-btn="input" data-ap-dock-edit>Edit paste</button>
-  {{if and $r.Multisell (not .Reprocess)}}<button class="btn small" type="button" data-copy data-copy-from="ap-multisell">Copy multi-sell</button>{{end}}
+  {{if not .Reprocess}}
+  {{if $r.Multibuy}}<button class="btn small" type="button" data-copy data-copy-from="ap-multibuy">Multi-buy</button>{{end}}
+  {{if $r.Multisell}}<button class="btn small" type="button" data-copy data-copy-from="ap-multisell">Multi-sell</button>{{end}}
+  {{end}}
   {{if $r.ShareURL}}<button class="btn small" type="button" data-copy data-copy-text="{{$r.ShareURL}}">Copy link</button>{{end}}
 </div>
 </div>

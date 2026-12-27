@@ -1,10 +1,11 @@
 package piplanner
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html/template"
+	"maps"
 	"math"
 	"net/http"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -65,7 +67,7 @@ type piLineRow struct {
 	Name      string
 	TypeID    int64 // 0 when the SDE has no row for the name
 	Tier      string
-	TierKey   string // r0, p1 ... p4: the tier badge's colour
+	TierKey   string // r0, p1 ... p4: the tier badge's color
 	Target    bool
 	FactPct   int // factories against the plan's largest count, for the meter
 	Needed    string
@@ -95,7 +97,6 @@ type piProfitRow struct {
 	Margin    string
 	MarginVal float64
 	Profit    string
-	Class     string
 }
 
 type piPlannerView struct {
@@ -109,7 +110,6 @@ type piPlannerView struct {
 	TaxPct         float64
 	TaxStr         string
 	PlanetChecks   []piPlanetCheck
-	OwnedPlanets   []string
 	OwnedNote      string
 	CoverageText   string
 	CoverageClass  string
@@ -119,7 +119,6 @@ type piPlannerView struct {
 	Graph          []piGraphCol
 	GraphJSON      string // the graph as JSON, carried on a data attribute (no inline <script>: CSP)
 	HasPlan        bool
-	PlanTarget     string
 	Lines          []piLineRow
 	Colonies       []piColonyRow
 	Revenue        string
@@ -127,14 +126,11 @@ type piPlannerView struct {
 	RawCost        string
 	StepCost       string
 	ProfitWhole    string
-	ProfitWholeCls string
 	MarginWhole    string
 	ProfitWholeBuy string
 	MarginWholeBuy string
 	ProfitStep     string
 	MarginStep     string
-	ProfitStepBuy  string
-	MarginStepBuy  string
 	ExportTax      string
 	ImportTax      string
 	PricesNote     string
@@ -210,7 +206,7 @@ func HandlePIPlanner(deps module.Deps) http.HandlerFunc {
 		if target == "" {
 			target = "Broadcast Node"
 		}
-		// Validate against the catalogue; unknown falls back.
+		// Validate against the catalog; unknown falls back.
 		if _, ok := piplan.AllCommodities[target]; !ok || piplan.TierOf(target) == piplan.TierRaw {
 			target = "Broadcast Node"
 		}
@@ -285,7 +281,6 @@ func HandlePIPlanner(deps module.Deps) http.HandlerFunc {
 				Name: pt, Checked: selected[pt], Owned: ownedSet[pt],
 			})
 		}
-		view.OwnedPlanets = ownedPlanets
 		view.OwnedNote = ownedNote
 
 		var selList []string
@@ -313,7 +308,6 @@ func HandlePIPlanner(deps module.Deps) http.HandlerFunc {
 			return
 		}
 		view.HasPlan = true
-		view.PlanTarget = target
 		fillPIPlanDisplay(view, plan, ids)
 		if buyUnit := buyPrices[target]; buyUnit > 0 {
 			buyRev := buyUnit * float64(view.Amount)
@@ -322,13 +316,6 @@ func HandlePIPlanner(deps module.Deps) http.HandlerFunc {
 			view.ProfitWholeBuy = esi.FormatISK(wholeProfitBuy)
 			if buyRev > 0 {
 				view.MarginWholeBuy = fmt.Sprintf("%+.1f%%", (wholeProfitBuy/buyRev)*100)
-			}
-			if plan.StepCost > 0 {
-				stepProfitBuy := buyRev - plan.StepCost - plan.ExportTax - plan.ImportTax
-				view.ProfitStepBuy = esi.FormatISK(stepProfitBuy)
-				if buyRev > 0 {
-					view.MarginStepBuy = fmt.Sprintf("%+.1f%%", (stepProfitBuy/buyRev)*100)
-				}
 			}
 		}
 		view.Graph, view.GraphJSON = buildPIGraph(target, selList, prices)
@@ -369,7 +356,7 @@ func HandlePIPlanner(deps module.Deps) http.HandlerFunc {
 
 func piOwnedPlanetTypes(ctx context.Context, deps module.Deps, ch db.Character) ([]string, string) {
 	var colonies esi.Colonies
-	if !deps.LoadCorpSnapshot(ctx, ch.CharacterID, esi.SnapPlanets, &colonies) {
+	if !deps.LoadSnapshot(ctx, ch.CharacterID, esi.SnapPlanets, &colonies) {
 		if deps.PINotEnabled(ctx, ch) {
 			return nil, "Planetary scope not enabled for this character yet. Re-link to pre-fill from your colonies. You can still plan standalone."
 		}
@@ -384,7 +371,7 @@ func piOwnedPlanetTypes(ctx context.Context, deps module.Deps, ch db.Character) 
 			out = append(out, t)
 		}
 	}
-	sort.Strings(out)
+	slices.Sort(out)
 	if len(out) == 0 {
 		return nil, "No colonies yet for this character. Plan standalone below."
 	}
@@ -397,11 +384,7 @@ func piOwnedPlanetTypes(ctx context.Context, deps module.Deps, ch db.Character) 
 // SDE does not carry (or before the SDE is imported), so a
 // failed or empty read just returns less.
 func VolumesByName(ctx context.Context, deps module.Deps) map[string]float64 {
-	names := make([]string, 0, len(piplan.AllCommodities))
-	for n := range piplan.AllCommodities {
-		names = append(names, n)
-	}
-	sort.Strings(names)
+	names := slices.Sorted(maps.Keys(piplan.AllCommodities))
 	out := map[string]float64{}
 	types, err := deps.DB().ListSDETypesByNames(ctx, names)
 	if err != nil {
@@ -442,11 +425,7 @@ func piPricesByName(ctx context.Context, deps module.Deps, now time.Time) (map[s
 // and clamped Buy (instant cash-out) prices for every PI commodity in one
 // bounded GetItemPrices lookup.
 func piPricesByNameSides(ctx context.Context, deps module.Deps, now time.Time) (map[string]float64, map[string]float64, map[string]int64, string, string) {
-	names := make([]string, 0, len(piplan.AllCommodities))
-	for n := range piplan.AllCommodities {
-		names = append(names, n)
-	}
-	sort.Strings(names)
+	names := slices.Sorted(maps.Keys(piplan.AllCommodities))
 	sellOut := map[string]float64{}
 	buyOut := map[string]float64{}
 	idByName := map[string]int64{}
@@ -608,11 +587,6 @@ func fillPIPlanDisplay(view *piPlannerView, plan *piplan.Plan, ids map[string]in
 	view.MarginWhole = "—"
 	if plan.RevenueKnown && plan.RawCostKnown {
 		view.MarginWhole = fmt.Sprintf("%+.1f%%", plan.MarginWhole)
-		if plan.ProfitWhole > 0 {
-			view.ProfitWholeCls = "pos"
-		} else if plan.ProfitWhole < 0 {
-			view.ProfitWholeCls = "neg"
-		}
 	}
 	view.ProfitStep = isk(plan.ProfitStep, plan.RevenueKnown && plan.StepCostKnown)
 	view.MarginStep = "—"
@@ -742,7 +716,7 @@ func buildPIGraph(target string, selected []string, prices map[string]float64) (
 		for in := range piplan.InputsOf(name) {
 			ins = append(ins, in)
 		}
-		sort.Strings(ins)
+		slices.Sort(ins)
 		graph[name] = gnode{Name: name, Inputs: ins}
 	}
 	blob, _ := json.Marshal(graph)
@@ -757,19 +731,13 @@ func piProfitableChains(prices map[string]float64, s piplan.Settings, target str
 			if err != nil || !plan.RevenueKnown || !plan.RawCostKnown || plan.Revenue <= 0 {
 				continue
 			}
-			cls := ""
-			if plan.ProfitWhole > 0 {
-				cls = "pos"
-			} else if plan.ProfitWhole < 0 {
-				cls = "neg"
-			}
 			rows = append(rows, piProfitRow{
 				Name: name, Margin: fmt.Sprintf("%+.1f%%", plan.MarginWhole), MarginVal: plan.MarginWhole,
-				Profit: esi.FormatISK(plan.ProfitWhole), Class: cls,
+				Profit: esi.FormatISK(plan.ProfitWhole),
 			})
 		}
 	}
-	sort.Slice(rows, func(i, j int) bool { return rows[i].MarginVal > rows[j].MarginVal })
+	slices.SortFunc(rows, func(a, b piProfitRow) int { return cmp.Compare(b.MarginVal, a.MarginVal) })
 	if len(rows) > 8 {
 		rows = rows[:8]
 	}

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -300,7 +301,7 @@ func TestForesightOddsLearnsFromOpens(t *testing.T) {
 		}
 		if open {
 			if _, err := q.MarkForesightOpened(ctx, db.MarkForesightOpenedParams{
-				UserID: user.ID, ViewKey: view, OpenedAt: timeSet(now),
+				UserID: user.ID, ViewKey: view, OpenedAt: module.TimeSet(now),
 			}); err != nil {
 				t.Fatalf("mark opened: %v", err)
 			}
@@ -355,7 +356,7 @@ func TestForesightSpendSettlesFreshAtNoCost(t *testing.T) {
 	if err := q.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
 		CorporationID: 98000001,
 		Payload:       `{"corp":{"name":"Fresh Corp"},"alliance":{}}`,
-		State:         orgStateReady, FetchedAt: timeSet(now),
+		State:         module.OrgStateReady, FetchedAt: module.TimeSet(now),
 	}); err != nil {
 		t.Fatalf("seed corporation record: %v", err)
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"net/http"
 	"net/url"
@@ -11,10 +12,13 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/esi"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -42,15 +46,14 @@ type kmSpot struct {
 
 // kmHull is one of the viewer's hulls on the hulls panel.
 type kmHull struct {
-	TypeID   int64
-	Name     string
-	Kills    int
-	Losses   int
-	Record   string // "14 kills, 0 losses"
-	Eff      int    // ISK efficiency, percent
-	EffClass string // pw-N width class for the bar
-	Href     string
-	On       bool
+	TypeID int64
+	Name   string
+	Kills  int
+	Losses int
+	Record string // "14 kills, 0 losses"
+	Eff    int    // ISK efficiency, percent
+	Href   string
+	On     bool
 }
 
 // kmWing is a pilot who shared the viewer's kills.
@@ -63,37 +66,12 @@ type kmWing struct {
 	Shared string // "18 shared kills"
 }
 
-// kmPulseDay is one day's bars on the ISK flow chart.
-type kmPulseDay struct {
-	X           int
-	KillY       int // top of the destroyed bar
-	KillH       int
-	LossH       int
-	Label       string // "Nov 2"
-	Title       string // hover text
-	Tick        bool   // label this day under the axis
-	Destroyed   float64
-	LostISK     float64
-	HasActivity bool
+// killmailRanges are how far back the page can look.
+var killmailRanges = module.Options{
+	{Value: "", Label: "All recent"},
+	{Value: "30d", Label: "30 days"},
+	{Value: "7d", Label: "7 days"},
 }
-
-// kmPulse is the ISK flow chart: destroyed above the line, lost
-// below, one column a day for the last 14 days.
-type kmPulse struct {
-	Days      []kmPulseDay
-	Destroyed string
-	Lost      string
-	Peak      string // "Nov 2", the day with the most ISK moved
-	Width     int
-}
-
-const (
-	kmPulseDays = 14
-	kmPulseStep = 20
-	kmPulseBar  = 12
-	kmPulseHalf = 44 // px each side of the baseline
-	kmPulseBase = 48
-)
 
 // killmailInspector is the open kill in the inspector pane.
 type killmailInspector struct {
@@ -113,10 +91,7 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 			base.Set(k, v)
 		}
 	}
-	when := q.Get("when")
-	if when != "7d" && when != "30d" {
-		when = ""
-	}
+	when := killmailRanges.Known(q.Get("when"))
 	filter := q.Get("f")
 	switch filter {
 	case "kills", "losses", "solo", "blow", "big":
@@ -139,9 +114,7 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 	// href keeps the current choices and changes the ones given.
 	href := func(set map[string]string) string {
 		v := url.Values{}
-		for k, vals := range base {
-			v[k] = vals
-		}
+		maps.Copy(v, base)
 		cur := map[string]string{"when": when, "f": filter, "scope": scope}
 		if systemID > 0 {
 			cur["system"] = strconv.FormatInt(systemID, 10)
@@ -149,9 +122,7 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 		if hullID > 0 {
 			cur["hull"] = strconv.FormatInt(hullID, 10)
 		}
-		for k, val := range set {
-			cur[k] = val
-		}
+		maps.Copy(cur, set)
 		for k, val := range cur {
 			v.Set(k, val)
 		}
@@ -174,9 +145,7 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 		}
 		ranged = append(ranged, row)
 	}
-	for _, rg := range []struct{ key, label string }{{"", "All recent"}, {"30d", "30 days"}, {"7d", "7 days"}} {
-		view.Ranges = append(view.Ranges, jobFilter{Label: rg.label, Href: href(map[string]string{"when": rg.key}), On: when == rg.key})
-	}
+	view.Ranges = killmailRanges.Links(when, func(when string) string { return href(map[string]string{"when": when}) })
 
 	// The listed window's own sums: the panels below read the
 	// same rows, the showing note reports these counts, and the
@@ -266,20 +235,19 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 		effSub = fmt.Sprintf("%d%% ISK efficiency", int(math.Round(tDestroyed/(tDestroyed+tLost)*100)))
 	}
 	net := tDestroyed - tLost
-	netSub := "net " + iskCompact(net) + " ISK"
+	netSub := "net " + humanize.ISKCompact(net) + " ISK"
 	if net > 0 {
-		netSub = "net +" + iskCompact(net) + " ISK"
+		netSub = "net +" + humanize.ISKCompact(net) + " ISK"
 	}
-	view.Tiles = []jobTile{
-		{Label: "Kills", Value: strconv.FormatInt(tKills, 10), Sub: killSub, Href: href(map[string]string{"f": "kills"}), On: filter == "kills", Tone: "ok"},
-		{Label: "Losses", Value: strconv.FormatInt(tLosses, 10), Sub: lossSub, Href: href(map[string]string{"f": "losses"}), On: filter == "losses", Tone: "warn"},
-		{Label: "ISK destroyed", Value: iskCompact(tDestroyed), Sub: effSub},
-		{Label: "ISK lost", Value: iskCompact(tLost), Sub: netSub},
+	byKind := func(kind string) string { return href(map[string]string{"f": kind}) }
+	view.Tiles = []figureTile{
+		figureTile{Label: "Kills", Value: strconv.FormatInt(tKills, 10), Sub: killSub, Tone: "km-stat-ok"}.filters(filter, "kills", byKind),
+		figureTile{Label: "Losses", Value: strconv.FormatInt(tLosses, 10), Sub: lossSub, Tone: "km-stat-warn"}.filters(filter, "losses", byKind),
+		{Label: "ISK destroyed", Value: humanize.ISKCompact(tDestroyed), Sub: effSub},
+		{Label: "ISK lost", Value: humanize.ISKCompact(tLost), Sub: netSub},
 	}
-	view.DestroyedAll = iskCompact(destroyed)
-	view.LostAll = iskCompact(lost)
 
-	view.Pulse = killPulse(ranged, now)
+	view.Flow = killFlow(ranged, now)
 
 	// Hotspots: the systems with the most fights, kills and losses.
 	names := app.newKillNames(ctx)
@@ -386,9 +354,6 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 			if h.destroyed+h.lost > 0 {
 				f := h.destroyed / (h.destroyed + h.lost)
 				h.Eff = int(math.Round(f * 100))
-				h.EffClass = pctWidthClass(f)
-			} else {
-				h.EffClass = pctWidthClass(0)
 			}
 			h.Record = humanize.Plural(h.Kills, "kill") + ", 1 loss"
 			if h.Losses != 1 {
@@ -416,8 +381,8 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 			}
 			w := wingBy[id]
 			shared := humanize.Plural(w.kills, "shared kill")
-			view.Wing = append(view.Wing, kmWing{ID: id, Name: app.displayCharacter(ctx, id), Kills: w.kills,
-				ISK: iskCompact(w.isk), Shared: shared, Href: fmt.Sprintf("/pilot/?character=%d", id)})
+			view.Wing = append(view.Wing, kmWing{ID: id, Name: app.DisplayCharacter(ctx, id), Kills: w.kills,
+				ISK: humanize.ISKCompact(w.isk), Shared: shared, Href: fmt.Sprintf("/pilot/?character=%d", id)})
 		}
 	}
 
@@ -462,7 +427,7 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 		if n == 0 && c.key != "" && c.key != filter {
 			continue
 		}
-		view.Filters = append(view.Filters, jobFilter{Label: c.label, Count: n, Href: href(map[string]string{"f": c.key}), On: filter == c.key})
+		view.Filters = append(view.Filters, module.NavLink{Label: c.label, Count: esi.FormatInt(int64(n)), Href: href(map[string]string{"f": c.key}), Active: filter == c.key})
 	}
 	var shown []killmailRow
 	var shownDest, shownLost float64
@@ -485,9 +450,7 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 	// Clearing the list's filters keeps the tile scope: the two
 	// are independent, and clearing one must not move the other.
 	clearVals := url.Values{}
-	for k, vals := range base {
-		clearVals[k] = vals
-	}
+	maps.Copy(clearVals, base)
 	if scope != "" {
 		clearVals.Set("scope", scope)
 	}
@@ -534,8 +497,8 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 	}
 	view.Total = len(view.Rows)
 	view.Rows = shown
-	view.ShownDestroyed = iskCompact(shownDest)
-	view.ShownLost = iskCompact(shownLost)
+	view.ShownDestroyed = humanize.ISKCompact(shownDest)
+	view.ShownLost = humanize.ISKCompact(shownLost)
 	view.ListHref = href(nil)
 	// The Older link pages the board window: it keeps the
 	// page's current choices and adds the union's cursor.
@@ -646,74 +609,17 @@ func (app *Application) killmailStatsAt(ctx context.Context, viewer killmailView
 	return &kmTileRecord{kills: st.Kills, losses: st.Losses, solo: st.Solo, destroyed: st.IskKilled, lost: st.IskLost}, nil
 }
 
-// killPulse lays out the 14-day ISK flow: one column a day, the
-// day's destroyed value rising from the line and its lost value
-// falling below it, both on one scale.
-func killPulse(rows []killmailRow, now time.Time) *kmPulse {
-	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -(kmPulseDays - 1))
-	days := make([]kmPulseDay, kmPulseDays)
-	var dest, lost float64
-	active := false
+// killFlow is the ISK flow of the last 14 days, a column a day.
+func killFlow(rows []killmailRow, now time.Time) *module.ISKFlow {
+	flow := module.NewISKFlow(now, 14, 1)
 	for _, row := range rows {
-		if row.Warming || row.At.Before(start) {
-			continue
-		}
-		i := int(row.At.Sub(start).Hours() / 24)
-		if i < 0 || i >= kmPulseDays {
-			continue
-		}
-		days[i].HasActivity = true
-		active = true
-		if row.Loss {
-			days[i].LostISK += row.ISK
-			lost += row.ISK
-		} else {
-			days[i].Destroyed += row.ISK
-			dest += row.ISK
+		switch {
+		case row.Warming:
+		case row.Loss:
+			flow.Add(row.At, 0, row.ISK)
+		default:
+			flow.Add(row.At, row.ISK, 0)
 		}
 	}
-	if !active {
-		return nil
-	}
-	peak, peakI := 0.0, -1
-	for i, d := range days {
-		if d.Destroyed > peak {
-			peak, peakI = d.Destroyed, i
-		}
-		if d.LostISK > peak {
-			peak, peakI = d.LostISK, i
-		}
-	}
-	p := &kmPulse{Destroyed: iskCompact(dest), Lost: iskCompact(lost), Width: kmPulseDays * kmPulseStep}
-	for i := range days {
-		d := &days[i]
-		day := start.AddDate(0, 0, i)
-		d.X = i*kmPulseStep + (kmPulseStep-kmPulseBar)/2
-		d.Label = day.Format("Jan 2")
-		d.Tick = i == 0 || i == kmPulseDays-1 || i == kmPulseDays/2
-		if peak > 0 {
-			d.KillH = scaleBar(d.Destroyed, peak)
-			d.LossH = scaleBar(d.LostISK, peak)
-		}
-		d.KillY = kmPulseBase - d.KillH
-		d.Title = fmt.Sprintf("%s: %s ISK destroyed, %s ISK lost", d.Label, iskCompact(d.Destroyed), iskCompact(d.LostISK))
-	}
-	if peakI >= 0 {
-		p.Peak = days[peakI].Label
-	}
-	p.Days = days
-	return p
-}
-
-// scaleBar is a bar's height for v on a scale topping out at max; a
-// day with any value keeps a visible sliver.
-func scaleBar(v, max float64) int {
-	if v <= 0 {
-		return 0
-	}
-	h := int(math.Round(v / max * kmPulseHalf))
-	if h < 2 {
-		h = 2
-	}
-	return h
+	return flow.Drawn()
 }

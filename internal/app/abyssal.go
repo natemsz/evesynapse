@@ -64,22 +64,25 @@ package app
 // percentiles and says why there is no number.
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
 	"fmt"
-	json "github.com/goccy/go-json"
+	"maps"
 	"math"
 	"net/http"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
-
-	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -146,13 +149,7 @@ func abyssalCurveMult(score float64) float64 {
 }
 
 func clamp01Abyssal(v float64) float64 {
-	if v < 0 {
-		return 0
-	}
-	if v > 1 {
-		return 1
-	}
-	return v
+	return min(max(v, 0), 1)
 }
 
 // abyssalRange is one mutaplasmid band for one attribute.
@@ -233,13 +230,7 @@ func abyssalAttrPercentile(rolled, base float64, r abyssalRange, highGood bool) 
 // band's width against the reference width.
 func abyssalBandScale(r abyssalRange) float64 {
 	w := (r.MaxMult - r.MinMult) / abyssalBandRef
-	if w > 1 {
-		return 1
-	}
-	if w < 0 {
-		return 0
-	}
-	return w
+	return min(max(w, 0), 1)
 }
 
 // scoreAbyssal is the pure scorer. It is monotone by
@@ -257,11 +248,7 @@ func scoreAbyssal(in abyssalScoringInputs) abyssalScoring {
 			highGood[id] = hg
 		}
 	}
-	ids := make([]int64, 0, len(in.Rolls))
-	for id := range in.Rolls {
-		ids = append(ids, id)
-	}
-	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	ids := slices.Sorted(maps.Keys(in.Rolls))
 
 	// Percentiles for every roll the mutaplasmid can move.
 	for _, id := range ids {
@@ -335,10 +322,7 @@ func scoreAbyssal(in abyssalScoringInputs) abyssalScoring {
 			// The percentile of the unmutated value in this
 			// band: rolls at or better than it cost nothing.
 			basePctAdj := abyssalBasePercentile(rng, highGood[a.AttributeID])
-			deficit := basePctAdj - pct
-			if deficit < 0 {
-				deficit = 0
-			}
+			deficit := max(basePctAdj-pct, 0)
 			deficitSum += deficit
 			penaltyDrag += a.EffWeight * deficit
 			if pct < abyssalFitBrickPct {
@@ -432,10 +416,7 @@ func scoreAbyssal(in abyssalScoringInputs) abyssalScoring {
 			if dp, ok := derivedPctByAttr[a.AttributeID]; ok {
 				pct = dp
 			}
-			survive := 1 - pct
-			if survive < 0.005 {
-				survive = 0.005
-			}
+			survive := max(1-pct, 0.005)
 			exp := math.Min(1.0, a.EffWeight/maxPrimaryEff)
 			if a.PenaltyOnly {
 				exp *= 0.25
@@ -444,10 +425,7 @@ func scoreAbyssal(in abyssalScoringInputs) abyssalScoring {
 		}
 	}
 	if logP < 0 {
-		out.Attempts = math.Exp(-logP)
-		if out.Attempts > 100000 {
-			out.Attempts = 100000
-		}
+		out.Attempts = min(math.Exp(-logP), 100000)
 		if out.Attempts < 1 {
 			out.Attempts = 1
 		}
@@ -892,8 +870,9 @@ type abyssalComp struct {
 	// LadderValue is the comp's own uncalibrated ladder figure
 	// from its last scoring; 0 when it has none.
 	LadderValue float64
-	// DynamicsWeight is the comp's prior say for the legacy bounded
-	// factor: exit dynamics, recency, attribution and 1/sqrt(n) seller share.
+	// DynamicsWeight is how much the comp counts in the market factor
+	// over the ladder: exit dynamics, recency, attribution and
+	// 1/sqrt(n) seller share.
 	DynamicsWeight float64
 	// RawWeight is the pre-seller-normalization sighting weight for
 	// xgoboost (which applies wall collapse, 15% seller cap, and n_eff scaling).
@@ -934,8 +913,6 @@ type abyssalEstimateInput struct {
 	// least this good; 0 when unknown. It caps the figure.
 	Recreation float64
 	Comps      []abyssalComp // same family, the item itself excluded
-	// Learned is the legacy learned multiplier over the ladder; 0 when unused.
-	Learned float64
 	// DirectEst, DirectLow, DirectHigh carry a direct price prediction
 	// and calibrated conformal interval from xgoboost when its model
 	// passed the forward holdout gate (DirectEst > 0).
@@ -982,7 +959,7 @@ func abyssalWeightedQuantile(vals []weightedValue, q float64) float64 {
 		return 0
 	}
 	sorted := append([]weightedValue(nil), vals...)
-	sort.Slice(sorted, func(i, j int) bool { return sorted[i].v < sorted[j].v })
+	slices.SortFunc(sorted, func(a, b weightedValue) int { return cmp.Compare(a.v, b.v) })
 	total := 0.0
 	for _, x := range sorted {
 		total += x.w
@@ -1014,13 +991,9 @@ func abyssalWeightedQuantile(vals []weightedValue, q float64) float64 {
 // beyond the band still ranks above one inside it -- and the
 // item is priced between the rungs it falls between, in log
 // space (rung prices made non-decreasing in index first, so a
-// better module never prices lower). The ladder is closed from
-// above by the perfect roll -- every stat at its band's good end,
-// priced at what making one would cost (abyssalPerfectRung) -- so
-// an item past the top ordinary rung prices between it and the
-// perfect roll; with no priced perfect roll, the top rung is the
-// price. Below the bottom rung the first step extends, to at most
-// a tenth of that rung.
+// better module never prices lower). Past the top ordinary rung
+// the price is the top rung's; below the bottom rung the first
+// step extends, to at most a tenth of that rung.
 // Because the item and the rungs are measured against the same
 // base, where the item falls between two rungs is a fact of its
 // absolute stats: identical stats from a different source
@@ -1240,11 +1213,8 @@ func abyssalLadderPrice(index float64, rungs []abyssalRung) (logV, sd float64, l
 	if len(rs) == 0 {
 		return 0, 0, 0, 0, "", false
 	}
-	sort.Slice(rs, func(i, j int) bool {
-		if rs[i].Index != rs[j].Index {
-			return rs[i].Index < rs[j].Index
-		}
-		return rs[i].Price < rs[j].Price
+	slices.SortFunc(rs, func(a, b abyssalRung) int {
+		return cmp.Or(cmp.Compare(a.Index, b.Index), cmp.Compare(a.Price, b.Price))
 	})
 	// A better module never prices lower: pool adjacent
 	// violators over log price in index order.
@@ -1405,11 +1375,6 @@ func abyssalCurveCorrection(comps []abyssalComp) (float64, int) {
 	return math.Min(math.Max(corr, 0.7), 1.4), len(ratios)
 }
 
-// estimateAbyssal is the pure estimator. Anchors in order: the
-// item's place on its family's ladder of ordinary modules, then
-// the score curve over the source module's price, then the
-// source price alone as a labeled prior. No anchor, no estimate.
-
 // abyssalApplySoftRecreationCap applies a strictly monotone soft ceiling
 // above recreation cost (up to 1.25x recreation) while preserving the
 // model's own lower-tail spread rather than resetting low to a flat 0.75x.
@@ -1464,7 +1429,7 @@ func estimateAbyssal(in abyssalEstimateInput) abyssalEstimate {
 				ladder := math.Exp(logV)
 				priced := 0
 				for _, r := range in.Rungs {
-					if r.Price > 0 && r.TypeID != abyssalPerfectRungID {
+					if r.Price > 0 {
 						priced++
 					}
 				}
@@ -1487,12 +1452,6 @@ func estimateAbyssal(in abyssalEstimateInput) abyssalEstimate {
 	if in.HasIndex {
 		if logV, sd, lo, hi, scope, ok := abyssalLadderPrice(in.Index, in.Rungs); ok {
 			factor, _, sdCal := abyssalMarketCalibration(usable)
-			if in.Learned > 0 {
-				// The learned correction replaces the factor; its
-				// uncertainty is its measured error (the floor below).
-				factor, sdCal = in.Learned, 0
-				est.MarketBasis = "learned"
-			}
 			ladder := math.Exp(logV)
 			value := ladder * factor
 			total := math.Sqrt(sd*sd + sdCal*sdCal)
@@ -1514,7 +1473,7 @@ func estimateAbyssal(in abyssalEstimateInput) abyssalEstimate {
 			}
 			priced := 0
 			for _, r := range in.Rungs {
-				if r.Price > 0 && r.TypeID != abyssalPerfectRungID {
+				if r.Price > 0 {
 					priced++
 				}
 			}
@@ -1647,81 +1606,11 @@ func abyssalRecreationCost(sc abyssalScoring, in abyssalScoringInputs, target ma
 	return best, attempts, true
 }
 
-// abyssalPerfectRungID marks the ladder's perfect-roll rung: not
-// a module anyone lists, the best roll the item's mutaplasmid can
-// make on its source base.
-const abyssalPerfectRungID = -1
-
-// abyssalPerfectRoll is the best roll the item's bands allow on
-// its source base: every moved attribute at its band's good end.
-func abyssalPerfectRoll(in abyssalScoringInputs) map[int64]float64 {
-	vals := make(map[int64]float64, len(in.Base))
-	for id, v := range in.Base {
-		vals[id] = v
-	}
-	for id, r := range in.Ranges {
-		b, ok := in.Base[id]
-		if !ok {
-			continue
-		}
-		high := true
-		if hg, ok := in.HighGood[id]; ok {
-			high = hg
-		}
-		if high {
-			vals[id] = b * r.MaxMult
-		} else {
-			vals[id] = b * r.MinMult
-		}
-	}
-	return vals
-}
-
-// abyssalPerfectRung is the ladder's fixed point past the top
-// rung: the perfect roll, at its own index, priced at what making
-// one would cost (the same recreation paths and resale credit as
-// the item's own cap). An item past the top rung then prices
-// between that rung and this one instead of stopping at the top:
-// better rolls price higher, and nothing can pass what a perfect
-// roll costs to make. ok is false when the perfect roll does not
-// sit above the top rung, cannot be priced, or would price below
-// it (the top rung is then the ceiling).
-func abyssalPerfectRung(in abyssalScoringInputs, rungs []abyssalRung, paths []abyssalRecreationPath, residual func(abyssalRecreationPath) float64) (abyssalRung, bool) {
-	// The ladder's top: its highest index, and its dearest price
-	// (the isotonic top end is never dearer than that).
-	topIdx, topPrice := math.Inf(-1), 0.0
-	for _, r := range rungs {
-		if r.Price > 0 {
-			topIdx = math.Max(topIdx, r.Index)
-			topPrice = math.Max(topPrice, r.Price)
-		}
-	}
-	if math.IsInf(topIdx, -1) {
-		return abyssalRung{}, false
-	}
-	perfect := abyssalPerfectRoll(in)
-	idx, ok := abyssalLadderIndex(in, perfect)
-	if !ok || idx <= topIdx+1e-6 {
-		return abyssalRung{}, false
-	}
-	sc := scoreAbyssal(abyssalScoringInputs{
-		Family: in.Family, Rolls: perfect, Ranges: in.Ranges,
-		Base: in.Base, HighGood: in.HighGood, Weights: in.Weights,
-	})
-	cost, _, ok := abyssalRecreationCost(sc, in, perfect, paths, residual)
-	if !ok || cost <= topPrice {
-		return abyssalRung{}, false
-	}
-	return abyssalRung{TypeID: abyssalPerfectRungID, Price: cost, Index: idx}, true
-}
-
 // abyssalTypicalRoll is a path's middle roll: every attribute
 // the grade moves at the centre of its band on that base.
 func abyssalTypicalRoll(p abyssalRecreationPath) map[int64]float64 {
 	vals := make(map[int64]float64, len(p.Base))
-	for id, v := range p.Base {
-		vals[id] = v
-	}
+	maps.Copy(vals, p.Base)
 	for id, r := range p.Ranges {
 		if b, ok := p.Base[id]; ok {
 			vals[id] = b * (r.MinMult + r.MaxMult) / 2
@@ -1834,13 +1723,13 @@ func abyssalAttributedAsk(a abyssalAttribution) (ask, weight float64, ok bool) {
 	return a.Price - a.OtherValue, 1 - a.OtherValue/a.Price, true
 }
 
-// abyssalAgeHalfLife: PR #905 gentle variant 60-day floor so
-// balance patches and meta shifts still decay while thin and
-// high-tier families retain enough training weight.
+// abyssalAgeHalfLife is long enough that balance patches and meta shifts
+// still decay while thin and high-tier families keep enough training
+// weight.
 const abyssalAgeHalfLife = 60 * 24 * time.Hour
 
 // abyssalLiveCensFracCap bounds partial right-censoring on stale
-// live listings (PR #905 gentle variant).
+// live listings.
 const abyssalLiveCensFracCap = 0.35
 
 // abyssalLiveCensFrac returns the partial censoring fraction for a
@@ -1891,10 +1780,7 @@ func abyssalAgeWeight(departed sql.NullTime, firstSeen, lastSeen, now time.Time)
 	if departed.Valid {
 		ref = departed.Time
 	}
-	age := now.Sub(ref)
-	if age < 0 {
-		age = 0
-	}
+	age := max(now.Sub(ref), 0)
 	w := math.Max(0.1, math.Pow(0.5, float64(age)/float64(abyssalAgeHalfLife)))
 	if !departed.Valid {
 		sat := lastSeen.Sub(firstSeen).Hours() / 24
@@ -2086,10 +1972,10 @@ func (app *Application) RequestAbyssalRescore(ctx context.Context, r *http.Reque
 		return false
 	}
 	// Logged-in non-demo users are not rate limited; anonymous visitors
-	// spend from an isolated view-trigger bucket keyed by clientAddr(r).
+	// spend from an isolated view-trigger bucket keyed by module.ClientAddr(r).
 	loggedIn := app.sessions != nil && app.sessions.GetBool(ctx, sessionAuthenticated) && !app.sessionIsDemo(ctx)
 	if !loggedIn {
-		if ok, _ := app.abyssalViewThrottle().allow(clientAddr(r)); !ok {
+		if ok, _ := app.abyssalViewThrottle().Allow(module.ClientAddr(r)); !ok {
 			return false
 		}
 	}
@@ -2105,10 +1991,6 @@ func (app *Application) RequestAbyssalRescore(ctx context.Context, r *http.Reque
 	return n > 0
 }
 
-func (app *Application) scoreAbyssalItems(ctx context.Context) int {
-	return app.scoreAbyssalItemsWithin(ctx, abyssalScoreBudgetPerCycle)
-}
-
 // scoreAbyssalItemsWithin drains due abyssal items in chunks of
 // abyssalScoreBatch until the queue is empty or the wall-clock budget
 // expires. A non-positive budget runs a single chunk.
@@ -2119,10 +2001,6 @@ func (app *Application) scoreAbyssalItemsWithin(ctx context.Context, budget time
 // abyssalValueHistoryDays is how long each rolled item's daily
 // estimated value is kept (abyssal_item_values_daily).
 const abyssalValueHistoryDays = 365
-
-func (app *Application) scoreAbyssalItemsAt(ctx context.Context, now time.Time) int {
-	return app.scoreAbyssalItemsAtWithin(ctx, now, abyssalScoreBatch, 0)
-}
 
 func (app *Application) scoreAbyssalItemsAtWithin(ctx context.Context, now time.Time, batchSize int64, budget time.Duration) int {
 	if batchSize <= 0 {

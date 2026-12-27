@@ -12,6 +12,7 @@ import (
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
 )
@@ -45,7 +46,7 @@ type fleetLeaderRow struct {
 
 type fleetLeadersView struct {
 	Title, Summary, Scoring string
-	Periods, Boards         []fleetReportChip
+	Periods, Boards         []module.NavLink
 	// Scopes switch between the public board and the viewer's groups'.
 	Scopes             []module.OwnerOption
 	GroupBoard, Scoped bool
@@ -106,7 +107,7 @@ func (app *Application) handleFleetLeaders(w http.ResponseWriter, r *http.Reques
 		}
 		board, scopeKind, scopeID, ownerKey = fleetBoardPilots, owner.Kind, owner.ID, owner.Key()
 		view.Scoped, view.AllHref = true, fleetLeadersHref(period, fleetBoardPilots, "")
-		view.Title = app.ownerName(ctx, owner) + ": fleet leaderboard"
+		view.Title = app.OwnerName(ctx, owner) + ": fleet leaderboard"
 		if v.readsDoctrine(owner, module.DoctrineMembers) {
 			audience = "members"
 			view.Summary = "You are in this group, so its private fleets count here too."
@@ -114,19 +115,19 @@ func (app *Application) handleFleetLeaders(w http.ResponseWriter, r *http.Reques
 	}
 	view.GroupBoard = board == fleetBoardGroups
 	for _, p := range fleetLeaderPeriods {
-		view.Periods = append(view.Periods, fleetReportChip{Label: p.Label, Href: fleetLeadersHref(p.Key, board, ownerKey), On: p.Key == period})
+		view.Periods = append(view.Periods, module.NavLink{Label: p.Label, Href: fleetLeadersHref(p.Key, board, ownerKey), Active: p.Key == period})
 	}
 	if !view.Scoped {
-		view.Boards = []fleetReportChip{
-			{Label: "Pilots", Href: fleetLeadersHref(period, fleetBoardPilots, ""), On: board == fleetBoardPilots},
-			{Label: "Groups", Href: fleetLeadersHref(period, fleetBoardGroups, ""), On: board == fleetBoardGroups},
+		view.Boards = []module.NavLink{
+			{Label: "Pilots", Href: fleetLeadersHref(period, fleetBoardPilots, ""), Active: board == fleetBoardPilots},
+			{Label: "Groups", Href: fleetLeadersHref(period, fleetBoardGroups, ""), Active: board == fleetBoardGroups},
 		}
 	}
 	// The boards of the viewer's own groups sit beside the public one.
 	if owners := v.owners(); len(owners) > 0 {
 		view.Scopes = append(view.Scopes, module.OwnerOption{Name: "Public board", Active: ownerKey == "", Href: fleetLeadersHref(period, board, "")})
 		for _, o := range owners {
-			view.Scopes = append(view.Scopes, module.OwnerOption{ID: o.ID, Name: fleetOwnerLabel(o, app.ownerName(ctx, o)), Active: o.Key() == ownerKey, Href: fleetLeadersHref(period, fleetBoardPilots, o.Key())})
+			view.Scopes = append(view.Scopes, module.OwnerOption{ID: o.ID, Name: fleetOwnerLabel(o, app.OwnerName(ctx, o)), Active: o.Key() == ownerKey, Href: fleetLeadersHref(period, fleetBoardPilots, o.Key())})
 		}
 	}
 	rows, err := app.queries.ListFleetLeaders(ctx, db.ListFleetLeadersParams{
@@ -151,11 +152,11 @@ func (app *Application) handleFleetLeaders(w http.ResponseWriter, r *http.Reques
 // else can read it once it has a public board, and a community's only
 // while it is listed. An address naming any other owner opens nothing,
 // so it cannot set off a name lookup for an arbitrary id.
-func (app *Application) fleetBoardOpen(ctx context.Context, owner orgOwner, v fleetViewer) bool {
+func (app *Application) fleetBoardOpen(ctx context.Context, owner standing.Owner, v fleetViewer) bool {
 	if v.readsDoctrine(owner, module.DoctrineMembers) {
 		return true
 	}
-	if owner.Kind == ownerCommunity {
+	if owner.Kind == standing.OwnerCommunity {
 		c, err := app.queries.GetCommunity(ctx, owner.ID)
 		if err != nil {
 			if !errors.Is(err, pgx.ErrNoRows) {
@@ -185,7 +186,7 @@ func (app *Application) fleetLeaderRows(ctx context.Context, rows []db.ListFleet
 	names := app.newKillNames(ctx)
 	var communityIDs []int64
 	for _, r := range rows {
-		if r.EntityKind == ownerCommunity {
+		if r.EntityKind == standing.OwnerCommunity {
 			communityIDs = append(communityIDs, r.EntityID)
 		}
 	}
@@ -203,20 +204,20 @@ func (app *Application) fleetLeaderRows(ctx context.Context, rows []db.ListFleet
 	for _, r := range rows {
 		row := fleetLeaderRow{
 			Place: r.Place, Kind: r.EntityKind, ID: r.EntityID, Fleets: r.Fleets, Kills: r.Kills, Deaths: r.Deaths,
-			ISK: iskCompact(r.Isk), NoISK: r.Isk < 0.005, Points: r.Points,
+			ISK: humanize.ISKCompact(r.Isk), NoISK: r.Isk < 0.005, Points: r.Points,
 		}
 		switch r.EntityKind {
 		case "character":
 			row.Name, row.Yours = names.character(r.EntityID), mine[r.EntityID]
-		case ownerCorporation:
+		case standing.OwnerCorporation:
 			row.Name = names.corp(r.EntityID)
-		case ownerAlliance:
+		case standing.OwnerAlliance:
 			row.Name = names.alliance(r.EntityID)
-		case ownerCommunity:
+		case standing.OwnerCommunity:
 			row.Name = communities[r.EntityID]
 		}
 		if r.EntityKind != "character" {
-			row.Href = fleetLeadersHref(period, fleetBoardPilots, orgOwner{Kind: r.EntityKind, ID: r.EntityID}.Key())
+			row.Href = fleetLeadersHref(period, fleetBoardPilots, standing.Owner{Kind: r.EntityKind, ID: r.EntityID}.Key())
 		}
 		out = append(out, row)
 	}
@@ -242,8 +243,8 @@ func (app *Application) fleetRecord(ctx context.Context, kind string, id int64) 
 	switch kind {
 	case "character":
 		board, href = fleetBoardPilots, fleetLeadersHref(fleetRecordSpan, fleetBoardPilots, "")
-	case ownerCorporation, ownerAlliance:
-		href = module.FleetLeadersFor(orgOwner{Kind: kind, ID: id}.Key())
+	case standing.OwnerCorporation, standing.OwnerAlliance:
+		href = module.FleetLeadersFor(standing.Owner{Kind: kind, ID: id}.Key())
 	default:
 		return nil
 	}

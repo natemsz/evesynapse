@@ -14,22 +14,25 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
-	json "github.com/goccy/go-json"
-
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/intelanalyze"
+	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/scan"
 )
@@ -42,7 +45,7 @@ const wbDossierCap = 200
 
 // --- Roles ---------------------------------------------------------------
 
-// Workbench roles: the summary box's buckets, by SDE group. The
+// Workbench roles: what the ships are filtered by, from the SDE group. The
 // labels are the design's; the membership is the SDE's group for
 // the type, nothing inferred per hull.
 var (
@@ -53,17 +56,17 @@ var (
 		"logi":    "Logistics",
 		"command": "Command / Links",
 		"capital": "Capitals / Supers",
-		"subcap":  "Subcap DPS / Tackle",
+		"subcap":  "DPS / Tackle",
 		"probes":  "Probes & Bubbles",
 	}
-	// The role chip a single hull type carries in the table.
-	wbRoleChip = map[string]string{
+	// The role of one hull type, in the table.
+	wbHullRole = map[string]string{
 		"dictor":  "Interdictor / Bubble",
 		"recon":   "Force Recon / Cyno",
 		"logi":    "Logistics",
 		"command": "Command / Links",
 		"capital": "Capital / Super",
-		"subcap":  "Subcap DPS / Tackle",
+		"subcap":  "DPS / Tackle",
 		"probes":  "Probes / Bubbles",
 	}
 	wbCapitalGroups = map[string]bool{
@@ -95,7 +98,7 @@ func wbRoleOf(group string) string {
 // tallies: the flags a distinctive composition earns, in the
 // order the workbench speaks them. A tally earning no flag
 // names no doctrine; the hulls are described instead. The
-// workbench's box 2 and the tracked gang's event line share
+// workbench's d-scan panel and the tracked gang's event line share
 // these words (gangDoctrineLabel, intel_gangs.go).
 func doctrineFlags(roleN map[string]int) []string {
 	var doc []string
@@ -112,7 +115,7 @@ func doctrineFlags(roleN map[string]int) []string {
 }
 
 // wbCaps are the capability lines a hull class carries in the
-// drawer: what the class is for, in the design's own words, from
+// inspector: what the class is for, in the design's own words, from
 // the SDE group alone.
 func wbCaps(group string) []string {
 	switch group {
@@ -142,9 +145,28 @@ func wbCaps(group string) []string {
 
 // --- View ------------------------------------------------------------------
 
-type wbRole struct {
-	Slug, Label string
-	N           int
+// wbPick is a choice over the ships or the pilots: it keeps the rows whose
+// data-<Key> names the picked value. Its first option, Any, keeps them all.
+type wbPick struct {
+	Key, Name string
+	Options   module.Options
+	total     int
+}
+
+func newWbPick(key, name, anyLabel string, total int) *wbPick {
+	return &wbPick{Key: key, Name: name, Options: module.Options{{Label: anyLabel}}, total: total}
+}
+
+// add offers a value n rows have, unless it would keep every row or none.
+func (p *wbPick) add(value, label string, n int) {
+	if n > 0 && n < p.total {
+		p.Options = append(p.Options, module.Option{Value: value, Label: fmt.Sprintf("%s (%d)", label, n)})
+	}
+}
+
+// wbPicks drops the picks with nothing to choose.
+func wbPicks(picks ...*wbPick) []*wbPick {
+	return slices.DeleteFunc(picks, func(p *wbPick) bool { return len(p.Options) == 1 })
 }
 
 type wbInstance struct {
@@ -158,46 +180,79 @@ type wbHull struct {
 	Name    string
 	Class   string // SDE group
 	Sub     string // class, then the first item name the paste showed
-	Role    string // chip label
+	Role    string
 	RoleKey string
 	N       int
 	Grid    int // of N, how many on grid
 	Range   string
 	// Instances are the paste's own rows of this type, for the
-	// drawer.
+	// inspector.
 	Instances []wbInstance
 }
 
+// Ref is the hull's picture and name, which open it in the inspector of page.
+func (h wbHull) Ref(page string) itemsheet.ItemRef {
+	return itemsheet.NewItemRef(h.TypeID, h.Name).WithSub(h.Sub).Link(wbOpen(page, wbPart("hull", h.TypeID))).Stepped("in")
+}
+
+// Alert is whether the hull's role changes what to do next: a bubble, or a
+// cyno.
+func (h wbHull) Alert() bool { return h.RoleKey == "dictor" || h.RoleKey == "recon" }
+
 type wbClassRow struct {
-	Class string
-	Names string
-	Role  string
-	N     int
-	Grid  int
-	Off   int
+	Class   string
+	Names   string
+	RoleKey string
+	N       int
+	Grid    int
+	Off     int
 }
 
 type wbPilot struct {
-	ID         int64
-	Name       string
-	CorpLine   string // Corp [TICK] - Alliance, "" when not stored
-	Bucket     string // hostile | friendly | neutral | unknown
-	Sec        string // dossier security status, "" when none stored
-	Age        string // dossier age ("6.6y", "19d old"), "" when none stored
-	History    string // "6 corps in history", "" when none stored
-	Young      bool   // dossier-backed: under 90 days old
-	Recent     bool   // dossier-backed: joined this corp within 7 days
-	KilledHere bool   // the roster reading's own sighting: killed in this system this week
-	Kills      string // sighting line from the reading, "" when none
-	Facts      string // sec, age, history and kills, joined for the row's meta line
-	HasDrawer  bool   // a dossier drawer was built for this pilot
+	ID       int64
+	Name     string
+	CorpLine string // Corp [TICK] - Alliance, "" when not stored, or where the row's heading says it
+	Bucket   string // hostile | friendly | neutral | unknown
+	Standing string // the bucket in words, "" where the row's heading says it
+	Sec      string // dossier security status, "" when none stored
+	Age      string // dossier age ("6.6y", "19d old"), "" when none stored
+	Young    bool   // dossier-backed: under 90 days old
+	Recent   bool   // dossier-backed: joined this corp within 7 days
+	KillHere bool   // the roster reading's own sighting: got a kill in this system this week
+	Kills    string // sighting line from the reading, "" when none
+	Detail   string // opens this pilot in the inspector, "" without a record
+}
+
+// Ref is the pilot's portrait and name, which open them in the inspector,
+// or their page when no record is stored.
+func (p wbPilot) Ref() itemsheet.ItemRef {
+	facts := slices.DeleteFunc([]string{p.Standing, p.CorpLine, p.Kills}, func(s string) bool { return s == "" })
+	r := itemsheet.ItemRef{Name: p.Name, Picture: portraitURL(p.ID, 64), Sub: strings.Join(facts, " · ")}
+	var warn []string
+	if p.KillHere {
+		warn = append(warn, "Kill here this week")
+	}
+	if p.Young {
+		warn = append(warn, "Under 90 days old")
+	}
+	if p.Recent {
+		warn = append(warn, "Joined under 7 days ago")
+	}
+	r.Warn = strings.Join(warn, " · ")
+	switch {
+	case p.Detail != "":
+		return r.Link(p.Detail).Stepped("in")
+	case p.ID > 0:
+		return r.Link(fmt.Sprintf("/pilot/?character=%d", p.ID))
+	}
+	return r
 }
 
 type wbAlliance struct {
 	Name     string
 	Badge    string // the majority standing of its pilots, "" when mixed
 	BadgeKey string
-	CorpLine string // "3 Corp(s): A [X], B [Y]"
+	CorpLine string // "3 corps: A [X], B [Y]"
 	NPilots  int
 	Young    int // dossier-backed counts, complete or not shown
 	Recent   int
@@ -205,11 +260,34 @@ type wbAlliance struct {
 	Pilots   []wbPilot
 }
 
+// Flags are the alliance's new faces in words, "" for none or not known.
+func (a wbAlliance) Flags() string {
+	var parts []string
+	if a.FlagsOK && a.Young > 0 {
+		parts = append(parts, humanize.Plural(a.Young, "pilot")+" under 90 days old")
+	}
+	if a.FlagsOK && a.Recent > 0 {
+		parts = append(parts, fmt.Sprintf("%d joined under 7 days ago", a.Recent))
+	}
+	return strings.Join(parts, " · ")
+}
+
 type wbDelta struct {
 	Name string
 	N    int    // how many changed hands
 	Dir  string // "added" | "left" | "grid"
-	Text string // the row's right-hand figure
+	Text string // the grid part of it
+}
+
+// Change is the hull's change in words: "2 more, 1 on grid now".
+func (d wbDelta) Change() string {
+	switch d.Dir {
+	case "added":
+		return strings.TrimSuffix(fmt.Sprintf("%d more, %s", d.N, d.Text), ", ")
+	case "left":
+		return fmt.Sprintf("%d gone", d.N)
+	}
+	return d.Text
 }
 
 type wbPilotDelta struct {
@@ -232,7 +310,23 @@ type wbGate struct {
 	Pod      int64
 }
 
-type wbHullDrawer struct {
+// wbPart is how the address names what the inspector shows
+// (?open=hull-587), beside "paste" for the paste box.
+func wbPart(kind string, id int64) string { return kind + "-" + strconv.FormatInt(id, 10) }
+
+// PasteHref opens the paste box.
+func (v *workbenchView) PasteHref() string { return wbOpen(v.Href, "paste") }
+
+// wbOpen is a report's page with a part of it in the inspector.
+func wbOpen(page, part string) string {
+	if strings.Contains(page, "?") {
+		return page + "&open=" + part
+	}
+	return page + "?open=" + part
+}
+
+type wbHullDetail struct {
+	Part      string
 	TypeID    int64
 	Title     string
 	Class     string
@@ -246,7 +340,8 @@ type wbHullDrawer struct {
 	Instances []wbInstance
 }
 
-type wbPilotDrawer struct {
+type wbPilotDetail struct {
+	Part     string
 	ID       int64
 	Name     string
 	AgeLine  string // "2410 days (6.6y)"
@@ -254,7 +349,7 @@ type wbPilotDrawer struct {
 	Standing string
 	Warn     string // the young / recent-join note, "" when neither
 	History  []pilotHistoryView
-	Sighting string
+	Record   *pilotIntelView // the open pilot's; the others' are loaded when opened
 }
 
 type workbenchView struct {
@@ -265,32 +360,23 @@ type workbenchView struct {
 	ChannelName string
 	CanPost     bool
 	SystemID    int64
-
-	// The scan door: a standalone scan opens this same page,
-	// driven by its own stored reading. FromScan marks that
-	// door; ScanID is the scan's id either way (a report's page
-	// is driven by the scan it carries, when it carries one).
-	FromScan bool
-	ScanID   string
-	ScanURL  string // the classic scan page, scan door only
+	Href        string   // the report's own page, under Pick
+	Pick        feedPick `json:"-"` // the view the page is on (intel_view.go)
+	Open        string   // what the inspector shows (wbPart, or "paste"), "" for nothing
 
 	// Header snapshot.
-	Snapshot string // "HED-GP Gatecamp (Catch)"
-	// The verdict strip: the report's kind as the feed badges it,
-	// and its moment (the group's latest when grouped).
-	KindLabel string
-	KindTone  string
-	SeenAt    time.Time
-	SysName   string
-	Ago       string
-	Headline  string
-	Reporter  string
-	Hulls     int
-	PilotsN   int
+	Snapshot string    // "HED-GP Gatecamp (Catch)"
+	SeenAt   time.Time // the group's latest when grouped
+	SysName  string
+	Ago      string
+	Headline string
+	Reporter string
+	Hulls    int
+	PilotsN  int
 
 	// The group picture: set when the report's group has more
 	// than one member and the page renders the stored
-	// composite. Rail lists the members; RailKinds summarises
+	// composite. Rail lists the members; RailKinds summarizes
 	// them by kind for the rail's header.
 	Grouped   bool
 	GroupID   int64
@@ -313,51 +399,44 @@ type workbenchView struct {
 	GangStale    bool
 	GangLikely   []wbGangLikely
 
-	// Box 1: grid & range split.
-	HasDScan   bool
-	OnGrid     int
-	OffGrid    int
-	Deploy     int
-	PointBlank int
-	BarOn      int
-	BarOff     int
-	BarDep     int
+	// The standing split of the pilots seen.
+	HasCounts bool
+	Hostile   int
+	Neutral   int
+	Friendly  int
+	Unclass   int
 
-	// Box 2: tactical hull roles.
-	Roles    []wbRole
-	Doctrine string
-
-	// Box 3: local & standings.
-	HasCounts   bool
-	Hostile     int
-	Neutral     int
-	Friendly    int
-	Unclass     int
-	YoungAlts   int
-	RecentJoins int
-	FlagsKnown  bool
-
-	// Box 4: system context.
+	// The system.
 	SecText  string
 	SecTier  int
-	SysLine  string // "Catch - Nullsec"
+	RegionID int64
+	Region   string
+	Space    string // Highsec | Lowsec | Nullsec
 	HasStats bool
+	LastHour string // "151 jumps, 17 ships and 10 pods killed in the last hour"
 	Jumps1h  int64
 	ShipPod  string // "27 / 14"
 	NPC1h    int64
 	Sov      string
 
 	// D-scan panel.
-	Objects int
-	Types   []wbHull // aggregated by type (ships, then deployables)
-	Rows    []wbHull // individual rows, closest first
-	Classes []wbClassRow
+	HasDScan   bool
+	OnGrid     int // ships on grid
+	PointBlank int // ships within 50 km
+	Objects    int
+	Roles      string // how many of the objects have each role
+	Doctrine   string
+	ShipPicks  []*wbPick
+	Types      []wbHull // aggregated by type (ships, then deployables)
+	Rows       []wbHull // individual rows, closest first
+	Classes    []wbClassRow
 
 	// Local panel.
-	Alliances []wbAlliance
-	AllPilots []wbPilot
-	Unknown   []string
-	NoLocal   bool // neither a roster reading nor named pilots
+	PilotPicks []*wbPick
+	Alliances  []wbAlliance
+	AllPilots  []wbPilot
+	Unknown    []string
+	NoLocal    bool // neither a roster reading nor named pilots
 
 	// Diff view.
 	HasPrev     bool
@@ -370,59 +449,96 @@ type workbenchView struct {
 	// System view.
 	Gates []wbGate
 
-	// Drawers.
-	HullDrawers  []wbHullDrawer
-	PilotDrawers []wbPilotDrawer
+	// What the inspector can show.
+	HullDetails  []wbHullDetail
+	PilotDetails []wbPilotDetail
+}
+
+// Seen is when the report, or the latest of its group, was made.
+func (v *workbenchView) Seen() string { return humanize.Moment(v.SeenAt) }
+
+// opens is whether the inspector has the part an address names.
+func (v *workbenchView) opens(part string) bool {
+	return part == "paste" && v.CanPost ||
+		slices.ContainsFunc(v.HullDetails, func(d wbHullDetail) bool { return d.Part == part }) ||
+		slices.ContainsFunc(v.PilotDetails, func(d wbPilotDetail) bool { return d.Part == part })
 }
 
 // --- Handler ---------------------------------------------------------------
 
+// reportFromPath is the stored report the address names and its channel,
+// when the reader has access to it.
+func (app *Application) reportFromPath(r *http.Request) (rep db.IntelReport, c accessChannel, ok bool) {
+	ctx := r.Context()
+	id, err := strconv.ParseInt(chi.URLParam(r, "reportID"), 10, 64)
+	if err != nil {
+		return rep, c, false
+	}
+	if rep, err = app.queries.GetIntelReportFull(ctx, id); err != nil {
+		return rep, c, false
+	}
+	c, ok = app.channelAccess(ctx, app.intelIdentity(ctx), rep.ChannelID)
+	return rep, c, ok
+}
+
+// handleWorkbenchReport is GET /intel/workbench/{reportID}/report: the
+// open report alone, which dashboard.js puts beside the list.
+func (app *Application) handleWorkbenchReport(w http.ResponseWriter, r *http.Request) {
+	rep, c, ok := app.reportFromPath(r)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	ctx := r.Context()
+	pick := app.workbenchPick(ctx, r.URL.Query(), app.accessibleChannels(ctx, app.intelIdentity(ctx)))
+	app.RenderFragment(w, "intel_workbench.html", "wbd-report", app.buildWorkbench(ctx, rep, c, pick))
+}
+
 func (app *Application) handleWorkbench(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := app.publicPage(ctx)
-	rid, _ := strconv.ParseInt(chi.URLParam(r, "reportID"), 10, 64)
 	id := app.intelIdentity(ctx)
-	rep, err := app.queries.GetIntelReportFull(ctx, rid)
-	c, access := accessChannel{}, false
-	if err == nil {
-		c, access = app.channelAccess(ctx, id, rep.ChannelID)
-	}
-	if err != nil || !access {
+	rep, c, ok := app.reportFromPath(r)
+	if !ok {
 		data.Workbench = &workbenchView{Error: "This report does not exist, or you have no access to its channel."}
-		data.IntelDashboard = app.workbenchDashboard(ctx, id, 0)
+		data.IntelDashboard = app.workbenchDashboard(ctx, id, r.URL.Query(), 0)
 		app.render(ctx, w, http.StatusNotFound, "intel_workbench.html", data)
 		return
 	}
-	v := app.buildWorkbench(ctx, rep, c)
+	data.IntelDashboard = app.workbenchDashboard(ctx, id, r.URL.Query(), app.reportThread(ctx, rep.GroupID))
+	v := app.buildWorkbench(ctx, rep, c, data.IntelDashboard.Pick)
 	data.Workbench = v
-	data.IntelDashboard = app.workbenchDashboard(ctx, id, app.reportThread(ctx, rep.GroupID))
+	if part := r.URL.Query().Get("open"); v.opens(part) {
+		v.Open, data.IntelDashboard.Depth = part, 2
+		for i := range v.PilotDetails {
+			if d := &v.PilotDetails[i]; d.Part == part {
+				d.Record = app.pilotRecord(ctx, d.ID, d.Name)
+			}
+		}
+	}
 	title := v.SysName
 	if title == "" {
 		title = "Report"
 	}
-	data.HeadMeta = app.HeadMeta(module.PageMeta{Title: title + " · Intel Workbench", CanonicalPath: fmt.Sprintf("/intel/workbench/%d/", rep.ID)})
+	data.HeadMeta = app.HeadMeta(module.PageMeta{Title: title + " · Intel Workbench", CanonicalPath: feedPick{}.Workbench(rep.ID)})
 	app.render(ctx, w, http.StatusOK, "intel_workbench.html", data)
 }
 
-// buildWorkbench assembles the page from the report's stored rows.
-func (app *Application) buildWorkbench(ctx context.Context, rep db.IntelReport, c accessChannel) *workbenchView {
+// buildWorkbench assembles the page from the report's stored rows, its links
+// under pick.
+func (app *Application) buildWorkbench(ctx context.Context, rep db.IntelReport, c accessChannel, pick feedPick) *workbenchView {
 	names := app.newKillNames(ctx)
 	v := &workbenchView{
 		ReportID: rep.ID, ChannelID: rep.ChannelID, ChannelName: c.Name,
-		CanPost: c.CanPost, SystemID: rep.SystemID, ScanID: rep.ScanID,
+		CanPost: c.CanPost, SystemID: rep.SystemID, Href: pick.Workbench(rep.ID), Pick: pick,
 		Headline: rep.Text, Reporter: rep.Reporter,
-		Ago: ageText(time.Now(), rep.SeenAt),
+		Ago: ageText(time.Now(), rep.SeenAt), SeenAt: rep.SeenAt,
 	}
-	var kind reportView
-	applyKind(&kind, rep.Kind)
-	v.KindLabel, v.KindTone, v.SeenAt = kind.KindLabel, kind.KindTone, rep.SeenAt
 	sys := names.system(rep.SystemID)
 	v.SysName = sys.Name
 	v.SecText, v.SecTier = secRound(sys.Security)
 	region := names.region(sys.RegionID)
-	if region != "" {
-		v.SysLine = region + " · " + secClassWord(sys.Security)
-	}
+	v.Region, v.RegionID, v.Space = region, sys.RegionID, secClassWord(sys.Security)
 	// The snapshot's name: system, what the report is, region.
 	label := intelKindLabels[rep.Kind]
 	if label == "" {
@@ -517,6 +633,9 @@ func (app *Application) buildWorkbench(ctx context.Context, rep db.IntelReport, 
 			v.Hulls += n
 		}
 	}
+	if v.HasCounts {
+		v.Headline = localNotes(v.Headline)
+	}
 	app.wbFillSystem(ctx, v, rep.SystemID, names)
 	app.wbFillGang(ctx, v, rep, names)
 	if grouped {
@@ -591,8 +710,6 @@ func (app *Application) wbFillGang(ctx context.Context, v *workbenchView, rep db
 	}
 }
 
-// --- The scan door (built, not yet routed) ----------------------------------
-
 // wbScanKindLabel names a scan's kind the way the page does.
 func wbScanKindLabel(k scan.Kind) string {
 	switch k {
@@ -635,28 +752,21 @@ func wbDist(km float64) string {
 	}
 }
 
-// --- Box 1 & 2, the d-scan panel -------------------------------------------
+// --- The d-scan panel ------------------------------------------------------
 
-// wbTypeRows groups the paste's rows by type: each type's own
-// rows, its distance span, and how many sit point-blank.
-type wbTypeRows struct {
-	byType     map[int64][]scan.DScanRow
-	pointBlank int
-}
+// wbTypeRows is the paste's rows by type.
+type wbTypeRows map[int64][]scan.DScanRow
 
-func wbGroupRows(rows []scan.DScanRow) *wbTypeRows {
-	g := &wbTypeRows{byType: map[int64][]scan.DScanRow{}}
+func wbGroupRows(rows []scan.DScanRow) wbTypeRows {
+	g := wbTypeRows{}
 	for _, r := range rows {
-		g.byType[r.TypeID] = append(g.byType[r.TypeID], r)
-		if r.DistKm >= 0 && r.DistKm < 50 {
-			g.pointBlank++
-		}
+		g[r.TypeID] = append(g[r.TypeID], r)
 	}
 	return g
 }
 
-func (g *wbTypeRows) instances(typeID int64) []wbInstance {
-	rows := g.byType[typeID]
+func (g wbTypeRows) instances(typeID int64) []wbInstance {
+	rows := g[typeID]
 	out := make([]wbInstance, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, wbInstance{Name: r.Name, Dist: wbDist(r.DistKm), On: r.DistKm < 0 || r.DistKm <= scanGridKm})
@@ -664,8 +774,8 @@ func (g *wbTypeRows) instances(typeID int64) []wbInstance {
 	return out
 }
 
-func (g *wbTypeRows) rangeText(typeID int64) string {
-	rows := g.byType[typeID]
+func (g wbTypeRows) rangeText(typeID int64) string {
+	rows := g[typeID]
 	lo, hi, any := 0.0, 0.0, false
 	for _, r := range rows {
 		if r.DistKm < 0 {
@@ -688,45 +798,47 @@ func (g *wbTypeRows) rangeText(typeID int64) string {
 	return wbDist(lo) + " – " + wbDist(hi)
 }
 
-func (g *wbTypeRows) firstName(typeID int64) string {
-	if rows := g.byType[typeID]; len(rows) > 0 {
+func (g wbTypeRows) firstName(typeID int64) string {
+	if rows := g[typeID]; len(rows) > 0 {
 		return rows[0].Name
 	}
 	return ""
 }
 
-// wbFillDScan fills box 1, box 2 and the d-scan panel from the
-// stored reading and its paste.
+// wbFillDScan fills the d-scan panel from the stored reading and its
+// paste.
 func (app *Application) wbFillDScan(ctx context.Context, v *workbenchView, d *dscanReading, rawRows []scan.DScanRow) {
 	v.HasDScan = true
-	v.OnGrid, v.OffGrid = d.ShipsGrid, d.Ships-d.ShipsGrid
-	for _, c := range d.Deployables {
-		v.Deploy += c.N
-	}
+	v.OnGrid = d.ShipsGrid
 	v.Hulls = d.Ships
-	v.Objects = d.Ships + v.Deploy
+	v.Objects = d.Ships
 	groups := wbGroupRows(rawRows)
-	v.PointBlank = groups.pointBlank
-	total := v.OnGrid + v.OffGrid + v.Deploy
-	if total > 0 {
-		v.BarOn = v.OnGrid * 100 / total
-		v.BarOff = v.OffGrid * 100 / total
-		v.BarDep = v.Deploy * 100 / total
-	}
 
-	// Box 2: roles over the ship types, deployables as their own.
+	// Roles over the ship types, deployables as their own.
 	roleN := map[string]int{}
+	onGrid := 0
 	for _, c := range d.Types {
 		roleN[wbRoleOf(c.Class)] += c.N
+		onGrid += c.Grid
 	}
-	if v.Deploy > 0 {
-		roleN["probes"] = v.Deploy
+	for _, c := range d.Deployables {
+		roleN["probes"] += c.N
+		onGrid += c.Grid
+		v.Objects += c.N
 	}
+	role := newWbPick("role", "Role", "Any role", v.Objects)
+	var roles []string
 	for _, slug := range wbRoleOrder {
-		if roleN[slug] > 0 {
-			v.Roles = append(v.Roles, wbRole{Slug: slug, Label: wbRoleLabel[slug], N: roleN[slug]})
+		role.add(slug, wbRoleLabel[slug], roleN[slug])
+		if n := roleN[slug]; n > 0 {
+			roles = append(roles, fmt.Sprintf("%d %s", n, wbRoleLabel[slug]))
 		}
 	}
+	v.Roles = strings.Join(roles, ", ")
+	grid := newWbPick("grid", "Range", "Any range", v.Objects)
+	grid.add("on", "On grid", onGrid)
+	grid.add("off", "Off grid", v.Objects-onGrid)
+	v.ShipPicks = wbPicks(role, grid)
 	v.Doctrine = strings.Join(doctrineFlags(roleN), " + ")
 
 	// The aggregated table: ship types in the reading's own
@@ -736,7 +848,7 @@ func (app *Application) wbFillDScan(ctx context.Context, v *workbenchView, d *ds
 		if probes {
 			role = "probes"
 		}
-		h := wbHull{TypeID: c.ID, Name: c.Name, Class: c.Class, Role: wbRoleChip[role], RoleKey: role,
+		h := wbHull{TypeID: c.ID, Name: c.Name, Class: c.Class, Role: wbHullRole[role], RoleKey: role,
 			N: c.N, Grid: c.Grid, Range: groups.rangeText(c.ID), Instances: groups.instances(c.ID)}
 		h.Sub = c.Class
 		if first := groups.firstName(c.ID); first != "" && first != c.Name {
@@ -776,6 +888,9 @@ func (app *Application) wbFillDScan(ctx context.Context, v *workbenchView, d *ds
 			continue
 		}
 		base := byID[r.TypeID]
+		if base.RoleKey != "probes" && r.DistKm >= 0 && r.DistKm < 50 {
+			v.PointBlank++
+		}
 		row := wbHull{TypeID: r.TypeID, Name: r.TypeName, Class: base.Class, Role: base.Role, RoleKey: base.RoleKey,
 			N: 1, Range: wbDist(r.DistKm)}
 		if r.DistKm >= 0 && r.DistKm <= scanGridKm {
@@ -795,7 +910,7 @@ func (app *Application) wbFillDScan(ctx context.Context, v *workbenchView, d *ds
 	for _, h := range v.Types {
 		cr := classN[h.Class]
 		if cr == nil {
-			cr = &wbClassRow{Class: h.Class, Role: h.Role}
+			cr = &wbClassRow{Class: h.Class, RoleKey: h.RoleKey}
 			classN[h.Class] = cr
 			classOrder = append(classOrder, h.Class)
 		}
@@ -812,21 +927,18 @@ func (app *Application) wbFillDScan(ctx context.Context, v *workbenchView, d *ds
 		cr.Off = cr.N - cr.Grid
 		v.Classes = append(v.Classes, *cr)
 	}
-	sort.SliceStable(v.Classes, func(i, j int) bool {
-		if v.Classes[i].N != v.Classes[j].N {
-			return v.Classes[i].N > v.Classes[j].N
-		}
-		return v.Classes[i].Class < v.Classes[j].Class
+	slices.SortStableFunc(v.Classes, func(a, b wbClassRow) int {
+		return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Class, b.Class))
 	})
 
-	app.wbFillHullDrawers(ctx, v)
+	app.wbFillHullDetails(ctx, v)
 }
 
-// wbFillHullDrawers builds each table type's drawer from stored
-// data: slot layout, warp, mass and sensor from the type's
+// wbFillHullDetails builds what the inspector shows of each type from
+// stored data: slot layout, warp, mass and sensor from the type's
 // stored dogma attributes (one batched read), its SDE
 // description, and its instances in this scan.
-func (app *Application) wbFillHullDrawers(ctx context.Context, v *workbenchView) {
+func (app *Application) wbFillHullDetails(ctx context.Context, v *workbenchView) {
 	if len(v.Types) == 0 {
 		return
 	}
@@ -846,7 +958,7 @@ func (app *Application) wbFillHullDrawers(ctx context.Context, v *workbenchView)
 		logging.Warnf("workbench: type attributes: %v", err)
 	}
 	for _, h := range v.Types {
-		d := wbHullDrawer{TypeID: h.TypeID, Title: h.Name, Class: h.Class, Role: h.Role,
+		d := wbHullDetail{Part: wbPart("hull", h.TypeID), TypeID: h.TypeID, Title: h.Name, Class: h.Class, Role: h.Role,
 			Caps: wbCaps(h.Class), Instances: h.Instances}
 		if a := attrs[h.TypeID]; a != nil {
 			hi, med, low, rig := int(a[14]), int(a[13]), int(a[12]), int(a[1137])
@@ -874,7 +986,7 @@ func (app *Application) wbFillHullDrawers(ctx context.Context, v *workbenchView)
 		} else if t, err := app.queries.GetSDEType(ctx, h.TypeID); err == nil {
 			d.Desc = strings.TrimSpace(t.Description)
 		}
-		v.HullDrawers = append(v.HullDrawers, d)
+		v.HullDetails = append(v.HullDetails, d)
 	}
 }
 
@@ -891,25 +1003,7 @@ func wbKg(m float64) string {
 	return out.String() + " kg"
 }
 
-// --- Box 3, the local panel, pilot drawers ---------------------------------
-
-// wbFacts joins a pilot row's stored facts into its meta line.
-func wbFacts(p *wbPilot) string {
-	var parts []string
-	if p.Sec != "" {
-		parts = append(parts, "sec "+p.Sec)
-	}
-	if p.Age != "" {
-		parts = append(parts, p.Age)
-	}
-	if p.History != "" {
-		parts = append(parts, p.History)
-	}
-	if p.Kills != "" {
-		parts = append(parts, p.Kills)
-	}
-	return strings.Join(parts, " · ")
-}
+// --- The local panel, the pilots' details ----------------------------------
 
 // wbBucketWord names a standing bucket the way the page speaks
 // of it; the buckets are channelStanding's.
@@ -956,7 +1050,7 @@ func (app *Application) wbDossiers(ctx context.Context, ids []int64) map[int64]*
 	// The page of records is sorted and bounded in SQL
 	// (ORDER BY + LIMIT): the handler reads about a page of
 	// rows, not the full matching set truncated in Go.
-	sort.Slice(ids, func(a, b int) bool { return ids[a] < ids[b] })
+	slices.Sort(ids)
 	rows, err := app.queries.ListPilotRecordsByIDs(ctx, db.ListPilotRecordsByIDsParams{
 		CharacterIds: ids, MaxRows: wbDossierCap,
 	})
@@ -986,6 +1080,45 @@ func (app *Application) wbDossiers(ctx context.Context, ids []int64) map[int64]*
 	return out
 }
 
+// settle fills what a pilot's settled record knows; page is the report's.
+func (p *wbPilot) settle(d *wbDossier, page string) {
+	if d == nil {
+		return
+	}
+	p.Detail = wbOpen(page, wbPart("pilot", p.ID))
+	p.Sec = strconv.FormatFloat(d.sec, 'f', 1, 64)
+	if d.ageOK {
+		p.Age = wbAge(d.ageDays)
+		p.Young = d.ageDays < 90
+	}
+	p.Recent = d.joinDays >= 0 && d.joinDays <= 7
+}
+
+// wbPilotPicks are the choices over the pilots. New faces need every
+// pilot's record: over some of them the counts would understate.
+func wbPilotPicks(pilots []wbPilot, allSettled bool) []*wbPick {
+	n := map[string]int{}
+	for _, p := range pilots {
+		n[p.Bucket]++
+		if p.Young {
+			n["young"]++
+		}
+		if p.Recent {
+			n["recent"]++
+		}
+	}
+	standing := newWbPick("standing", "Standing", "Any standing", len(pilots))
+	for _, b := range []string{"hostile", "neutral", "friendly", "unknown"} {
+		standing.add(b, wbBucketTitle(b), n[b])
+	}
+	faces := newWbPick("flag", "New faces", "New or not", len(pilots))
+	if allSettled {
+		faces.add("young", "Under 90 days old", n["young"])
+		faces.add("recent", "Joined under 7 days ago", n["recent"])
+	}
+	return wbPicks(standing, faces)
+}
+
 // wbAge words a dossier age the way the roster shows it.
 func wbAge(days int) string {
 	if days < 365 {
@@ -994,8 +1127,7 @@ func wbAge(days int) string {
 	return strconv.FormatFloat(float64(days)/365.25, 'f', 1, 64) + "y"
 }
 
-// wbFillLocal fills box 3's roster side, the local panel and the
-// pilot drawers: from the report's roster reading when it has
+// wbFillLocal fills the local panel and the pilots' details: from the report's roster reading when it has
 // one, else from the pilots its analysis named.
 func (app *Application) wbFillLocal(ctx context.Context, v *workbenchView, channelID, systemID int64, analysis *intelanalyze.Analysis, local *localReading, names *killNames) {
 	now := time.Now()
@@ -1026,7 +1158,7 @@ func (app *Application) wbFillLocal(ctx context.Context, v *workbenchView, chann
 			b := st.ofLocal(lp)
 			buckets[lp.ID] = b
 			counts[b]++
-			p := &wbPilot{ID: lp.ID, Name: lp.Name, Bucket: wbBucketWord(b)}
+			p := &wbPilot{ID: lp.ID, Name: lp.Name, Bucket: wbBucketWord(b), Standing: wbBucketTitle(wbBucketWord(b))}
 			// Corp line from the reading, tickers from the
 			// pilot's own settled record where it has one.
 			cn := corpName[lp.CorpID]
@@ -1057,25 +1189,14 @@ func (app *Application) wbFillLocal(ctx context.Context, v *workbenchView, chann
 					}
 				}
 			}
-			if d != nil {
-				p.Sec = strconv.FormatFloat(d.sec, 'f', 1, 64)
-				if d.ageOK {
-					p.Age = wbAge(d.ageDays)
-					p.Young = d.ageDays < 90
-				}
-				if n := len(d.payload.History); n > 0 {
-					p.History = fmt.Sprintf("%d corps in history", n)
-				}
-				p.Recent = d.joinDays >= 0 && d.joinDays <= 7
-			}
+			p.settle(d, v.Href)
+			p.KillHere = lp.LastSystem == systemID && !lp.LastKill.IsZero() && now.Sub(lp.LastKill) <= 7*24*time.Hour
 			if lp.Kills > 0 {
-				p.Kills = fmt.Sprintf("%d kills", lp.Kills)
-				if lp.LastSystem > 0 {
+				p.Kills = humanize.Plural(int(lp.Kills), "kill")
+				if lp.LastSystem > 0 && !p.KillHere {
 					p.Kills += " · last in " + names.system(lp.LastSystem).Name
 				}
 			}
-			p.KilledHere = lp.LastSystem == systemID && !lp.LastKill.IsZero() && now.Sub(lp.LastKill) <= 7*24*time.Hour
-			p.Facts = wbFacts(p)
 			byID[lp.ID] = p
 			v.AllPilots = append(v.AllPilots, *p)
 		}
@@ -1084,20 +1205,7 @@ func (app *Application) wbFillLocal(ctx context.Context, v *workbenchView, chann
 			v.Hostile, v.Friendly = counts[bucketHostile], counts[bucketFriendly]
 			v.Neutral, v.Unclass = counts[bucketNeutral], counts[bucketUnknown]
 		}
-		// Dossier coverage decides the flag chips: a count over
-		// a partial set would understate, so the chips show
-		// only when every pilot's record is on file.
-		if len(dossiers) == len(local.Pilots) {
-			v.FlagsKnown = true
-			for _, p := range v.AllPilots {
-				if p.Young {
-					v.YoungAlts++
-				}
-				if p.Recent {
-					v.RecentJoins++
-				}
-			}
-		}
+		v.PilotPicks = wbPilotPicks(v.AllPilots, len(dossiers) == len(local.Pilots))
 		// Alliance sections, in the reading's own order; a
 		// corporation outside any alliance is its own section,
 		// and any pilot no group claims falls into a last one.
@@ -1136,12 +1244,20 @@ func (app *Application) wbFillLocal(ctx context.Context, v *workbenchView, chann
 					sec.Badge, sec.BadgeKey = wbBucketTitle(word), word
 				}
 			}
-			if len(corps) > 0 {
+			for i := range sec.Pilots {
+				if sec.Pilots[i].Bucket == sec.BadgeKey {
+					sec.Pilots[i].Standing = ""
+				}
+				if len(corps) == 1 {
+					sec.Pilots[i].CorpLine = ""
+				}
+			}
+			if len(corps) > 1 || (len(corps) == 1 && corps[0] != sec.Name) {
 				shown := corps
 				if len(shown) > 2 {
 					shown = shown[:2]
 				}
-				sec.CorpLine = fmt.Sprintf("%d Corp(s): %s", len(corps), strings.Join(shown, ", "))
+				sec.CorpLine = humanize.Plural(len(corps), "corp") + ": " + strings.Join(shown, ", ")
 			}
 			v.Alliances = append(v.Alliances, sec)
 		}
@@ -1179,7 +1295,7 @@ func (app *Application) wbFillLocal(ctx context.Context, v *workbenchView, chann
 		if len(rest) > 0 {
 			mkSection("Unallied / Independent", rest)
 		}
-		app.wbPilotDrawers(v, local.Pilots, dossiers, buckets, names)
+		v.fillPilotDetails(dossiers, buckets)
 		return
 	}
 
@@ -1199,7 +1315,7 @@ func (app *Application) wbFillLocal(ctx context.Context, v *workbenchView, chann
 				b = bucketFriendly
 			}
 			buckets[ap.ID] = b
-			p := wbPilot{ID: ap.ID, Name: ap.Name, Bucket: wbBucketWord(b)}
+			p := wbPilot{ID: ap.ID, Name: ap.Name, Bucket: wbBucketWord(b), Standing: wbBucketTitle(wbBucketWord(b))}
 			if d := dossiers[ap.ID]; d != nil {
 				if d.payload.Corp.Name != "" {
 					p.CorpLine = d.payload.Corp.Name
@@ -1210,42 +1326,28 @@ func (app *Application) wbFillLocal(ctx context.Context, v *workbenchView, chann
 						p.CorpLine += " • " + d.payload.Alliance.Ticker
 					}
 				}
-				p.Sec = strconv.FormatFloat(d.sec, 'f', 1, 64)
-				if d.ageOK {
-					p.Age = wbAge(d.ageDays)
-					p.Young = d.ageDays < 90
-				}
-				if n := len(d.payload.History); n > 0 {
-					p.History = fmt.Sprintf("%d corps in history", n)
-				}
-				p.Recent = d.joinDays >= 0 && d.joinDays <= 7
 			}
-			p.Facts = wbFacts(&p)
+			p.settle(dossiers[ap.ID], v.Href)
 			v.AllPilots = append(v.AllPilots, p)
 		}
-		app.wbPilotDrawers(v, nil, dossiers, buckets, names)
+		v.PilotPicks = wbPilotPicks(v.AllPilots, len(dossiers) == len(analysis.Pilots))
+		v.fillPilotDetails(dossiers, buckets)
 		return
 	}
 	v.NoLocal = true
 }
 
-// wbPilotDrawers builds the dossier drawer for each pilot whose
-// settled record is on file. sightings, when given, are the
-// roster reading's own per-pilot kill sightings.
-func (app *Application) wbPilotDrawers(v *workbenchView, sightings []localPilot, dossiers map[int64]*wbDossier, buckets map[int64]int, names *killNames) {
-	sight := map[int64]localPilot{}
-	for _, lp := range sightings {
-		sight[lp.ID] = lp
-	}
-	now := time.Now()
+// fillPilotDetails builds what the inspector shows of each pilot whose
+// settled record is on file. Their kills follow when one is opened
+// (pilotRecord).
+func (v *workbenchView) fillPilotDetails(dossiers map[int64]*wbDossier, buckets map[int64]int) {
 	for i := range v.AllPilots {
 		p := &v.AllPilots[i]
 		d := dossiers[p.ID]
 		if d == nil {
 			continue
 		}
-		p.HasDrawer = true
-		dr := wbPilotDrawer{ID: p.ID, Name: p.Name, Sec: strconv.FormatFloat(d.sec, 'f', 2, 64),
+		dr := wbPilotDetail{Part: wbPart("pilot", p.ID), ID: p.ID, Name: p.Name, Sec: strconv.FormatFloat(d.sec, 'f', 2, 64),
 			Standing: wbBucketTitle(wbBucketWord(buckets[p.ID]))}
 		if d.ageOK {
 			dr.AgeLine = fmt.Sprintf("%d days old", d.ageDays)
@@ -1268,20 +1370,35 @@ func (app *Application) wbPilotDrawers(v *workbenchView, sightings []localPilot,
 			}
 		}
 		dr.History = buildPilotHistoryViews(d.payload)
-		if lp, ok := sight[p.ID]; ok && lp.Kills > 0 {
-			dr.Sighting = fmt.Sprintf("%d kills on the board", lp.Kills)
-			if lp.LastSystem > 0 {
-				dr.Sighting += " · last in " + names.system(lp.LastSystem).Name
-			}
-			if !lp.LastKill.IsZero() {
-				dr.Sighting += " · " + ageText(now, lp.LastKill)
-			}
-		}
-		v.PilotDrawers = append(v.PilotDrawers, dr)
+		v.PilotDetails = append(v.PilotDetails, dr)
 	}
 }
 
-// --- Box 4 and the system view ----------------------------------------------
+// pilotRecord is what is on record of a pilot's doings, cut to what the
+// inspector shows. Of the intel channels it holds only the reader's own.
+func (app *Application) pilotRecord(ctx context.Context, id int64, name string) *pilotIntelView {
+	v := app.loadPilotIntel(ctx, id, name)
+	v.Ships = v.Ships[:min(len(v.Ships), 4)]
+	v.Systems = v.Systems[:min(len(v.Systems), 4)]
+	v.Companions = v.Companions[:min(len(v.Companions), 6)]
+	v.Recent = v.Recent[:min(len(v.Recent), 6)]
+	v.Reports = v.Reports[:min(len(v.Reports), 3)]
+	return v
+}
+
+// handleWorkbenchPilot is GET /intel/workbench/pilot/{characterID}: a
+// pilot's record for the inspector, which workbench.js loads when the
+// pilot is opened. It says nothing of the report they are in.
+func (app *Application) handleWorkbenchPilot(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "characterID"), 10, 64)
+	if err != nil || !plausibleCharacterID(id) {
+		http.NotFound(w, r)
+		return
+	}
+	app.RenderFragment(w, "intel_workbench.html", "wb-pilot-record", app.pilotRecord(r.Context(), id, ""))
+}
+
+// --- The system view --------------------------------------------------------
 
 func (app *Application) wbFillSystem(ctx context.Context, v *workbenchView, systemID int64, names *killNames) {
 	if stats, err := app.queries.GetSystemActivityStats(ctx, systemID); err == nil {
@@ -1289,15 +1406,16 @@ func (app *Application) wbFillSystem(ctx context.Context, v *workbenchView, syst
 		v.Jumps1h = stats.Jumps1h
 		v.ShipPod = fmt.Sprintf("%d / %d", stats.ShipKills1h, stats.PodKills1h)
 		v.NPC1h = stats.NpcKills1h
+		v.LastHour = fmt.Sprintf("%s, %s and %s killed in the last hour", humanize.Plural(int(stats.Jumps1h), "jump"), humanize.Plural(int(stats.ShipKills1h), "ship"), humanize.Plural(int(stats.PodKills1h), "pod"))
 	}
 	if sov, err := app.queries.GetSystemSovereignty(ctx, systemID); err == nil {
 		switch {
 		case sov.AllianceID > 0:
-			v.Sov = "Sov: " + names.alliance(sov.AllianceID)
+			v.Sov = names.alliance(sov.AllianceID)
 		case sov.CorporationID > 0:
-			v.Sov = "Sov: " + names.corp(sov.CorporationID)
+			v.Sov = names.corp(sov.CorporationID)
 		case sov.FactionID > 0 && sov.FactionName != "":
-			v.Sov = "Sov: " + sov.FactionName
+			v.Sov = sov.FactionName
 		}
 	}
 	neighbours, err := app.queries.ListSDESystemNeighbours(ctx, systemID)
@@ -1320,11 +1438,8 @@ func (app *Application) wbFillSystem(ctx context.Context, v *workbenchView, syst
 		}
 		v.Gates = append(v.Gates, g)
 	}
-	sort.SliceStable(v.Gates, func(i, j int) bool {
-		if v.Gates[i].Jumps != v.Gates[j].Jumps {
-			return v.Gates[i].Jumps > v.Gates[j].Jumps
-		}
-		return v.Gates[i].Name < v.Gates[j].Name
+	slices.SortStableFunc(v.Gates, func(a, b wbGate) int {
+		return cmp.Or(cmp.Compare(b.Jumps, a.Jumps), cmp.Compare(a.Name, b.Name))
 	})
 }
 
@@ -1436,15 +1551,12 @@ func (app *Application) wbFillDiffSets(v *workbenchView, curRes *scanResult, cur
 			left = append(left, wbDelta{Name: n, N: p.N - c.N, Dir: "left"})
 		case c.Known && p.Known && c.Grid != p.Grid:
 			grid = append(grid, wbDelta{Name: n, Dir: "grid",
-				Text: fmt.Sprintf("on grid %d → %d", p.Grid, c.Grid)})
+				Text: fmt.Sprintf("%d on grid, %d before", c.Grid, p.Grid)})
 		}
 	}
 	byN := func(ds []wbDelta) {
-		sort.SliceStable(ds, func(i, j int) bool {
-			if ds[i].N != ds[j].N {
-				return ds[i].N > ds[j].N
-			}
-			return ds[i].Name < ds[j].Name
+		slices.SortStableFunc(ds, func(a, b wbDelta) int {
+			return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Name, b.Name))
 		})
 	}
 	byN(added)
@@ -1468,7 +1580,7 @@ func (app *Application) wbFillDiffSets(v *workbenchView, curRes *scanResult, cur
 		}
 	}
 	byName := func(ds []wbPilotDelta) {
-		sort.SliceStable(ds, func(i, j int) bool { return ds[i].Name < ds[j].Name })
+		slices.SortStableFunc(ds, func(a, b wbPilotDelta) int { return cmp.Compare(a.Name, b.Name) })
 	}
 	byName(joined)
 	byName(departed)

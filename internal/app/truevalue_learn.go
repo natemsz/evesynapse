@@ -54,7 +54,7 @@ package app
 
 import (
 	"math"
-	"sort"
+	"slices"
 	"time"
 
 	"github.com/natemsz/xgoboost"
@@ -119,14 +119,8 @@ func tvSampleWeight(s tvContractSample, now time.Time) float64 {
 	case tvSampleVanished:
 		w, halfLife, floor = tvVanishedWeight, tvVanishedHalfLife, tvVanishedFloor
 	}
-	age := now.Sub(s.at)
-	if age < 0 {
-		age = 0
-	}
-	decay := math.Pow(0.5, float64(age)/float64(halfLife))
-	if decay < floor {
-		decay = floor
-	}
+	age := max(now.Sub(s.at), 0)
+	decay := max(math.Pow(0.5, float64(age)/float64(halfLife)), floor)
 	return w * decay
 }
 
@@ -191,14 +185,12 @@ type tvShipFamilyFit struct {
 	logFactor  float64
 	factorOK   bool
 
-	hasBacktest bool
-	holdoutN    int
-	maeFactor   float64
-	maeModel    float64
+	maeFactor float64
+	maeModel  float64
 }
 
 // tvLearnFamily fits and tests one family's correction,
-// mirroring abyssalLearnFamily: the backtest trains on the
+// mirroring abyssalLearnModel: the backtest trains on the
 // older rows and judges on the newer ones, the model is used
 // only where it beat the factor by the margin, and the full
 // fit then serves every hull in the family.
@@ -221,11 +213,8 @@ func tvLearnFamily(in []tvLearnRow) *tvShipFamilyFit {
 	}
 
 	sorted := append([]tvLearnRow(nil), rows...)
-	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].Seen.Before(sorted[j].Seen) })
-	hold := int(math.Ceil(float64(len(sorted)) * tvLearnHoldout))
-	if hold < tvLearnMinHoldout {
-		hold = tvLearnMinHoldout
-	}
+	slices.SortStableFunc(sorted, func(a, b tvLearnRow) int { return a.Seen.Compare(b.Seen) })
+	hold := max(int(math.Ceil(float64(len(sorted))*tvLearnHoldout)), tvLearnMinHoldout)
 	if len(sorted)-hold < 2 {
 		return f
 	}
@@ -243,8 +232,6 @@ func tvLearnFamily(in []tvLearnRow) *tvShipFamilyFit {
 		errFactor = append(errFactor, weightedValue{v: math.Abs(r.Y - logF), w: r.W})
 		errModel = append(errModel, weightedValue{v: math.Abs(r.Y - pm), w: r.W})
 	}
-	f.hasBacktest = true
-	f.holdoutN = len(test)
 	f.maeFactor = abyssalWeightedQuantile(errFactor, 0.5)
 	f.maeModel = abyssalWeightedQuantile(errModel, 0.5)
 	if f.nEff < tvLearnMinNEff || f.maeModel >= tvLearnMargin*f.maeFactor {

@@ -1,9 +1,9 @@
 package app
 
-// Hermetic tests for the three-defect fix build: player structure
-// name resolution (queued, background, cache-only renders), the
-// four-state market-history section, and the planets scope-missing
-// classification of ESI 401s.
+// Hermetic tests for player structure name resolution (queued,
+// background, cache-only renders), the four states of the market
+// history section, and planets told apart when a 401 means a missing
+// scope.
 
 import (
 	"context"
@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/markethistory"
@@ -86,7 +87,7 @@ func TestStructureResolutionSuccessAndCacheOnlyRender(t *testing.T) {
 	ch.Scopes = "esi-universe.read_structures.v1 esi-skills.read_skills.v1"
 
 	const structureID = int64(1044752365771)
-	app.noteStructureIDs(ctx, structureID, 60003760 /* station: ignored */)
+	app.NoteStructureIDs(ctx, structureID, 60003760 /* station: ignored */)
 	row, err := q.GetStructureName(ctx, structureID)
 	if err != nil || row.State != esi.StructurePending {
 		t.Fatalf("queued row: %+v err=%v, want pending", row, err)
@@ -128,7 +129,7 @@ func TestStructureLookupWritesContext(t *testing.T) {
 	ch.Scopes = "esi-universe.read_structures.v1"
 
 	const structureID = int64(1044752365771)
-	app.noteStructureIDs(ctx, structureID)
+	app.NoteStructureIDs(ctx, structureID)
 	resolved, _ := app.resolveStructureNames(ctx, []db.Character{ch}, &fetchBudget{left: 120})
 	if resolved != 1 {
 		t.Fatalf("resolve: resolved=%d, want 1", resolved)
@@ -169,26 +170,21 @@ func TestStructureContextlessResolvedIsDue(t *testing.T) {
 		return ids
 	}
 	contains := func(ids []int64, id int64) bool {
-		for _, got := range ids {
-			if got == id {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(ids, id)
 	}
 
 	// A freshly resolved name with no context row is due: the
 	// backfill case (names resolved before lookups wrote context).
 	const bareID = int64(1044752365888)
 	if err := q.SetStructureName(ctx, db.SetStructureNameParams{
-		StructureID: bareID, Name: "Bare Name", State: esi.StructureResolved, Source: esi.StructureSourceESI, ResolvedAt: timeSet(now),
+		StructureID: bareID, Name: "Bare Name", State: esi.StructureResolved, Source: esi.StructureSourceESI, ResolvedAt: module.TimeSet(now),
 	}); err != nil {
 		t.Fatalf("seed bare resolved: %v", err)
 	}
 	// A freshly resolved name WITH context is not due.
 	const coveredID = int64(1044752365999)
 	if err := q.SetStructureName(ctx, db.SetStructureNameParams{
-		StructureID: coveredID, Name: "Covered Name", State: esi.StructureResolved, Source: esi.StructureSourceESI, ResolvedAt: timeSet(now),
+		StructureID: coveredID, Name: "Covered Name", State: esi.StructureResolved, Source: esi.StructureSourceESI, ResolvedAt: module.TimeSet(now),
 	}); err != nil {
 		t.Fatalf("seed covered resolved: %v", err)
 	}
@@ -235,17 +231,17 @@ func TestStructureRenderZeroOutbound(t *testing.T) {
 	const structureID = int64(1044752365771)
 	if err := q.SetStructureName(ctx, db.SetStructureNameParams{
 		StructureID: structureID, Name: "Jita Holding", State: esi.StructureResolved, Source: esi.StructureSourceESI,
-		ResolvedAt: timeSet(time.Now().UTC()),
+		ResolvedAt: module.TimeSet(time.Now().UTC()),
 	}); err != nil {
 		t.Fatalf("seed structure name: %v", err)
 	}
 	if name := app.orderLocation(ctx, structureID, 30000142); name != "Jita Holding" {
 		t.Fatalf("orderLocation: %q, want Jita Holding", name)
 	}
-	if title := app.locationTitle(ctx, structureID, "structure"); title != "Jita Holding" {
+	if title := app.LocationTitle(ctx, structureID, "structure"); title != "Jita Holding" {
 		t.Fatalf("locationTitle: %q, want Jita Holding", title)
 	}
-	if title := app.econLocationTitle(ctx, 1044752365772); title != "Structure #1044752365772" {
+	if title := app.EconLocationTitle(ctx, 1044752365772); title != "Structure #1044752365772" {
 		t.Fatalf("econLocationTitle unknown structure: %q, want fallback", title)
 	}
 	if got := transport.calls.Load(); got != 0 {
@@ -265,7 +261,7 @@ func TestStructureResolutionNegativeCache(t *testing.T) {
 	ch.Scopes = "esi-universe.read_structures.v1"
 
 	const structureID = int64(1044752365999)
-	app.noteStructureIDs(ctx, structureID)
+	app.NoteStructureIDs(ctx, structureID)
 	resolved, _ := app.resolveStructureNames(ctx, []db.Character{ch}, &fetchBudget{left: 120})
 	if resolved != 0 {
 		t.Fatalf("403 resolve: resolved=%d, want 0", resolved)
@@ -280,10 +276,10 @@ func TestStructureResolutionNegativeCache(t *testing.T) {
 	if transport.callCount() != calls {
 		t.Fatalf("fresh negative was re-asked: calls %d → %d", calls, transport.callCount())
 	}
-	// Past structureMissingWindow it is due again.
-	stale := time.Now().UTC().Add(-(structureMissingWindow + time.Hour))
+	// Past module.StructureMissingWindow it is due again.
+	stale := time.Now().UTC().Add(-(module.StructureMissingWindow + time.Hour))
 	if err := q.SetStructureName(ctx, db.SetStructureNameParams{
-		StructureID: structureID, Name: "", State: esi.StructureMissing, Source: esi.StructureSourceESI, ResolvedAt: timeSet(stale),
+		StructureID: structureID, Name: "", State: esi.StructureMissing, Source: esi.StructureSourceESI, ResolvedAt: module.TimeSet(stale),
 	}); err != nil {
 		t.Fatalf("backdate miss: %v", err)
 	}
@@ -305,7 +301,7 @@ func TestStructureResolutionRenameRefreshAndScopeGate(t *testing.T) {
 
 	// No scope on the login: the queue waits, nothing is fetched.
 	const structureID = int64(1044752365771)
-	app.noteStructureIDs(ctx, structureID)
+	app.NoteStructureIDs(ctx, structureID)
 	resolved, _ := app.resolveStructureNames(ctx, []db.Character{ch}, &fetchBudget{left: 120})
 	if resolved != 0 || transport.callCount() != 0 {
 		t.Fatalf("unscoped resolve: resolved=%d calls=%d, want 0/0", resolved, transport.callCount())
@@ -315,7 +311,7 @@ func TestStructureResolutionRenameRefreshAndScopeGate(t *testing.T) {
 	// present.
 	stale := time.Now().UTC().Add(-31 * 24 * time.Hour)
 	if err := q.SetStructureName(ctx, db.SetStructureNameParams{
-		StructureID: structureID, Name: "Old Name", State: esi.StructureResolved, Source: esi.StructureSourceESI, ResolvedAt: timeSet(stale),
+		StructureID: structureID, Name: "Old Name", State: esi.StructureResolved, Source: esi.StructureSourceESI, ResolvedAt: module.TimeSet(stale),
 	}); err != nil {
 		t.Fatalf("seed stale name: %v", err)
 	}
@@ -494,7 +490,7 @@ func TestHistoryFailedFirstWantDoesNotStarveOthers(t *testing.T) {
 	}
 }
 
-// itemPageApp builds the market item page fixture: a signed-in
+// seedItemPage builds the market item page fixture: a signed-in
 // user and SDE type 34 (Tritanium) so /market/?type=34 renders.
 func seedItemPage(t *testing.T, app *Application, q *db.Queries) *http.Cookie {
 	t.Helper()
@@ -620,7 +616,7 @@ func TestHistoryChartRowWindow(t *testing.T) {
 	app, _, q := buildCorpTestApp(t, transport)
 	ctx := context.Background()
 	now := time.Now().UTC()
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		day := now.AddDate(0, 0, -i).Format(markethistory.DateLayout)
 		if err := q.UpsertMarketHistory(ctx, db.UpsertMarketHistoryParams{
 			RegionID: 10000002, TypeID: 34, Date: day, Average: 10,
@@ -660,7 +656,7 @@ func TestHistorySectionNeverBlank(t *testing.T) {
 	}
 
 	// Settled empty: worker completed the fetch, zero rows.
-	app.recordMarketFetch(ctx, "history_10000002_34", fetchStateOK, "")
+	app.recordMarketFetch(ctx, "history_10000002_34", module.FetchStateOK, "")
 	item = &marketItem{TypeID: 34, RegionID: 10000002, RegionName: "The Forge"}
 	app.attachHistory(ctx, item, 34, 10000002, 0, nil)
 	if item.HistoryState != markethistory.StateEmpty {

@@ -35,7 +35,7 @@
      of the intel section: kills, losses and ISK open the pilot's
      killboard, the last sighting its kill. */}}
 {{define "pilot-tiles"}}
-<div class="l-tiles l-tiles--fit pi-stats">
+<div class="l-split pi-stats">
   <a class="l-stat" href="/intel/kills/?character={{.CharacterID}}"><span class="l-stat-label">Kills</span><span class="l-stat-value">{{.Kills}}</span>{{if .Solo}}<span class="l-stat-sub">{{.Solo}} solo</span>{{end}}</a>
   <a class="l-stat" href="/intel/kills/?character={{.CharacterID}}"><span class="l-stat-label">Losses</span><span class="l-stat-value">{{.Losses}}</span></a>
   {{if .ISK}}<a class="l-stat" href="/intel/kills/?character={{.CharacterID}}"><span class="l-stat-label">ISK destroyed</span><span class="l-stat-value">{{.ISK}}</span></a>{{end}}
@@ -44,7 +44,7 @@
   {{if .Gang}}<div class="l-stat"><span class="l-stat-label">Typical gang size</span><span class="l-stat-value">{{.Gang}}</span></div>{{end}}
   {{if .LastActive}}<div class="l-stat"><span class="l-stat-label">Last active</span><span class="l-stat-value text">{{.LastActive}}</span></div>{{end}}
   {{else}}
-  {{with .LastSeen}}<a class="l-stat" href="/intel/kill/{{.KillmailID}}/"><span class="l-stat-label">Last seen</span><span class="l-stat-value text"><span class="sec sec-{{.SecTier}}">{{.SecText}}</span> {{.System}}</span><span class="l-stat-sub">{{.Ago}}{{if .Flew}} in a {{.Flew}}{{end}}{{if .Lost}} · lost a {{.Ship}}{{end}}</span></a>{{end}}
+  {{with .LastSeen}}<a class="l-stat" href="/intel/kill/{{.KillmailID}}/"><span class="l-stat-label">Last seen</span><span class="l-stat-value text">{{secBadge .SecText .SecTier}} {{.System}}</span><span class="l-stat-sub">{{.Ago}}{{if .Flew}} in a {{.Flew}}{{end}}{{if .Lost}} · lost a {{.Ship}}{{end}}</span></a>{{end}}
   {{end}}
 </div>
 {{end}}
@@ -60,12 +60,11 @@
   {{template "pilot-tiles" .}}
   <div class="pi-cols">
     {{if .Ships}}<div class="l-panel pi-panel"><h3>Flies</h3><ol class="pi-bars">{{range .Ships}}<li><span class="pi-bar {{geo "w" .Pct}}"></span><img src="https://images.evetech.net/types/{{.ID}}/icon?size=32" alt="" width="20" height="20" loading="lazy"><span class="pi-n">{{.Name}}</span><span class="pi-c">{{if .Text}}{{.Text}}{{else}}{{.N}}{{end}}</span></li>{{end}}</ol></div>{{end}}
-    {{if .Systems}}<div class="l-panel pi-panel"><h3>Hunts in</h3><ol class="pi-bars">{{range .Systems}}<li><span class="pi-bar {{geo "w" .Pct}}"></span><span class="pi-n"><span class="sec sec-{{.SecTier}}">{{.SecText}}</span> <a href="/map/?system={{.ID}}">{{.Name}}</a></span><span class="pi-c">{{.N}} <small class="muted">{{.Ago}}</small></span></li>{{end}}</ol></div>{{end}}
+    {{if .Systems}}<div class="l-panel pi-panel"><h3>Hunts in</h3><ol class="pi-bars">{{range .Systems}}<li><span class="pi-bar {{geo "w" .Pct}}"></span><span class="pi-n">{{secBadge .SecText .SecTier}} {{systemLink .ID .Name}}{{mapJump .ID .Name}}</span><span class="pi-c">{{.N}} <small class="muted">{{.Ago}}</small></span></li>{{end}}</ol></div>{{end}}
   </div>
   {{if .Hours}}<div class="l-panel pi-panel">
-    <h3>Active hours <small class="muted">{{.Peak}}</small></h3>
-    <ol class="pi-hours" aria-label="Kills by hour, EVE time">{{range .Hours}}<li title="{{printf "%02d" .Hour}}:00 EVE · {{.N}}"><span class="pi-hour {{geo "h" .Pct}}"></span></li>{{end}}</ol>
-    <p class="pi-hours-axis muted"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></p>
+    <h3>Active hours{{with .Peak}} <small class="muted">Most active {{.}}</small>{{end}}</h3>
+    {{template "hours" .Hours}}
   </div>{{end}}
   {{if .Companions}}<div class="l-panel pi-panel">
     <h3>Flies with <small class="muted">latest 200 kills</small></h3>
@@ -73,7 +72,7 @@
   </div>{{end}}
   {{if .Recent}}<div class="l-panel pi-panel">
     <h3>Latest kills and losses <a class="pi-more" href="/intel/kills/?character={{.CharacterID}}">All</a></h3>
-    <ul class="pi-kills">{{range .Recent}}<li class="{{if .Lost}}lost{{end}}"><a href="/intel/kill/{{.KillmailID}}/"><img src="https://images.evetech.net/types/{{.ShipTypeID}}/icon?size=32" alt="" width="24" height="24" loading="lazy"> {{if .Lost}}Lost a {{.Ship}}{{else}}Killed a {{.Ship}}{{end}}</a> <small class="muted"><span class="sec sec-{{.SecTier}}">{{.SecText}}</span> {{.System}} · {{.Ago}}{{if .Value}} · {{.Value}}{{end}}</small></li>{{end}}</ul>
+    <ul class="pi-kills">{{range .Recent}}<li class="{{if .Lost}}lost{{end}}"><a href="/intel/kill/{{.KillmailID}}/"><img src="https://images.evetech.net/types/{{.ShipTypeID}}/icon?size=32" alt="" width="24" height="24" loading="lazy"> {{if .Lost}}Lost a {{.Ship}}{{else}}Killed a {{.Ship}}{{end}}</a> <small class="muted">{{secBadge .SecText .SecTier}} {{systemLink .SystemID .System}}{{mapJump .SystemID .System}} {{.Ago}}{{if .Value}} · {{.Value}}{{end}}</small></li>{{end}}</ul>
   </div>{{end}}
   {{else}}
   <div class="l-panel"><p class="muted">No public kills or losses on our killboard in the last 90 days.</p></div>
@@ -91,10 +90,10 @@
     <button type="submit" class="btn small">Watch</button>
   </form>{{end}}
   {{if .Reports}}<div class="pi-sub"><h3>Named in your channels <small class="muted">last 7 days</small></h3>
-    <ul class="pi-kills">{{range .Reports}}<li><span class="sec sec-{{.SecTier}}">{{.SecText}}</span> <strong>{{.System}}</strong> {{.Text}} <small class="muted">{{.Channel}} · {{.By}} · {{.Ago}}</small></li>{{end}}</ul>
+    <ul class="pi-kills">{{range .Reports}}<li>{{secBadge .SecText .SecTier}} {{systemLink .SystemID .System}}{{mapJump .SystemID .System}} {{.Text}} <small class="muted">{{.Channel}} · {{.By}} · {{.Ago}}</small></li>{{end}}</ul>
   </div>{{end}}
   {{if .Scans}}<div class="pi-sub"><h3>In your local scans</h3>
-    <ul class="pi-kills">{{range .Scans}}<li><a href="/intel/scan/{{.ID}}/">{{if .System}}<span class="sec sec-{{.SecTier}}">{{.SecText}}</span> {{.System}}{{else}}Local scan{{end}}</a> <small class="muted">{{.Ago}}</small></li>{{end}}</ul>
+    <ul class="pi-kills">{{range .Scans}}<li><a href="/intel/scan/{{.ID}}/">{{if .System}}{{secBadge .SecText .SecTier}} {{.System}}{{else}}Local scan{{end}}</a> <small class="muted">{{.Ago}}</small></li>{{end}}</ul>
   </div>{{end}}
   {{if not (or .Watched .CanWatch .Reports .Scans)}}<p class="muted">Nothing in your channels or scans names this pilot. <a href="/intel/channels/">Intel Channels</a></p>{{end}}
   </div>
@@ -113,7 +112,7 @@
 {{end}}
 
 {{define "pilot-body"}}
-<div class="l-panel l-focus pilot-record" data-poll-state="{{.State}}"{{if eq .State "loading"}} data-live-region data-poll-url="/pilot/fragment?character={{.CharacterID}}{{if .OwnerPreview}}&amp;view=public{{end}}"{{end}}{{if eq .State "ready"}} data-title-text="{{.Name}}"{{end}}>
+<div class="l-panel pilot-record" data-poll-state="{{.State}}"{{if eq .State "loading"}} data-live-region data-poll-url="/pilot/fragment?character={{.CharacterID}}{{if .OwnerPreview}}&amp;view=public{{end}}"{{end}}{{if eq .State "ready"}} data-title-text="{{.Name}}"{{end}}>
 
 {{if eq .State "missing"}}
 <p><small>EVE has no public record for that character.</small></p>

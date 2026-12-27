@@ -38,8 +38,7 @@ func TestWallpaperFirstPaintUnderlay(t *testing.T) {
 	// landing.css (linked only by the landing template, after
 	// bg.css) restores the sunrise art with its thumb underlay
 	// and never escalates to the wide tiers, the art sits
-	// dimmed, blurred, and veiled there (see also
-	// TestLandingMockupFidelity).
+	// dimmed, blurred, and veiled there.
 	landingRaw, err := fs.ReadFile(staticFS, "static/landing.css")
 	if err != nil {
 		t.Fatalf("read landing.css: %v", err)
@@ -122,16 +121,15 @@ func TestNoNestedBlurInsidePageGlass(t *testing.T) {
 		}
 		return string(raw)
 	}
-	bg := read("bg.css")
+	style := read("style.css")
 	for _, want := range []string{
 		".page-body:not(:has(.home-grid)) .btn.btn-quiet,",
 		".notify-menu .btn.btn-quiet {",
 	} {
-		if !strings.Contains(bg, want) {
-			t.Errorf("bg.css is missing the quiet-pill flatten rule %q", want)
+		if !strings.Contains(style, want) {
+			t.Errorf("style.css is missing the quiet-pill flatten rule %q", want)
 		}
 	}
-	style := read("style.css")
 	if !strings.Contains(style, ".page-body:not(:has(.home-grid)) .ok,") ||
 		!strings.Contains(style, ".page-body:not(:has(.home-grid)) .notice {") {
 		t.Error("style.css lost the alert-bar flatten rule inside the page panel")

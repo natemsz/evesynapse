@@ -9,9 +9,6 @@ import (
 	"evesynapse/internal/esi"
 )
 
-// assetCharLink is one entry of the Assets page character switcher.
-type assetCharLink = module.CharLink
-
 // assetRow is one item stack in a location table.
 type assetRow struct {
 	Name     string
@@ -28,7 +25,7 @@ type assetRow struct {
 type assetLocation struct {
 	ID         int64 // the location's id: the place's key in page links
 	Title      string
-	Loc        placeRef // Title classified for the link policy
+	Loc        module.PlaceRef // Title classified for the link policy
 	Items      []assetRow
 	MoreStacks int // stacks hidden past the per-location cap
 	Stacks     int // every stack in the place, nested ones included
@@ -47,7 +44,7 @@ const maxAssetRowsPerLocation = 25
 //   - extraTitles names locations from outside the place cache,
 //     the corp's own structures, which the corp assets endpoint
 //     reports as location_type "item"/"other" with no structure
-//     label, so the structure IDs must be recognised explicitly;
+//     label, so the structure IDs must be recognized explicitly;
 //   - nameOverrides replaces type names with player-given item
 //     names for singletons (named ships, renamed containers).
 func (app *Application) buildAssetLocationsWith(ctx context.Context, items []esi.Asset, extraTitles map[int64]string, nameOverrides map[int64]string) []assetLocation {
@@ -93,10 +90,10 @@ func (app *Application) buildAssetLocationsWith(ctx context.Context, items []esi
 	}
 
 	locations := make([]assetLocation, 0, len(byLoc))
-	placeMemo := make(map[int64]placeRef)
+	placeMemo := make(map[int64]module.PlaceRef)
 	for locID, entries := range byLoc {
 		loc := assetLocation{ID: locID, Title: app.assetLocationTitle(ctx, locID, locType[locID], itemType, nameOf, extraTitles)}
-		loc.Loc = app.linkPlaceMemo(ctx, placeMemo, locID, loc.Title)
+		loc.Loc = app.LinkPlaceMemo(ctx, placeMemo, locID, loc.Title)
 		loc.Stacks = len(entries)
 
 		sorted := append([]esi.Asset(nil), entries...)
@@ -145,7 +142,7 @@ func (app *Application) buildAssetLocationsWith(ctx context.Context, items []esi
 // display title. Stations and systems come from the local caches; a
 // player structure shows its worker-resolved name, else "Structure
 // #<id>" unless extraTitles names it; an item inside another owned item
-// is labelled with the parent's type name.
+// is labeled with the parent's type name.
 func (app *Application) assetLocationTitle(ctx context.Context, locID int64, locType string, itemType map[int64]int64, nameOf func(int64) string, extraTitles map[int64]string) string {
 	if title, ok := extraTitles[locID]; ok {
 		return title
@@ -164,7 +161,7 @@ func (app *Application) assetLocationTitle(ctx context.Context, locID int64, loc
 		app.notePageWantFromContext(ctx, pageWantPlace, locID)
 		return fmt.Sprintf("System #%d", locID)
 	case "structure":
-		if name := app.resolvedStructureTitle(ctx, locID); name != "" {
+		if name := app.ResolvedStructureTitle(ctx, locID); name != "" {
 			return name
 		}
 		app.notePageWantFromContext(ctx, pageWantStructure, locID)

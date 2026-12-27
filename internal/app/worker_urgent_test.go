@@ -1,14 +1,14 @@
 package app
 
-// Hermetic tests for the current-page urgency pass:
+// Hermetic tests for what an open page is still waiting for:
 //
-//   - Contacts acceptance case: unresolved (including pre-90M)
+//   - Contacts: unresolved (including pre-90M)
 //     character contacts enqueue viewed-priority pilot wants,
 //     render a non-blank pending live region, and swap in the
 //     resolved pilot link once the worker stores the name,
 //     with zero outbound calls from pages, fragments, and the
 //     status endpoint throughout.
-//   - Contracts (the non-contacts page): an unresolved
+//   - Contracts: an unresolved
 //     counterparty label does the same via the generic label
 //     fragment.
 //   - The banner sync indicator's status endpoint reports the
@@ -22,6 +22,7 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -32,7 +33,7 @@ func settlePilotName(t *testing.T, q *db.Queries, characterID int64, name string
 	payload := `{"profile":{"name":"` + name + `"}}`
 	if err := q.SetPilotRecord(context.Background(), db.SetPilotRecordParams{
 		CharacterID: characterID, Payload: payload, State: pilotStateReady,
-		FetchedAt: timeSet(time.Now().UTC()),
+		FetchedAt: module.TimeSet(time.Now().UTC()),
 	}); err != nil {
 		t.Fatalf("set pilot record %d: %v", characterID, err)
 	}
@@ -219,7 +220,7 @@ func TestSDEDescriptionLocalFirstAndFallback(t *testing.T) {
 	// The fallback lands; the page serves it.
 	if err := q.SetTypeDetail(ctx, db.SetTypeDetailParams{
 		TypeID: 35, Description: "Text from the fallback fetch.",
-		FetchedAt: timeSet(time.Now().UTC()),
+		FetchedAt: module.TimeSet(time.Now().UTC()),
 	}); err != nil {
 		t.Fatalf("set type detail: %v", err)
 	}

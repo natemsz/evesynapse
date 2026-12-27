@@ -7,8 +7,6 @@
 package doctrines
 
 import (
-	"net/http"
-
 	"github.com/go-chi/chi/v5"
 
 	"evesynapse/internal/app/module"
@@ -33,20 +31,18 @@ var Module = module.Module{
 	Nav: []module.NavSection{{
 		Section: "corporation",
 		Entries: []module.NavEntry{
-			{Href: "/doctrines/", Label: "Doctrines", Pages: []string{"doctrines.html", "doctrine.html"}, After: "/corporations/killmails/"},
-			{Href: "/doctrines/fits/", Label: "Corporate Loadouts", Pages: []string{"corp_fits.html"}, After: "/doctrines/"},
+			{Href: "/doctrines/", Label: "Doctrines", Pages: []string{"doctrines.html", "doctrine.html"}, After: "/corporations/killmails/", PerOwner: true},
+			{Href: "/doctrines/fits/", Label: "Corporate Loadouts", Pages: []string{"corp_fits.html"}, After: "/doctrines/", PerOwner: true},
 		},
 	}, {
 		Section: "fleets",
 		Entries: []module.NavEntry{
-			{Href: "/doctrines/", Label: "Doctrines", Pages: []string{"doctrines.html", "doctrine.html"}, After: "/fleets/history/"},
-			{Href: "/doctrines/fits/", Label: "Loadouts", Pages: []string{"corp_fits.html"}, After: "/doctrines/"},
+			{Href: "/doctrines/", Label: "Doctrines", Pages: []string{"doctrines.html", "doctrine.html"}, After: "/fleets/history/", PerOwner: true},
+			{Href: "/doctrines/fits/", Label: "Loadouts", Pages: []string{"corp_fits.html"}, After: "/doctrines/", PerOwner: true},
 		},
 	}},
 	Routes: func(r chi.Router, deps module.Deps) {
-		h := func(f func(*mod, http.ResponseWriter, *http.Request)) http.HandlerFunc {
-			return func(w http.ResponseWriter, req *http.Request) { f(newMod(deps), w, req) }
-		}
+		h := module.Handlers(deps, newMod)
 		auth := r.With(deps.RequireAuth())
 		auth.Get("/doctrines/", h((*mod).handleDoctrines))
 		auth.Get("/doctrines/fits/", h((*mod).handleCorpFits))
@@ -58,6 +54,7 @@ var Module = module.Module{
 		r.With(deps.AnonPages()).Get("/doctrines/{doctrineID}", h((*mod).handleDoctrine))
 		auth.Post("/doctrines/{doctrineID}/save", h((*mod).handleDoctrineSave))
 		auth.Post("/doctrines/{doctrineID}/delete", h((*mod).handleDoctrineDelete))
+		auth.Post("/doctrines/fits/add", h((*mod).handleDoctrineFitAdd))
 		auth.Post("/doctrines/{doctrineID}/fits/add", h((*mod).handleDoctrineFitAdd))
 		auth.Post("/doctrines/{doctrineID}/fits/{fitID}/remove", h((*mod).handleDoctrineFitRemove))
 	},

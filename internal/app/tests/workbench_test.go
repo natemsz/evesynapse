@@ -144,8 +144,8 @@ func TestWorkbenchReportPage(t *testing.T) {
 		"1DQ1-A", "Catch",
 		"Sabre", "Guardian", "Interdictors / HICs", "Mobile Warp Disruptor",
 		"Wb Pilot One", "Wb Pilot Two", "Fixture Alliance", "Fixture Corp [FIXC]",
-		"2 corps in history", "Young alt",
-		"+ Added:", "Joined",
+		"Corporation History", "Under 90 days old",
+		"1 more, 2 on grid now", "Joined",
 		"WB-GATE", "148",
 		"Paste a scan",
 	)

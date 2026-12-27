@@ -4,9 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"evesynapse/internal/app/module"
 	"fmt"
-	json "github.com/goccy/go-json"
+	"maps"
 	"math"
 	"net/url"
 	"slices"
@@ -15,11 +14,15 @@ import (
 	"sync/atomic"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
-	"github.com/jackc/pgx/v5"
+	"evesynapse/internal/standing"
 )
 
 // ---------------------------------------------------------------------------
@@ -99,7 +102,7 @@ type notifyKind struct {
 	DigestOnly bool
 }
 
-// notifyKinds is every kind, in the order the settings page lists them.
+// coreNotifyKinds is every kind, in the order the settings page lists them.
 var coreNotifyKinds = []notifyKind{
 	{ID: notifyWatch, Title: "Watch list alerts", Module: "market_public", Standing: true, Account: true},
 	{ID: notifyMarket, Title: "Market changes on watched items and baskets", Module: "market_public", Account: true},
@@ -208,7 +211,7 @@ func (c *notifyCollector) add(ev notifyEvent) {
 	}
 	c.keys[ev.Key] = true
 	if len(ev.Title) > notifyTitleMax {
-		ev.Title = clip(ev.Title, notifyTitleMax) + "…"
+		ev.Title = module.Clip(ev.Title, notifyTitleMax) + "…"
 	}
 	c.events = append(c.events, ev)
 }
@@ -259,7 +262,7 @@ func (app *Application) notifySkillEvents(ctx context.Context, c *notifyCollecto
 	id := b.ch.CharacterID
 	src := c.source(notifySkill, id)
 	for _, e := range b.queue {
-		finish, ok := parseRFC3339(e.FinishDate)
+		finish, ok := module.ParseRFC3339(e.FinishDate)
 		if !ok || finish.After(now) {
 			continue
 		}
@@ -308,7 +311,7 @@ func (app *Application) notifyCalendarEvents(c *notifyCollector, b *charSnaps, n
 	id := b.ch.CharacterID
 	src := c.source(notifyCalendar, id)
 	for _, ev := range b.calendar {
-		at, ok := parseRFC3339(ev.EventDate)
+		at, ok := module.ParseRFC3339(ev.EventDate)
 		if !ok || at.Before(now) {
 			continue
 		}
@@ -370,7 +373,7 @@ func (app *Application) notifyPIEvents(ctx context.Context, c *notifyCollector, 
 			if pin.ExtractorDetails == nil {
 				continue
 			}
-			expiry, ok := parseRFC3339(pin.ExpiryTime)
+			expiry, ok := module.ParseRFC3339(pin.ExpiryTime)
 			if !ok || expiry.After(now) {
 				continue
 			}
@@ -396,7 +399,7 @@ func (app *Application) notifyIndustryEvents(ctx context.Context, c *notifyColle
 	for _, j := range b.jobs {
 		done := j.Status == "ready"
 		if j.Status == "active" {
-			if end, ok := parseRFC3339(j.EndDate); ok && !end.After(now) {
+			if end, ok := module.ParseRFC3339(j.EndDate); ok && !end.After(now) {
 				done = true
 			}
 		}
@@ -503,7 +506,7 @@ func contractLapsed(c esi.Contract, now time.Time) bool {
 	if c.Status != "outstanding" || c.AcceptorID != 0 {
 		return false
 	}
-	expired, ok := parseRFC3339(c.DateExpired)
+	expired, ok := module.ParseRFC3339(c.DateExpired)
 	return ok && !expired.After(now)
 }
 
@@ -560,7 +563,7 @@ func (app *Application) notifyCampEvents(ctx context.Context, c *notifyCollector
 	online := false
 	for _, b := range bundles {
 		var on esi.Online
-		if at, ok := app.snapAt(ctx, b.ch.CharacterID, esi.SnapOnline, &on); ok && on.Online && now.Sub(at) <= campOnlineFresh {
+		if at, ok := app.loadSnapshotAt(ctx, b.ch.CharacterID, esi.SnapOnline, &on); ok && on.Online && now.Sub(at) <= campOnlineFresh {
 			online = true
 			break
 		}
@@ -589,10 +592,10 @@ func (app *Application) notifyCampEvents(ctx context.Context, c *notifyCollector
 }
 
 // watchAlertCooldown is how long a watch's alert holds in its
-// direction. A 7-day move hovers around a threshold for days, and
-// every crossing used to alert again; now the same direction alerts
-// again inside the week only when the value has moved a further full
-// threshold past where it alerted. A reversal alerts at once.
+// direction. A 7-day move hovers around a threshold for days, so the
+// same direction alerts again inside the week only when the value has
+// moved a further full threshold past where it alerted. A reversal
+// alerts at once.
 const watchAlertCooldown = 7 * 24 * time.Hour
 
 // watchAlertDue reports whether a watch whose 7-day move is past its
@@ -633,7 +636,7 @@ func (app *Application) notifyWatchEvents(ctx context.Context, c *notifyCollecto
 		pct := m.Chg7
 		// Stale or missing sweep data says nothing: no alert, and the
 		// last alert stands as it was.
-		if !m.Has7 || absFloat(pct) < e.ThresholdPct {
+		if !m.Has7 || math.Abs(pct) < e.ThresholdPct {
 			continue
 		}
 		dir, way := int16(1), "up"
@@ -676,11 +679,7 @@ func abyssalWatchSearchURL(w db.AbyssalWatch) string {
 	if len(w.RollBands) > 0 {
 		var bands map[string][2]float64
 		if err := json.Unmarshal(w.RollBands, &bands); err == nil && len(bands) > 0 {
-			keys := make([]string, 0, len(bands))
-			for k := range bands {
-				keys = append(keys, k)
-			}
-			slices.Sort(keys)
+			keys := slices.Sorted(maps.Keys(bands))
 			for _, k := range keys {
 				b := bands[k]
 				lo := int(math.Round(b[0] * 100))
@@ -922,12 +921,7 @@ func briefingCardKindFor(kind string) (string, bool) {
 
 // cardOff reports whether a kind's briefing card is switched off.
 func (p notifyPrefs) cardOff(kind string) bool {
-	for _, id := range p.CardsOff {
-		if id == kind {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(p.CardsOff, kind)
 }
 
 // campSystemsMax bounds how many systems the gate camp alerts watch:
@@ -936,12 +930,7 @@ const campSystemsMax = 10
 
 // watchesCampSystem reports whether a system is already watched.
 func (p notifyPrefs) watchesCampSystem(id int64) bool {
-	for _, watched := range p.CampSystems {
-		if watched == id {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(p.CampSystems, id)
 }
 
 // undercutDigestHours are the frequencies the undercut digest can
@@ -949,22 +938,12 @@ func (p notifyPrefs) watchesCampSystem(id int64) bool {
 var undercutDigestHours = []int{0, 1, 6, 24}
 
 func validUndercutDigestHours(n int) bool {
-	for _, allowed := range undercutDigestHours {
-		if n == allowed {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(undercutDigestHours, n)
 }
 
 // channelOff reports whether a delivery channel is switched off.
 func (p notifyPrefs) channelOff(id string) bool {
-	for _, off := range p.OffChannels {
-		if off == id {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(p.OffChannels, id)
 }
 
 // offChannels builds the stored channel list from two switches, in a
@@ -981,22 +960,12 @@ func offChannels(inAppOn, desktopOn bool) []string {
 }
 
 func (p notifyPrefs) off(kind string) bool {
-	for _, id := range p.Off {
-		if id == kind {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(p.Off, kind)
 }
 
 // offFor reports whether kind is switched off for one character.
 func (p notifyPrefs) offFor(kind string, characterID int64) bool {
-	for _, id := range p.OffFor[kind] {
-		if id == characterID {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(p.OffFor[kind], characterID)
 }
 
 // silent reports whether an event is one the user asked not to hear
@@ -1020,13 +989,7 @@ func (app *Application) notifyPrefsFor(ctx context.Context, userID int64) notify
 
 // storeNotifyPrefs saves an account's settings.
 func (app *Application) storeNotifyPrefs(ctx context.Context, userID int64, prefs notifyPrefs) error {
-	blob, err := json.Marshal(prefs)
-	if err != nil {
-		return err
-	}
-	return app.queries.UpsertWidgetConfig(ctx, db.UpsertWidgetConfigParams{
-		UserID: userID, WidgetID: notifyConfigID, Config: string(blob), UpdatedAt: time.Now().UTC(),
-	})
+	return app.storeConfig(ctx, userID, notifyConfigID, prefs)
 }
 
 // ---------------------------------------------------------------------------
@@ -1081,7 +1044,7 @@ func (app *Application) notifyAccounts(ctx context.Context, characters []db.Char
 			logging.Errorf("notify: prune seen keys: %v", err)
 		}
 		if err := app.queries.PruneNotifications(ctx, db.PruneNotificationsParams{
-			ReadBefore:    timeSet(now.Add(-notifyReadKeep)),
+			ReadBefore:    module.TimeSet(now.Add(-notifyReadKeep)),
 			CreatedBefore: now.Add(-notifyUnreadKeep),
 		}); err != nil {
 			logging.Errorf("notify: prune notifications: %v", err)
@@ -1232,12 +1195,7 @@ var notifyReminderMinutes = []int{10, 15, 30, 60, 120}
 const defaultReminderMinutes = 30
 
 func validReminderMinutes(n int) bool {
-	for _, allowed := range notifyReminderMinutes {
-		if n == allowed {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(notifyReminderMinutes, n)
 }
 
 // reminderLead is how long before an op starts the account is
@@ -1252,15 +1210,15 @@ func (p notifyPrefs) reminderLead() time.Duration {
 // fleetOwnersOfUser lists the owners an account's working characters
 // belong to, which characters belong to each, and the characters
 // themselves, from stored data.
-func (app *Application) fleetOwnersOfUser(ctx context.Context, userID int64) ([]orgOwner, map[string][]int64, map[int64]bool, error) {
+func (app *Application) fleetOwnersOfUser(ctx context.Context, userID int64) ([]standing.Owner, map[string][]int64, map[int64]bool, error) {
 	rows, err := app.queries.ListWorkingCharacterCorporationsByUser(ctx, userID)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	var owners []orgOwner
+	var owners []standing.Owner
 	members := map[string][]int64{}
 	mine := make(map[int64]bool, len(rows))
-	note := func(owner orgOwner, character int64) {
+	note := func(owner standing.Owner, character int64) {
 		key := owner.Key()
 		if _, known := members[key]; !known {
 			owners = append(owners, owner)
@@ -1273,14 +1231,14 @@ func (app *Application) fleetOwnersOfUser(ctx context.Context, userID int64) ([]
 		if row.CorporationID == 0 {
 			continue
 		}
-		note(orgOwner{Kind: ownerCorporation, ID: row.CorporationID}, row.CharacterID)
+		note(standing.Owner{Kind: standing.OwnerCorporation, ID: row.CorporationID}, row.CharacterID)
 		alliance, known := alliances[row.CorporationID]
 		if !known {
-			alliance, _ = app.corpAlliance(ctx, row.CorporationID)
+			alliance, _ = app.CorpAlliance(ctx, row.CorporationID)
 			alliances[row.CorporationID] = alliance
 		}
 		if alliance != 0 {
-			note(orgOwner{Kind: ownerAlliance, ID: alliance}, row.CharacterID)
+			note(standing.Owner{Kind: standing.OwnerAlliance, ID: alliance}, row.CharacterID)
 		}
 	}
 	places, err := app.queries.ListCommunityMembershipsByUser(ctx, userID)
@@ -1289,15 +1247,15 @@ func (app *Application) fleetOwnersOfUser(ctx context.Context, userID int64) ([]
 	}
 	for _, place := range places {
 		mine[place.CharacterID] = true
-		note(orgOwner{Kind: ownerCommunity, ID: place.CommunityID}, place.CharacterID)
+		note(standing.Owner{Kind: standing.OwnerCommunity, ID: place.CommunityID}, place.CharacterID)
 	}
 	return owners, members, mine, nil
 }
 
 // fleetSourceParts names an owner in a notification baseline. A
 // corporation keeps the bare id its baselines were stored under.
-func fleetSourceParts(owner orgOwner) []any {
-	if owner.Kind == ownerCorporation {
+func fleetSourceParts(owner standing.Owner) []any {
+	if owner.Kind == standing.OwnerCorporation {
 		return []any{owner.ID}
 	}
 	return []any{owner.Kind, owner.ID}
@@ -1341,17 +1299,17 @@ func (app *Application) fleetsMemberMaySee(ctx context.Context, userID int64, op
 
 // settledOwnerName is an owner's name where it is already known, or ""
 // so a stored title never carries a placeholder.
-func (app *Application) settledOwnerName(ctx context.Context, owner orgOwner) string {
+func (app *Application) settledOwnerName(ctx context.Context, owner standing.Owner) string {
 	switch owner.Kind {
-	case ownerCorporation:
-		if name, settled := app.resolvedCorpName(ctx, owner.ID); settled {
+	case standing.OwnerCorporation:
+		if name, settled := app.ResolvedCorpName(ctx, owner.ID); settled {
 			return name
 		}
-	case ownerAlliance:
+	case standing.OwnerAlliance:
 		if name, ok := app.resolvedAllianceName(ctx, owner.ID); ok {
 			return name
 		}
-	case ownerCommunity:
+	case standing.OwnerCommunity:
 		if community, err := app.queries.GetCommunity(ctx, owner.ID); err == nil {
 			return community.Name
 		}
@@ -1407,7 +1365,7 @@ func (app *Application) notifyOpEvents(ctx context.Context, c *notifyCollector, 
 		}
 	}
 	names := map[string]string{}
-	forOwner := func(owner orgOwner) string {
+	forOwner := func(owner standing.Owner) string {
 		name, known := names[owner.Key()]
 		if !known {
 			name = app.settledOwnerName(ctx, owner)
@@ -1434,7 +1392,7 @@ func (app *Application) notifyOpEvents(ctx context.Context, c *notifyCollector, 
 			Kind: notifyOp, CharacterID: recipient, Source: plannedSource[owner.Key()],
 			Key:   fmt.Sprintf("op|%d", op.ID),
 			Title: fmt.Sprintf("New fleet%s: %s, %s", forOwner(owner), op.Title, op.StartsAt.UTC().Format("Jan 2 15:04")),
-			URL:   opURL(op.ID),
+			URL:   module.OpURL(op.ID),
 		})
 	}
 
@@ -1502,7 +1460,7 @@ func (app *Application) notifyOpEvents(ctx context.Context, c *notifyCollector, 
 			// reminded of again at its new time.
 			Key:   fmt.Sprintf("opremind|%d|%d", op.ID, op.StartsAt.Unix()),
 			Title: fmt.Sprintf("Fleet%s starts at %s EVE time: %s", forOwner(owner), op.StartsAt.UTC().Format("15:04"), op.Title),
-			URL:   opURL(op.ID),
+			URL:   module.OpURL(op.ID),
 		})
 	}
 }

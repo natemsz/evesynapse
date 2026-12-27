@@ -68,7 +68,7 @@ func TestNotifyIndustryFollowsItsSwitch(t *testing.T) {
 	}
 }
 
-// contractFixture seeds one contract snapshot for the fixture
+// contractFixturePass seeds one contract snapshot for the fixture
 // character and runs the pass.
 func contractFixturePass(t *testing.T, f *notifyFixture, contracts []esi.Contract, now time.Time) int {
 	t.Helper()

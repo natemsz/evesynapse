@@ -1,10 +1,10 @@
 /* pilot.css -- the pilot page (pilot.html, intel_pilot.go,
  * pilot_intel.go) on the layout framework: the activity figures
- * are .l-tiles under the page head, the record, the employment
- * history and each intel block are .l-panel. Bars take their widths
- * from data-w (scans.js); losses are red, as on the killboard. */
+ * are an .l-split under the Activity heading, the record, the employment
+ * history and each intel block are .l-panel. Losses are red, as on the
+ * killboard. */
 
-.pi { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; --pi-loss: #d0453a; }
+.pi { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .pi h2 { margin: 0 0 var(--space-2); }
 
 .pi h3 { margin: 0 0 var(--space-2); display: flex; align-items: baseline; gap: 0.5rem; }
@@ -22,16 +22,16 @@
 .prof-id .portrait { flex: none; border-radius: var(--r-md); }
 .prof-facts { flex: 1 1 18rem; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .prof-name { margin: 0; overflow-wrap: anywhere; }
+.prof-corps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: var(--space-2) var(--space-4); margin: 0; padding: 0; list-style: none; }
+.prof-corps + .prof-corps { margin-top: var(--space-2); }
 /* Descriptions are the owner's markup: long unbroken runs wrap
  * inside the panel instead of widening the page. */
 .prof-record .mailbody, .pilot-record .mailbody { overflow-wrap: anywhere; min-width: 0; }
 .prof-record .mailbody *, .pilot-record .mailbody * { max-width: 100%; }
 .pi-title { margin: 0; }
+/* The rail's figures are short, so they grow faster than elsewhere. */
+.pi-stats { --l-stat-fit: 13cqw; }
 
-/* The activity figures: two tiles a row in the rail and on a
- * phone, more on a wide stacked page. A rail tile is narrow, so its
- * figures grow faster than the framework's do. */
-.pi-stats { --l-tile: 9rem; --fs-stat: var(--fs-2xl); --l-stat-fit: 17cqw; }
 .pilot-record h2, .pilot-employment h2 { margin: var(--space-4) 0 var(--space-2); }
 .pilot-employment h2 { margin-top: 0; }
 
@@ -43,19 +43,13 @@
 .pi-n { position: relative; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pi-c { position: relative; flex: none; color: var(--text-bright); font-variant-numeric: tabular-nums; }
 
-/* Active hours: 24 columns, the busiest full height. */
-.pi-hours { display: grid; grid-template-columns: repeat(24, 1fr); align-items: end; gap: 2px; height: 3.5rem; margin: 0; padding: 0; list-style: none; }
-.pi-hours li { position: relative; height: 100%; border-radius: 2px; background: var(--row-alt); }
-.pi-hour { position: absolute; inset: auto 0 0 0; border-radius: 2px; background: var(--accent); }
-.pi-hours-axis { display: flex; justify-content: space-between; margin: 0.2rem 0 0; font-size: var(--fs-2xs); }
-
 .pi-mates, .pi-kills { margin: 0; padding: 0; list-style: none; }
 .pi-mates { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.3rem 1rem; }
 .pi-mates li, .pi-kills li { padding: 0.2rem 0; font-size: var(--fs-sm); }
 .pi-mates img, .pi-kills img { vertical-align: middle; border-radius: 50%; }
 .pi-kills img { border-radius: var(--r-xs); }
 .pi-kills li + li { border-top: 1px solid var(--box-edge); }
-.pi-kills li.lost a { color: var(--pi-loss); }
+.pi-kills li.lost a { color: var(--bad); }
 
 .pi-watched { margin: 0; }
 .pi-unwatch { display: flex; flex-wrap: wrap; gap: 0.4rem; }
@@ -96,5 +90,5 @@
 
 @container page (width < 40rem) {
   .pi-cols { grid-template-columns: minmax(0, 1fr); }
-  .pi-hours { height: 2.6rem; }
+  .pi { --l-hours-h: 2.6rem; }
 }

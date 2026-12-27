@@ -1,10 +1,13 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -13,6 +16,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -56,10 +60,10 @@ func layoutExtractors(layout esi.PlanetLayout) []extractorInfo {
 			CycleTime:   pin.ExtractorDetails.CycleTime,
 			Heads:       len(pin.ExtractorDetails.Heads),
 		}
-		if t, ok := parseRFC3339(pin.ExpiryTime); ok {
+		if t, ok := module.ParseRFC3339(pin.ExpiryTime); ok {
 			info.Expiry, info.ExpiryOK = t, true
 		}
-		if t, ok := parseRFC3339(pin.InstallTime); ok {
+		if t, ok := module.ParseRFC3339(pin.InstallTime); ok {
 			info.Installed = t
 		}
 		out = append(out, info)
@@ -103,7 +107,7 @@ func layoutExpiry(layout esi.PlanetLayout, now time.Time) extractorExpiry {
 // loadPlanetLayout decodes one planet's stored layout snapshot.
 func (app *Application) loadPlanetLayout(ctx context.Context, characterID, planetID int64) (esi.PlanetLayout, bool) {
 	var layout esi.PlanetLayout
-	if !app.loadCorpSnapshot(ctx, characterID, esi.PlanetLayoutKind(planetID), &layout) {
+	if !app.LoadSnapshot(ctx, characterID, esi.PlanetLayoutKind(planetID), &layout) {
 		return esi.PlanetLayout{}, false
 	}
 	return layout, true
@@ -127,7 +131,7 @@ type piSummary struct {
 // colonies snapshot plus whichever layout snapshots have warmed.
 func (app *Application) characterPISummary(ctx context.Context, ch db.Character) piSummary {
 	var colonies esi.Colonies
-	if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapPlanets, &colonies) {
+	if !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapPlanets, &colonies) {
 		return piSummary{NotEnabled: app.piNotEnabled(ctx, ch)}
 	}
 	summary := piSummary{Known: true, Colonies: len(colonies)}
@@ -191,8 +195,8 @@ type factoryRow struct {
 type colonyRow struct {
 	Planet        string
 	System        string
-	SystemRef     placeRef // System classified for the link policy
-	Type          string   // planet type, display-cased
+	SystemRef     module.PlaceRef // System classified for the link policy
+	Type          string          // planet type, display-cased
 	Upgrade       int64
 	Pins          int64
 	Updated       string // last_update, formatted
@@ -218,7 +222,7 @@ type colonyRow struct {
 // planetsView is the Planets page body for one character.
 type planetsView struct {
 	CharacterName string
-	Colonies      econSectionState
+	Colonies      module.EconSectionState
 	Rows          []colonyRow
 	Selector      assetScopeSelector
 	Notes         []string
@@ -246,7 +250,6 @@ func (app *Application) handlePlanets(w http.ResponseWriter, r *http.Request) {
 		app.render(ctx, w, http.StatusOK, "planets.html", data)
 		return
 	}
-	data.PlanetsChars = links
 	_ = active
 
 	q := r.URL.Query()
@@ -292,16 +295,13 @@ func (app *Application) handlePlanets(w http.ResponseWriter, r *http.Request) {
 	}
 	view.Multi = scoped > 1
 	if len(view.Rows) > 0 || scoped == 0 {
-		view.Colonies = econSectionState{Loaded: true}
+		view.Colonies = module.EconSectionState{Loaded: true}
 	} else if len(view.Notes) == 0 && len(view.Warming) > 0 {
-		view.Colonies = econSectionState{Warming: true}
+		view.Colonies = module.EconSectionState{Warming: true}
 	}
 	// System, then planet: the way a pilot scans a PI alt.
-	sort.SliceStable(view.Rows, func(i, j int) bool {
-		if view.Rows[i].System != view.Rows[j].System {
-			return view.Rows[i].System < view.Rows[j].System
-		}
-		return view.Rows[i].Planet < view.Rows[j].Planet
+	slices.SortStableFunc(view.Rows, func(a, b colonyRow) int {
+		return cmp.Or(cmp.Compare(a.System, b.System), cmp.Compare(a.Planet, b.Planet))
 	})
 	view.Depth = 1
 	view.CloseHref = href(scope, "")
@@ -324,31 +324,31 @@ var planetTypeIDs = map[string]int64{
 
 // colonyRowsFor reads one character's colonies (and each colony's
 // stored layout) into display rows, and says why when it cannot.
-func (app *Application) colonyRowsFor(ctx context.Context, ch db.Character, now time.Time) (econSectionState, []colonyRow) {
+func (app *Application) colonyRowsFor(ctx context.Context, ch db.Character, now time.Time) (module.EconSectionState, []colonyRow) {
 	var colonies esi.Colonies
-	if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapPlanets, &colonies) {
+	if !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapPlanets, &colonies) {
 		if app.piNotEnabled(ctx, ch) {
-			return econSectionState{Note: "Planetary industry is not enabled for this character yet. Sign in again to re-link and approve the planetary scope. EVE's consent screen calls it “manage your planetary installations”; EveSynapse only ever reads your colonies."}, nil
+			return module.EconSectionState{Note: "Planetary industry is not enabled for this character yet. Sign in again to re-link and approve the planetary scope. EVE's consent screen calls it “manage your planetary installations”; EveSynapse only ever reads your colonies."}, nil
 		}
 		if state, _, found := app.corpKindState(ctx, ch.CharacterID, esi.SnapPlanets); found && state == fetchStateError {
 			note := "Colony data could not be loaded."
 			if app.isAdmin(ctx) {
 				note = "Colony data could not be loaded. See the Sync page for status."
 			}
-			return econSectionState{Note: note}, nil
+			return module.EconSectionState{Note: note}, nil
 		}
-		return econSectionState{Warming: true}, nil
+		return module.EconSectionState{Warming: true}, nil
 	}
 	rows := make([]colonyRow, 0, len(colonies))
 	for _, colony := range colonies {
 		row := colonyRow{
 			Planet:  app.planetDisplayName(ctx, colony.PlanetID),
-			System:  app.locationTitle(ctx, colony.SolarSystemID, "solar_system"),
-			Type:    displayPlanetType(colony.PlanetType),
+			System:  app.LocationTitle(ctx, colony.SolarSystemID, "solar_system"),
+			Type:    module.DisplayPlanetType(colony.PlanetType),
 			TypeKey: colony.PlanetType,
 			Upgrade: colony.UpgradeLevel,
 			Pins:    colony.NumPins,
-			Updated: formatFinish(colony.LastUpdate),
+			Updated: humanize.MomentOf(colony.LastUpdate),
 			Owner:   ch.Name,
 			OwnerID: ch.CharacterID,
 			Key:     strconv.FormatInt(ch.CharacterID, 10) + "-" + strconv.FormatInt(colony.PlanetID, 10),
@@ -357,7 +357,7 @@ func (app *Application) colonyRowsFor(ctx context.Context, ch db.Character, now 
 		if id, ok := planetTypeIDs[colony.PlanetType]; ok {
 			row.Image = "https://images.evetech.net/types/" + strconv.FormatInt(id, 10) + "/icon?size=64"
 		}
-		row.SystemRef = app.linkPlace(ctx, colony.SolarSystemID, row.System)
+		row.SystemRef = app.LinkPlace(ctx, colony.SolarSystemID, row.System)
 		layout, ok := app.loadPlanetLayout(ctx, ch.CharacterID, colony.PlanetID)
 		if !ok {
 			row.LayoutWarming = true
@@ -382,7 +382,7 @@ func (app *Application) colonyRowsFor(ctx context.Context, ch db.Character, now 
 		row.Schematics = strings.Join(made, ", ")
 		rows = append(rows, row)
 	}
-	return econSectionState{Loaded: true}, rows
+	return module.EconSectionState{Loaded: true}, rows
 }
 
 // colonyLayoutRows distills one layout into display rows: the
@@ -397,16 +397,16 @@ func (app *Application) colonyLayoutRows(ctx context.Context, layout esi.PlanetL
 			Product:       app.typeNameOrID(ctx, ex.ProductID),
 			ProductTypeID: ex.ProductID,
 			Qty:           esi.FormatInt(ex.QtyPerCycle),
-			Cycle:         humanDuration(time.Duration(ex.CycleTime) * time.Second),
+			Cycle:         humanize.Duration(time.Duration(ex.CycleTime) * time.Second),
 			Heads:         ex.Heads,
 		}
 		if ex.ExpiryOK {
-			row.Expires = formatFinish(ex.Expiry.UTC().Format(time.RFC3339))
+			row.Expires = humanize.Finish(ex.Expiry.UTC().Format(time.RFC3339))
 			row.FinishRaw = ex.Expiry.UTC().Format(time.RFC3339)
 			if ex.Expiry.Before(now) {
 				row.Expired = true
 			} else {
-				row.Left = "in " + humanDuration(time.Until(ex.Expiry))
+				row.Left = "in " + humanize.Duration(time.Until(ex.Expiry))
 			}
 		}
 		extractors = append(extractors, row)
@@ -427,7 +427,7 @@ func (app *Application) colonyLayoutRows(ctx context.Context, layout esi.PlanetL
 			if schematic, ok := app.esi.CachedSchematic(schematicID); ok && schematic.SchematicName != "" {
 				row.Schematic = schematic.SchematicName
 				if schematic.CycleTime > 0 {
-					row.Cycle = humanDuration(time.Duration(schematic.CycleTime) * time.Second)
+					row.Cycle = humanize.Duration(time.Duration(schematic.CycleTime) * time.Second)
 				}
 			} else {
 				row.Schematic = fmt.Sprintf("Schematic #%d", schematicID)
@@ -437,15 +437,11 @@ func (app *Application) colonyLayoutRows(ctx context.Context, layout esi.PlanetL
 			tally[app.typeNameOrID(ctx, pin.TypeID)]++
 		}
 	}
-	sort.Slice(factories, func(i, j int) bool { return factories[i].Schematic < factories[j].Schematic })
+	slices.SortFunc(factories, func(a, b factoryRow) int { return cmp.Compare(a.Schematic, b.Schematic) })
 
 	var others []string
 	if len(tally) > 0 {
-		names := make([]string, 0, len(tally))
-		for name := range tally {
-			names = append(names, name)
-		}
-		sort.Strings(names)
+		names := slices.Sorted(maps.Keys(tally))
 		for _, name := range names {
 			if tally[name] > 1 {
 				others = append(others, fmt.Sprintf("%s ×%d", name, tally[name]))
@@ -457,10 +453,6 @@ func (app *Application) colonyLayoutRows(ctx context.Context, layout esi.PlanetL
 	return extractors, factories, strings.Join(others, " · ")
 }
 
-// displayPlanetType renders ESI's lowercase planet-type enum the
-// way the game capitalizes it.
-func displayPlanetType(raw string) string { return module.DisplayPlanetType(raw) }
-
 // piNotEnabled reports whether PI is dark for this character
 // because its login lacks the planetary scope: known recorded
 // grants without the scope settle it on their own (the planner
@@ -468,7 +460,7 @@ func displayPlanetType(raw string) string { return module.DisplayPlanetType(raw)
 // unrecorded, a recorded colonies refusal says so. A character
 // that re-linked (scope present) is never flagged.
 func (app *Application) piNotEnabled(ctx context.Context, ch db.Character) bool {
-	if characterHasScope(ch, planetScope) {
+	if module.CharacterHasScope(ch, planetScope) {
 		return false
 	}
 	if len(scopeSet(ch.Scopes)) > 0 {

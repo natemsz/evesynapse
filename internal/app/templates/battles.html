@@ -10,14 +10,14 @@
      report's chart draws. */}}
 <div class="l-page bt">
   <div class="l-head">
-    <p class="prose">Fights read from your game logs, sent by Axon or added here, matched to their killmails. A whole fleet's battles are in <a href="/fleets/reports/">Fleet Reports</a>.</p>
+    <p class="prose">Fights read from your game logs, sent by Axon or added here, matched to their killmails. A whole fleet's battles are in <a href="/fleets/history/">Past Fleets</a>.</p>
   </div>
   {{with .Queue}}{{if or .Waiting .Results}}
   {{/* The account's game logs in the queue (battle_queue.go) and
        what the last hour's came to. battle.js asks every few
        seconds while one waits and reloads once none do. */}}
   <section class="l-panel bt-queue"{{if .Waiting}} data-bt-queue="{{len .Waiting}}"{{end}}>
-    <h2 class="bt-h">Game logs</h2>
+    <h2>Game logs</h2>
     <ul class="bt-qlist">
       {{range .Waiting}}<li class="bt-q bt-q-wait"><span class="bt-q-name">{{.Name}}</span> <span class="bt-q-state">{{if .Reading}}Reading{{else if .Ahead}}Waiting, {{.Ahead}} ahead{{else}}Next to be read{{end}}</span></li>{{end}}
       {{range .Results}}<li class="bt-q{{if .Failed}} bt-q-fail{{end}}"><span class="bt-q-name">{{if eq (len .IDs) 1}}<a href="/intel/fight/{{index .IDs 0}}/">{{.Name}}</a>{{else}}{{.Name}}{{end}}</span> <span class="bt-q-state">{{.Text}}</span> <time class="bt-dim" datetime="{{rfc3339 .At}}">{{.At.UTC.Format "15:04"}}</time></li>{{end}}
@@ -26,20 +26,20 @@
   {{end}}{{end}}
   {{if .Tiles}}
   {{template "battles-add" .}}
-  <div class="l-tiles bt-tiles">
+  <div class="l-split l-focus bt-tiles">
     {{range .Tiles}}<div class="l-stat bt-stat-{{.Tone}}"><span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span><span class="l-stat-sub">{{.Sub}}</span></div>{{end}}
   </div>
   <section class="l-panel bt-list">
     <div class="tw">
     <table class="bt-index" data-narrow="cards">
       <thead><tr>
-        <th>When (EVE)</th><th data-col="title">System</th><th>Pilot</th><th>Length</th><th>Result</th>{{if .InFleets}}<th>Fleet report</th>{{end}}<th class="num">Destroyed</th><th class="num">Lost</th><th class="bt-trend-h" data-col="extra">Activity</th>
+        <th>When (EVE)</th><th data-col="title">System</th><th>Pilot</th><th class="num">Length</th><th>Result</th>{{if .InFleets}}<th>Fleet report</th>{{end}}<th class="num">Destroyed</th><th class="num">Lost</th><th class="bt-trend-h" data-col="extra">Activity</th>
       </tr></thead>
       <tbody>
       {{range .Rows}}
       <tr>
         <td><a href="{{.Href}}"><time datetime="{{rfc3339 .At}}">{{.When}}</time></a></td>
-        <td>{{if .SystemName}}{{systemLink .SystemID .SystemName}}{{else}}<span class="bt-dim">Unplaced</span>{{end}}</td>
+        <td>{{if .SystemName}}{{if .SecKnown}}{{secBadge .SecText .SecTier}} {{end}}{{systemLink .SystemID .SystemName}}{{mapJump .SystemID .SystemName}}{{else}}<span class="bt-dim">Unplaced</span>{{end}}</td>
         <td>{{charLink $.Battles.Viewer .CharacterID .Listener}}</td>
         <td class="num">{{.Length}}</td>
         <td><a class="bt-result bt-result-{{.Outcome}}" href="{{.Href}}">{{.OutcomeText}}</a>{{if or .Kills .Losses}} <span class="bt-dim">{{.Kills}} / {{.Losses}}</span>{{end}}</td>
@@ -57,7 +57,7 @@
   <section class="l-panel bt-empty">
     <h2>No fights yet</h2>
     <p class="prose">Axon sends this page your game log while it runs. The site finds the fights with other players in it and keeps their damage, repairs, energy warfare and tackle, second by second. Without Axon, add a log below.</p>
-    <p><a class="btn" href="/intel/channels/#axon">Set up Axon</a></p>
+    <p><a class="btn" href="/intel/channels/?tab=axon">Set up Axon</a></p>
   </section>
   {{template "battles-add" .}}
   {{end}}
@@ -80,10 +80,10 @@
         <input id="bt-log" type="file" name="log" accept=".txt,.gz,text/plain">
       </label>
     </div>
-    <label class="bt-field" for="bt-paste"><span>Or paste part of one</span></label>
+    <label class="field" for="bt-paste"><span class="field-label">Or paste part of one</span></label>
     <textarea id="bt-paste" name="paste" rows="6" spellcheck="false" autocomplete="off" placeholder="[ 2026.11.04 12:00:05 ] (combat) 523 to Pilot[TICK](Vexor) - Heavy Pulse Laser II - Hits"></textarea>
     <div class="bt-add-row">
-      {{if .Pilots}}<label class="bt-field"><span>Pilot, for a paste without its header</span>
+      {{if .Pilots}}<label class="field"><span class="field-label">Pilot, for a paste without its header</span>
         <select name="character">{{range .Pilots}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}</select>
       </label>{{end}}
       <button type="submit" class="btn">Read log</button>

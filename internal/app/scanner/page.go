@@ -21,6 +21,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
 	"evesynapse/internal/tradefees"
@@ -33,34 +34,10 @@ const (
 	scannerMaxStatAge = 3 * 24 * time.Hour
 )
 
-type scannerSortChoice struct {
-	Value  string
-	Label  string
-	Active bool
-}
-
-var scannerSortOptions = []scannerSortChoice{
+var scannerSorts = module.Options{
 	{Value: scannerSortProfit, Label: "Net daily profit"},
 	{Value: scannerSortSpread, Label: "Net spread %"},
 	{Value: scannerSortCalm, Label: "Spread vs volatility"},
-}
-
-func normalizeScannerSort(s string) string {
-	switch s {
-	case scannerSortSpread, scannerSortCalm:
-		return s
-	default:
-		return scannerSortProfit
-	}
-}
-
-func scannerSortLabel(s string) string {
-	for _, o := range scannerSortOptions {
-		if o.Value == s {
-			return o.Label
-		}
-	}
-	return scannerSortOptions[0].Label
 }
 
 // scannerRow is one opportunity line, display-ready.
@@ -70,6 +47,8 @@ type scannerRow struct {
 	Station        module.PlaceRef
 	BestBuy        string // esi.FormatISK, the best buy order here
 	BestSell       string // esi.FormatISK, the best sell order here
+	BuyShort       string // BestBuy and BestSell for the opened row's two small boxes
+	SellShort      string
 	SpreadPct      string // "12.3%", net of broker fees and sales tax
 	SpreadEst      bool   // the station's fee is not on file, so the net spread used the NPC formula as an estimate
 	DailyVolume    string // esi.FormatInt, sold per day in the region
@@ -105,11 +84,11 @@ type scannerView struct {
 	Picker        module.RegionPicker
 	Sort          string // profit | spread | calm
 	SortLabel     string
-	Sorts         []scannerSortChoice
+	Sorts         module.Options
 	RankCol       string // table column highlight key: profit | spread | calm
 	MinISK        int64  // regional 7-day average ISK-traded/day floor
 	MinISKParam   string
-	MinISKChoices []markethistory.ISKFloorChoice
+	MinISKChoices module.Options
 	MinTrades     int64  // regional 7-day average trades/day floor
 	MinVolume     int64  // optional sold-per-day floor from ?minvol=
 	MinSpread     string // spread-% floor as typed (echoed in the form)
@@ -175,7 +154,7 @@ func (app *page) serveScannerCSV(w http.ResponseWriter, view *scannerView) {
 // recorded daily trades, averaged at
 // sweep time over the newest seven recorded days (the same
 // window the item page's trading snapshot uses). It is a
-// liquidity proxy: the column is labelled "sold per day in
+// liquidity proxy: the column is labeled "sold per day in
 // <region>" and the profit estimate is capped by what
 // actually trades, what sellers hold, and what buyers want,
 // whichever is smallest. Rows are priced typical against
@@ -221,22 +200,18 @@ func (app *page) buildScannerView(ctx context.Context, q map[string][]string) *s
 			minTrades = v
 		}
 	}
-	sortBy := normalizeScannerSort(module.QueryValue(q, "sort"))
-	sorts := make([]scannerSortChoice, len(scannerSortOptions))
-	for i, o := range scannerSortOptions {
-		sorts[i] = scannerSortChoice{Value: o.Value, Label: o.Label, Active: o.Value == sortBy}
-	}
+	sortBy := scannerSorts.Known(module.QueryValue(q, "sort"))
 
 	view := &scannerView{
 		RegionID:      regionID,
 		RegionName:    regionName,
 		Sort:          sortBy,
-		SortLabel:     scannerSortLabel(sortBy),
-		Sorts:         sorts,
+		SortLabel:     scannerSorts.Label(sortBy),
+		Sorts:         scannerSorts.Pick(sortBy),
 		RankCol:       sortBy,
 		MinISK:        minISK,
 		MinISKParam:   minISKParam,
-		MinISKChoices: markethistory.ISKFloorChoices(minISKParam),
+		MinISKChoices: module.PickISKFloor(minISKParam),
 		MinTrades:     minTrades,
 		MinVolume:     minVolume,
 		MinSpread:     strconv.FormatFloat(minSpread, 'f', -1, 64),
@@ -263,7 +238,7 @@ func (app *page) buildScannerView(ctx context.Context, q map[string][]string) *s
 		addFilter("minvol", fmt.Sprintf("Sold/day ≥ %d", minVolume))
 	}
 	for _, choice := range view.MinISKChoices {
-		if choice.Active && choice.Value != "auto" {
+		if choice.Selected && choice.Value != "auto" {
 			if choice.Value == "0" {
 				addFilter("minisk", "No ISK minimum")
 			} else {
@@ -296,7 +271,7 @@ func (app *page) buildScannerView(ctx context.Context, q map[string][]string) *s
 	}
 	view.HasData = true
 	view.Age = app.deps.AgeText(latest)
-	view.AsOf = "Prices as of " + latest.UTC().Format("Jan 2, 3:04 PM")
+	view.AsOf = "Prices as of " + humanize.Moment(latest)
 
 	typeNames := make(map[int64]string)
 	itemNameFor := func(typeID int64) string {
@@ -419,6 +394,8 @@ func (app *page) buildScannerView(ctx context.Context, q map[string][]string) *s
 			Station:        station,
 			BestBuy:        esi.FormatISK(execBuy),
 			BestSell:       esi.FormatISK(execSell),
+			BuyShort:       humanize.ISKCompact(execBuy),
+			SellShort:      humanize.ISKCompact(execSell),
 			SpreadPct:      fmt.Sprintf("%.1f%%", spreadPct),
 			SpreadEst:      estimated,
 			DailyVolume:    esi.FormatInt(int64(math.Round(vol))),

@@ -56,52 +56,6 @@ const (
 	StateValue = "value"
 )
 
-// ChangePct computes the percent change of a type's daily
-// average between the latest stored day and the day `days` before
-// it: (latest − base) / base × 100, where base is the stored day
-// nearest the target date. The nearest day must sit within a
-// tolerance window around the target (3 days for the 7-day move,
-// 5 for the 30-day), older aggregates have gaps, and bridging a
-// two-week hole with a "7-day change" would be a lie. Too little
-// history (one row, a zero base, or nothing near the target)
-// reports ok=false and the UI shows ", ".
-func ChangePct(rows []db.MarketHistory, days int) (float64, bool) {
-	if len(rows) < 2 {
-		return 0, false
-	}
-	latest := rows[len(rows)-1]
-	latestDate, err := time.Parse(DateLayout, latest.Date)
-	if err != nil || latest.Average <= 0 {
-		return 0, false
-	}
-	target := latestDate.AddDate(0, 0, -days)
-	tolerance := 3 * 24 * time.Hour
-	if days > 7 {
-		tolerance = 5 * 24 * time.Hour
-	}
-	var base *db.MarketHistory
-	var bestGap time.Duration
-	for i := range rows[:len(rows)-1] {
-		d, err := time.Parse(DateLayout, rows[i].Date)
-		if err != nil || rows[i].Average <= 0 {
-			continue
-		}
-		gap := d.Sub(target)
-		if gap < 0 {
-			gap = -gap
-		}
-		if base == nil || gap < bestGap {
-			r := rows[i]
-			base = &r
-			bestGap = gap
-		}
-	}
-	if base == nil || bestGap > tolerance {
-		return 0, false
-	}
-	return (latest.Average - base.Average) / base.Average * 100, true
-}
-
 // Stats summarizes stored rows: min/max/mean of the daily
 // average over the window, plus the latest day itself.
 type Stats struct {
@@ -128,22 +82,14 @@ func Sparkline(rows []db.MarketHistory) (points, area string, ok bool) {
 	if len(vals) < 2 {
 		return "", "", false
 	}
-	min, max := vals[0], vals[0]
-	for _, v := range vals[1:] {
-		if v < min {
-			min = v
-		}
-		if v > max {
-			max = v
-		}
-	}
-	span := max - min
+	low := slices.Min(vals)
+	span := slices.Max(vals) - low
 	var b strings.Builder
 	for i, v := range vals {
 		x := float64(i) / float64(len(vals)-1) * 100
 		y := 25.0
 		if span > 0 {
-			y = 25 - (v-min)/span*22
+			y = 25 - (v-low)/span*22
 		}
 		fmt.Fprintf(&b, "%.1f,%.1f ", x, y)
 	}
@@ -155,22 +101,17 @@ func Summarize(rows []db.MarketHistory) (Stats, bool) {
 	if len(rows) == 0 {
 		return Stats{}, false
 	}
-	min, max := math.Inf(1), math.Inf(-1)
+	low, high := math.Inf(1), math.Inf(-1)
 	var sum float64
 	for _, r := range rows {
-		if r.Average < min {
-			min = r.Average
-		}
-		if r.Average > max {
-			max = r.Average
-		}
+		low, high = min(low, r.Average), max(high, r.Average)
 		sum += r.Average
 	}
 	latest := rows[len(rows)-1]
 	return Stats{
 		Days:    len(rows),
-		Min:     esi.FormatISK(min),
-		Max:     esi.FormatISK(max),
+		Min:     esi.FormatISK(low),
+		Max:     esi.FormatISK(high),
 		Mean:    esi.FormatISK(sum / float64(len(rows))),
 		Latest:  esi.FormatISK(latest.Average),
 		LastDay: latest.Date,
@@ -199,7 +140,7 @@ func ChangeDirection(pct float64) string {
 // The chart. Hand-rolled SVG: the daily-average polyline sits in
 // the top band, daily volume bars rise from the baseline band
 // below it (a twin axis sharing the x scale), and the price axis
-// is labelled with the window's min/max. Everything scales from
+// is labeled with the window's min/max. Everything scales from
 // the rows, so flat data renders a midline, one day renders one
 // dot, and zero-volume days simply have no bar.
 // ---------------------------------------------------------------------------
@@ -227,7 +168,6 @@ type PriceChart struct {
 	Recent      []Day // newest first, capped at RecentChartDays
 	TopY        int   // y of the max-price line (price band top)
 	BaseY       int   // y of the min-price line (price band bottom)
-	MaxISK      string
 	MinISK      string
 	From        string // oldest date label
 	To          string // newest date label
@@ -266,7 +206,7 @@ type ChartOptions struct {
 	Values map[string]float64
 }
 
-// AxisTick is one labelled gridline on a price or volume
+// AxisTick is one labeled gridline on a price or volume
 // axis. Class carries the responsive tick role (the middle tick
 // is dropped first on narrow screens).
 type AxisTick struct {
@@ -470,7 +410,6 @@ func buildChart(rows []db.MarketHistory, display int, opts ChartOptions, legacy 
 		}
 		maxP, minP = maxP+pad, minP-pad
 	}
-	chart.MaxISK = esi.FormatISK(maxP)
 	chart.MinISK = esi.FormatISK(minP)
 	barTop := barBottom - barH
 	priceTick := func(value float64, y int, class string) AxisTick {
@@ -824,13 +763,7 @@ func barWidth(n int) int {
 		return 1
 	}
 	w := ChartWidth / (2 * n)
-	if w < 1 {
-		return 1
-	}
-	if w > 10 {
-		return 10
-	}
-	return w
+	return min(max(w, 1), 10)
 }
 
 // ---------------------------------------------------------------------------
@@ -864,9 +797,9 @@ type TraderStats struct {
 	WeekDir, MarginDir string
 }
 
-// changeDir is a signed percent's direction for the page's up/down
+// ChangeDir is a signed percent's direction for the page's up/down
 // colors, "" when it rounds to 0.0%.
-func changeDir(pct float64) string {
+func ChangeDir(pct float64) string {
 	switch {
 	case pct >= 0.05:
 		return "up"
@@ -921,7 +854,7 @@ func BuildTraderStats(rows []db.MarketHistory, paid PaidAverages, regionID int64
 			stats.WeekThin = true
 		} else if paid.PrevAvg7 > 0 {
 			pct := (paid.Avg7 - paid.PrevAvg7) / paid.PrevAvg7 * 100
-			stats.WeekChange, stats.WeekDir = FormatChangePct(pct), changeDir(pct)
+			stats.WeekChange, stats.WeekDir = FormatChangePct(pct), ChangeDir(pct)
 		}
 	}
 	if paid.Avg30 > 0 {
@@ -929,14 +862,14 @@ func BuildTraderStats(rows []db.MarketHistory, paid PaidAverages, regionID int64
 	}
 	if paid.Avg7 > 0 && paid.Avg30 > 0 {
 		pct := (paid.Avg7 - paid.Avg30) / paid.Avg30 * 100
-		stats.MATrend, stats.MATrendDir = FormatChangePct(pct), changeDir(pct)
+		stats.MATrend, stats.MATrendDir = FormatChangePct(pct), ChangeDir(pct)
 	}
 	if _, vol, ok := Window(rows, 7); ok {
 		stats.AvgVol7 = esi.FormatInt(int64(math.Round(vol)))
 	}
 	if bestSell > 0 && bestBuy > 0 {
 		m := tradefees.NetMarginPct(bestBuy, bestSell, broker, salesTax)
-		stats.MarginPct, stats.MarginDir = fmt.Sprintf("%.1f%%", m), changeDir(m)
+		stats.MarginPct, stats.MarginDir = fmt.Sprintf("%.1f%%", m), ChangeDir(m)
 	}
 	return stats
 }

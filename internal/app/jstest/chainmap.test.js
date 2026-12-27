@@ -134,7 +134,7 @@ function loadChainMap() {
   };
   global.__rafQueue = [];
   global.requestAnimationFrame = function (fn) { global.__rafQueue.push(fn); return 1; };
-  global.addEventListener = function () {};
+  global.EveSynapseContent = { whileHere() {} };
   delete global.ResizeObserver;
   const path = require.resolve("../static/chainmap.js");
   delete require.cache[path];

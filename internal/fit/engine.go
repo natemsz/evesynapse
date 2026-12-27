@@ -113,12 +113,12 @@ package fit
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
 	"math"
 	"slices"
-	"sort"
 	"strconv"
 
 	db "evesynapse/internal/db/sqlc"
@@ -225,7 +225,6 @@ const (
 	// group, so the engine only counts 68 as offensive drain.
 	AttrEnergyNeutralizerAmount = 97
 	AttrPowerTransferAmount     = 90
-	groupRemoteCapTransmitter   = 67
 	groupNosferatu              = 68
 	groupSmartbomb              = 72
 )
@@ -439,7 +438,7 @@ const (
 )
 
 // AttrMeta is one dgmAttributeTypes row reduced to what the
-// engine needs: stacking behaviour and the default value an
+// engine needs: stacking behavior and the default value an
 // attribute carries when no type row sets it.
 type AttrMeta struct {
 	Stackable bool
@@ -970,10 +969,9 @@ type FighterTube struct {
 // a whole clip and its reload, the factor that turns a per-cycle
 // rate into a rate sustained through reloads.
 type ChargeClip struct {
-	ChargeTypeID int64
-	Cycles       int
-	ActiveSecs   float64
-	ReloadSecs   float64
+	Cycles     int
+	ActiveSecs float64
+	ReloadSecs float64
 }
 
 // Uptime is ActiveSecs over ActiveSecs plus ReloadSecs.
@@ -1481,6 +1479,9 @@ type entity struct {
 	calc       map[int64]float64 // attributes touched by modifiers, post-pass
 }
 
+// count is how many of the item are fitted, never less than one.
+func (e *entity) count() float64 { return float64(max(e.instances, 1)) }
+
 // cycling reports whether the entity's active effects are
 // engaged: everything but modules always is; a module only when
 // active or overheated. Empty state (no SDE effects to derive
@@ -1643,7 +1644,7 @@ func foldAttribute(snap *Snapshot, base float64, apps []application, val func(*e
 			}
 		}
 		for _, chain := range [][]multEntry{bonuses, penalties} {
-			sort.SliceStable(chain, func(i, j int) bool { return chain[i].impact > chain[j].impact })
+			slices.SortStableFunc(chain, func(a, b multEntry) int { return cmp.Compare(b.impact, a.impact) })
 			for rank, entry := range chain {
 				value *= 1 + (entry.factor-1)*stackingEffectiveness(rank)
 			}
@@ -1805,10 +1806,7 @@ func capacitorDepletionSeconds(capacity, rechargeSecs, draw float64) float64 {
 	const dt = 0.05
 	level := capacity
 	for t := 0.0; t < 3600; t += dt {
-		x := level / capacity
-		if x < 0 {
-			x = 0
-		}
+		x := max(level/capacity, 0)
 		recharge := (10 * capacity / rechargeSecs) * (math.Sqrt(x) - x)
 		level += (recharge - draw) * dt
 		if level <= 0 {
@@ -1816,11 +1814,4 @@ func capacitorDepletionSeconds(capacity, rechargeSecs, draw float64) float64 {
 		}
 	}
 	return 0
-}
-
-func maxInt(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
 }

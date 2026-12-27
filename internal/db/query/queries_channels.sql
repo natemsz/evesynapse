@@ -196,6 +196,7 @@ LIMIT sqlc.arg(max_rows)::int;
 SELECT r.id, r.channel_id, r.system_id, r.reporter, r.text, r.pilots, r.hostiles, r.clear, r.scan_id, r.seen_at, r.kind, r.analysis
 FROM intel_reports r
 WHERE r.channel_id = ANY(sqlc.arg(channel_ids)::bigint[])
+  AND (cardinality(sqlc.arg(system_ids)::bigint[]) = 0 OR r.system_id = ANY(sqlc.arg(system_ids)::bigint[]))
   AND r.seen_at >= sqlc.arg(since)::timestamptz
 ORDER BY r.seen_at DESC, r.id DESC
 LIMIT 2000;
@@ -249,17 +250,48 @@ LIMIT sqlc.arg(max_rows)::int;
 
 -- The feed: reports across some channels, latest seen first -- a
 -- page before a (seen_at, id) key, or everything posted after
--- after_id (the live feed's poll). The caller passes only the
--- channels its reader can access (accessibleChannels), so the
--- access check stays in one place.
+-- after_id (the live feed's poll). system_ids narrows them to some
+-- systems, empty for any. The caller passes only the channels its
+-- reader can access (accessibleChannels), so the access check stays
+-- in one place.
 -- name: ListIntelReportsAcrossChannels :many
 SELECT id, channel_id, system_id, author_user_id, reporter, text, pilots, hostiles, clear, scan_id, source, seen_at, created_at, kind, analysis, group_id
 FROM intel_reports
 WHERE channel_id = ANY(sqlc.arg(channel_ids)::bigint[])
+  AND (cardinality(sqlc.arg(system_ids)::bigint[]) = 0 OR system_id = ANY(sqlc.arg(system_ids)::bigint[]))
   AND id > sqlc.arg(after_id)::bigint
   AND (seen_at, id) < (sqlc.arg(before_at)::timestamptz, sqlc.arg(before_id)::bigint)
 ORDER BY seen_at DESC, id DESC
 LIMIT sqlc.arg(max_rows)::int;
+
+-- The systems the newest reports across some channels are about,
+-- the most reported first.
+-- name: ListIntelFeedSystems :many
+SELECT r.system_id, count(*)::int AS reports
+FROM (
+    SELECT system_id FROM intel_reports
+    WHERE channel_id = ANY(sqlc.arg(channel_ids)::bigint[])
+    ORDER BY seen_at DESC, id DESC
+    LIMIT sqlc.arg(newest)::int
+) r
+WHERE r.system_id > 0
+GROUP BY r.system_id
+ORDER BY reports DESC, r.system_id
+LIMIT sqlc.arg(max_rows)::int;
+
+-- Each channel's newest report, and how many of its newest are from
+-- since on: the channel list's rows. A channel without a report has
+-- no row.
+-- name: ListIntelChannelActivity :many
+SELECT c.id::bigint AS channel_id, l.system_id, l.kind, l.seen_at,
+    (SELECT count(*) FROM (
+        SELECT n.seen_at FROM intel_reports n WHERE n.channel_id = c.id ORDER BY n.id DESC LIMIT sqlc.arg(newest)::int
+    ) d WHERE d.seen_at >= sqlc.arg(since)::timestamptz)::int AS day
+FROM unnest(sqlc.arg(channel_ids)::bigint[]) AS c(id)
+JOIN LATERAL (
+    SELECT system_id, kind, seen_at FROM intel_reports
+    WHERE channel_id = c.id ORDER BY id DESC LIMIT 1
+) l ON true;
 
 -- A report in full: the workbench page renders from the stored
 -- row and its analysis.
@@ -519,19 +551,21 @@ FROM intel_group_composites WHERE thread_id = $1;
 UPDATE intel_group_composites SET thread_id = sqlc.arg(thread_id)
 WHERE group_id = sqlc.arg(group_id) AND thread_id = 0;
 
--- A thread's groups, newest first.
-
--- The intel dashboard's rows (intel_dashboard.go): each recent
--- thread in the given channels, by its newest group.
+-- The workbench's thread list: each recent thread in the given
+-- channels by its newest group, the latest first, with how many systems
+-- the thread was seen in. With systems given it is the newest group in
+-- one of them, and last_system_id is where the thread was seen last.
 -- name: ListRecentThreads :many
-SELECT DISTINCT ON (thread_id) thread_id, group_id, channel_id, system_id, latest_at, composite
-FROM intel_group_composites
-WHERE channel_id = ANY(sqlc.arg(channel_ids)::bigint[]) AND thread_id > 0
-  AND latest_at >= sqlc.arg(since)::timestamptz
-ORDER BY thread_id, latest_at DESC;
-
--- The systems of several threads' groups, for the rows' system
--- counts.
--- name: ListThreadsSystems :many
-SELECT thread_id, system_id FROM intel_group_composites
-WHERE thread_id = ANY(sqlc.arg(thread_ids)::bigint[]);
+SELECT t.thread_id, t.channel_id, t.system_id, t.latest_at, t.composite,
+  (SELECT count(DISTINCT g.system_id) FROM intel_group_composites g WHERE g.thread_id = t.thread_id) AS systems,
+  (SELECT g.system_id FROM intel_group_composites g WHERE g.thread_id = t.thread_id ORDER BY g.latest_at DESC LIMIT 1)::bigint AS last_system_id
+FROM (
+  SELECT DISTINCT ON (thread_id) thread_id, channel_id, system_id, latest_at, composite
+  FROM intel_group_composites
+  WHERE channel_id = ANY(sqlc.arg(channel_ids)::bigint[]) AND thread_id > 0
+    AND (cardinality(sqlc.arg(system_ids)::bigint[]) = 0 OR system_id = ANY(sqlc.arg(system_ids)::bigint[]))
+    AND latest_at >= sqlc.arg(since)::timestamptz
+  ORDER BY thread_id, latest_at DESC
+) t
+ORDER BY t.latest_at DESC
+LIMIT sqlc.arg(max_rows);

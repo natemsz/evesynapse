@@ -10,10 +10,12 @@ import (
 	"runtime/debug"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -201,10 +203,6 @@ func adminTimeTicks(left, mid, right time.Time, hourly bool) [3]string {
 	return out
 }
 
-func adminTipDate(ts time.Time) string {
-	return ts.UTC().Format("Jan 2, 15:04 UTC")
-}
-
 func (app *Application) handleAdminSystem(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	rev, done := app.adminLivePoll(w, r)
@@ -216,7 +214,7 @@ func (app *Application) handleAdminSystem(w http.ResponseWriter, r *http.Request
 	data.AdminSystem.Live = newAdminLive("/admin/system/", data.AdminSystem.Range, rev)
 	if isAdminLivePoll(r) {
 		w.Header().Set("Cache-Control", "no-store")
-		app.renderFragment(w, "admin_system.html", "admin-system-live", data)
+		app.RenderFragment(w, "admin_system.html", "admin-system-live", data)
 		return
 	}
 	data.SectionTabs = adminTabs("system")
@@ -326,7 +324,7 @@ func (app *Application) buildAdminSystem(ctx context.Context, rangeKey string) *
 
 		for i, p := range pts {
 			buckets[i] = p.ts.UTC().Format(time.RFC3339)
-			dates[i] = adminTipDate(p.ts)
+			dates[i] = humanize.Moment(p.ts)
 			cpus[i] = p.cpu
 			appCPUs[i] = p.appCPU
 			if p.cpuMax > peakCPU {
@@ -586,7 +584,7 @@ func (app *Application) buildAdminSystem(ctx context.Context, rangeKey string) *
 
 	v.RuntimeRows = []systemFactRow{
 		{"Goroutines", esi.FormatInt(int64(runtime.NumGoroutine())), fmt.Sprintf("%d logical CPUs", runtime.NumCPU()), ""},
-		{"Uptime", uptimeText(app.startedAt), "started " + app.startedAt.UTC().Format("Jan 2, 15:04") + " UTC", ""},
+		{"Uptime", uptimeText(app.startedAt), "started " + humanize.Moment(app.startedAt), ""},
 		{"Go version", runtime.Version(), runtime.GOOS + "/" + runtime.GOARCH, ""},
 	}
 	if app.pool != nil {

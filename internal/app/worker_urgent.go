@@ -2,10 +2,10 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 )
@@ -152,7 +152,7 @@ func (app *Application) drainUrgentWants(ctx context.Context) (limited bool) {
 				if (fetchable != nil && !fetchable[wn.TypeID]) || isMadeUpMarketRegion(wn.RegionID) {
 					continue
 				}
-				key := marketKey{RegionID: wn.RegionID, TypeID: wn.TypeID}
+				key := module.MarketKey{RegionID: wn.RegionID, TypeID: wn.TypeID}
 				if !app.historyFetchDue(ctx, key) || app.historyUnwritten(key) {
 					continue
 				}

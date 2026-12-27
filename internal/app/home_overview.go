@@ -2,19 +2,22 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"io"
+	"maps"
+	"math"
 	"net/http"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	json "github.com/goccy/go-json"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/tags"
 )
@@ -62,12 +65,8 @@ const (
 	widgetSov         = "sov"
 	widgetLocal       = "local"
 	widgetDoctrines   = "doctrines"
-	// "server" (the Tranquility module) is retired: the player count
-	// and ESI health ride the Overview bar now. A saved layout naming
-	// it drops the entry on load; never reuse the id. "attention"
-	// (Needs Attention) is retired the same way: every line it
-	// listed is a Briefing line too. "skills" is retired as well:
-	// Training Horizon at one row high is what it showed.
+	// "server", "attention" and "skills" are ids of widgets that are gone. A
+	// saved layout naming one drops the entry on load; never reuse them.
 )
 
 // clampGrid holds a stored size inside the grid; 0 (unset) stays 0.
@@ -328,11 +327,7 @@ func (app *Application) loadCharSnaps(ctx context.Context, userID int64, chars [
 		}
 		kindSet[kind] = true
 	}
-	kinds := make([]string, 0, len(kindSet))
-	for kind := range kindSet {
-		kinds = append(kinds, kind)
-	}
-	sort.Strings(kinds)
+	kinds := slices.Sorted(maps.Keys(kindSet))
 
 	bundles := make(map[int64]*charSnaps, len(chars))
 	out := make([]*charSnaps, 0, len(chars))
@@ -541,8 +536,6 @@ func (b *charSnaps) corpID() int64 {
 	return 0
 }
 
-// currentEntry returns the queue's head entry (position 0), the
-// skill training right now, or nil.
 // queueState summarizes a character's training: known is false
 // until the skillqueue snapshot exists; training is true when a
 // future-dated entry remains; finishedAt is the last finish when
@@ -590,7 +583,7 @@ type fleetRow struct {
 	CorpName    string
 	Tags        string
 	SystemName  string
-	SystemRef   placeRef // SystemName classified for the link policy
+	SystemRef   module.PlaceRef // SystemName classified for the link policy
 	// The location system's security badge, from the stored
 	// sde_systems row (the fleet read carries it alongside the
 	// title): text and tier by the shared secStatus rounding.
@@ -598,7 +591,7 @@ type fleetRow struct {
 	SecText        string
 	SecTier        int
 	DockedName     string
-	DockedRef      placeRef // DockedName classified for the link policy
+	DockedRef      module.PlaceRef // DockedName classified for the link policy
 	ShipTypeName   string
 	ShipTypeID     int64
 	ShipName       string
@@ -627,8 +620,6 @@ type fleetWidget struct {
 	TotalISK string
 }
 
-func splitTags(raw string) []string { return tags.Split(raw) }
-
 type netWorthWidget struct {
 	Any             bool
 	Total           string
@@ -640,8 +631,8 @@ type netWorthWidget struct {
 	AsOf            string
 	HistoryBuilding bool // history recording, not yet chartable
 	// WalletPct is the wallets' share of the total, "48.1%", and
-	// WalletBar the same share for a data-w bar; both empty when
-	// the total is not positive.
+	// WalletBar the same share as a bar's width, "48.1"; both empty
+	// when the total is not positive.
 	WalletPct string
 	WalletBar string
 	// AssetsPct/AssetsBar are the priced share for the Hangar KPI's
@@ -687,18 +678,7 @@ type kpiTrend struct {
 	Since string // the span compared: "7 days"
 }
 
-type marketExpiry struct {
-	Char    string
-	CharID  int64
-	Item    string
-	TypeID  int64
-	Expires string
-	Left    string
-}
-
-// marketCharRow is one per-character breakdown row of the
-// orders widget (merge mode "per-character", or one half of
-// "both" when the expiring table isn't the breakdown).
+// marketCharRow is one character's row of the orders widget.
 type marketCharRow struct {
 	Char     string
 	CharID   int64
@@ -720,7 +700,6 @@ type marketWidget struct {
 	SellValue   string
 	BuyCount    int
 	BuyValue    string
-	Expiring    []marketExpiry
 	PerChar     []marketCharRow
 	Health      string // One-liner: undercuts + watchlist moves, "" when quiet
 }
@@ -734,9 +713,6 @@ func orderExpiry(o esi.CharOrder) (time.Time, bool) {
 	}
 	return issued.Add(time.Duration(o.Duration) * 24 * time.Hour), true
 }
-
-// parseRFC3339 parses a snapshot timestamp; ok=false for ""/junk.
-func parseRFC3339(raw string) (time.Time, bool) { return module.ParseRFC3339(raw) }
 
 // ---------------------------------------------------------------------------
 // Widget builders. All pure reads over the decoded bundles; the
@@ -764,22 +740,22 @@ func (app *Application) buildFleet(ctx context.Context, userID int64, bundles []
 			Relink:      b.ch.LinkState != "" && b.ch.LinkState != linkStateOK,
 			WalletKnown: b.walletKnown,
 		}
-		for _, tag := range splitTags(b.ch.Tags) {
+		for _, tag := range tags.Split(b.ch.Tags) {
 			tagSeen[tag] = true
 		}
 		if b.location != nil {
-			row.SystemName = app.locationTitle(ctx, b.location.SolarSystemID, "solar_system")
-			row.SystemRef = app.linkPlace(ctx, b.location.SolarSystemID, row.SystemName)
+			row.SystemName = app.LocationTitle(ctx, b.location.SolarSystemID, "solar_system")
+			row.SystemRef = app.LinkPlace(ctx, b.location.SolarSystemID, row.SystemName)
 			if sys, serr := app.queries.GetSDESystem(ctx, b.location.SolarSystemID); serr == nil {
 				row.SecText, row.SecTier = secRound(sys.Security)
 				row.SecKnown = true
 			}
 			if b.location.StationID > 0 {
-				row.DockedName = app.locationTitle(ctx, b.location.StationID, "station")
-				row.DockedRef = app.linkPlace(ctx, b.location.StationID, row.DockedName)
+				row.DockedName = app.LocationTitle(ctx, b.location.StationID, "station")
+				row.DockedRef = app.LinkPlace(ctx, b.location.StationID, row.DockedName)
 			} else if b.location.StructureID > 0 {
-				row.DockedName = app.locationTitle(ctx, b.location.StructureID, "structure")
-				row.DockedRef = app.linkPlace(ctx, b.location.StructureID, row.DockedName)
+				row.DockedName = app.LocationTitle(ctx, b.location.StructureID, "structure")
+				row.DockedRef = app.LinkPlace(ctx, b.location.StructureID, row.DockedName)
 			}
 		}
 		if b.ship != nil {
@@ -790,7 +766,7 @@ func (app *Application) buildFleet(ctx context.Context, userID int64, bundles []
 		if b.online != nil {
 			row.OnlineKnown = true
 			row.Online = b.online.Online
-			row.LastLogin = formatFinish(b.online.LastLogin)
+			row.LastLogin = humanize.MomentOf(b.online.LastLogin)
 		}
 		if b.queueKnown {
 			row.QueueKnown = true
@@ -803,10 +779,10 @@ func (app *Application) buildFleet(ctx context.Context, userID int64, bundles []
 					name = fmt.Sprintf("Type #%d", head.SkillID)
 				}
 				row.Training = fmt.Sprintf("%s %s", name, esi.RomanLevel(head.FinishedLevel))
-				if t, ok := parseRFC3339(head.FinishDate); ok {
+				if t, ok := module.ParseRFC3339(head.FinishDate); ok {
 					row.TrainingFinish = t.UTC().Format(time.RFC3339)
 					if t.After(time.Now()) {
-						row.TrainingLeft = "in " + humanDuration(time.Until(t))
+						row.TrainingLeft = "in " + humanize.Duration(time.Until(t))
 					} else {
 						row.NotTraining = true
 					}
@@ -833,11 +809,7 @@ func (app *Application) buildFleet(ctx context.Context, userID int64, bundles []
 		}, " "))
 		rows = append(rows, row)
 	}
-	tags := make([]string, 0, len(tagSeen))
-	for tag := range tagSeen {
-		tags = append(tags, tag)
-	}
-	sort.Strings(tags)
+	tags := slices.Sorted(maps.Keys(tagSeen))
 	w := &fleetWidget{Rows: rows, Tags: tags}
 	var isk float64
 	anyISK := false
@@ -861,18 +833,9 @@ func (app *Application) buildFleet(ctx context.Context, userID int64, bundles []
 	return w
 }
 
-// absFloat is |x| for the watchlist threshold comparison (keeps
-// home_overview.go free of a math import it otherwise doesn't need).
-func absFloat(x float64) float64 {
-	if x < 0 {
-		return -x
-	}
-	return x
-}
-
-// charIDs narrows the stored history to those characters (a card scoped
-// to some of them, whose bundles are already narrowed); nil reads the
-// whole account.
+// buildNetWorth adds up what the account holds. charIDs narrows the
+// stored history to those characters (a card scoped to some of them,
+// whose bundles are already narrowed); nil reads the whole account.
 func (app *Application) buildNetWorth(ctx context.Context, userID int64, bundles []*charSnaps, charIDs []int64) *netWorthWidget {
 	var walletSum, assetSum, escrowSum float64
 	var walletOK, escrowOK bool
@@ -984,7 +947,7 @@ func (app *Application) buildNetWorth(ctx context.Context, userID int64, bundles
 		w.AssetsBar = fmt.Sprintf("%.1f", pct)
 	}
 	if !asOf.IsZero() {
-		w.AsOf = formatFinish(asOf.UTC().Format(time.RFC3339))
+		w.AsOf = humanize.Moment(asOf)
 	}
 	// Net worth over time from the daily sampler:
 	// the last month of days, a "building" note before two exist.
@@ -1020,11 +983,6 @@ func (app *Application) buildMarket(ctx context.Context, bundles []*charSnaps, s
 	}
 
 	var sellSum, buySum float64
-	type expiryRow struct {
-		row marketExpiry
-		at  time.Time
-	}
-	var expiring []expiryRow
 	for _, b := range bundles {
 		if !b.ordersKnown {
 			continue
@@ -1033,7 +991,8 @@ func (app *Application) buildMarket(ctx context.Context, bundles []*charSnaps, s
 		row := marketCharRow{Char: b.ch.Name, CharID: b.ch.CharacterID, NoOrders: true}
 		var cSell, cBuy int
 		var cSellSum, cBuySum float64
-		var soonest *expiryRow
+		var soonest time.Time
+		var soonestType int64
 		for _, o := range b.orders {
 			w.Open++
 			row.Open++
@@ -1049,23 +1008,8 @@ func (app *Application) buildMarket(ctx context.Context, bundles []*charSnaps, s
 				cSell++
 				cSellSum += o.Price * float64(o.VolumeRemain)
 			}
-			if expiry, ok := orderExpiry(o); ok && expiry.After(now) {
-				er := expiryRow{
-					row: marketExpiry{
-						Char:    b.ch.Name,
-						CharID:  b.ch.CharacterID,
-						Item:    app.typeNameOrID(ctx, o.TypeID),
-						TypeID:  o.TypeID,
-						Expires: formatFinish(expiry.UTC().Format(time.RFC3339)),
-						Left:    humanDuration(time.Until(expiry)),
-					},
-					at: expiry,
-				}
-				expiring = append(expiring, er)
-				if soonest == nil || er.at.Before(soonest.at) {
-					cp := er
-					soonest = &cp
-				}
+			if expiry, ok := orderExpiry(o); ok && expiry.After(now) && (soonest.IsZero() || expiry.Before(soonest)) {
+				soonest, soonestType = expiry, o.TypeID
 			}
 		}
 		if cSell > 0 {
@@ -1074,21 +1018,12 @@ func (app *Application) buildMarket(ctx context.Context, bundles []*charSnaps, s
 		if cBuy > 0 {
 			row.Buy = fmt.Sprintf("%d buy · %s ISK in escrow", cBuy, esi.FormatISK(cBuySum))
 		}
-		if soonest != nil {
-			row.Soonest = fmt.Sprintf("%s (in %s)", soonest.row.Item, humanDuration(time.Until(soonest.at)))
+		if !soonest.IsZero() {
+			row.Soonest = fmt.Sprintf("%s (in %s)", app.typeNameOrID(ctx, soonestType), humanize.Duration(time.Until(soonest)))
 		}
 		w.PerChar = append(w.PerChar, row)
 	}
 	w.AnyData = w.OrdersKnown > 0
-	sort.SliceStable(expiring, func(i, j int) bool {
-		return expiring[i].at.Before(expiring[j].at)
-	})
-	for i, e := range expiring {
-		if i >= 5 {
-			break
-		}
-		w.Expiring = append(w.Expiring, e.row)
-	}
 	if w.Open > 0 {
 		w.SellValue = esi.FormatISK(sellSum)
 		w.BuyValue = esi.FormatISK(buySum)
@@ -1137,7 +1072,7 @@ func (app *Application) marketHealthLine(ctx context.Context, shared *homeMarket
 	}
 	moving := 0
 	for _, e := range entries {
-		if m := shared.watchMove(ctx, e); m.Has7 && absFloat(m.Chg7) >= e.ThresholdPct {
+		if m := shared.watchMove(ctx, e); m.Has7 && math.Abs(m.Chg7) >= e.ThresholdPct {
 			moving++
 		}
 	}
@@ -1151,10 +1086,6 @@ func (app *Application) marketHealthLine(ctx context.Context, shared *homeMarket
 // Home assembly + layout handlers.
 // ---------------------------------------------------------------------------
 
-// buildHome assembles the signed-in Home body: the user's layout
-// applied to freshly-decoded snapshot bundles. Customize mode
-// builds the same widgets (they render live under the arrange
-// controls) and adds the catalog state on top.
 // homeMarketShared carries one home render's order-health and
 // watchlist rows for the Briefing, the market widget and the
 // watchlist widget: each table is fetched at most once, on first
@@ -1238,6 +1169,10 @@ func (app *Application) effectiveHomeLayout(ctx context.Context, userID int64, r
 	return layout
 }
 
+// buildHome assembles the signed-in Home body: the user's layout
+// applied to freshly-decoded snapshot bundles. Customize mode
+// builds the same widgets (they render live under the arrange
+// controls) and adds the catalog state on top.
 func (app *Application) buildHome(ctx context.Context, customize bool) *homeView {
 	return app.buildHomeView(ctx, customize, !customize, "")
 }
@@ -1306,7 +1241,7 @@ func (app *Application) buildHomeView(ctx context.Context, customize, advance bo
 			}
 		}
 	}
-	ts, err := homeTemplateSet()
+	ts, err := pageTemplate("home.html")
 	if err != nil {
 		logging.Errorf("home: parse templates: %v", err)
 	}
@@ -1350,16 +1285,8 @@ type customizeEntry struct {
 	Size        wSize               // current size (on the home, or the default)
 	Default     wSize               // what Add a widget gives it
 	Multi       bool                // Add a widget can add another copy while one stands
-	Sizes       []customizeSize     // every declared size, for the no-script picker
+	Sizes       []module.Option     // every declared size, for the no-script picker
 	Settings    *widgetSettingsView // the no-script settings form, for a widget on the home with options
-}
-
-// customizeSize is one size a widget declares, as the no-script size
-// picker offers it.
-type customizeSize struct {
-	Value    string // "2x1"
-	Label    string // "2 by 1: the total beside its chart."
-	Selected bool
 }
 
 // customizeGroup is one category of the Add a widget dialog.
@@ -1399,7 +1326,7 @@ func buildCustomizeView(layout []homeLayoutItem) *customizeView {
 		}
 		entry.Size.W, entry.Size.H = widgetSize(homeLayoutItem{ID: def.ID, W: sizes[def.ID].W, H: sizes[def.ID].H})
 		for _, sz := range def.Sizes() {
-			entry.Sizes = append(entry.Sizes, customizeSize{
+			entry.Sizes = append(entry.Sizes, module.Option{
 				Value:    sz.String(),
 				Label:    fmt.Sprintf("%d by %d: %s", sz.W, sz.H, lowerFirst(def.FormFor(sz).Says)),
 				Selected: sz == entry.Size,
@@ -1431,18 +1358,17 @@ func (app *Application) saveHomeLayout(ctx context.Context, userID int64, layout
 	}
 }
 
-// handleHomeLayout applies one layout change (POST /home/layout):
-// toggle a widget, move one up or down, resize one (action=size,
-// w and h in grid cells), reset to the default, accept a whole new
-// order from a drag (action=order, layout keys comma-joined), add a
-// copy of a widget that allows copies (action=copy), or
-// resize several cards at once (action=sizes, "key:WxH" comma-joined,
-// the gaps Fill gaps closes), or set the whole arrangement, order and
-// sizes (action=arrange, "key:WxH" comma-joined: undo, redo, swaps). A card is named by key (its layout key,
-// "id#2" for a copy), defaulting to widget. Every control is a plain
-// form, so arranging works with no JavaScript: the change saves and
-// bounces back to Customize. Requests with X-Requested-With get JSON
-// instead of the redirect.
+// handleHomeLayout applies one layout change (POST /home/layout): toggle a
+// widget, move one up or down, resize one (action=size, w and h in grid
+// cells), reset to the default, accept a whole new order from a drag
+// (action=order, layout keys comma-joined), add a copy of a widget that allows
+// copies (action=copy), or resize several cards at once (action=sizes,
+// "key:WxH" comma-joined, the gaps Fill gaps closes), or set the whole
+// arrangement, order and sizes (action=arrange, "key:WxH" comma-joined: undo,
+// redo, swaps). A card is named by key (its layout key, "id#2" for a copy),
+// defaulting to widget. Every control is a plain form, so arranging works with
+// no JavaScript: the change saves and bounces back to Customize. Requests with
+// X-Requested-With get JSON instead of the redirect.
 func (app *Application) handleHomeLayout(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := app.userID(ctx)
@@ -1450,7 +1376,7 @@ func (app *Application) handleHomeLayout(w http.ResponseWriter, r *http.Request)
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	scripted := r.Header.Get("X-Requested-With") == "XMLHttpRequest"
+	scripted := module.FromScript(r)
 	raw, err := app.queries.GetUserHomeLayout(ctx, userID)
 	if err != nil {
 		raw = ""
@@ -1553,7 +1479,7 @@ func (app *Application) handleHomeLayout(w http.ResponseWriter, r *http.Request)
 			}
 			next := make([]homeLayoutItem, 0, len(layout))
 			seen := make(map[string]bool, len(layout))
-			for _, k := range strings.Split(r.FormValue("ids"), ",") {
+			for k := range strings.SplitSeq(r.FormValue("ids"), ",") {
 				k = strings.TrimSpace(k)
 				d, ok := widgetDefForKey(k)
 				if !ok || seen[k] {
@@ -1597,7 +1523,7 @@ func (app *Application) handleHomeLayout(w http.ResponseWriter, r *http.Request)
 			// a remove does.
 			next := make([]homeLayoutItem, 0, len(layout))
 			seen := make(map[string]bool, len(layout))
-			for _, pair := range strings.Split(r.FormValue("layout"), ",") {
+			for pair := range strings.SplitSeq(r.FormValue("layout"), ",") {
 				k, raw, _ := strings.Cut(strings.TrimSpace(pair), ":")
 				d, ok := widgetDefForKey(k)
 				if !ok || seen[k] {
@@ -1619,7 +1545,7 @@ func (app *Application) handleHomeLayout(w http.ResponseWriter, r *http.Request)
 			// when the card is on the home and the widget declares
 			// the size; the rest are skipped.
 			changed := false
-			for _, pair := range strings.Split(r.FormValue("sizes"), ",") {
+			for pair := range strings.SplitSeq(r.FormValue("sizes"), ",") {
 				k, raw, ok := strings.Cut(strings.TrimSpace(pair), ":")
 				sz, sok := parseWSize(raw)
 				d, dok := widgetDefForKey(k)

@@ -209,7 +209,7 @@ func TestIntelPagesRenderFromStore(t *testing.T) {
 	// reads our side too, so the market and the worker read
 	// healthy here as well.
 	seedPillMarket(t, q, time.Now())
-	app.updateWorkerStatus(func(s *workerStatus) { s.LastRunAt = time.Now() })
+	seedWorkerRun(app, time.Now())
 	if err := q.UpsertGlobalSnapshot(ctx, db.UpsertGlobalSnapshotParams{
 		Kind:        esi.GlobalStatus,
 		Payload:     `{"players":23456,"server_version":"1132976","start_time":"2026-10-01T11:00:00Z","vip":false}`,
@@ -456,11 +456,11 @@ func TestUserCorporationIDsAreScopedToTheUser(t *testing.T) {
 		t.Fatalf("seed corp B: %v", err)
 	}
 
-	corpsA := app.userCorporationIDs(ctx, userA.ID)
+	corpsA := app.UserCorporationIDs(ctx, userA.ID)
 	if len(corpsA) != 1 || !corpsA[98000001] {
 		t.Fatalf("user A corps: %v, want only 98000001", corpsA)
 	}
-	corpsB := app.userCorporationIDs(ctx, userB.ID)
+	corpsB := app.UserCorporationIDs(ctx, userB.ID)
 	if len(corpsB) != 1 || !corpsB[98000002] {
 		t.Fatalf("user B corps: %v, want only 98000002", corpsB)
 	}
@@ -517,8 +517,8 @@ func TestIntelSecPills(t *testing.T) {
 		t.Fatalf("incursions page: status %d", code)
 	}
 	mustContain(t, "/intel/incursions/", body,
-		"Fixture Null</a><span class=\"sec-pill sec-0\">-0.2</span>")
-	if n := strings.Count(body, "sec-pill sec-"); n != 1 {
+		`<span class="sec sec-0">-0.2</span>`)
+	if n := strings.Count(body, `class="sec `); n != 1 {
 		t.Errorf("incursions page: %d security pills, want exactly 1 (staging only)", n)
 	}
 
@@ -530,10 +530,10 @@ func TestIntelSecPills(t *testing.T) {
 		t.Fatalf("fw page: status %d", code)
 	}
 	mustContain(t, "/intel/fw/", body,
-		"Nourvukaiken</a> <span class=\"sec-pill sec-3\">0.3</span>",
-		"Jita</a> <span class=\"sec-pill sec-9\">0.9</span>",
+		`<span class="sec sec-3">0.3</span> <a`,
+		`<span class="sec sec-9">0.9</span> <a`,
 		"System #30002003")
-	if n := strings.Count(body, "sec-pill sec-"); n != 2 {
+	if n := strings.Count(body, `class="sec `); n != 2 {
 		t.Errorf("fw page: %d security pills, want 2 (known-security rows only)", n)
 	}
 }

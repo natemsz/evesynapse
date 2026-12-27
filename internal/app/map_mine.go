@@ -25,12 +25,14 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
-	json "github.com/goccy/go-json"
 	"net/http"
-	"sort"
+	"slices"
 	"sync"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -191,15 +193,6 @@ func (app *Application) handleMapMine(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body)
 }
 
-// snapAt decodes one stored snapshot and says when it was fetched.
-func (app *Application) snapAt(ctx context.Context, characterID int64, kind string, out any) (time.Time, bool) {
-	s, err := app.queries.GetSnapshot(ctx, db.GetSnapshotParams{CharacterID: characterID, Kind: kind})
-	if err != nil || json.Unmarshal([]byte(s.Payload), out) != nil {
-		return time.Time{}, false
-	}
-	return s.FetchedAt, true
-}
-
 func unixOf(rfc string) int64 {
 	if t, err := time.Parse(time.RFC3339, rfc); err == nil {
 		return t.Unix()
@@ -270,27 +263,26 @@ func (app *Application) buildMine(ctx context.Context, userID int64) minePayload
 		out.Jumpers = append(out.Jumpers, app.mineJumper(ctx, ch.CharacterID, ch.Name))
 		// Where they are.
 		var loc esi.Location
-		if at, ok := app.snapAt(ctx, ch.CharacterID, esi.SnapLocation, &loc); ok && loc.SolarSystemID > 0 {
+		if at, ok := app.loadSnapshotAt(ctx, ch.CharacterID, esi.SnapLocation, &loc); ok && loc.SolarSystemID > 0 {
 			p := minePilot{ID: ch.CharacterID, Name: ch.Name, Sys: loc.SolarSystemID, At: at.Unix(), Docked: loc.StationID > 0 || loc.StructureID > 0}
 			var on esi.Online
-			if _, ok := app.snapAt(ctx, ch.CharacterID, esi.SnapOnline, &on); ok {
+			if _, ok := app.loadSnapshotAt(ctx, ch.CharacterID, esi.SnapOnline, &on); ok {
 				p.Online = on.Online
 			}
 			var ship esi.Ship
-			if _, ok := app.snapAt(ctx, ch.CharacterID, esi.SnapShip, &ship); ok && ship.ShipTypeID > 0 {
+			if _, ok := app.loadSnapshotAt(ctx, ch.CharacterID, esi.SnapShip, &ship); ok && ship.ShipTypeID > 0 {
 				p.ShipType, p.ShipName, p.Ship = ship.ShipTypeID, ship.ShipName, names.typeName(ship.ShipTypeID)
 			}
 			out.Pilots = append(out.Pilots, p)
 		}
 		// Clones.
 		var clones esi.Clones
-		if _, ok := app.snapAt(ctx, ch.CharacterID, esi.SnapClones, &clones); ok {
+		if _, ok := app.loadSnapshotAt(ctx, ch.CharacterID, esi.SnapClones, &clones); ok {
 			name := ch.Name
 			want(clones.HomeLocation.LocationID, func(sys int64) {
 				out.Clones = append(out.Clones, mineClone{Sys: sys, Home: true, Char: name})
 			})
 			for _, jc := range clones.JumpClones {
-				jc := jc
 				want(jc.LocationID, func(sys int64) {
 					out.Clones = append(out.Clones, mineClone{Sys: sys, Char: name, Name: jc.Name, Implants: len(jc.Implants)})
 				})
@@ -298,7 +290,7 @@ func (app *Application) buildMine(ctx context.Context, userID int64) minePayload
 		}
 		// Market orders and contracts.
 		var orders []esi.MarketOrder
-		if _, ok := app.snapAt(ctx, ch.CharacterID, esi.SnapOrders, &orders); ok {
+		if _, ok := app.loadSnapshotAt(ctx, ch.CharacterID, esi.SnapOrders, &orders); ok {
 			for _, o := range orders {
 				sys, isk := o.SystemID, o.Price*float64(o.VolumeRemain)
 				if sys == 0 {
@@ -315,7 +307,7 @@ func (app *Application) buildMine(ctx context.Context, userID int64) minePayload
 			}
 		}
 		var contracts []esi.Contract
-		if _, ok := app.snapAt(ctx, ch.CharacterID, esi.SnapContracts, &contracts); ok {
+		if _, ok := app.loadSnapshotAt(ctx, ch.CharacterID, esi.SnapContracts, &contracts); ok {
 			for _, c := range contracts {
 				if c.Status != "outstanding" || c.IssuerID != ch.CharacterID {
 					continue
@@ -325,7 +317,7 @@ func (app *Application) buildMine(ctx context.Context, userID int64) minePayload
 		}
 		// Industry jobs and colonies.
 		var jobs esi.IndustryJobs
-		if _, ok := app.snapAt(ctx, ch.CharacterID, esi.SnapIndustryJobs, &jobs); ok {
+		if _, ok := app.loadSnapshotAt(ctx, ch.CharacterID, esi.SnapIndustryJobs, &jobs); ok {
 			for _, j := range jobs {
 				if j.Status != "active" && j.Status != "ready" && j.Status != "paused" {
 					continue
@@ -348,7 +340,7 @@ func (app *Application) buildMine(ctx context.Context, userID int64) minePayload
 			}
 		}
 		var colonies esi.Colonies
-		if _, ok := app.snapAt(ctx, ch.CharacterID, esi.SnapPlanets, &colonies); ok {
+		if _, ok := app.loadSnapshotAt(ctx, ch.CharacterID, esi.SnapPlanets, &colonies); ok {
 			for _, c := range colonies {
 				if c.SolarSystemID > 0 {
 					industryAt(c.SolarSystemID).Colonies++
@@ -357,7 +349,7 @@ func (app *Application) buildMine(ctx context.Context, userID int64) minePayload
 		}
 		// The corporation's structures (stored under a director).
 		var structures esi.CorpStructures
-		if app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpStructures, &structures) {
+		if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapCorpStructures, &structures) {
 			for _, s := range structures {
 				if structSeen[s.StructureID] || s.SystemID == 0 {
 					continue
@@ -370,12 +362,12 @@ func (app *Application) buildMine(ctx context.Context, userID int64) minePayload
 		// Assets and the mining ledger, priced after the loop in one
 		// bounded read of the types they hold.
 		var held minePriced
-		if _, ok := app.snapAt(ctx, ch.CharacterID, esi.SnapAssets, &held.assets); ok {
+		if _, ok := app.loadSnapshotAt(ctx, ch.CharacterID, esi.SnapAssets, &held.assets); ok {
 			for _, a := range held.assets {
 				notePriced(a.TypeID)
 			}
 		}
-		if _, ok := app.snapAt(ctx, ch.CharacterID, esi.SnapMining, &held.ledger); ok {
+		if _, ok := app.loadSnapshotAt(ctx, ch.CharacterID, esi.SnapMining, &held.ledger); ok {
 			for _, e := range held.ledger {
 				notePriced(e.TypeID)
 			}
@@ -419,7 +411,6 @@ func (app *Application) buildMine(ctx context.Context, userID int64) minePayload
 				roots[top.LocationID] += v
 			}
 			for loc, v := range roots {
-				v := v
 				want(loc, func(sys int64) { assetsISK[sys] += v; assetsN[sys]++ })
 			}
 		}
@@ -510,7 +501,7 @@ func (app *Application) buildMine(ctx context.Context, userID int64) minePayload
 	if f := app.mineFleets(ctx, chars); f != nil {
 		out.Fleets = f
 	}
-	sort.Slice(out.Pilots, func(i, j int) bool { return out.Pilots[i].Name < out.Pilots[j].Name })
+	slices.SortFunc(out.Pilots, func(a, b minePilot) int { return cmp.Compare(a.Name, b.Name) })
 	return out
 }
 

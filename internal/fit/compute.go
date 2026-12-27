@@ -1,10 +1,11 @@
 package fit
 
 import (
+	"cmp"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
-	"sort"
 )
 
 // Compute runs the stat engine over one fit. charges maps a
@@ -324,9 +325,7 @@ func (f *fitting) addItems(items []ItemInput) {
 			if baseAttrs == nil {
 				baseAttrs = make(map[int64]float64, len(it.Attrs))
 			}
-			for attrID, val := range it.Attrs {
-				baseAttrs[attrID] = val
-			}
+			maps.Copy(baseAttrs, it.Attrs)
 		}
 		key := fmt.Sprintf("fit:%d:%s:%s:%d", it.TypeID, state, abilityKey, chargeType)
 		if it.ItemID != 0 {
@@ -579,15 +578,16 @@ func (f *fitting) checkShipRestrictions() {
 		if ent.kind != entModule && ent.kind != entRig && ent.kind != entSubsystem {
 			continue
 		}
-		ofType[ent.typeID] += maxInt(ent.instances, 1)
+		n := max(ent.instances, 1)
+		ofType[ent.typeID] += n
 		g := f.snap.Groups[ent.typeID]
-		fitted[g] += maxInt(ent.instances, 1)
-		n := int(f.snap.Attrs[ent.typeID][AttrMaxGroupFitted])
+		fitted[g] += n
+		limit := int(f.snap.Attrs[ent.typeID][AttrMaxGroupFitted])
 		if ent.kind == entSubsystem && f.snap.Attrs[ent.typeID][AttrSubSystemSlot] > 0 {
-			n = 1 // each subsystem slot is its own group: one per hull
+			limit = 1 // each subsystem slot is its own group: one per hull
 		}
-		if n > 0 && (allowed[g] == 0 || n < allowed[g]) {
-			allowed[g] = n
+		if limit > 0 && (allowed[g] == 0 || limit < allowed[g]) {
+			allowed[g] = limit
 		}
 	}
 	for g, n := range allowed {
@@ -595,13 +595,13 @@ func (f *fitting) checkShipRestrictions() {
 			f.res.OverGroupLimit = append(f.res.OverGroupLimit, GroupLimit{GroupID: g, Allowed: n, Fitted: fitted[g]})
 		}
 	}
-	sort.Slice(f.res.OverGroupLimit, func(i, j int) bool { return f.res.OverGroupLimit[i].GroupID < f.res.OverGroupLimit[j].GroupID })
+	slices.SortFunc(f.res.OverGroupLimit, func(a, b GroupLimit) int { return cmp.Compare(a.GroupID, b.GroupID) })
 	for id, count := range ofType {
 		if n := int(f.snap.Attrs[id][AttrMaxTypeFitted]); n > 0 && count > n {
 			f.res.OverTypeLimit = append(f.res.OverTypeLimit, TypeLimit{TypeID: id, Allowed: n, Fitted: count})
 		}
 	}
-	sort.Slice(f.res.OverTypeLimit, func(i, j int) bool { return f.res.OverTypeLimit[i].TypeID < f.res.OverTypeLimit[j].TypeID })
+	slices.SortFunc(f.res.OverTypeLimit, func(a, b TypeLimit) int { return cmp.Compare(a.TypeID, b.TypeID) })
 }
 
 // skillSelf stands for "the skill carrying the effect" in a
@@ -709,11 +709,7 @@ func (f *fitting) bindModifiers() {
 	// fitted items, charges) so PreAssign outcomes are stable.
 	sources := make([]*entity, 0, len(f.entities))
 	sources = append(sources, f.ship)
-	skillIDs := make([]int64, 0, len(f.skills))
-	for id := range f.skills {
-		skillIDs = append(skillIDs, id)
-	}
-	slices.Sort(skillIDs)
+	skillIDs := slices.Sorted(maps.Keys(f.skills))
 	for _, id := range skillIDs {
 		sources = append(sources, f.skills[id])
 	}
@@ -1008,10 +1004,10 @@ func (f *fitting) resources() {
 		if ent.kind == entDrone || !ent.online() {
 			continue
 		}
-		res.PowergridUsed += ent.get(snap, AttrPower) * float64(maxInt(ent.instances, 1))
-		res.CPUUsed += ent.get(snap, AttrCPU) * float64(maxInt(ent.instances, 1))
-		res.FuelPerHour += ent.get(snap, AttrServiceFuel) * float64(maxInt(ent.instances, 1))
-		res.FuelToStart += ent.get(snap, AttrServiceStartFuel) * float64(maxInt(ent.instances, 1))
+		res.PowergridUsed += ent.get(snap, AttrPower) * ent.count()
+		res.CPUUsed += ent.get(snap, AttrCPU) * ent.count()
+		res.FuelPerHour += ent.get(snap, AttrServiceFuel) * ent.count()
+		res.FuelToStart += ent.get(snap, AttrServiceStartFuel) * ent.count()
 	}
 	res.PowergridMax = f.shipAttr(AttrPowerOutput)
 	res.CPUMax = f.shipAttr(AttrCPUOutput)
@@ -1035,7 +1031,7 @@ func (f *fitting) slotsAndHardpoints() {
 		if ent.kind != entSubsystem {
 			continue
 		}
-		n := float64(maxInt(ent.instances, 1))
+		n := ent.count()
 		res.HighSlots += int(ent.base[AttrHiSlotModifier] * n)
 		res.MediumSlots += int(ent.base[AttrMedSlotModifier] * n)
 		res.LowSlots += int(ent.base[AttrLowSlotModifier] * n)
@@ -1046,22 +1042,14 @@ func (f *fitting) slotsAndHardpoints() {
 	// hull has more than 8 slots of a rack type. Clamp what the
 	// subsystem sum produced so a corrupt count can never make
 	// a fit claim tens of thousands of slots.
-	clampSlots := func(v int) int {
-		if v < 0 {
-			return 0
-		}
-		if v > 8 {
-			return 8
-		}
-		return v
-	}
+	clampSlots := func(v int) int { return min(max(v, 0), 8) }
 	res.HighSlots = clampSlots(res.HighSlots)
 	res.MediumSlots = clampSlots(res.MediumSlots)
 	res.LowSlots = clampSlots(res.LowSlots)
 	res.RigSlots = clampSlots(res.RigSlots)
 	res.ServiceSlots = clampSlots(res.ServiceSlots)
 	for _, ent := range f.fitted {
-		n := maxInt(ent.instances, 1)
+		n := max(ent.instances, 1)
 		switch {
 		case ent.kind == entRig:
 			res.RigSlotsUsed += n
@@ -1103,7 +1091,7 @@ func (f *fitting) capacitor() {
 		if ent.kind == entDrone || !ent.cycling() {
 			continue
 		}
-		n := float64(maxInt(ent.instances, 1))
+		n := ent.count()
 		need := ent.get(snap, AttrCapacitorNeed)
 		cycle := cycleSeconds(ent, snap)
 		cc := CapCycle{TypeID: ent.typeID, Count: int(n), Cycle: cycle}
@@ -1188,10 +1176,9 @@ func (f *fitting) chargeClip(ent, charge *entity, cycle float64) (clip ChargeCli
 	}
 	cycles := math.Max(1, math.Floor(held/perCycle+1e-9))
 	return ChargeClip{
-		ChargeTypeID: charge.typeID,
-		Cycles:       int(cycles),
-		ActiveSecs:   cycles * cycle,
-		ReloadSecs:   ent.get(snap, AttrReloadTime) / 1000,
+		Cycles:     int(cycles),
+		ActiveSecs: cycles * cycle,
+		ReloadSecs: ent.get(snap, AttrReloadTime) / 1000,
 	}, true
 }
 
@@ -1209,7 +1196,7 @@ func (f *fitting) offense() {
 		if !ent.cycling() {
 			continue
 		}
-		n := float64(maxInt(ent.instances, 1))
+		n := ent.count()
 		cycle := cycleSeconds(ent, snap)
 		// Capacitor warfare drains even where damage doesn't
 		// apply, so count it before the cycle gate.
@@ -1398,10 +1385,7 @@ func (f *fitting) droneStats() {
 		perBW[i] = ent.get(snap, AttrDroneBandwidthUsed)
 	}
 	allocate := func(i int, want int) {
-		fly := want
-		if fly > f.drones[i].instances {
-			fly = f.drones[i].instances
-		}
+		fly := min(want, f.drones[i].instances)
 		if perBW[i] > 0 && res.DroneBandwidth > 0 {
 			maxByBW := int((bwBudget + 1e-9) / perBW[i])
 			if fly > maxByBW {
@@ -1603,6 +1587,6 @@ func (f *fitting) unmodeledList() []string {
 	for s := range f.unmodeled {
 		out = append(out, s)
 	}
-	sort.Strings(out)
+	slices.Sort(out)
 	return out
 }

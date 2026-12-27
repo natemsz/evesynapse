@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/fitview"
@@ -72,10 +73,10 @@ func parsePositivePage(raw string) int {
 	return 1
 }
 
-// itemSectionPager builds a shared pageNav wired to both a plain-href
+// itemSectionPager builds a shared module.PageNav wired to both a plain-href
 // fallback (for JS off) and an in-place fragment URL (for app.js's
 // [data-frag-root] swapper).
-func itemSectionPager(typeID int64, section, param, domID string, page, pageSize, total int) *pageNav {
+func itemSectionPager(typeID int64, section, param, domID string, page, pageSize, total int) *module.PageNav {
 	if total <= pageSize {
 		return nil
 	}
@@ -89,7 +90,7 @@ func itemSectionPager(typeID int64, section, param, domID string, page, pageSize
 	fragHref := func(p int) string {
 		return base + "/section/" + section + "?page=" + strconv.Itoa(p)
 	}
-	return buildPageNav(page, pages, total, domID, pageHref).WithFragments(fragHref)
+	return module.BuildPageNav(page, pages, total, domID, pageHref).WithFragments(fragHref)
 }
 
 func clampSectionPage(page, pageSize, total int) int {
@@ -97,13 +98,7 @@ func clampSectionPage(page, pageSize, total int) int {
 		return 1
 	}
 	pages := (total + pageSize - 1) / pageSize
-	if page < 1 {
-		return 1
-	}
-	if page > pages {
-		return pages
-	}
-	return page
+	return min(max(page, 1), pages)
 }
 
 // loadItemSection probes for one extra row on the first page so short
@@ -170,7 +165,7 @@ type itemSkillProfileView struct {
 type itemSkillUnlocksView struct {
 	Rows  []itemSkillUnlockRow
 	Total int
-	Pager *pageNav
+	Pager *module.PageNav
 }
 
 type itemSkillLevelRow struct {
@@ -208,13 +203,13 @@ type itemAbyssalCompatView struct {
 	ResultItem *itemsheet.ItemRef
 	Rows       []itemsheet.ItemRef
 	Total      int
-	Pager      *pageNav
+	Pager      *module.PageNav
 }
 
 type itemAbyssalSourcesView struct {
 	Rows  []itemsheet.ItemRef
 	Total int
-	Pager *pageNav
+	Pager *module.PageNav
 }
 
 type itemAbyssalRangeRow struct {
@@ -235,7 +230,7 @@ type itemLPOffersView struct {
 	HasAK      bool
 	HasReqs    bool
 	Total      int
-	Pager      *pageNav
+	Pager      *module.PageNav
 	Rows       []itemLPOfferRow
 }
 
@@ -266,7 +261,7 @@ type itemUsedInView struct {
 	Rows      []itemUsedInRow
 	Total     int
 	TotalText string // Total with thousands separators
-	Pager     *pageNav
+	Pager     *module.PageNav
 }
 
 // structureManageURL returns the My Structures link for engineering
@@ -304,7 +299,7 @@ func (app *Application) buildItemSkillProfile(ctx context.Context, t db.SdeType,
 	if chars := app.sessionCharacters(ctx); len(chars) > 0 {
 		pilot := app.actingCharacterID(ctx, chars)
 		var skills esi.Skills
-		if pilot != 0 && app.loadCorpSnapshot(ctx, pilot, esi.SnapSkills, &skills) {
+		if pilot != 0 && app.LoadSnapshot(ctx, pilot, esi.SnapSkills, &skills) {
 			v.HasPilot = true
 			for _, ch := range chars {
 				if ch.CharacterID == pilot {
@@ -548,7 +543,7 @@ func (app *Application) buildItemLPOffers(ctx context.Context, t db.SdeType, pag
 		return nil
 	}
 
-	regionName, _ := app.marketRegionName(ctx, defaultMarketRegion)
+	regionName, _ := app.MarketRegionName(ctx, defaultMarketRegion)
 	if regionName == "" {
 		regionName = "The Forge"
 	}
@@ -702,7 +697,7 @@ func (app *Application) handleItemSectionFragment(w http.ResponseWriter, r *http
 	switch section {
 	case "unlocks":
 		v := app.buildItemSkillUnlocks(ctx, typeID, page)
-		app.renderFragment(w, "items.html", "item-skill-unlocks", v)
+		app.RenderFragment(w, "items.html", "item-skill-unlocks", v)
 	case "lp":
 		t, err := app.queries.GetSDEType(ctx, typeID)
 		if err != nil {
@@ -710,16 +705,16 @@ func (app *Application) handleItemSectionFragment(w http.ResponseWriter, r *http
 			return
 		}
 		v := app.buildItemLPOffers(ctx, t, page)
-		app.renderFragment(w, "items.html", "item-lp-offers", v)
+		app.RenderFragment(w, "items.html", "item-lp-offers", v)
 	case "used-in":
 		v := app.buildItemUsedIn(ctx, typeID, page)
-		app.renderFragment(w, "items.html", "item-used-in", v)
+		app.RenderFragment(w, "items.html", "item-used-in", v)
 	case "abyssal-compat":
 		v := app.buildItemAbyssalCompat(ctx, typeID, page)
-		app.renderFragment(w, "items.html", "item-abyssal-compat", v)
+		app.RenderFragment(w, "items.html", "item-abyssal-compat", v)
 	case "abyssal-sources":
 		v := app.buildItemAbyssalSources(ctx, typeID, page)
-		app.renderFragment(w, "items.html", "item-abyssal-sources", v)
+		app.RenderFragment(w, "items.html", "item-abyssal-sources", v)
 	default:
 		http.NotFound(w, r)
 	}

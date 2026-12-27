@@ -4,11 +4,10 @@ package app
 // it keeps the daily price history of every (region, item) the sweeps
 // hold a stats row for current, so a page never waits for a history
 // fetch. Each minute it first serves the pairs people are waiting on
-// (page wants, watchlists, open orders, the liquid core: the pass the
-// one-minute cycle used to run), then, until every pair has been read
-// since ESI last published a day, walks the rest: hubs first, up to
-// historyLaneWindow reads at a time. It stops for ESI's error limit
-// and resumes on the next tick.
+// (page wants, watchlists, open orders, the liquid core), then, until
+// every pair has been read since ESI last published a day, walks the
+// rest: hubs first, up to historyLaneWindow reads at a time. It stops
+// for ESI's error limit and resumes on the next tick.
 
 import (
 	"context"
@@ -150,21 +149,21 @@ func (app *Application) historyLanePass(ctx context.Context, now time.Time) {
 	}
 }
 
-// walkHistoryPairs reads the history of every stats pair, and of
-// every pair historyHeldPairs lists, not read since ESI's latest day, historyLaneWindow at a time, and refreshes
-// each touched region once at the end. It reports whether it reached
-// the end with every pair current (false when ESI's limits, a failed
-// read or a shutdown cut it short), and the items whose history
-// landed.
+// walkHistoryPairs reads the history of every stats pair, and of every
+// pair historyHeldPairs lists, not read since ESI's latest day,
+// historyLaneWindow at a time, and refreshes each touched region once at
+// the end. It reports whether it reached the end with every pair current
+// (false when ESI's limits, a failed read or a shutdown cut it short),
+// and the items whose history landed.
 func (app *Application) walkHistoryPairs(ctx context.Context, now time.Time) (complete bool, types []int64) {
 	statPairs, err := app.queries.ListMarketRegionStatPairs(ctx, marketHubRegionIDs())
 	if err != nil {
 		logging.Errorf("worker: history lane: list pairs: %v", err)
 		return false, nil
 	}
-	seenPair := make(map[marketKey]bool, len(statPairs))
-	pairs := make([]marketKey, 0, len(statPairs))
-	addPair := func(k marketKey) {
+	seenPair := make(map[module.MarketKey]bool, len(statPairs))
+	pairs := make([]module.MarketKey, 0, len(statPairs))
+	addPair := func(k module.MarketKey) {
 		if seenPair[k] {
 			return
 		}
@@ -172,7 +171,7 @@ func (app *Application) walkHistoryPairs(ctx context.Context, now time.Time) (co
 		pairs = append(pairs, k)
 	}
 	for _, p := range statPairs {
-		addPair(marketKey{RegionID: p.RegionID, TypeID: p.TypeID})
+		addPair(module.MarketKey{RegionID: p.RegionID, TypeID: p.TypeID})
 	}
 	for _, k := range app.historyHeldPairs(ctx, now, pairs) {
 		addPair(k)
@@ -255,9 +254,9 @@ func (app *Application) walkHistoryPairs(ctx context.Context, now time.Time) (co
 			return false, nil
 		}
 		end := min(start+historyLaneStateChunk, len(pairs))
-		var due []marketKey
+		var due []module.MarketKey
 		kinds := make([]string, 0, end-start)
-		keys := make([]marketKey, 0, end-start)
+		keys := make([]module.MarketKey, 0, end-start)
 		for _, k := range pairs[start:end] {
 			// Both pair lists hold only real regions, so no made-up
 			// region id reaches ESI.
@@ -265,7 +264,7 @@ func (app *Application) walkHistoryPairs(ctx context.Context, now time.Time) (co
 				continue
 			}
 			keys = append(keys, k)
-			kinds = append(kinds, marketFetchKind("history", k))
+			kinds = append(kinds, module.MarketFetchKind("history", k))
 		}
 		states, ok := app.marketFetchStates(ctx, kinds)
 		if !ok {
@@ -283,8 +282,8 @@ func (app *Application) walkHistoryPairs(ctx context.Context, now time.Time) (co
 				due = append(due, k)
 			}
 		}
-		retries := map[marketKey]int{}
-		var retryQueue []marketKey
+		retries := map[module.MarketKey]int{}
+		var retryQueue []module.MarketKey
 		nextIdx := 0
 		for nextIdx < len(due) || len(retryQueue) > 0 {
 			if ctx.Err() != nil || time.Now().After(passDeadline) || app.esi.HardLimitActive(time.Now()) || app.esi.ErrorBudgetLow() {
@@ -292,10 +291,7 @@ func (app *Application) walkHistoryPairs(ctx context.Context, now time.Time) (co
 			}
 			var batchCap int
 			for {
-				batchCap = app.esi.RouteBurstCap(http.MethodGet, historyRouteSample, win, time.Now())
-				if batchCap < 1 {
-					batchCap = 1
-				}
+				batchCap = max(app.esi.RouteBurstCap(http.MethodGet, historyRouteSample, win, time.Now()), 1)
 				wait := app.esi.RoutePaceWait(http.MethodGet, historyRouteSample, batchCap*2, time.Now())
 				if wait <= 0 {
 					break
@@ -307,7 +303,7 @@ func (app *Application) walkHistoryPairs(ctx context.Context, now time.Time) (co
 					return false, nil
 				}
 			}
-			var rawBatch []marketKey
+			var rawBatch []module.MarketKey
 			if len(retryQueue) > 0 {
 				take := min(batchCap, len(retryQueue))
 				rawBatch = append(rawBatch, retryQueue[:take]...)
@@ -437,7 +433,7 @@ const historyHeldDays = 30
 // built once per ESI publish day, from the history held in memory or,
 // without it, one scan of the table. statPairs is the walk's stats
 // pair list.
-func (app *Application) historyHeldPairs(ctx context.Context, now time.Time, statPairs []marketKey) []marketKey {
+func (app *Application) historyHeldPairs(ctx context.Context, now time.Time, statPairs []module.MarketKey) []module.MarketKey {
 	published := module.HistoryPublishedAt(now)
 	app.historyLaneMu.Lock()
 	if app.historyHeldDay.Equal(published) {
@@ -447,9 +443,9 @@ func (app *Application) historyHeldPairs(ctx context.Context, now time.Time, sta
 	}
 	app.historyLaneMu.Unlock()
 
-	var held []marketKey
+	var held []module.MarketKey
 	if app.historyMemOn() {
-		stats := make(map[marketKey]bool, len(statPairs))
+		stats := make(map[module.MarketKey]bool, len(statPairs))
 		for _, k := range statPairs {
 			stats[k] = true
 		}
@@ -478,7 +474,7 @@ func (app *Application) historyHeldPairs(ctx context.Context, now time.Time, sta
 			logging.Errorf("worker: history lane: list held pairs: %v", err)
 		}
 		for _, r := range rows {
-			held = append(held, marketKey{RegionID: r.RegionID, TypeID: r.TypeID})
+			held = append(held, module.MarketKey{RegionID: r.RegionID, TypeID: r.TypeID})
 		}
 	}
 	app.historyLaneMu.Lock()
@@ -493,7 +489,7 @@ func (app *Application) historyHeldPairs(ctx context.Context, now time.Time, sta
 // stillFetchable drops the pairs whose type ESI refused since the walk
 // began (markHistoryUntradable takes it out of the cached set), so a
 // refused type is not asked about again in the next region.
-func (app *Application) stillFetchable(ctx context.Context, keys []marketKey) []marketKey {
+func (app *Application) stillFetchable(ctx context.Context, keys []module.MarketKey) []module.MarketKey {
 	set := app.historyFetchableTypes(ctx)
 	if set == nil {
 		return keys
@@ -574,7 +570,7 @@ func (app *Application) refreshAggregateHistory(ctx context.Context, types []int
 		return
 	}
 	members := map[int64][]int64{
-		marketUniverseRegion: append([]int64{globalMarketRegion}, app.marketAllRegions(ctx)...),
+		marketUniverseRegion: append([]int64{globalMarketRegion}, app.MarketAllRegions(ctx)...),
 		marketHubsRegion:     marketHubRegionIDs(),
 	}
 	if mem {
@@ -588,7 +584,7 @@ func (app *Application) refreshAggregateHistory(ctx context.Context, types []int
 				logging.Errorf("worker: aggregate history: write the built year: %v", err)
 				return
 			}
-			app.recordMarketFetch(ctx, aggregateHistorySeedKind, fetchStateOK, "")
+			app.recordMarketFetch(ctx, aggregateHistorySeedKind, module.FetchStateOK, "")
 		}
 		return
 	}
@@ -605,7 +601,7 @@ func (app *Application) refreshAggregateHistory(ctx context.Context, types []int
 		}
 	}
 	if seeding {
-		app.recordMarketFetch(ctx, aggregateHistorySeedKind, fetchStateOK, "")
+		app.recordMarketFetch(ctx, aggregateHistorySeedKind, module.FetchStateOK, "")
 	}
 }
 

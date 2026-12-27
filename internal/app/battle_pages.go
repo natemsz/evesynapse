@@ -21,7 +21,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html/template"
 	"net/http"
 	"strconv"
@@ -29,13 +28,15 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/gamelog"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // --- The list ---
@@ -50,7 +51,7 @@ type battlesView struct {
 	// header; the session's character comes first.
 	Pilots []battlePilot
 	// WireMB and TextMB are the upload limits, for the form's hint.
-	WireMB, TextMB int
+	TextMB int
 	// Queue is the account's game logs waiting to be read and read
 	// in the last hour (battle_queue.go).
 	Queue battleQueueView
@@ -68,6 +69,9 @@ type battleIndexRow struct {
 	At          time.Time
 	SystemID    int64
 	SystemName  string
+	SecText     string
+	SecTier     int
+	SecKnown    bool
 	Listener    string
 	CharacterID int64
 	Length      string
@@ -103,11 +107,13 @@ type battleView struct {
 	SystemID    int64
 	SystemName  string
 	SystemNote  string
+	SecText     string
+	SecTier     int
+	SecKnown    bool
 	Listener    string
 	CharacterID int64
 	Hull        string
 	HullTypeID  int64
-	HullNote    string
 	Outcome     string
 	OutcomeText string
 	Tiles       []battleTile
@@ -365,7 +371,7 @@ func (app *Application) battleSystemName(ctx context.Context, id int64) string {
 	if id <= 0 {
 		return ""
 	}
-	return app.locationTitle(ctx, id, "solar_system")
+	return app.LocationTitle(ctx, id, "solar_system")
 }
 
 func (app *Application) viewerCharacters(ctx context.Context, userID int64) map[int64]bool {
@@ -386,7 +392,7 @@ func (app *Application) handleBattles(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := app.page(ctx)
 	userID := app.userID(ctx)
-	v := &battlesView{Viewer: map[int64]bool{}, WireMB: battleWireMax >> 20, TextMB: gamelog.MaxText >> 20, Queue: app.battleQueue().status(userID, time.Now())}
+	v := &battlesView{Viewer: map[int64]bool{}, TextMB: gamelog.MaxText >> 20, Queue: app.battleQueue().status(userID, time.Now())}
 	if chars, err := app.queries.ListCharactersByUser(ctx, userID); err == nil {
 		active := app.SessionCharacterID(ctx)
 		for _, c := range chars {
@@ -427,19 +433,22 @@ func (app *Application) handleBattles(w http.ResponseWriter, r *http.Request) {
 			Kills: f.Kills, Losses: f.Losses, SparkOut: f.SparkOut, SparkIn: f.SparkIn, Pilots: f.Pilots,
 			Fleet: fleets[f.ID],
 		}
+		if row.SystemName != "" {
+			row.SecText, row.SecTier, row.SecKnown = app.SystemSecurity(ctx, f.SystemID)
+		}
 		if f.IskDestroyed > 0 {
-			row.Destroyed = iskCompact(f.IskDestroyed)
+			row.Destroyed = humanize.ISKCompact(f.IskDestroyed)
 		}
 		if f.IskLost > 0 {
-			row.Lost = iskCompact(f.IskLost)
+			row.Lost = humanize.ISKCompact(f.IskLost)
 		}
 		v.Rows = append(v.Rows, row)
 	}
 	if len(fights) > 0 {
 		v.Tiles = []battleTile{
 			{Label: "Fights", Value: strconv.Itoa(len(fights)), Sub: "read from your game logs"},
-			{Label: "Kills", Value: strconv.Itoa(int(kills)), Sub: iskCompact(destroyed) + " destroyed", Tone: "pos"},
-			{Label: "Losses", Value: strconv.Itoa(int(losses)), Sub: iskCompact(lost) + " lost", Tone: "neg"},
+			{Label: "Kills", Value: strconv.Itoa(int(kills)), Sub: humanize.ISKCompact(destroyed) + " destroyed", Tone: "pos"},
+			{Label: "Losses", Value: strconv.Itoa(int(losses)), Sub: humanize.ISKCompact(lost) + " lost", Tone: "neg"},
 			{Label: "Efficiency", Value: iskEfficiency(destroyed, lost), Sub: "of the ISK on these mails"},
 		}
 	}
@@ -574,14 +583,14 @@ func (app *Application) renderMoment(w http.ResponseWriter, r *http.Request, f d
 		return
 	}
 	w.Header().Set("Cache-Control", "private, max-age=300")
-	app.renderFragment(w, "battle.html", "battle-moment", mv)
+	app.RenderFragment(w, "battle.html", "battle-moment", mv)
 }
 
 func (app *Application) battleViewFor(ctx context.Context, f db.BattleFight, owner bool, base string, seq int32) *battleView {
 	v := &battleView{
 		ID: f.ID, Base: base, Owner: owner, Shared: f.Shared,
 		ShareAction: fmt.Sprintf("/intel/fight/%d/share", f.ID),
-		When:        f.StartedAt.UTC().Format("2006-01-02 15:04"), At: f.StartedAt,
+		When:        humanize.Moment(f.StartedAt), At: f.StartedAt,
 		Length: battleLength(f), SystemID: f.SystemID, SystemName: app.battleSystemName(ctx, f.SystemID),
 		Listener: f.Listener, CharacterID: f.CharacterID,
 		Outcome: f.Outcome, OutcomeText: battleOutcomeText(f.Outcome),
@@ -593,13 +602,14 @@ func (app *Application) battleViewFor(ctx context.Context, f db.BattleFight, own
 	}
 	if f.Shared {
 		path := fmt.Sprintf("/intel/fight/s/%s/", f.ShareToken)
-		if v.ShareURL = app.publicPageURL(path); v.ShareURL == "" {
+		if v.ShareURL = app.PublicPageURL(path); v.ShareURL == "" {
 			v.ShareURL = path
 		}
 	}
 	v.Title = "Fight analysis"
 	if v.SystemName != "" {
 		v.Title = "Fight in " + v.SystemName
+		v.SecText, v.SecTier, v.SecKnown = app.SystemSecurity(ctx, f.SystemID)
 	}
 	switch f.SystemFrom {
 	case "location":
@@ -609,9 +619,6 @@ func (app *Application) battleViewFor(ctx context.Context, f db.BattleFight, own
 	}
 	if f.HullTypeID > 0 {
 		v.Hull, v.HullTypeID = app.typeNameOrID(ctx, f.HullTypeID), f.HullTypeID
-		if f.HullFrom == "ship" {
-			v.HullNote = "the ship the pilot was last seen in"
-		}
 	}
 
 	secs := max(f.EndedAt.Sub(f.StartedAt).Seconds(), 1)
@@ -881,10 +888,10 @@ func (app *Application) battleKillRow(ctx context.Context, k db.BattleFightKill)
 		Ship: app.typeNameOrID(ctx, k.ShipTypeID), ShipTypeID: k.ShipTypeID,
 	}
 	if row.Victim == "" && k.VictimCharacterID > 0 {
-		row.Victim = app.displayCharacter(ctx, k.VictimCharacterID)
+		row.Victim = app.DisplayCharacter(ctx, k.VictimCharacterID)
 	}
 	if k.ValueIsk.Valid {
-		row.Value = iskCompact(k.ValueIsk.Float64)
+		row.Value = humanize.ISKCompact(k.ValueIsk.Float64)
 	}
 	if !k.Loss && k.MyDamage > 0 {
 		row.Mine = esi.FormatInt(k.MyDamage)

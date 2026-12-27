@@ -1,18 +1,19 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
+
+	"github.com/jackc/pgx/v5"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/fit"
 	"evesynapse/internal/fitview"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // fitBrowseGroup is one market group of a family's Browse tree:
@@ -71,7 +72,7 @@ const (
 	fitBrowseShip    = "ship"
 	fitBrowseImplant = "implant"
 	// fitBrowseCargo is the cargo hold's tree: what a combat pilot
-	// carries (fitBrowseCargoType), not every item on the market.
+	// carries (fitCargoTypes), not every item on the market.
 	fitBrowseCargo = "cargo"
 )
 
@@ -365,7 +366,7 @@ func buildFitBrowse(parsed *parsedSDE) ([]fitBrowseGroup, []fitBrowseType) {
 		var walk func(parent, as int64)
 		walk = func(parent, as int64) {
 			kids := children[parent]
-			sort.Slice(kids, func(i, j int) bool { return mg[kids[i]].name < mg[kids[j]].name })
+			slices.SortFunc(kids, func(a, b int64) int { return cmp.Compare(mg[a].name, mg[b].name) })
 			for _, id := range kids {
 				fc := map[string]int{}
 				for _, f := range fitBrowseFamilies {

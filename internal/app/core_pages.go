@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"html/template"
 	"net/http"
 	"slices"
@@ -10,6 +11,7 @@ import (
 
 	"evesynapse/internal/app/module"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/standing"
 )
 
 // pageData is the view model shared by the templates.
@@ -17,24 +19,21 @@ type pageData struct {
 	module.ShellData
 	WebAuthnQR         *webauthnQRDeviceView
 	Home               *homeView
-	CharChars          []assetCharLink
+	CharChars          []module.CharLink
 	CharacterPage      *characterView
 	Killmails          *killmailsView
-	KillmailChars      []assetCharLink
+	KillmailChars      []module.CharLink
 	Industry           *industryView
-	IndustryChars      []assetCharLink
+	IndustryChars      []module.CharLink
 	JobsPage           *jobsView               // My Jobs: every job across the characters in scope
 	MiningPage         *miningView             // Mining Ledger: the ledgers of the characters in scope
 	IndustryStructures *industryStructuresView // My Structures: engineering complexes and refineries
 	ServerStatus       *serverStatusView
 	ESIHealth          *esiHealthView // Overview bar: ESI health and Tranquility players (signed-in Home only)
 	Corps              []corpView
-	CorpOptions        []corpOption // the corporations the Corporation page can show
-	CorpChars          []assetCharLink
+	CorpOptions        []module.OwnerOption // the corporations a corporation page can show
 	Assets             *assetsPageView
-	AssetsChars        []assetCharLink
 	Planets            *planetsView
-	PlanetsChars       []assetCharLink
 	Market             *marketView
 	MarketTrends       *marketTrendsView
 	MarketLP           *marketLPView
@@ -43,7 +42,7 @@ type pageData struct {
 	ProfitBlueprint    *profitBlueprintView
 	Items              *itemsView
 	Search             *searchPageView
-	SkillsChars        []assetCharLink
+	SkillsChars        []module.CharLink
 	Sync               *syncView
 	Admin              *adminView
 	// NoticeAdmin is the Admin page's Notices tab (notices.go).
@@ -87,13 +86,12 @@ type pageData struct {
 	// FleetExample is the public example of a running fleet.
 	FleetExample *fleetExampleView
 	OpForm       *opFormView
-	PAPs         *papsView
+	FleetHistory *fleetHistoryView
 	FleetHidden  *fleetHiddenView
 	// FleetPermissions: who else runs an owner's fleets and doctrines.
 	FleetPermissions *fleetPermissionsView
 	// FleetReport is a fleet's Report tab; FleetLeaders the leaderboards.
 	FleetReport  *fleetReportView
-	FleetReports *fleetReportsView
 	FleetLeaders *fleetLeadersView
 
 	// Public pilot page (/pilot/): a stranger's public record, and
@@ -173,40 +171,15 @@ func (p *pageData) Shell() *module.ShellData {
 	return &p.ShellData
 }
 
-// switcherEntry is one linked character in the header switcher.
-type switcherEntry = module.SwitcherEntry
-
-// skillRow is one line of the character-page skills table.
-
-// skillRow is one line of the home-page skills table.
-type skillRow struct {
-	Name    string
-	TypeID  int64
-	Trained string // trained level, roman
-	Active  string // active level, roman
-	SP      string // formatted
-	// TrainedLvl is the numeric trained level (0-5) driving the
-	// in-game 5-box level indicator. NextLvl/NextState mark the
-	// level currently training ("training") or sitting in the
-	// queue ("queued"); NextState is "" when neither applies.
-	TrainedLvl int
-	NextLvl    int
-	NextState  string
-}
-
-// sectionForPage maps a template file to the top-nav branch that
-// contains it (see templates/base.html). Handlers whose page lives
-// in a different branch than its template suggests, the corp
-// killmails view reuses killmails.html, set pageData.Section
-// explicitly and render leaves it alone.
 // sectionFor is the section a page renders in: its own, unless the
 // same address is listed under the section its reader came from too
 // (Doctrines under Corporation and Fleets), and then that one. A page
 // file that backs different addresses in two sections (the pilot's and
-// the corporation's killmails) keeps its own.
-func sectionFor(page, last string) string {
+// the corporation's killmails) keeps its own, and so does the page of an
+// alliance or a community, which has no place under Corporation.
+func sectionFor(page, last string, owner standing.Owner) string {
 	home := sectionForPage(page)
-	if last == "" || last == home {
+	if last == "" || last == home || owner.Kind == standing.OwnerAlliance || owner.Kind == standing.OwnerCommunity {
 		return home
 	}
 	hrefs := map[string]bool{}
@@ -223,6 +196,11 @@ func sectionFor(page, last string) string {
 	return home
 }
 
+// sectionForPage maps a template file to the top-nav branch that
+// contains it (see templates/base.html). Handlers whose page lives
+// in a different branch than its template suggests, the corp
+// killmails view reuses killmails.html, set pageData.Section
+// explicitly and render leaves it alone.
 func sectionForPage(page string) string {
 	if p, ok := registeredPages[page]; ok && p.Section != "" {
 		return p.Section
@@ -231,15 +209,15 @@ func sectionForPage(page string) string {
 	case "home.html":
 		return "home"
 	case "character.html", "characters.html",
-		"assets.html",
+		"assets.html", "profit.html", "profit_blueprint.html",
 		"killmails.html", "notifications.html":
 		return "pilot"
-	case "fleets.html", "fleet.html", "fleet_composition.html", "fleet_form.html", "fleet_history.html", "fleet_hidden.html", "fleet_permissions.html", "fleet_report.html", "fleet_reports.html", "fleet_leaders.html", "fleet_srp.html", "srp.html", "fleet_example.html":
+	case "fleets.html", "fleet.html", "fleet_composition.html", "fleet_form.html", "fleet_history.html", "fleet_hidden.html", "fleet_permissions.html", "fleet_report.html", "fleet_leaders.html", "fleet_srp.html", "srp.html", "fleet_example.html":
 		return "fleets"
 	case "industry.html", "industry_jobs.html", "industry_mining.html", "industry_structures.html", "planets.html":
 		return "industry"
 	case "market.html", "market_trends.html", "market_lp.html", "market_baskets.html", "market_basket.html",
-		"profit.html", "system.html", "station.html", "structure.html", "region.html":
+		"system.html", "station.html", "structure.html", "region.html":
 		return "market"
 	case "items.html":
 		return "tools"
@@ -265,30 +243,49 @@ func sectionForPage(page string) string {
 // in the binary and cannot change while it runs, so each set is parsed
 // once, on first use, and shared by every request after that (a parsed
 // set is safe to execute from many requests at once).
-var (
-	pageTemplates     sync.Map // page file -> *template.Template: base layout + partials + page
-	fragmentTemplates sync.Map // page file -> *template.Template: partials + page (live-region fragments)
-)
+var pageTemplates sync.Map // page file -> *template.Template
 
-// pageSharedTemplates are the files every full page is parsed with:
-// the layout and the partials any page may use. One list, so that
-// nothing else parsing a page into the same cache can leave one out.
+// pageSharedTemplates are the files every page is parsed with: the
+// layout and the partials any page may use.
 var pageSharedTemplates = []string{"templates/base.html", "templates/wordmark.html", "templates/notifybell.html", "templates/balancechart.html", "templates/walletflow.html", "templates/charselector.html", "templates/fitbrowser.html", "templates/fit_workbench.html", "templates/locked.html", "templates/sectiontabs.html", "templates/historysection.html", "templates/abyssalhowto.html", "templates/contractcards.html", "templates/contractlist.html", "templates/reportcard.html", "templates/mapview.html", "templates/themepicker.html", "templates/noticebanners.html", "templates/yourorders.html", "templates/reqicons.html", "templates/itemsheet.html", "templates/item_components.html", "templates/sharecard.html", "templates/fleetboard.html", "templates/fleetparts.html", "templates/pager.html", "templates/battletable.html", "templates/sectorheat.html", "templates/reactions_parts.html", "templates/chain_map.html", "templates/market_controls.html", "templates/place_parts.html", "templates/framework_parts.html"}
 
-// parsedTemplate returns the cached set for page, parsing it (with
-// the shared files first) the first time it is asked for.
-func parsedTemplate(cache *sync.Map, name, page string, shared ...string) (*template.Template, error) {
-	if ts, ok := cache.Load(page); ok {
+// pageExtraTemplates are files a page is parsed with on top of the
+// shared ones: the home page carries every widget template.
+var pageExtraTemplates = map[string][]string{
+	"home.html": {"templates/widgets/*.html"},
+}
+
+// pageTemplate is the page file's set.
+func pageTemplate(page string) (*template.Template, error) {
+	if ts, ok := pageTemplates.Load(page); ok {
 		return ts.(*template.Template), nil
 	}
-	files := append(append([]string{}, shared...), "templates/"+page)
-	ts, err := template.New(name).Funcs(linkFuncMap()).ParseFS(templatesFS, files...)
+	ts, err := parsePageTemplate(page)
 	if err != nil {
 		return nil, err
 	}
 	// Two first requests may both parse; one result is kept.
-	kept, _ := cache.LoadOrStore(page, ts)
+	kept, _ := pageTemplates.LoadOrStore(page, ts)
 	return kept.(*template.Template), nil
+}
+
+func parsePageTemplate(page string) (*template.Template, error) {
+	files := slices.Concat(pageSharedTemplates, pageExtraTemplates[page], []string{"templates/" + page})
+	return template.New("base").Funcs(linkFuncMap()).ParseFS(templatesFS, files...)
+}
+
+// drawTemplate renders one define of a page file's set: "base" for the
+// whole page, any other for a piece a script or a live feed puts in.
+func drawTemplate(page, define string, data any) (*bytes.Buffer, error) {
+	ts, err := pageTemplate(page)
+	if err != nil {
+		return nil, fmt.Errorf("parse template %s: %w", page, err)
+	}
+	buf := new(bytes.Buffer)
+	if err := ts.ExecuteTemplate(buf, define, data); err != nil {
+		return nil, fmt.Errorf("execute template %s/%s: %w", page, define, err)
+	}
+	return buf, nil
 }
 
 type shellProvider interface {
@@ -321,7 +318,7 @@ func (app *Application) fillShell(ctx context.Context, shell *module.ShellData, 
 		navAs = page
 	}
 	if shell.Section == "" {
-		shell.Section = sectionFor(navAs, navSectionFrom(ctx))
+		shell.Section = sectionFor(navAs, navSectionFrom(ctx), shell.NavOwner)
 	}
 	if shell.NavState == "" {
 		shell.NavState = navStateFrom(ctx)
@@ -353,10 +350,18 @@ func (app *Application) fillShell(ctx context.Context, shell *module.ShellData, 
 	if shell.NavPage == "" {
 		shell.NavPage = page
 	}
+	owner := ""
+	if shell.NavOwner.ID != 0 {
+		owner = shell.NavOwner.Key()
+	}
+	if shell.NavCharacter == 0 && shell.Section == "corporation" && shell.NavOwner.Kind == standing.OwnerCorporation {
+		// The corporation's other pages follow one of its characters.
+		shell.NavCharacter = app.CorpActorFor(ctx, userID, shell.NavOwner.ID).CharacterID
+	}
 	if shell.NavCharacter == 0 {
 		shell.NavCharacter = navCharacterFrom(ctx)
 	}
-	shell.NavLinks = navLinksFor(shell.Section, navAs, shell.NavCharacter)
+	shell.NavLinks = navLinksFor(shell.Section, navAs, shell.NavCharacter, owner)
 	if !shell.LoggedIn {
 		shell.NavLinks = filterAnonNavLinks(shell.NavLinks, app.cfg.publicTools)
 	}
@@ -492,16 +497,9 @@ func (app *Application) render(ctx context.Context, w http.ResponseWriter, statu
 		app.fillShell(ctx, d.Shell(), page)
 	}
 
-	ts, err := parsedTemplate(&pageTemplates, "base", page, pageTemplateFiles(page)...)
+	buf, err := drawTemplate(page, "base", data)
 	if err != nil {
-		logging.Errorf("parse template %s: %v", page, err)
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
-
-	buf := new(bytes.Buffer)
-	if err := ts.ExecuteTemplate(buf, "base", data); err != nil {
-		logging.Errorf("execute template %s: %v", page, err)
+		logging.Errorf("%v", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
@@ -591,8 +589,7 @@ func (app *Application) handleHome(w http.ResponseWriter, r *http.Request) {
 	}
 	if !data.LoggedIn {
 		// The anonymous front door is the landing page: its own
-		// slim shell. Signed-in members skip it entirely and get
-		// their overview, as before.
+		// slim shell. Signed-in members skip it and get their overview.
 		landing := app.buildLanding()
 		landing.Error = data.Error
 		landing.HeadMeta = data.HeadMeta

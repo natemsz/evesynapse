@@ -9,9 +9,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/csv"
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/app/tradeideas"
-	"evesynapse/internal/ideas"
 	"fmt"
 	"io"
 	"net/http"
@@ -19,7 +16,10 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
+	"evesynapse/internal/app/tradeideas"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/ideas"
 )
 
 // csvRows is how many scanner rows the module's own ask carries.
@@ -98,14 +98,15 @@ func TestTradeIdeasCSVBounded(t *testing.T) {
 	transport := &countingTransport{}
 	app, conn, q := buildCorpTestApp(t, transport)
 	// No sweep yet: no CSV, no model question.
-	if _, ok := tradeideas.BuildCSV(context.Background(), app, csvRows); ok {
+	if _, ok := tradeideas.BuildCSVRows(context.Background(), app, csvRows); ok {
 		t.Fatalf("CSV without a sweep")
 	}
 	seedTradeIdeasScanner(t, conn, q)
-	text, ok := tradeideas.BuildCSV(context.Background(), app, csvRows)
+	built, ok := tradeideas.BuildCSVRows(context.Background(), app, csvRows)
 	if !ok {
 		t.Fatalf("CSV with seeded rows: not ok")
 	}
+	text := tradeideas.RenderCSV(built)
 	rows, err := csv.NewReader(strings.NewReader(text)).ReadAll()
 	if err != nil {
 		t.Fatalf("CSV decode: %v", err)
@@ -166,7 +167,7 @@ func TestTradeIdeasCSVSkipsJokeStationBook(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("seed station stat: %v", err)
 	}
-	if _, ok := tradeideas.BuildCSV(ctx, app, csvRows); ok {
+	if _, ok := tradeideas.BuildCSVRows(ctx, app, csvRows); ok {
 		t.Fatal("CSV built from a one-order-each-side joke book, want no CSV at all")
 	}
 	if got := transport.calls.Load(); got != 0 {
@@ -188,7 +189,7 @@ func TestTradeIdeasCSVRowCap(t *testing.T) {
 	if _, err := conn.ExecContext(ctx, `INSERT INTO sde_regions (region_id, name) VALUES (10000002, 'The Forge')`); err != nil {
 		t.Fatalf("seed region: %v", err)
 	}
-	for i := int64(0); i < csvRows+5; i++ {
+	for i := range int64(csvRows + 5) {
 		typeID := int64(2000 + i)
 		if _, err := conn.ExecContext(ctx, `INSERT INTO sde_types (type_id, name, group_id) VALUES ($1, $2, 18)`, typeID, fmt.Sprintf("Cap Item %d", i)); err != nil {
 			t.Fatalf("seed type: %v", err)
@@ -202,10 +203,11 @@ func TestTradeIdeasCSVRowCap(t *testing.T) {
 		}
 		seedScannerVolume(t, conn, q, 10000002, typeID, 10)
 	}
-	text, ok := tradeideas.BuildCSV(context.Background(), app, csvRows)
+	built, ok := tradeideas.BuildCSVRows(context.Background(), app, csvRows)
 	if !ok {
 		t.Fatalf("CSV with seeded rows: not ok")
 	}
+	text := tradeideas.RenderCSV(built)
 	rows, err := csv.NewReader(strings.NewReader(text)).ReadAll()
 	if err != nil {
 		t.Fatalf("CSV decode: %v", err)
@@ -245,7 +247,8 @@ func TestTradeIdeasCSVFiltersNetFloorAndRanksByNetProfit(t *testing.T) {
 		{LocationID: 60003760, RegionID: 10000002, TypeID: 502, BestSell: 20, BestBuy: 10, SellOrders: 5, BuyOrders: 5, SellVolume: 1000, BuyVolume: 1000, UpdatedAt: now},
 		// 503: gross profit 100 * 1000 = 100,000, net profit 47.25 * 1000 = 47,250, net spread 5.20%.
 		{LocationID: 60003760, RegionID: 10000002, TypeID: 503, BestSell: 1000, BestBuy: 900, SellOrders: 5, BuyOrders: 5, SellVolume: 1000, BuyVolume: 1000, UpdatedAt: now},
-		// 504: gross profit 100 * 900 = 90,000 (below 503), net profit 68.75 * 900 = 61,875 (above 503), net spread 13.61%.
+		// 504: gross profit 100 * 900 = 90,000 (below 503), net profit 68.75 *
+		// 900 = 61,875 (above 503), net spread 13.61%.
 		{LocationID: 60003760, RegionID: 10000002, TypeID: 504, BestSell: 600, BestBuy: 500, SellOrders: 5, BuyOrders: 5, SellVolume: 900, BuyVolume: 900, UpdatedAt: now},
 	} {
 		if err := q.UpsertMarketStationStat(ctx, s); err != nil {
@@ -490,7 +493,7 @@ type roundTripperFunc func(*http.Request) (*http.Response, error)
 func (f roundTripperFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
 
 // TestTradeIdeasFailureBacksOff: a failed ask is recorded, and the
-// next cycle does not ask again (it used to, every cycle).
+// next cycle does not ask again.
 func TestTradeIdeasFailureBacksOff(t *testing.T) {
 	app, conn, q := buildCorpTestApp(t, &countingTransport{})
 	ctx := context.Background()
@@ -499,7 +502,7 @@ func TestTradeIdeasFailureBacksOff(t *testing.T) {
 	seedTradeIdeasScanner(t, conn, q)
 	stub := &cloudflareStub{code: http.StatusBadGateway, reply: `bad gateway`}
 	app.tradeIdeasHTTP = &http.Client{Transport: stub}
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		tradeideas.Refresh(ctx, app)
 	}
 	if stub.calls != 1 {

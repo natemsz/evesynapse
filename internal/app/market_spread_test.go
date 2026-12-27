@@ -19,13 +19,12 @@ import (
 	"evesynapse/internal/esi"
 )
 
-// TestMarketItemSpreadThinBookStored is the audit's Offender B
-// through the stored-book path: 214 bids (best 90.00, the mass
-// at 86.20) against only 3 asks at 1,890 / 2,400 / 3,100. The
-// extremes made this a 2000.0% headline KPI; the card now
-// names the thin book instead -- with three asks the median
-// is still a moon price, so depth, not the basis, is what
-// indicts it.
+// TestMarketItemSpreadThinBookStored: a thin book through the
+// stored-book path: 214 bids (best 90.00, the mass at 86.20) against
+// only 3 asks at 1,890 / 2,400 / 3,100. Its extremes read as a 2000.0%
+// spread, so the card names the thin book instead: with three asks the
+// median is still a moon price, so depth, not the basis, is what indicts
+// it.
 func TestMarketItemSpreadThinBookStored(t *testing.T) {
 	transport := &regionBookTransport{books: map[int64][][]esi.MarketOrder{}}
 	app, conn, q := buildCorpTestApp(t, transport)
@@ -37,7 +36,7 @@ func TestMarketItemSpreadThinBookStored(t *testing.T) {
 	}
 	page := []esi.MarketOrder{}
 	orderID := int64(1)
-	for i := 0; i < 213; i++ {
+	for range 213 {
 		page = append(page, esi.MarketOrder{
 			OrderID: orderID, TypeID: 34, IsBuyOrder: true,
 			Price: 86.20, VolumeRemain: 100,
@@ -117,7 +116,7 @@ func TestMarketItemSpreadFromBestPrices(t *testing.T) {
 	orders := []esi.MarketOrder{}
 	orderID := int64(1)
 	add := func(isBuy bool, price float64, n int) {
-		for i := 0; i < n; i++ {
+		for range n {
 			orders = append(orders, esi.MarketOrder{
 				OrderID: orderID, TypeID: 34, LocationID: 60003760, SystemID: 30000142,
 				IsBuyOrder: isBuy, Price: price, VolumeTotal: 100, VolumeRemain: 100,

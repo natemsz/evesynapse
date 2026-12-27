@@ -4,11 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-
 	"fmt"
-	"github.com/klauspost/compress/gzip"
 	"testing"
 	"time"
+
+	"github.com/klauspost/compress/gzip"
 
 	db "evesynapse/internal/db/sqlc"
 )

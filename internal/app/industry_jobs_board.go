@@ -11,6 +11,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 // The board of the My Jobs page: the jobs in one panel,
@@ -42,7 +43,7 @@ func (q *jobsQuery) readBoard(v url.Values) {
 		q.pilots = p
 	default:
 		var ids []string
-		for _, id := range strings.Split(p, ",") {
+		for id := range strings.SplitSeq(p, ",") {
 			if _, err := strconv.ParseInt(id, 10, 64); err == nil {
 				ids = append(ids, id)
 			}
@@ -80,7 +81,7 @@ func (app *Application) jobMatcher(ctx context.Context, text string) func(scoped
 		}
 		hay := strings.Join([]string{
 			named(types, j.ProductTypeID, app.typeNameOrID), named(types, j.BlueprintTypeID, app.typeNameOrID),
-			named(places, facility, app.econLocationTitle),
+			named(places, facility, app.EconLocationTitle),
 			strings.ToLower(j.owner.Name), strings.ToLower(industryActivityLabel(j.ActivityID)),
 		}, "\n")
 		for _, w := range words {
@@ -114,12 +115,15 @@ func jobSpanKey(v string) string {
 }
 
 type jobBoard struct {
-	Views  []jobFilter // the timeline and the list
-	List   bool
-	Spans  []jobFilter
-	Ticks  []jobTick
-	Pilots []jobBoardPilot
-	Open   *jobOpen
+	List bool // the jobs as a list, not on the timeline
+	// Count is the jobs in the view shown, Other those in the other one,
+	// which ViewHref opens: the list has the delivered jobs too.
+	Count, Other int
+	ViewHref     string
+	Spans        []module.NavLink
+	Ticks        []jobTick
+	Pilots       []jobBoardPilot
+	Open         *jobOpen
 	// Asked: the address names the job, so a phone shows it alone.
 	Asked bool
 	// Scope, View, Span and Text are what the search form sends back.
@@ -229,10 +233,6 @@ func (app *Application) buildJobBoard(ctx context.Context, jq jobsQuery, all, pi
 			open = append(open, j)
 		}
 	}
-	b.Views = []jobFilter{
-		{Label: "Timeline", Count: len(open), On: !b.List, Href: jq.href(map[string]string{"view": ""})},
-		{Label: "List", Count: len(picked), On: b.List, Href: jq.href(map[string]string{"view": jobViewList})},
-	}
 	if len(open) == 0 {
 		b.Closed = len(picked)
 	}
@@ -242,15 +242,16 @@ func (app *Application) buildJobBoard(ctx context.Context, jq jobsQuery, all, pi
 		if s.key == jq.span {
 			span = s
 		}
-		b.Spans = append(b.Spans, jobFilter{Label: s.label, On: s.key == jq.span, Href: jq.href(map[string]string{"span": s.key})})
+		b.Spans = append(b.Spans, module.NavLink{Label: s.label, Active: s.key == jq.span, Href: jq.href(map[string]string{"span": s.key})})
 	}
 	total := time.Duration(span.hours) * time.Hour
 
 	// The open job: the asked one, else the first in view.
-	inView := open
+	inView, rest, other := open, picked, jobViewList
 	if b.List {
-		inView = picked
+		inView, rest, other = picked, open, ""
 	}
+	b.Count, b.Other, b.ViewHref = len(inView), len(rest), jq.href(map[string]string{"view": other})
 	var chosen *scopedJob
 	for i := range all {
 		if jq.job != 0 && all[i].JobID == jq.job {
@@ -268,7 +269,7 @@ func (app *Application) buildJobBoard(ctx context.Context, jq jobsQuery, all, pi
 
 	bar := func(j scopedJob) jobBar {
 		out := jobBar{JobID: j.JobID, Icon: jobIcon(j.IndustryJob, 64), State: j.state, Class: jobClasses[jobSlotClass(j.ActivityID)],
-			Runs: "×" + esi.FormatInt(j.Runs), End: j.EndDate, EndText: formatFinish(j.EndDate), On: j.JobID == shown,
+			Runs: "×" + esi.FormatInt(j.Runs), End: j.EndDate, EndText: humanize.MomentOf(j.EndDate), On: j.JobID == shown,
 			Href: jq.href(map[string]string{"job": strconv.FormatInt(j.JobID, 10)})}
 		id := j.ProductTypeID
 		if id == 0 {
@@ -301,7 +302,7 @@ func (app *Application) buildJobBoard(ctx context.Context, jq jobsQuery, all, pi
 	b.Ticks = jobTicks(now, total, span.tick)
 	b.Pilots = jobPilots(jq, all, open, scoped, slotMax, slotKnown, bar)
 	asked := map[string]bool{}
-	for _, id := range strings.Split(jq.pilots, ",") {
+	for id := range strings.SplitSeq(jq.pilots, ",") {
 		asked[id] = true
 	}
 	// Unfolded are the pilots asked for, or all of them while they fit, and
@@ -469,8 +470,8 @@ func (app *Application) openJob(ctx context.Context, j scopedJob, inView, all []
 	units := j.Runs * bp.ProductQuantity
 	out.Units = esi.FormatInt(units)
 	if p, ok := app.GetItemPrice(ctx, module.TheForgeRegionID, j.ProductTypeID); ok && p.AskBest > 0 {
-		out.Each = iskCompact(p.AskBest)
-		out.Worth = iskCompact(p.AskBest * float64(units))
+		out.Each = humanize.ISKCompact(p.AskBest)
+		out.Worth = humanize.ISKCompact(p.AskBest * float64(units))
 	}
 	return out
 }
@@ -484,7 +485,7 @@ func jobTicks(now time.Time, total time.Duration, every int) []jobTick {
 	for t := day; t.Before(now.Add(total)); t = t.Add(time.Duration(every) * time.Hour) {
 		left := float64(t.Sub(now)) / float64(total) * 100
 		// A mark on top of "Now" or past the edge cannot be read.
-		if left < 6 || left > 97 {
+		if left < 8 || left > 97 {
 			continue
 		}
 		tick := jobTick{Left: left, Label: t.Format("15:04")}

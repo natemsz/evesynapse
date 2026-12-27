@@ -1,15 +1,15 @@
 package app
 
-// `evesynapse -populate-names`: fills entity_names in bulk from ESI so
-// every alliance and every corporation the app can reach has its name
-// stored before anyone asks: each alliance's members, its creator and
-// executor corporations (often in no alliance any more), the NPC
-// corporations, and every corporation ID already in the database. ESI
-// has no list of all corporations, so a player corporation in no
-// alliance that the app has never met still arrives the usual way. A starting server runs it once by itself when the
-// table is next to empty (a fresh install); run it by hand any time,
-// it is safe while the server runs. Characters have no
-// public list, so their names keep arriving as the app meets them.
+// `evesynapse -populate-names`: fills entity_names in bulk from ESI so every
+// alliance and every corporation the app can reach has its name stored before
+// anyone asks: each alliance's members, its creator and executor corporations
+// (often in no alliance any more), the NPC corporations, and every corporation
+// ID already in the database. ESI has no list of all corporations, so a player
+// corporation in no alliance that the app has never met still arrives the
+// usual way. A starting server runs it once by itself when the table is next
+// to empty (a fresh install); run it by hand any time, it is safe while the
+// server runs. Characters have no public list, so their names keep arriving as
+// the app meets them.
 
 import (
 	"context"
@@ -100,10 +100,8 @@ func (app *Application) populateNames(ctx context.Context, out io.Writer) error 
 		wg    sync.WaitGroup
 		done  int
 	)
-	for i := 0; i < populateCorpFetchers; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range populateCorpFetchers {
+		wg.Go(func() {
 			for id := range next {
 				var ids []int64
 				if err := app.esi.Get(ctx, "", fmt.Sprintf("/alliances/%d/corporations/", id), &ids); err != nil {
@@ -125,7 +123,7 @@ func (app *Application) populateNames(ctx context.Context, out io.Writer) error 
 				}
 				mu.Unlock()
 			}
-		}()
+		})
 	}
 	for _, id := range alliances {
 		if ctx.Err() != nil {

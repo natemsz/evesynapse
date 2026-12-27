@@ -2,9 +2,7 @@ package app
 
 // The pilot activity mend: one walk per profile over the stored kills
 // the pilot took part in, folding the ones the live stream left out.
-// The stream used to fold only a kill's victim and final blow, and
-// while the history backfill was switched off it folded nothing, so a
-// profile could stop at its backfill and read days stale. The walk
+// The walk
 // reads the kills store only (no outside calls), from the profile's
 // backfill (two years back for a profile never backfilled, the
 // attacker rows' retention) to now; the (kill, pilot) markers keep a

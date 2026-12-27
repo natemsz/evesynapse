@@ -105,7 +105,7 @@ func (f *fitting) support() {
 		if cycle <= 0 {
 			continue
 		}
-		n := float64(maxInt(ent.instances, 1))
+		n := ent.count()
 		if snap.HasEffect(ent.typeID, effectIndustrialInvulnerable) {
 			// Invulnerable while it runs: no hit point figure says so.
 			f.noteFrom(ent, "effect 6719 industrial invulnerability: not shown in hit points")

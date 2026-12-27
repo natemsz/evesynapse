@@ -7,7 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/standing"
 )
 
 // TestCorporationPagesShowOneCorporation: the doctrine pages show the
@@ -31,12 +33,12 @@ func TestCorporationPagesShowOneCorporation(t *testing.T) {
 	f.post(director, "/doctrines/create", url.Values{"corporation": {"98000001"}, "name": {"Shield Lokis"}, "category": {"Stratop"}, "tags": {"shield"}})
 	mine := f.doctrines(discordCorp)[0]
 	now := time.Now().UTC()
-	if _, err := f.q.CreateDoctrine(f.ctx, db.CreateDoctrineParams{CorporationID: discordOtherCorp, OwnerKind: ownerCorporation, OwnerID: discordOtherCorp, Visibility: "members", Name: "Armor Abaddons", CreatedAt: now}); err != nil {
+	if _, err := f.q.CreateDoctrine(f.ctx, db.CreateDoctrineParams{CorporationID: discordOtherCorp, OwnerKind: standing.OwnerCorporation, OwnerID: discordOtherCorp, Visibility: "members", Name: "Armor Abaddons", CreatedAt: now}); err != nil {
 		t.Fatal(err)
 	}
-	add := doctrineURL(mine.ID) + "/fits/add"
+	add := module.DoctrineURL(mine.ID) + "/fits/add"
 	guardian := f.savedFit(f.userID, "Fleet Guardian", 11987, false, `"logi"`)
-	f.post(director, add, url.Values{"fit": {strconv.FormatInt(guardian, 10)}, "fleet_role": {"Logistics"}})
+	f.post(director, add, url.Values{"pick": {"local:" + strconv.FormatInt(guardian, 10)}, "fleet_role": {"Logistics"}})
 	f.savedFit(f.userID, "Mainline Loki", 29990, false, ``)
 	f.post(director, add, url.Values{"fit_name": {"mainline loki"}, "fleet_role": {"DPS"}})
 	f.post(director, add, url.Values{"fit_name": {"no such fit"}})
@@ -69,19 +71,19 @@ func TestCorporationPagesShowOneCorporation(t *testing.T) {
 	}
 	save := url.Values{"corporation": {"98000001"}, "srp_who": {"eve_role:Accountant"}, "doctrines_who": {"member"}, "srp_policy": {"Doctrine ships only."}}
 	f.post(director, "/corporations/settings/save", save)
-	if _, err := f.q.GetOwnerPermission(f.ctx, db.GetOwnerPermissionParams{OwnerKind: ownerCorporation, OwnerID: discordCorp, Permission: permSRP}); err == nil {
+	if _, err := f.q.GetOwnerPermission(f.ctx, db.GetOwnerPermissionParams{OwnerKind: standing.OwnerCorporation, OwnerID: discordCorp, Permission: permSRP}); err == nil {
 		t.Fatal("settings were half saved though one choice could not be made")
 	}
 	save.Set("doctrines_who", "eve_role:Fitting_Manager")
 	f.post(stranger, "/corporations/settings/save", save)
 	f.post(director, "/corporations/settings/save", url.Values{"corporation": {"98000002"}, "srp_who": {"eve_role:Accountant"}})
-	if _, err := f.q.GetOwnerPermission(f.ctx, db.GetOwnerPermissionParams{OwnerKind: ownerCorporation, OwnerID: discordOtherCorp, Permission: permSRP}); err == nil {
+	if _, err := f.q.GetOwnerPermission(f.ctx, db.GetOwnerPermissionParams{OwnerKind: standing.OwnerCorporation, OwnerID: discordOtherCorp, Permission: permSRP}); err == nil {
 		t.Fatal("somebody who is not a director changed a corporation's settings")
 	}
 	f.post(director, "/corporations/settings/save", save)
-	srp, _ := f.q.GetOwnerPermission(f.ctx, db.GetOwnerPermissionParams{OwnerKind: ownerCorporation, OwnerID: discordCorp, Permission: permSRP})
-	keeps, _ := f.q.GetOwnerPermission(f.ctx, db.GetOwnerPermissionParams{OwnerKind: ownerCorporation, OwnerID: discordCorp, Permission: permDoctrines})
-	policy, _ := f.q.GetDefaultSRPPolicy(f.ctx, db.GetDefaultSRPPolicyParams{OwnerKind: ownerCorporation, OwnerID: discordCorp})
+	srp, _ := f.q.GetOwnerPermission(f.ctx, db.GetOwnerPermissionParams{OwnerKind: standing.OwnerCorporation, OwnerID: discordCorp, Permission: permSRP})
+	keeps, _ := f.q.GetOwnerPermission(f.ctx, db.GetOwnerPermissionParams{OwnerKind: standing.OwnerCorporation, OwnerID: discordCorp, Permission: permDoctrines})
+	policy, _ := f.q.GetDefaultSRPPolicy(f.ctx, db.GetDefaultSRPPolicyParams{OwnerKind: standing.OwnerCorporation, OwnerID: discordCorp})
 	if srp.Ref != "Accountant" || keeps.Ref != "Fitting_Manager" || policy.PolicyText != "Doctrine ships only." {
 		t.Fatalf("saved settings: srp %+v, doctrines %+v, policy %q", srp, keeps, policy.PolicyText)
 	}
@@ -91,7 +93,7 @@ func TestCorporationPagesShowOneCorporation(t *testing.T) {
 	}
 
 	// Suggestions: a corporation's names go to its members only.
-	mustContain(t, "doctrine suggestions", get("/doctrines/suggest?corporation=98000001&q=shi"), "Shield Lokis", doctrineURL(mine.ID), `"Tag"`)
+	mustContain(t, "doctrine suggestions", get("/doctrines/suggest?corporation=98000001&q=shi"), "Shield Lokis", module.DoctrineURL(mine.ID), `"Tag"`)
 	mustContain(t, "fit suggestions", get("/doctrines/suggest?scope=fits&corporation=98000001&q=guard"), "Fleet Guardian", "/fittings/?doctrine=")
 	mustContain(t, "category suggestions", get("/doctrines/suggest?scope=categories&corporation=98000001&q=str"), "Stratop")
 	mustContain(t, "saved fit suggestions", get("/doctrines/suggest?scope=myfits&q=main"), "Mainline Loki")
@@ -102,12 +104,12 @@ func TestCorporationPagesShowOneCorporation(t *testing.T) {
 		}
 	}
 
-	// The fit browser: chips with counts, each a filter.
+	// The fit browser: values with counts, each a filter.
 	fits := get(doctrineFitsPath)
-	mustContain(t, "corporate fits", fits, "Fleet Guardian", "Mainline Loki", `name="part" value="Logistics">Logistics <small>1</small>`, "<strong>2</strong> fits")
-	logi := get(doctrineFitsPath + "?corporation=98000001&part=logistics")
-	if !strings.Contains(logi, "Fleet Guardian") || strings.Contains(logi, `">Mainline Loki</a>`) || !strings.Contains(logi, "Part: logistics") {
-		t.Fatal("the part chip does not filter the corporate fits")
+	mustContain(t, "corporate fits", fits, "Fleet Guardian", "Mainline Loki", `name="role" value="Logistics">Logistics <small>1</small>`, "<strong>2</strong> fits")
+	logi := get(doctrineFitsPath + "?corporation=98000001&role=logistics")
+	if !strings.Contains(logi, "Fleet Guardian") || strings.Contains(logi, `">Mainline Loki</a>`) || !strings.Contains(logi, "Role: logistics") {
+		t.Fatal("the role does not filter the corporate fits")
 	}
 	byName := get(doctrineFitsPath + "?sort=name")
 	if g, l := strings.Index(byName, `">Fleet Guardian</a>`), strings.Index(byName, `">Mainline Loki</a>`); g < 0 || l < 0 || g > l {
@@ -139,11 +141,15 @@ func TestOwnerPagesShowOneOwner(t *testing.T) {
 	if !strings.Contains(body, "Alliance scouts") || strings.Contains(body, "Corp logistics") {
 		t.Fatal("the alliance's groups page is wrong")
 	}
+	_, body = getPage(t, f.app, director, groupsPath+"?owner=alliance:99000001&group=999999")
+	if !strings.Contains(body, "Group not found") || strings.Contains(body, "/delete") {
+		t.Fatal("the address of a missing group opens another group")
+	}
 
 	_, body = getPage(t, f.app, director, "/discord/servers"+"?owner=alliance:99000001")
-	mustContain(t, "discord servers, the alliance", body, "owner=corporation%3a98000001", "· alliance")
+	mustContain(t, "discord servers, the alliance", body, "owner=corporation%3a98000001", `l-head-sum">alliance<`)
 	_, body = getPage(t, f.app, director, "/discord/servers"+"?owner=alliance:99000777")
-	if !strings.Contains(body, "· corporation") {
+	if !strings.Contains(body, `l-head-sum">corporation<`) {
 		t.Fatal("an owner the account does not manage was not replaced by its own")
 	}
 }

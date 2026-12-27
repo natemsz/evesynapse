@@ -1,15 +1,16 @@
 package app
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
-	"net"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/dotenv"
 	"evesynapse/internal/logging"
 )
@@ -101,7 +102,7 @@ type Config struct {
 	eveCallbackURL           string         // OAuth2 redirect URI registered with CCP
 	eveRevokeURL             string         // EVE SSO token revocation endpoint (EVE_SSO_REVOKE_URL)
 	devLogin                 bool           // DEV_LOGIN=1: register the /dev-login route
-	ignoreCFConnectingIP     bool           // TRUST_CF_CONNECTING_IP=off: CF-Connecting-IP no longer names a loopback request's visitor (core_throttle.go)
+	ignoreCFConnectingIP     bool           // TRUST_CF_CONNECTING_IP=off: CF-Connecting-IP no longer names a loopback request's visitor (module.IgnoreCloudflare)
 	botGuardASNHeader        string         // BOT_GUARD_ASN_HEADER: request header the edge fills with the visitor's ASN; the visitor's network for the bot guard (core_bot_guard_engine.go)
 	botGuardSettingsPath     string         // BOT_GUARD_SETTINGS: Ranvia's rule overrides file, kept on the server (core_bot_guard_engine.go)
 	ranviaKey                string         // RANVIA_KEY: the site key from the Ranvia dashboard; unset runs the built-in guard
@@ -272,12 +273,7 @@ func (c Config) publicHostIsLocal() bool {
 	if err != nil {
 		return false
 	}
-	host := strings.ToLower(u.Hostname())
-	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
+	return module.HostIsLocal(u.Hostname())
 }
 
 // defaultSDEAPIURL is CCP's SDE API for Tranquility: latest/ names
@@ -302,18 +298,17 @@ func (c Config) EveRevokeURL() string {
 	return defaultEveRevokeURL
 }
 
+// baseURL is a configured address, or the default when none is set,
+// always with a trailing slash.
+func baseURL(set, fallback string) string {
+	return strings.TrimSuffix(cmp.Or(set, fallback), "/") + "/"
+}
+
 // FuzzworkBaseURL returns the base URL the fallback price
 // mirror polls and downloads from, always with a trailing
 // slash.
 func (c Config) FuzzworkBaseURL() string {
-	base := c.fuzzworkBaseURL
-	if base == "" {
-		base = defaultFuzzworkBaseURL
-	}
-	if !strings.HasSuffix(base, "/") {
-		base += "/"
-	}
-	return base
+	return baseURL(c.fuzzworkBaseURL, defaultFuzzworkBaseURL)
 }
 
 // defaultKillfeedBaseURL is zKillboard's R2Z2 killmail stream: one
@@ -323,14 +318,7 @@ const defaultKillfeedBaseURL = "https://r2z2.zkillboard.com/ephemeral/"
 // KillfeedBaseURL returns the killmail stream's base URL, always
 // with a trailing slash.
 func (c Config) KillfeedBaseURL() string {
-	base := c.killfeedBaseURL
-	if base == "" {
-		base = defaultKillfeedBaseURL
-	}
-	if !strings.HasSuffix(base, "/") {
-		base += "/"
-	}
-	return base
+	return baseURL(c.killfeedBaseURL, defaultKillfeedBaseURL)
 }
 
 // KillfeedEnabled reports whether the public killmail stream runs:
@@ -345,14 +333,7 @@ const defaultZKillAPIBaseURL = "https://zkillboard.com/api/"
 // ZKillAPIBaseURL returns the history API's base URL, always with
 // a trailing slash.
 func (c Config) ZKillAPIBaseURL() string {
-	base := c.zkillAPIBaseURL
-	if base == "" {
-		base = defaultZKillAPIBaseURL
-	}
-	if !strings.HasSuffix(base, "/") {
-		base += "/"
-	}
-	return base
+	return baseURL(c.zkillAPIBaseURL, defaultZKillAPIBaseURL)
 }
 
 // PilotBackfillEnabled reports whether pilot activity backfills
@@ -368,14 +349,7 @@ func (c Config) ResidueModelEnabled() bool { return !c.residueOff && !c.intelTag
 // SDEAPIURL returns the SDE API base URL the importer reads
 // releases from, always with a trailing slash.
 func (c Config) SDEAPIURL() string {
-	base := c.sdeAPIURL
-	if base == "" {
-		base = defaultSDEAPIURL
-	}
-	if !strings.HasSuffix(base, "/") {
-		base += "/"
-	}
-	return base
+	return baseURL(c.sdeAPIURL, defaultSDEAPIURL)
 }
 
 // LoadConfig loads the .env file (if present) and then reads the
@@ -401,7 +375,7 @@ func LoadConfig() (Config, error) {
 		workerTiersOff:             strings.EqualFold(strings.TrimSpace(os.Getenv("WORKER_TIERS")), "off"),
 		workerFetches:              parseWorkerFetches(os.Getenv("WORKER_FETCHES_PER_CYCLE")),
 		workerLanes:                parseWorkerLanesEnv(),
-		battleLogReaders:           intSetting("BATTLE_LOG_READERS", os.Getenv("BATTLE_LOG_READERS"), 1, 32, 0),
+		battleLogReaders:           module.IntSetting("BATTLE_LOG_READERS", os.Getenv("BATTLE_LOG_READERS"), 1, 32, 0),
 		foresightOff:               strings.EqualFold(strings.TrimSpace(os.Getenv("FORESIGHT")), "off"),
 		anonMarketOff:              strings.EqualFold(strings.TrimSpace(os.Getenv("MARKET_ANON")), "off"),
 		foresightFetches:           parseForesightFetches(os.Getenv("FORESIGHT_FETCHES_PER_CYCLE")),
@@ -517,9 +491,7 @@ func (c Config) esiUserAgent() string {
 		}
 		return r
 	}, c.esiContact))
-	if len(contact) > 120 {
-		contact = contact[:120]
-	}
+	contact = module.Clip(contact, 120)
 	if contact != "" {
 		ua += "; " + contact
 	}
@@ -594,7 +566,7 @@ func loadSignUpPolicy(getenv func(string) string) signUpPolicy {
 // here is an error for the caller to act on.
 func parseIDList(raw string) (map[int64]bool, error) {
 	out := map[int64]bool{}
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue
@@ -613,7 +585,7 @@ func parseIDList(raw string) (map[int64]bool, error) {
 // list means nobody is admin.
 func parseAdminCharIDs(raw string) map[int64]bool {
 	out := map[int64]bool{}
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue
@@ -663,7 +635,7 @@ const defaultOpsManagerRole = "Director"
 // role names ("Director,Personnel_Manager"); empty means the default.
 func parseRoleList(raw string) []string {
 	var out []string
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		if role := strings.TrimSpace(part); role != "" {
 			out = append(out, role)
 		}
@@ -710,23 +682,7 @@ const (
 // parseDBConns reads DB_MAX_CONNS: 0 (use the default) when unset or
 // unreadable, else the number kept in bounds.
 func parseDBConns(raw string) int {
-	return intSetting("DB_MAX_CONNS", raw, minDBConns, mostDBConns, 0)
-}
-
-// intSetting reads a whole-number setting: unset when raw is blank or
-// not a positive whole number (which the log says), else the number
-// kept between lo and hi.
-func intSetting(name, raw string, lo, hi, unset int) int {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return unset
-	}
-	n, err := strconv.Atoi(raw)
-	if err != nil || n <= 0 {
-		logging.Warnf("evesynapse: %s=%q is not a whole number; using the default", name, raw)
-		return unset
-	}
-	return min(max(n, lo), hi)
+	return module.IntSetting("DB_MAX_CONNS", raw, minDBConns, mostDBConns, 0)
 }
 
 // hubBookDir is the market folder in the cache directory systemd

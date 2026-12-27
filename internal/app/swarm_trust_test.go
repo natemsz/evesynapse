@@ -10,7 +10,6 @@ import (
 	"crypto/ed25519"
 	"encoding/json"
 	"errors"
-	"evesynapse/internal/app/swarm"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -21,6 +20,8 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
+	"evesynapse/internal/app/swarm"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -575,7 +576,7 @@ func TestSwarmCaughtLieStartsProbation(t *testing.T) {
 		t.Fatalf("the recent unchecked apply still stands: %+v err %v", rec, err)
 	}
 	for _, id := range []int64{98000012, 98000013} {
-		if rec, err := app.queries.GetCorporationRecord(ctx, id); err != nil || rec.State != orgStateReady {
+		if rec, err := app.queries.GetCorporationRecord(ctx, id); err != nil || rec.State != module.OrgStateReady {
 			t.Fatalf("corporation %d was taken back: %+v err %v", id, rec, err)
 		}
 	}
@@ -623,7 +624,7 @@ func TestSwarmExcludedSignerDataIsTakenBack(t *testing.T) {
 	// One this instance has since fetched from ESI itself.
 	apply(swarm.SwarmKindCorporation, "98000002", orgEntry(t, 98000002, `{"corp":{"name":"Planted Too"}}`), from(bad))
 	if err := app.queries.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
-		CorporationID: 98000002, Payload: `{"corp":{"name":"Fetched Here"}}`, State: orgStateReady, FetchedAt: timeSet(now.Add(time.Hour)),
+		CorporationID: 98000002, Payload: `{"corp":{"name":"Fetched Here"}}`, State: module.OrgStateReady, FetchedAt: module.TimeSet(now.Add(time.Hour)),
 	}); err != nil {
 		t.Fatalf("refetch corporation: %v", err)
 	}
@@ -649,7 +650,7 @@ func TestSwarmExcludedSignerDataIsTakenBack(t *testing.T) {
 	if err != nil || len(days) != 1 || days[0].Date != "2026-09-15" {
 		t.Fatalf("history after rollback: %+v err=%v, want only the day this instance held itself", days, err)
 	}
-	if _, err := app.queries.GetMarketFetchState(ctx, marketFetchKind("history", marketKey{RegionID: 10000002, TypeID: 34})); err == nil {
+	if _, err := app.queries.GetMarketFetchState(ctx, module.MarketFetchKind("history", module.MarketKey{RegionID: 10000002, TypeID: 34})); err == nil {
 		t.Fatalf("the pair still reads as fetched; the worker would not refetch it")
 	}
 	if name, err := app.queries.GetTypeName(ctx, 34); err == nil {
@@ -658,10 +659,10 @@ func TestSwarmExcludedSignerDataIsTakenBack(t *testing.T) {
 	if row, err := app.queries.GetStructureName(ctx, 1035000000001); err != nil || row.State != esi.StructurePending || row.Name != "" {
 		t.Fatalf("planted structure name still stands: %+v err=%v", row, err)
 	}
-	if rec, err := app.queries.GetCorporationRecord(ctx, 98000002); err != nil || rec.State != orgStateReady || rec.Payload != `{"corp":{"name":"Fetched Here"}}` {
+	if rec, err := app.queries.GetCorporationRecord(ctx, 98000002); err != nil || rec.State != module.OrgStateReady || rec.Payload != `{"corp":{"name":"Fetched Here"}}` {
 		t.Fatalf("a record this instance fetched itself was taken back: %+v err=%v", rec, err)
 	}
-	if rec, err := app.queries.GetCorporationRecord(ctx, 98000003); err != nil || rec.State != orgStateReady {
+	if rec, err := app.queries.GetCorporationRecord(ctx, 98000003); err != nil || rec.State != module.OrgStateReady {
 		t.Fatalf("another signer's record was taken back: %+v err=%v", rec, err)
 	}
 	if n, err := app.queries.CountSwarmAppliedBySigner(ctx, bad.ID); err != nil || n != 0 {
@@ -715,7 +716,7 @@ func TestSwarmOnePeerRoundPerCycle(t *testing.T) {
 	}
 	// Something to ask for: one pending corporation record.
 	if err := app.queries.UpsertCorporationWant(ctx, db.UpsertCorporationWantParams{
-		CorporationID: 98000001, Priority: wantViewed, NotedAt: timeSet(now),
+		CorporationID: 98000001, Priority: wantViewed, NotedAt: module.TimeSet(now),
 	}); err != nil {
 		t.Fatalf("queue a want: %v", err)
 	}
@@ -766,7 +767,7 @@ func TestSwarmPullRestsFailingPeer(t *testing.T) {
 		t.Fatalf("approve peer: %v", err)
 	}
 	mod := swarm.StateFor(app)
-	for i := 0; i < 6; i++ {
+	for range 6 {
 		pctx, cancel := context.WithTimeout(ctx, 150*time.Millisecond)
 		mod.SwarmPullOne(pctx, swarm.SwarmKindCorporation, "98000001")
 		cancel()
@@ -808,7 +809,7 @@ func TestSwarmGossipTimeDrawnOnce(t *testing.T) {
 	}
 	// Anywhere inside the window the answer is settled by the one
 	// draw: before it never, from it always, however often asked.
-	for i := 0; i < 500; i++ {
+	for i := range 500 {
 		if swarm.StateFor(app).SwarmGossipDue(ctx, next.Add(-time.Second)) {
 			t.Fatalf("check %d: due a second before the drawn time", i)
 		}
@@ -886,7 +887,7 @@ func TestSwarmAppliedRowKeepsSignedFetchTime(t *testing.T) {
 	if err := swarm.StateFor(app).ApplySwarmEntry(ctx, swarm.SwarmKindHistory, "10000002/34", history, origin, now); err != nil {
 		t.Fatalf("apply history: %v", err)
 	}
-	state, err := app.queries.GetMarketFetchState(ctx, marketFetchKind("history", marketKey{RegionID: 10000002, TypeID: 34}))
+	state, err := app.queries.GetMarketFetchState(ctx, module.MarketFetchKind("history", module.MarketKey{RegionID: 10000002, TypeID: 34}))
 	if err != nil || !state.AttemptedAt.Equal(fetched) || state.Detail != swarm.SwarmFetchDetail {
 		t.Fatalf("history fetch state = %+v (err %v), want the signed time %v marked as the swarm's", state, err, fetched)
 	}
@@ -941,14 +942,14 @@ func TestSwarmNeverServesWhatAPeerSupplied(t *testing.T) {
 	// This instance fetches two of them itself: those are its own now.
 	own := now.Add(time.Minute).Truncate(time.Second)
 	if err := app.queries.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
-		CorporationID: 98000001, Payload: `{"corp":{"name":"Test Corp"}}`, State: orgStateReady, FetchedAt: timeSet(own),
+		CorporationID: 98000001, Payload: `{"corp":{"name":"Test Corp"}}`, State: module.OrgStateReady, FetchedAt: module.TimeSet(own),
 	}); err != nil {
 		t.Fatalf("own corporation fetch: %v", err)
 	}
 	if _, at, ok := swarm.StateFor(app).ServeSwarmKey(ctx, swarm.SwarmKindCorporation, "98000001"); !ok || !at.Equal(own) {
 		t.Fatalf("own corporation fetch: served=%v at %v, want served at %v", ok, at, own)
 	}
-	app.recordMarketFetch(ctx, marketFetchKind("history", marketKey{RegionID: 10000002, TypeID: 34}), fetchStateOK, "")
+	app.recordMarketFetch(ctx, module.MarketFetchKind("history", module.MarketKey{RegionID: 10000002, TypeID: 34}), module.FetchStateOK, "")
 	if _, _, ok := swarm.StateFor(app).ServeSwarmKey(ctx, swarm.SwarmKindHistory, "10000002/34"); !ok {
 		t.Fatalf("history this instance fetched itself is not served")
 	}
@@ -1374,7 +1375,7 @@ func TestSwarmWaitingIsNotDeferring(t *testing.T) {
 	if err := swarm.StateFor(app).StageSwarmEntry(ctx, entry, peer.ID, now); err != nil {
 		t.Fatalf("stage: %v", err)
 	}
-	for pass := 0; pass < swarm.MaxSwarmDeferrals+2; pass++ {
+	for range swarm.MaxSwarmDeferrals + 2 {
 		swarm.StateFor(app).SwarmSpotCheck(ctx, &fetchBudget{left: 0}, nil, now)
 	}
 	if staged := stagedKeys(t, app); len(staged) != 1 {
@@ -1489,7 +1490,7 @@ func TestSwarmPairNamesFlowOnDemand(t *testing.T) {
 	}
 	if err := p.a.queries.SetStructureName(ctx, db.SetStructureNameParams{
 		StructureID: 1035000000001, Name: "Test Keepstar", State: esi.StructureResolved,
-		ResolvedAt: timeSet(now), Source: esi.StructureSourceESI,
+		ResolvedAt: module.TimeSet(now), Source: esi.StructureSourceESI,
 	}); err != nil {
 		t.Fatalf("seed A structure name: %v", err)
 	}
@@ -1707,7 +1708,7 @@ func TestSwarmPullTakesPeersInTurn(t *testing.T) {
 	hits := map[string]int{}
 	var hitsMu sync.Mutex
 	total := swarm.MaxSwarmPullPeersPerCycle + 1
-	for i := 0; i < total; i++ {
+	for i := range total {
 		id := fmt.Sprintf("peer-%d", i)
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			hitsMu.Lock()
@@ -1726,7 +1727,7 @@ func TestSwarmPullTakesPeersInTurn(t *testing.T) {
 		}
 	}
 	if err := app.queries.UpsertCorporationWant(ctx, db.UpsertCorporationWantParams{
-		CorporationID: 98000001, Priority: wantViewed, NotedAt: timeSet(now),
+		CorporationID: 98000001, Priority: wantViewed, NotedAt: module.TimeSet(now),
 	}); err != nil {
 		t.Fatalf("queue a want: %v", err)
 	}
@@ -1741,7 +1742,7 @@ func TestSwarmPullTakesPeersInTurn(t *testing.T) {
 	for c := 1; c < total; c++ {
 		swarm.StateFor(app).SwarmPull(ctx, now.Add(time.Duration(c)*time.Minute))
 	}
-	for i := 0; i < total; i++ {
+	for i := range total {
 		if hits[fmt.Sprintf("peer-%d", i)] != 1 {
 			t.Fatalf("after %d cycles peer-%d has been asked %d times, want its one probe: %v", total, i, hits[fmt.Sprintf("peer-%d", i)], hits)
 		}
@@ -1805,12 +1806,12 @@ func TestSwarmDirectoryLeavesTheDataRotation(t *testing.T) {
 		}
 	}
 	if err := app.queries.UpsertCorporationWant(ctx, db.UpsertCorporationWantParams{
-		CorporationID: 98000001, Priority: wantViewed, NotedAt: timeSet(now),
+		CorporationID: 98000001, Priority: wantViewed, NotedAt: module.TimeSet(now),
 	}); err != nil {
 		t.Fatalf("queue a want: %v", err)
 	}
 
-	for cycle := 0; cycle < 4; cycle++ {
+	for cycle := range 4 {
 		swarm.StateFor(app).SwarmPull(ctx, now.Add(time.Duration(cycle)*time.Minute))
 	}
 	if hits["peer-directory"] != 1 {
@@ -1851,14 +1852,14 @@ func TestSwarmUncheckableEntriesTakeNoCheckSlot(t *testing.T) {
 	p.pinA(t)
 	now := time.Now().UTC()
 	// Older, so they head the queue.
-	for i := 0; i < swarm.MaxSwarmSpotPerCycle; i++ {
+	for i := range swarm.MaxSwarmSpotPerCycle {
 		id := fmt.Sprintf("%d", 1035000000001+i)
 		entry := signedBy(t, swarm.StateFor(p.a).SwarmID, swarm.SwarmKindStructure, id, `{"structure_id":`+id+`,"name":"Structure `+id+`"}`, now.Add(-2*time.Hour))
 		if err := swarm.StateFor(p.b).StageSwarmEntry(ctx, entry, p.idA, now.Add(-time.Hour)); err != nil {
 			t.Fatalf("stage structure: %v", err)
 		}
 	}
-	for i := 0; i < swarm.MaxSwarmSpotPerCycle; i++ {
+	for i := range swarm.MaxSwarmSpotPerCycle {
 		typeID := int64(987000 + i)
 		id := fmt.Sprintf("%d", typeID)
 		seedStaticTypeName(t, p.b, typeID, "Type "+id)

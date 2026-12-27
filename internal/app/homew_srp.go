@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
 )
@@ -65,18 +66,18 @@ func buildSRPWidget(ctx context.Context, app *Application, in *widgetInput) any 
 	}
 	for _, r := range reqs {
 		row := srpClaimRow{
-			Href: standing.Address(srpPath, orgOwner{Kind: r.OwnerKind, ID: r.OwnerID}.Key()), ShipID: r.ShipTypeID,
-			Ship: app.typeNameOrID(ctx, r.ShipTypeID), Ago: humanDuration(now.Sub(r.CreatedAt)) + " ago",
+			Href: standing.Address(srpPath, standing.Owner{Kind: r.OwnerKind, ID: r.OwnerID}.Key()), ShipID: r.ShipTypeID,
+			Ship: app.typeNameOrID(ctx, r.ShipTypeID), Ago: humanize.Duration(now.Sub(r.CreatedAt)) + " ago",
 		}
 		switch r.Status {
 		case srpPaid:
-			row.State, row.Tone, row.Pay = "Paid", "srp-paid", iskCompact(r.Payout)
+			row.State, row.Tone, row.Pay = "Paid", "srp-paid", humanize.ISKCompact(r.Payout)
 		case srpDenied:
 			row.State, row.Tone = "Denied", "srp-denied"
 		default:
 			row.State, row.Waiting = "Waiting", true
 			if r.SuggestedPayout > 0 {
-				row.Pay, row.Suggests = iskCompact(r.SuggestedPayout), true
+				row.Pay, row.Suggests = humanize.ISKCompact(r.SuggestedPayout), true
 			}
 		}
 		v.Claims = append(v.Claims, row)
@@ -88,7 +89,7 @@ func buildSRPWidget(ctx context.Context, app *Application, in *widgetInput) any 
 	} else {
 		v.Open, pending = int(open.Requests), open.Suggested
 	}
-	v.Pending = iskCompact(pending)
+	v.Pending = humanize.ISKCompact(pending)
 
 	ids := make([]int64, 0, len(in.Chars))
 	for _, c := range in.Chars {

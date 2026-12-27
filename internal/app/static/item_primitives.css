@@ -1,13 +1,13 @@
 /* Item and attribute primitives: the one look for an EVE item (icon,
-   name, quantity, tier) and its attributes (glyph, colour, value,
+   name, quantity, tier) and its attributes (glyph, color, value,
    resist bars) on every page. The item_components.html partials
    (ui-item, ui-attr-row, ui-resists, ui-item-stats) render these
    classes; the kinds come from internal/itemsheet (kinds.go). Linked
    on every page right after style.css, before bg.css, whose vision
-   schemes override the kind colours. The fitting tooltips' fit-tip-*
+   schemes override the kind colors. The fitting tooltips' fit-tip-*
    rules in style.css stay as they are until their callers move here. */
 
-/* Kind colours: one per fg-* glyph in base.html. A kind class (k-cpu)
+/* Kind colors: one per fg-* glyph in base.html. A kind class (k-cpu)
    sets --k for everything inside it. */
 :root {
   --k-shield: #5fc9e8; --k-armor: #e0a060; --k-structure: #b9b2a6; --k-bonus: #9fd8ff;
@@ -33,6 +33,7 @@
 .k-time { --k: var(--k-time); } .k-heat { --k: var(--k-heat); } .k-skill { --k: var(--k-skill); }
 .k-ewar { --k: var(--k-ewar); } .k-charge { --k: var(--k-charge); } .k-meta { --k: var(--k-meta); }
 .k-restrict { --k: var(--k-restrict); } .k-mining { --k: var(--k-mining); }
+.k-em { --k: var(--res-em); } .k-thermal { --k: var(--res-th); } .k-kinetic { --k: var(--res-kin); } .k-explosive { --k: var(--res-exp); }
 
 /* --- Items (ui-item) ---------------------------------------------
    An icon and a name, optionally a sub-line, a quantity and a tier
@@ -61,8 +62,9 @@
 .itm-body { display: flex; flex-direction: column; min-width: 0; }
 .itm-line { display: flex; align-items: baseline; gap: 0.35rem; min-width: 0; }
 .itm-name { min-width: 0; overflow-wrap: break-word; }
-span.itm-name { color: var(--text-bright, var(--text)); }
+span.itm-name { color: var(--text-bright); }
 .itm-sub { color: var(--muted); font-size: var(--fs-xs); }
+.itm-warn { color: var(--warn); }
 .itm-qty { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .itm--trunc, .itm--trunc .itm-body, .itm--trunc .itm-line { overflow: hidden; }
 .itm--trunc .itm-name, .itm--trunc .itm-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
@@ -94,13 +96,15 @@ span.itm-name { color: var(--text-bright, var(--text)); }
 .attr-k { color: var(--muted); min-width: 0; }
 .attr-v { color: var(--text); font-variant-numeric: tabular-nums; text-align: right; }
 .attr-v a { color: inherit; }
-.attr-v.good { color: var(--v-good, #7dc96f); }
-.attr-v.bad { color: var(--v-bad, #ff7a6b); }
+/* A resist keeps its damage type's color. */
+.attr-v.good:where(:not([class*="res-"])) { color: var(--good); }
+.attr-v.bad:where(:not([class*="res-"])) { color: var(--bad); }
 [class*=" k-"] > .attr-v:not(.good):not(.bad):not([class*="res-"]) { color: color-mix(in srgb, var(--k) 70%, var(--text)); }
+:is(.k-em, .k-thermal, .k-kinetic, .k-explosive) > .attr-v { color: var(--k); }
 .attr-base { display: block; color: var(--muted); font-size: var(--fs-2xs); }
 
 /* A layer's resists: glyph, layer, then four damage-type cells, each
-   filled to its figure in its damage type's colour. */
+   filled to its figure in its damage type's color. */
 .attr-resists { display: grid; gap: 0.12rem; }
 .attr-res {
   display: grid; grid-template-columns: 0.95rem 3.4rem repeat(4, minmax(2.2rem, 1fr));
@@ -118,10 +122,6 @@ span.itm-name { color: var(--text-bright, var(--text)); }
    draws without JavaScript and without an inline style. */
 .attr-rbar { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.28; border-radius: inherit; overflow: hidden; }
 .attr-rbar rect { fill: currentColor; }
-.attr-rc.res-em { color: var(--v-res-em, #6fb6ff); }
-.attr-rc.res-th { color: var(--v-res-th, #ff7a5c); }
-.attr-rc.res-kin { color: var(--v-res-kin, #c9c2b8); }
-.attr-rc.res-exp { color: var(--v-res-exp, #ffc266); }
 
 /* The full layout (item sheets): a header of damage types, each
    layer's name with its hit points under it, boxed cells. */
@@ -134,13 +134,13 @@ span.itm-name { color: var(--text-bright, var(--text)); }
 .attr-res-layer { min-width: 0; line-height: 1.2; }
 .attr-res-layer small { display: block; color: var(--muted); font-size: var(--fs-xs); }
 .attr-resists--full .attr-rc {
-  display: block; height: 1.5rem; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: #0b0b0b; line-height: normal;
+  display: block; height: 1.5rem; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--surface-well); line-height: normal;
 }
 .attr-resists--full .attr-rbar { opacity: 0.35; }
-.attr-resists--full .res-em .attr-rbar rect { fill: var(--v-res-em-bar, #2f7fd6); }
-.attr-resists--full .res-th .attr-rbar rect { fill: var(--v-res-th-bar, #c62f10); }
-.attr-resists--full .res-kin .attr-rbar rect { fill: #8a847c; }
-.attr-resists--full .res-exp .attr-rbar rect { fill: var(--v-res-exp-bar, #d98a1a); }
+.attr-resists--full .res-em .attr-rbar rect { fill: var(--res-em-bar); }
+.attr-resists--full .res-th .attr-rbar rect { fill: var(--res-th-bar); }
+.attr-resists--full .res-kin .attr-rbar rect { fill: var(--res-kin-bar); }
+.attr-resists--full .res-exp .attr-rbar rect { fill: var(--res-exp-bar); }
 .attr-resists--full .attr-rc > b { position: relative; display: block; text-align: center; font-weight: var(--fw-num); font-size: var(--fs-xs); line-height: 1.45rem; }
 
 /* A lined list (the item sheet's attribute sections): one row per
@@ -157,7 +157,7 @@ span.itm-name { color: var(--text-bright, var(--text)); }
    min/max range endpoints with the roll percentile under the bar. */
 .attr-rolls .attr-row { align-items: baseline; }
 .attr-rolls .attr-v { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 0.2rem 0.35rem; }
-.attr-from { color: var(--muted); font-size: var(--fs-2xs); font-weight: var(--fw-body); white-space: nowrap; }
+.attr-from { color: var(--muted); font-size: var(--fs-2xs); white-space: nowrap; }
 .attr-num { font-weight: var(--fw-num); white-space: nowrap; }
 .attr-delta { font-size: var(--fs-xs); font-weight: var(--fw-num); white-space: nowrap; opacity: 0.9; }
 .attr-pos, .attr-rollend { font-size: var(--fs-2xs); color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -166,14 +166,14 @@ span.itm-name { color: var(--text-bright, var(--text)); }
 .attr-rollbar { grid-column: 1 / -1; display: block; width: 100%; height: 6px; border-radius: 3px; overflow: hidden; }
 .attr-rollbar-bg { fill: rgb(255 255 255 / 0.10); }
 .attr-rollbar-fill { fill: url(#roll-bar-grad); }
-.attr-rollbar-fill.is-bad { fill: var(--v-bad, #ff5a4e); }
-.attr-rollbar-base { stroke: var(--text-bright, #f4f4f5); stroke-width: 2px; opacity: 0.9; }
-.attr-rollbar-pin { stroke: var(--v-good, #34d399); stroke-width: 2.5px; }
-.attr-rollbar-pin.is-bad { stroke: var(--v-bad, #ff5a4e); }
+.attr-rollbar-fill.is-bad { fill: var(--bad); }
+.attr-rollbar-base { stroke: var(--text-bright); stroke-width: 2px; opacity: 0.9; }
+.attr-rollbar-pin { stroke: var(--good); stroke-width: 2.5px; }
+.attr-rollbar-pin.is-bad { stroke: var(--bad); }
 .attr-rollmeta { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 0.4rem; line-height: 1.2; }
 .attr-rollmeta > :last-child { text-align: right; }
-.roll-grad-a { stop-color: var(--v-info, #06b6d4); }
-.roll-grad-b { stop-color: var(--v-good, #34d399); }
+.roll-grad-a { stop-color: var(--info); }
+.roll-grad-b { stop-color: var(--good); }
 
 /* --- The stats block (ui-item-stats) ----------------------------- */
 .itm-stats { display: grid; gap: 0.5rem; }

@@ -1,6 +1,9 @@
 package app
 
-import "net/url"
+import (
+	"net/url"
+	"strings"
+)
 
 // pageTab is one tab of a page's tab bar (the "ui-tabbar" partial in
 // sectiontabs.html, FRONTEND.md "Tabs"). Href is the page itself with
@@ -30,7 +33,7 @@ type pageTabDef struct{ Key, Label string }
 
 // buildPageTabs lays out the tabs in order. The first tab is the
 // page's default and its link carries no parameter, so the page has
-// one address for it. active names the tab to show; an empty or
+// one address for it. base may carry parameters of its own. active names the tab to show; an empty or
 // unknown key shows the first. idPrefix keeps panel ids unique on
 // the page.
 func buildPageTabs(label, base, param, idPrefix, active string, defs []pageTabDef) *pageTabs {
@@ -50,7 +53,11 @@ func buildPageTabs(label, base, param, idPrefix, active string, defs []pageTabDe
 	for i, d := range defs {
 		href := base
 		if i > 0 {
-			href = base + "?" + param + "=" + url.QueryEscape(d.Key)
+			sep := "?"
+			if strings.Contains(base, "?") {
+				sep = "&"
+			}
+			href = base + sep + param + "=" + url.QueryEscape(d.Key)
 		}
 		t.Tabs = append(t.Tabs, pageTab{Key: d.Key, Label: d.Label, Href: href, Panel: idPrefix + d.Key, On: d.Key == active, Solo: len(defs) == 1})
 	}

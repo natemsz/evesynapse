@@ -1,13 +1,16 @@
 /* EveSynapse: shared server-rendered chain map (templates/chain_map.html).
-   Used by both the Reaction Planner and the Build Planner (no-JS map).
+   Both planners use its stages, cards, colors and pick, and the Build
+   Planner's script (plan.js) writes the same markup.
    Connector geometry derives from CSS variables on .cmap so neither
    planner can break the other's stage lines or dots. */
 
-.cmap {
+:is(.cmap, #plan, .cmap-legend) {
   --cmap-build: #3fce7a;
   --cmap-buy: #5eb8ff;
   --cmap-have: #2dd4bf;
   --cmap-risk: #ff5a4e;
+}
+.cmap {
   --cmap-gap: 2.2rem;
   --cmap-card-gap: 0.5rem;
   --cmap-pad: 0.55rem;
@@ -61,7 +64,7 @@
   position: relative;
   min-width: 0;
   background: color-mix(in srgb, var(--row) 85%, transparent);
-  border: 1px solid var(--box-edge, var(--hairline));
+  border: 1px solid var(--box-edge);
   border-left-width: 3px;
   border-radius: var(--r-sm);
   padding: 0.5rem 0.6rem;
@@ -70,6 +73,8 @@
 .cmap-stage-dense .cmap-node {
   padding: 0.35rem 0.5rem;
 }
+.cmap-stage-dense .cmap-cost { font-size: var(--fs-sm); }
+.cmap-stage-dense .cmap-bar { margin-top: 0.25rem; }
 
 .cmap-node.cmap-build { border-left-color: var(--cmap-build); }
 .cmap-node.cmap-buy { border-left-color: var(--cmap-buy); }
@@ -80,14 +85,13 @@
 }
 .cmap-have .cmap-cost { color: var(--cmap-have); }
 .cmap-node.cmap-risk { border-left-color: var(--cmap-risk); }
-.cmap-node.cmap-cat-card { border-top: 2px solid color-mix(in srgb, var(--rx-cat, var(--hairline)) 65%, transparent); }
 
 .cmap-node-main { min-width: 0; }
 
 .cmap-node-top {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 0.45rem;
   min-width: 0;
 }
@@ -102,13 +106,10 @@
 
 .cmap-chip {
   display: inline-block;
-  font-family: var(--font-display);
-  font-weight: var(--fw-display);
-  font-size: var(--fs-2xs);
-  letter-spacing: 0.06em;
-  padding: 0.05rem 0.4rem;
+  padding: 0.05rem 0.42rem;
   border-radius: var(--r-xs);
   border: 1px solid var(--hairline);
+  background: none;
   color: var(--text);
   text-decoration: none;
 }
@@ -120,21 +121,19 @@
   border-color: color-mix(in srgb, var(--cmap-have) 50%, transparent);
   background: color-mix(in srgb, var(--cmap-have) 12%, transparent);
 }
-.cmap-risk .cmap-chip { color: var(--cmap-risk); border-color: color-mix(in srgb, var(--cmap-risk) 55%, transparent); }
 
 .cmap-chipbtn { cursor: pointer; }
 .cmap-chipbtn:hover { filter: brightness(1.3); }
 
 .cmap-flag {
-  font-family: var(--font-display);
-  font-weight: var(--fw-display);
-  font-size: var(--fs-2xs);
-  letter-spacing: 0.05em;
-  padding: 0.05rem 0.35rem;
+  --c: var(--gold);
+  display: inline-block;
+  padding: 0.05rem 0.42rem;
   border-radius: var(--r-xs);
-  color: var(--gold);
-  border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+  color: var(--c);
+  border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
 }
+.cmap-risk .cmap-flag { --c: var(--cmap-risk); background: color-mix(in srgb, var(--c) 12%, transparent); }
 
 .cmap-node-meta {
   display: flex;
@@ -176,30 +175,20 @@
   max-width: 100%;
 }
 
+/* The way to the planner that makes this part: blue to the Reaction
+   Planner, green to the PI Planner. */
 .cmap-link {
-  color: var(--accent);
+  --c: var(--cmap-buy);
+  display: inline-block;
+  padding: 0.06rem 0.42rem;
+  border: 1px solid color-mix(in srgb, var(--c) 70%, transparent);
+  border-radius: var(--r-sm);
+  color: var(--c);
   text-decoration: none;
   white-space: nowrap;
 }
-
-.cmap-link:hover { text-decoration: underline; }
-
-.cmap-rx-link {
-  display: inline-block;
-  padding: 0.06rem 0.42rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-sm);
-}
-
-.cmap-rx-link.cmap-rx-free {
-  border-color: color-mix(in srgb, var(--cmap-build) 70%, transparent);
-  color: var(--cmap-build);
-}
-
-.cmap-rx-link.cmap-rx-full {
-  border-color: color-mix(in srgb, var(--cmap-risk) 70%, transparent);
-  color: var(--cmap-risk);
-}
+.cmap-link--pi { --c: var(--cmap-build); }
+.cmap-link:hover { background: color-mix(in srgb, var(--c) 14%, transparent); }
 
 .cmap-bar {
   height: 0.28rem;
@@ -275,7 +264,7 @@
   stroke-width: 1.25;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: opacity 120ms ease, stroke 120ms ease;
+  transition: opacity var(--t-quick) ease, stroke var(--t-quick) ease;
 }
 
 .cmap-wire-skip {
@@ -284,28 +273,28 @@
 
 .cmap-wire-dot {
   fill: var(--cmap-link, color-mix(in srgb, var(--muted) 58%, transparent));
-  transition: opacity 120ms ease, fill 120ms ease;
+  transition: opacity var(--t-quick) ease, fill var(--t-quick) ease;
 }
 
 .cmap.cmap-focus .cmap-wire { opacity: 0.16; }
 .cmap.cmap-focus .cmap-wire-dot { opacity: 0.16; }
 .cmap.cmap-focus .cmap-wire-skip { opacity: 0; }
 .cmap-wire.cmap-wire-hi,
-.cmap.cmap-focus .cmap-wire.cmap-wire-hi { opacity: 1; stroke: var(--gold); stroke-width: 1.75; }
+.cmap.cmap-focus .cmap-wire.cmap-wire-hi { opacity: 1; stroke: var(--accent); stroke-width: 1.75; }
 .cmap-wire-dot.cmap-wire-hi,
-.cmap.cmap-focus .cmap-wire-dot.cmap-wire-hi { opacity: 1; fill: var(--gold); }
+.cmap.cmap-focus .cmap-wire-dot.cmap-wire-hi { opacity: 1; fill: var(--accent); }
 
-/* Interactive click-path highlighting (when data-cmap-interactive is set). */
-.cmap[data-cmap-interactive] [data-cmap-node] {
+/* A pick: the card is outlined, and its lines to what it uses and feeds
+   take the same color. While the reader follows one (.cmap-focus on the
+   map) the cards it has nothing to do with step back; the same card
+   again, the empty map or Escape ends it. */
+.cmap-node:is([data-cmap-node], [data-path]) {
   cursor: pointer;
-  transition: opacity 120ms ease, box-shadow 120ms ease;
+  transition: opacity var(--t-quick) ease, box-shadow var(--t-quick) ease, border-color var(--t-quick) ease;
 }
-
-.cmap.cmap-focus [data-cmap-node] { opacity: 0.28; }
-.cmap.cmap-focus [data-cmap-node].cmap-active,
-.cmap.cmap-focus [data-cmap-node].cmap-rel { opacity: 1; }
-.cmap.cmap-focus [data-cmap-node].cmap-active { box-shadow: 0 0 0 1px var(--gold); }
-.cmap.cmap-focus [data-cmap-node].cmap-rel { box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold) 45%, transparent); }
+.cmap-node:is([data-cmap-node], [data-path]):not(.cmap-active):hover { box-shadow: 0 0 0 1px var(--glass-edge); }
+.cmap-node.cmap-active { box-shadow: 0 0 0 2px var(--accent); }
+.cmap-focus .cmap-node:not(.cmap-active, .cmap-rel) { opacity: 0.28; }
 
 @container page (max-width: 46rem) {
   .cmap { grid-auto-flow: row; grid-auto-columns: auto; gap: var(--space-3); }
@@ -314,6 +303,26 @@
   .cmap-stage + .cmap-stage .cmap-node::before,
   .cmap-stage + .cmap-stage .cmap-node::after { display: none; }
 }
+
+/* The top of both planners: the search, the matches for a typed name,
+   the line of what the plan counts with, and the card that names it
+   with its buttons on the right. */
+.plan-search { flex: 1 1 28rem; min-width: 0; }
+.plan-searchrow { display: flex; align-items: center; gap: var(--space-2); }
+.plan-searchwrap { flex: 1 1 auto; width: auto; min-width: 0; }
+.plan-matches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 0.2rem var(--space-4); margin: 0; padding: 0; list-style: none; }
+.plan-matches a { display: block; padding: 0.3rem 0; }
+.plan-facts { color: var(--muted); font-variant-numeric: tabular-nums; }
+.plan-facts > p { margin: 0; }
+.plan-facts small { color: inherit; }
+@container page (min-width: 46.01rem) {
+  .plan-facts > p:not(.warn-note, .notice) { text-align: right; }
+}
+.plan-headrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.plan-head-id { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; flex: 1 1 18rem; }
+.plan-title { font-size: var(--fs-2xl); line-height: 1.15; margin: 0; color: var(--text-bright); }
+.plan-from { margin: 0; color: var(--muted); }
+.plan-from strong { color: var(--text); font-weight: 600; }
 
 /* Shared planner toolbar action cluster (Build Planner & Reaction Planner):
    bordered, uniform-height currentColor icon buttons, skill check badge,
@@ -356,7 +365,7 @@
   cursor: default;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  transition: border-color 120ms ease, color 120ms ease;
+  transition: border-color var(--t-quick) ease, color var(--t-quick) ease;
 }
 
 .cmap-skillglyph:hover,
@@ -385,8 +394,8 @@
   background: var(--muted);
 }
 
-.cmap-skillglyph.ok .cmap-skillbadge { background: var(--v-good-deep, #2e7d32); }
-.cmap-skillglyph.bad .cmap-skillbadge { background: var(--v-bad-deep, #d63c14); }
+.cmap-skillglyph.ok .cmap-skillbadge { background: color-mix(in oklab, var(--good) 70%, #000); }
+.cmap-skillglyph.bad .cmap-skillbadge { background: color-mix(in oklab, var(--bad) 70%, #000); }
 
 .cmap-tip {
   position: absolute;
@@ -407,7 +416,7 @@
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 120ms ease, visibility 120ms ease;
+  transition: opacity var(--t-quick) ease, visibility var(--t-quick) ease;
 }
 
 .cmap-tip-fit {
@@ -437,3 +446,45 @@
 
 .cmap-tip ul { margin: 0.2rem 0 0; padding-left: 1rem; }
 .cmap-tip li { margin: 0.12rem 0; }
+
+/* What the colors mean, over the cards. */
+.cmap-legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--space-3); margin: 0; font-size: var(--fs-xs); color: var(--muted); }
+.cmap-key { display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.35rem; border-radius: 50%; }
+.cmap-key--build { background: var(--cmap-build); }
+.cmap-key--buy { background: var(--cmap-buy); }
+.cmap-key--have { background: var(--cmap-have); }
+.cmap-key--risk { background: var(--cmap-risk); }
+.cmap-key--pick { background: var(--accent); }
+
+/* The profit pop-up and the margin tile that opens it. */
+.bd-tile .l-stat-label { display: flex; align-items: baseline; gap: 0.4rem; }
+.bd-cue { margin-left: auto; font-size: var(--fs-xs); color: var(--gold); text-transform: none; letter-spacing: 0; }
+.bd-modal { width: min(36rem, 100%); }
+.bd-body { container: breakdown / inline-size; }
+.bd-bar { display: flex; height: 0.75rem; margin: var(--space-2) 0; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--surface-inset); }
+.bd-key { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: 0 0 var(--space-3); font-size: var(--fs-xs); color: var(--muted); }
+.bd-key i { display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.3rem; border-radius: 50%; }
+.bd-in { background: #5eb8ff; }
+.bd-fee { background: #ffd27a; }
+.bd-haul { background: #c69cff; }
+.bd-tax { background: #ff8f5e; }
+.bd-profit { background: var(--good); }
+.bd-lines { margin: 0 0 var(--space-3); }
+.bd-lines > div { display: flex; justify-content: space-between; gap: var(--space-3); padding: 0.35rem 0; border-top: 1px solid var(--hairline); }
+.bd-lines > div:first-child { border-top: 0; }
+.bd-lines dt { color: var(--muted); }
+.bd-lines dd { margin: 0; color: var(--text-bright); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.bd-total { font-weight: 600; }
+.bd-h { margin: var(--space-4) 0 var(--space-1); }
+.bd-cases { width: 100%; }
+.bd-cases td small { display: block; color: var(--muted); }
+.bd-cases .on { background: var(--sel-bg); }
+/* On a phone a row's name takes its own line over its four figures. */
+@container breakdown (max-width: 28rem) {
+  .bd-cases, .bd-cases :is(thead, tbody) { display: block; }
+  .bd-cases tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-block: var(--space-1); border-bottom: 1px solid var(--hairline); }
+  .bd-cases :is(th, td) { padding: 0.15rem 0.35rem; border: 0; }
+  .bd-cases td:first-child { grid-column: 1 / -1; }
+  .bd-cases th:first-child { display: none; }
+  .bd-cases td small { display: inline; margin-left: 0.35rem; }
+}

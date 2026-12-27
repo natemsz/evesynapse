@@ -177,7 +177,7 @@ func TestPushSubscribeAndUnsubscribe(t *testing.T) {
 	}
 
 	// No more than pushMaxDevices browsers per account.
-	for i := 0; i < pushMaxDevices; i++ {
+	for i := range pushMaxDevices {
 		if code, msg := f.postJSON(cookie, "/notifications/push/subscribe", browserSubscription(t, fmt.Sprintf("%sdev%d", fcm, i))); code != http.StatusNoContent {
 			t.Fatalf("device %d: %d %q", i, code, msg)
 		}

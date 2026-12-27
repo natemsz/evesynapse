@@ -7,17 +7,6 @@
 
 {{if .FitEditor}}
 <div class="l-page fw">
-{{/* Unsaved changes: fit.js opens this before a link or another fit would drop them, and fills the heading, message and leave button for the case. Escape, the backdrop and the safe button all stay. */}}
-<div class="modal-backdrop" id="fit-leave-modal" hidden>
-  <div class="modal fit-leave" role="alertdialog" aria-modal="true" aria-labelledby="fit-leave-title" aria-describedby="fit-leave-msg">
-    <div class="modal-head"><h2 id="fit-leave-title">Leave without saving?</h2></div>
-    <p id="fit-leave-msg" class="fit-leave-msg">This fit has changes you haven't saved. Leaving now loses them.</p>
-    <div class="fit-leave-actions">
-      <button type="button" class="btn" data-fit-leave-stay autofocus>Stay on this fit</button>
-      <button type="button" class="btn btn-quiet fit-leave-go" data-fit-leave-go>Leave without saving</button>
-    </div>
-  </div>
-</div>
 {{with .FitEditor.ShareCard}}{{template "sharecard" .}}{{end}}
 <div id="fit-editor" class="l-stack fw-editor{{if not .FitEditor.Sim.HasShip}} fit-noship{{end}}"{{if not .FitEditor.Anonymous}} data-fit-search-fits{{end}}>
 {{if .FitEditor.Anonymous}}
@@ -29,7 +18,7 @@
   {{end}}</ul><p class="prose">Fits you share while signed out are kept for 180 days after they were last viewed, then deleted.</p></div>{{end}}
 </section>
 {{end}}
-<section class="l-panel l-focus fw-bar" aria-labelledby="fw-bar-h">
+<section class="l-panel fw-bar" aria-labelledby="fw-bar-h">
 <h2 class="visually-hidden" id="fw-bar-h">Build a fitting</h2>
 <div class="fit-head" id="fit-head">
   <label class="fit-namefield fit-shiponly"><span class="visually-hidden">Fit name</span>
@@ -111,11 +100,11 @@
          fitting browser: hulls and your fits, modules (narrowed by
          slot on the row under it), charges, drones with fighters,
          implants, or any item for the cargo hold. */}}
-    <div class="fit-famchips" id="fit-famchips" role="group" aria-label="What to list">
+    <div class="l-seg l-seg--row fit-famchips" id="fit-famchips" role="group" aria-label="What to list">
       {{$ship := .FitEditor.Sim.HasShip}}<button type="button" data-fam="ship"{{if not $ship}} class="on"{{end}} aria-pressed="{{if $ship}}false{{else}}true{{end}}">{{if .FitEditor.Anonymous}}Hulls{{else}}Hulls and fits{{end}}</button><button type="button" data-fam="module"{{if $ship}} class="on"{{end}} aria-pressed="{{if $ship}}true{{else}}false{{end}}">Modules</button><button type="button" data-fam="charge" aria-pressed="false">Charges</button><button type="button" data-fam="drone" aria-pressed="false">Drones</button><button type="button" data-fam="implant" aria-pressed="false">Implants</button><button type="button" data-fam="any" aria-pressed="false">Cargo</button>
     </div>
     <span class="fit-filter-sep" aria-hidden="true"></span>
-    <div class="fit-famchips fit-slotchips" id="fit-slotchips" role="group" aria-label="Slot"{{if not .FitEditor.Sim.HasShip}} hidden{{end}}>
+    <div class="l-seg l-seg--row fit-famchips fit-slotchips" id="fit-slotchips" role="group" aria-label="Slot"{{if not .FitEditor.Sim.HasShip}} hidden{{end}}>
       <button type="button" data-fam="module" class="on" aria-pressed="true">All</button><button type="button" data-fam="high" aria-pressed="false">High</button><button type="button" data-fam="medium" aria-pressed="false">Mid</button><button type="button" data-fam="low" aria-pressed="false">Low</button><button type="button" data-fam="rig" aria-pressed="false">Rigs</button><button type="button" data-fam="subsystem" aria-pressed="false" hidden>Subs</button><button type="button" data-fam="service" aria-pressed="false" hidden>Services</button>
     </div>
     <label class="fit-check"><input type="checkbox" id="fit-fittable"> Fittable only</label>

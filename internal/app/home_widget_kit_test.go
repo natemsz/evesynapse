@@ -16,7 +16,7 @@ import (
 // defaults among their choices. The catalog lists them by category,
 // then title.
 func TestHomeWidgetDeclarationsHoldTheirContract(t *testing.T) {
-	ts, err := homeTemplateSet()
+	ts, err := pageTemplate("home.html")
 	if err != nil {
 		t.Fatalf("parse the home templates: %v", err)
 	}
@@ -64,7 +64,7 @@ func TestHomeWidgetDeclarationsHoldTheirContract(t *testing.T) {
 			if f.Says == "" {
 				t.Errorf("widget %q form %q says nothing for the size picker", id, f.Name)
 			}
-			for _, raw := range strings.Fields(f.Sizes) {
+			for raw := range strings.FieldsSeq(f.Sizes) {
 				s, _ := parseWSize(raw)
 				if other, dup := seen[s]; dup {
 					t.Errorf("widget %q draws %s in both %q and %q", id, s, other, f.Name)
@@ -101,7 +101,7 @@ func TestHomeWidgetDeclarationsHoldTheirContract(t *testing.T) {
 func TestWidgetSettingsFormsReadAsSent(t *testing.T) {
 	def := &homeWidgetDef{Options: []widgetOption{
 		optScope(),
-		optToggle("due", "Only planets that need a visit", false),
+		optToggle("due", "Only planets that need a visit"),
 		optMulti("topics", "Topics", "a,b", 2, "a:A", "b:B", "c:C"),
 		optChoice("range", "History", "30", "30:30 days", "90:90 days"),
 	}}

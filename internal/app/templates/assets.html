@@ -8,12 +8,12 @@
 {{define "assets-diritem"}}
 <a class="diritem{{if .Selected}} on{{end}}" href="{{.Href}}" data-name="{{.Title}}" data-l-step="in"{{if .Selected}} aria-current="true"{{end}}>
   <span class="dir-top">
-    {{if .SecKnown}}<span class="sec sec-{{.SecTier}} dir-sec">{{.SecText}}</span>{{end}}
+    {{if .SecKnown}}{{secBadge .SecText .SecTier}}{{end}}
     <span class="dir-name">{{.Title}}</span>
     {{if .HasValue}}<span class="dir-val">{{.ValueText}}</span>{{end}}
   </span>
-  <span class="dir-sub">{{if .All}}All Locations · {{.Stacks}} Stacks{{else}}{{.Region}} · {{.Stacks}} Stacks{{if .Ships}} · {{.Ships}} Ships{{end}}{{end}}</span>
-  {{if not .All}}<span class="sharebar"><span class="fill {{.ShareClass}}"></span></span>{{end}}
+  <span class="dir-sub">{{if .All}}All Locations · {{.Stacks}} Stacks{{else}}{{.Region}} · {{.Stacks}} {{if eq .Stacks 1}}Stack{{else}}Stacks{{end}}{{if .Ships}} · {{.Ships}} {{if eq .Ships 1}}Ship{{else}}Ships{{end}}{{end}}{{end}}</span>
+  {{if not .All}}<span class="sharebar"><span class="fill {{geo "w" .Share}}"></span></span>{{end}}
   {{if .Unpriced}}<span class="dir-note">{{.Unpriced}} unpriced</span>{{end}}
 </a>
 {{end}}
@@ -35,25 +35,11 @@
 </form>
 {{end}}
 
-{{/* The saved quick filters: chips in a labeled row, and saving
-     is a chip that reveals the name field. */}}
+{{/* The saved filters, and what the page adds up to. */}}
 {{define "assets-fchips"}}
 <div class="fchips">
-  <span class="fchips-label">My filters</span>
-  {{range .Filters}}
-  <span class="fchip-wrap"><a class="fchip" href="{{.Href}}">{{.Name}}</a><form method="post" action="/assets/filters/delete" class="fchip-del"><input type="hidden" name="name" value="{{.Name}}"><button type="submit" aria-label="Delete the filter {{.Name}}">×</button></form></span>
-  {{end}}
-  <details class="fchip-save">
-    <summary class="fchip save">+ Save current view</summary>
-    <form method="post" action="/assets/filters" class="fchip-form">
-      <input type="text" name="name" placeholder="Name this view..." maxlength="40" required aria-label="Filter name">
-      <input type="hidden" name="q" value="{{.FormQuery}}">
-      <input type="hidden" name="tab" value="{{.FormTab}}">
-      {{if ne .FormScope "all"}}<input type="hidden" name="scope" value="{{.FormScope}}">{{end}}
-      <button type="submit" class="btn sm">Save</button>
-    </form>
-  </details>
-  <div class="assets-net">{{if .HasTotal}}<span class="assets-net-v">{{.TotalText}} ISK</span><span class="assets-net-l">{{if .BuyBasis}}Instant cash-out value{{else}}Total fair mark value{{end}} ({{if .BuyBasis}}<a href="{{.BasisMarkHref}}">Fair mark</a> · <b>Instant</b>{{else}}<b>Fair mark</b> · <a href="{{.BasisBuyHref}}">Instant</a>{{end}})</span>{{end}}<p class="assets-count">{{.TotalItems}} items · {{.Places}} locations</p></div>
+  {{template "saved-views" .Saved}}
+  <div class="assets-net">{{if .HasTotal}}<span class="assets-net-v">{{.TotalText}} ISK</span><span class="assets-net-l">{{if .BuyBasis}}Instant cash-out value{{else}}Total fair mark value{{end}} ({{if .BuyBasis}}<a href="{{.BasisMarkHref}}">Fair mark</a> · <b>Instant</b>{{else}}<b>Fair mark</b> · <a href="{{.BasisBuyHref}}">Instant</a>{{end}})</span>{{end}}<p class="assets-count">{{.ItemsText}} item{{if ne .ItemsText "1"}}s{{end}} · {{.Places}} location{{if ne .Places 1}}s{{end}}</p></div>
 </div>
 {{end}}
 
@@ -156,9 +142,7 @@
       {{if .InCan}}<a href="{{.CanBack}}">{{.CrumbLoc}}</a><span class="crumb-sep">›</span><span class="crumb-here">{{.InCan}}</span>{{else}}<span class="crumb-here">{{placeLink .Loc}}</span>{{end}}
       <span class="crumb-cap">{{if .InCan}}{{.Stacks}} stacks inside{{else}}Viewing root hangar level{{end}}</span>
     </nav>
-    <div class="pilltabs" role="group" aria-label="Hangar division">
-      {{range .Tabs}}<a class="pilltab{{if .Active}} on{{end}}" href="{{.Href}}">{{.Label}} <span class="cnt">{{.Count}}</span></a>{{end}}
-    </div>
+    {{template "switch" (switchOf "Hangar division" .Tabs)}}
     {{template "assets-fchips" $.Assets}}
     {{if .Cans}}
     <div class="canstrip">
@@ -194,12 +178,11 @@
   </section>
   {{with $insp}}
   <aside class="l-pane l-pane--insp pane-insp insp" aria-label="Inspector">
-    <div class="l-pane-bar"><a class="l-back" data-l-step="out" href="{{.CloseHref}}">{{if $place}}{{$place}}{{else}}Back{{end}}</a></div>
+    <div class="l-pane-bar"><a class="l-back" data-l-step="out" href="{{.CloseHref}}">{{if $place}}{{$place}}{{else}}Back{{end}}</a><a class="l-close" href="{{.CloseHref}}" aria-label="Close the inspector">✕</a></div>
     {{if .Fallback}}
     <div class="insp-head">
       <span class="amx-art big"><img src="{{.IconURL}}" alt="" width="72" height="72" loading="lazy" data-fallback-src="/static/img/item.svg">{{if .Pip}}<span class="pip pip-{{.PipClass}}">{{.Pip}}</span>{{end}}</span>
       <div class="insp-titles"><h3>{{.Name}}</h3><p class="amx-msub">{{if .TypeName}}{{.TypeName}} · {{end}}{{.GroupName}}</p>{{if .OwnerName}}<p class="amx-msub">{{.OwnerName}}</p>{{end}}</div>
-      <a class="insp-x" href="{{.CloseHref}}" aria-label="Close the inspector">✕</a>
     </div>
     {{template "assets-insp-links" .}}
     <dl class="insp-facts">
@@ -211,12 +194,11 @@
       {{if .AbyssalMutator}}<div><dt>Mutaplasmid</dt><dd><a href="{{.AbyssalMutatorHref}}">{{.AbyssalMutator}}</a></dd></div>{{end}}
     </dl>
     {{$isAbyssal := .AbyssalSource}}{{with .Stats}}<div class="insp-stats"><h4>{{if $isAbyssal}}Rolled stats{{else}}Stats{{end}}</h4>{{template "ui-item-stats" .}}</div>{{end}}
-    <div class="insp-foot"><span>Item #{{.ItemID}} in your snapshot</span><span>Packaged: {{.VolumeText}}</span></div>
+    <div class="insp-foot"><span>Item #{{.ItemID}}</span><span>Packaged: {{.VolumeText}}</span></div>
     {{else}}
     <div class="insp-head">
       <span class="amx-art big"><img src="{{.IconURL}}" alt="" width="72" height="72" loading="lazy" data-fallback-src="/static/img/item.svg">{{if .Pip}}<span class="pip pip-{{.PipClass}}">{{.Pip}}</span>{{end}}</span>
       <div class="insp-titles"><h3>{{.Name}}</h3><p class="amx-msub">{{if .TypeName}}{{.TypeName}} · {{end}}{{.GroupName}}</p><p class="amx-msub">{{.OwnerName}} · {{.VolumeText}} packaged</p></div>
-      <a class="insp-x" href="{{.CloseHref}}" aria-label="Close the inspector">✕</a>
     </div>
     {{template "assets-insp-links" .}}
     <div class="estbar">
@@ -226,7 +208,7 @@
     {{with .Stats}}<div class="insp-stats"><h4>Hull stats</h4>{{template "ui-item-stats" .}}</div>{{end}}
     {{range .Sections}}{{template "assets-slotsec" .}}{{end}}
     {{if .PricedNote}}<p class="insp-note">{{.PricedNote}}</p>{{end}}
-    <div class="insp-foot"><span>Item #{{.ItemID}} in your snapshot</span><span>Packaged: {{.VolumeText}}</span></div>
+    <div class="insp-foot"><span>Item #{{.ItemID}}</span><span>Packaged: {{.VolumeText}}</span></div>
     {{end}}
   </aside>
   <a class="l-scrim" href="{{.CloseHref}}" aria-label="Close the inspector" tabindex="-1"></a>

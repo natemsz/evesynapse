@@ -1,7 +1,7 @@
 package app
 
 // The order book: reading a region's open orders for one type and
-// summarising their prices (best, typical, and the band most of them
+// summarizing their prices (best, typical, and the band most of them
 // sit in). The Market page reads a book live for the item being
 // looked at; the worker's order-health pass and the region sweep use
 // the same code.
@@ -10,13 +10,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"sync"
 	"time"
 
+	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/markethistory"
@@ -41,10 +44,10 @@ type bookEntry struct {
 // bookCache holds the order books fetched lately, in memory.
 type bookCache struct {
 	mu sync.Mutex
-	m  map[marketKey]bookEntry
+	m  map[module.MarketKey]bookEntry
 }
 
-func (c *bookCache) get(key marketKey, now time.Time) (bookEntry, bool) {
+func (c *bookCache) get(key module.MarketKey, now time.Time) (bookEntry, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	e, ok := c.m[key]
@@ -53,18 +56,18 @@ func (c *bookCache) get(key marketKey, now time.Time) (bookEntry, bool) {
 
 // age reports how long ago a book was fetched and how many pages it
 // took, whether or not it is still served.
-func (c *bookCache) age(key marketKey, now time.Time) (age time.Duration, pages int, held bool) {
+func (c *bookCache) age(key module.MarketKey, now time.Time) (age time.Duration, pages int, held bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	e, ok := c.m[key]
 	return now.Sub(e.at), e.pages, ok
 }
 
-func (c *bookCache) put(key marketKey, e bookEntry) {
+func (c *bookCache) put(key module.MarketKey, e bookEntry) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.m == nil {
-		c.m = map[marketKey]bookEntry{}
+		c.m = map[module.MarketKey]bookEntry{}
 	}
 	if len(c.m) >= bookCacheMost {
 		for k, old := range c.m {
@@ -73,7 +76,7 @@ func (c *bookCache) put(key marketKey, e bookEntry) {
 			}
 		}
 		if len(c.m) >= bookCacheMost {
-			c.m = map[marketKey]bookEntry{}
+			c.m = map[module.MarketKey]bookEntry{}
 		}
 	}
 	c.m[key] = e
@@ -96,7 +99,7 @@ func (app *Application) fetchOrderBook(ctx context.Context, regionID, typeID int
 	if isMadeUpMarketRegion(regionID) {
 		return nil, nil, false, errMadeUpRegion
 	}
-	key := marketKey{RegionID: regionID, TypeID: typeID}
+	key := module.MarketKey{RegionID: regionID, TypeID: typeID}
 	if held, ok := app.books.get(key, time.Now()); ok {
 		return append([]esi.MarketOrder(nil), held.sells...), append([]esi.MarketOrder(nil), held.buys...), held.truncated, nil
 	}
@@ -105,11 +108,11 @@ func (app *Application) fetchOrderBook(ctx context.Context, regionID, typeID int
 
 // fetchOrderBookFresh reads the book from ESI even when the memory
 // cache still holds it (a swept hub still answers from its held
-// hub book, which is as fresh as the sweep gate). The order-health pass uses this: its own
-// market_fetch_state gate already decided a re-read is due, and the
+// hub book, which is as fresh as the sweep gate). The order-health pass
+// uses this: its own market_fetch_state gate already decided a re-read is due, and the
 // memory cache must not shadow that decision. What it fetches is
 // still stored, so pages keep serving it warm.
-func (app *Application) fetchOrderBookFresh(ctx context.Context, key marketKey, regionID, typeID int64) (sells, buys []esi.MarketOrder, truncated bool, err error) {
+func (app *Application) fetchOrderBookFresh(ctx context.Context, key module.MarketKey, regionID, typeID int64) (sells, buys []esi.MarketOrder, truncated bool, err error) {
 	if s, b, _, ok := app.hubOrderBook(regionID, typeID); ok {
 		return s, b, false, nil // the sweep read this book within its gate
 	}
@@ -211,7 +214,7 @@ func sortedBookStats(orders []esi.MarketOrder, descending bool, anchor float64) 
 }
 
 // typicalBandFactor bounds the orders a typical counts: those within
-// [anchor/5, anchor*5] (Nate, 2026-12-01).
+// [anchor/5, anchor*5].
 const typicalBandFactor = 5
 
 // The far flags a side is stored with (market_region_stats sell_far
@@ -243,19 +246,12 @@ func (t sideTrim) flags() int16 {
 	return f
 }
 
-// trimSide takes one side's prices sorted best first (sells
-// ascending, buys descending) and an anchor (<= 0: none); an empty
-// side returns the zero value. It keeps the orders within
-// [anchor/5, anchor*5]; with no anchor it anchors on the median of the
-// half of the book nearest the spread (the first ceil(n/2)).
-func trimSide(prices []float64, anchor float64) sideTrim {
-	return trimSorted(len(prices), func(i int) float64 { return prices[i] }, anchor)
-}
-
-// trimSorted is trimSide over n prices read best first through at, so
-// a held or stored side needs no copy. It is the one place the typical
-// rule lives: every typical (the sweep's region and station rows, the
-// item page) is its Median. Sorted best first, the kept orders are one
+// trimSorted reads one side's n prices through at, best first (sells
+// ascending, buys descending), so a held or stored side needs no copy. It
+// keeps the orders within [anchor/5, anchor*5]; with no anchor (<= 0) it
+// anchors on the median of the half of the book nearest the spread. It is
+// the one place the typical rule lives: every typical (the sweep's region
+// and station rows, the item page) is its Median. The kept orders are one
 // run, found by binary search.
 func trimSorted(n int, at func(int) float64, anchor float64) sideTrim {
 	if n == 0 {
@@ -346,7 +342,7 @@ const (
 // bookAnchor picks one side's anchor, first available: the region's
 // own 7-day traded average when the item passes the activity floors
 // there; the pricing engine's estimated value at The Forge (fallback's
-// value, never an outside fallback price); else 0, and trimSide
+// value, never an outside fallback price); else 0, and trimSorted
 // anchors on the side's own orders. Both sides take the same anchor:
 // the band around it is 5x wide each way. own is the region's row;
 // fallback carries the value (ignored for the Universe region itself).
@@ -366,14 +362,12 @@ func bookAnchor(regionID int64, own, fallback anchorFigures) (float64, anchorSou
 // sideStats is the full order-book statistics set for one side of
 // a book, the stat pack's per-side figures. Every
 // figure is per order row, like bookStats. Best is the near
-// extreme (lowest sell, highest buy) and Far the other one; P5 is
-// the five-percent edge on the best side (5 in 100 sells at or
-// under it, 5 in 100 buys at or over it).
+// extreme (lowest sell, highest buy) and Far the other one.
 type sideStats struct {
 	bookStats
-	Avg, Best, Far, P5, StdDev float64
-	Orders                     int64
-	Trim                       sideTrim // the typical (Median) and its far flags
+	Best, Far float64
+	Orders    int64
+	Trim      sideTrim // the typical (Median) and its far flags
 }
 
 // summarizeSide computes the full statistics set over one side's
@@ -385,7 +379,7 @@ func summarizeSide(prices []float64, buy bool, anchor float64) sideStats {
 	if n == 0 {
 		return sideStats{}
 	}
-	sort.Float64s(prices)
+	slices.Sort(prices)
 	bestFirst := func(i int) float64 { return prices[i] }
 	if buy {
 		bestFirst = func(i int) float64 { return prices[n-1-i] }
@@ -396,23 +390,10 @@ func summarizeSide(prices []float64, buy bool, anchor float64) sideStats {
 		Orders:    int64(n),
 		Trim:      trim,
 	}
-	var sum float64
-	for _, p := range prices {
-		sum += p
-	}
-	out.Avg = sum / float64(n)
-	var sq float64
-	for _, p := range prices {
-		d := p - out.Avg
-		sq += d * d
-	}
-	out.StdDev = math.Sqrt(sq / float64(n))
 	if buy {
 		out.Best, out.Far = prices[n-1], prices[0]
-		out.P5 = pricePercentileNR(prices, 95)
 	} else {
 		out.Best, out.Far = prices[0], prices[n-1]
-		out.P5 = pricePercentileNR(prices, 5)
 	}
 	return out
 }

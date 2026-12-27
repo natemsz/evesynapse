@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 	"time"
 
 	"evesynapse/internal/app/module"
@@ -20,10 +20,8 @@ import (
 // here. CCP's adjusted price is a fossil for ships that trade
 // by contract instead of on the open market -- it derives from
 // market history that barely exists for them, so an Avatar
-// "adjusts" to ~65B against a ~600B real value -- and it used to
-// be the fallback behind the guide average everywhere a price
-// was needed. Prices now resolve in the house order (my
-// ruling, 2026-10-17):
+// "adjusts" to ~65B against a ~600B real value. Prices resolve
+// in the house order:
 //
 //     Forge worth  ->  true-value estimated sell  ->  Forge best sell
 //     ->  labeled fallback  ->  stale own row  ->  build cost
@@ -48,7 +46,7 @@ import (
 // ---------------------------------------------------------------------------
 
 const (
-	trueValueProfileVersion = 1
+	trueValueProfileVersion = 2
 
 	trueValueComponentME = 10 // components: fully researched
 	trueValueShipME      = 2  // hulls: BPCs trade at ME 0-2
@@ -164,9 +162,10 @@ func (app *Application) EstimateBasis(ctx context.Context, typeID int64) string 
 	return trueValueBasis(tv)
 }
 
-// houseValuations returns one unit's estimated value (Mark) for typeIDs in The Forge (with Global PLEX and labeled fallbacks),
-// from a bounded GetItemPrices read: a page prices only the types it
-// shows and never builds the whole Forge map.
+// houseValuations returns one unit's estimated value (Mark) for typeIDs
+// in The Forge (with Global PLEX and labeled fallbacks), from a bounded
+// GetItemPrices read: a page prices only the types it shows and never
+// builds the whole Forge map.
 func (app *Application) houseValuations(ctx context.Context, typeIDs []int64) map[int64]float64 {
 	prices, err := app.GetItemPrices(ctx, defaultMarketRegion, typeIDs)
 	if err != nil {
@@ -336,7 +335,7 @@ func (app *Application) resolveTrueValueProfile(ctx context.Context) trueValuePr
 			}
 		}
 		if len(values) > 0 {
-			sort.Float64s(values)
+			slices.Sort(values)
 			profile.costIndex = values[len(values)/2]
 		}
 	}

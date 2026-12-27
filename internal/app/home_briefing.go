@@ -1,16 +1,20 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"html/template"
+	"math"
 	"net/http"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/fitview"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
@@ -50,7 +54,7 @@ import (
 // informational tail instead of cutting it.
 const briefingCap = 14
 
-// briefingWindow bounds: how far back the digest looks on its
+// The bounds of the briefing: how far back the digest looks on its
 // first-ever render, and how far back it ever looks.
 const (
 	briefingFirstWindow = 24 * time.Hour
@@ -116,9 +120,7 @@ type briefingLine struct {
 }
 
 type briefingWidget struct {
-	Lines     []briefingLine
-	HTMLLines []template.HTML // Lines rendered (template.HTML conversion of html)
-	// Items are the same lines with their severity, for the
+	// Items are the briefing's lines with their severity, for the
 	// module's cards and its severity tabs; Counts tally them.
 	Items []briefingItem
 	// Stacks are the items grouped by kind, in the order their
@@ -304,12 +306,7 @@ func briefingSeverity(rank int) string {
 	return "warning"
 }
 
-// briefingSince formatting for the module footer.
-func briefingSinceLabel(since time.Time) string {
-	return since.Format("Jan 2, 15:04")
-}
-
-// briefingSinceKey: char+rule dedupe key builder.
+// briefingKey names one rule for one character, so a line shows once.
 func briefingKey(charID int64, rule string) string {
 	return fmt.Sprintf("%d|%s", charID, rule)
 }
@@ -372,7 +369,7 @@ func (app *Application) advanceBriefingAnchor(ctx context.Context, userID int64,
 		return
 	}
 	if err := app.queries.SetUserBriefingAnchor(ctx, db.SetUserBriefingAnchorParams{
-		LastBriefingAt: timeSet(now.UTC()),
+		LastBriefingAt: module.TimeSet(now.UTC()),
 		ID:             userID,
 	}); err != nil {
 		logging.Errorf("home: advance briefing anchor for user %d: %v", userID, err)
@@ -396,7 +393,7 @@ func briefingTopicBuiltIn(id string) bool {
 }
 
 func (app *Application) buildBriefing(ctx context.Context, bundles []*charSnaps, since, now time.Time, shared *homeMarketShared, filter briefingFilter) *briefingWidget {
-	w := &briefingWidget{SinceLabel: briefingSinceLabel(since)}
+	w := &briefingWidget{SinceLabel: humanize.Moment(since)}
 	if len(bundles) == 0 {
 		return w
 	}
@@ -452,11 +449,8 @@ func (app *Application) buildBriefing(ctx context.Context, bundles []*charSnaps,
 	lines = append(lines, app.briefingWaitingLines(ctx, userID, bundles)...)
 	lines = aggregateBriefing(lines, briefingGroupThreshold(len(bundles)))
 
-	sort.SliceStable(lines, func(i, j int) bool {
-		if lines[i].Rank != lines[j].Rank {
-			return lines[i].Rank < lines[j].Rank
-		}
-		return lines[i].At.Before(lines[j].At)
+	slices.SortStableFunc(lines, func(a, b briefingLine) int {
+		return cmp.Or(cmp.Compare(a.Rank, b.Rank), a.At.Compare(b.At))
 	})
 	// Dismissals: a line the account hid moves out of the stacks
 	// into the dismissed list while it still applies, hiding is
@@ -520,8 +514,6 @@ func (app *Application) buildBriefing(ctx context.Context, bundles []*charSnaps,
 		visible = visible[:briefingCap]
 	}
 	for _, l := range visible {
-		w.Lines = append(w.Lines, l)
-		w.HTMLLines = append(w.HTMLLines, template.HTML(l.html))
 		it := briefingItemOf(l)
 		w.Items = append(w.Items, it)
 		switch it.Severity {
@@ -566,7 +558,7 @@ func (app *Application) briefingDismissal(w http.ResponseWriter, r *http.Request
 			}
 		}
 	}
-	if r.Header.Get("X-Requested-With") != "" {
+	if module.FromScript(r) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
@@ -579,22 +571,22 @@ func (app *Application) briefingDismissal(w http.ResponseWriter, r *http.Request
 func briefingAggSummary(rule string, total int) (string, bool) {
 	switch rule {
 	case "pi-stopped":
-		return fmt.Sprintf("%d extractor%s %s stopped", total, pluralSuffix(total), hasHave(total)) +
+		return fmt.Sprintf("%d extractor%s %s stopped", total, humanize.PluralSuffix(total), hasHave(total)) +
 			`. <a href="/planets/">Colonies</a>: `, true
 	case "mail":
-		return fmt.Sprintf("%d unread mail%s", total, pluralSuffix(total)) +
+		return fmt.Sprintf("%d unread mail%s", total, humanize.PluralSuffix(total)) +
 			`. <a href="/mail/">Mail</a>: `, true
 	case "order-expired":
-		return fmt.Sprintf("%d market order%s expired since you last looked", total, pluralSuffix(total)) +
+		return fmt.Sprintf("%d market order%s expired since you last looked", total, humanize.PluralSuffix(total)) +
 			`. <a href="/orders/">Orders</a>: `, true
 	case "order-expiring":
-		return fmt.Sprintf("%d market order%s expire%s within a day", total, pluralSuffix(total), pluralVerb(total)) +
+		return fmt.Sprintf("%d market order%s expire%s within a day", total, humanize.PluralSuffix(total), pluralVerb(total)) +
 			`. <a href="/orders/">Orders</a>: `, true
 	case "job-ready":
-		return fmt.Sprintf("%d industry job%s finished and waiting for delivery", total, pluralSuffix(total)) +
+		return fmt.Sprintf("%d industry job%s finished and waiting for delivery", total, humanize.PluralSuffix(total)) +
 			`. <a href="/industry/jobs/">My Jobs</a>: `, true
 	case "contract-waiting":
-		return fmt.Sprintf("%d contract%s waiting for your answer", total, pluralSuffix(total)) +
+		return fmt.Sprintf("%d contract%s waiting for your answer", total, humanize.PluralSuffix(total)) +
 			`. <a href="/contracts/">Contracts</a>: `, true
 	}
 	return "", false
@@ -831,13 +823,13 @@ func (bb *briefingBuilder) skillLines(ctx context.Context, b *charSnaps, prefix 
 			bb.idle = append(bb.idle, idleLine{id: b.ch.CharacterID, name: b.ch.Name, prefix: prefix, at: finishedAt})
 		default:
 			if head := queueHead(b.queue, now); head != nil {
-				if finish, ok := parseRFC3339(lastQueueFinish(b.queue)); ok && finish.After(now) && finish.Before(now.Add(briefingAhead)) {
+				if finish, ok := module.ParseRFC3339(lastQueueFinish(b.queue)); ok && finish.After(now) && finish.Before(now.Add(briefingAhead)) {
 					skillID := head.SkillID
 					skillName := app.typeNameOrID(ctx, skillID)
 					bb.add(briefingKey(b.ch.CharacterID, "queue-ending"), briefingSkillEnding, finish,
 						template.HTML(fmt.Sprintf("%s finishes %s %s in %s, and the queue runs dry after that. <a href=\"/character/?character=%d&view=1#skills\">Skills</a>",
 							prefix, string(itemLink(skillID, skillName)), esi.RomanLevel(head.FinishedLevel),
-							humanDuration(time.Until(finish)), b.ch.CharacterID)),
+							humanize.Duration(time.Until(finish)), b.ch.CharacterID)),
 						fmt.Sprintf("/character/?character=%d&view=1#skills", b.ch.CharacterID))
 				}
 			}
@@ -869,7 +861,7 @@ func (bb *briefingBuilder) industryLines(ctx context.Context, b *charSnaps, pref
 			}
 		}
 		if readyN > 0 {
-			line := template.HTML(fmt.Sprintf("%s has %d industry job%s finished and waiting for delivery", prefix, readyN, pluralSuffix(readyN)))
+			line := template.HTML(fmt.Sprintf("%s has %d industry job%s finished and waiting for delivery", prefix, readyN, humanize.PluralSuffix(readyN)))
 			if readyItem != "" {
 				line += template.HTML(fmt.Sprintf(", first up: %s", string(readyItem)))
 			}
@@ -879,7 +871,7 @@ func (bb *briefingBuilder) industryLines(ctx context.Context, b *charSnaps, pref
 		}
 
 		if b.skillsKnown && len(b.jobs) > 0 {
-			have, used := slotMaxFor(briefingSkillLevels(b.skills)), slotsUsed(b.jobs, now)
+			have, used := slotMaxFor(fitview.ActiveSkillLevels(b.skills)), slotsUsed(b.jobs, now)
 			manufMax, researchMax := have[slotManufacturing], have[slotScience]
 			if idle := manufMax - used[slotManufacturing]; idle > 0 {
 				bb.add(briefingKey(b.ch.CharacterID, "idle-manufacturing"), briefingIdleSlots, time.Time{},
@@ -918,7 +910,7 @@ func (bb *briefingBuilder) orderLines(ctx context.Context, b *charSnaps, prefix 
 			}
 		}
 		if expiredN > 0 {
-			line := template.HTML(fmt.Sprintf("%s: %d market order%s expired since you last looked", prefix, expiredN, pluralSuffix(expiredN)))
+			line := template.HTML(fmt.Sprintf("%s: %d market order%s expired since you last looked", prefix, expiredN, humanize.PluralSuffix(expiredN)))
 			if expiredItem != "" {
 				line += template.HTML(fmt.Sprintf(", most recently %s", string(expiredItem)))
 			}
@@ -943,9 +935,9 @@ func (bb *briefingBuilder) orderLines(ctx context.Context, b *charSnaps, prefix 
 			}
 		}
 		if expiringN > 0 {
-			line := template.HTML(fmt.Sprintf("%s: %d market order%s expire%s within a day", prefix, expiringN, pluralSuffix(expiringN), pluralVerb(expiringN)))
+			line := template.HTML(fmt.Sprintf("%s: %d market order%s expire%s within a day", prefix, expiringN, humanize.PluralSuffix(expiringN), pluralVerb(expiringN)))
 			if expiringItem != "" {
-				line += template.HTML(fmt.Sprintf(", soonest %s in %s", string(expiringItem), humanDuration(time.Until(expiringAt))))
+				line += template.HTML(fmt.Sprintf(", soonest %s in %s", string(expiringItem), humanize.Duration(time.Until(expiringAt))))
 			}
 			line += template.HTML(fmt.Sprintf(". <a href=\"/orders/?character=%d&view=1\">Orders</a>", b.ch.CharacterID))
 			bb.addAgg(briefingKey(b.ch.CharacterID, "order-expiring"), briefingOrderExpiring, expiringAt, line, "order-expiring", expiringN, 0, prefix,
@@ -992,14 +984,14 @@ func (bb *briefingBuilder) planetLines(ctx context.Context, b *charSnaps, prefix
 		if stoppedN > 0 {
 			bb.addAgg(briefingKey(b.ch.CharacterID, "pi-stopped"), briefingStoppedExtractor, time.Time{},
 				template.HTML(fmt.Sprintf("%s: %d extractor%s %s stopped across %d planet%s. <a href=\"/planets/?character=%d&view=1\">Colonies</a>",
-					prefix, stoppedN, pluralSuffix(stoppedN), hasHave(stoppedN), stoppedPlanets, pluralSuffix(stoppedPlanets), b.ch.CharacterID)),
+					prefix, stoppedN, humanize.PluralSuffix(stoppedN), hasHave(stoppedN), stoppedPlanets, humanize.PluralSuffix(stoppedPlanets), b.ch.CharacterID)),
 				"pi-stopped", stoppedN, stoppedPlanets, prefix,
 				b.ch.Name, fmt.Sprintf("/planets/?character=%d&view=1", b.ch.CharacterID))
 		}
 		if dryN > 0 {
 			bb.add(briefingKey(b.ch.CharacterID, "pi-dry"), briefingExtractorDry, dryAt,
 				template.HTML(fmt.Sprintf("%s: an extractor on %s runs dry in %s. <a href=\"/planets/?character=%d&view=1\">Colonies</a>",
-					prefix, template.HTMLEscapeString(dryPlanet), humanDuration(time.Until(dryAt)), b.ch.CharacterID)),
+					prefix, template.HTMLEscapeString(dryPlanet), humanize.Duration(time.Until(dryAt)), b.ch.CharacterID)),
 				fmt.Sprintf("/planets/?character=%d&view=1", b.ch.CharacterID))
 		}
 	}
@@ -1016,7 +1008,7 @@ func (bb *briefingBuilder) contractLines(b *charSnaps, prefix string) {
 			switch {
 			case c.Status == "outstanding" && c.AssigneeID == b.ch.CharacterID && c.AcceptorID == 0:
 				waitingN++
-				if at, ok := parseRFC3339(c.DateExpired); ok && (waitingAt.IsZero() || at.Before(waitingAt)) {
+				if at, ok := module.ParseRFC3339(c.DateExpired); ok && (waitingAt.IsZero() || at.Before(waitingAt)) {
 					waitingAt = at
 				}
 			case c.Status == "in_progress" && c.Type == "courier" && c.AcceptorID == b.ch.CharacterID:
@@ -1024,7 +1016,7 @@ func (bb *briefingBuilder) contractLines(b *charSnaps, prefix string) {
 				if !ok || deadline.After(now.Add(briefingAhead)) {
 					continue
 				}
-				when := "due in " + humanDuration(time.Until(deadline))
+				when := "due in " + humanize.Duration(time.Until(deadline))
 				if deadline.Before(now) {
 					when = "overdue"
 				}
@@ -1041,7 +1033,7 @@ func (bb *briefingBuilder) contractLines(b *charSnaps, prefix string) {
 		if waitingN > 0 {
 			bb.addAgg(briefingKey(b.ch.CharacterID, "contract-waiting"), briefingContract, waitingAt,
 				template.HTML(fmt.Sprintf("%s: %d contract%s waiting for your answer. <a href=\"/contracts/?character=%d&view=1\">Contracts</a>",
-					prefix, waitingN, pluralSuffix(waitingN), b.ch.CharacterID)),
+					prefix, waitingN, humanize.PluralSuffix(waitingN), b.ch.CharacterID)),
 				"contract-waiting", waitingN, 0, prefix,
 				b.ch.Name, fmt.Sprintf("/contracts/?character=%d&view=1", b.ch.CharacterID))
 		}
@@ -1059,7 +1051,7 @@ func (app *Application) briefingCampLines(ctx context.Context, prefs notifyPrefs
 	online := false
 	for _, b := range bundles {
 		var on esi.Online
-		if at, ok := app.snapAt(ctx, b.ch.CharacterID, esi.SnapOnline, &on); ok && on.Online && now.Sub(at) <= campOnlineFresh {
+		if at, ok := app.loadSnapshotAt(ctx, b.ch.CharacterID, esi.SnapOnline, &on); ok && on.Online && now.Sub(at) <= campOnlineFresh {
 			online = true
 			break
 		}
@@ -1105,7 +1097,7 @@ func (bb *briefingBuilder) contractEventLines(b *charSnaps, prefix string) {
 		switch {
 		case c.Status == "in_progress":
 			at := bb.now
-			if accepted, ok := parseRFC3339(c.DateAccepted); ok {
+			if accepted, ok := module.ParseRFC3339(c.DateAccepted); ok {
 				at = accepted
 			}
 			bb.add(briefingKey(id, fmt.Sprintf("contract-%d-accepted", c.ContractID)), briefingContract, at,
@@ -1113,7 +1105,7 @@ func (bb *briefingBuilder) contractEventLines(b *charSnaps, prefix string) {
 					prefix, template.HTMLEscapeString(contractEventWhat(name, "was accepted")), id)),
 				href)
 		case contractFinished(c.Status):
-			done, ok := parseRFC3339(c.DateCompleted)
+			done, ok := module.ParseRFC3339(c.DateCompleted)
 			if !ok || done.Before(bb.since) {
 				continue
 			}
@@ -1122,9 +1114,9 @@ func (bb *briefingBuilder) contractEventLines(b *charSnaps, prefix string) {
 					prefix, template.HTMLEscapeString(contractEventWhat(name, "finished")), id)),
 				href)
 		case c.Status == "failed" || contractLapsed(c, bb.now):
-			when, ok := parseRFC3339(c.DateCompleted)
+			when, ok := module.ParseRFC3339(c.DateCompleted)
 			if !ok {
-				when, ok = parseRFC3339(c.DateExpired)
+				when, ok = module.ParseRFC3339(c.DateExpired)
 			}
 			if !ok || when.Before(bb.since) {
 				continue
@@ -1142,7 +1134,7 @@ func (bb *briefingBuilder) calendarLines(b *charSnaps, prefix string) {
 	now := bb.now
 	if b.calendarKnown {
 		for _, ev := range b.calendar {
-			at, ok := parseRFC3339(ev.EventDate)
+			at, ok := module.ParseRFC3339(ev.EventDate)
 			if !ok || at.Before(now.Add(-30*time.Minute)) || at.After(now.Add(briefingAhead)) {
 				continue
 			}
@@ -1151,7 +1143,7 @@ func (bb *briefingBuilder) calendarLines(b *charSnaps, prefix string) {
 				title = "Calendar event"
 			}
 			line := template.HTML(fmt.Sprintf("%s: “%s” starts in %s. <a href=\"/calendar/?character=%d&view=1\">Calendar</a>",
-				prefix, template.HTMLEscapeString(title), humanDuration(time.Until(at)), b.ch.CharacterID))
+				prefix, template.HTMLEscapeString(title), humanize.Duration(time.Until(at)), b.ch.CharacterID))
 			if at.Before(now) {
 				line = template.HTML(fmt.Sprintf("%s: “%s” has started. <a href=\"/calendar/?character=%d&view=1\">Calendar</a>",
 					prefix, template.HTMLEscapeString(title), b.ch.CharacterID))
@@ -1167,12 +1159,12 @@ func (bb *briefingBuilder) mailLines(b *charSnaps, prefix string) {
 	app, viewer := bb.app, bb.viewer
 	if b.mailLabels != nil && b.mailLabels.TotalUnreadCount > 0 {
 		line := template.HTML(fmt.Sprintf("%s has %d unread mail%s. <a href=\"/mail/?character=%d&view=1\">Mail</a>",
-			prefix, b.mailLabels.TotalUnreadCount, pluralSuffix(int(b.mailLabels.TotalUnreadCount)), b.ch.CharacterID))
+			prefix, b.mailLabels.TotalUnreadCount, humanize.PluralSuffix(int(b.mailLabels.TotalUnreadCount)), b.ch.CharacterID))
 		if b.mailKnown {
 			if hdr, ok := newestUnreadHeader(b.mail); ok {
 				if sender, found := app.esi.CachedCharacterName(hdr.From); found && sender != "" {
 					line = template.HTML(fmt.Sprintf("%s has %d unread mail%s, newest from %s. <a href=\"/mail/?character=%d&view=1\">Mail</a>",
-						prefix, b.mailLabels.TotalUnreadCount, pluralSuffix(int(b.mailLabels.TotalUnreadCount)),
+						prefix, b.mailLabels.TotalUnreadCount, humanize.PluralSuffix(int(b.mailLabels.TotalUnreadCount)),
 						string(briefCharLink(viewer, hdr.From, sender)), b.ch.CharacterID))
 				}
 			}
@@ -1182,10 +1174,6 @@ func (bb *briefingBuilder) mailLines(b *charSnaps, prefix string) {
 	}
 }
 
-// briefingMarketLines builds the account-level market lines:
-// undercut sell orders (one line per character, their worst
-// example named) and watchlist moves past the saved threshold
-// (one per watched item), from stored verdicts and history.
 // undercutDigestDue reports whether the undercut digest may appear
 // now: at most once per the account's chosen frequency. Zero hours
 // means every time.
@@ -1211,6 +1199,10 @@ func (app *Application) markUndercutDigestShown(ctx context.Context, userID int6
 	}
 }
 
+// briefingMarketLines builds the account-level market lines:
+// undercut sell orders (one line per character, their worst
+// example named) and watchlist moves past the saved threshold
+// (one per watched item), from stored verdicts and history.
 func (app *Application) briefingMarketLines(ctx context.Context, bundles []*charSnaps, viewer map[int64]bool, names map[int64]string, shared *homeMarketShared, now time.Time, userID int64, prefs notifyPrefs) []briefingLine {
 	if len(bundles) == 0 {
 		return nil
@@ -1243,13 +1235,13 @@ func (app *Application) briefingMarketLines(ctx context.Context, bundles []*char
 		for id := range perChar {
 			charIDs = append(charIDs, id)
 		}
-		sort.Slice(charIDs, func(i, j int) bool { return names[charIDs[i]] < names[charIDs[j]] })
+		slices.SortFunc(charIDs, func(a, b int64) int { return cmp.Compare(names[a], names[b]) })
 		for _, id := range charIDs {
 			ex := example[id]
 			n := perChar[id]
 			line := template.HTML(fmt.Sprintf("%s has %d sell order%s undercut right now. %s is no longer the best price. <a href=\"/orders/?character=%d&view=1\">Orders</a>",
 				string(briefCharLink(viewer, id, names[id])),
-				n, pluralSuffix(n),
+				n, humanize.PluralSuffix(n),
 				string(itemLink(ex.TypeID, app.typeNameOrID(ctx, ex.TypeID))), id))
 			lines = append(lines, briefingLine{html: string(line), Rank: briefingUndercut, At: ex.ComputedAt,
 				key: briefingKey(id, "undercut"), href: fmt.Sprintf("/orders/?character=%d&view=1", id)})
@@ -1265,7 +1257,7 @@ func (app *Application) briefingMarketLines(ctx context.Context, bundles []*char
 	for _, e := range shared.watchlist(ctx) {
 		m := shared.watchMove(ctx, e)
 		pct := m.Chg7
-		if !m.Has7 || absFloat(pct) < e.ThresholdPct {
+		if !m.Has7 || math.Abs(pct) < e.ThresholdPct {
 			continue
 		}
 		regionID := marketRegionForType(e.TypeID, e.RegionID)
@@ -1282,10 +1274,10 @@ func (app *Application) briefingMarketLines(ctx context.Context, bundles []*char
 	return lines
 }
 
-// slotSkillIDs resolves the four industry slot skills' type IDs
+// SlotSkillIDs resolves the four industry slot skills' type IDs
 // from the local static data, by name. Missing names (static
 // data not imported yet) simply keep the slot rules quiet.
-func (app *Application) slotSkillIDs(ctx context.Context) map[string]int64 {
+func (app *Application) SlotSkillIDs(ctx context.Context) map[string]int64 {
 	out := map[string]int64{
 		"Mass Production":               0,
 		"Advanced Mass Production":      0,
@@ -1308,23 +1300,13 @@ func (app *Application) slotSkillIDs(ctx context.Context) map[string]int64 {
 	return out
 }
 
-// briefingSkillLevels maps a trained-skills snapshot to skill ID
-// → active level (the level its bonuses run at).
-func briefingSkillLevels(skills esi.Skills) map[int64]int {
-	levels := make(map[int64]int, len(skills.Skills))
-	for _, s := range skills.Skills {
-		levels[s.SkillID] = s.ActiveSkillLevel
-	}
-	return levels
-}
-
 // industryDoneAt is when an industry job finished: the recorded
 // completion when present, else its scheduled end.
 func industryDoneAt(j esi.IndustryJob) (time.Time, bool) {
-	if t, ok := parseRFC3339(j.CompletedDate); ok {
+	if t, ok := module.ParseRFC3339(j.CompletedDate); ok {
 		return t, true
 	}
-	return parseRFC3339(j.EndDate)
+	return module.ParseRFC3339(j.EndDate)
 }
 
 // lastQueueFinish is the last finish date in a skill queue.
@@ -1341,7 +1323,7 @@ func lastQueueFinish(queue esi.Skillqueue) string {
 // courierDeadline: a courier's clock starts at acceptance and
 // runs DaysToComplete days.
 func courierDeadline(c esi.Contract) (time.Time, bool) {
-	accepted, ok := parseRFC3339(c.DateAccepted)
+	accepted, ok := module.ParseRFC3339(c.DateAccepted)
 	if !ok || c.DaysToComplete <= 0 {
 		return time.Time{}, false
 	}
@@ -1367,9 +1349,6 @@ func newestUnreadHeader(headers esi.MailHeaders) (esi.MailHeader, bool) {
 	}
 	return best, found
 }
-
-// pluralSuffix: "" for one, "s" otherwise ("3 extractors").
-func pluralSuffix(n int) string { return humanize.PluralSuffix(n) }
 
 // hasHave: "has" for one, "have" otherwise ("1 extractor has stopped").
 func hasHave(n int) string {

@@ -20,6 +20,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -29,17 +30,16 @@ import (
 const leaderboardRowCap = 100
 
 type leaderboardRow struct {
-	Rank          int
-	Station       module.PlaceRef
-	RegionID      int64
-	RegionName    string
-	Orders        string // esi.FormatInt
-	OpenValue     string // esi.FormatISK
-	TradeWorth    string // DailyVolume14d * HMid allocated share
-	SharePct      string // the ranked figure against the top station's, 0 to 100
-	ordersRaw     int64
-	valueRaw      float64
-	tradeWorthRaw float64
+	Rank       int
+	Station    module.PlaceRef
+	RegionID   int64
+	RegionName string
+	Orders     string // esi.FormatInt
+	OpenValue  string // esi.FormatISK
+	TradeWorth string // DailyVolume14d * HMid allocated share
+	SharePct   string // the ranked figure against the top station's, 0 to 100
+	ordersRaw  int64
+	valueRaw   float64
 }
 
 type leaderboardView struct {
@@ -146,15 +146,14 @@ func (app *page) buildLeaderboardViewFresh(ctx context.Context, q url.Values) *l
 			continue
 		}
 		view.Rows = append(view.Rows, leaderboardRow{
-			Station:       app.deps.StationRef(ctx, stationMemo, row.LocationID),
-			RegionID:      row.RegionID,
-			RegionName:    regionName,
-			Orders:        esi.FormatInt(row.OpenOrders),
-			OpenValue:     esi.FormatISK(row.OpenValue),
-			TradeWorth:    esi.FormatISK(row.TradeWorth),
-			ordersRaw:     row.OpenOrders,
-			valueRaw:      row.OpenValue,
-			tradeWorthRaw: row.TradeWorth,
+			Station:    app.deps.StationRef(ctx, stationMemo, row.LocationID),
+			RegionID:   row.RegionID,
+			RegionName: regionName,
+			Orders:     esi.FormatInt(row.OpenOrders),
+			OpenValue:  esi.FormatISK(row.OpenValue),
+			TradeWorth: esi.FormatISK(row.TradeWorth),
+			ordersRaw:  row.OpenOrders,
+			valueRaw:   row.OpenValue,
 		})
 	}
 	if len(view.Rows) == 0 {
@@ -164,7 +163,7 @@ func (app *page) buildLeaderboardViewFresh(ctx context.Context, q url.Values) *l
 	if err != nil {
 		logging.Errorf("leaderboard: stamp for region %d: %v", view.RegionID, err)
 	} else if at, ok := stamp.(time.Time); ok {
-		view.AsOf = "Figures last gathered " + at.UTC().Format("Jan 2, 3:04 PM")
+		view.AsOf = "Figures last gathered " + humanize.Moment(at)
 	}
 	view.HasData = true
 	var top float64

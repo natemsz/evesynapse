@@ -12,8 +12,10 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 // add stores one notification for the fixture's account.
@@ -155,9 +157,9 @@ func TestNotificationsPageAndMarkRead(t *testing.T) {
 
 	_, body = getPage(t, f.app, cookie, "/notifications/")
 	mustContain(t, "/notifications/", body,
-		`<a href="/character/?character=90000001&amp;view=1">Fixture Ceo finished training Mechanics V</a> <small>new</small>`,
-		`<td>Skill complete</td>`, `<td>New killmail</td>`, `Oct 8, 12:00 UTC`,
-		`<small>2 unread</small>`, `<button type="submit">Mark all read</button>`)
+		`<a href="/character/?character=90000001&amp;view=1">Fixture Ceo finished training Mechanics V</a>&nbsp;<small>new</small>`,
+		`<td>Skill complete</td>`, `<td>New killmail</td>`, humanize.Moment(notifyT0),
+		`<small>2 unread</small>`, `Mark all read</button>`)
 	if strings.Contains(body, "Somebody else") {
 		t.Fatal("another account's notification is shown")
 	}
@@ -211,7 +213,7 @@ func TestNotifyTargetStaysOnTheSite(t *testing.T) {
 }
 
 // TestNotificationSettings: one switch per kind, saved with the
-// other per-user settings, and honoured by the worker's next pass.
+// other per-user settings, and honored by the worker's next pass.
 // Beside each kind the page lists the account's characters, each with
 // a switch of its own.
 func TestNotificationSettings(t *testing.T) {
@@ -250,7 +252,7 @@ func TestNotificationSettings(t *testing.T) {
 		`<td class="notify-card"><small>No card</small></td>`,
 		`name="undercut_digest_hours"`,
 		`name="camp_systems"`,
-		`data-open-camp-modal`,
+		`data-open-modal="camp-modal"`,
 		`id="camp-modal"`,
 		`name="kinds_shown"`,
 		`name="cards_shown"`)
@@ -426,7 +428,7 @@ func TestNotificationSettingsDigestAndCamp(t *testing.T) {
 // TestNotificationSettingsPerCharacter: under each kind every
 // character has its own switch. A kind switched off for one character
 // stays on for the others; a character that could not be ticked (no
-// access) is left as it was; the worker honours it; and a character
+// access) is left as it was; the worker honors it; and a character
 // linked later starts with everything on.
 func TestNotificationSettingsPerCharacter(t *testing.T) {
 	f := newNotifyFixture(t)
@@ -555,7 +557,7 @@ func TestNotifyNewOps(t *testing.T) {
 	plan(corp, director, "Long past", now.Add(-24*time.Hour))
 	plan(corp, director, "Next year", now.Add(400*24*time.Hour))
 	cancelled := plan(corp, director, "Called off", now.Add(72*time.Hour))
-	if err := f.q.SetOpCancelled(f.ctx, db.SetOpCancelledParams{ID: cancelled, CancelledAt: timeSet(later)}); err != nil {
+	if err := f.q.SetOpCancelled(f.ctx, db.SetOpCancelledParams{ID: cancelled, CancelledAt: module.TimeSet(later)}); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.pass(later); n != 1 {
@@ -566,7 +568,7 @@ func TestNotifyNewOps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rows[0].Kind != notifyOp || rows[0].Url != opURL(fresh) || rows[0].CharacterID != f.ch.CharacterID {
+	if rows[0].Kind != notifyOp || rows[0].Url != module.OpURL(fresh) || rows[0].CharacterID != f.ch.CharacterID {
 		t.Fatalf("stored as %+v, want kind op, the op page, and the character in that corporation", rows[0])
 	}
 	// Once only.
@@ -635,7 +637,7 @@ func TestNotifyOpReminder(t *testing.T) {
 	}
 	answer := func(op int64, response string) {
 		t.Helper()
-		if code, _ := f.post(cookie, opURL(op)+"signup", url.Values{"character": {"90000001"}, "response": {response}}); code != http.StatusSeeOther {
+		if code, _ := f.post(cookie, module.OpURL(op)+"signup", url.Values{"character": {"90000001"}, "response": {response}}); code != http.StatusSeeOther {
 			t.Fatalf("sign-up %q: %d", response, code)
 		}
 	}
@@ -674,7 +676,7 @@ func TestNotifyOpReminder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rows[0].Kind != notifyOpReminder || rows[0].Url != opURL(op) || rows[0].CharacterID != f.ch.CharacterID {
+	if rows[0].Kind != notifyOpReminder || rows[0].Url != module.OpURL(op) || rows[0].CharacterID != f.ch.CharacterID {
 		t.Fatalf("stored as %+v, want an op reminder linking to the op, for the character that signed up", rows[0])
 	}
 	// Once, and not after it has started.
@@ -743,7 +745,7 @@ func TestNotifyOpReminder(t *testing.T) {
 	// Cancelled: none.
 	fourth := plan("Called off", day.Add(48*time.Hour))
 	answer(fourth, "yes")
-	if err := f.q.SetOpCancelled(f.ctx, db.SetOpCancelledParams{ID: fourth, CancelledAt: timeSet(at)}); err != nil {
+	if err := f.q.SetOpCancelled(f.ctx, db.SetOpCancelledParams{ID: fourth, CancelledAt: module.TimeSet(at)}); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.pass(day.Add(48*time.Hour - time.Hour)); n != 0 {

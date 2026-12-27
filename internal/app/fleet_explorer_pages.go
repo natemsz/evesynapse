@@ -12,11 +12,13 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"html/template"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -27,6 +29,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -59,7 +62,6 @@ var fleetLanes = []struct{ key, label string }{
 
 // fleetExplorerView is the explorer of one fleet battle.
 type fleetExplorerView struct {
-	BattleSeq   int32
 	Outcome     string // won, lost, traded, none
 	OutcomeText string
 	Efficiency  string // "85%", empty when nothing died
@@ -384,7 +386,7 @@ type fleetCard struct {
 	Foot        string
 }
 
-// fleetCardRow is one figure on a card. Tone colours its swatch and its
+// fleetCardRow is one figure on a card. Tone colors its swatch and its
 // value: out, in, rep, cap or kill; a plain count has none.
 type fleetCardRow struct {
 	Label, Value, Tone string
@@ -572,7 +574,7 @@ func fleetFindingRows(list []fleetFinding) []battleFindingRow {
 // fleetExplorerFor builds the explorer of the shown battle.
 func (app *Application) fleetExplorerFor(ctx context.Context, view *fleetReportView, shown db.FleetBattle, d fleetDetail, pick string) *fleetExplorerView {
 	names := app.newKillNames(ctx)
-	x := &fleetExplorerView{BattleSeq: shown.Seq, Demo: view.Demo, ID: view.ID, Findings: fleetFindingRows(d.Findings), WeaponLogs: d.WeaponLogs,
+	x := &fleetExplorerView{Demo: view.Demo, ID: view.ID, Findings: fleetFindingRows(d.Findings), WeaponLogs: d.WeaponLogs,
 		MailsOnly: d.Logged == 0, WeaponsFromMails: d.WeaponsFromMails, AddMails: view.Path + "/killmails"}
 	viewer := view.ViewerChars
 	href := func(id int64) string { return fleetKillHref(view.Linked[id], id) }
@@ -608,8 +610,8 @@ func (app *Application) fleetExplorerFor(ctx context.Context, view *fleetReportV
 		reps += v
 	}
 	x.Tiles = []battleTile{
-		{Label: "Kills", Value: strconv.Itoa(int(shown.Kills)), Sub: iskCompact(destroyed) + " ISK destroyed", Tone: "pos"},
-		{Label: "Losses", Value: strconv.Itoa(int(shown.Losses)), Sub: iskCompact(lost) + " ISK lost", Tone: "neg"},
+		{Label: "Kills", Value: strconv.Itoa(int(shown.Kills)), Sub: humanize.ISKCompact(destroyed) + " ISK destroyed", Tone: "pos"},
+		{Label: "Losses", Value: strconv.Itoa(int(shown.Losses)), Sub: humanize.ISKCompact(lost) + " ISK lost", Tone: "neg"},
 	}
 	if x.MailsOnly {
 		var onKills, onLosses int64
@@ -636,13 +638,13 @@ func (app *Application) fleetExplorerFor(ctx context.Context, view *fleetReportV
 		series, per = [3][]int64{d.IskKill, d.IskLoss, make([]int64, n)}, 1
 	}
 	var top int64
-	for i := 0; i < n; i++ {
+	for i := range n {
 		top = max(top, series[0][i]/per, series[1][i]/per, series[2][i]/per)
 	}
 	ceil := niceCeil(float64(max(top, 1)))
 	line := func(v []int64) string {
 		var b strings.Builder
-		for i := 0; i < n; i++ {
+		for i := range n {
 			xp := 0.0
 			if n > 1 {
 				xp = float64(i) * fleetChartW / float64(n-1)
@@ -657,7 +659,7 @@ func (app *Application) fleetExplorerFor(ctx context.Context, view *fleetReportV
 	}
 	x.Chart = fleetChartView{Out: line(series[0]), In: line(series[1]), Reps: line(series[2]), YTop: battleNum(int64(ceil))}
 	if per == 1 {
-		x.Chart.ISK, x.Chart.YTop = true, iskCompact(ceil)
+		x.Chart.ISK, x.Chart.YTop = true, humanize.ISKCompact(ceil)
 	}
 	clock := func(sec int) string { return time.Unix(d.Start+int64(sec), 0).UTC().Format("15:04:05") }
 	cards := newFleetCards(d, clock)
@@ -775,7 +777,7 @@ func (app *Application) fleetExplorerFor(ctx context.Context, view *fleetReportV
 		ISK    bool    `json:"isk,omitempty"`
 	}
 	z := zoomData{Start: d.Start, Length: length, Out: make([]int64, n), In: make([]int64, n), Reps: make([]int64, n), ISK: x.Chart.ISK}
-	for i := 0; i < n; i++ {
+	for i := range n {
 		z.Out[i], z.In[i], z.Reps[i] = series[0][i]/per, series[1][i]/per, series[2][i]/per
 	}
 	if raw, err := json.Marshal(z); err == nil {
@@ -901,7 +903,7 @@ func (app *Application) fleetExplorerFor(ctx context.Context, view *fleetReportV
 	for t, c := range tickers {
 		x.Theirs.Tickers = append(x.Theirs.Tickers, battleCount{Name: t, Count: c})
 	}
-	sort.Slice(x.Theirs.Tickers, func(i, j int) bool { return x.Theirs.Tickers[i].Count > x.Theirs.Tickers[j].Count })
+	slices.SortFunc(x.Theirs.Tickers, func(a, b battleCount) int { return cmp.Compare(b.Count, a.Count) })
 
 	// Our pilots and the enemy, whole battle.
 	var maxOut, maxIn, maxRep int64
@@ -1023,11 +1025,8 @@ func sortedHulls(m map[int64]*battleHull) []battleHull {
 	for _, h := range m {
 		out = append(out, *h)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Count != out[j].Count {
-			return out[i].Count > out[j].Count
-		}
-		return out[i].Name < out[j].Name
+	slices.SortFunc(out, func(a, b battleHull) int {
+		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Name, b.Name))
 	})
 	return out
 }
@@ -1190,7 +1189,7 @@ func (app *Application) handleFleetReportMoment(w http.ResponseWriter, r *http.R
 			break
 		}
 		w.Header().Set("X-Robots-Tag", "noindex")
-		app.renderFragment(w, "fleet_report.html", "fleet-moment", mv)
+		app.RenderFragment(w, "fleet_report.html", "fleet-moment", mv)
 		return
 	}
 	http.NotFound(w, r)

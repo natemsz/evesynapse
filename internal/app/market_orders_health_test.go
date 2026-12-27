@@ -18,10 +18,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
-
-	"github.com/jackc/pgx/v5"
 )
 
 func TestOrdersPageOrderHealth(t *testing.T) {

@@ -22,6 +22,7 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 	"rsc.io/qr"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 )
@@ -67,8 +68,9 @@ func qrDigest(s string) string {
 	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
-func randomQRSecret(n int) (string, error) {
-	b := make([]byte, n)
+// randomQRSecret is a fresh 32-byte secret for a pairing link.
+func randomQRSecret() (string, error) {
+	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}
@@ -256,19 +258,9 @@ func qrCookieName(secure bool) string {
 	return "es_webauthn_qr"
 }
 
-func requestIsSecure(r *http.Request) bool {
-	if r.TLS != nil {
-		return true
-	}
-	if !isLoopbackPeer(r) {
-		return false
-	}
-	return strings.EqualFold(strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Proto"), ",")[0]), "https")
-}
-
 func (app *Application) desktopQRSecret(r *http.Request) (string, [32]byte, bool) {
 	var zero [32]byte
-	c, err := r.Cookie(qrCookieName(requestIsSecure(r)))
+	c, err := r.Cookie(qrCookieName(module.RequestIsSecure(r)))
 	if err != nil {
 		return "", zero, false
 	}
@@ -281,8 +273,8 @@ func (app *Application) desktopQRSecret(r *http.Request) (string, [32]byte, bool
 
 func (app *Application) clearDesktopQRCookie(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{
-		Name: qrCookieName(requestIsSecure(r)), Path: "/", MaxAge: -1,
-		HttpOnly: true, Secure: requestIsSecure(r), SameSite: http.SameSiteStrictMode,
+		Name: qrCookieName(module.RequestIsSecure(r)), Path: "/", MaxAge: -1,
+		HttpOnly: true, Secure: module.RequestIsSecure(r), SameSite: http.SameSiteStrictMode,
 	})
 }
 
@@ -393,12 +385,12 @@ func (app *Application) handleWebAuthnQRCreate(w http.ResponseWriter, r *http.Re
 			return
 		}
 	}
-	token, err := randomQRSecret(32)
+	token, err := randomQRSecret()
 	if err != nil {
 		qrJSONError(w, http.StatusInternalServerError, "begin")
 		return
 	}
-	secret, err := randomQRSecret(32)
+	secret, err := randomQRSecret()
 	if err != nil {
 		qrJSONError(w, http.StatusInternalServerError, "begin")
 		return
@@ -418,8 +410,8 @@ func (app *Application) handleWebAuthnQRCreate(w http.ResponseWriter, r *http.Re
 	}
 	app.webauthnQR.put(qrDigest(token), h, time.Now())
 	http.SetCookie(w, &http.Cookie{
-		Name: qrCookieName(requestIsSecure(r)), Value: token + "." + secret,
-		Path: "/", Expires: h.expires, HttpOnly: true, Secure: requestIsSecure(r), SameSite: http.SameSiteStrictMode,
+		Name: qrCookieName(module.RequestIsSecure(r)), Value: token + "." + secret,
+		Path: "/", Expires: h.expires, HttpOnly: true, Secure: module.RequestIsSecure(r), SameSite: http.SameSiteStrictMode,
 	})
 	w.Header().Set("Cache-Control", "no-store")
 	writeFactorJSON(w, http.StatusOK, map[string]any{
@@ -429,7 +421,7 @@ func (app *Application) handleWebAuthnQRCreate(w http.ResponseWriter, r *http.Re
 }
 
 func requestScheme(r *http.Request) string {
-	if requestIsSecure(r) {
+	if module.RequestIsSecure(r) {
 		return "https"
 	}
 	return "http"

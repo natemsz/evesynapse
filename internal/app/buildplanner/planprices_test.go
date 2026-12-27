@@ -58,9 +58,7 @@ func planHouse(typicals, estSells map[int64]float64) map[int64]fitview.HouseValu
 // type at its house value, except that the build-cost tier never
 // prices a plan, and a zero or missing value is unpriced. (The guide
 // is not an input to resolution at all: no guide figure, average or
-// adjusted, can reach a plan price.) Resolved prices ride in
-// AveragePrice with the adjusted slot zeroed, so UnitPrice can never
-// fall through.
+// adjusted, can reach a plan price.)
 func TestResolvePlanPricesHouseOrder(t *testing.T) {
 	ids := []int64{1, 2, 3, 4, 5}
 	values := map[int64]fitview.HouseValue{
@@ -76,16 +74,8 @@ func TestResolvePlanPricesHouseOrder(t *testing.T) {
 		t.Fatalf("resolved %d prices, want %d: %v", len(out), len(want), out)
 	}
 	for id, price := range want {
-		p, ok := out[id]
-		if !ok {
-			t.Errorf("type %d missing from the resolved map", id)
-			continue
-		}
-		if p.AveragePrice != price || p.AdjustedPrice != 0 {
-			t.Errorf("type %d resolved = %+v, want average %v and no adjusted", id, p, price)
-		}
-		if got, known := buildplan.UnitPrice(out, id); !known || got != price {
-			t.Errorf("UnitPrice(%d) = %v/%v, want %v/true", id, got, known, price)
+		if out[id] != price {
+			t.Errorf("type %d resolved = %v, want %v", id, out[id], price)
 		}
 	}
 	// 3: a zero value is no price. 5: only a build cost stands
@@ -93,9 +83,6 @@ func TestResolvePlanPricesHouseOrder(t *testing.T) {
 	for _, id := range []int64{3, 5} {
 		if _, ok := out[id]; ok {
 			t.Errorf("type %d resolved, want it left unpriced", id)
-		}
-		if _, known := buildplan.UnitPrice(out, id); known {
-			t.Errorf("UnitPrice(%d) known, want unknown", id)
 		}
 	}
 }
@@ -111,19 +98,15 @@ func TestResolvePlanPricesHouseOrder(t *testing.T) {
 func TestPlanCarrierValueIsStoredEstSell(t *testing.T) {
 	ids, values := planCarrierSources()
 	prices := resolvePlanPrices(ids, values)
-	if got := prices[5001].AveragePrice; got != values[5001].Unit {
+	if got := prices[5001]; got != values[5001].Unit {
 		t.Fatalf("resolved hull price = %v, want the stored estimated sell %v", got, values[5001].Unit)
 	}
-	res, err := buildplan.Build(planCarrierRecipes(), 5001, buildplan.Input{
+	trees := planTestTrees(t, planCarrierRecipes(), 5001, buildplan.Input{
 		Runs: 1, Prices: prices,
 		Adjusted:  map[int64]float64{34: 5.5, 5002: 950, 5001: planFossilAdjusted},
-		CostIndex: 0.001,
+		CostIndex: new(0.001),
 	})
-	if err != nil {
-		t.Fatalf("build: %v", err)
-	}
-	unitOf := func(id int64) (float64, bool) { return buildplan.UnitPrice(prices, id) }
-	p := buildPlanPayload(res, 5001, prices, nil, unitOf, 1, planSlotCount{Mfg: 1, Rx: 1}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 5001, prices, planCrew{Pilots: []planPilot{{Mfg: 1, Rx: 1}}}, planFixtureName, nil)
 
 	const wantValue = 4_300_000_000_000 // 43B ISK in cents
 	for _, preset := range []planPresetTotals{p.Full, p.Optimized} {
@@ -139,12 +122,7 @@ func TestPlanCarrierValueIsStoredEstSell(t *testing.T) {
 	}
 	// Building wins at these figures: the component builds for
 	// 325 (50 mineral at the 6.5 typical) against a 900 buy, and
-	// the hull's materials total 1,300 ISK against a 43B buy, so
-	// the optimized preset builds the root instead of buying it
-	// at the fossil -- or at any price on file.
-	if p.Optimized.RootBought {
-		t.Error("optimized preset bought the root, want it built")
-	}
+	// the hull's materials total 1,300 ISK against a 43B buy.
 	if p.Optimized.Materials != 130_000 {
 		t.Errorf("optimized materials = %d, want 130000 (200 mineral at the 6.5 typical, in cents)", p.Optimized.Materials)
 	}
@@ -162,16 +140,12 @@ func TestPlanCarrierValueIsStoredEstSell(t *testing.T) {
 func TestPlanLeafPricesAtForgeTypical(t *testing.T) {
 	ids, values := planCarrierSources()
 	prices := resolvePlanPrices(ids, values)
-	res, err := buildplan.Build(planCarrierRecipes(), 5001, buildplan.Input{
+	trees := planTestTrees(t, planCarrierRecipes(), 5001, buildplan.Input{
 		Runs: 1, Prices: prices,
 		Adjusted:  map[int64]float64{34: 5.5, 5002: 950, 5001: planFossilAdjusted},
-		CostIndex: 0.001,
+		CostIndex: new(0.001),
 	})
-	if err != nil {
-		t.Fatalf("build: %v", err)
-	}
-	unitOf := func(id int64) (float64, bool) { return buildplan.UnitPrice(prices, id) }
-	p := buildPlanPayload(res, 5001, prices, nil, unitOf, 1, planSlotCount{Mfg: 1, Rx: 1}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 5001, prices, planCrew{Pilots: []planPilot{{Mfg: 1, Rx: 1}}}, planFixtureName, nil)
 	if len(p.Full.Shopping) != 1 {
 		t.Fatalf("full shopping lines = %d, want 1 (the mineral): %+v", len(p.Full.Shopping), p.Full.Shopping)
 	}
@@ -191,19 +165,15 @@ func TestPlanLeafPricesAtForgeTypical(t *testing.T) {
 func TestPlanUnpricedLeafStaysUnpriced(t *testing.T) {
 	prices := resolvePlanPrices([]int64{5001, 5002, 34},
 		planHouse(map[int64]float64{5002: 900}, map[int64]float64{5001: 43_000_000_000}))
-	res, err := buildplan.Build(planCarrierRecipes(), 5001, buildplan.Input{
+	trees := planTestTrees(t, planCarrierRecipes(), 5001, buildplan.Input{
 		Runs: 1, Prices: prices,
 		Adjusted:  map[int64]float64{34: 5.5, 5002: 950, 5001: planFossilAdjusted},
-		CostIndex: 0.001,
+		CostIndex: new(0.001),
 	})
-	if err != nil {
-		t.Fatalf("build: %v", err)
-	}
-	if res.Root.CostComplete {
+	if trees.Full.CostComplete {
 		t.Error("root cost complete with an unpriced mineral, want incomplete")
 	}
-	unitOf := func(id int64) (float64, bool) { return buildplan.UnitPrice(prices, id) }
-	p := buildPlanPayload(res, 5001, prices, nil, unitOf, 1, planSlotCount{Mfg: 1, Rx: 1}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 5001, prices, planCrew{Pilots: []planPilot{{Mfg: 1, Rx: 1}}}, planFixtureName, nil)
 	for _, line := range p.Full.Shopping {
 		if line.TypeID == 34 && line.Known {
 			t.Errorf("unpriced mineral carries a price: %+v", line)

@@ -16,7 +16,7 @@
   {{range .}}
   <tr data-row-sel data-sel="{{.Href}}">
     <td data-sort="{{.At.Unix}}"><time datetime="{{rfc3339 .At}}">{{.When}}</time><span class="l-sub wide-only">{{.Length}}</span></td>
-    <td data-sort="{{.System}}"><span class="br-sys"><span class="sec sec-{{.SecTier}}">{{.SecText}}</span><a href="{{.Href}}">{{.System}}</a></span><span class="br-region">{{.Region}}{{if not .Settled}}, <span class="br-open">new kills may still arrive</span>{{end}}</span>
+    <td data-sort="{{.System}}"><span class="br-sys">{{secBadge .SecText .SecTier}}<a href="{{.Href}}">{{.System}}</a></span><span class="br-region">{{.Region}}{{if not .Settled}}, <span class="br-open">new kills may still arrive</span>{{end}}</span>
       <span class="narrow-only br-against">{{range .Sides}}<span class="br-s{{.N}}"><i class="br-key" aria-hidden="true"></i>{{.Lead.Name}}</span>{{end}}</span></td>
     <td><ul class="br-sides-in">{{range .Sides}}<li class="br-s{{.N}}"{{with .Others}} title="With {{.}}"{{end}}><i class="br-key" aria-hidden="true"></i><img src="{{.Lead.Img}}" alt="" width="20" height="20" loading="lazy"><span class="br-clip">{{.Lead.Name}}</span>{{if .More}}<span class="l-dim">+{{.More}}</span>{{end}}</li>{{end}}</ul></td>
     <td class="num" data-sort="{{.Pilots}}">{{battleNum .Pilots}}<span class="narrow-only"> pilots</span></td>
@@ -34,7 +34,7 @@
   <div class="l-panel-head"><h2>{{.Title}}</h2>{{with .All}}<a href="{{.}}">All battles</a>{{end}}</div>
   <div class="br-best" data-narrow="swipe">{{range .Rows}}
     <a class="br-card" href="{{.Href}}">
-      <span class="br-card-top">{{if $.Here}}<b class="br-clip">{{.When}}</b>{{else}}<span class="sec sec-{{.SecTier}}">{{.SecText}}</span><b class="br-clip">{{.System}}</b>{{end}}<span class="br-card-isk">{{.Value}}</span></span>
+      <span class="br-card-top">{{if $.Here}}<b class="br-clip">{{.When}}</b>{{else}}{{secBadge .SecText .SecTier}}<b class="br-clip">{{.System}}</b>{{end}}<span class="br-card-isk">{{.Value}}</span></span>
       <span class="br-split" aria-hidden="true">{{range .Sides}}<i class="br-s{{.N}} {{geo "w" .Share}}"></i>{{end}}</span>
       <span class="br-card-who">{{range .Sides}}<span class="br-named br-s{{.N}}"><i class="br-key" aria-hidden="true"></i><span class="br-clip">{{.Lead.Name}}</span></span>{{end}}</span>
       <span class="l-dim">{{battleNum .Pilots}} pilots, {{.Ago}}</span>

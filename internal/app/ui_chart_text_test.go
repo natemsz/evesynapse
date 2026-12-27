@@ -10,7 +10,7 @@ import (
 // label sizing. app.js sets --chart-text-scale on each chart SVG to
 // its viewBox width over its drawn width so style.css draws labels
 // and their stroke outline at one size in every box. Without script,
-// bg.css steps the unit size by container width on unscaled SVGs.
+// the sheet steps the unit size by container width on unscaled SVGs.
 func TestBalanceChartTextStaysReadable(t *testing.T) {
 	read := func(name string) string {
 		raw, err := fs.ReadFile(staticFS, "static/"+name)
@@ -19,7 +19,7 @@ func TestBalanceChartTextStaysReadable(t *testing.T) {
 		}
 		return string(raw)
 	}
-	style, bg, appJS := read("style.css"), read("bg.css"), read("app.js")
+	style, appJS := read("style.css"), read("app.js")
 
 	for _, want := range []string{
 		// Scaled axis/tick size and stroke outline in style.css.
@@ -42,7 +42,7 @@ func TestBalanceChartTextStaysReadable(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		".pchart { container-type: inline-size; }",
+		".pchart { position: relative; container-type: inline-size; }",
 		"@container (max-width: 330px) {\n  .pchart svg:not([data-text-scaled]) text { font-size: var(--fs-5xl); }\n}",
 		"@container (min-width: 331px) and (max-width: 400px) {\n  .pchart svg:not([data-text-scaled]) text { font-size: var(--fs-4xl); }\n}",
 		"@container (min-width: 401px) and (max-width: 480px) {\n  .pchart svg:not([data-text-scaled]) text { font-size: var(--fs-3xl); }\n}",
@@ -52,8 +52,8 @@ func TestBalanceChartTextStaysReadable(t *testing.T) {
 		"@container (min-width: 721px) and (max-width: 820px) {\n  .pchart svg:not([data-text-scaled]) text { font-size: var(--fs-xs); }\n}",
 		"@container (min-width: 821px) {\n  .pchart svg:not([data-text-scaled]) text { font-size: var(--fs-2xs); }\n}",
 	} {
-		if !strings.Contains(bg, want) {
-			t.Errorf("bg.css missing chart text rule %q", want)
+		if !strings.Contains(style, want) {
+			t.Errorf("style.css missing chart text rule %q", want)
 		}
 	}
 }

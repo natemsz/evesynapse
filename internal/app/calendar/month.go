@@ -2,11 +2,11 @@ package calendar
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"fmt"
-	"sort"
+	"slices"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -94,7 +94,7 @@ func buildCalMonth(month, now time.Time, entries []calEntry) *calMonth {
 	for day := from; day.Before(to); day = day.AddDate(0, 0, 1) {
 		key := day.Format("2006-01-02")
 		list := byDay[key]
-		sort.SliceStable(list, func(i, j int) bool { return list[i].at.Before(list[j].at) })
+		slices.SortStableFunc(list, func(a, b calEntry) int { return a.at.Compare(b.at) })
 		week = append(week, calDay{
 			Day: day.Day(), Date: key, InMonth: day.Month() == month.Month(), Today: key == today, Entries: list,
 		})

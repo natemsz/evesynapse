@@ -8,12 +8,15 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"sync"
 	"testing"
+
+	"evesynapse/internal/app/module"
 )
 
 // mailSendTransport plays the two ESI endpoints a send uses: the
@@ -39,6 +42,9 @@ func (s *mailSendTransport) RoundTrip(req *http.Request) (*http.Response, error)
 	raw, _ := io.ReadAll(req.Body)
 	switch {
 	case req.Method == http.MethodPost && req.URL.Path == "/universe/ids/":
+		if strings.Contains(string(raw), "Signal Works") {
+			return respond(http.StatusOK, `{"characters":[{"id":93300001,"name":"Member One"},{"id":93300002,"name":"Signal Works"}],"corporations":[{"id":98000002,"name":"Signal Works"}]}`)
+		}
 		if strings.Contains(string(raw), "Member One") {
 			return respond(http.StatusOK, `{"characters":[{"id":93300001,"name":"Member One"}]}`)
 		}
@@ -67,7 +73,7 @@ func TestMailSend(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}
-	grantScopes(t, q, user.ID, fixtureCharA, "Fixture Alpha", mailSendScope)
+	grantScopes(t, q, user.ID, fixtureCharA, "Fixture Alpha", module.MailSendScope)
 	stranger, err := q.CreateUser(ctx)
 	if err != nil {
 		t.Fatalf("create second user: %v", err)
@@ -113,6 +119,35 @@ func TestMailSend(t *testing.T) {
 	}
 	if transport.tokens[0] != "Bearer fixture" {
 		t.Fatalf("mail was posted with Authorization %q, want the sender's token", transport.tokens[0])
+	}
+
+	// A name that a pilot shares with a corporation goes to neither until
+	// the reader says which.
+	page = send("90000001", "Signal Works", "Both", "Hello")
+	mustContain(t, "/mail/send/ (shared name)", page, "Write Signal Works (pilot) or Signal Works (corporation) to say which you mean.")
+	if n := len(transport.sent()); n != 1 {
+		t.Fatalf("%d mail(s) posted after a shared name, want still 1", n)
+	}
+
+	// A reply names the pilot, so it goes to the pilot.
+	send("90000001", "Signal Works (pilot)", "Re: Hello", "Hello")
+	if got := transport.sent()[1]; !strings.Contains(got, `"recipients":[{"recipient_id":93300002,"recipient_type":"character"}]`) {
+		t.Fatalf("reply payload = %s, want only the pilot", got)
+	}
+
+	// Several recipients, one of them typed and ticked.
+	if code, page := postForm(t, app, cookie, "/mail/send/", url.Values{
+		"character": {"90000001"}, "to": {"member one, Signal Works (corporation), "}, "contact": {"Member One (pilot)"},
+		"subject": {"Both"}, "body": {"Hello"},
+	}); code != http.StatusOK || !strings.Contains(page, "Mail sent.") {
+		t.Fatalf("mail to two: status %d, want it sent", code)
+	}
+	payload.Recipients = nil
+	if err := json.Unmarshal([]byte(transport.sent()[2]), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(payload.Recipients); got != "[{93300001 character} {98000002 corporation}]" {
+		t.Fatalf("recipients = %s, want the pilot once and the corporation", got)
 	}
 
 	// Refused for a missing scope: the form comes back saying so,

@@ -1,13 +1,16 @@
 package app
 
 import (
+	"cmp"
 	"context"
-	json "github.com/goccy/go-json"
-	"github.com/jackc/pgx/v5"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 )
 
@@ -330,7 +333,7 @@ func searchPilotEntry(payload string) (name, corpName string, ok bool) {
 }
 
 func searchCorpEntry(payload string) (name, ticker string, ok bool) {
-	p, ok := decodeCorpPayload(payload)
+	p, ok := module.DecodeCorpPayload(payload)
 	if !ok {
 		return "", "", false
 	}
@@ -338,7 +341,7 @@ func searchCorpEntry(payload string) (name, ticker string, ok bool) {
 }
 
 func searchAllianceEntry(payload string) (name, ticker string, ok bool) {
-	p, ok := decodeAlliancePayload(payload)
+	p, ok := module.DecodeAlliancePayload(payload)
 	if !ok {
 		return "", "", false
 	}
@@ -398,7 +401,7 @@ func (app *Application) noteSearchAllianceRecord(id int64, state, payload string
 // otherwise.
 func (app *Application) noteSearchOrgRecord(kind searchRecordKind, entityKind string, entry func(payload string) (name, ticker string, ok bool), id int64, state, payload string) {
 	delta := searchRecordDelta{drop: true}
-	if state == orgStateReady && payload != "" {
+	if state == module.OrgStateReady && payload != "" {
 		if name, ticker, ok := entry(payload); ok {
 			delta = searchRecordDelta{name: name, ticker: ticker}
 			app.noteEntity(id, entityDirectoryEntry{ID: id, Name: name, Ticker: ticker, Kind: entityKind}, false)
@@ -469,14 +472,8 @@ func (snap *searchSnapshot) suggestTypes(q, pool string, limit int64) []suggestI
 	// exactly. Raw name order would follow the database
 	// collation there and byte order here, and the two disagree
 	// (under en_US, "of Elsewhere" sorts before "Skill").
-	sort.SliceStable(matches, func(i, j int) bool {
-		if matches[i].tier != matches[j].tier {
-			return matches[i].tier < matches[j].tier
-		}
-		if matches[i].e.lower != matches[j].e.lower {
-			return matches[i].e.lower < matches[j].e.lower
-		}
-		return matches[i].e.id < matches[j].e.id
+	slices.SortStableFunc(matches, func(a, b match) int {
+		return cmp.Or(cmp.Compare(a.tier, b.tier), cmp.Compare(a.e.lower, b.e.lower), cmp.Compare(a.e.id, b.e.id))
 	})
 	for _, m := range matches {
 		if int64(len(out)) >= limit {
@@ -504,11 +501,8 @@ func (snap *searchSnapshot) searchSystems(q string, lim int64) []searchSystem {
 		}
 		matches = append(matches, match{e: e, tier: tier})
 	}
-	sort.SliceStable(matches, func(i, j int) bool {
-		if matches[i].tier != matches[j].tier {
-			return matches[i].tier < matches[j].tier
-		}
-		return matches[i].e.name < matches[j].e.name
+	slices.SortStableFunc(matches, func(a, b match) int {
+		return cmp.Or(cmp.Compare(a.tier, b.tier), cmp.Compare(a.e.name, b.e.name))
 	})
 	out := []searchSystem{}
 	for _, m := range matches {
@@ -542,11 +536,8 @@ func (snap *searchSnapshot) searchRegions(q string, lim int64) []searchHit {
 		}
 		matches = append(matches, match{e: e, tier: tier})
 	}
-	sort.SliceStable(matches, func(i, j int) bool {
-		if matches[i].tier != matches[j].tier {
-			return matches[i].tier < matches[j].tier
-		}
-		return matches[i].e.name < matches[j].e.name
+	slices.SortStableFunc(matches, func(a, b match) int {
+		return cmp.Or(cmp.Compare(a.tier, b.tier), cmp.Compare(a.e.name, b.e.name))
 	})
 	out := []searchHit{}
 	for _, m := range matches {
@@ -593,7 +584,7 @@ func (app *Application) searchIndexOrgs(orgs func(*searchSnapshot) map[int64]sea
 		}
 	}
 	idx.mu.RUnlock()
-	sort.Slice(founds, func(i, j int) bool { return founds[i].id < founds[j].id })
+	slices.SortFunc(founds, func(a, b found) int { return cmp.Compare(a.id, b.id) })
 	for _, f := range founds {
 		hits = append(hits, searchHit{Kind: kind, ID: f.id, Name: f.e.name, Label: orgTickerLabel(f.e.ticker, fallback)})
 	}
@@ -632,7 +623,7 @@ func (app *Application) searchIndexPilots(q string, ownIDs map[int64]bool, lim i
 		}
 	}
 	idx.mu.RUnlock()
-	sort.Slice(founds, func(i, j int) bool { return founds[i].id < founds[j].id })
+	slices.SortFunc(founds, func(a, b found) int { return cmp.Compare(a.id, b.id) })
 	for _, f := range founds {
 		label := "Pilot"
 		if f.e.corpName != "" {

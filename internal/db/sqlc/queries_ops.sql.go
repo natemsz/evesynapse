@@ -422,6 +422,49 @@ func (q *Queries) ListCharacterCorporationsByUser(ctx context.Context, userID in
 	return items, nil
 }
 
+const listCorpReadersByUser = `-- name: ListCorpReadersByUser :many
+SELECT cc.character_id, cc.corporation_id, (s.character_id IS NOT NULL AND f.state IS DISTINCT FROM 'role_missing')::boolean AS reads
+FROM characters c
+JOIN character_corporations cc ON cc.character_id = c.character_id
+LEFT JOIN character_snapshots s ON s.character_id = c.character_id AND s.kind = $1
+LEFT JOIN snapshot_fetch_state f ON f.character_id = c.character_id AND f.kind = $1
+WHERE c.user_id = $2
+`
+
+type ListCorpReadersByUserParams struct {
+	Kind   string `json:"kind"`
+	UserID int64  `json:"user_id"`
+}
+
+type ListCorpReadersByUserRow struct {
+	CharacterID   int64 `json:"character_id"`
+	CorporationID int64 `json:"corporation_id"`
+	Reads         bool  `json:"reads"`
+}
+
+// The corporation of each of an account's characters, and whether it holds
+// a copy of one corporation snapshot kind that a page may show: a refusal
+// hides the copy (CorpSection).
+func (q *Queries) ListCorpReadersByUser(ctx context.Context, arg ListCorpReadersByUserParams) ([]ListCorpReadersByUserRow, error) {
+	rows, err := q.db.Query(ctx, listCorpReadersByUser, arg.Kind, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCorpReadersByUserRow
+	for rows.Next() {
+		var i ListCorpReadersByUserRow
+		if err := rows.Scan(&i.CharacterID, &i.CorporationID, &i.Reads); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFleetsForCharacters = `-- name: ListFleetsForCharacters :many
 SELECT id, corporation_id, title, description, starts_at, duration_minutes, doctrine, form_up, fc_character_id, created_by_character, created_at, cancelled_at, capture_status, capture_checked_at, discord_announced_at, doctrine_id, owner_kind, owner_id, fleet_type, visibility, join_gate, share_token, roster_public, coming_count, maybe_count, doctrine_mode, doctrine_snapshot, doctrine_snapshot_ships, doctrine_snapshot_at, capture_boss_id, capture_detail, srp_policy_id, sign_in FROM ops
 WHERE (id IN (SELECT s.op_id FROM op_signups s WHERE s.character_id = ANY($1::bigint[]) AND s.response <> 'no')
@@ -837,6 +880,46 @@ func (q *Queries) ListOpSignups(ctx context.Context, opID int64) ([]OpSignup, er
 	return items, nil
 }
 
+const listOpsAttendance = `-- name: ListOpsAttendance :many
+SELECT a.character_id,
+       array_agg(o.starts_at ORDER BY o.starts_at DESC)::timestamptz[] AS flown,
+       COUNT(*) OVER ()::bigint AS pilots
+FROM op_attendance a
+JOIN ops o ON o.id = a.op_id
+WHERE a.op_id = ANY($1::bigint[])
+GROUP BY a.character_id
+ORDER BY COUNT(*) DESC, a.character_id
+LIMIT 100
+`
+
+type ListOpsAttendanceRow struct {
+	CharacterID int64       `json:"character_id"`
+	Flown       []time.Time `json:"flown"`
+	Pilots      int64       `json:"pilots"`
+}
+
+// Who flew a set of fleets, the most active first: when each of their
+// fleets started, and how many pilots there are in all.
+func (q *Queries) ListOpsAttendance(ctx context.Context, opIds []int64) ([]ListOpsAttendanceRow, error) {
+	rows, err := q.db.Query(ctx, listOpsAttendance, opIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOpsAttendanceRow
+	for rows.Next() {
+		var i ListOpsAttendanceRow
+		if err := rows.Scan(&i.CharacterID, &i.Flown, &i.Pilots); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOpsForCorporationsBetween = `-- name: ListOpsForCorporationsBetween :many
 SELECT id, corporation_id, title, description, starts_at, duration_minutes, doctrine, form_up, fc_character_id, created_by_character, created_at, cancelled_at, capture_status, capture_checked_at, discord_announced_at, doctrine_id, owner_kind, owner_id, fleet_type, visibility, join_gate, share_token, roster_public, coming_count, maybe_count, doctrine_mode, doctrine_snapshot, doctrine_snapshot_ships, doctrine_snapshot_at, capture_boss_id, capture_detail, srp_policy_id, sign_in FROM ops
 WHERE corporation_id = ANY($1::bigint[])
@@ -980,72 +1063,6 @@ func (q *Queries) ListOpsToCapture(ctx context.Context, arg ListOpsToCapturePara
 	return items, nil
 }
 
-const listOwnerPAPs = `-- name: ListOwnerPAPs :many
-SELECT a.character_id,
-       COUNT(*)::bigint AS total,
-       COUNT(*) FILTER (WHERE o.starts_at >= $1)::bigint AS recent,
-       MAX(o.starts_at)::timestamptz AS last_op
-FROM op_attendance a
-JOIN ops o ON o.id = a.op_id
-WHERE o.owner_kind = $2
-  AND o.owner_id = $3
-  AND o.cancelled_at IS NULL
-  AND o.starts_at >= $4
-  AND o.starts_at + (o.duration_minutes * interval '1 minute') < $5
-GROUP BY a.character_id
-ORDER BY total DESC, a.character_id
-LIMIT 100
-`
-
-type ListOwnerPAPsParams struct {
-	RecentSince time.Time `json:"recent_since"`
-	OwnerKind   string    `json:"owner_kind"`
-	OwnerID     int64     `json:"owner_id"`
-	Since       time.Time `json:"since"`
-	EndedBefore time.Time `json:"ended_before"`
-}
-
-type ListOwnerPAPsRow struct {
-	CharacterID int64     `json:"character_id"`
-	Total       int64     `json:"total"`
-	Recent      int64     `json:"recent"`
-	LastOp      time.Time `json:"last_op"`
-}
-
-// Attendance counts for an owner's fleets since a date, per character:
-// the most active first. A fleet counts once it is over, so the totals
-// do not show who is in a running fleet.
-func (q *Queries) ListOwnerPAPs(ctx context.Context, arg ListOwnerPAPsParams) ([]ListOwnerPAPsRow, error) {
-	rows, err := q.db.Query(ctx, listOwnerPAPs,
-		arg.RecentSince,
-		arg.OwnerKind,
-		arg.OwnerID,
-		arg.Since,
-		arg.EndedBefore,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListOwnerPAPsRow
-	for rows.Next() {
-		var i ListOwnerPAPsRow
-		if err := rows.Scan(
-			&i.CharacterID,
-			&i.Total,
-			&i.Recent,
-			&i.LastOp,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listOwnerPermissionsForOwners = `-- name: ListOwnerPermissionsForOwners :many
 SELECT owner_kind, owner_id, kind, ref FROM owner_permissions
 WHERE permission = $1
@@ -1080,82 +1097,6 @@ func (q *Queries) ListOwnerPermissionsForOwners(ctx context.Context, arg ListOwn
 			&i.OwnerID,
 			&i.Kind,
 			&i.Ref,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listPastFleetsForOwners = `-- name: ListPastFleetsForOwners :many
-SELECT id, corporation_id, title, description, starts_at, duration_minutes, doctrine, form_up, fc_character_id, created_by_character, created_at, cancelled_at, capture_status, capture_checked_at, discord_announced_at, doctrine_id, owner_kind, owner_id, fleet_type, visibility, join_gate, share_token, roster_public, coming_count, maybe_count, doctrine_mode, doctrine_snapshot, doctrine_snapshot_ships, doctrine_snapshot_at, capture_boss_id, capture_detail, srp_policy_id, sign_in FROM ops
-WHERE (owner_kind, owner_id) IN (SELECT unnest($1::text[]), unnest($2::bigint[]))
-  AND starts_at < $3
-  AND starts_at + (duration_minutes * interval '1 minute') < $3
-ORDER BY starts_at DESC, id DESC
-LIMIT $4
-`
-
-type ListPastFleetsForOwnersParams struct {
-	OwnerKinds  []string  `json:"owner_kinds"`
-	OwnerIds    []int64   `json:"owner_ids"`
-	EndedBefore time.Time `json:"ended_before"`
-	RowLimit    int32     `json:"row_limit"`
-}
-
-// Fleets of some owners that have ended, latest first.
-func (q *Queries) ListPastFleetsForOwners(ctx context.Context, arg ListPastFleetsForOwnersParams) ([]Op, error) {
-	rows, err := q.db.Query(ctx, listPastFleetsForOwners,
-		arg.OwnerKinds,
-		arg.OwnerIds,
-		arg.EndedBefore,
-		arg.RowLimit,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Op
-	for rows.Next() {
-		var i Op
-		if err := rows.Scan(
-			&i.ID,
-			&i.CorporationID,
-			&i.Title,
-			&i.Description,
-			&i.StartsAt,
-			&i.DurationMinutes,
-			&i.Doctrine,
-			&i.FormUp,
-			&i.FcCharacterID,
-			&i.CreatedByCharacter,
-			&i.CreatedAt,
-			&i.CancelledAt,
-			&i.CaptureStatus,
-			&i.CaptureCheckedAt,
-			&i.DiscordAnnouncedAt,
-			&i.DoctrineID,
-			&i.OwnerKind,
-			&i.OwnerID,
-			&i.FleetType,
-			&i.Visibility,
-			&i.JoinGate,
-			&i.ShareToken,
-			&i.RosterPublic,
-			&i.ComingCount,
-			&i.MaybeCount,
-			&i.DoctrineMode,
-			&i.DoctrineSnapshot,
-			&i.DoctrineSnapshotShips,
-			&i.DoctrineSnapshotAt,
-			&i.CaptureBossID,
-			&i.CaptureDetail,
-			&i.SrpPolicyID,
-			&i.SignIn,
 		); err != nil {
 			return nil, err
 		}

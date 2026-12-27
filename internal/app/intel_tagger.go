@@ -15,8 +15,7 @@ package app
 // analysis's pilot pass (intelanalyze.Dict.Names), so names typed
 // with single spaces split where they should. Every name is still
 // looked up, and every rule of the deterministic reading still
-// holds; with the tagger off or failed to load, reading is exactly
-// as before.
+// holds; with the tagger off or failed to load, that reading stands alone.
 // ---------------------------------------------------------------------------
 
 import (

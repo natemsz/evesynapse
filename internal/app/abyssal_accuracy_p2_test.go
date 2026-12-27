@@ -57,11 +57,11 @@ func TestAbyssalSellerShareCapTenPercent(t *testing.T) {
 	now := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
 	var rows []abyssalLearnRow
 	// 1 dominant seller with 20 distinct-price items, 5 normal sellers with 2 each.
-	for i := 0; i < 20; i++ {
+	for i := range 20 {
 		rows = append(rows, abyssalLearnRow{ItemID: int64(1000 + i), IssuerID: 99, Y: float64(i) * 0.2, W: 1.0, Seen: now})
 	}
 	for s := int64(1); s <= 5; s++ {
-		for j := 0; j < 2; j++ {
+		for j := range 2 {
 			rows = append(rows, abyssalLearnRow{ItemID: s*100 + int64(j), IssuerID: s, Y: float64(j) * 0.2, W: 1.0, Seen: now})
 		}
 	}

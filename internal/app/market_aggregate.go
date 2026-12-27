@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"evesynapse/internal/logging"
+	"evesynapse/internal/pricing"
 )
 
 const (
@@ -44,9 +45,9 @@ func aggregateName(id int64) (string, bool) {
 	return "", false
 }
 
-// marketCombinedRegions lists the made-up regions this instance
+// MarketCombinedRegions lists the made-up regions this instance
 // builds: Universe and Trade hubs, or none in low-RAM mode.
-func (app *Application) marketCombinedRegions() []int64 {
+func (app *Application) MarketCombinedRegions() []int64 {
 	if app.cfg.lowRAMMode {
 		return nil
 	}
@@ -69,7 +70,7 @@ func aggregateBook(books map[int64]*hubBook, hubStationsOnly bool) *hubBook {
 	out := &hubBook{types: make(map[int64]*typeBook)}
 	owned := make(map[int64]bool)
 	for regionID, b := range books {
-		station := marketHubStations[regionID]
+		station := pricing.HubStations[regionID]
 		for typeID, tb := range b.types {
 			sells, buys := tb.sells, tb.buys
 			if hubStationsOnly {
@@ -145,7 +146,7 @@ func (app *Application) refreshMarketAggregates(ctx context.Context) {
 		total   int
 		hubOnly bool
 	}{
-		{marketUniverseRegion, all, len(app.marketAllRegions(ctx)) + 1, false},
+		{marketUniverseRegion, all, len(app.MarketAllRegions(ctx)) + 1, false},
 		{marketHubsRegion, hubs, len(marketRegions), true},
 	}
 	for _, ag := range builds {

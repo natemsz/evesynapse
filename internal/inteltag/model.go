@@ -2,13 +2,14 @@ package inteltag
 
 import (
 	"bytes"
+	"cmp"
 	_ "embed"
 	"encoding/gob"
 	"fmt"
 	"io"
 	"math"
 	"math/rand"
-	"sort"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -103,10 +104,10 @@ func newLinear(rng *rand.Rand, in, out int) linearLayer {
 func (l *linearLayer) forward(x, y []float32) {
 	in, out := l.In, l.Out
 	w, b := l.W, l.B
-	for o := 0; o < out; o++ {
+	for o := range out {
 		sum := b[o]
 		row := w[o*in : (o+1)*in]
-		for i := 0; i < in; i++ {
+		for i := range in {
 			sum += row[i] * x[i]
 		}
 		y[o] = sum
@@ -116,7 +117,7 @@ func (l *linearLayer) forward(x, y []float32) {
 func (l *linearLayer) backward(x, dy, dx, gW, gB []float32) {
 	in, out := l.In, l.Out
 	w := l.W
-	for o := 0; o < out; o++ {
+	for o := range out {
 		d := dy[o]
 		if d == 0 {
 			continue
@@ -124,7 +125,7 @@ func (l *linearLayer) backward(x, dy, dx, gW, gB []float32) {
 		gB[o] += d
 		row := w[o*in : (o+1)*in]
 		gRow := gW[o*in : (o+1)*in]
-		for i := 0; i < in; i++ {
+		for i := range in {
 			gRow[i] += d * x[i]
 			if dx != nil {
 				dx[i] += d * row[i]
@@ -466,14 +467,14 @@ func (m *Model) encode(span string, toks []Token, inp CardInput) *encCache {
 		return c
 	}
 	dense := extractTokenFeatures(span, toks, inp)
-	for t := 0; t < T; t++ {
+	for t := range T {
 		ids := tokenHashIDs(toks[t], embBuckets)
 		c.HashIDs[t] = ids
 		x := make([]float32, inDim)
 		inv := float32(1.0 / float64(max(1, len(ids))))
 		for _, id := range ids {
 			base := id * embDim
-			for d := 0; d < embDim; d++ {
+			for d := range embDim {
 				x[d] += m.Emb[base+d] * inv
 			}
 		}
@@ -483,12 +484,12 @@ func (m *Model) encode(span string, toks []Token, inp CardInput) *encCache {
 		z0 := make([]float32, hidDim)
 		h0 := make([]float32, hidDim)
 		m.Proj.forward(x, z0)
-		for d := 0; d < hidDim; d++ {
+		for d := range hidDim {
 			h0[d] = silu(z0[d])
 		}
 		c.Z0[t], c.H0[t] = z0, h0
 	}
-	for t := 0; t < T; t++ {
+	for t := range T {
 		cin := make([]float32, 3*hidDim)
 		if t > 0 {
 			copy(cin[0:hidDim], c.H0[t-1])
@@ -500,12 +501,12 @@ func (m *Model) encode(span string, toks []Token, inp CardInput) *encCache {
 		z1 := make([]float32, hidDim)
 		h1 := make([]float32, hidDim)
 		m.Conv1.forward(cin, z1)
-		for d := 0; d < hidDim; d++ {
+		for d := range hidDim {
 			h1[d] = c.H0[t][d] + silu(z1[d])
 		}
 		c.C1In[t], c.Z1[t], c.H1[t] = cin, z1, h1
 	}
-	for t := 0; t < T; t++ {
+	for t := range T {
 		cin := make([]float32, 3*hidDim)
 		if t >= 2 {
 			copy(cin[0:hidDim], c.H1[t-2])
@@ -517,17 +518,17 @@ func (m *Model) encode(span string, toks []Token, inp CardInput) *encCache {
 		z2 := make([]float32, hidDim)
 		h2 := make([]float32, hidDim)
 		m.Conv2.forward(cin, z2)
-		for d := 0; d < hidDim; d++ {
+		for d := range hidDim {
 			h2[d] = c.H1[t][d] + silu(z2[d])
 		}
 		c.C2In[t], c.Z2[t], c.H2[t] = cin, z2, h2
 	}
 	invT := float32(1.0 / float64(T))
-	for d := 0; d < hidDim; d++ {
+	for d := range hidDim {
 		mx := float32(-1e9)
 		mi := 0
 		var sum float32
-		for t := 0; t < T; t++ {
+		for t := range T {
 			v := c.H2[t][d]
 			sum += v
 			if v > mx {
@@ -546,7 +547,6 @@ type pairCandidate struct {
 	Kind      string
 	KindIdx   int
 	Entity    Entity
-	IsNb      bool
 	BestTok   int
 	BestSim   float32
 	Features  [pairFeatDim]float32
@@ -716,7 +716,6 @@ func buildPairCandidates(span string, toks []Token, inp CardInput) []pairCandida
 			Kind:      rc.kind,
 			KindIdx:   rc.kindIdx,
 			Entity:    rc.ent,
-			IsNb:      rc.isNb,
 			BestTok:   bestS,
 			BestSim:   bestSim,
 			Features:  f,
@@ -747,11 +746,11 @@ func (m *Model) viterbiBIOES(emit [][]float32) []int {
 	}
 	score := make([][]float64, T)
 	back := make([][]int, T)
-	for t := 0; t < T; t++ {
+	for t := range T {
 		score[t] = make([]float64, numBIOES)
 		back[t] = make([]int, numBIOES)
 	}
-	for l := 0; l < numBIOES; l++ {
+	for l := range numBIOES {
 		if bioesAllowed(numBIOES, l) {
 			score[0][l] = float64(emit[0][l]) + float64(m.Trans[numBIOES*numBIOES+l])
 		} else {
@@ -759,10 +758,10 @@ func (m *Model) viterbiBIOES(emit [][]float32) []int {
 		}
 	}
 	for t := 1; t < T; t++ {
-		for l := 0; l < numBIOES; l++ {
+		for l := range numBIOES {
 			best := math.Inf(-1)
 			arg := 0
-			for p := 0; p < numBIOES; p++ {
+			for p := range numBIOES {
 				if !bioesAllowed(p, l) {
 					continue
 				}
@@ -777,7 +776,7 @@ func (m *Model) viterbiBIOES(emit [][]float32) []int {
 	}
 	path := make([]int, T)
 	best := math.Inf(-1)
-	for l := 0; l < numBIOES; l++ {
+	for l := range numBIOES {
 		if l == 1 || l == 2 || l == 5 || l == 6 || l == 9 || l == 10 {
 			continue
 		}
@@ -860,7 +859,7 @@ func (m *Model) PredictCard(inp CardInput) []Claim {
 
 		// 2. BIOES sequence tagger (unlisted pilots, unlisted ships, structures)
 		emit := make([][]float32, T)
-		for t := 0; t < T; t++ {
+		for t := range T {
 			logits := make([]float32, numBIOES)
 			m.BIO.forward(enc.H2[t], logits)
 			logits[0] += m.BIOBiasO
@@ -922,14 +921,14 @@ func (m *Model) PredictCard(inp CardInput) []Claim {
 		}
 		alog := make([]float32, actionClasses)
 		m.Act2.forward(aa1, alog)
-		for a := 0; a < actionClasses; a++ {
+		for a := range actionClasses {
 			if sigmoid(alog[a]) >= m.ThreshAct[a] {
 				addClaim(Claim{Span: span, Kind: "action", Name: actionNames[a]})
 			}
 		}
 
 		// 4. Count Token head
-		for t := 0; t < T; t++ {
+		for t := range T {
 			num, ok := parseCountToken(toks[t].Text)
 			if !ok {
 				continue
@@ -994,7 +993,7 @@ func (m *Model) TagWith(text string, lex Lexicon) []Span {
 	if lex != nil {
 		seenSpan := map[string]bool{}
 		var nextID int64 = 1
-		for i := 0; i < T; i++ {
+		for i := range T {
 			for wlen := 4; wlen >= 1; wlen-- {
 				if i+wlen > T {
 					continue
@@ -1140,7 +1139,8 @@ func (m *Model) TagWith(text string, lex Lexicon) []Span {
 					byteE--
 				}
 				if byteE > byteS {
-					// Prefer longer exact matches when scores are close (e.g. "Raven Navy Issue" over "Raven")
+					// Prefer longer exact matches when scores are close (e.g.
+					// "Raven Navy Issue" over "Raven")
 					lenBonus := float32(lm.tokE-lm.tokS) * 0.15
 					candsOut = append(candsOut, scoredSpan{
 						Span:  Span{Start: byteS, End: byteE, Kind: lm.kind},
@@ -1154,11 +1154,8 @@ func (m *Model) TagWith(text string, lex Lexicon) []Span {
 	}
 
 	// Greedily accept highest-scoring non-overlapping linked spans (longer breaks ties).
-	sort.Slice(candsOut, func(i, j int) bool {
-		if candsOut[i].score != candsOut[j].score {
-			return candsOut[i].score > candsOut[j].score
-		}
-		return (candsOut[i].tokE - candsOut[i].tokS) > (candsOut[j].tokE - candsOut[j].tokS)
+	slices.SortFunc(candsOut, func(a, b scoredSpan) int {
+		return cmp.Or(cmp.Compare(b.score, a.score), cmp.Compare((b.tokE-b.tokS), (a.tokE-a.tokS)))
 	})
 	usedTok := make([]bool, T)
 	var out []Span
@@ -1181,7 +1178,7 @@ func (m *Model) TagWith(text string, lex Lexicon) []Span {
 
 	// 2. BIOES tagger for unlisted pilots, ships, and structures
 	emit := make([][]float32, T)
-	for t := 0; t < T; t++ {
+	for t := range T {
 		logits := make([]float32, numBIOES)
 		m.BIO.forward(enc.H2[t], logits)
 		logits[0] += m.BIOBiasO
@@ -1235,7 +1232,7 @@ func (m *Model) TagWith(text string, lex Lexicon) []Span {
 	}
 
 	// 3. Count head
-	for t := 0; t < T; t++ {
+	for t := range T {
 		if usedTok[t] {
 			continue
 		}
@@ -1263,6 +1260,6 @@ func (m *Model) TagWith(text string, lex Lexicon) []Span {
 		}
 	}
 
-	sort.Slice(out, func(i, j int) bool { return out[i].Start < out[j].Start })
+	slices.SortFunc(out, func(a, b Span) int { return cmp.Compare(a.Start, b.Start) })
 	return out
 }

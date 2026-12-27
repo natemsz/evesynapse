@@ -1,16 +1,19 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	json "github.com/goccy/go-json"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -154,7 +157,7 @@ type foresightState struct {
 }
 
 func parseForesightFetches(raw string) int {
-	return intSetting("FORESIGHT_FETCHES_PER_CYCLE", raw, 0, maxForesightFetches, defaultForesightFetches)
+	return module.IntSetting("FORESIGHT_FETCHES_PER_CYCLE", raw, 0, maxForesightFetches, defaultForesightFetches)
 }
 
 func foresightMarketView(typeID int64) string { return "market:" + strconv.FormatInt(typeID, 10) }
@@ -202,7 +205,7 @@ func (app *Application) foresightTarget(ctx context.Context, ev foresightEvent, 
 	st.live.Add(n)
 }
 
-// marketTargets asks for a type's order book and price history in a
+// foresightMarketTargets asks for a type's order book and price history in a
 // region: what its market page shows.
 func (app *Application) foresightMarketTargets(ctx context.Context, ev foresightEvent, regionID, typeID int64) {
 	app.foresightTarget(ctx, ev, targetBook, typeID, regionID, "", foresightMarketView(typeID))
@@ -232,7 +235,7 @@ func (app *Application) foresee(ctx context.Context, userID int64, bundles []*ch
 // the few types worth most.
 func (app *Application) foreseeDock(ctx context.Context, userID int64, ch db.Character, now time.Time) {
 	var loc esi.Location
-	if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapLocation, &loc) {
+	if !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapLocation, &loc) {
 		return
 	}
 	st := &app.foresight
@@ -261,7 +264,7 @@ func (app *Application) foreseeDock(ctx context.Context, userID int64, ch db.Cha
 // quantity while nothing is priced yet.
 func (app *Application) hangarTypesWorthMost(ctx context.Context, characterID, stationID int64, most int) []int64 {
 	var assets []esi.Asset
-	if !app.loadCorpSnapshot(ctx, characterID, esi.SnapAssets, &assets) {
+	if !app.LoadSnapshot(ctx, characterID, esi.SnapAssets, &assets) {
 		return nil
 	}
 	values := app.houseValuations(ctx, assetTypeIDs(assets))
@@ -283,11 +286,8 @@ func (app *Application) hangarTypesWorthMost(ctx context.Context, characterID, s
 	for id := range worth {
 		ids = append(ids, id)
 	}
-	sort.Slice(ids, func(i, j int) bool {
-		if worth[ids[i]] != worth[ids[j]] {
-			return worth[ids[i]] > worth[ids[j]]
-		}
-		return ids[i] < ids[j]
+	slices.SortFunc(ids, func(a, b int64) int {
+		return cmp.Or(cmp.Compare(worth[b], worth[a]), cmp.Compare(a, b))
 	})
 	if len(ids) > most {
 		ids = ids[:most]
@@ -401,7 +401,7 @@ func (app *Application) foreseeWars(ctx context.Context, now time.Time) {
 	isKnown := map[int64]bool{}
 	for _, corp := range known {
 		isKnown[corp] = true
-		if alliance, _ := app.corpAlliance(ctx, corp); alliance != 0 {
+		if alliance, _ := app.CorpAlliance(ctx, corp); alliance != 0 {
 			inAlliance[alliance] = append(inAlliance[alliance], corp)
 		}
 	}
@@ -446,7 +446,7 @@ func (app *Application) foresightOpened(ctx context.Context, userID int64, viewK
 		return
 	}
 	now := time.Now().UTC()
-	n, err := app.queries.MarkForesightOpened(ctx, db.MarkForesightOpenedParams{UserID: userID, ViewKey: viewKey, OpenedAt: timeSet(now)})
+	n, err := app.queries.MarkForesightOpened(ctx, db.MarkForesightOpenedParams{UserID: userID, ViewKey: viewKey, OpenedAt: module.TimeSet(now)})
 	if err != nil {
 		logging.Errorf("foresight: note %s opened by user %d: %v", viewKey, userID, err)
 		return

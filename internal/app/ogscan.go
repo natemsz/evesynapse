@@ -14,15 +14,16 @@ package app
 import (
 	"bytes"
 	"encoding/base64"
-	json "github.com/goccy/go-json"
 	"image"
 	"image/color"
 	"image/png"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
@@ -111,9 +112,9 @@ var (
 // renderScanOG draws one reading's preview card.
 func renderScanOG(res scanResult, meta ogMeta) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, ogW, ogH))
-	for y := 0; y < ogH; y++ {
+	for y := range ogH {
 		c := ogLerp(ogBGTop, ogBGBot, float64(y)/float64(ogH))
-		for x := 0; x < ogW; x++ {
+		for x := range ogW {
 			img.SetNRGBA(x, y, c)
 		}
 	}
@@ -192,7 +193,7 @@ func ogSummary(res scanResult) string {
 	switch {
 	case res.DScan != nil:
 		d := res.DScan
-		return humanize.Plural(d.Ships, "ship") + " · " + itoa(d.ShipsGrid) + " on grid · " + itoa(d.Ships-d.ShipsGrid) + " off grid"
+		return humanize.Plural(d.Ships, "ship") + " · " + strconv.Itoa(d.ShipsGrid) + " on grid · " + strconv.Itoa(d.Ships-d.ShipsGrid) + " off grid"
 	case res.Local != nil:
 		return humanize.Plural(len(res.Local.Pilots)+len(res.Local.Unknown), "pilot") + " · " + humanize.Plural(len(res.Local.Alliances), "group")
 	case res.Fleet != nil:
@@ -233,7 +234,7 @@ func ogDScanBody(img *image.NRGBA, d *dscanReading) {
 			if i == 3 {
 				break
 			}
-			parts = append(parts, h.Name+" "+itoa(h.N))
+			parts = append(parts, h.Name+" "+strconv.Itoa(h.N))
 		}
 		ogText(img, ogMargin, 392, ogFit(strings.Join(parts, " · "), 24, ogW-2*ogMargin), 24, ogMuted, 0)
 	}
@@ -251,7 +252,7 @@ func ogDScanBody(img *image.NRGBA, d *dscanReading) {
 	if d.Value > 0 {
 		// The baked font carries no ≈; a tilde says the same
 		// thing in the glyphs it has.
-		value = "Hull value ~ " + iskCompact(d.Value) + " ISK"
+		value = "Hull value ~ " + humanize.ISKCompact(d.Value) + " ISK"
 	}
 	if len(d.Types) > 0 {
 		maxW := ogW - 2*ogMargin
@@ -272,31 +273,9 @@ func ogTopCounts(list []scanCount, n int) string {
 		if i == n {
 			break
 		}
-		parts = append(parts, c.Name+" x"+itoa(c.N))
+		parts = append(parts, c.Name+" x"+strconv.Itoa(c.N))
 	}
 	return strings.Join(parts, " · ")
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	neg := n < 0
-	if neg {
-		n = -n
-	}
-	var b [12]byte
-	i := len(b)
-	for n > 0 {
-		i--
-		b[i] = byte('0' + n%10)
-		n /= 10
-	}
-	if neg {
-		i--
-		b[i] = '-'
-	}
-	return string(b[i:])
 }
 
 // ogSecColor is a security status's display color, the
@@ -414,10 +393,10 @@ func ogText(img *image.NRGBA, x, y int, text string, px int, col color.NRGBA, tr
 			dy := y + int(float64(g.y)*scale+0.5)
 			dw := int(float64(g.w)*scale + 0.5)
 			dh := int(float64(g.h)*scale + 0.5)
-			for j := 0; j < dh; j++ {
+			for j := range dh {
 				sy0 := float64(j) / scale
 				sy1 := float64(j+1) / scale
-				for i := 0; i < dw; i++ {
+				for i := range dw {
 					sx0 := float64(i) / scale
 					sx1 := float64(i+1) / scale
 					a := ogBoxAlpha(pix, g.w, g.h, sx0, sy0, sx1, sy1)

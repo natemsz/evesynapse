@@ -38,8 +38,8 @@ func TestMarketFetchDueGates(t *testing.T) {
 		ago   time.Duration
 		due   bool
 	}{
-		{"history_2_1", fetchStateOK, time.Minute, false},
-		{"history_2_2", fetchStateOK, 21 * time.Hour, true},
+		{"history_2_1", module.FetchStateOK, time.Minute, false},
+		{"history_2_2", module.FetchStateOK, 21 * time.Hour, true},
 		{"history_2_3", fetchStateError, time.Minute, false},
 		{"history_2_4", fetchStateError, marketFetchErrorGate + time.Minute, true},
 		{"history_2_5", fetchStateDead, time.Minute, false},
@@ -95,11 +95,11 @@ func TestFetchAndStoreHistoryDefinitiveFailureSettles(t *testing.T) {
 	ctx := context.Background()
 
 	for _, typeID := range []int64{99001, 99002} {
-		key := marketKey{RegionID: 10000002, TypeID: typeID}
+		key := module.MarketKey{RegionID: 10000002, TypeID: typeID}
 		if fetched, limited := app.fetchAndStoreHistory(ctx, key); fetched || limited {
 			t.Fatalf("type %d: fetched=%v limited=%v, want false/false", typeID, fetched, limited)
 		}
-		kind := marketFetchKind("history", key)
+		kind := module.MarketFetchKind("history", key)
 		state, err := q.GetMarketFetchState(ctx, kind)
 		if err != nil || state.State != fetchStateDead {
 			t.Fatalf("type %d: state=%v err=%v, want dead", typeID, state.State, err)
@@ -109,11 +109,11 @@ func TestFetchAndStoreHistoryDefinitiveFailureSettles(t *testing.T) {
 		}
 	}
 
-	key := marketKey{RegionID: 10000002, TypeID: 99003}
+	key := module.MarketKey{RegionID: 10000002, TypeID: 99003}
 	if fetched, limited := app.fetchAndStoreHistory(ctx, key); fetched || limited {
 		t.Fatalf("transient: fetched=%v limited=%v, want false/false", fetched, limited)
 	}
-	kind := marketFetchKind("history", key)
+	kind := module.MarketFetchKind("history", key)
 	state, err := q.GetMarketFetchState(ctx, kind)
 	if err != nil || state.State != fetchStateError {
 		t.Fatalf("transient: state=%v err=%v, want error", state.State, err)
@@ -172,7 +172,7 @@ func TestFetchAndStoreHistoryStoresEveryDayOnce(t *testing.T) {
 		{"date":"2026-10-02","average":30,"highest":31,"lowest":29,"volume":300,"order_count":7}
 	]`})
 	ctx := context.Background()
-	key := marketKey{RegionID: 10000002, TypeID: 34}
+	key := module.MarketKey{RegionID: 10000002, TypeID: 34}
 	if fetched, limited := app.fetchAndStoreHistory(ctx, key); !fetched || limited {
 		t.Fatalf("fetched=%v limited=%v, want true/false", fetched, limited)
 	}
@@ -194,9 +194,9 @@ func TestWarmMarketHistoryBatchedGate(t *testing.T) {
 	transport := &historyStatusTransport{}
 	app, _, q := buildCorpTestApp(t, transport)
 	ctx := context.Background()
-	fresh := marketKey{RegionID: 10000002, TypeID: 34}
-	stale := marketKey{RegionID: 10000002, TypeID: 35}
-	for _, k := range []marketKey{fresh, stale} {
+	fresh := module.MarketKey{RegionID: 10000002, TypeID: 34}
+	stale := module.MarketKey{RegionID: 10000002, TypeID: 35}
+	for _, k := range []module.MarketKey{fresh, stale} {
 		if err := q.UpsertMarketHistoryWant(ctx, db.UpsertMarketHistoryWantParams{
 			RegionID: k.RegionID, TypeID: k.TypeID, LastRequestedAt: time.Now().UTC(),
 		}); err != nil {
@@ -204,9 +204,9 @@ func TestWarmMarketHistoryBatchedGate(t *testing.T) {
 		}
 	}
 	now := time.Now().UTC()
-	for k, at := range map[marketKey]time.Time{fresh: now, stale: module.HistoryPublishedAt(now).Add(-time.Minute)} {
+	for k, at := range map[module.MarketKey]time.Time{fresh: now, stale: module.HistoryPublishedAt(now).Add(-time.Minute)} {
 		if err := q.UpsertMarketFetchState(ctx, db.UpsertMarketFetchStateParams{
-			Kind: marketFetchKind("history", k), State: fetchStateOK,
+			Kind: module.MarketFetchKind("history", k), State: module.FetchStateOK,
 			AttemptedAt: at,
 		}); err != nil {
 			t.Fatal(err)

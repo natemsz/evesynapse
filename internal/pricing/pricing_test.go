@@ -2,13 +2,14 @@ package pricing
 
 import (
 	"math"
+	"strings"
 	"testing"
 	"time"
 )
 
 func makeDailyBars(days int, start time.Time, fn func(i int) HistoryBar) []HistoryBar {
 	out := make([]HistoryBar, days)
-	for i := 0; i < days; i++ {
+	for i := range days {
 		b := fn(i)
 		b.Date = start.AddDate(0, 0, i)
 		out[i] = b
@@ -161,8 +162,8 @@ func TestBuyDumpResistance(t *testing.T) {
 	if p.Mark < 62_000_000 || p.Mark > 68_000_000 {
 		t.Fatalf("Mark = %.0f, want anchored near 65M midpoint (not dragged toward 53M avg)", p.Mark)
 	}
-	if !IsBuyDumpHeavy(p) {
-		t.Fatalf("expected IsBuyDumpHeavy=true for FlowAlpha=%.3f", p.FlowAlpha)
+	if p.FlowAlpha >= 0.25 {
+		t.Fatalf("FlowAlpha = %.3f, want under 0.25: the trades hit the buy orders", p.FlowAlpha)
 	}
 }
 
@@ -538,7 +539,8 @@ func TestSupercapAndATShipThinBookContractHandoff(t *testing.T) {
 		t.Errorf("Nyx live Buy telemetry lost: got %.0f, want 1.707B", nyxResolved.BuyRef)
 	}
 
-	// 2. Avatar: 1 lone sell at 180B + troll buy at 1.97B, zero history -> hands off to 142.7B contract estimate.
+	// 2. Avatar: 1 lone sell at 180B + troll buy at 1.97B, zero history ->
+	// hands off to 142.7B contract estimate.
 	avatarSells := []Order{{Price: 180e9, VolumeRemain: 1, MinVolume: 1, Duration: 90}}
 	avatarBuys := []Order{{Price: 1.969e9, VolumeRemain: 1, MinVolume: 1, Duration: 90}}
 	avatarBook, ok := ComputeItemPrice(10000002, 11567, avatarSells, avatarBuys, nil, nil, BuyTarget{}, now)
@@ -656,7 +658,7 @@ func TestBookPriceTracksBreakoutLeanAndResistsBuyout(t *testing.T) {
 		LastHistoryDate: now.AddDate(0, 0, -1),
 	}
 	var sells, buys []Order
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		sells = append(sells, Order{Price: 136 + float64(i)*0.2, VolumeRemain: 200, LocationID: HubStations[10000002], SystemID: 30000142, Duration: 90})
 		buys = append(buys, Order{Price: 132 - float64(i)*0.2, VolumeRemain: 200, LocationID: HubStations[10000002], SystemID: 30000142, Duration: 90, IsBuy: true, Range: "station"})
 	}
@@ -677,7 +679,7 @@ func TestBookPriceTracksBreakoutLeanAndResistsBuyout(t *testing.T) {
 		LastHistoryDate: now.AddDate(0, 0, -1),
 	}
 	var wSells, wBuys []Order
-	for i := 0; i < 6; i++ {
+	for range 6 {
 		wSells = append(wSells, Order{Price: 155, VolumeRemain: 50, LocationID: HubStations[10000002], SystemID: 30000142, Duration: 90})
 		wBuys = append(wBuys, Order{Price: 130, VolumeRemain: 50, LocationID: HubStations[10000002], SystemID: 30000142, Duration: 90, IsBuy: true, Range: "station"})
 	}
@@ -779,5 +781,46 @@ func TestRarelyMarketTradedCapitalContractHandoff(t *testing.T) {
 	}, now)
 	if !ok || got.Source != SourceRegionMicrostructure || got.Mark != 1.0e9 {
 		t.Fatalf("NPC seeded item = %+v, want region_microstructure 1B", got)
+	}
+}
+
+// TestSellOrderWarning: a plan warns of a price far over the item's
+// estimated value, and only calls it manipulated when even the cheapest
+// order is.
+func TestSellOrderWarning(t *testing.T) {
+	for _, c := range []struct {
+		name                  string
+		unit, cheapest, value float64
+		want                  string
+	}{
+		{"a false listing", 729_900, 729_900, 208_117.09, "likely manipulated: 3.5 times its estimated value of 208.12\u00a0K ISK"},
+		{"more than the cheap orders hold", 349, 100, 100, "3.5 times its estimated value of 100 ISK: the cheaper orders run out"},
+		{"an ordinary spread", 140, 140, 100, ""},
+		{"no estimate", 729_900, 729_900, 0, ""},
+		{"nothing on sale", 0, 0, 100, ""},
+		{"no order on file", 180, 0, 100, "1.8 times its estimated value of 100 ISK"},
+	} {
+		if got := SellOrderWarning(c.unit, c.cheapest, false, ItemPrice{Mark: c.value}); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	lone := ItemPrice{Mark: 140_000, NoMarket: true}.ValuedAt(ItemPrice{Mark: 11_030})
+	if got := SellOrderWarning(140_000, 140_000, false, lone); !strings.HasPrefix(got, "12.7 times") {
+		t.Errorf("a lone order where nobody trades: %q, want it checked against the hub's value", got)
+	}
+	for _, c := range []struct {
+		name   string
+		unit   float64
+		bid    bool
+		market ItemPrice
+		want   string
+	}{
+		{"listed at a false price", 160, false, ItemPrice{Mark: 100, AskBest: 160, BidBest: 180}, "The lowest sell order for X, 160 ISK"},
+		{"sold to a buy order over it", 180, true, ItemPrice{Mark: 100, AskBest: 160, BidBest: 180}, ""},
+		{"valued where nobody trades", 140_000, true, ItemPrice{Mark: 11_000, AskBest: 140_000, NoMarket: true}, "The local estimate for X, 140"},
+	} {
+		if got := OutputWarning("X", c.unit, c.bid, c.market, 1); !strings.HasPrefix(got, c.want) || (got == "") != (c.want == "") {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
 	}
 }

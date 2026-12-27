@@ -4,14 +4,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 )
 
 // TestPriceReadersUseTheirFigure keeps every page on the price that
-// answers its question (pricing v2, Nate 2026-12-02). The engine's
+// answers its question. The engine's
 // BuyRef and SellRef are history-blended references that can sit
 // inside the spread: nobody can trade at them, so they serve joke-order
 // checks, guards and carry-forward, never a price a page shows or a
@@ -151,7 +151,7 @@ func TestPriceReadersUseTheirFigure(t *testing.T) {
 			problems = append(problems, "blendedRefQueries lists "+k+" ("+why+") but it no longer reads the blended columns: delete the entry")
 		}
 	}
-	sort.Strings(problems)
+	slices.Sort(problems)
 	for _, p := range problems {
 		t.Error(p)
 	}

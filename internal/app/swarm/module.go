@@ -12,15 +12,11 @@ package swarm
 import (
 	"context"
 	"html/template"
-	"net/http"
 	"os"
-
-	"fmt"
-	"github.com/go-chi/chi/v5"
-	"strconv"
-	"strings"
 	"sync"
 	"time"
+
+	"github.com/go-chi/chi/v5"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -109,29 +105,6 @@ func StateFor(deps module.Deps) *Mod {
 	return v.(*Mod)
 }
 
-func percentOf(part, whole int64) string {
-	if whole <= 0 {
-		return "—"
-	}
-	return fmt.Sprintf("%d%%", (part*100+whole/2)/whole)
-}
-
-// intSetting reads a whole-number setting: the default when it is unset
-// or not a positive whole number (which the log says), else the number
-// kept between lo and hi.
-func intSetting(name, raw string, lo, hi, unset int) int {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return unset
-	}
-	n, err := strconv.Atoi(raw)
-	if err != nil || n <= 0 {
-		logging.Warnf("evesynapse: %s=%q is not a whole number; using the default", name, raw)
-		return unset
-	}
-	return min(max(n, lo), hi)
-}
-
 // oneFetch is a fetch allowance of a fixed size, for a check that is not
 // part of a worker cycle.
 type oneFetch struct {
@@ -208,9 +181,7 @@ var Module = module.Module{
 		return html
 	}}},
 	Routes: func(r chi.Router, deps module.Deps) {
-		h := func(f func(*Mod, http.ResponseWriter, *http.Request)) http.HandlerFunc {
-			return func(w http.ResponseWriter, req *http.Request) { f(StateFor(deps), w, req) }
-		}
+		h := module.Handlers(deps, StateFor)
 		// The members of the swarm, by the administrators.
 		admin := r.With(deps.RequireAdmin())
 		admin.Post("/admin/swarm/add", h((*Mod).HandleSwarmAddPeer))

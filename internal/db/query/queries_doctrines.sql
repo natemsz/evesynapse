@@ -64,10 +64,6 @@ WHERE f.id = $1;
 -- name: DeleteDoctrineFit :exec
 DELETE FROM doctrine_fits WHERE id = $1 AND doctrine_id = $2;
 
--- name: CountDoctrineFits :one
-SELECT COUNT(*)::bigint FROM doctrine_fits WHERE doctrine_id = $1;
-
--- The fits of several doctrines, in the order they were added.
 -- name: ListDoctrineFits :many
 SELECT * FROM doctrine_fits
 WHERE doctrine_id = ANY(sqlc.arg(doctrine_ids)::bigint[])
@@ -80,8 +76,8 @@ UPDATE doctrine_fits SET search_text = sqlc.arg(search_text), fit_tags = sqlc.ar
 WHERE id = sqlc.arg(id);
 
 -- name: ListDoctrineFitsWithoutSearch :many
--- Fits whose search text is not worked out yet (stored before schema
--- 186, or seeded), oldest first, a bounded batch per worker pass.
+-- Fits whose search text is not worked out yet, oldest first, a
+-- bounded batch per worker pass.
 SELECT id, items_json FROM doctrine_fits
 WHERE search_text IS NULL
 ORDER BY id

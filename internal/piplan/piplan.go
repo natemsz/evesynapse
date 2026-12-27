@@ -10,7 +10,9 @@ package piplan
 
 import (
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -269,7 +271,7 @@ func init() {
 		}
 	}
 	for k := range RawSources {
-		sort.Strings(RawSources[k])
+		slices.Sort(RawSources[k])
 	}
 }
 
@@ -281,7 +283,7 @@ func ByTier(t Tier) []string {
 			out = append(out, c.Name)
 		}
 	}
-	sort.Strings(out)
+	slices.Sort(out)
 	return out
 }
 
@@ -329,12 +331,7 @@ func RequiredRaws(target string) []string {
 		}
 	}
 	walk(target)
-	out := make([]string, 0, len(seen))
-	for k := range seen {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
+	return slices.Sorted(maps.Keys(seen))
 }
 
 // ChainNodes returns the full dependency closure of target
@@ -417,7 +414,7 @@ func CoverageFor(target string, planets []string) Coverage {
 	return cov
 }
 
-// TitlePlanet normalises a planet type string ("barren" -> "Barren").
+// TitlePlanet normalizes a planet type string ("barren" -> "Barren").
 func TitlePlanet(s string) string {
 	s = strings.TrimSpace(s)
 	if s == "" {
@@ -482,7 +479,7 @@ func MinimalPlanets(target string) []string {
 			}
 		}
 	}
-	sort.Strings(chosen)
+	slices.Sort(chosen)
 	return chosen
 }
 
@@ -504,12 +501,7 @@ type Settings struct {
 }
 
 func (s Settings) normalized() Settings {
-	if s.CCLevel < 0 {
-		s.CCLevel = 0
-	}
-	if s.CCLevel > 5 {
-		s.CCLevel = 5
-	}
+	s.CCLevel = min(max(s.CCLevel, 0), 5)
 	if s.HeadsPerECU < 1 {
 		s.HeadsPerECU = 10
 	}
@@ -535,7 +527,6 @@ type Line struct {
 	Facility   FacilityKind
 	Factories  int     // parallel factories to finish in Settings.Hours
 	Volume     float64 // total m3
-	TaxExport  float64 // ISK to export this line's Needed once
 	Price      float64 // unit market price (0 = unknown)
 	PriceKnown bool
 	LineValue  float64 // Needed * Price when known
@@ -633,7 +624,6 @@ func PlanFor(target string, amount int64, s Settings, prices map[string]float64)
 			unitVolume = v
 		}
 		ln.Volume = ln.Needed * unitVolume
-		ln.TaxExport = ln.Needed * c.TaxValue * s.TaxRate
 		if p, ok := prices[name]; ok && p > 0 {
 			ln.Price, ln.PriceKnown = p, true
 			ln.LineValue = ln.Needed * p
@@ -761,11 +751,7 @@ func suggestColonies(target string, plan *Plan, s Settings, cc CommandCenter) []
 			}
 		}
 	}
-	p1Names := make([]string, 0, len(p1Raw))
-	for p1 := range p1Raw {
-		p1Names = append(p1Names, p1)
-	}
-	sort.Strings(p1Names)
+	p1Names := slices.Sorted(maps.Keys(p1Raw))
 
 	var out []ColonyPlan
 	ecu := Facilities["Extractor Control Unit"]

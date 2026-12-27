@@ -9,39 +9,7 @@
 var FitRamp = (function () {
   var C = window.FitChart;
   var el = C.el, svg = C.svg, fmt = C.fmt, secs = C.secs, niceStep = C.niceStep, timeStep = C.timeStep;
-  var pop = null, dlg = null, body = null, data = null, at = 0;
-
-  function build() {
-    pop = C.createPopover({
-      className: "fit-range fit-ramp",
-      titleId: "fit-ramp-title",
-      title: "Output over time",
-      subtitle: "From the first cycle, firing without a break",
-      onResize: render
-    });
-    dlg = pop.dlg;
-    body = pop.body;
-  }
-
-  function isOpen() { return !!pop && pop.isOpen(); }
-  function hide(refocus) { if (pop) pop.hide(refocus); }
-  function read() { return C.readData("data-fit-ramp"); }
-  function open(from) {
-    data = read();
-    if (!data) return;
-    if (!dlg) build();
-    if (!pop.show(from)) return;
-    render();
-    var first = body.querySelector(".fit-range-svg");
-    if (first) try { first.focus({ preventScroll: true }); } catch (e) {}
-  }
-  function refresh() {
-    if (!isOpen()) return;
-    data = read();
-    if (!data) { hide(); return; }
-    render();
-  }
-
+  var title = null, body = null, data = null, at = 0;
 
   function nearest(t) {
     var best = 0;
@@ -61,7 +29,7 @@ var FitRamp = (function () {
   function render() {
     body.textContent = "";
     var readouts = [], single = data.charts.length === 1;
-    dlg.querySelector("#fit-ramp-title").textContent = single ? data.charts[0].title : "Output over time";
+    title.textContent = single ? data.charts[0].title : "Output over time";
     data.charts.forEach(function (c) {
       var sec = el("section", "fit-ramp-chart");
       if (!single) sec.appendChild(el("h3", "fit-ramp-title", c.title));
@@ -139,6 +107,13 @@ var FitRamp = (function () {
     return place;
   }
 
-  C.bindTriggers("[data-fit-ramp-open]", function () { return dlg; }, isOpen, open, hide);
-  return { open: open, refresh: refresh, close: hide };
+  function show(d) { data = d; render(); }
+  return C.chart("ramp", {
+    title: "Output over time",
+    subtitle: "From the first cycle, firing without a break",
+    focus: ".fit-range-svg",
+    build: function (win) { title = win.title; body = win.body; win.onResize(body, render); },
+    open: show,
+    refresh: show
+  });
 })();

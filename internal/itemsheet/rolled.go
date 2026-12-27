@@ -4,8 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
-	"sort"
+	"slices"
 	"strings"
 
 	db "evesynapse/internal/db/sqlc"
@@ -13,7 +14,7 @@ import (
 
 // The one way a mutated (abyssal) item's rolls are read and shown:
 // the stored rolls and percentiles parsed once, each roll drawn as an
-// AttrRow with its kind's glyph and colour, the source module's value
+// AttrRow with its kind's glyph and color, the source module's value
 // as its base, the change and whether it is good, and where it landed
 // in the mutaplasmid's band. The contracts pages, the Assets inspector
 // and appraisals all read it; the ui-rolls partial draws it compact
@@ -236,7 +237,7 @@ func BuildRolls(src *Sheet, rolls, pcts map[int64]float64, fb RollFallback) []At
 			rest = append(rest, id)
 		}
 	}
-	sort.Slice(rest, func(i, j int) bool { return rest[i] < rest[j] })
+	slices.Sort(rest)
 	for _, id := range rest {
 		v := rolls[id]
 		bv, hasBase := fb.Base[id]
@@ -383,14 +384,14 @@ func LoadRolled(ctx context.Context, q RolledQuerier, items []db.AbyssalItem, na
 	}
 	fb := RollFallback{Base: map[int64]float64{}, Meta: map[int64]AttrMeta{}}
 	baseBySrc := map[int64]map[int64]float64{}
-	if ids := setKeys(attrSet); len(ids) > 0 {
+	if ids := slices.Sorted(maps.Keys(attrSet)); len(ids) > 0 {
 		if rows, err := q.ListSDEAttributeTypesByIDs(ctx, ids); err == nil {
 			for _, r := range rows {
 				fb.Meta[r.AttributeID] = AttrMeta{Name: r.Name, HighIsGood: r.HighIsGood != 0}
 			}
 		}
 	}
-	if ids := setKeys(srcSet); len(ids) > 0 {
+	if ids := slices.Sorted(maps.Keys(srcSet)); len(ids) > 0 {
 		if rows, err := q.ListSDETypeAttributesByIDs(ctx, ids); err == nil {
 			for _, r := range rows {
 				if baseBySrc[r.TypeID] == nil {
@@ -448,15 +449,6 @@ func LoadRolled(ctx context.Context, q RolledQuerier, items []db.AbyssalItem, na
 		}
 		out[ab.ItemID] = r
 	}
-	return out
-}
-
-func setKeys(m map[int64]bool) []int64 {
-	out := make([]int64, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
 	return out
 }
 

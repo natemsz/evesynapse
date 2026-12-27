@@ -1,10 +1,11 @@
 package app
 
 import (
-	json "github.com/goccy/go-json"
 	"net/http"
 	"regexp"
 	"strings"
+
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/logging"
 )
@@ -36,7 +37,7 @@ var (
 // fingerprint is left out, with a warning.
 func parseAndroidFingerprints(raw string) []string {
 	var out []string
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue

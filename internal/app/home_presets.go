@@ -1,7 +1,9 @@
 package app
 
 import (
+	"cmp"
 	"context"
+	"slices"
 	"sort"
 )
 
@@ -192,7 +194,7 @@ var blendFullSize = map[string]struct{ W, H int }{
 // account's stored link choice, else the generic default.
 func (app *Application) defaultLayoutFor(ctx context.Context, userID int64) []homeLayoutItem {
 	if app.isDemoUser(ctx, userID) {
-		return presetWithDemoHead(demoHomeBody)
+		return presetWithHead(demoPresetHead, demoHomeBody)
 	}
 	if choice, ok := app.rememberedLink(ctx); ok {
 		if layout, ok := presetForActivities(choice.Activities); ok {
@@ -212,9 +214,9 @@ func presetForActivities(activities []string) ([]homeLayoutItem, bool) {
 	case len(selected) == 0:
 		return nil, false
 	case len(selected) == 1:
-		return presetWithHead(singlePlaystyleBodies[selected[0]]), true
+		return presetWithHead(homePresetHead, singlePlaystyleBodies[selected[0]]), true
 	default:
-		return presetWithHead(blendedBody(selected)), true
+		return presetWithHead(homePresetHead, blendedBody(selected)), true
 	}
 }
 
@@ -245,22 +247,10 @@ func selectedPlaystyles(activities []string) []string {
 	return out
 }
 
-// presetWithHead puts the fixed head over a preset body and
-// normalizes the result.
-func presetWithHead(body []homeLayoutItem) []homeLayoutItem {
-	items := make([]homeLayoutItem, 0, len(homePresetHead)+len(body))
-	items = append(items, homePresetHead...)
-	items = append(items, presetBody(body)...)
-	return normalizePreset(items)
-}
-
-// presetWithDemoHead puts the demo head (no Briefing) over a preset
-// body and normalizes the result.
-func presetWithDemoHead(body []homeLayoutItem) []homeLayoutItem {
-	items := make([]homeLayoutItem, 0, len(demoPresetHead)+len(body))
-	items = append(items, demoPresetHead...)
-	items = append(items, presetBody(body)...)
-	return normalizePreset(items)
+// presetWithHead puts a head (homePresetHead, or the demo's without the
+// Briefing) over a preset body and normalizes the result.
+func presetWithHead(head, body []homeLayoutItem) []homeLayoutItem {
+	return normalizePreset(slices.Concat(head, presetBody(body)))
 }
 
 // presetBody is a preset body for this build: as written when every
@@ -323,11 +313,8 @@ func blendedBody(selected []string) []homeLayoutItem {
 	for i, id := range blendCanonicalOrder {
 		rank[id] = i
 	}
-	sort.SliceStable(ids, func(i, j int) bool {
-		if refs[ids[i]] != refs[ids[j]] {
-			return refs[ids[i]] > refs[ids[j]]
-		}
-		return rank[ids[i]] < rank[ids[j]]
+	slices.SortStableFunc(ids, func(a, b string) int {
+		return cmp.Or(cmp.Compare(refs[b], refs[a]), cmp.Compare(rank[a], rank[b]))
 	})
 
 	items := make([]homeLayoutItem, 0, len(ids))
@@ -412,7 +399,7 @@ func packBlendBands(items []homeLayoutItem) []homeLayoutItem {
 func widthsByPreference(target int, allowed []int) []int {
 	out := append([]int(nil), allowed...)
 	sort.SliceStable(out, func(i, j int) bool {
-		di, dj := absInt(out[i]-target), absInt(out[j]-target)
+		di, dj := abs(out[i]-target), abs(out[j]-target)
 		if di != dj {
 			return di < dj
 		}

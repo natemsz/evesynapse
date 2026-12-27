@@ -16,16 +16,11 @@ package buildplan
 // plus the run's installation fee, all divided by the units one
 // run produces.
 //
-// Two deliberate approximations, both standard for build-cost
-// pricing and invisible at the magnitudes involved:
-//
-//   - fractional runs: a component consumed in the hundreds is
-//     costed per unit, not rounded up to whole production runs
-//     of that component the way a single real job would be;
-//   - the installation fee of a node whose direct materials do
-//     not all carry an adjusted price is left out of that node's
-//     cost rather than guessed (materials dominate; see JobFee
-//     for what the fee is charged on).
+// One deliberate approximation, standard for build-cost pricing
+// and invisible at the magnitudes involved: fractional runs. A
+// component consumed in the hundreds is costed per unit, not
+// rounded up to whole production runs of that component the way a
+// single real job would be.
 //
 // A cycle in the graph (A builds from B builds from A) prices
 // the repeated type at its leaf price, the same leaf the tree
@@ -70,7 +65,8 @@ type unitCostResult struct {
 // NewUnitCoster wires a coster: src supplies blueprints by
 // product, leafPrice prices a type that has no blueprint (or
 // closes a cycle), adjusted carries the EIV base per type for
-// installation fees (may be nil: fees then contribute nothing).
+// installation fees. With no price list every fee is 0 and the cost
+// still reads as known, so the caller checks that it has one.
 func NewUnitCoster(src Source, leafPrice func(typeID int64) (float64, bool), adjusted map[int64]float64, profile CostProfile) *UnitCoster {
 	if profile.MatFactor <= 0 {
 		profile.MatFactor = 1
@@ -152,19 +148,15 @@ func (c *UnitCoster) runCost(bp *Blueprint, me int) (float64, bool) {
 // jobFee is one run's installation fee: the EIV (the blueprint's
 // base quantities at adjusted price, ME0 and unbonused -- see
 // JobFee) times the profile's index and facility terms. Zero
-// when the index is unknown or any direct material lacks an
-// adjusted price: an incomplete fee is left out, never padded.
+// when the index is unknown. A material with no adjusted price
+// adds nothing, as in the game.
 func (c *UnitCoster) jobFee(bp *Blueprint) float64 {
 	if c.profile.CostIndex <= 0 {
 		return 0
 	}
 	var eiv float64
 	for _, m := range bp.Materials {
-		adj, ok := c.adjusted[m.TypeID]
-		if !ok || adj <= 0 {
-			return 0
-		}
-		eiv += float64(m.Quantity) * adj
+		eiv += float64(m.Quantity) * c.adjusted[m.TypeID]
 	}
 	return JobFee(eiv, c.profile.CostIndex, c.profile.CostFactor, c.profile.FacilityTax, false)
 }

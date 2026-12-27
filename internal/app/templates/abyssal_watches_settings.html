@@ -15,7 +15,7 @@
         <form method="post" action="/abyssal/watches/{{.ID}}" class="inline-form">
           <input type="hidden" name="action" value="update">
           <select name="tolerance" aria-label="Roll match band for {{.Label}}">
-            {{range .TolOptions}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+            {{template "options" .TolOptions}}
           </select>
           <button type="submit" class="btn btn-quiet small">Save</button>
         </form>

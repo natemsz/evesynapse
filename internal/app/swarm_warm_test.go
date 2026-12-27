@@ -2,12 +2,13 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/swarm"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
+	"evesynapse/internal/app/swarm"
 	db "evesynapse/internal/db/sqlc"
 )
 
@@ -70,7 +71,7 @@ func TestSwarmFirstWarming(t *testing.T) {
 		t.Fatalf("B applied %d entries, want 1", got)
 	}
 	rec, err := p.b.queries.GetCorporationRecord(ctx, corpID)
-	if err != nil || rec.State != orgStateReady || !strings.Contains(rec.Payload, "Warmed Corp") {
+	if err != nil || rec.State != module.OrgStateReady || !strings.Contains(rec.Payload, "Warmed Corp") {
 		t.Fatalf("B record: %+v (%v), want A's warmed copy", rec, err)
 	}
 	spotCalls := p.stubB.calls

@@ -1,7 +1,8 @@
 package app
 
 import (
-	"sort"
+	"cmp"
+	"slices"
 	"time"
 
 	"evesynapse/internal/esi"
@@ -33,7 +34,7 @@ func liveSkillqueue(queue esi.Skillqueue, now time.Time) esi.Skillqueue {
 		}
 		live = append(live, e)
 	}
-	sort.SliceStable(live, func(i, j int) bool { return live[i].QueuePosition < live[j].QueuePosition })
+	slices.SortStableFunc(live, func(a, b esi.SkillqueueEntry) int { return cmp.Compare(a.QueuePosition, b.QueuePosition) })
 	return live
 }
 

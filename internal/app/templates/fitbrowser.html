@@ -61,10 +61,13 @@
 {{define "fitbrowser"}}
 {{with .For}}<p class="browse-for"><strong>Adding fits to <a href="/doctrines/{{.ID}}">{{.Name}}</a>.</strong> Each fit you add is copied into the doctrine, so later edits to the fit do not change it. <a href="/doctrines/{{.ID}}">Back to the doctrine</a></p>{{end}}
 {{if .Bare}}<p class="l-panel fit-none">{{.Empty}}</p>
-{{else}}<div class="fit-browser">
-{{template "fitfilters" .}}
-<div class="l-stack">{{template "fitresults" .}}</div>
-</div>
+{{else}}<div class="l-console fit-browser" data-depth="1"><div class="l-panes" id="fit-list">
+<div class="l-pane l-pane--dir" data-narrow="above">
+<div class="l-pane-bar"><h2 class="l-pane-title">Filters</h2>{{if .Narrowed}}<a class="l-push" href="{{.ClearURL}}">Clear filters</a>{{end}}</div>
+{{template "fitfilters" .}}</div>
+<section class="l-pane l-pane--main" aria-label="Fits">{{template "fitresults" .}}</section>
+</div></div>
+{{with .AddWindow}}{{template "fitadd" .}}{{end}}
 {{end}}
 {{end}}
 
@@ -84,30 +87,30 @@
     {{range .Fields}}<label><span class="field-label">{{.Label}}</span><input type="{{if .Numeric}}text{{else}}search{{end}}" name="{{.Name}}" value="{{.Value}}" placeholder="{{.Placeholder}}" autocomplete="off"{{if .Numeric}} inputmode="decimal"{{end}}></label>{{end}}
     <label><span class="field-label">With module</span><input type="search" name="include" value="{{.Include}}" placeholder="{{.ModuleHint}}" autocomplete="off"></label>
     <label><span class="field-label">Without module</span><input type="search" name="exclude" value="{{.Exclude}}" placeholder="{{.ModuleHint}}" autocomplete="off"></label>
-    <button type="submit" class="btn btn-quiet fit-filters-go">Search</button>
-    <div class="sheet-foot sheet-only">{{if .Narrowed}}<a class="btn btn-quiet" href="{{.ClearURL}}">Clear all</a>{{end}}<button class="btn" type="submit">Show fits</button></div>
+    <button type="submit" class="btn">Show fits</button>
+    <div class="sheet-foot sheet-only">{{if .Narrowed}}<a class="btn btn-quiet" href="{{.ClearURL}}">Clear filters</a>{{end}}<button class="btn" type="submit">Show fits</button></div>
   </div>
 </form>
 {{end}}
 
 {{define "fitresults"}}
 {{with .Note}}<p class="hint">{{.}}</p>{{end}}
-<div class="browse-head" id="fit-list">
-  <p><strong>{{.Found}}</strong>{{if gt .Total .Found}} of {{.Total}}{{end}} fit{{if or (gt .Total 1) (ne .Found 1)}}s{{end}}{{if .Narrowed}} <a href="{{.ClearURL}}">Clear all</a>{{else}}{{with .Where}} {{.}}{{end}}{{end}}</p>
+<div class="l-pane-bar browse-head">
+  <p><strong>{{.Found}}</strong>{{if gt .Total .Found}} of {{.Total}}{{end}} fit{{if or (gt .Total 1) (ne .Found 1)}}s{{end}}{{if not .Narrowed}}{{with .Where}} {{.}}{{end}}{{end}}</p>
   {{if .Sorts}}<label class="browse-sort"><span class="field-label">Sort by</span><select name="sort" form="fit-filters">{{range .Sorts}}<option value="{{.Value}}"{{if .On}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>{{end}}
   {{with .NewURL}}<a class="btn" href="{{.}}">New fit</a>{{end}}
 </div>
 {{with .Active}}{{template "filter-chips" .}}{{end}}
 {{if .Cards}}
 {{template "fitcards" .Cards}}
-{{template "pager" .Pager}}
+{{with .Pager}}<div class="l-panel-foot">{{template "pager" .}}</div>{{end}}
 {{else}}
-<p class="l-panel fit-none">{{if .NoMatch}}{{.NoMatch}}{{else}}No fit matches. <a href="{{.ClearURL}}">Clear the search and filters</a>.{{end}}</p>
+<p class="fit-none">{{if .NoMatch}}{{.NoMatch}}{{else}}No fit matches. <a href="{{.ClearURL}}">Clear the search and filters</a>.{{end}}</p>
 {{end}}
 {{end}}
 
 {{define "fitcards"}}
-<div class="fit-cards">
+<div class="l-cards">
 {{range .}}{{template "fitcard" .}}
 {{end}}
 </div>
@@ -115,33 +118,34 @@
 
 {{define "fitcard"}}
 {{$key := .Key}}
-<article class="fit-card">
-  {{if .ShipTypeID}}{{$pic := typeRender .ShipTypeID 128}}<span class="fit-card-wash" aria-hidden="true"><img src="{{$pic}}" alt="" loading="lazy"></span>
-  <span class="l-pic fit-card-pic"><img src="{{$pic}}" width="72" height="72" alt="" loading="lazy"></span>{{end}}
-  <div class="fit-card-body">
-    <h3><a class="fit-card-link" href="{{.URL}}">{{.Name}}</a></h3>
+<article class="l-card fit-card">
+  {{if .ShipTypeID}}{{$pic := typeRender .ShipTypeID 128}}<span class="l-card-wash" aria-hidden="true"><img src="{{$pic}}" alt="" loading="lazy"></span>
+  <span class="l-pic l-card-pic"><img src="{{$pic}}" width="72" height="72" alt="" loading="lazy"></span>{{end}}
+  <div class="l-card-body">
+    <h3><a class="l-card-link" href="{{.URL}}">{{.Name}}</a></h3>
     {{if .Ship}}<p class="fit-card-line">{{itemSublink .ShipTypeID .Ship}}{{with .Hull}} <small>{{.}}</small>{{end}}</p>{{end}}
     {{if or .Role .Doctrine .Saved .Mine .By}}<p class="fit-card-line">{{if .Role}}<span class="doctrine-role"><span class="fl-swatch {{roleClass .Role}}" aria-hidden="true"></span>{{.Role}}</span> {{end}}{{if .Doctrine}}<a href="{{.DoctrineURL}}">{{.Doctrine}}</a>{{with .Category}} <small>{{.}}</small>{{end}}{{end}}{{if .Saved}}{{if .PageURL}}<a href="{{.PageURL}}">Public page</a>{{else}}{{.Saved}}{{end}}{{else if .Mine}}Yours{{else if .By}}by {{.By}}{{end}}</p>{{end}}
     {{with .Figures}}<p class="fit-card-line fit-card-figs"><span>{{if .Rated}}<b class="fit-stars">{{printf "%.1f" .Stars}} ★</b> <small>({{.Rated}})</small>{{else}}Not rated{{end}}</span> <span><b>{{.Views}}</b> view{{if ne .Views 1}}s{{end}}</span>{{with .Price}} <span><b>{{.}}</b></span>{{end}}</p>{{end}}
     {{with .Note}}<p class="fit-card-line">{{.}}</p>{{end}}
     {{if .TagLinks}}<p class="tag-row">{{range .TagLinks}}<a href="{{.URL}}">#{{.Label}}</a> {{end}}</p>{{end}}
   </div>
-  <div class="fit-card-actions">
+  <div class="l-card-foot">
     {{if or .Contents.Groups .Contents.Text}}<button type="button" class="fit-peek-btn" popovertarget="fit-peek-{{$key}}" data-sheet-open="fit-peek-{{$key}}" title="Modules and cargo">Modules</button>{{end}}
     {{if .Contents.Text}}<button type="button" class="fit-copy" data-copy data-copy-from="fit-text-{{$key}}" title="Copy the fit as text">Copy</button>{{end}}
     {{with .ShopURL}}<a href="{{.}}">Shopping list</a>{{end}}
     {{if and (not .Add) (ne .OpenURL .URL)}}<a href="{{.OpenURL}}">Open in fitting tool</a>{{end}}
-    {{if and .PlanURL (moduleOn "skillplans")}}<a class="fit-card-icon" href="{{.PlanURL}}" title="Training plan for this fit" aria-label="Training plan for this fit">{{template "fitplanicon"}}</a>{{end}}
+    {{if and .AddURL (moduleOn "doctrines")}}<a class="l-card-icon" href="{{.AddURL}}" data-open-modal="fit-add" data-pick="{{.Pick}}" data-fit="{{.Name}}" data-role="{{.Role}}" aria-haspopup="dialog" title="Add to a doctrine" aria-label="Add {{.Name}} to a doctrine">{{template "fitaddicon"}}</a>{{end}}
+    {{if and .PlanURL (moduleOn "skillplans")}}<a class="l-card-icon" href="{{.PlanURL}}" title="Training plan for this fit" aria-label="Training plan for this fit">{{template "fitplanicon"}}</a>{{end}}
     {{with .Delete}}
-    <form method="post" action="/fittings/delete/" class="lo-delete-form" data-fit-delete="{{$.Name}}"{{if .Public}} data-fit-public="1"{{end}}>
+    <form method="post" action="/fittings/delete/" class="fit-card-delete" data-confirm="Delete &quot;{{$.Name}}&quot;? This removes the saved fit{{if .Public}}, its public page and its ratings,{{else}} from EveSynapse{{end}} and cannot be undone.">
       <input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="next" value="{{.Next}}">
-      <button type="submit" class="fit-card-icon fit-delete-icon" title="Delete this fit" aria-label="Delete {{$.Name}}">{{template "fitdeleteicon"}}</button>
+      <button type="submit" class="l-card-icon fit-delete-icon" title="Delete fit" aria-label="Delete {{$.Name}}">{{template "fitdeleteicon"}}</button>
     </form>
     {{end}}
     {{with .Add}}
     <form method="post" action="{{.Action}}" class="fit-card-add">
-      <input type="hidden" name="{{.Field}}" value="{{$.ID}}"><input type="hidden" name="next" value="{{.Next}}">
-      <select name="fleet_role" aria-label="Part in the fleet"><option value="">Part…</option>{{range .Roles}}<option value="{{.}}">{{.}}</option>{{end}}</select>
+      <input type="hidden" name="pick" value="{{$.Pick}}"><input type="hidden" name="next" value="{{.Next}}">
+      <select name="fleet_role" aria-label="Role in the fleet"><option value="">Role…</option>{{range .Roles}}<option value="{{.}}">{{.}}</option>{{end}}</select>
       <button type="submit">Add</button>
     </form>
     {{end}}
@@ -158,5 +162,29 @@
 </article>
 {{end}}
 
+{{/* The window a card's "Add to a doctrine" opens. The button hands it the
+     fit; without JavaScript the address does, and the page draws it filled
+     in. */}}
+{{define "fitadd"}}
+<div class="modal-backdrop" id="fit-add" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="fit-add-title">
+    <div class="modal-head"><h2 id="fit-add-title">Add to a doctrine</h2><a class="modal-close" href="{{.Next}}" data-close-modal aria-label="Close">×</a></div>
+    <form method="post" action="/doctrines/fits/add" class="l-stack">
+      <input type="hidden" name="pick" value="{{with .Fit}}{{.Pick}}{{end}}" data-from-opener="data-pick">
+      <input type="hidden" name="next" value="{{.Next}}">
+      <p><strong data-from-opener="data-fit">{{with .Fit}}{{.Name}}{{end}}</strong> is copied into the doctrine, so later edits to it do not change the doctrine.</p>
+      <label class="field"><span class="field-label">Doctrine</span>
+        <select name="doctrine" required autofocus><option value="">Pick a doctrine</option>{{range .Owners}}<optgroup label="{{.Owner}}">{{range .Doctrines}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</optgroup>{{end}}</select></label>
+      <label class="field"><span class="field-label">Role in the fleet</span>
+        {{$role := ""}}{{with .Fit}}{{$role = .Role}}{{end}}<select name="fleet_role" data-from-opener="data-role"><option value="">None</option>{{range .Roles}}<option value="{{.}}"{{if eq . $role}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+      <label class="field"><span class="field-label">Note</span>
+        <input type="text" name="note" maxlength="200" placeholder="e.g. Mainline, bring 2 sets of scripts"></label>
+      <div class="form-actions"><button type="submit">Add fit</button></div>
+    </form>
+  </div>
+</div>
+{{end}}
+
+{{define "fitaddicon"}}<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M4 12h9"/><path d="M4 18h7"/><path d="M17.5 12.5v7"/><path d="M14 16h7"/></g></svg>{{end}}
 {{define "fitplanicon"}}<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.4 5.2 8.2 4.6 5.5 4.6v12.2c2.7 0 4.9.6 6.5 1.9 1.6-1.3 3.8-1.9 6.5-1.9V4.6c-2.7 0-4.9.6-6.5 1.9z"/><path d="M12 6.5v12.2"/></g></svg>{{end}}
 {{define "fitdeleteicon"}}<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9.5 4h5"/><path d="M6.5 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h6a1.5 1.5 0 0 0 1.5-1.5L17.5 7"/><path d="M10 11.5v5.5"/><path d="M14 11.5v5.5"/></g></svg>{{end}}

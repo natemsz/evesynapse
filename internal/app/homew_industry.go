@@ -7,7 +7,10 @@ import (
 	"time"
 
 	"evesynapse/internal/app/contracts"
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/fitview"
+	"evesynapse/internal/humanize"
 )
 
 func init() {
@@ -133,18 +136,18 @@ func buildIndustryWidget(ctx context.Context, app *Application, in *widgetInput)
 				Icon:     contracts.TypeCategoryIconURL(nameID, category, 64),
 				Ready:    state == "ready",
 				EndRaw:   j.EndDate,
-				Ends:     formatFinish(j.EndDate),
+				Ends:     humanize.MomentOf(j.EndDate),
 			}
-			row.end, _ = parseRFC3339(j.EndDate)
+			row.end, _ = module.ParseRFC3339(j.EndDate)
 			if row.Ready {
 				v.Ready++
 			} else {
 				v.Running++
 				if !row.end.IsZero() {
-					row.Left = humanDuration(row.end.Sub(now))
+					row.Left = humanize.Duration(row.end.Sub(now))
 				}
 			}
-			if start, ok := parseRFC3339(j.StartDate); ok && row.end.After(start) {
+			if start, ok := module.ParseRFC3339(j.StartDate); ok && row.end.After(start) {
 				pct := float64(now.Sub(start)) * 100 / float64(row.end.Sub(start))
 				row.HasBar, row.Pct = true, min(max(pct, 0), 100)
 			}
@@ -156,7 +159,7 @@ func buildIndustryWidget(ctx context.Context, app *Application, in *widgetInput)
 				skillsMissing++
 				continue
 			}
-			m, u := slotMaxFor(briefingSkillLevels(b.skills)), slotsUsed(b.jobs, now)
+			m, u := slotMaxFor(fitview.ActiveSkillLevels(b.skills)), slotsUsed(b.jobs, now)
 			for c := range m {
 				have[c] += m[c]
 				used[c] += u[c]
@@ -219,7 +222,7 @@ func buildIndustryWidget(ctx context.Context, app *Application, in *widgetInput)
 		v.Slots = industryMeters(used, have, class, oneClass)
 	}
 	if skillsMissing > 0 && (len(v.Slots) > 0 || len(v.Pilots) > 0) {
-		v.Note = fmt.Sprintf("Slots leave out %d character%s whose skills have not synced.", skillsMissing, pluralSuffix(skillsMissing))
+		v.Note = fmt.Sprintf("Slots leave out %d character%s whose skills have not synced.", skillsMissing, humanize.PluralSuffix(skillsMissing))
 	}
 	v.Summary = pluralCount(int64(v.Running), "active job", "active jobs") + fmt.Sprintf(" · %d ready for delivery", v.Ready)
 

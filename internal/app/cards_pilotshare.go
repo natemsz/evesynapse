@@ -30,6 +30,7 @@ import (
 	"evesynapse/internal/card"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -160,7 +161,7 @@ func (app *Application) pilotSheetJob(ctx context.Context, id int64, theme, visi
 			{Label: "LOSSES", Value: card.Figure(esi.FormatInt(prof.Losses))},
 		}
 		if st.IskKilled > 0 {
-			s.Figures = append(s.Figures, card.Stat{Label: "ISK DESTROYED", Value: card.Figure(iskCompact(st.IskKilled))})
+			s.Figures = append(s.Figures, card.Stat{Label: "ISK DESTROYED", Value: card.Figure(humanize.ISKCompact(st.IskKilled))})
 		}
 		if total := st.IskKilled + st.IskLost; total > 0 {
 			s.Figures = append(s.Figures, card.Stat{Label: "ISK EFFICIENCY", Value: card.Figure(fmt.Sprintf("%.1f%%", st.IskKilled*100/total))})
@@ -176,7 +177,7 @@ func (app *Application) pilotSheetJob(ctx context.Context, id int64, theme, visi
 			s.Minor = append(s.Minor, card.Stat{Label: "TYPICAL GANG", Value: card.Figure(strconv.FormatFloat(avg, 'f', 1, 64))})
 		}
 		if st.IskLost > 0 {
-			s.Minor = append(s.Minor, card.Stat{Label: "ISK LOST", Value: card.Figure(iskCompact(st.IskLost))})
+			s.Minor = append(s.Minor, card.Stat{Label: "ISK LOST", Value: card.Figure(humanize.ISKCompact(st.IskLost))})
 		}
 		names := app.newKillNames(ctx)
 		if rows, err := app.queries.ListPilotActivityShips(ctx, db.ListPilotActivityShipsParams{CharacterID: id, MaxRows: pilotSheetShips}); err == nil && len(rows) > 0 {
@@ -189,27 +190,11 @@ func (app *Application) pilotSheetJob(ctx context.Context, id int64, theme, visi
 		} else if err != nil {
 			logging.Warnf("pilot sheet %d: ships: %v", id, err)
 		}
-		if rows, err := app.queries.ListPilotActivityHours(ctx, id); err == nil && len(rows) > 0 {
-			hours := make([]pilotHour, 24)
-			var top int64
-			for h := range hours {
-				hours[h].Hour = h
+		if hours := app.pilotHours(ctx, id); hours != nil {
+			for _, h := range hours {
+				s.Hours = append(s.Hours, float64(h.Pct)/100)
 			}
-			for _, row := range rows {
-				if row.Hour >= 0 && row.Hour < 24 {
-					hours[row.Hour].N = row.Events
-					top = max(top, row.Events)
-				}
-			}
-			if top > 0 {
-				s.Hours = make([]float64, 24)
-				for h := range hours {
-					s.Hours[h] = float64(hours[h].N) / float64(top)
-				}
-				s.HoursNote = peakHours(hours)
-			}
-		} else if err != nil {
-			logging.Warnf("pilot sheet %d: hours: %v", id, err)
+			s.HoursNote = "Most active " + module.BusiestHours(hours)
 		}
 	case err != nil && !errors.Is(err, pgx.ErrNoRows):
 		logging.Warnf("pilot sheet %d: profile: %v", id, err)
@@ -253,9 +238,9 @@ func pilotSheetVersion(data, portrait string, icons []string, s card.Profile) st
 	return cardVersion("sheet|"+data+"|"+strings.Join(icons, ","), portrait, card.Card{Kind: s.Kind, Title: s.Title, Theme: s.Theme, Stats: stats})
 }
 
-// pilotSecColor colours a pilot's security status the way the game
+// pilotSecColor colors a pilot's security status the way the game
 // reads it (deep negative red, mild negative orange, high-sec blue),
-// adjusted for the active theme and colour-blind palette.
+// adjusted for the active theme and color-blind palette.
 func pilotSecColor(sec float64, theme, vision string) (c color.NRGBA) {
 	switch {
 	case sec <= -5:

@@ -7,18 +7,19 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"sort"
 	"strings"
 	"sync/atomic"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
 	"evesynapse/internal/app/industryfac"
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/reactionplan"
-	json "github.com/goccy/go-json"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -199,7 +200,7 @@ func (app *Application) corpKindRolePermitted(ctx context.Context, characterID, 
 		return false, true
 	}
 	var roles esi.CharacterRoles
-	if !app.loadCorpSnapshot(ctx, characterID, esi.SnapCorpRoles, &roles) {
+	if !app.LoadSnapshot(ctx, characterID, esi.SnapCorpRoles, &roles) {
 		return true, false
 	}
 	for _, held := range roles.Roles {
@@ -273,7 +274,7 @@ func (app *Application) fetchCorpKind(ctx context.Context, ch db.Character, corp
 			return corpFetchFailed
 		}
 	}
-	app.recordCorpFetchState(ctx, ch.CharacterID, kind, fetchStateOK, "")
+	app.recordCorpFetchState(ctx, ch.CharacterID, kind, module.FetchStateOK, "")
 	return corpFetchOK
 }
 
@@ -294,7 +295,7 @@ func (app *Application) copySiblingCorpSnapshot(ctx context.Context, ch db.Chara
 	// role or by membership, which leaving the corporation revokes.
 	if kind != esi.SnapCorpInfo {
 		state, err := app.queries.GetSnapshotFetchState(ctx, db.GetSnapshotFetchStateParams{CharacterID: ch.CharacterID, Kind: kind})
-		if err != nil || state.State != fetchStateOK || time.Since(state.AttemptedAt) >= corpOwnFetchMaxAge {
+		if err != nil || state.State != module.FetchStateOK || time.Since(state.AttemptedAt) >= corpOwnFetchMaxAge {
 			return false
 		}
 	}
@@ -367,7 +368,7 @@ func (app *Application) storeCorpMapping(ctx context.Context, characterID, corpI
 
 // dropUncheckedCorpLists deletes, at most once an hour, the corporation
 // lists no login could check for corpUncheckedKeep: its owner may have lost
-// the role or left since. The pages then say why (corpSection). The public
+// the role or left since. The pages then say why (CorpSection). The public
 // corporation sheet needs no access and stays.
 func (app *Application) dropUncheckedCorpLists(ctx context.Context, now time.Time) {
 	last := corpListsCheckedAt.Load()
@@ -475,7 +476,7 @@ func (app *Application) refreshCorpMapping(ctx context.Context, ch db.Character)
 // page.
 func (app *Application) seedStructurePlaceNames(ctx context.Context, ch db.Character) {
 	var structures esi.CorpStructures
-	if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpStructures, &structures) {
+	if !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapCorpStructures, &structures) {
 		return
 	}
 	app.persistStructureContexts(ctx, structures)
@@ -498,7 +499,7 @@ func (app *Application) seedStructurePlaceNames(ctx context.Context, ch db.Chara
 // a name, which costs nothing while the cycle cap holds).
 func (app *Application) warmCorpAssetNames(ctx context.Context, ch db.Character, corpID int64) {
 	var items []esi.Asset
-	if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpAssets, &items) {
+	if !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapCorpAssets, &items) {
 		return // no assets snapshot yet; nothing to name
 	}
 
@@ -554,7 +555,7 @@ func (app *Application) warmCorpAssetNames(ctx context.Context, ch db.Character,
 	if len(missing) == 0 {
 		return
 	}
-	sort.Slice(missing, func(i, j int) bool { return missing[i] < missing[j] })
+	slices.Sort(missing)
 	if len(missing) > maxCorpAssetNameItemsPerCycle {
 		missing = missing[:maxCorpAssetNameItemsPerCycle]
 	}
@@ -609,7 +610,7 @@ func (app *Application) warmCorpAssetNames(ctx context.Context, ch db.Character,
 		}
 		return
 	}
-	app.recordCorpFetchState(ctx, ch.CharacterID, corpAssetNamesKind, fetchStateOK, "")
+	app.recordCorpFetchState(ctx, ch.CharacterID, corpAssetNamesKind, module.FetchStateOK, "")
 }
 
 // storeCorpIndustryRigs records the reaction or manufacturing rig
@@ -618,12 +619,12 @@ func (app *Application) warmCorpAssetNames(ctx context.Context, ch db.Character,
 // indexed table instead of scanning corp assets at render.
 func (app *Application) storeCorpIndustryRigs(ctx context.Context, ch db.Character, corpID int64) {
 	var items []esi.Asset
-	if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpAssets, &items) {
+	if !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapCorpAssets, &items) {
 		return
 	}
 	byStruct := map[int64]industryRigs{}
 	var structs esi.CorpStructures
-	if app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpStructures, &structs) {
+	if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapCorpStructures, &structs) {
 		for _, s := range structs {
 			if industryfac.IsRefinery(s.TypeID) || industryfac.IsComplex(s.TypeID) {
 				byStruct[s.StructureID] = noIndustryRigs
@@ -737,11 +738,11 @@ func (app *Application) industryRigTiers(ctx context.Context, rigs []int64) map[
 // lists (GetCorpStructureFit).
 func (app *Application) storeCorpStructureFits(ctx context.Context, ch db.Character) {
 	var structures esi.CorpStructures
-	if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpStructures, &structures) {
+	if !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapCorpStructures, &structures) {
 		return
 	}
 	var items []esi.Asset
-	readsAssets := app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpAssets, &items)
+	readsAssets := app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapCorpAssets, &items)
 	fitted := map[int64][]esi.FittingItem{}
 	for _, it := range items {
 		if structureFitFlag(it.LocationFlag) {

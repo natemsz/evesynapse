@@ -19,6 +19,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
 	"evesynapse/internal/pricing"
@@ -170,7 +171,7 @@ type statPackView struct {
 	ValueChg1, ValueChg7, ValueChg30 trendFigure
 	MATrend                          trendFigure // VWAP (7d) against VWAP (30d)
 	HoldDays                         int64       // days of the last 7 that 7d VWAP held on that side of 30d
-	Signal                           string      // momentum against the book price (markethistory.ReadValueTrend)
+	Signal                           string      // momentum against the book price (markethistory.ValueTrend)
 	VsValue                          trendFigure // credibility-weighted book price against VWAP (7d)
 	BookPrice                        string      // credibility-weighted book price, ISK, "" when none
 	Volatility                       string      // "3.2%": the one volatility figure (swing_30d), "" when none
@@ -225,12 +226,12 @@ func (app *Application) attachStatPack(ctx context.Context, item *marketItem, vi
 		if orders <= 0 || units <= 0 {
 			return ""
 		}
-		return iskCompact(float64(units)) + " (" + strconv.Itoa(orders) + ")"
+		return humanize.ISKCompact(float64(units)) + " (" + strconv.Itoa(orders) + ")"
 	}
 	sell := statSideRow{Label: "Sell orders", Side: "sell", Has: own.SellOrders > 0,
-		Best: "—", Orders: esi.FormatInt(own.SellOrders), Volume: iskCompact(float64(own.SellVolume)), VolumeFull: esi.FormatInt(own.SellVolume)}
+		Best: "—", Orders: esi.FormatInt(own.SellOrders), Volume: humanize.ISKCompact(float64(own.SellVolume)), VolumeFull: esi.FormatInt(own.SellVolume)}
 	buy := statSideRow{Label: "Buy orders", Side: "buy", Has: own.BuyOrders > 0,
-		Best: "—", Orders: esi.FormatInt(own.BuyOrders), Volume: iskCompact(float64(own.BuyVolume)), VolumeFull: esi.FormatInt(own.BuyVolume)}
+		Best: "—", Orders: esi.FormatInt(own.BuyOrders), Volume: humanize.ISKCompact(float64(own.BuyVolume)), VolumeFull: esi.FormatInt(own.BuyVolume)}
 	if hasIP {
 		sell.Best, sell.Near, sell.NearFull = isk(ip.AskBest), compactNear(ip.AskNearVol, ip.AskNearOrders), nearDepthText(ip.AskNearVol, ip.AskNearOrders)
 		buy.Best, buy.Near, buy.NearFull = isk(ip.BidBest), compactNear(ip.BidNearVol, ip.BidNearOrders), nearDepthText(ip.BidNearVol, ip.BidNearOrders)
@@ -273,7 +274,7 @@ func (app *Application) attachStatPack(ctx context.Context, item *marketItem, vi
 	}
 	view.HistoryDays = own.HistoryDays
 	if own.AvgDailyVolume30d > 0 {
-		view.TradedPerDay = iskCompact(own.AvgDailyVolume30d)
+		view.TradedPerDay = humanize.ISKCompact(own.AvgDailyVolume30d)
 		view.TradedPerDayFull = esi.FormatInt(int64(math.Round(own.AvgDailyVolume30d)))
 	}
 	// The book chart's read window: with the account's book_depth
@@ -298,7 +299,7 @@ func (app *Application) attachStatPack(ctx context.Context, item *marketItem, vi
 	// broker fees and sales tax at the region hub's station, for
 	// the viewer: the same rates as the spread card above.
 	var broker, salesTax float64
-	if stationID, ok := marketHubStations[item.RegionID]; ok {
+	if stationID, ok := pricing.HubStations[item.RegionID]; ok {
 		broker, salesTax, _ = app.tradeRatesFor(ctx, viewer, stationID)
 	} else {
 		broker, salesTax = app.tradeRatesNoStation(viewer)
@@ -319,7 +320,7 @@ func marketRead(value, vwap7, vwap30, bestSell float64, trend, swing sql.NullFlo
 	if !trend.Valid && vwap7 > 0 && vwap30 > 0 {
 		tr = (vwap7 - vwap30) / vwap30 * 100
 	}
-	vt := markethistory.ValueTrend{Label: signal, Trend: tr, Gap: vsValue.Float64, Band: valueBand.Float64, HasTrend: signal != ""}
+	vt := markethistory.ValueTrend{Label: signal, Trend: tr, Gap: vsValue.Float64, Band: valueBand.Float64}
 	anchor := "the book price is in line with VWAP (7d)"
 	switch {
 	case vt.Gap > vt.Band:
@@ -607,14 +608,14 @@ func (app *Application) attachAllRegionStats(ctx context.Context, item *marketIt
 		}
 	}
 	now := time.Now().UTC()
-	closes := app.valueChanges7(ctx, item.TypeID, ids, now)
+	closes := app.valueChanges7(ctx, item.TypeID, ids)
 	out := make([]marketRegionStatRow, 0, len(ids))
 	for _, id := range ids {
 		name := names[id]
 		if name == "" {
 			name = "Region " + strconv.FormatInt(id, 10)
 		}
-		_, market := app.marketRegionName(ctx, id)
+		_, market := app.MarketRegionName(ctx, id)
 		row := marketRegionStatRow{TypeID: item.TypeID, RegionID: id, RegionName: name, Market: market, Active: id == item.RegionID}
 		if regionPriceRow(&row, ipByRegion[id], closes[id], sweptAt[id], now) {
 			out = append(out, row)

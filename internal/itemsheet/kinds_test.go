@@ -21,6 +21,18 @@ func TestSignatureKindDiffersFromSpeed(t *testing.T) {
 	}
 }
 
+// A resistance wears its damage type, however the attribute spells it.
+func TestResistancesWearTheirDamageType(t *testing.T) {
+	for name, want := range map[string]string{
+		"emDamageResistanceBonus": KindEM, "passiveThermicDamageResistanceBonus": KindThermal,
+		"kineticDamageResonanceMultiplier": KindKinetic, "hullExplosiveDamageResonance": KindExplosive,
+	} {
+		if got := KindForAttribute(name); got != want {
+			t.Errorf("KindForAttribute(%s) = %q, want %q", name, got, want)
+		}
+	}
+}
+
 // Missile figures resolve to the missile kind through the shared
 // label and attribute tables, so every surface that renders a kind
 // draws the same glyph.

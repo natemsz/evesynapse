@@ -1,30 +1,83 @@
 {{define "filter-toggle"}}<button class="btn btn-quiet filter-toggle" type="button" data-sheet-open="{{.}}" hidden>Filters</button>{{end}}
 
+{{/* The arrow of a button that steps: "first", "prev", "next" or "last". */}}
+{{define "step-ico"}}<svg class="l-step-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="{{if eq . "first"}}m17.75 5.5-6.5 6.5 6.5 6.5m-5-13-6.5 6.5 6.5 6.5{{else if eq . "prev"}}m15.25 5.5-6.5 6.5 6.5 6.5{{else if eq . "next"}}m8.75 5.5 6.5 6.5-6.5 6.5{{else}}m6.25 5.5 6.5 6.5-6.5 6.5m5-13 6.5 6.5-6.5 6.5{{end}}"/></svg>{{end}}
+
 {{define "filter-chips"}}
 <nav class="fchips l-chips" data-narrow="swipe" aria-label="Active filters">
   {{range .}}<a class="fchip" href="{{.Href}}" aria-label="Reset {{.Label}}">{{.Label}} <span aria-hidden="true">×</span></a>{{end}}
 </nav>
 {{end}}
 
+{{/* An account's own named views of a page (module.SavedViews), inside a
+     .fchips row: a chip each, and the chip that names the view shown. */}}
+{{define "saved-views"}}{{$v := .}}{{if or .Views .Save}}
+<span class="fchips-label">{{.Label}}</span>
+{{range .Views}}<span class="fchip-wrap"><a class="fchip{{if .Active}} on{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a><form method="post" action="{{$v.Path}}/delete" class="fchip-del"><input type="hidden" name="name" value="{{.Label}}">{{template "saved-view-shown" $v}}<button type="submit" aria-label="Delete the {{$v.One}} {{.Label}}">×</button></form></span>
+{{end}}
+{{- with .Save}}<details class="fchip-save">
+  <summary class="fchip save">{{.}}</summary>
+  <form method="post" action="{{$v.Path}}" class="fchip-form"><input type="text" name="name" placeholder="Name this {{$v.One}}..." maxlength="40" required aria-label="Name of the {{$v.One}}">{{template "saved-view-shown" $v}}<button type="submit" class="btn sm">Save</button></form>
+</details>{{end}}
+{{end}}{{end}}
+{{define "saved-view-shown"}}{{range $field, $values := .Shown}}{{range $values}}<input type="hidden" name="{{$field}}" value="{{.}}">{{end}}{{end}}{{end}}
+
+{{/* A switch: a few links that show the page one way or another, the
+     active one lit. switchOf "Name" links "page-class" makes its data. */}}
+{{define "switch"}}<nav class="l-seg{{with .Class}} {{.}}{{end}}" aria-label="{{.Label}}">
+  {{range .Links}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}{{with .Count}} <span class="cnt">{{.}}</span>{{end}}</a>{{end}}
+</nav>{{end}}
+
+{{/* The 24 hours of a day, EVE time, each as tall as its share of the
+     busiest: from a []pilotHour. */}}
+{{define "hours"}}<ol class="l-hours" aria-label="By hour, EVE time">{{range .}}<li title="{{printf "%02d" .Hour}}:00 EVE · {{.N}}"><span class="{{geo "h" .Pct}}"></span></li>{{end}}</ol>
+<p class="l-hours-axis" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></p>{{end}}
+
+{{/* What was destroyed and lost over time, from a module.ISKFlow. */}}
+{{define "isk-flow"}}<p class="l-flow-key"><span class="l-flow-up">Destroyed {{.Destroyed}}</span> <span class="l-flow-down">Lost {{.Lost}}</span> <span>{{.Busiest}}</span></p>
+<svg class="l-flow" viewBox="0 0 {{.Width}} 64" role="img" aria-label="ISK destroyed above the line and lost below it">
+  <line class="l-flow-axis" x1="0" x2="{{.Width}}" y1="32" y2="32"/>
+  {{range .Columns}}<g class="l-flow-col"><title>{{.Title}}</title><rect class="l-flow-hit" x="{{.X}}" y="0" width="12" height="64"/>{{if .Up}}<rect class="l-flow-up" x="{{.X}}" y="{{.UpY}}" width="12" height="{{.Up}}" rx="2"/>{{end}}{{if .Down}}<rect class="l-flow-down" x="{{.X}}" y="33" width="12" height="{{.Down}}" rx="2"/>{{end}}</g>{{end}}
+</svg>
+<p class="l-flow-ticks" aria-hidden="true">{{range .Columns}}{{with .Tick}}<span>{{.}}</span>{{end}}{{end}}</p>{{end}}
+
+{{/* One figure of the split card a list opens with, from a figureTile. One
+     that filters the list is a link, and pressing it again clears it. */}}
+{{define "figure"}}{{if .Href}}<a class="l-stat{{if .On}} on{{end}}{{with .Tone}} {{.}}{{end}}" href="{{.Href}}"{{if .Step}} data-l-step="in"{{end}}{{if .On}} aria-current="true" title="Press again to clear this filter"{{end}}>{{else}}<div class="l-stat{{with .Tone}} {{.}}{{end}}">{{end}}<span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span><span class="l-stat-sub">{{.Sub}}{{with .Until}}, <span class="countdown" data-finish="{{.}}"></span>{{end}}</span>{{if .Href}}</a>{{else}}</div>{{end}}{{end}}
+
+{{/* The options of a select, from module.Options. */}}
+{{define "options"}}{{range .}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}{{end}}
+
+{{define "view-mode"}}<p class="view-mode"><a class="btn btn-quiet" href="{{.Href}}" title="Show this as a {{.Glyph}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-{{.Glyph}}"/></svg>{{.Name}}{{with .Count}} <span class="cnt">{{.}}</span>{{end}}</a></p>{{end}}
+
 {{define "meter"}}<span class="l-meter" aria-hidden="true"><i class="{{geo "w" .}}"></i></span>{{end}}
+
+{{/* The training still ahead, drawn to scale from now on, with its dates and
+     what the colors mean: from a module.TrainingBar. */}}
+{{define "training-bar"}}<figure class="l-train">
+  <svg viewBox="0 0 1000 18" preserveAspectRatio="none" aria-hidden="true">{{range .Segments}}<rect class="{{.Kind}}" x="{{.X}}" width="{{.W}}" height="18"><title>{{.Title}}</title></rect>{{end}}{{with .Cut}}<path d="M{{.}} -4l8 26"/>{{end}}</svg>
+  <div class="l-train-ticks" aria-hidden="true">{{range .Ticks}}<span class="{{geo "l" .Left}}{{with .Edge}} {{.}}{{end}}{{with .From}} {{.}}{{end}}">{{.Label}}</span>{{end}}</div>
+  {{with .Keys}}<figcaption class="chart-legend">{{range .}}<span class="legend-item"><span class="legend-swatch {{.Kind}}" aria-hidden="true"></span>{{.Label}}</span>{{end}}</figcaption>{{end}}
+</figure>{{end}}
 
 {{define "sheet-apply"}}<div class="sheet-foot sheet-only"><button class="btn" type="submit">{{.}}</button></div>{{end}}
 
 {{/* Rows of choices in a filter form, from []module.FilterRow: one choice
-     to a row, or separate yes and no choices when the row has no Any. */}}
+     to a row, several with Many, or separate yes and no choices when the
+     row has no Any. */}}
 {{define "filter-rows"}}
 <div class="l-filter-rows">
-  {{range .}}{{$row := .}}{{$type := "checkbox"}}{{if .Any}}{{$type = "radio"}}{{end}}
-  <div class="l-filter-row" role="{{if .Any}}radiogroup{{else}}group{{end}}" aria-labelledby="filter-row-{{.Key}}">
+  {{range .}}{{$row := .}}{{$one := and .Any (not .Many)}}
+  <div class="l-filter-row" role="{{if $one}}radiogroup{{else}}group{{end}}" aria-labelledby="filter-row-{{.Key}}">
     <span class="field-label" id="filter-row-{{.Key}}">{{.Title}}</span>
-    <div class="l-filter-choices">
-      {{if .Any}}<label class="chip l-filter-any"><input type="radio" name="{{.Key}}" value=""{{if not .Picked}} checked{{end}}>{{.Any}}</label>{{end}}
-      {{range .Choices}}<label class="chip"><input type="{{$type}}" name="{{$row.Name .}}" value="{{.Value}}"{{if .On}} checked{{end}}>{{.Label}}{{if .Tally}} <small>{{.Count}}</small>{{end}}</label>
+    <div class="l-filter-choices{{if .Many}} is-many{{end}}">
+      {{if $one}}<label class="chip l-filter-any"><input type="radio" name="{{.Key}}" value=""{{if not .Picked}} checked{{end}}>{{.Any}}</label>
+      {{else if .AnyURL}}<a class="chip l-filter-any" href="{{.AnyURL}}">{{.Any}}</a>
+      {{else if .Any}}<span class="chip l-filter-any is-on">{{.Any}}</span>{{end}}
+      {{if .Long}}<div class="l-filter-long">{{end}}
+      {{range .Choices}}<label class="chip"><input type="{{if $one}}radio{{else}}checkbox{{end}}" name="{{$row.Name .}}" value="{{.Value}}"{{if .On}} checked{{end}}>{{with .Lead}}{{.}} {{end}}{{.Label}}{{if .Tally}} <small>{{.Count}}</small>{{end}}</label>
       {{end}}
-      {{if .More}}<details class="l-filter-more"><summary class="chip"><span>{{len .More}} more</span><span>Fewer</span></summary>
-        {{range .More}}<label class="chip"><input type="{{$type}}" name="{{$row.Name .}}" value="{{.Value}}"{{if .On}} checked{{end}}>{{.Label}}{{if .Tally}} <small>{{.Count}}</small>{{end}}</label>
-        {{end}}
-      </details>{{end}}
+      {{if .Long}}</div>{{end}}
     </div>
   </div>
   {{end}}
@@ -38,7 +91,6 @@
 <label><span class="field-label">{{.Title}}</span><select name="{{.Key}}">
   <option value="">{{.Any}}</option>
   {{range .Choices}}<option value="{{.Value}}"{{if .On}} selected{{end}}>{{.Label}}{{if .Tally}} ({{.Count}}){{end}}</option>{{end}}
-  {{range .More}}<option value="{{.Value}}"{{if .On}} selected{{end}}>{{.Label}}{{if .Tally}} ({{.Count}}){{end}}</option>{{end}}
 </select></label>
 {{else}}
 <div class="l-filter-checks" role="group" aria-label="{{.Title}}">

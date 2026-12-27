@@ -17,12 +17,12 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
-	json "github.com/goccy/go-json"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 )
 
 func writeAPIJSON(w http.ResponseWriter, v any) {
@@ -35,7 +35,7 @@ func writeAPIJSON(w http.ResponseWriter, v any) {
 func (app *Application) handleAPIThreads(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := app.intelIdentityFor(ctx, tokenUser(ctx), 0)
-	rows := app.dashboardThreads(ctx, app.accessibleChannels(ctx, id), time.Now())
+	rows := app.dashboardThreads(ctx, app.accessibleChannels(ctx, id), nil, time.Now())
 	writeAPIJSON(w, map[string]any{"ok": true, "threads": rows, "recent": int(dashRecent / time.Second)})
 }
 
@@ -44,7 +44,7 @@ func (app *Application) handleAPIFeed(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := app.intelIdentityFor(ctx, tokenUser(ctx), 0)
 	after, _ := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
-	reports := app.feedReports(ctx, id, app.accessibleChannels(ctx, id), after, intelFeedTop(), 1<<62, intelFeedPage)
+	reports := app.feedReports(ctx, id, app.accessibleChannels(ctx, id), nil, after, intelFeedTop(), 1<<62, intelFeedPage)
 	if reports == nil {
 		reports = []reportView{}
 	}
@@ -68,6 +68,6 @@ func (app *Application) handleAPIReport(w http.ResponseWriter, r *http.Request) 
 		intelAPIError(w, http.StatusNotFound, "no such report")
 		return
 	}
-	v := app.buildWorkbench(ctx, rep, c)
+	v := app.buildWorkbench(ctx, rep, c, feedPick{})
 	writeAPIJSON(w, map[string]any{"ok": true, "report": v, "thread": app.reportThread(ctx, rep.GroupID)})
 }

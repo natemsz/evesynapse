@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/logging"
 )
 
@@ -25,8 +26,8 @@ var robotsTXT string
 // fit, item and ship lists underneath are all LIMIT-capped reads.
 const sitemapTTL = time.Hour
 
-// sitemapCache is the last rendered sitemap and when it was built,
-// guarded by sitemapMu. Every public fit, item and ship URL in it
+// The last rendered sitemap and when it was built, guarded by
+// sitemapMu. Every public fit, item and ship URL in it
 // is anonymous-safe by construction: the routes below serve them
 // with no session.
 var (
@@ -59,9 +60,9 @@ func (app *Application) canonicalOrigin() string {
 	return app.cfg.publicOrigin()
 }
 
-// publicPageURL is the absolute address of one of this instance's
+// PublicPageURL is the absolute address of one of this instance's
 // public pages, or "" when the instance has no origin configured.
-func (app *Application) publicPageURL(path string) string {
+func (app *Application) PublicPageURL(path string) string {
 	origin := app.canonicalOrigin()
 	if origin == "" {
 		return ""
@@ -167,7 +168,7 @@ func (app *Application) buildSitemap(ctx context.Context, origin string) ([]byte
 	for _, it := range items {
 		listed[it.TypeID] = true
 		urls = append(urls, sitemapURL{
-			Loc:        origin + "/items/type/" + idString(it.TypeID) + "/",
+			Loc:        origin + "/items/type/" + module.IDString(it.TypeID) + "/",
 			ChangeFreq: "weekly",
 			Priority:   "0.6",
 		})
@@ -181,7 +182,7 @@ func (app *Application) buildSitemap(ctx context.Context, origin string) ([]byte
 			continue
 		}
 		urls = append(urls, sitemapURL{
-			Loc:        origin + "/items/type/" + idString(sh.ShipTypeID) + "/",
+			Loc:        origin + "/items/type/" + module.IDString(sh.ShipTypeID) + "/",
 			ChangeFreq: "weekly",
 			Priority:   "0.6",
 		})

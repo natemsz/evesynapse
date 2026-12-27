@@ -1,17 +1,19 @@
 package wallet
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
 	"math"
 	"net/http"
 	"net/url"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/humanize"
 )
@@ -154,22 +156,13 @@ type walletTile struct {
 	Tone  string // "ok" | "warn" | ""
 }
 
-// walletChip is one filter chip.
-type walletChip struct {
-	Label string
-	Count int
-	Href  string
-	On    bool
-}
-
 // walletFlowLine is one source or sink in the chosen range.
 type walletFlowLine struct {
-	Label    string
-	Total    string
-	Pct      int
-	PctClass string // pw-N width class
-	Href     string
-	On       bool
+	Label string
+	Total string
+	Pct   int
+	Href  string
+	On    bool
 }
 
 // walletTrade is the open trade in the inspector.
@@ -259,11 +252,8 @@ func (app *mod) shapeFlow(ctx context.Context, view *walletView, c walletChoice,
 		for k := range m {
 			keys = append(keys, k)
 		}
-		sort.Slice(keys, func(i, j int) bool {
-			if m[keys[i]] != m[keys[j]] {
-				return m[keys[i]] > m[keys[j]]
-			}
-			return keys[i] < keys[j]
+		slices.SortFunc(keys, func(a, b string) int {
+			return cmp.Or(cmp.Compare(m[b], m[a]), cmp.Compare(a, b))
 		})
 		var outL []walletFlowLine
 		for i, k := range keys {
@@ -272,7 +262,7 @@ func (app *mod) shapeFlow(ctx context.Context, view *walletView, c walletChoice,
 			}
 			f := m[k] / sum
 			l := walletFlowLine{Label: app.deps.HumanizeEnum(k), Total: sign + humanize.ISKCompact(m[k]),
-				Pct: int(math.Round(f * 100)), PctClass: fmt.Sprintf("pw-%d", int(math.Round(f*100))),
+				Pct:  int(math.Round(f * 100)),
 				Href: c.href("/wallet/", map[string]string{"ref": k, "cat": ""}) + "#wl-journal", On: k == c.ref}
 			if l.On {
 				l.Href = c.href("/wallet/", map[string]string{"ref": ""}) + "#wl-journal"
@@ -325,8 +315,8 @@ func (app *mod) shapeChips(view *walletView, c walletChoice, journal esi.WalletJ
 		if n == 0 && d.key != "" && d.key != c.cat {
 			continue
 		}
-		view.Chips = append(view.Chips, walletChip{Label: d.label, Count: n,
-			Href: c.href("/wallet/", map[string]string{"cat": d.key}) + "#wl-journal", On: c.cat == d.key})
+		view.Chips = append(view.Chips, module.NavLink{Label: d.label, Count: esi.FormatInt(int64(n)),
+			Href: c.href("/wallet/", map[string]string{"cat": d.key}) + "#wl-journal", Active: c.cat == d.key})
 	}
 	if c.ref != "" {
 		view.RefLabel = app.deps.HumanizeEnum(c.ref)
@@ -337,8 +327,8 @@ func (app *mod) shapeChips(view *walletView, c walletChoice, journal esi.WalletJ
 		if set == "30d" {
 			set = ""
 		}
-		view.Ranges = append(view.Ranges, walletChip{Label: walletRangeLabel(key), Href: c.href("/wallet/", map[string]string{"range": set}), On: c.rng == key})
-		view.JournalRanges = append(view.JournalRanges, walletChip{Label: walletRangeLabel(key), Href: c.href("/wallet/", map[string]string{"range": set}) + "#wl-journal", On: c.rng == key})
+		view.Ranges = append(view.Ranges, module.NavLink{Label: walletRangeLabel(key), Href: c.href("/wallet/", map[string]string{"range": set}), Active: c.rng == key})
+		view.JournalRanges = append(view.JournalRanges, module.NavLink{Label: walletRangeLabel(key), Href: c.href("/wallet/", map[string]string{"range": set}) + "#wl-journal", Active: c.rng == key})
 	}
 	exact := ""
 	if c.exact {

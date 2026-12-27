@@ -1,14 +1,15 @@
 package calendar
 
 import (
-	"evesynapse/internal/app/module"
-	"evesynapse/internal/humanize"
+	"cmp"
 	"net/http"
-	"sort"
+	"slices"
 	"strconv"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -28,13 +29,6 @@ type calendarRow struct {
 	Response  string
 	RespKey   string // ESI's response: accepted | declined | tentative | not_responded
 	Important bool
-}
-
-type calendarFilter struct {
-	Label string
-	Count int
-	Href  string
-	On    bool
 }
 
 type calendarAttendeeRow struct {
@@ -57,7 +51,7 @@ type calendarDetail struct {
 	// Answering the event: its id, the choices with the current one
 	// marked, and whether the character granted the scope for it.
 	EventID    int64
-	Answers    []calendarAnswer
+	Answers    module.Options
 	CanRespond bool
 	RelinkURL  string
 }
@@ -73,7 +67,7 @@ type calendarView struct {
 	// (comms_calendar_month.go). CanCreate: the account may create ops.
 	Month     *calMonth
 	CanCreate bool
-	Filters   []calendarFilter // the upcoming list's response filters
+	Filters   []module.NavLink // the upcoming list's response filters
 	Response  string           // the response filter in force
 	Awaiting  int              // upcoming events with no answer yet
 	Next      *calendarRow     // the next event
@@ -108,7 +102,7 @@ func (app *mod) handleCalendar(w http.ResponseWriter, r *http.Request) {
 	view.Events = app.deps.EconSection(ctx, active.CharacterID, esi.SnapCalendar, &events)
 	if view.Events.Loaded {
 		sorted := append(esi.CalendarEventSummaries(nil), events...)
-		sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].EventDate < sorted[j].EventDate })
+		slices.SortStableFunc(sorted, func(a, b esi.CalendarEventSummary) int { return cmp.Compare(a.EventDate, b.EventDate) })
 		for _, ev := range sorted {
 			view.Rows = append(view.Rows, calendarRow{
 				ID:        ev.EventID,
@@ -136,12 +130,12 @@ func (app *mod) handleCalendar(w http.ResponseWriter, r *http.Request) {
 		if view.View {
 			base += "&view=1"
 		}
-		view.Filters = append(view.Filters, calendarFilter{Label: "All events", Count: len(view.Rows), Href: base, On: want == ""})
+		view.Filters = append(view.Filters, module.NavLink{Label: "All events", Count: esi.FormatInt(int64(len(view.Rows))), Href: base, Active: want == ""})
 		for _, f := range []struct{ key, label string }{{"not_responded", "No answer yet"}, {"accepted", "Accepted"}, {"tentative", "Tentative"}, {"declined", "Declined"}} {
 			if counts[f.key] == 0 && want != f.key {
 				continue
 			}
-			view.Filters = append(view.Filters, calendarFilter{Label: f.label, Count: counts[f.key], Href: base + "&response=" + f.key, On: want == f.key})
+			view.Filters = append(view.Filters, module.NavLink{Label: f.label, Count: esi.FormatInt(int64(counts[f.key])), Href: base + "&response=" + f.key, Active: want == f.key})
 		}
 		if want != "" {
 			kept := view.Rows[:0]
@@ -178,9 +172,9 @@ func (app *mod) handleCalendar(w http.ResponseWriter, r *http.Request) {
 				current = ev.EventResponse
 			}
 		}
-		detail.Answers = calendarAnswers(current)
+		detail.Answers = calendarAnswers.Pick(current)
 		var ev esi.CalendarEvent
-		if app.deps.LoadCorpSnapshot(ctx, active.CharacterID, esi.CalendarEventKind(eventID), &ev) {
+		if app.deps.LoadSnapshot(ctx, active.CharacterID, esi.CalendarEventKind(eventID), &ev) {
 			detail.Title = ev.Title
 			detail.Date = humanize.Finish(ev.Date)
 			detail.DateRaw = ev.Date
@@ -192,7 +186,7 @@ func (app *mod) handleCalendar(w http.ResponseWriter, r *http.Request) {
 				detail.Duration = humanize.Duration(time.Duration(ev.Duration) * time.Minute)
 			}
 			var attendees esi.CalendarAttendees
-			if app.deps.LoadCorpSnapshot(ctx, active.CharacterID, esi.CalendarAttendeesKind(eventID), &attendees) {
+			if app.deps.LoadSnapshot(ctx, active.CharacterID, esi.CalendarAttendeesKind(eventID), &attendees) {
 				for _, a := range attendees {
 					detail.Attendees = append(detail.Attendees, calendarAttendeeRow{
 						Name:     app.deps.DisplayCharacter(ctx, a.CharacterID),
@@ -200,7 +194,7 @@ func (app *mod) handleCalendar(w http.ResponseWriter, r *http.Request) {
 						Response: app.deps.HumanizeEnum(a.EventResponse),
 					})
 				}
-				sort.Slice(detail.Attendees, func(i, j int) bool { return detail.Attendees[i].Name < detail.Attendees[j].Name })
+				slices.SortFunc(detail.Attendees, func(a, b calendarAttendeeRow) int { return cmp.Compare(a.Name, b.Name) })
 			}
 		} else {
 			detail.Warming = true

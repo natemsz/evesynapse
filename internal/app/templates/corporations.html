@@ -18,7 +18,7 @@
 {{end}}
 {{if .Pending}}<p class="co-note"><small>This corporation's details are still syncing. They fill in within a minute or so; reload to see them.</small></p>{{end}}
 
-<section class="l-panel co-id" aria-label="Corporation">
+<section class="l-panel l-focus co-id" aria-label="Corporation">
   <img class="co-logo" src="{{.LogoURL}}" alt="Logo of {{.Name}}" width="112" height="112">
   <div class="co-id-main">
     <h2 class="l-keepcase">{{corpLink .ID .Name}}{{if .Ticker}} <span class="co-ticker">[{{.Ticker}}]</span>{{end}}</h2>
@@ -39,7 +39,7 @@
 <div class="co-board">
 <div class="co-col">
   {{if .Todo}}
-  <section class="l-panel l-focus co-todo" aria-labelledby="co-todo-h">
+  <section class="l-panel co-todo" aria-labelledby="co-todo-h">
     <div class="l-panel-head"><h2 id="co-todo-h">Needs a decision</h2></div>
     <ol>
       {{range .Todo}}

@@ -44,21 +44,6 @@
 .sp-results { margin: 0 0 var(--space-4); }
 .sp-empty { margin: var(--space-4) 0; color: var(--muted); }
 
-/* ---- The training timeline ----
-   The plan drawn to scale, left to right in training order: each
-   segment one row of the table, its length that row's share of the
-   time. Plan skills are the ember; prerequisites the plan pulled in
-   sit quieter. A hairline in the pane's colour parts the segments so
-   short ones still read as their own. */
-.sp-timeline { margin: 0 0 var(--space-4); }
-.sp-tl-bar { display: block; width: 100%; height: 0.9rem; border-radius: var(--r-xs); background: var(--surface-inset); overflow: hidden; }
-.sp-seg { fill: color-mix(in srgb, var(--accent) 78%, var(--gold)); stroke: var(--surface-pane); stroke-width: 2px; vector-effect: non-scaling-stroke; }
-.sp-seg.pre { fill: color-mix(in srgb, var(--accent) 34%, var(--surface-inset)); }
-.sp-seg:hover { fill: var(--gold); }
-.sp-tl-ticks { position: relative; height: 1.1rem; margin-top: 0.25rem; }
-.sp-tick { position: absolute; top: 0; transform: translateX(-50%); color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.sp-tick::before { content: ""; position: absolute; left: 50%; top: -0.35rem; width: 1px; height: 0.25rem; background: var(--hairline); }
-
 /* ---- The plan table ----
    The skill cell wraps, its "for …" note under the name, so the
    table fits the pane as a table at desktop widths; it reads as
@@ -74,13 +59,11 @@
 .plan-add { margin: 0.6rem 0; }
 .plan-table .plan-move, .plan-table .plan-remove { width: 1%; white-space: nowrap; }
 .plan-table .plan-move form, .plan-table .plan-remove form { display: inline-flex; gap: 0.25rem; margin: 0; }
-.plan-table .plan-level { white-space: nowrap; }
-.plan-table .plan-level small { margin-left: 0.35rem; color: var(--muted); }
+.plan-table .plan-level-form { display: inline-flex; align-items: center; gap: 0.25rem; margin: 0; }
 .plan-for { color: var(--note); margin-left: 0.25rem; }
 .plan-prereq td { color: var(--muted-2); }
 .plan-prereq td:nth-child(2) { padding-left: 1.4rem; }
 .plan-covered td { color: var(--muted); }
-.plan-covered td:nth-child(2) { padding-left: 0; }
 
 .plan-btn {
   display: inline-flex;
@@ -91,7 +74,7 @@
   padding: 0;
   color: var(--muted-2);
   background: var(--input-bg);
-  border: 1px solid #3a2a1a;
+  border: 1px solid var(--box-edge);
   border-radius: var(--r-sm);
   cursor: pointer;
 }
@@ -99,7 +82,7 @@
 .plan-btn:hover:not(:disabled):not([aria-disabled="true"]) { color: var(--text-bright); border-color: var(--accent); background: var(--row-hover); }
 .plan-btn:focus-visible { outline: none; box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent); border-color: var(--accent); }
 .plan-btn:disabled, .plan-btn[aria-disabled="true"] { opacity: 0.35; cursor: not-allowed; }
-.plan-btn-danger:hover:not(:disabled) { color: #fff3ec; border-color: var(--danger); background: #5a1a0c; }
+.plan-btn-danger:hover:not(:disabled) { color: var(--text-bright); border-color: var(--bad); background: color-mix(in srgb, var(--bad) 30%, var(--panel)); }
 .plan-live:empty { display: none; }
 .plan-live .notice { margin: 0.4rem 0; }
 #plan-body:focus { outline: none; }

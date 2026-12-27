@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -46,21 +47,21 @@ func TestKillboardSearchResolvesNames(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("seed pilot record: %v", err)
 	}
-	corp, err := json.Marshal(corporationRecordPayload{Corp: esi.Corporation{Name: "Kbsearch Industries", Ticker: "KBSI"}})
+	corp, err := json.Marshal(module.CorporationRecordPayload{Corp: esi.Corporation{Name: "Kbsearch Industries", Ticker: "KBSI"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := q.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
-		CorporationID: 98000101, Payload: string(corp), State: orgStateReady, FetchedAt: fetched,
+		CorporationID: 98000101, Payload: string(corp), State: module.OrgStateReady, FetchedAt: fetched,
 	}); err != nil {
 		t.Fatalf("seed corporation record: %v", err)
 	}
-	alliance, err := json.Marshal(allianceRecordPayload{Alliance: esi.Alliance{Name: "Kbsearch Alliance", Ticker: "KBSA"}})
+	alliance, err := json.Marshal(module.AllianceRecordPayload{Alliance: esi.Alliance{Name: "Kbsearch Alliance", Ticker: "KBSA"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := q.SetAllianceRecord(ctx, db.SetAllianceRecordParams{
-		AllianceID: 99000101, Payload: string(alliance), State: orgStateReady, FetchedAt: fetched,
+		AllianceID: 99000101, Payload: string(alliance), State: module.OrgStateReady, FetchedAt: fetched,
 	}); err != nil {
 		t.Fatalf("seed alliance record: %v", err)
 	}

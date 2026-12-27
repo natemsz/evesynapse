@@ -104,7 +104,7 @@ func (f *trainedBannerFixture) wantBanner(body, want string) {
 	// Each finish renders as its own banner item, in the order
 	// the skills completed: "<Skill> Level <roman>".
 	at := 0
-	for _, entry := range strings.Split(want, " · ") {
+	for entry := range strings.SplitSeq(want, " · ") {
 		j := strings.LastIndexByte(entry, ' ')
 		frag := `<span class="ov-bitem">` + entry[:j] + ` <span class="lv">Level ` + entry[j+1:] + `</span>`
 		i := strings.Index(body[at:], frag)

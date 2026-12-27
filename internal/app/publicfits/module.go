@@ -12,7 +12,6 @@ package publicfits
 
 import (
 	"context"
-	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
@@ -53,9 +52,7 @@ var Module = module.Module{
 		return rows, nil
 	},
 	Routes: func(r chi.Router, deps module.Deps) {
-		h := func(f func(*page, http.ResponseWriter, *http.Request)) http.HandlerFunc {
-			return func(w http.ResponseWriter, req *http.Request) { f(newPage(deps), w, req) }
-		}
+		h := module.Handlers(deps, newPage)
 		anon := deps.AnonPages()
 		r.With(anon).Get("/fittings/public/", h((*page).handlePublicFits))
 		r.With(anon).Get("/fittings/public/suggest", h((*page).handlePublicFitSuggest))
@@ -64,8 +61,7 @@ var Module = module.Module{
 		r.With(deps.RequireAuth()).Post("/fittings/public/fit/{fitID}/rate", h((*page).handlePublicFitRate))
 	},
 	// Pages built ahead of any visit, and the views counted since the
-	// last cycle written in one batch: the same two chores, in the same
-	// place in the cycle, as before the module existed.
+	// last cycle written in one batch.
 	WorkerJobs: []module.WorkerJob{
 		{Name: "public fit pages", After: module.AfterGuidePrices, Start: func(ctx context.Context, deps module.Deps) { deps.RefreshPublicFitPages(ctx) }},
 		{Name: "public fit views", After: module.AfterGuidePrices, Start: func(ctx context.Context, deps module.Deps) { deps.FlushFitViews(ctx) }},

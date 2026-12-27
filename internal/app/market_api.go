@@ -25,7 +25,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	json "github.com/goccy/go-json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -33,6 +32,8 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -40,7 +41,6 @@ import (
 	"evesynapse/internal/markethistory"
 	"evesynapse/internal/marketwire"
 	"evesynapse/internal/pricing"
-	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -92,7 +92,7 @@ var (
 	marketAPIHealthMu   sync.Mutex
 	marketAPIHealthAt   time.Time
 	marketAPIHealthBody map[string]string
-	marketAPIHealthRate = newAnonThrottle(30, 10)
+	marketAPIHealthRate = module.NewThrottle(30, 10)
 )
 
 func (app *Application) handleMarketAPIHealth(w http.ResponseWriter, r *http.Request) {
@@ -100,8 +100,8 @@ func (app *Application) handleMarketAPIHealth(w http.ResponseWriter, r *http.Req
 		w.Header().Set("Access-Control-Allow-Origin", origin)
 	}
 	w.Header().Add("Vary", "Origin")
-	if ok, wait := marketAPIHealthRate.allow(clientAddr(r)); !ok {
-		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+	if ok, wait := marketAPIHealthRate.Allow(module.ClientAddr(r)); !ok {
+		module.RetryAfter(w, wait)
 		writeMarketAPIError(w, http.StatusTooManyRequests, "slow_down", "Too many health checks from this address.")
 		return
 	}
@@ -140,7 +140,7 @@ func (app *Application) apiRegion(ctx context.Context, raw string) (int64, bool)
 	if err != nil || id <= 0 || nonMarketRegion(id) {
 		return 0, false
 	}
-	if _, ok := app.marketRegionName(ctx, id); ok {
+	if _, ok := app.MarketRegionName(ctx, id); ok {
 		return id, true
 	}
 	rows, err := app.queries.ListSDERegionNames(ctx, []int64{id})
@@ -151,7 +151,7 @@ func (app *Application) apiRegion(ctx context.Context, raw string) (int64, bool)
 func apiTypeList(raw string) ([]int64, bool) {
 	var out []int64
 	seen := map[int64]bool{}
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue
@@ -341,11 +341,7 @@ func (app *Application) handleMarketAPIChanges(w http.ResponseWriter, r *http.Re
 		days = min(max(v, 1), marketChangeKeepDays)
 	}
 	kind := q.Get("kind")
-	valid := false
-	for _, k := range marketChangeKinds {
-		valid = valid || k.key == kind
-	}
-	if !valid {
+	if !marketChangeKinds.Has(kind) {
 		writeMarketAPIError(w, http.StatusBadRequest, "bad_kind", "kind is one of price_up, price_down, supply_down, spread_wide, buy_gap, or empty.")
 		return
 	}

@@ -38,17 +38,16 @@ package app
 import (
 	"bytes"
 	"crypto/sha256"
-
 	"encoding/hex"
-	"github.com/andybalholm/brotli"
 	"io/fs"
 	"mime"
 	"net/http"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/andybalholm/brotli"
 	"github.com/tdewolff/minify/v2"
 	"github.com/tdewolff/minify/v2/css"
 )
@@ -116,7 +115,7 @@ var loadStaticIndex = sync.OnceValue(func() staticIndex {
 		idx.etags[name] = `"` + hex.EncodeToString(sum[:8]) + `"`
 		return nil
 	})
-	sort.Strings(paths)
+	slices.Sort(paths)
 	all := sha256.New()
 	for _, name := range paths {
 		all.Write([]byte(name))
@@ -136,7 +135,7 @@ func staticAssetVersion() string { return loadStaticIndex().version }
 func staticHandler() (http.Handler, error) {
 	// The wallpaper tiers ship JPEG XL twins. Not every host's
 	// mime database knows .jxl yet and the content sniffer does
-	// not recognise the format, so register the type explicitly:
+	// not recognize the format, so register the type explicitly:
 	// without it the file server falls back to octet-stream and
 	// browsers will not paint the image.
 	_ = mime.AddExtensionType(".jxl", "image/jxl")

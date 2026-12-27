@@ -1,15 +1,18 @@
 package fitting
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"math"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -18,8 +21,6 @@ import (
 	"evesynapse/internal/fitview"
 	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
-
-	"github.com/jackc/pgx/v5"
 )
 
 // fitEditorView is the editor chrome around the workbench.
@@ -33,10 +34,8 @@ type fitEditorView struct {
 	Clones      []fitview.FitCloneOption
 	EVECharID   int64 // active character: the Save-to-EVE target (0 = none)
 	EVECharName string
-	Description string   // fit metadata, editable in the header, autosaved
-	Tags        string   // comma-separated for the header field; stored as an array
-	TagList     []string // the same tags one by one, shown as chips
-	TagsList    []string
+	Description string // fit metadata, editable in the header, autosaved
+	Tags        string // comma-separated for the header field; stored as an array
 	IsPublic    bool
 	ShareToken  string // the saved fit's link-only share token, "" for none
 	Sim         *fitview.FitSimView
@@ -311,7 +310,7 @@ func (app *tool) newPickFilter(r *http.Request) *pickFilter {
 func (pf *pickFilter) canUse(rows []module.SuggestItem) func(int64) bool {
 	app, ctx, pilotID := pf.app, pf.ctx, pf.pilotID
 	var skills esi.Skills
-	if !app.deps.LoadCorpSnapshot(ctx, pilotID, esi.SnapSkills, &skills) {
+	if !app.deps.LoadSnapshot(ctx, pilotID, esi.SnapSkills, &skills) {
 		return nil
 	}
 	levels := fitview.ActiveSkillLevels(skills)
@@ -792,12 +791,23 @@ func (app *tool) handleFitBrowseJSON(w http.ResponseWriter, r *http.Request) {
 // stores them (prefix is a structure's). Unknown names are dropped.
 func browseKinds(raw, prefix string) []string {
 	var out []string
-	for _, k := range strings.Split(raw, ",") {
+	for k := range strings.SplitSeq(raw, ",") {
 		if fitview.IsSlotFamily(k) || k == fitview.FitFamilyDrone || k == fitview.FitFamilyFighter {
 			out = append(out, prefix+k)
 		}
 	}
 	return out
+}
+
+// unnamedFit is the name of a fit nobody named.
+const unnamedFit = "Unnamed fit"
+
+// describeFit puts what the save form says into the fit document: its
+// name (the form's, else the one the fit came with), description and tags.
+func describeFit(doc *fitview.FitDoc, name, description, tags string) {
+	doc.Name = module.Clip(cmp.Or(strings.TrimSpace(name), strings.TrimSpace(doc.Name), unnamedFit), 120)
+	doc.Description = module.Clip(strings.TrimSpace(description), 500)
+	doc.Tags = fitview.ParseFitTags(tags)
 }
 
 // handleFitSave serves POST /fittings/save/: create or update one
@@ -836,23 +846,7 @@ func (app *tool) handleFitSave(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Pick a ship before saving the fit.", http.StatusBadRequest)
 		return
 	}
-	name := strings.TrimSpace(req.Name)
-	if name == "" {
-		name = strings.TrimSpace(req.Fit.Name)
-	}
-	if name == "" {
-		name = "Unnamed fit"
-	}
-	if len(name) > 120 {
-		name = name[:120]
-	}
-	description := strings.TrimSpace(req.Description)
-	if len(description) > 500 {
-		description = description[:500]
-	}
-	req.Fit.Name = name
-	req.Fit.Description = description
-	req.Fit.Tags = fitview.ParseFitTags(req.Tags)
+	describeFit(&req.Fit, req.Name, req.Description, req.Tags)
 	raw, err := json.Marshal(req.Fit)
 	if err != nil {
 		http.Error(w, "That fitting couldn't be saved.", http.StatusBadRequest)
@@ -870,7 +864,7 @@ func (app *tool) handleFitSave(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		isDraft = row.IsDraft
-		if isDraft && req.Promote && name != "Unnamed fit" {
+		if isDraft && req.Promote && req.Fit.Name != unnamedFit {
 			isDraft = false // the Save button names the draft: it becomes a real fit
 		}
 		if !isDraft {
@@ -882,7 +876,7 @@ func (app *tool) handleFitSave(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if err := app.queries.UpdateLocalFitting(ctx, db.UpdateLocalFittingParams{
-			Name: name, ShipTypeID: req.Fit.ShipTypeID, ItemsJson: string(raw),
+			Name: req.Fit.Name, ShipTypeID: req.Fit.ShipTypeID, ItemsJson: string(raw),
 			IsPublic: isPublic, IsDraft: isDraft, UpdatedAt: now, ID: id, UserID: userID,
 		}); err != nil {
 			logging.Errorf("fittings save: update %d: %v", id, err)
@@ -894,7 +888,7 @@ func (app *tool) handleFitSave(w http.ResponseWriter, r *http.Request) {
 		// duplicates.
 		id = draft.ID
 		if err := app.queries.UpdateLocalFitting(ctx, db.UpdateLocalFittingParams{
-			Name: name, ShipTypeID: req.Fit.ShipTypeID, ItemsJson: string(raw),
+			Name: req.Fit.Name, ShipTypeID: req.Fit.ShipTypeID, ItemsJson: string(raw),
 			IsPublic: false, IsDraft: true, UpdatedAt: now, ID: id, UserID: userID,
 		}); err != nil {
 			logging.Errorf("fittings save: update draft %d: %v", id, err)
@@ -903,12 +897,12 @@ func (app *tool) handleFitSave(w http.ResponseWriter, r *http.Request) {
 		}
 		isDraft = true
 	} else {
-		isDraft = !(req.Promote && name != "Unnamed fit")
+		isDraft = !(req.Promote && req.Fit.Name != unnamedFit)
 		if !isDraft {
 			isPublic = req.IsPublic && app.deps.ModuleEnabled("publicfits")
 		}
 		row, err := app.queries.CreateLocalFitting(ctx, db.CreateLocalFittingParams{
-			UserID: userID, Name: name, ShipTypeID: req.Fit.ShipTypeID,
+			UserID: userID, Name: req.Fit.Name, ShipTypeID: req.Fit.ShipTypeID,
 			ItemsJson: string(raw), IsPublic: isPublic, IsDraft: isDraft,
 			CreatedAt: now, UpdatedAt: now,
 		})
@@ -948,10 +942,10 @@ func (app *tool) handleFitSave(w http.ResponseWriter, r *http.Request) {
 	if shareToken != "" {
 		out["shareUrl"] = "/fittings/share/" + shareToken + "/"
 	}
+	// writeFitJSON answers a fitting-editor JSON endpoint.
 	writeFitJSON(w, out)
 }
 
-// writeFitJSON answers a fitting-editor JSON endpoint.
 // handleFitShipStatsJSON answers the lock time modeler's ship pick: a
 // ship type's own signature and scan resolution from the static data,
 // with no fit on it. A type without both reads as not found.
@@ -1197,20 +1191,6 @@ func (app *tool) handleFitSaveToEVE(w http.ResponseWriter, r *http.Request) {
 	writeFitJSON(w, map[string]any{"ok": true, "name": name})
 }
 
-// safeFitNext reports whether n is an on-site path under /fittings/
-// safe to hand to http.Redirect (no backslashes or control bytes).
-func safeFitNext(n string) bool {
-	if !strings.HasPrefix(n, "/fittings/") {
-		return false
-	}
-	for i := 0; i < len(n); i++ {
-		if c := n[i]; c == '\\' || c < 0x20 || c == 0x7f {
-			return false
-		}
-	}
-	return true
-}
-
 // handleFitDelete serves POST /fittings/delete/ (form field id,
 // optional on-site next under /fittings/).
 func (app *tool) handleFitDelete(w http.ResponseWriter, r *http.Request) {
@@ -1227,7 +1207,7 @@ func (app *tool) handleFitDelete(w http.ResponseWriter, r *http.Request) {
 				logging.Errorf("fittings delete: %d: %v", id, err)
 			}
 		}
-		if next := r.FormValue("next"); safeFitNext(next) {
+		if next := r.FormValue("next"); strings.HasPrefix(next, "/fittings/") && module.IsLocalPath(next) {
 			dest = next
 		}
 	}
@@ -1576,9 +1556,7 @@ func (app *tool) attachFitEditor(ctx context.Context, r *http.Request, data *Pag
 	editor.Clones = editor.Sim.Clones
 
 	editor.Description = doc.Description
-	editor.TagsList = doc.Tags
 	editor.Tags = strings.Join(doc.Tags, ", ")
-	editor.TagList = doc.Tags
 	// The editor does not embed the your-fits list (the search bar
 	// above loads fits through /fittings/mine.json), so the whole fits
 	// table is not pulled for this page.

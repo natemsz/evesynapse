@@ -34,21 +34,18 @@
   :root {
     /* One control height for touch: buttons and fields share
        --control-h (style.css), so rows of them still line up. */
-    --control-h: 2.5rem;
+    --control-h-sm: 2.5rem;
+    --control-h-lg: 2.5rem;
     -webkit-tap-highlight-color: transparent;
-  }
-
-  /* Text fields keep the shared control typography on touch. */
-  input[type="text"], input[type="search"], input[type="number"],
-  input[type="email"], input[type="url"], input[type="password"],
-  input[type="tel"], select, textarea {
-    font-size: inherit;
   }
 
   /* A pin the size of a letter takes taps from the space around it,
      but not from the name before it. */
   .map-jump { position: relative; }
   .map-jump::after { content: ""; position: absolute; inset: -1rem -1rem -1rem -0.2rem; }
+  /* A plain fold-out's heading is a line of text; the line around it
+     takes the tap. */
+  .page-body details > summary:is(:not([class]), .bt-add-sum) { padding-block: calc((var(--tap) - 1lh) / 2); }
   .l-pager-btn { min-width: var(--tap); }
   /* The map's system menu and its route's stops. */
   .map-menu [role="menuitem"] { min-height: var(--tap); }
@@ -57,7 +54,7 @@
   .map-route-head :is(.map-route-copy, .map-card-close), .map-route-swap { width: var(--control-h); height: var(--control-h); }
   .map-route-end .map-route-sys, .map-route-end .map-route-alt { min-height: var(--control-h); }
   .map-route-list .map-route-sys { min-height: 2rem; }
-  .map-crumb, .map-data-btn { min-height: var(--control-h); }
+  .map-crumb { min-height: var(--control-h); }
   .map-zoom .btn { min-width: var(--control-h); }
   .l-tabbar > a, .l-tabbar > button { display: inline-flex; align-items: center; min-height: var(--tap); }
 
@@ -67,12 +64,11 @@
   /* Press feedback: hover never fires on touch, so controls
      answer the finger directly, a brief dip in scale and a lift
      in brightness, the same on every control family. */
-  .btn, .chip, .seg > *, .phone-bar-item, .foldbtn,
+  .btn, .chip, .l-seg > *, .phone-bar-item,
   .subnav a {
-    transition: transform 90ms ease, filter 90ms ease, background-color 150ms ease, border-color 150ms ease;
+    transition: transform 90ms ease, filter 90ms ease, background-color var(--t-quick) ease, border-color var(--t-quick) ease;
   }
-  .btn:active, .chip:active, .seg > *:active, .phone-bar-item:active,
-  .foldbtn:active,
+  .btn:active, .chip:active, .l-seg > *:active, .phone-bar-item:active,
   .subnav a:active {
     transform: scale(0.96);
     filter: brightness(1.18);
@@ -80,9 +76,6 @@
   /* A tapped table row keeps the hover wash until the next tap
      elsewhere ("sticky hover"); on touch the wash stays off. */
   tbody tr:hover td, tbody tr:hover th { background: transparent; }
-
-  /* The fold toggle meets the touch floor. */
-  .foldbtn { width: 2.25rem; height: 2.25rem; }
 
   /* Safe areas (viewport-fit=cover): the installed app draws
      under the status bar and around the notch; the top bar pads
@@ -103,18 +96,13 @@
   .share-modal .btn:active { transform: none; filter: none; }
   /* A window's close button is a full tap target: a missed tap on a
      small one lands on the page around the window. */
-  .modal-close, .fit-win .modal-close, .fit-range .modal-close {
-    width: 2.75rem; height: 2.75rem;
-    min-width: 2.75rem; min-height: 2.75rem;
-    font-size: var(--fs-xl);
-  }
+  .modal-close { width: 2.75rem; height: 2.75rem; }
 }
 @media ((hover: none), (pointer: coarse)) and (min-width: 861px) {
   body { padding-top: calc(3.75rem + 1px + env(safe-area-inset-top, 0px)); }
 }
 @media ((hover: none), (pointer: coarse)) and (prefers-reduced-motion: reduce) {
-  .btn:active, .chip:active, .seg > *:active, .phone-bar-item:active,
-  .foldbtn:active,
+  .btn:active, .chip:active, .l-seg > *:active, .phone-bar-item:active,
   .subnav a:active {
     transform: none;
   }
@@ -139,12 +127,11 @@
     border-radius: 0;
   }
   .page-body:has(.home-grid) { margin: 0 0.4rem; padding-left: 0; padding-right: 0; }
+  /* The title and its buttons line up with what the cards hold. */
+  .page-head { margin-inline: 0.4rem; padding-inline: 0.75rem; }
   /* Without JavaScript contract search's specs band stays in the page
      instead of a sheet: it bleeds by the phone body's own inset. */
   html:not(.js) .cs-specs { margin-left: -0.7rem; margin-right: -0.7rem; padding-left: 0.7rem; padding-right: 0.7rem; }
-  .foldable { padding: 0.75rem 0.7rem 0.8rem; margin-bottom: 0.85rem; }
-  .panel { padding: 0.85rem 0.7rem 1rem; }
-  .page-body > .panel { margin-bottom: 0.85rem; }
   .page-body:not(:has(.home-grid)) .page-card + .page-card { margin-top: 0.85rem; }
   th, td { padding: 0.45rem 0.5rem; }
 
@@ -153,7 +140,7 @@
      edge with the page glass, its right edge fading. Chips do this
      by themselves; data-narrow="wrap" keeps them wrapping. */
   [data-narrow="swipe"],
-  .fchips:is(.l-chips, .market-chips):not([data-narrow="wrap"]) {
+  .fchips.l-chips:not([data-narrow="wrap"]) {
     display: flex;
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -169,9 +156,9 @@
     align-items: center; gap: 0.4rem; white-space: nowrap;
   }
   [data-narrow="swipe"]::-webkit-scrollbar,
-  .fchips:is(.l-chips, .market-chips)::-webkit-scrollbar { display: none; }
+  .fchips.l-chips::-webkit-scrollbar { display: none; }
   [data-narrow="swipe"] > *,
-  .fchips:is(.l-chips, .market-chips):not([data-narrow="wrap"]) > * { flex: none; scroll-snap-align: start; }
+  .fchips.l-chips:not([data-narrow="wrap"]) > * { flex: none; scroll-snap-align: start; }
 
   /* Table filter boxes span the column on a phone. */
   input[data-table-filter] { width: 100%; max-width: none; }
@@ -184,12 +171,6 @@
   form.searchpanel:has(> .as-sheet) > a { display: none; }
   form.searchpanel > .searchwrap > input { width: 100%; }
 
-  /* The market item's figures: best sell and best buy (the
-     cards carrying their typical-price line) across the full
-     width, the short figures two-up, a lone last one full. */
-  .mkt-kpis { gap: 0.55rem; }
-  .mkt-kpis > .kpi { flex-basis: 40%; }
-  .mkt-kpis > .kpi:has(.typical) { flex-basis: 100%; }
 
   /* Labelled forms (a <label> wrapping its caption, bare text or
      <small>, and its field, the site's form idiom), whether the
@@ -234,13 +215,13 @@
      wrapping its text columns instead (an order book: price,
      volume, and the station wrapping under its own column). */
   .tw table[data-narrow="scroll"]:not(.cal) { width: 100%; }
-  .tw table[data-narrow="scroll"]:not(.cal) td:not(.num, .mt-num) { white-space: normal; overflow-wrap: anywhere; }
+  .tw table[data-narrow="scroll"]:not(.cal) td:not(.num) { white-space: normal; overflow-wrap: anywhere; }
   /* Phone sheets (app.js "Phone sheets"): a data-narrow="sheet" block leaves
      the page flow and rises from the bottom edge in the top layer,
      animating cleanly both in (@starting-style) and out (deterministic
      data-closing slide + allow-discrete). */
   .as-sheet {
-    position: fixed; inset: auto 0 0 0; z-index: 99;
+    position: fixed; inset: auto 0 0 0; z-index: calc(var(--z-sheet) + 1);
     width: auto; height: auto;
     max-width: none;
     max-height: 85vh;
@@ -264,7 +245,9 @@
   #main-content .as-sheet:not([popover]):not(.open),
   #main-content [popover].as-sheet:not(:popover-open) { display: none; }
   .as-sheet.open, .as-sheet.sheet-dragging { will-change: transform; }
-  .as-sheet.sheet-dragging { transition: none; }
+  /* A closed sheet has nothing to animate: with a transition its block
+     would stay in the page for a moment after every load. */
+  .as-sheet:not(.open, :popover-open), .as-sheet.sheet-dragging { transition: none; }
   .as-sheet > :is(.sheet-head, .sheet-foot) { flex: 1 1 100%; }
   :is(.as-sheet.open, [popover].as-sheet:popover-open) {
     display: block;
@@ -347,7 +330,7 @@
   }
   .sheet-backdrop:not([hidden]) {
     display: block;
-    position: fixed; inset: 0; z-index: 98;
+    position: fixed; inset: 0; z-index: var(--z-sheet);
     background: rgba(0, 0, 0, 0.66);
   }
   html.sheet-lock, html.sheet-lock body { overflow: hidden; }
@@ -376,21 +359,18 @@
      drop the empty hero panel box so the Filters button stands on
      its own as a clean full-width action bar instead of floating
      inside an empty framed container. */
-  .l-filterbar:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > .cs-primary, > label)) {
+  .l-filterbar:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > label)) {
     padding: 0;
     border: 0;
     background: none;
     box-shadow: none;
   }
-  .l-filterbar.l-focus:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > .cs-primary, > label))::before {
-    display: none;
-  }
-  .l-filterbar:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > .cs-primary, > label)) > .l-filterbar-actions,
-  .l-filterbar:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > .cs-primary, > label)) > .filter-toggle {
+  .l-filterbar:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > label)) > .l-filterbar-actions,
+  .l-filterbar:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > label)) > .filter-toggle {
     flex: 1 1 100%;
     width: 100%;
   }
-  .l-filterbar:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > .cs-primary, > label)) > .l-filterbar-actions > .filter-toggle {
+  .l-filterbar:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > label)) > .l-filterbar-actions > .filter-toggle {
     flex: 1 1 100%;
     min-height: var(--tap);
   }
@@ -467,7 +447,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .as-sheet, .as-sheet::backdrop { transition-duration: 100ms; }
+  .as-sheet, .as-sheet::backdrop { transition-duration: var(--t-quick); }
 }
 
 /* --- short (phones on their side) ----------------------------------- */

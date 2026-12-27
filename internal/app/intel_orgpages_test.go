@@ -19,6 +19,7 @@ import (
 	"strings"
 	"testing"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -178,7 +179,7 @@ func TestCorporationPageStatesAndDrain(t *testing.T) {
 		t.Fatalf("corporation want: %+v err=%v, want pending", rec, err)
 	}
 	// A ready row with no payload must become eligible for the next drain.
-	if err := app.setCorporationRecord(ctx, db.SetCorporationRecordParams{CorporationID: 98000001, State: orgStateReady}); err != nil {
+	if err := app.setCorporationRecord(ctx, db.SetCorporationRecordParams{CorporationID: 98000001, State: module.OrgStateReady}); err != nil {
 		t.Fatal(err)
 	}
 	getPage(t, app, cookie, "/corporation/?corporation=98000001")
@@ -227,7 +228,7 @@ func TestCorporationPageStatesAndDrain(t *testing.T) {
 		t.Fatalf("corporation drain: drained=%d limited=%v, want 1/false", drained, limited)
 	}
 	rec, err = q2.GetCorporationRecord(ctx, 98000001)
-	if err != nil || rec.State != orgStateReady {
+	if err != nil || rec.State != module.OrgStateReady {
 		t.Fatalf("corporation record after drain: %+v err=%v, want ready", rec, err)
 	}
 
@@ -321,7 +322,7 @@ func TestAlliancePageStatesAndDrain(t *testing.T) {
 		t.Fatalf("alliance want: %+v err=%v, want pending", rec, err)
 	}
 	// A ready row with no payload must become eligible for the next drain.
-	if err := app.setAllianceRecord(ctx, db.SetAllianceRecordParams{AllianceID: 99000001, State: orgStateReady}); err != nil {
+	if err := app.setAllianceRecord(ctx, db.SetAllianceRecordParams{AllianceID: 99000001, State: module.OrgStateReady}); err != nil {
 		t.Fatal(err)
 	}
 	getPage(t, app, cookie, "/alliance/?alliance=99000001")
@@ -364,7 +365,7 @@ func TestAlliancePageStatesAndDrain(t *testing.T) {
 		t.Fatalf("alliance drain: drained=%d limited=%v, want 1/false", drained, limited)
 	}
 	rec, err = q2.GetAllianceRecord(ctx, 99000001)
-	if err != nil || rec.State != orgStateReady {
+	if err != nil || rec.State != module.OrgStateReady {
 		t.Fatalf("alliance record after drain: %+v err=%v, want ready", rec, err)
 	}
 
@@ -597,7 +598,7 @@ func TestOrgLabelLiveRegions(t *testing.T) {
 	if err := q.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
 		CorporationID: 98000077,
 		Payload:       `{"corp":{"name":"Late Corp","ticker":"LATE","member_count":3,"ceo_id":1,"tax_rate":0.1},"alliance":{}}`,
-		State:         orgStateReady, FetchedAt: mustNullTime("2026-01-01T00:00:00Z"),
+		State:         module.OrgStateReady, FetchedAt: mustNullTime("2026-01-01T00:00:00Z"),
 	}); err != nil {
 		t.Fatalf("seed corporation record: %v", err)
 	}

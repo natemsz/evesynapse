@@ -6,15 +6,17 @@
 package intel
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html/template"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
@@ -231,14 +233,14 @@ func buildWarRow(ctx context.Context, deps module.Deps, warID int64, yourCorps m
 	row.Defender = deps.OrgLink(ctx, war.Defender.CorporationID, war.Defender.AllianceID)
 	row.AggShips, row.AggISK, row.AggISKExact = esi.FormatInt(war.Aggressor.ShipsKilled), humanize.ISKCompact(war.Aggressor.ISKDestroyed), esi.FormatISK(war.Aggressor.ISKDestroyed)
 	row.DefShips, row.DefISK, row.DefISKExact = esi.FormatInt(war.Defender.ShipsKilled), humanize.ISKCompact(war.Defender.ISKDestroyed), esi.FormatISK(war.Defender.ISKDestroyed)
-	row.Declared = deps.FormatFinish(war.Declared)
+	row.Declared = humanize.MomentOf(war.Declared)
 	row.Mutual = war.Mutual
 	row.OpenAllies = war.OpenForAllies
 	switch {
 	case war.Finished != "":
-		row.State, row.Tone = "Ended "+deps.FormatFinish(war.Finished), "ended"
+		row.State, row.Tone = "Ended "+humanize.MomentOf(war.Finished), "ended"
 	case war.Retracted != "":
-		row.State, row.Tone = "Retracted "+deps.FormatFinish(war.Retracted), "ended"
+		row.State, row.Tone = "Retracted "+humanize.MomentOf(war.Retracted), "ended"
 	case war.Started != "":
 		row.State, row.Tone = "Active", "active"
 	default:
@@ -320,7 +322,7 @@ type incursionsView struct {
 	Rows    []incursionRow
 	// The tiles: how many incursions show the final-encounter boss,
 	// and how many sit in each phase.
-	Bosses, Established, Mobilizing, Withdrawing int
+	Bosses, Mobilizing, Withdrawing int
 }
 
 // handleIncursions renders the Incursions page from the stored
@@ -366,8 +368,6 @@ func handleIncursions(deps module.Deps) http.HandlerFunc {
 				view.Bosses++
 			}
 			switch row.StateKey {
-			case "established":
-				view.Established++
 			case "mobilizing":
 				view.Mobilizing++
 			case "withdrawing":
@@ -479,9 +479,7 @@ func handleFW(deps module.Deps) http.HandlerFunc {
 
 		if haveStats {
 			sorted := append(esi.FWStats(nil), stats...)
-			sort.SliceStable(sorted, func(i, j int) bool {
-				return sorted[i].SystemsControlled > sorted[j].SystemsControlled
-			})
+			slices.SortStableFunc(sorted, func(a, b esi.FWStat) int { return cmp.Compare(b.SystemsControlled, a.SystemsControlled) })
 			var held int64
 			for _, s := range sorted {
 				held += int64(s.SystemsControlled)
@@ -522,11 +520,8 @@ func handleFW(deps module.Deps) http.HandlerFunc {
 			}
 			// Highest contested first; the state-only rows (no live
 			// contest) sink to the bottom.
-			sort.SliceStable(rows, func(i, j int) bool {
-				if rows[i].Percent != rows[j].Percent {
-					return rows[i].Percent > rows[j].Percent
-				}
-				return rows[i].System.Name < rows[j].System.Name
+			slices.SortStableFunc(rows, func(a, b fwSystemRow) int {
+				return cmp.Or(cmp.Compare(b.Percent, a.Percent), cmp.Compare(a.System.Name, b.System.Name))
 			})
 			if len(rows) > maxFWSystemsShown {
 				rows = rows[:maxFWSystemsShown]

@@ -112,7 +112,7 @@ func TestWorkerUser107HeavyAltsFairnessAndBudgetPreserved(t *testing.T) {
 	}
 	// Round 0 must contain 1 alt of user 107 + all 4 normal users.
 	seenNormalInFirst5 := 0
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		if ordered[i].UserID != 107 {
 			seenNormalInFirst5++
 		}
@@ -247,25 +247,21 @@ func TestWorkerUser107HeavyAltsFairnessAndBudgetPreserved(t *testing.T) {
 			}
 		}
 
-		for g := 0; g < 8; g++ {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				for i := 0; i < stressTotal; i++ {
+		for range 8 {
+			wg.Go(func() {
+				for range stressTotal {
 					cHandle.take()
 					checkInvariant()
 				}
-			}()
+			})
 		}
-		for g := 0; g < 4; g++ {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				for i := 0; i < stressTotal; i++ {
+		for range 4 {
+			wg.Go(func() {
+				for range stressTotal {
 					mHandle.take()
 					checkInvariant()
 				}
-			}()
+			})
 		}
 		wg.Wait()
 
@@ -728,7 +724,8 @@ func TestAdminSyncAndESIWorkerSplitObservability(t *testing.T) {
 		}
 	}
 
-	// 2. Check /admin/esi/ shows Main, Characters, Market series, fixed lanes chart, and hover phase tooltips.
+	// 2. Check /admin/esi/ shows Main, Characters, Market series, fixed lanes
+	// chart, and hover phase tooltips.
 	status2, esiBody := getPage(t, f.app, cookie, "/admin/esi/")
 	if status2 != 200 {
 		t.Fatalf("GET /admin/esi/ status = %d, want 200", status2)
@@ -749,7 +746,8 @@ func TestAdminSyncAndESIWorkerSplitObservability(t *testing.T) {
 		}
 	}
 
-	// 3. Verify RollupStatsCycles preserves char_lanes_max and market_took_sum_ms into stats_cycles_hourly.
+	// 3. Verify RollupStatsCycles preserves char_lanes_max and
+	// market_took_sum_ms into stats_cycles_hourly.
 	cutoff := now.Add(time.Minute)
 	if err := f.q.RollupStatsCycles(ctx, cutoff); err != nil {
 		t.Fatalf("RollupStatsCycles: %v", err)

@@ -38,17 +38,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/klauspost/compress/gzip"
-	"github.com/klauspost/compress/zstd"
 	"io"
 	"net/http"
 	"strconv"
 	"time"
-
-	"evesynapse/internal/app/module"
-	db "evesynapse/internal/db/sqlc"
-	"evesynapse/internal/logging"
-	"evesynapse/internal/pricing"
 
 	// goccyjson decodes the killmail payloads at ingest and in
 	// the pricing pass: faster than encoding/json with identical
@@ -57,6 +50,13 @@ import (
 	// RawMessage plumbing.
 	goccyjson "github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
+	"github.com/klauspost/compress/gzip"
+	"github.com/klauspost/compress/zstd"
+
+	"evesynapse/internal/app/module"
+	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/logging"
+	"evesynapse/internal/pricing"
 )
 
 const (
@@ -848,7 +848,7 @@ func (app *Application) SRPLossValue(ctx context.Context, killmailID int64, payl
 		}
 	}
 	for id, ip := range prices {
-		// SRP pays the estimated value (Nate 2026-12-02).
+		// SRP pays the estimated value.
 		u := ip.Mark
 		if u <= 0 {
 			continue
@@ -876,7 +876,6 @@ func (app *Application) SRPLossValue(ctx context.Context, killmailID int64, payl
 		LossValue:   total,
 		Source:      source,
 		Confidence:  worstConf,
-		Clamped:     clampedCount > 0,
 		ClampedNote: note,
 	}
 }

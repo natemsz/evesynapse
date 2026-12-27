@@ -7,7 +7,6 @@ package app
 import (
 	"context"
 	"database/sql"
-	"evesynapse/internal/app/scanner"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -15,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"evesynapse/internal/app/module"
+	"evesynapse/internal/app/scanner"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -98,7 +99,7 @@ func TestStationSweepStoresAndCleansVanished(t *testing.T) {
 		},
 	}
 	if err := q.UpsertMarketFetchState(ctx, db.UpsertMarketFetchStateParams{
-		Kind: regionSweepKind(10000002), State: fetchStateOK,
+		Kind: regionSweepKind(10000002), State: module.FetchStateOK,
 		AttemptedAt: time.Now().Add(-2 * time.Hour).UTC(),
 	}); err != nil {
 		t.Fatalf("age sweep record: %v", err)
@@ -203,7 +204,7 @@ func TestScannerMathFiltersSortAndCap(t *testing.T) {
 	}
 
 	// Cap: 105 more qualifying types still list at most 100 rows.
-	for i := int64(0); i < 105; i++ {
+	for i := range int64(105) {
 		typeID := int64(1000 + i)
 		if _, err := conn.ExecContext(ctx, `INSERT INTO sde_types (type_id, name, group_id) VALUES ($1, $2, 18)`, typeID, fmt.Sprintf("Cap Item %d", i)); err != nil {
 			t.Fatalf("seed cap type: %v", err)
@@ -420,7 +421,7 @@ func TestScannerProfitRankingAndCapInSQL(t *testing.T) {
 	// (1000+10i ISK, priced on typicals): the single bounded
 	// query must return exactly the top 100 in profit-descending
 	// order.
-	for i := int64(0); i < 105; i++ {
+	for i := range int64(105) {
 		typeID := int64(5000 + i)
 		if _, err := conn.ExecContext(ctx, `INSERT INTO sde_types (type_id, name, group_id) VALUES ($1, $2, 18)`, typeID, fmt.Sprintf("Rank Item %d", i)); err != nil {
 			t.Fatalf("seed rank type: %v", err)

@@ -11,91 +11,57 @@
 <p>The planner's build data isn't loaded yet. It arrives with the static data import{{if .IsAdmin}}; <a href="/admin/sync/">Sync</a> shows progress{{end}}.</p>
 {{else}}
 
-<div class="l-head bpl-head">
-<form method="get" action="/planner/" class="bpl-search" role="search" aria-label="Find something to build">
-  {{/* A div, not a p: the suggestion list is a ul, which a p cannot
-       hold; the parser would close the p early and the list would
-       drop below the whole form. */}}
-  <div class="plan-searchrow">
-    <span class="searchwrap plan-searchwrap">
-      <input type="text" name="q" id="planner-q" value="{{.Planner.Query}}" placeholder="Find something to build, e.g. Rifter" aria-label="Product to build" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="planner-suggest" aria-autocomplete="list">
-      <ul class="suggest" id="planner-suggest" role="listbox" hidden></ul>
-    </span>
-    <button type="submit">Search</button>
-  </div>
-</form>
-<div class="l-head-act"><a class="btn btn-quiet" href="/industry/">Blueprints</a></div>
-</div>
-{{if .Planner.Searched}}
-<section class="l-panel bpl-results" aria-label="Matches">
-{{if .Planner.Results}}
-<h2 class="bpl-h">Matches <small>{{len .Planner.Results}}</small></h2>
-{{if .Planner.Fix}}<p class="muted"><small>Nothing matches “{{.Planner.Query}}”. Showing matches for “{{.Planner.Fix}}”.</small></p>{{end}}
-<ul class="bpl-matches">
-{{range .Planner.Results}}<li><a href="{{.URL}}">{{.Name}}</a></li>{{end}}
-</ul>
-{{else}}
-<p><small>No manufacturable products match that name.</small></p>
-{{end}}
-</section>
-{{end}}
+{{template "planner-find" .Planner.Find}}
 
 {{if .Planner.Notice}}<p>{{.Planner.Notice}}</p>{{end}}
 
-{{if not .Planner.Plan}}
-<div class="l-tiles bpl-tiles">
-  <div class="l-stat"><span class="l-stat-label">Landed cost</span><span class="l-stat-value">—</span></div>
-  <div class="l-stat"><span class="l-stat-label">Market value</span><span class="l-stat-value">—</span></div>
-  <div class="l-stat"><span class="l-stat-label">Projected margin</span><span class="l-stat-value">—</span></div>
-  <div class="l-stat"><span class="l-stat-label">Elapsed time</span><span class="l-stat-value">—</span></div>
-</div>
-<section class="l-panel bpl-work bpl-empty">
-  <div class="plan-tabs" role="tablist" aria-label="Plan views">
-    <button type="button" role="tab" aria-selected="true" data-active="1">Build tree</button>
-    <button type="button" role="tab" aria-selected="false">Timeline</button>
-    <button type="button" role="tab" aria-selected="false">Buy list</button>
-    <button type="button" role="tab" aria-selected="false">Cost flow</button>
-  </div>
-  <p class="prose">Nothing planned yet. Search for a product above to see its build tree, timeline and buy list, or start from a blueprint you own on the <a href="/industry/">Blueprints</a> page.</p>
-</section>
-{{end}}
+{{if not .Planner.Plan}}{{template "planner-blank" .Planner.Find}}{{end}}
 
 {{with .Planner.Plan}}
 <div id="plan-wrap" class="l-stack">
 {{if .Meta}}
-<div class="bpl-facsum">
-  <p class="bpl-facline"><small id="plan-badges">Market {{.MarketName}} · Build system {{.SystemName}}{{if .SavedStructure}} · {{.SavedStructure}}{{end}}{{if .FacilityNote}} · Building in {{.FacilityNote}}{{end}} · Index {{.IndexLine}}{{if .FeeTerms}} · {{.FeeTerms}}{{end}} · {{.SlotsLine}} · {{.TimeFactorNote}}{{if .OwnerNote}} · {{.OwnerNote}}{{end}}{{if .Reactions.On}}<br>{{.Reactions.Note}}{{end}}</small><span id="plan-serverflag" hidden><small> · updating totals</small></span></p>
+<div class="plan-facts">
+  <p><small id="plan-badges">Market {{.MarketName}} · Build system {{.SystemName}}{{if .SavedStructure}} · {{.SavedStructure}}{{end}}{{if .FacilityNote}} · Building in {{.FacilityNote}}{{end}} · Index {{.IndexLine}}{{if .FeeTerms}} · {{.FeeTerms}}{{end}} · {{.SlotsLine}} · {{.TimeFactorNote}}{{if .OwnerNote}} · {{.OwnerNote}}{{end}}{{if .Reactions.On}}<br>{{.Reactions.Note}}{{end}}</small><span id="plan-serverflag" hidden><small> · updating totals</small></span></p>
 </div>
 {{end}}
+{{with .SystemNote}}<p class="warn-note">{{.}}</p>{{end}}
+{{with .Meta}}{{with .ValueWarning}}<p class="warn-note">{{.}}</p>{{end}}{{end}}
 <section class="l-panel l-focus plan-head">
 <div class="plan-headrow">
   <div class="plan-head-id">
     <h2 class="plan-title">{{.ProductName}}</h2>
     <p class="plan-from"><small>From <strong>{{.BlueprintName}}</strong>: builds {{.ProducedLine}}.{{if .MaxRunNote}} {{.MaxRunNote}}.{{end}}</small></p>
   </div>
-  <span class="cmap-act plan-headbtns">
-    {{if .MEInputs}}<button type="button" id="me-toggle" class="btn btn-quiet" aria-haspopup="dialog">Blueprint ME</button>{{end}}
+  <span class="cmap-act">
+    <a class="btn btn-quiet" href="#me-modal" data-open-modal="me-modal" aria-haspopup="dialog">Blueprint ME/TE</a>
     <span class="cmap-has-tip"><a href="#" id="csv-export" class="btn btn-quiet cmap-iconbtn" aria-label="Export CSV" title="Export CSV">{{template "cmap-ico-csv"}}</a><span class="cmap-tip cmap-tip-fit" aria-hidden="true"><span class="cmap-tip-note">Export CSV</span></span></span>
-    <span class="cmap-has-tip"><button type="button" id="plan-settings-toggle" class="btn btn-quiet cmap-iconbtn" aria-haspopup="dialog" aria-label="Build settings" title="Build settings">{{template "cmap-ico-cog"}}</button><span class="cmap-tip cmap-tip-fit" aria-hidden="true"><span class="cmap-tip-note">Build settings</span></span></span>
+    <span class="cmap-has-tip"><a id="plan-settings-toggle" class="btn btn-quiet cmap-iconbtn" href="#plan-settings-modal" data-open-modal="plan-settings-modal" aria-haspopup="dialog" aria-label="Plan settings" title="Plan settings">{{template "cmap-ico-cog"}}</a><span class="cmap-tip cmap-tip-fit" aria-hidden="true"><span class="cmap-tip-note">Plan settings</span></span></span>
     {{with .SkillsJudge}}<span class="cmap-skillglyph plan-skillglyph {{if and .Known .CanBuild}}ok{{else}}bad{{end}} cmap-has-tip" role="img" aria-label="{{.Heading}} {{if and .Known .CanBuild}}All skills covered.{{else}}Some skills missing.{{end}}" tabindex="0">{{template "cmap-ico-skills"}}<span class="cmap-skillbadge" aria-hidden="true">{{if and .Known .CanBuild}}✓{{else}}✕{{end}}</span><span class="cmap-tip" aria-hidden="true">{{if not .Known}}<span class="cmap-tip-note">{{.Note}}</span>{{else if .CanBuild}}<span class="cmap-tip-note">{{.Tip}}</span>{{else}}{{if .Note}}<span class="cmap-tip-note">{{.Note}}</span>{{end}}<span class="cmap-tip-head">Missing skills</span><ul>{{range .Lines}}{{if not .OK}}<li>{{.Text}}</li>{{end}}{{end}}</ul>{{end}}</span></span>{{end}}
   </span>
 </div>
 {{if .StockNote}}<p class="plan-stocknote"><small>{{.StockNote}}</small></p>{{end}}
 
-<form method="get" action="/planner/" id="plan-form">
+{{/* novalidate: a box past its limit in a closed dialog would stop the
+     browser submitting with nothing to show for it. The server holds
+     every figure to its limits instead and shows the one it used. */}}
+<form method="get" action="/planner/" id="plan-form" novalidate>
   {{/* The shell lifts .modal-backdrop dialogs to the body, out of
        this form. Every control inside the two dialogs therefore
        carries form="plan-form": the explicit association keeps it
        a listed control of this form wherever the dialog sits, so
        its value submits and its buttons still submit the form. */}}
   <input type="hidden" name="product" value="{{.ProductTypeID}}">
+  {{with .Meta}}{{if .InputBuy}}<input type="hidden" name="input_mode" value="buy">{{end}}{{if .OutputBuy}}<input type="hidden" name="output_mode" value="buy">{{end}}{{end}}
+  <input type="hidden" name="save" value="1">
   <div class="modal-backdrop" id="plan-settings-modal" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="plan-settings-title">
-      <div class="modal-head"><h2 id="plan-settings-title">Plan settings</h2><button type="button" class="modal-close" id="plan-settings-close" aria-label="Close">×</button></div>
-      <p class="plan-setnote"><small>Runs, pricing basis and facility for this plan. Everything recalculates from these.</small></p>
+      <div class="modal-head"><h2 id="plan-settings-title">Plan settings</h2><a class="modal-close" href="#plan-form" data-close-modal autofocus aria-label="Close">×</a></div>
+      <p class="plan-setnote"><small>Runs, pricing basis and facility for this plan. Slots and skill time factor follow the pilot's skills until you change them. Empty the box to go back. Splitting long jobs uses the slots of everyone picked under Judge as.</small></p>
       <div class="plan-settings-fields plan-setgrid">
         <label class="plan-setcell"><span>Runs</span><input type="number" name="runs" form="plan-form" value="{{.Runs}}" min="1"></label>
-        {{if .JudgeOptions}}<span class="plan-setcell judge-wrap"><span>Judge as</span><input type="text" id="judge-q" value="{{.JudgeLabel}}" data-judge-current="{{.JudgeLabel}}" placeholder="Everyone together" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="judge-suggest" aria-autocomplete="list" aria-label="Judge as which character"><span id="judge-suggest" class="charselector-dropdown" hidden>{{range .JudgeOptions}}<button type="submit" name="judge" form="plan-form" value="{{.Value}}" class="charselector-option{{if .Selected}} active{{end}}"{{if .Selected}} aria-current="true"{{end}} data-judge-pick>{{.Label}}</button>{{end}}</span></span>{{end}}
+        <label class="plan-setcell"><span>Judge as</span><select name="judge" form="plan-form" data-autosubmit>
+          {{template "options" .JudgeOptions}}
+        </select></label>
         <label class="plan-setcell"><span>Market</span><span class="market-wrap"><input type="text" id="plan-market-q" value="{{if ne .Market "guide"}}{{.MarketName}}{{end}}" placeholder="The Forge" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="plan-market-suggest" aria-autocomplete="list" aria-label="Sell market region"><input type="hidden" name="market" form="plan-form" id="market-value" value="{{.Market}}"><span id="plan-market-suggest" class="charselector-dropdown" hidden></span></span></label>
         {{if .Meta}}<label class="plan-setcell"><span>Build system</span><span class="sys-wrap"><input type="text" id="system-q" name="system" form="plan-form" value="{{.SystemName}}"{{if .SavedStructure}} disabled{{end}} placeholder="Jita" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="system-suggest" aria-autocomplete="list" aria-label="Build system"><span id="system-suggest" class="charselector-dropdown" hidden></span></span></label>
         {{$saved := .SavedStructure}}<label class="plan-setcell"><span>Structure</span><select name="structure" form="plan-form">
@@ -103,8 +69,8 @@
           <option value="35825"{{if and (not $saved) (eq .StructureID 35825)}} selected{{end}}>Raitaru</option>
           <option value="35826"{{if and (not $saved) (eq .StructureID 35826)}} selected{{end}}>Azbel</option>
           <option value="35827"{{if and (not $saved) (eq .StructureID 35827)}} selected{{end}}>Sotiyo</option>
-          {{if .SavedStructures}}<optgroup label="My Structures">{{range .SavedStructures}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</optgroup>{{end}}
-          {{if .CorpStructures}}<optgroup label="Corp Structures">{{range .CorpStructures}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</optgroup>{{end}}
+          {{if .SavedStructures}}<optgroup label="My Structures">{{template "options" .SavedStructures}}</optgroup>{{end}}
+          {{if .CorpStructures}}<optgroup label="Corp Structures">{{template "options" .CorpStructures}}</optgroup>{{end}}
         </select></label>
         <label class="plan-setcell"><span>Rigs</span><select name="rig" form="plan-form"{{if .SavedStructure}} disabled{{end}}>
           <option value=""{{if eq .RigTier ""}} selected{{end}}>No rigs</option>
@@ -117,96 +83,113 @@
           <option value=""{{if not .AlphaClone}} selected{{end}}>No (Omega)</option>
           <option value="1"{{if .AlphaClone}} selected{{end}}>Yes (+0.25% job tax)</option>
         </select></label>
-        <label class="plan-setcell"><span>Slots</span><input type="number" name="slots" form="plan-form" value="{{.Meta.Slots}}" min="1" max="20"></label>
+        <label class="plan-setcell"><span>Your assets</span><select name="hangar" form="plan-form">
+          <option value="1"{{if .CountAssets}} selected{{end}}>Use what I own</option>
+          <option value="0"{{if not .CountAssets}} selected{{end}}>Don't count them</option>
+        </select></label>
+        <label class="plan-setcell"><span>Slots</span><input type="number" name="slots" form="plan-form" value="{{.Meta.Slots}}" data-own="{{.Meta.Crew.OwnSlots}}" min="1" max="{{.Meta.Crew.MaxSlots}}"></label>
+        <label class="plan-setcell"><span>Long jobs</span><select name="split" form="plan-form">
+          <option value=""{{if not .Meta.Split}} selected{{end}}>One slot each</option>
+          <option value="1"{{if .Meta.Split}} selected{{end}}>Split over all slots</option>
+        </select></label>
         <label class="plan-setcell"><span>Reaction products</span><select name="react" form="plan-form">
           <option value=""{{if not .Reactions.On}} selected{{end}}>Buy them</option>
           <option value="1"{{if .Reactions.On}} selected{{end}}>React in-house</option>
         </select></label>
-        <label class="plan-setcell"><span>Reaction slots</span><input type="number" name="rslots" form="plan-form" value="{{.Meta.RxSlots}}" min="1" max="11"></label>
+        <label class="plan-setcell"><span>Reaction slots</span><input type="number" name="rslots" form="plan-form" value="{{.Meta.RxSlots}}" data-own="{{.Meta.Crew.OwnRxSlots}}" min="1" max="{{.Meta.Crew.MaxRxSlots}}"></label>
         <label class="plan-setcell"><span>Reaction facility</span><select name="rfac" form="plan-form">
-          {{range .Reactions.Facilities}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
-        </select></label>{{end}}
-        <label class="plan-setcell"><span>Time factor</span><input type="text" name="timef" form="plan-form" placeholder="auto"></label>
+          {{template "options" .Reactions.Facilities}}
+        </select></label>
+        <label class="plan-setcell"><span>Skill time factor</span><input type="number" name="timef" form="plan-form" value="{{printf "%.2f" .Meta.Crew.TimeFactor}}" data-own="{{printf "%.2f" .Meta.Crew.OwnTimeFactor}}" min="0.05" max="1" step="0.01"></label>{{end}}
       </div>
       <p class="plan-setactions"><button type="submit" form="plan-form">Recalculate</button></p>
     </div>
   </div>
-  {{if .MEInputs}}<div class="modal-backdrop" id="me-modal" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="me-modal-title">
-      <div class="modal-head"><h2 id="me-modal-title">Blueprint ME</h2><button type="button" class="modal-close" id="me-close" aria-label="Close">×</button></div>
+  <div class="modal-backdrop" id="me-modal" hidden>
+    <div class="modal me-modal controls-sm" role="dialog" aria-modal="true" aria-labelledby="me-modal-title">
+      <div class="modal-head"><h2 id="me-modal-title">Blueprint ME/TE</h2><a class="modal-close" href="#plan-form" data-close-modal autofocus aria-label="Close">×</a></div>
+      <p class="plan-setnote"><small>{{.BlueprintNote}}</small></p>
       <div id="me-fields">
-        <p class="me-summary">{{.MESummary}}</p>
-        <p><label>Set all to: <input type="number" id="me-setall" min="0" max="10" size="3"></label>
-        <button type="button" id="me-apply">Apply</button></p>
-        <div class="me-grid">{{range .MEInputs}}<label class="me-cell" title="Material efficiency for the blueprint behind {{.Label}}" data-me-src="{{.Source}}"><span class="me-name">{{.Label}}</span>&nbsp;ME <input type="number" name="{{.FieldName}}" form="plan-form" value="{{.Value}}" min="0" max="10" size="3"></label>{{end}}</div>
+        <div class="me-row me-cols" aria-hidden="true"><span>Blueprint</span><span>ME</span><span>TE</span></div>
+        <div class="me-row me-all"><strong>Set all to</strong>
+          <input type="number" id="me-all" name="me" form="plan-form" value="{{.SetME}}" min="0" max="10" aria-label="Set every ME to">
+          <input type="number" id="te-all" name="te" form="plan-form" value="{{.SetTE}}" min="0" max="20" aria-label="Set every TE to"></div>
+        {{range .Blueprints}}{{if .Name}}<details class="l-group"{{if .Open}} open{{end}}><summary>{{.Name}} <small>{{len .Rows}}</small></summary>{{range .Rows}}{{template "plan-bp-row" .}}{{end}}</details>
+        {{else}}{{range .Rows}}{{template "plan-bp-row" .}}{{end}}{{end}}{{end}}
       </div>
+      <p class="plan-setactions"><button type="button" class="btn btn-quiet" id="me-reset">Reset</button> <button type="submit" form="plan-form">Recalculate</button></p>
     </div>
-  </div>{{end}}
+  </div>
 </form>
 </section>
 
 {{if .Meta}}
 <div class="l-stack bpl-plan" id="plan" data-plan="1">
-<div class="l-tiles bpl-tiles">
+<div class="l-tiles l-tiles--money">
   <div class="l-stat"><span class="l-stat-label">Landed cost</span><span class="l-stat-value" id="plan-landed">{{.HdrLanded}}</span><span class="l-stat-sub" id="plan-landed-sub">{{.HdrLandedSub}}</span></div>
-  <div class="l-stat"><span class="l-stat-label">Market value</span><span class="l-stat-value" id="plan-value">{{.HdrValue}}</span><span class="l-stat-sub">reference sell price</span></div>
-  <div class="l-stat"><span class="l-stat-label">Projected margin</span><span class="l-stat-value{{if .HdrProfitCls}} {{.HdrProfitCls}}{{end}}" id="plan-margin">{{.HdrMargin}}</span><span class="l-stat-sub{{if .HdrProfitCls}} {{.HdrProfitCls}}{{end}}" id="plan-margin-sub">{{.HdrMarginSub}}</span></div>
+  <div class="l-stat"><span class="l-stat-label">Market value</span><span class="l-stat-value" id="plan-value">{{.HdrValue}}</span><span class="l-stat-sub">{{.Meta.ValueBasis}}</span></div>
+  {{$tone := signClass .HdrMargin}}{{if and .Meta.ValueWarning (gt .Meta.Optimized.Profit 0)}}{{$tone = "warn"}}{{end}}
+  <a class="l-stat bd-tile{{if eq $tone "warn"}} warn{{end}}" id="plan-margin-tile" href="#profit-lines" data-open-modal="profit-breakdown"><span class="l-stat-label">Projected margin <span class="bd-cue">Breakdown</span></span><span class="l-stat-value {{$tone}}" id="plan-margin">{{.HdrMargin}}</span><span class="l-stat-sub {{$tone}}" id="plan-margin-sub">{{.HdrMarginSub}}</span></a>
   <div class="l-stat"><span class="l-stat-label">Elapsed time</span><span class="l-stat-value" id="plan-elapsed">{{.HdrElapsed}}</span><span class="l-stat-sub" id="plan-elapsed-sub">{{.HdrElapsedSub}}</span></div>
 </div>
 <section class="l-panel bpl-work">
-  <div class="plan-tabs" role="tablist" aria-label="Plan views">
-    <button type="button" role="tab" data-plan-tab="tree" aria-selected="true">Build tree</button>
-    <button type="button" role="tab" data-plan-tab="time" aria-selected="false">Timeline</button>
-    <button type="button" role="tab" data-plan-tab="buy" aria-selected="false">Buy list</button>
-    <button type="button" role="tab" data-plan-tab="cost" aria-selected="false">Cost flow</button>
-    <span class="plan-legend"><small><i class="plan-dot plan-build"></i> build <i class="plan-dot plan-buy"></i> buy <i class="plan-dot plan-have"></i> covered <i class="plan-dot plan-risk"></i> bottleneck <i class="plan-dot plan-crit"></i> selected / critical</small></span>
+  <div class="l-tabbar" role="tablist" aria-label="Plan views" data-tabs hidden>
+    <button type="button" role="tab" id="plan-tree-tab" aria-controls="plan-tree" aria-selected="true">Build tree</button>
+    <button type="button" role="tab" id="plan-time-tab" aria-controls="plan-time" aria-selected="false">Timeline</button>
+    <button type="button" role="tab" id="plan-buy-tab" aria-controls="plan-buy" aria-selected="false">Buy list</button>
+    <button type="button" role="tab" id="plan-cost-tab" aria-controls="plan-cost" aria-selected="false">Cost flow</button>
   </div>
+  <p class="cmap-legend"><span><i class="cmap-key cmap-key--build"></i>build</span> <span><i class="cmap-key cmap-key--buy"></i>buy</span> <span><i class="cmap-key cmap-key--have"></i>covered</span> <span><i class="cmap-key cmap-key--risk"></i>bottleneck</span> <span><i class="cmap-key cmap-key--pick"></i>selected / critical</span></p>
   <div class="plan-toolbar">
-    <p class="plan-verdict {{.VerdictCls}}" id="plan-verdict">{{.VerdictText}}</p>
+    <p class="plan-verdict {{.Meta.Optimized.VerdictCls}}" id="plan-verdict">{{.Meta.Optimized.Verdict}}</p>
     <div class="plan-toolbar-act">
-      <div class="plan-presets" role="group" aria-label="Scenario">
-        <button type="button" class="chip" data-plan-preset="optimized" aria-pressed="true">Optimized</button>
-        <button type="button" class="chip" data-plan-preset="full" aria-pressed="false">Full build</button>
-        <button type="button" class="chip" data-plan-preset="buycomp" aria-pressed="false">Buy components</button>
+      <div class="l-seg" role="group" aria-label="Scenario">
+        <button type="button" class="on" data-plan-preset="optimized" aria-pressed="true">Optimized</button>
+        <button type="button" data-plan-preset="full" aria-pressed="false">Full build</button>
+        <button type="button" data-plan-preset="buycomp" aria-pressed="false">Buy components</button>
       </div>
-      <div class="plan-tools"><button type="button" class="btn btn-quiet small" data-sheet-open="plan-insp-sheet" hidden>Inspector</button><span class="plan-expand"><button type="button" class="chip" data-plan-expand-all>Expand all</button><button type="button" class="chip" data-plan-collapse-all>Collapse all</button></span></div>
+      <div class="plan-tools"><button type="button" class="btn btn-quiet" data-plan-expand-all>Expand all</button><button type="button" class="btn btn-quiet" data-plan-collapse-all>Collapse all</button></div>
     </div>
   </div>
-  <div id="plan-tab-tree" role="tabpanel">
-    <div class="plan-treecols"><div id="plan-map">{{if .ChainMap}}{{template "chain-map" .ChainMap}}{{else}}<p><small>Loading the decision map…</small></p>{{end}}</div><aside class="plan-insp" id="plan-insp-sheet" data-narrow="sheet" data-sheet-title="Node inspector"><div id="plan-inspector" aria-live="polite"></div></aside></div>
-    <p class="field-hint plan-nodehint">Double-click to expand/collapse a node</p>
+  <div id="plan-tree" role="tabpanel" aria-labelledby="plan-tree-tab">
+    <div class="l-console plan-console" data-depth="1">
+      <div class="l-panes l-panes--bare">
+        <div class="l-pane l-pane--main">
+          <div id="plan-map">{{if .ChainMap}}{{template "chain-map" .ChainMap}}{{else}}<p><small>Loading the decision map…</small></p>{{end}}</div>
+          <p class="field-hint plan-nodehint">Click a part to show what it needs. Double-click to expand or collapse it.</p>
+        </div>
+        <aside class="l-pane l-pane--insp insp plan-insp" aria-label="Selected part">
+          <div class="l-pane-bar"><a class="l-back" href="#plan-map" data-plan-insp-close>Build tree</a><a class="l-close" href="#plan-map" data-plan-insp-close aria-label="Close the part">&#10005;</a></div>
+          <div id="plan-inspector" aria-live="polite"></div>
+        </aside>
+        <a class="l-scrim" href="#plan-map" data-plan-insp-close aria-label="Close the part" tabindex="-1"></a>
+      </div>
+    </div>
   </div>
-  <div id="plan-tab-time" role="tabpanel" hidden><div id="plan-gantt"><p><small>Loading the schedule…</small></p></div></div>
-  <div id="plan-tab-buy" role="tabpanel" hidden><div id="plan-buylist"></div><div id="plan-hubsplit"></div></div>
-  <div id="plan-tab-cost" role="tabpanel" hidden><div id="plan-fall"></div></div>
+  <div id="plan-time" role="tabpanel" aria-labelledby="plan-time-tab" hidden>
+    <p class="plan-split"><small>{{if .Meta.Split}}Long jobs are split over all slots. Each job needs its own blueprint.{{else}}Every part runs as one job in one slot.{{end}}</small>
+      <button type="submit" form="plan-form" class="btn btn-quiet" id="plan-split" value="{{if not .Meta.Split}}1{{end}}">{{if .Meta.Split}}Use one slot each{{else}}Split long jobs{{end}}</button></p>
+    <div id="plan-gantt"><p><small>Loading the schedule…</small></p></div>
+  </div>
+  <div id="plan-buy" role="tabpanel" aria-labelledby="plan-buy-tab" hidden><div id="plan-buylist"></div><div id="plan-hubsplit"></div></div>
+  <div id="plan-cost" role="tabpanel" aria-labelledby="plan-cost-tab" hidden><div id="plan-fall"></div></div>
   <noscript><p class="field-hint">The decision map above works without JavaScript; the interactive tabs, timeline and cost flow need JavaScript.</p></noscript>
   {{if .Payload}}<script type="application/json" id="plan-data">{{.Payload}}</script>{{end}}
 </section>
 <p class="field-hint plan-basis">{{.Meta.PricesNote}}</p>
+{{template "profit-breakdown" .Breakdown}}
 </div>
 {{end}}
 
-{{with .Verdict}}
-<section class="l-panel bpl-verdict">
-<h3>{{.Heading}}</h3>
-<p class="field-hint bpl-verdict-sub">Cash view of the full build: every buildable part built, stock on hand used first. The figures above follow the scenario you pick.</p>
-<div class="tw"><table class="bpl-verdict-table">
-  <tbody>
-    <tr><th>Materials to buy (after stock on hand)</th><td class="num">{{if .Cost}}{{.Cost}}{{else}}-{{end}}</td></tr>
-    <tr><th>Job fees</th><td class="num">{{if .Fees}}{{.Fees}}{{else}}-{{end}}</td></tr>
-    <tr><th>Sell value of what comes out</th><td class="num">{{if .SellValue}}{{.SellValue}}{{else}}-{{end}}</td></tr>
-    {{if .Profit}}<tr><th>Profit before fees</th><td class="num">{{.Profit}}</td></tr>{{end}}
-    {{if .ProfitAfterFees}}<tr><th>Profit after fees</th><td class="num {{.AfterFeesCls}}">{{.ProfitAfterFees}}</td></tr>{{end}}
-    {{if .ProfitPerRun}}<tr><th>Profit per run</th><td class="num">{{.ProfitPerRun}}{{if .MarginPct}} ({{.MarginPct}}){{end}}</td></tr>{{end}}
-  </tbody>
-</table></div>
-{{if .Note}}<p class="field-hint bpl-verdict-note">{{.Note}}</p>{{end}}
-</section>
-{{end}}
 </div>
 
 {{end}}
 {{end}}
 </div>
 {{end}}
+{{end}}
+
+{{define "plan-bp-row"}}<div class="me-row"><span class="me-name">{{.Product}}{{if .Owned}} <small>yours</small>{{end}}</span>
+  <input type="number" name="me_{{.ID}}" form="plan-form" value="{{.ME}}" data-own="{{.Own.ME}}" data-all="me-all" min="0" max="10" aria-label="ME for {{.Product}}">
+  <input type="number" name="te_{{.ID}}" form="plan-form" value="{{.TE}}" data-own="{{.Own.TE}}" data-all="te-all" min="0" max="20" aria-label="TE for {{.Product}}"></div>
 {{end}}

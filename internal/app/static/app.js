@@ -1,7 +1,7 @@
 // EveSynapse progressive enhancements. Everything here only ever
-// *adds* behavior: with JavaScript disabled the pages render and
-// work exactly as before (the nav is <details>-driven, the market
-// form submits, panels are simply unfolded).
+// *adds* behavior: the pages render and work with JavaScript
+// disabled (the nav is <details>-driven, the market form submits,
+// panels are simply unfolded).
 (function () {
   "use strict";
 
@@ -20,6 +20,13 @@
         fn((ev.detail && ev.detail.root) || document);
       });
     },
+    // whileHere listens on window or document until the page leaves.
+    // Those two outlive it, and a listener left on them keeps the
+    // whole old page in memory.
+    whileHere: function (target, type, fn) {
+      target.addEventListener(type, fn);
+      document.addEventListener("evesynapse:content-will-swap", function () { target.removeEventListener(type, fn); }, { once: true });
+    },
     // iskCompact mirrors Go's humanize.ISKCompact, the one compact
     // ISK form: "312.40 M", "1.27 B", "940.00 K" (a no-break space
     // before the unit); whole under 1,000.
@@ -36,30 +43,75 @@
       }
       return neg && out !== "0" ? "-" + out : out;
     },
+    // panes is how many panes a console shows side by side: 1 is the
+    // phone's form, 0 no console. layout.css sets it per width.
+    panes: function (con) {
+      var panes = con && con.querySelector(".l-panes");
+      return panes ? parseInt(getComputedStyle(panes).getPropertyValue("--l-mode"), 10) || 1 : 0;
+    },
+    // copyText puts text on the clipboard; where the browser shuts the
+    // clipboard it copies from a hidden field, inside the open dialog
+    // if there is one (the page behind it can't take the focus).
     copyText: function (text, onDone, onFail) {
       var ok = function () { if (onDone) onDone(); };
-      var fb = function () {
-        if (onFail) { onFail(); return; }
-        var ta = document.createElement("textarea");
+      var byHand = function () {
+        var ta = document.createElement("textarea"), done = false;
         ta.value = text;
         ta.setAttribute("readonly", "");
         ta.className = "visually-hidden";
-        document.body.appendChild(ta);
+        (document.querySelector("dialog[open]") || document.body).appendChild(ta);
         ta.select();
-        try { document.execCommand("copy"); } catch (e) {}
+        try { done = document.execCommand("copy"); } catch (e) { /* no way left */ }
         ta.remove();
-        ok();
+        if (done) ok();
+        else if (onFail) onFail();
       };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(ok, fb);
-      } else {
-        fb();
-      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, byHand);
+      else byHand();
+    },
+    // ask puts a question over the page before something is lost: its
+    // title, a sentence under it (text) and the button that goes ahead
+    // (yes). go runs on that button only: No, Escape and a click outside
+    // change nothing.
+    ask: function (q, go) {
+      var box = document.createElement("dialog");
+      box.className = "modal ask";
+      box.setAttribute("closedby", "any");
+      box.setAttribute("aria-labelledby", "ask-title");
+      box.innerHTML = '<h1 id="ask-title" class="l-keepcase"></h1><p class="prose"></p>' +
+        '<form method="dialog"><button class="btn" autofocus></button><button class="btn btn-danger" value="yes"></button></form>';
+      box.querySelector("h1").textContent = q.title;
+      box.querySelector("p").textContent = q.text || "";
+      var buttons = box.querySelectorAll("button");
+      buttons[0].textContent = q.no || "No";
+      buttons[1].textContent = q.yes;
+      box.addEventListener("close", function () {
+        box.remove();
+        if (box.returnValue === "yes") go();
+      });
+      // A browser without closedby: a click beside the box lands on it.
+      box.addEventListener("click", function (ev) {
+        var r = box.getBoundingClientRect();
+        if (ev.target === box && (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom)) box.close();
+      });
+      document.body.appendChild(box);
+      box.showModal();
+    },
+    // esc makes text safe inside markup a script writes.
+    esc: function (s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+      });
     }
   };
   function onContentReady(fn) {
     window.EveSynapseContent.onReady(fn);
   }
+  // The first page as the server sent it, read before any widget
+  // changes it: Back restores the page from this (swap.js), and the
+  // widgets set it up again.
+  var firstMain = document.getElementById("main-content");
+  window.EveSynapseContent.firstMain = firstMain ? firstMain.innerHTML : "";
 
   // --- Opening EveSynapse Axon ---------------------------------
   // Axon links go to evesynapse-axon://open, which Axon registers on
@@ -108,7 +160,7 @@
   // meta tag in the head says whether this signed-in load carried
   // one ("stored") or the account has none yet ("none"). Stored:
   // mirror the rendered values into localStorage, which stays
-  // boot.js's pre-paint cache and the signed-out behaviour. None:
+  // boot.js's pre-paint cache and the signed-out behavior. None:
   // adopt this browser's local choice into the account, unless the
   // local copy is itself a mirror of another account's theme
   // (evesynapse-theme-src), which must never bleed across accounts.
@@ -200,6 +252,9 @@
   // hides it and gives the focus back. A click on the backdrop
   // itself, on any [data-close-modal] inside, or Escape closes the
   // topmost one; opts.onClose runs on every close, however it came.
+  // A button or link with data-open-modal="<id>" opens that one. Many of
+  // them can share a window: whatever in it carries
+  // data-from-opener="<attribute>" takes that attribute of the one pressed.
   var modalStack = [];
   function modalIndex(el) {
     for (var i = modalStack.length - 1; i >= 0; i--) if (modalStack[i].el === el) return i;
@@ -239,33 +294,22 @@
     },
     isOpen: function (el) { return modalIndex(el) >= 0; }
   };
+  function fromOpener(box, opener) {
+    box.querySelectorAll("[data-from-opener]").forEach(function (el) {
+      var given = opener.getAttribute(el.getAttribute("data-from-opener")) || "";
+      if ("value" in el) el.value = given; else el.textContent = given;
+    });
+  }
   document.addEventListener("click", function (ev) {
     var t = ev.target;
     if (!t || !t.classList) return;
-    var themeOpener = t.closest && t.closest("[data-open-theme-modal]");
-    if (themeOpener) {
-      var themeModal = document.getElementById("theme-modal");
-      var pop = themeOpener.closest("details");
-      if (pop) pop.removeAttribute("open");
-      if (themeModal) EveSynapseModal.open(themeModal);
-      return;
-    }
-    var vizOpener = t.closest && t.closest("[data-open-viz-modal]");
-    if (vizOpener) {
-      var vizModal = document.getElementById("viz-settings-modal");
-      if (vizModal) EveSynapseModal.open(vizModal);
-      return;
-    }
-    var countedOpener = t.closest && t.closest("[data-open-counted-modal]");
-    if (countedOpener) {
-      var countedModal = document.getElementById("counted-modal");
-      if (countedModal) { EveSynapseModal.open(countedModal); ev.preventDefault(); }
-      return;
-    }
-    var campOpener = t.closest && t.closest("[data-open-camp-modal]");
-    if (campOpener) {
-      var campModal = document.getElementById("camp-modal");
-      if (campModal) EveSynapseModal.open(campModal);
+    var opener = t.closest && t.closest("[data-open-modal]");
+    var opened = opener && document.getElementById(opener.getAttribute("data-open-modal"));
+    if (opened) {
+      ev.preventDefault();
+      if (opener.getAttribute("role") === "menuitem") opener.closest("details").open = false;
+      fromOpener(opened, opener);
+      EveSynapseModal.open(opened);
       return;
     }
     var simOpener = t.closest && t.closest("[data-open-ship-sim]");
@@ -276,10 +320,13 @@
     if (t.classList.contains("modal-backdrop")) { EveSynapseModal.close(t); return; }
     var closer = t.closest && t.closest("[data-close-modal]");
     var box = closer && closer.closest(".modal-backdrop");
-    if (box) EveSynapseModal.close(box);
+    if (!box) return;
+    if (closer.href) ev.preventDefault();
+    EveSynapseModal.close(box);
   });
   document.addEventListener("keydown", function (ev) {
     if (ev.key !== "Escape" || !modalStack.length || ev.defaultPrevented) return;
+    if (document.querySelector("dialog[open]")) return; // a question over it closes first
     ev.preventDefault();
     EveSynapseModal.close(modalStack[modalStack.length - 1].el);
   });
@@ -444,8 +491,8 @@
   // always in the row. Should the active tab ever be found in
   // the panel anyway, the More button takes its label and its
   // active styling until a layout puts it back. Widening the
-  // row restores folded tabs. Without JS nothing changes: the
-  // More element stays hidden and the strips render as before.
+  // row restores folded tabs. Without JS the More
+  // element stays hidden and the strip shows every tab.
   //
   // Pure: given each tab's width in row order, the active tab's
   // index (-1 for none), the row's inner width, the More
@@ -1327,71 +1374,28 @@
     sheetQuery.addEventListener("change", function () { layoutPhoneSheets(document); });
   }
 
-  // --- Collapsible sections -----------------------------------
-  // Folding lives at the smallest sensible unit on each page:
-  //   - .foldable sections (the h2/h3 blocks inside a page panel)
-  //     fold independently, section by section;
-  //   - .card widgets fold whole (Home widgets, Sync cards);
-  //   - the page .panel itself folds whole only when it wraps no
-  //     .foldable section and no cards, single-block pages like
-  //     Killmails or Wars, where the whole window IS the section.
-  // Sections marked data-fold="closed" start folded; that state
-  // is applied here, on load, so with JavaScript disabled every
-  // section is simply visible, folding is pure enhancement and
-  // nothing is ever hidden in the raw markup.
-  function setFolded(container, btn, folded) {
-    container.classList.toggle("folded", folded);
-    btn.textContent = folded ? "+" : "–"; // + when folded, en dash to fold
-    btn.setAttribute("aria-expanded", folded ? "false" : "true");
-    btn.setAttribute("aria-label", folded ? "Expand section" : "Collapse section");
-  }
-
-  function addFold(container, heading) {
-    if (!container || !heading) return;
-    if (heading.querySelector(":scope > .foldbtn")) return;
-    var btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "foldbtn";
-    btn.addEventListener("click", function () {
-      setFolded(container, btn, !container.classList.contains("folded"));
-    });
-    heading.appendChild(btn);
-    container.classList.add("has-fold");
-    setFolded(container, btn, container.getAttribute("data-fold") === "closed");
-  }
-
-  // Fold buttons are added per node, so re-running over fresh
-  // swapped markup is safe; the old nodes (and their buttons)
-  // are discarded with the swap.
-  function initFolds(root) {
-    var foldables = root.querySelectorAll(".foldable");
-    for (var i = 0; i < foldables.length; i++) {
-      // data-fold="never": keep the foldable section styling but
-      // don't offer a fold button (Issue 17).
-      if (foldables[i].getAttribute("data-fold") === "never") continue;
-      addFold(foldables[i], foldables[i].querySelector(":scope > h2, :scope > h3"));
-    }
-
-    var cards = root.querySelectorAll(".card");
-    for (var j = 0; j < cards.length; j++) {
-      // Home modules expand instead of folding (see Expanders).
-      if (cards[j].closest(".home-grid")) continue;
-      // data-fold="never" on a card: one window that is the page (the
-      // sign-up question), nothing to fold.
-      if (cards[j].getAttribute("data-fold") === "never") continue;
-      addFold(cards[j], cards[j].querySelector(":scope > h2, :scope > h3"));
-    }
-  }
-  onContentReady(initFolds);
-  initFolds(document);
-
   // --- Confirmed forms ------------------------------------------
-  // A form carrying data-confirm asks before it submits (CSP rules
-  // out inline handlers). Delegated, so swapped pages need nothing.
+  // A form carrying data-confirm asks before it submits: its first
+  // question is the title, the rest the sentence under it, and the
+  // pressed button's words go on the button that goes ahead. Delegated,
+  // so swapped pages need nothing. Without JavaScript the form submits.
+  var confirmed = null;
   document.addEventListener("submit", function (ev) {
     var form = ev.target;
     var q = form && form.getAttribute ? form.getAttribute("data-confirm") : null;
-    if (q && !window.confirm(q)) ev.preventDefault();
+    if (!q || form === confirmed) { confirmed = null; return; }
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    var by = ev.submitter;
+    var end = q.indexOf("? ") + 1 || q.length;
+    window.EveSynapseContent.ask({
+      title: q.slice(0, end),
+      text: q.slice(end).trim(),
+      yes: by && (by.textContent.trim() || by.title) || "Yes"
+    }, function () {
+      confirmed = form;
+      form.requestSubmit(by);
+    });
   }, true);
 
   // --- Tabs ----------------------------------------------------
@@ -1400,7 +1404,10 @@
   // Here the list appears, one panel shows at a time, and the
   // container gets .tabs-on so the CSS can drop the per-panel
   // headings the tabs now carry. Arrow keys move along the list; a
-  // URL hash naming a panel, or anything inside one, opens it.
+  // URL hash naming a panel, or anything inside one, opens it. A tab
+  // the reader picked stays open while the page's address keeps its
+  // path: for another corporation, character or page of rows. On a list
+  // marked data-tabs="served" the answer to a form decides instead.
   //
   // Link tabs (data-tabs-param, the "ui-tabbar" partial) render
   // visible with the server's choice of panel already showing, each
@@ -1409,7 +1416,9 @@
   // tab's address into the location bar, so the tab can be shared,
   // with no reload. A modified click still opens the link.
   var tabLists = [];
+  var pickedTabs = { path: "", panels: {} };
   function initTabs(root) {
+    if (pickedTabs.path !== window.location.pathname) pickedTabs = { path: window.location.pathname, panels: {} };
     var lists = root.querySelectorAll("[data-tabs]");
     for (var i = 0; i < lists.length; i++) setupTabs(lists[i]);
   }
@@ -1428,12 +1437,27 @@
     }
     return null;
   }
+  // carryPick writes a link list's pick into the links of the page's
+  // other link lists, so a tab opened there keeps it.
+  function carryPick(list, picked) {
+    var param = list.getAttribute("data-tabs-param"), value = picked.searchParams.get(param);
+    tabLists.forEach(function (l) {
+      if (l.list === list || !l.list.hasAttribute("data-tabs-param")) return;
+      l.tabs.forEach(function (t) {
+        var to = new URL(t.getAttribute("href"), window.location.href);
+        if (value) to.searchParams.set(param, value);
+        else to.searchParams.delete(param);
+        t.setAttribute("href", to.pathname + to.search);
+      });
+    });
+  }
   function setupTabs(list) {
     if (list.getAttribute("data-tabs-ready")) return;
     list.setAttribute("data-tabs-ready", "1");
     var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
     if (!tabs.length) return;
     var linked = list.hasAttribute("data-tabs-param");
+    var served = linked || list.getAttribute("data-tabs") === "served";
     function panelOf(tab) { return document.getElementById(tab.getAttribute("aria-controls")); }
     function select(tab, focus, share) {
       tabs.forEach(function (t) {
@@ -1443,10 +1467,17 @@
         var p = panelOf(t);
         if (p) p.hidden = !on;
       });
+      // A row that scrolls sideways brings the picked tab into view.
+      if (list.scrollWidth > list.clientWidth) {
+        var row = list.getBoundingClientRect(), at = tab.getBoundingClientRect();
+        list.scrollLeft += Math.max(0, at.right - row.right) + Math.min(0, at.left - row.left);
+      }
       if (focus) tab.focus();
+      if (share) tabs.forEach(function (t) { pickedTabs.panels[t.getAttribute("aria-controls")] = t === tab; });
       if (linked && share && window.history && window.history.replaceState) {
         var u = new URL(tab.getAttribute("href"), window.location.href);
         window.history.replaceState(window.history.state, "", u.pathname + u.search);
+        carryPick(list, u);
       }
     }
     tabLists = tabLists.filter(function (l) { return l.list.isConnected; });
@@ -1471,6 +1502,7 @@
     var start = null;
     var hit = tabForTarget(window.location.hash ? window.location.hash.slice(1) : "");
     if (hit && tabs.indexOf(hit.tab) >= 0) start = hit.tab;
+    if (!start && !served) start = tabs.find(function (t) { return pickedTabs.panels[t.getAttribute("aria-controls")]; });
     if (!start) {
       tabs.forEach(function (t) {
         if (!start && t.getAttribute("aria-selected") === "true") start = t;
@@ -1480,11 +1512,6 @@
     list.hidden = false;
     if (list.parentElement) list.parentElement.classList.add("tabs-on");
     select(start, false, false);
-    // A row that scrolls sideways brings the shown tab into view.
-    if (linked && list.scrollWidth > list.clientWidth) {
-      var over = start.getBoundingClientRect().right - list.getBoundingClientRect().right;
-      if (over > 0) list.scrollLeft += over;
-    }
   }
   onContentReady(initTabs);
   initTabs(document);
@@ -1516,9 +1543,9 @@
   onContentReady(initChartText);
   initChartText(document);
   // A same-page link to a panel, or to anything inside one (a stat
-  // tile pointing at its section), opens that panel too. Shell code: app.js runs once, so
-  // this binds once, and it looks the tab up at the time, so
-  // swapped-in pages need nothing.
+  // tile pointing at its section), opens that panel too. Shell code:
+  // app.js runs once, so this binds once, and it looks the tab up at
+  // the time, so swapped-in pages need nothing.
   window.addEventListener("hashchange", function () {
     var id = window.location.hash ? window.location.hash.slice(1) : "";
     var hit = tabForTarget(id);
@@ -1527,11 +1554,20 @@
     var el = document.getElementById(id);
     if (el && el.scrollIntoView) el.scrollIntoView();
   });
+  // An address that names a fold (details) opens it, on arrival and later.
+  function openNamedFold() {
+    var el = window.location.hash ? document.getElementById(window.location.hash.slice(1)) : null;
+    if (el && el.localName === "details") el.open = true;
+  }
+  onContentReady(openNamedFold);
+  openNamedFold();
+  window.addEventListener("hashchange", openNamedFold);
 
   // --- Expanders -------------------------------------------------
   // One mechanism for every summary/detail pair. A detail block
   // carries data-wmore; its control carries data-expand naming the
-  // block's id. Table rows with a detail row of their own (the fleet
+  // block's id, and data-less when its words change while the block is
+  // open ("Show all 40", "Show fewer"). Table rows with a detail row of their own (the fleet
   // overview) render their control server-side and use the same
   // switch. Without JavaScript nothing is hidden: every detail block
   // simply renders open. Home widgets do not use it: their cards are
@@ -1544,9 +1580,10 @@
       panels[p].setAttribute("data-wmore-ready", "");
     }
     ctrl.setAttribute("aria-expanded", open ? "true" : "false");
-    var owner = ctrl.getAttribute("data-expand-owner");
-    var ownerEl = owner ? document.getElementById(owner) : null;
-    if (ownerEl) ownerEl.classList.toggle("expanded", open);
+    if (ctrl.dataset.less) {
+      ctrl.dataset.more = ctrl.dataset.more || ctrl.textContent;
+      ctrl.textContent = open ? ctrl.dataset.less : ctrl.dataset.more;
+    }
   }
   function bindExpander(ctrl, panels, open) {
     if (ctrl.hasAttribute("data-expand-bound")) return;
@@ -1619,7 +1656,7 @@
       var group = null;
       var groupShown = false;
       var settleGroup = function () {
-        if (group) group.style.display = groupShown ? "" : "none";
+        if (group) group.hidden = !groupShown;
       };
       rows.forEach(function (row) {
         if (row.hasAttribute("data-sort-barrier")) {
@@ -1629,7 +1666,7 @@
           return;
         }
         var ok = !q || rowKey(row).indexOf(q) !== -1;
-        row.style.display = ok ? "" : "none";
+        row.hidden = !ok;
         if (ok) { shown++; groupShown = true; }
       });
       settleGroup();
@@ -1769,7 +1806,7 @@
     box.addEventListener("change", function () {
       for (var i = 0; i < rows.length; i++) {
         var beaten = rows[i].hasAttribute("data-beaten");
-        rows[i].style.display = box.checked && !beaten ? "none" : "";
+        rows[i].hidden = box.checked && !beaten;
       }
     });
   }
@@ -1843,8 +1880,8 @@
   // and watchlist finders, the planner, the skill-plan add box,
   // the Items DB search, and the banner's global search. Each
   // box names its feed (a pool of the one suggestion endpoint)
-  // and what a pick does; without one of them the plain form
-  // still submits exactly as before.
+  // and what a pick does. Without JavaScript the plain form
+  // submits.
   // hitLabel fills a result's type line: a system's security status
   // in its color, then the label text.
   function hitLabel(el, it) {
@@ -1854,9 +1891,50 @@
       sec.textContent = it.sec;
       el.appendChild(sec);
     }
-    el.appendChild(document.createTextNode(it.label || it.sub || ""));
+    el.appendChild(document.createTextNode((it.sec ? " " : "") + (it.label || it.sub || "")));
   }
   window.EveSynapseHitLabel = hitLabel;
+
+  // A box marked data-suggest-list holds names separated by commas. What is
+  // looked up is the one the caret stands in; any other box is one name.
+  function suggestPart(input) {
+    var all = input.value;
+    if (!input.hasAttribute("data-suggest-list")) return { from: 0, to: all.length, text: all.trim() };
+    var at = input.selectionStart === null ? all.length : input.selectionStart;
+    var from = all.slice(0, at).lastIndexOf(",") + 1;
+    var to = all.indexOf(",", at);
+    if (to < 0) to = all.length;
+    return { from: from, to: to, text: all.slice(from, to).trim() };
+  }
+
+  // The names in such a box, and the box with them written back: the last
+  // comma leaves it ready for the next name.
+  function listedNames(input) {
+    return input.value.split(",").map(function (n) { return n.trim(); }).filter(Boolean);
+  }
+  function listNames(input, names) {
+    input.value = names.length ? names.join(", ") + ", " : "";
+  }
+  function sameName(a, b) { return a.toLowerCase() === b.toLowerCase(); }
+
+  // A checkbox with data-adds-to="<box id>" puts its value in the box and
+  // takes it out again, and stays ticked exactly while the box has it.
+  function tickListed(input) {
+    var names = listedNames(input);
+    document.querySelectorAll('[data-adds-to="' + input.id + '"]').forEach(function (tick) {
+      tick.checked = names.some(function (n) { return sameName(n, tick.value); });
+    });
+  }
+  document.addEventListener("change", function (ev) {
+    var input = document.getElementById(ev.target.getAttribute && ev.target.getAttribute("data-adds-to") || "");
+    if (!input) return;
+    var names = listedNames(input).filter(function (n) { return !sameName(n, ev.target.value); });
+    if (ev.target.checked) names.push(ev.target.value);
+    listNames(input, names);
+  });
+  document.addEventListener("input", function (ev) {
+    if (ev.target.hasAttribute("data-suggest-list")) tickListed(ev.target);
+  });
 
   function attachSuggest(input, list, endpoint, onPick) {
     if (!input || !list || !window.fetch) return null;
@@ -1867,7 +1945,7 @@
     var timer = null;
     var retryTimer = null;
     var pendingRetries = 0;
-    var lastQuery = input.value.trim();
+    var lastQuery = suggestPart(input).text;
     var seq = 0;
 
     function isPending(it) {
@@ -1960,7 +2038,7 @@
       }).then(function (resp) {
         return resp.ok ? resp.json() : [];
       }).then(function (rows) {
-        if (reqSeq !== seq || input.value.trim() !== q) return; // closed or typed past this result
+        if (reqSeq !== seq || suggestPart(input).text !== q) return; // closed or typed past this result
         items = Array.isArray(rows) ? rows : [];
         selected = -1;
         paint();
@@ -1986,7 +2064,7 @@
     }
 
     input.addEventListener("input", function () {
-      var q = input.value.trim();
+      var q = suggestPart(input).text;
       if (q === lastQuery) return;
       lastQuery = q;
       if (timer) window.clearTimeout(timer);
@@ -2282,15 +2360,35 @@
     // doctrine pages and the fit browsers. A suggestion that is a
     // link is followed; any other fills the box, and where the box
     // names a hidden field (data-suggest-target) that takes what
-    // was picked, until the box is typed in again.
+    // was picked, until the box is typed in again. A box of several
+    // names (data-suggest-list) gets the pick in place of the name
+    // being typed. With data-suggest-go a pick opens the form's page
+    // with that parameter set to it, beside the form's other fields.
     Array.prototype.forEach.call(root.querySelectorAll("input[data-suggest]"), function (input) {
       var base = input.getAttribute("data-suggest");
       var target = document.getElementById(input.getAttribute("data-suggest-target") || "");
-      if (target) input.addEventListener("input", function () { target.value = ""; });
+      var several = input.hasAttribute("data-suggest-list");
+      var go = input.getAttribute("data-suggest-go");
+      if (several) tickListed(input);
+      else if (target) input.addEventListener("input", function () { target.value = ""; });
       attachSuggest(input, document.getElementById(input.getAttribute("aria-controls")),
         function (q) { return base + (base.indexOf("?") === -1 ? "?" : "&") + "q=" + encodeURIComponent(q); },
         function (it, input) {
           if (it.url) { window.location.href = it.url; return; }
+          if (go) {
+            var asked = new URLSearchParams(new FormData(input.form));
+            asked.delete(input.name);
+            asked.set(go, it.id);
+            window.location.href = input.form.action + "?" + asked;
+            return;
+          }
+          if (several) {
+            var part = suggestPart(input);
+            input.value = input.value.slice(0, part.from) + (it.value || it.name) + input.value.slice(part.to);
+            listNames(input, listedNames(input).filter(function (n, i, all) { return all.findIndex(function (m) { return sameName(m, n); }) === i; }));
+            tickListed(input);
+            return;
+          }
           input.value = it.name;
           if (target) target.value = it.value || it.id;
         });
@@ -2325,15 +2423,6 @@
           form.submit();
         });
     })();
-
-    // Planner: a pick opens that product's plan.
-    attachSuggest(
-      root.querySelector("#planner-q"),
-      root.querySelector("#planner-suggest"),
-      suggestURL("/items/search.json", "planner"),
-      function (it) {
-        window.location.href = "/planner/?product=" + encodeURIComponent(it.id);
-      });
 
     // Skill-plan add box: a pick fills the exact skill name and
     // runs the search, which offers the level picker as usual.
@@ -2534,7 +2623,7 @@
     date.textContent = dot.getAttribute("data-date");
     tip.appendChild(date);
     // Generic rows (the Profit charts): a JSON list of [label, value,
-    // swatch class], each drawn with its series colour.
+    // swatch class], each drawn with its series color.
     var generic = dot.getAttribute("data-tip-rows");
     if (generic) {
       var list = [];
@@ -2890,7 +2979,7 @@
 })();
 
 // --- Fragment pager -------------------------------------------
-// Pager links carrying data-frag-url (pageNav.withFragments) swap only
+// Pager links carrying data-frag-url (module.PageNav.WithFragments) swap only
 // the enclosing [data-frag-root] element with the same element from the
 // fragment endpoint, without reloading the page, and keep the address
 // bar on the link's plain href. Without JS (or on any failure) the link
@@ -3148,22 +3237,6 @@
   startPageSync();
 })();
 
-// A button carrying data-open-modal="<id>" opens that dialog through
-// EveSynapseModal: the create forms (a new doctrine, policy or
-// community) wait behind one. Shell code: bound once, looked up at the
-// time, so swapped-in pages need nothing.
-(function () {
-  "use strict";
-  document.addEventListener("click", function (ev) {
-    var b = ev.target && ev.target.closest ? ev.target.closest("[data-open-modal]") : null;
-    if (!b || !window.EveSynapseModal) return;
-    var el = document.getElementById(b.getAttribute("data-open-modal"));
-    if (!el) return;
-    ev.preventDefault();
-    window.EveSynapseModal.open(el);
-  });
-})();
-
 // The menu section the reader is in, kept for the server
 // (ui_navstate.go): a page listed under two sections, such as
 // Doctrines under Corporation and Fleets, opens in the one the
@@ -3307,10 +3380,9 @@
     syncNavigationControls();
   }
   function closeDrawer(returnFocus) {
-    if (drawerToggle && drawerToggle.checked) {
-      drawerToggle.checked = false;
-      drawerToggle.dispatchEvent(new Event("change", { bubbles: true }));
-    }
+    if (!drawerToggle || !drawerToggle.checked) return;
+    drawerToggle.checked = false;
+    drawerToggle.dispatchEvent(new Event("change", { bubbles: true }));
     if (returnFocus && hamburger) {
       hamburger.focus();
     }
@@ -3346,8 +3418,7 @@
   // in both directions, and Escape still folds a branch (the
   // handler near the top of this file). The wide sidebar and
   // the drawer never see any of this: every handler checks
-  // railActive() first, so their menus open and stay by click
-  // exactly as before.
+  // railActive() first, so their menus open and stay by click.
   var railHoverCloseMs = 150; // crossing the rail→flyout gap must not flicker the flyout shut
   function cancelRailHoverClose(branch) {
     if (branch._railHoverTimer) {
@@ -3614,8 +3685,7 @@
     { name: "Groups", url: "/groups/" },
     { name: "Corporation Settings", url: "/corporations/settings/" },
     { name: "Fleets", url: "/fleets/" },
-    { name: "Fleet Reports", url: "/fleets/reports/" },
-    { name: "Fleet History", url: "/fleets/history/" },
+    { name: "Past Fleets and Reports", url: "/fleets/history/" },
     { name: "Fleet Leaderboards", url: "/fleets/leaderboard/" },
     { name: "Communities", url: "/fleets/communities/" },
     { name: "Killboard", url: "/intel/kills/" },
@@ -4027,7 +4097,7 @@
   // overflow cannot clip it. A list of eight or more choices gets a
   // box to type in that filters them. Touch screens keep the system
   // picker, and so does a select marked data-native. Without
-  // JavaScript the select is the browser's own, as before.
+  // JavaScript the select is the browser's own.
   var SELECT_SEARCH_FROM = 8;
   var finePointer = window.matchMedia ? window.matchMedia('(pointer: fine)') : null;
   var openList = null;
@@ -4270,17 +4340,17 @@
         });
         table.querySelectorAll("." + rowClass).forEach(function (r) {
           var match = !q || (r.getAttribute("data-search") || "").toLowerCase().indexOf(q) >= 0;
-          r.style.display = match ? "" : "none";
+          r.hidden = !match;
         });
         if (!headerClass) return;
         table.querySelectorAll("." + headerClass).forEach(function (h) {
           var next = h.nextElementSibling;
           var hasVisible = false;
           while (next && !next.classList.contains(headerClass)) {
-            if (next.style.display !== "none") { hasVisible = true; break; }
+            if (!next.hidden) { hasVisible = true; break; }
             next = next.nextElementSibling;
           }
-          h.style.display = hasVisible ? "" : "none";
+          h.hidden = !hasVisible;
         });
       });
       })(tableFilterBoxes[filterIndex]);
@@ -4366,11 +4436,15 @@
   // sorting happens inside each group it bounds. data-nosort opts a
   // table out; empty headers do nothing.
   function sortKey(cell) {
-    // A price hover card's hidden text is not part of the figure.
     var raw = cell && cell.getAttribute("data-sort");
     if (!raw && cell) {
-      var pop = cell.querySelector(".spark-pop");
-      raw = pop ? cell.textContent.replace(pop.textContent, "") : cell.textContent;
+      raw = cell.textContent;
+      // A price hover card's hidden text is not part of the figure, and a
+      // system sorts by its name, not by the security badge before it.
+      cell.querySelectorAll(".spark-pop, .sec").forEach(function (extra) {
+        var rest = raw.replace(extra.textContent, "");
+        if (rest.trim()) raw = rest;
+      });
     }
     raw = (raw || "").trim();
     var m = raw.replace(/ISK|m³|,|\s|%|\+|×/g, "").replace(/^[−–]/, "-").match(/^(-?\d+(?:\.\d+)?(?:e[-+]?\d+)?)([KMBT]?)$/i);
@@ -4502,7 +4576,7 @@
   // whenever a table's box changes width (the window, the
   // sidebar opening or closing, a pane appearing beside it), so a
   // table is a table exactly while its columns fit. Without JS
-  // tables render exactly as before.
+  // it stays a table.
 
   // Pure: the label for each column index of a header row, with
   // colspans expanded so a cell's index finds its header.
@@ -4520,8 +4594,10 @@
 
   // A cell holding nothing but controls (a remove button, move
   // arrows, a one-button form) is a card action, not a figure:
-  // it takes no label and sits on the card's action row.
+  // it takes no label and sits on the card's action row. A picker
+  // that saves as it changes is the row's value, so it is a figure.
   function isControlCell(cell) {
+    if (cell.querySelector("[data-autosubmit]")) return false;
     var kids = cell.childNodes, any = false;
     for (var k = 0; k < kids.length; k++) {
       var n = kids[k];
@@ -4563,7 +4639,7 @@
           else if (cell.getAttribute("data-col") === "controls") cell.removeAttribute("data-col");
           // A cell with nothing in it (a row without the column's
           // control) is no figure: it stays off the card entirely.
-          cell.toggleAttribute("data-blank", !ctl && !cell.textContent.trim() && !cell.querySelector("img, svg, input, select, button"));
+          cell.toggleAttribute("data-blank", !ctl && !cell.textContent.trim() && !cell.querySelector("img, svg, [role='img'], input, select, button"));
           var named = ctl || col === "title" || col === "figure";
           var label = cell.colSpan === 1 && !named ? labels[idx] : "";
           if (label && cell.getAttribute("data-label") !== label) cell.setAttribute("data-label", label);
@@ -4670,6 +4746,7 @@
       table.classList.add("is-narrow");
       var p = cardSortPicker(table);
       if (p) p.hidden = false;
+      if (table.tBodies.length === 1 && !table.querySelector("tbody input")) capList(table, table.tBodies[0].children);
     }
     // Removing .is-narrow above temporarily shortens the document during
     // measurement, which causes browsers to clamp window.scrollY upward;
@@ -4678,6 +4755,38 @@
       window.scrollTo(prevX, prevY);
     }
   }
+  // --- Long lists on a phone ----------------------------------
+  // Past 30 entries, a table in its narrow form or a list marked
+  // data-long shows its first 25 there, and a Show all button after
+  // it. A table to fill in keeps every row. layout.css picks the 25
+  // from what is showing, so a sort or a filter picks them again. The
+  // history entry remembers the press, so Back returns to the same
+  // place.
+  function capList(list, entries) {
+    var target = location.hash && document.getElementById(location.hash.slice(1));
+    var after = list.nextElementSibling;
+    if (entries.length <= 30 || (after && after.classList.contains("l-more")) ||
+      (history.state && history.state.showAll) || (target && list.contains(target))) return;
+    var more = document.createElement("button");
+    more.type = "button";
+    more.className = "btn l-more";
+    more.textContent = "Show all";
+    more.addEventListener("click", function () {
+      history.replaceState(Object.assign({}, history.state, { showAll: true }), "");
+      list.classList.remove("is-capped");
+      more.remove();
+      var next = entries[25] && entries[25].querySelector("a, button");
+      if (next) next.focus({ preventScroll: true });
+    });
+    list.classList.add("is-capped");
+    list.after(more);
+  }
+  function capLists(root) {
+    Array.prototype.forEach.call(root.querySelectorAll("[data-long]"), function (list) { capList(list, list.children); });
+  }
+  window.EveSynapseContent.onReady(capLists);
+  capLists(document);
+
   // One observer for every table's box: a width change schedules
   // one re-layout on the next frame. Boxes swapped out with their
   // page drop out of the observer when it is rebuilt on swap.
@@ -4777,17 +4886,21 @@
     if (href.charAt(0) === "/" && href.charAt(1) !== "/") window.location.href = href;
   });
 
-  // --- Skill planner: move and remove in place -------------------
-  // A move or remove button in the plan table posts its form with
+  // --- Skill planner: edits in place ------------------------------
+  // A level, move or remove form in the plan table posts with
   // fetch and swaps the returned table (#plan-body) into the page, so
   // the search box, results and scroll position stay where they are.
   // The server answers with the reason in data-message when it refuses
-  // a move (a prerequisite is in the way); that is read out through the
+  // an edit (a prerequisite is in the way); that is read out through the
   // status region above the table. Without JavaScript the same forms
   // post normally and come back to the page with the reason flashed.
+  // Edits are saved one after the other, and the table is drawn from the
+  // last answer: an earlier one is already out of date.
+  var planEdits = Promise.resolve();
+  var planEditsLeft = 0;
   document.addEventListener("submit", function (ev) {
     var form = ev.target;
-    if (!window.fetch || !form || !form.matches || !form.matches(".plan-move-form, .plan-remove-form")) return;
+    if (!window.fetch || !form || !form.matches || !form.matches(".plan-level-form, .plan-move-form, .plan-remove-form")) return;
     var editor = form.closest("[data-plan-editor]");
     var body = form.closest("[data-plan-body]");
     if (!editor || !body) return;
@@ -4798,19 +4911,23 @@
     if (dir) data.set("dir", dir);
     var row = form.closest("tr");
     var skill = row ? row.getAttribute("data-skill") : "";
-    var removing = form.classList.contains("plan-remove-form");
 
-    window.fetch(form.action, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: {
-        "X-Requested-With": "XMLHttpRequest",
-        "Content-Type": "application/x-www-form-urlencoded"
-      },
-      body: data.toString()
+    planEditsLeft++;
+    planEdits = planEdits.then(function () {
+      return window.fetch(form.action, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "X-Requested-With": "XMLHttpRequest",
+          "Content-Type": "application/x-www-form-urlencoded"
+        },
+        body: data.toString()
+      });
     }).then(function (resp) {
       return resp.text();
     }).then(function (html) {
+      // A later edit is still to come, or the reader has left the page.
+      if (--planEditsLeft || !editor.isConnected) return;
       var probe = document.createElement("div");
       probe.innerHTML = html;
       var fresh = probe.querySelector("[data-plan-body]");
@@ -4831,25 +4948,28 @@
         }
       }
       body.replaceWith(fresh);
+      var meta = document.querySelector(".plan-item.is-current .plan-meta");
+      if (meta) meta.textContent = fresh.getAttribute("data-meta");
       // The fresh body gets what any new content gets (its timeline
       // ticks placed, its table measured for cards); initializers are
       // root-scoped and idempotent.
       document.dispatchEvent(new CustomEvent("evesynapse:content-ready", { detail: { root: fresh } }));
-      // Keep the keyboard where it was: the same button on the same
+      // Keep the keyboard where it was: the same control on the same
       // skill, else the other move button; after a remove, the table.
       var target = null;
-      if (!removing && skill) {
-        var next = fresh.querySelector("tr[data-skill='" + skill + "']");
-        if (next) {
-          target = next.querySelector("button[name='dir'][value='" + dir + "']:not([aria-disabled='true'])") ||
-            next.querySelector("button[name='dir']:not([aria-disabled='true'])") ||
-            next.querySelector("button[name='dir']");
-        }
+      var next = skill && fresh.querySelector("tr[data-skill='" + skill + "']");
+      if (next && dir) {
+        target = next.querySelector("button[name='dir'][value='" + dir + "']:not([aria-disabled='true'])") ||
+          next.querySelector("button[name='dir']:not([aria-disabled='true'])") ||
+          next.querySelector("button[name='dir']");
+      } else if (next && form.matches(".plan-level-form")) {
+        target = next.querySelector("select[name='level']");
       }
       (target || fresh).focus();
-    }).catch(function () {
-      // The request itself failed: fall back to the plain post.
-      form.submit();
+    }, function () {
+      // The request itself failed: fall back to the plain post, unless
+      // a later edit is still to be sent and answers for both.
+      if (!--planEditsLeft && editor.isConnected) form.submit();
     });
   });
 
@@ -5282,7 +5402,7 @@
   // and the sheet itself (data-narrow="sheet", titled from the picker's
   // data-title) holding a search field, the list and Done. Off the
   // phone band the sheet is a plain wrapper and the row stays
-  // hidden, so the picker looks and works as before.
+  // hidden.
   function buildSheet(root, input, dropdown) {
     if (root.querySelector(".checkselector-sheet")) return;
     var id = "checksheet-" + (++sheetSeq);
@@ -5397,9 +5517,7 @@
       });
     }
   }
-  if (window.EveSynapseContent && window.EveSynapseContent.onReady) {
-    window.EveSynapseContent.onReady(wireCheckSelectors);
-  }
+  window.EveSynapseContent.onReady(wireCheckSelectors);
   wireCheckSelectors();
 })();
 
@@ -5417,7 +5535,7 @@
 // and the panel header offers All and None over the whole
 // list, not just the rows the search currently shows. Without
 // this script the rows are plain links that toggle one
-// character per load, as before.
+// character per load.
 (function () {
   "use strict";
   var openRoots = [];
@@ -5499,12 +5617,12 @@
   }
 
   // A matrix row selects its item (the name link does the
-  // same); clicks on real controls inside the row pass. Any table
-  // row marked data-row-sel works the same way (the Spread
-  // Scanner's opportunities). Wired on load and on every content
-  // swap, each row at most once.
+  // same); clicks on real controls inside the row pass. Any row
+  // marked data-row-sel works the same way (the Spread Scanner's
+  // opportunities, the Intel Workbench's pilots). Wired on load
+  // and on every content swap, each row at most once.
   function initMatrixRows(root) {
-    var rows = root.querySelectorAll(".amx-trow[data-sel], tr[data-row-sel][data-sel]");
+    var rows = root.querySelectorAll(".amx-trow[data-sel], [data-row-sel][data-sel]");
     rows.forEach(function (row) {
       if (row._esRowSelWired) return;
       row._esRowSelWired = true;
@@ -5529,10 +5647,8 @@
     });
   }
 
-  if (window.EveSynapseContent && window.EveSynapseContent.onReady) {
-    window.EveSynapseContent.onReady(wireAssetScopes);
-    window.EveSynapseContent.onReady(initMatrixRows);
-  }
+  window.EveSynapseContent.onReady(wireAssetScopes);
+  window.EveSynapseContent.onReady(initMatrixRows);
   wireAssetScopes(document);
   initMatrixRows(document);
 
@@ -5664,17 +5780,7 @@
       if (el) text = el.textContent || "";
     }
     if (!text) return;
-    function done(ok) { if (ok) flash(btn); }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
-    } else {
-      var ta = document.createElement("textarea");
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      try { done(document.execCommand("copy")); } catch (e) { done(false); }
-      document.body.removeChild(ta);
-    }
+    window.EveSynapseContent.copyText(text, function () { flash(btn); });
   });
 })();
 
@@ -5999,29 +6105,8 @@
       );
     }
   }
-  function execCopyInDialog(box, text) {
-    if (!document.execCommand) return false;
-    var ta = document.createElement("textarea");
-    ta.value = text;
-    ta.setAttribute("readonly", "");
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    box.appendChild(ta);
-    ta.select();
-    var ok = false;
-    try { ok = !!document.execCommand("copy"); } catch (e) { ok = false; }
-    box.removeChild(ta);
-    return ok;
-  }
-  function copyLink(btn, box, url) {
-    if (navigator.clipboard && navigator.clipboard.writeText && (typeof window === "undefined" || window.isSecureContext !== false)) {
-      navigator.clipboard.writeText(url).then(
-        function () { flash(btn, "Link copied"); },
-        function () { flash(btn, execCopyInDialog(box, url) ? "Link copied" : "Copy failed"); }
-      );
-      return;
-    }
-    flash(btn, execCopyInDialog(box, url) ? "Link copied" : "Copy failed");
+  function copyLink(btn, url) {
+    window.EveSynapseContent.copyText(url, function () { flash(btn, "Link copied"); }, function () { flash(btn, "Copy failed"); });
   }
   // shareCard hands the share sheet the image when called from mobile with
   // a ready PNG blob; on desktop fine-pointer devices or before the blob is
@@ -6104,7 +6189,7 @@
       var img = box.querySelector("img[data-share-src]");
       var linkBtn = t.closest("[data-share-copy-link]");
       if (linkBtn) {
-        copyLink(linkBtn, box, absolute(linkBtn.getAttribute("data-share-copy-link")));
+        copyLink(linkBtn, absolute(linkBtn.getAttribute("data-share-copy-link")));
         return;
       }
       var imgBtn = t.closest("[data-share-copy-image]");
@@ -6287,20 +6372,20 @@
   syncPresets();
 })();
 
-// Escape closes a console's open inspector drawer (layout.css), the
-// same as its close link: only while that link shows (the drawer
-// forms; side by side it is hidden and there is nothing to close),
-// and never while typing, in a dialog or with a popover open.
+// Escape leaves a console's open inspector (layout.css) by the way out
+// that shows: its close link, or on a phone its back link. Never while
+// typing, in a dialog or with a popover open.
 (function () {
   document.addEventListener("keydown", function (ev) {
     if (ev.key !== "Escape" || ev.defaultPrevented) return;
     var t = ev.target;
     if (t && t.closest && t.closest("input, textarea, select, [contenteditable], dialog")) return;
     if (document.querySelector("dialog[open], :popover-open")) return;
-    var close = document.querySelector('.l-console[data-depth="2"] .l-pane--insp .l-close');
-    if (!close || !close.checkVisibility()) return;
+    var out = Array.from(document.querySelectorAll('.l-console[data-depth="2"] .l-pane--insp :is(.l-close, .l-back)'))
+      .find(function (a) { return a.checkVisibility(); });
+    if (!out) return;
     ev.preventDefault();
-    close.click();
+    out.click();
   });
 })();
 
@@ -6384,8 +6469,8 @@
 // key off .ap-switched + the bench's data-ap-view, which the
 // server sets to the result after an appraisal, so a run lands
 // on the valuation). The switch and the bottom dock render
-// hidden; without JavaScript the page keeps them hidden and the
-// bench stays stacked, as before. The dock only re-surfaces
+// hidden; without JavaScript they stay hidden and the bench
+// stays stacked. The dock only re-surfaces
 // actions the result already offers. The paste button is a
 // progressive enhancement on top of the same form: where the
 // browser allows clipboard reads it appears; everywhere else
@@ -6456,8 +6541,7 @@
 // buy card (its raw total rides the copy button) and the home
 // KPI band (my clipped liquid-wallets figure; its
 // rendered money figure carries the value in data-v). The
-// compact format mirrors formatCompactISK in the appraisal
-// handler exactly; the exact figure always stays on the card,
+// compact format is the one the server writes; the exact figure always stays on the card,
 // and leaving the phone widths restores the original figures.
 (function () {
   "use strict";
@@ -6716,9 +6800,54 @@
   document.addEventListener("evesynapse:content-ready", hide);
 })();
 
+// An explainer hung from a label marked data-tip-lift: a role="tooltip"
+// inside it that the stylesheet shows on hover or focus. Here it opens
+// in the top layer, so no scrolling pane or table cuts it off. The
+// stylesheet still places it, so a browser that cannot anchor it keeps
+// the plain one.
+(function () {
+  if (typeof HTMLElement === "undefined" || !HTMLElement.prototype.showPopover || !window.CSS || !CSS.supports("position-area: block-end")) return;
+  var open = null, timer = null;
+  function labelOf(node) { return node && node.closest ? node.closest("[data-tip-lift]") : null; }
+  function hide() {
+    clearTimeout(timer);
+    if (open && open.matches(":popover-open")) open.hidePopover();
+    open = null;
+  }
+  function show(label) {
+    var tip = label.querySelector('[role="tooltip"]');
+    clearTimeout(timer);
+    if (!tip || tip === open) return;
+    hide();
+    tip.setAttribute("popover", "manual");
+    tip.showPopover();
+    open = tip;
+  }
+  // The pointer has a moment to cross from the label to the card.
+  function leave(e) {
+    var label = labelOf(e.target);
+    if (!open || !label || label.contains(e.relatedTarget) || label.contains(document.activeElement)) return;
+    clearTimeout(timer);
+    timer = setTimeout(hide, 200);
+  }
+  document.addEventListener("pointerover", function (e) {
+    var label = e.pointerType === "touch" ? null : labelOf(e.target);
+    if (label) show(label);
+  });
+  document.addEventListener("pointerout", leave);
+  document.addEventListener("focusin", function (e) {
+    var label = labelOf(e.target);
+    if (label) show(label); else hide();
+  });
+  document.addEventListener("focusout", function (e) {
+    if (open && !labelOf(e.relatedTarget)) hide();
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
+})();
+
 // --- ESI status dot and freshness modal -------------------------
 // The sidebar footer's status button: its dot takes ESI's state
-// colour from /status/freshness (the Overview pill's own read),
+// color from /status/freshness (the Overview pill's own read),
 // its tooltip carries the state's words, and a click opens the
 // freshness modal the same endpoint feeds. The shell markup is
 // outside the swapped region, so one wiring at load is enough.
@@ -6988,11 +7117,45 @@
     return src;
   }
 
-  // seen remembers the newest row id a feed has shown (key is a
-  // string or a function returning one), so a later visit
-  // highlights what arrived meanwhile. Storage off: highlights
-  // still fade, nothing is remembered.
-  function seen(key) {
+  // page keeps a stream open for as long as the page on show has one.
+  // find names it, or returns null: { url, pill, on: the handlers, back:
+  // run when a dropped stream is open again, for what it may have
+  // missed }. It is asked on load and after every swap; closed runs
+  // when the stream ends.
+  function page(find, closed) {
+    var src = null, url = "";
+    function close() {
+      if (src) src.close();
+      src = null;
+      url = "";
+      if (closed) closed();
+    }
+    function open() {
+      var want = find();
+      if (want && src && want.url === url) return;
+      close();
+      if (!want) return;
+      url = want.url;
+      src = stream(url, want.pill, want.on);
+      if (!src || !want.back) return;
+      var first = true;
+      src.addEventListener("open", function () {
+        if (!first) want.back();
+        first = false;
+      });
+    }
+    document.addEventListener("evesynapse:content-ready", open);
+    document.addEventListener("evesynapse:content-will-swap", close);
+    open();
+  }
+
+  // seen remembers the newest row a feed has shown (key is a string or
+  // a function returning one, idOf a row's number), so a later visit
+  // highlights what arrived meanwhile, the newest max rows at most: a
+  // long absence or a busy hour never paints the whole list. Rows come
+  // newest first. Storage off: highlights still fade, nothing is
+  // remembered.
+  function seen(key, idOf, max) {
     function k() { return typeof key === "function" ? key() : key; }
     function read() {
       try {
@@ -7008,28 +7171,29 @@
         if (prev === null || id > prev) localStorage.setItem(k(), String(id));
       } catch (err) { /* not critical */ }
     }
-    // live highlights a row until it has been seen, then records it.
-    function live(row, idOf) {
+    function live(row) {
       mark(row, function (r) { note(idOf(r)); });
     }
-    // markNew highlights the rows newer than the record, max at most
-    // (0: no cap). A first visit highlights nothing and starts the
-    // record at the newest row.
-    function markNew(rows, idOf, max) {
-      var prev = read();
-      var newest = 0;
-      var marked = 0;
-      rows.forEach(function (row) {
-        var id = idOf(row);
-        if (id > newest) newest = id;
-        if (prev !== null && id > prev && (!max || marked < max)) {
-          live(row, idOf);
-          marked++;
+    return {
+      // arrived highlights a row that streamed in until it has been
+      // seen; the oldest highlight past max settles.
+      arrived: function (row, rows) {
+        live(row);
+        Array.prototype.filter.call(rows, function (r) { return r.classList.contains("is-live"); }).slice(max).forEach(settle);
+      },
+      // opened highlights, once per list, the rows newer than the
+      // record. A first visit highlights nothing and starts the record.
+      opened: function (list, rows) {
+        if (list._liveOpened) return;
+        list._liveOpened = true;
+        var prev = read(), ids = Array.prototype.map.call(rows, idOf);
+        if (prev === null) {
+          if (ids.length) note(Math.max.apply(null, ids));
+          return;
         }
-      });
-      if (prev === null && newest) note(newest);
-    }
-    return { read: read, note: note, live: live, markNew: markNew };
+        Array.prototype.filter.call(rows, function (r, i) { return ids[i] > prev; }).slice(0, max).forEach(live);
+      }
+    };
   }
 
   document.addEventListener("visibilitychange", function () {
@@ -7170,6 +7334,21 @@
   initChangelogExplorer();
   document.addEventListener("evesynapse:content-ready", initChangelogExplorer);
 
+  // The workbench's view lasts as long as the tab (dashboard.js keeps it): a
+  // link to the workbench that says none carries it, when followed in this tab.
+  // The link itself stays bare, so a new tab opens on everything.
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="/intel/workbench/"]');
+    if (!a || a.target || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var to = new URL(a.href), view = "";
+    try { view = sessionStorage.getItem("evesynapse-workbench-view") || ""; } catch (err) { /* private mode */ }
+    if (!view || to.searchParams.has("channel") || to.searchParams.has("system")) return;
+    new URLSearchParams(view).forEach(function (v, k) { to.searchParams.append(k, v); });
+    var bare = a.getAttribute("href");
+    a.setAttribute("href", to.pathname + to.search + to.hash);
+    setTimeout(function () { a.setAttribute("href", bare); });
+  }, true);
+
   // Auto-submit GET filter forms when a select or checkbox changes so
   // switching Rank by, ISK floor, Hub-only, or Sale mode updates right away.
   document.addEventListener("change", function (e) {
@@ -7183,9 +7362,38 @@
     // Arrow keys move through a radio group one choice at a time; the
     // reader stops on one with Enter or Space.
     if (t.type === "radio" && arrowed === t.name) return;
+    keepPick(t);
     if (typeof form.requestSubmit === "function") form.requestSubmit();
     else form.submit();
   });
+  // The answer loads as a page of its own. There the control that was used
+  // has the focus again, and its list and the page are where they were, so
+  // people can go on picking.
+  function keepPick(t) {
+    var list = t.closest(".l-filter-long");
+    try {
+      sessionStorage.setItem("es-pick", JSON.stringify({
+        path: location.pathname, name: t.name, value: t.value, ring: t.matches(":focus-visible"),
+        list: list ? list.scrollTop : 0, page: window.scrollY
+      }));
+    } catch (e) { /* private mode: the page starts at its top */ }
+  }
+  (function () {
+    var was = null;
+    try {
+      was = JSON.parse(sessionStorage.getItem("es-pick"));
+      sessionStorage.removeItem("es-pick");
+    } catch (e) { /* private mode */ }
+    if (!was || was.path !== location.pathname) return;
+    var t = Array.prototype.find.call(document.querySelectorAll("select, input[type='checkbox'], input[type='radio']"), function (el) {
+      return el.name === was.name && (el.localName === "select" || el.value === was.value) && el.form && el.form.hasAttribute("data-auto-submit");
+    });
+    if (!t) return;
+    var list = t.closest(".l-filter-long");
+    if (list) list.scrollTop = was.list;
+    window.scrollTo(0, was.page);
+    t.focus({ preventScroll: true, focusVisible: was.ring });
+  })();
   var arrowed = "";
   document.addEventListener("keydown", function (e) {
     var t = e.target;
@@ -7195,5 +7403,5 @@
   });
   document.addEventListener("pointerdown", function () { arrowed = ""; }, true);
 
-  window.esLive = { mark: mark, settle: settle, drop: drop, reset: reset, flash: flash, pill: pill, stream: stream, seen: seen, retime: retime };
+  window.esLive = { page: page, mark: mark, drop: drop, flash: flash, seen: seen, retime: retime };
 })();

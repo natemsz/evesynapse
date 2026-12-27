@@ -6,10 +6,12 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -97,7 +99,7 @@ func (app *Application) fetchPlanetsKind(ctx context.Context, ch db.Character, a
 	// A recorded scope refusal backs the kind off, unless the
 	// character has since re-linked with the scope, in which
 	// case retrying now is exactly what the user is waiting for.
-	if !characterHasScope(ch, planetScope) && app.refusalSettled(ctx, ch.CharacterID, esi.SnapPlanets) {
+	if !module.CharacterHasScope(ch, planetScope) && app.refusalSettled(ctx, ch.CharacterID, esi.SnapPlanets) {
 		return corpFetchSkipped
 	}
 
@@ -121,7 +123,7 @@ func (app *Application) fetchPlanetsKind(ctx context.Context, ch db.Character, a
 			return corpFetchFailed
 		}
 	}
-	app.recordCorpFetchState(ctx, ch.CharacterID, esi.SnapPlanets, fetchStateOK, "")
+	app.recordCorpFetchState(ctx, ch.CharacterID, esi.SnapPlanets, module.FetchStateOK, "")
 	return corpFetchOK
 }
 
@@ -134,10 +136,10 @@ func (app *Application) fetchPlanetsKind(ctx context.Context, ch db.Character, a
 // many were stored and whether ESI's error limit stopped the pass.
 func (app *Application) warmPlanetLayouts(ctx context.Context, ch db.Character, allowance *fetchBudget) (fetched int, limited bool) {
 	var colonies esi.Colonies
-	if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapPlanets, &colonies) {
+	if !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapPlanets, &colonies) {
 		return 0, false // no colonies list yet; nothing to detail
 	}
-	hasScope := characterHasScope(ch, planetScope)
+	hasScope := module.CharacterHasScope(ch, planetScope)
 
 	for _, colony := range colonies {
 		if fetched >= maxPlanetLayoutsPerCycle {
@@ -214,7 +216,7 @@ func (app *Application) resolvePlanetNames(ctx context.Context, allowance *fetch
 		// this pass to it): persist, no fetch spent.
 		if name, ok := app.esi.CachedPlanetName(ctx, id); ok && name != "" {
 			if serr := app.queries.SetPlanetName(ctx, db.SetPlanetNameParams{
-				PlanetID: id, Name: name, State: esi.PlanetResolved, ResolvedAt: timeSet(now),
+				PlanetID: id, Name: name, State: esi.PlanetResolved, ResolvedAt: module.TimeSet(now),
 			}); serr != nil {
 				logging.Errorf("worker: planets: persist cached name for %d: %v", id, serr)
 			} else {
@@ -235,7 +237,7 @@ func (app *Application) resolvePlanetNames(ctx context.Context, allowance *fetch
 				// Not a planet: remember the answer so this id
 				// isn't re-asked every cycle.
 				if serr := app.queries.SetPlanetName(ctx, db.SetPlanetNameParams{
-					PlanetID: id, Name: "", State: esi.PlanetMissing, ResolvedAt: timeSet(now),
+					PlanetID: id, Name: "", State: esi.PlanetMissing, ResolvedAt: module.TimeSet(now),
 				}); serr != nil {
 					logging.Errorf("worker: planets: record miss for %d: %v", id, serr)
 				}
@@ -248,12 +250,12 @@ func (app *Application) resolvePlanetNames(ctx context.Context, allowance *fetch
 			continue
 		}
 		if serr := app.queries.SetPlanetName(ctx, db.SetPlanetNameParams{
-			PlanetID: id, Name: planet.Name, State: esi.PlanetResolved, ResolvedAt: timeSet(now),
+			PlanetID: id, Name: planet.Name, State: esi.PlanetResolved, ResolvedAt: module.TimeSet(now),
 		}); serr != nil {
 			logging.Errorf("worker: planets: store name for %d: %v", id, serr)
 			continue
 		}
-		app.esi.StorePlanetName(id, planet.Name)
+		app.esi.StorePlaceName(id, planet.Name)
 		resolved++
 	}
 	return resolved, false

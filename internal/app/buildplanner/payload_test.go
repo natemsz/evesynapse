@@ -6,12 +6,13 @@ package buildplanner
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 	"testing"
 
 	"evesynapse/internal/buildplan"
 	db "evesynapse/internal/db/sqlc"
-	"evesynapse/internal/esi"
+	"evesynapse/internal/pricing"
 )
 
 // planTestSource is a map-backed recipe source for payload tests.
@@ -38,28 +39,117 @@ func planFixtureRecipes() buildplan.Source {
 
 func planFixtureName(id int64) string { return fmt.Sprintf("Type %d", id) }
 
-func planFixturePrices() map[int64]esi.MarketPrice {
-	return map[int64]esi.MarketPrice{
-		34:   {TypeID: 34, AveragePrice: 10},
-		1002: {TypeID: 1002, AveragePrice: 500},
+func planFixturePrices() map[int64]float64 {
+	return map[int64]float64{
+		34:   10,
+		1002: 500,
 	}
 }
 
 func planFixtureAdjusted() map[int64]float64 { return map[int64]float64{34: 12, 1002: 480} }
 
+// planTestTrees expands a fixture plan into its scenarios.
+func planTestTrees(t *testing.T, src buildplan.Source, productID int64, in buildplan.Input) planTrees {
+	t.Helper()
+	trees, err := expandPlan(src, productID, in, planCrew{}, nil)
+	if err != nil {
+		t.Fatalf("expand plan: %v", err)
+	}
+	return trees
+}
+
+// TestPlanSharedPartRunsOnce: one run of a part makes 100, and two
+// places need 60 and 30 of it. The second place takes the first job's
+// leftovers and waits for that job, though it hangs deeper in the tree.
+// Buying the first branch leaves no leftovers, so the second makes its
+// own.
+func TestPlanSharedPartRunsOnce(t *testing.T) {
+	part := buildplan.Material{TypeID: 1002, Quantity: 60}
+	recipes := planTestSource{
+		1:    {ProductTypeID: 1, ProductQuantity: 1, TimeSeconds: 100, Materials: []buildplan.Material{{TypeID: 10, Quantity: 1}, {TypeID: 11, Quantity: 1}}},
+		10:   {ProductTypeID: 10, ProductQuantity: 1, TimeSeconds: 100, Materials: []buildplan.Material{part}},
+		11:   {ProductTypeID: 11, ProductQuantity: 1, TimeSeconds: 10, Materials: []buildplan.Material{{TypeID: 12, Quantity: 1}}},
+		12:   {ProductTypeID: 12, ProductQuantity: 1, TimeSeconds: 10, Materials: []buildplan.Material{{TypeID: 1002, Quantity: 30}}},
+		1002: {ProductTypeID: 1002, ProductQuantity: 100, TimeSeconds: 1000, Materials: []buildplan.Material{{TypeID: 34, Quantity: 7}}},
+	}
+	prices := map[int64]float64{34: 10, 10: 5}
+	trees, err := expandPlan(recipes, 1, buildplan.Input{Prices: prices}, planCrew{}, url.Values{"pmask": {"full"}, "ov": {"0.0:b"}})
+	if err != nil {
+		t.Fatalf("expand plan: %v", err)
+	}
+	p := buildPlanPayload(trees, 1, prices, planCrew{Pilots: []planPilot{{Mfg: 9, Rx: 1}}}, planFixtureName, nil)
+	for name, want := range map[string]struct {
+		tot              planPresetTotals
+		jobs             int
+		mineral, elapsed int64
+	}{
+		"full":                {p.Full, 5, 7, 1200}, // the part, then its 100 s branch, then the product
+		"first branch bought": {*p.Custom, 4, 7, 1120},
+	} {
+		if len(want.tot.Jobs) != want.jobs || want.tot.Elapsed != want.elapsed {
+			t.Errorf("%s: %d jobs in %d s, want %d in %d", name, len(want.tot.Jobs), want.tot.Elapsed, want.jobs, want.elapsed)
+		}
+		for _, line := range want.tot.Shopping {
+			if line.TypeID == 34 && line.Qty != want.mineral {
+				t.Errorf("%s: buys %d mineral, want one run's %d", name, line.Qty, want.mineral)
+			}
+		}
+	}
+	if second := p.Root.Kids[1].Kids[0].Kids[0]; second.Spare != 30 || second.Short != 0 {
+		t.Errorf("second place = %d spare, %d short, want 30 and 0", second.Spare, second.Short)
+	}
+}
+
+// TestPlanSplitsLongJobs: ten runs of a part go to all three slots of two
+// pilots, the product only to the one with the skills for it. Each job
+// rounds its own materials up, so the split plan buys a unit more.
+func TestPlanSplitsLongJobs(t *testing.T) {
+	recipes := planTestSource{
+		1:  {ProductTypeID: 1, ProductQuantity: 1, TimeSeconds: 100, Materials: []buildplan.Material{{TypeID: 10, Quantity: 1}}},
+		10: {BlueprintTypeID: 110, ProductTypeID: 10, ProductQuantity: 1, TimeSeconds: 1000, Materials: []buildplan.Material{{TypeID: 34, Quantity: 7}}},
+	}
+	same := func(*buildplan.Blueprint) float64 { return 1 }
+	crew := planCrew{Split: true, Pilots: []planPilot{
+		{Name: "Ann", Mfg: 2, Rx: 1, Time: same, Able: func(*buildplan.Blueprint) bool { return true }},
+		{Name: "Bob", Mfg: 1, Rx: 1, Time: same, Able: func(bp *buildplan.Blueprint) bool { return bp.ProductTypeID != 1 }},
+	}}
+	in := buildplan.Input{Runs: 10, Owned: map[int64]buildplan.OwnedBlueprint{110: {ME: 10}}}
+	trees, err := expandPlan(recipes, 1, in, crew, nil)
+	if err != nil {
+		t.Fatalf("expand plan: %v", err)
+	}
+	p := buildPlanPayload(trees, 1, nil, crew, planFixtureName, nil)
+	if p.Full.Elapsed != 4000+500 {
+		t.Errorf("elapsed = %d, want 4000 for the part and 500 for the product", p.Full.Elapsed)
+	}
+	if got := p.Full.Shopping[0].Qty; got != 26+19+19 {
+		t.Errorf("minerals = %d, want 64: jobs of 4, 3 and 3 runs, each rounded up", got)
+	}
+	runs, until := map[int64]int64{}, map[int]int64{}
+	for _, j := range p.Full.Jobs {
+		runs[j.TypeID] += j.Runs
+		if j.Start < until[j.Slot] {
+			t.Errorf("job %+v starts before slot %d is free", j, j.Slot)
+		}
+		until[j.Slot] = j.End
+		if j.TypeID == 1 && j.Pilot != "Ann" {
+			t.Errorf("%s runs the product without the skills for it", j.Pilot)
+		}
+	}
+	if runs[1] != 10 || runs[10] != 10 || len(p.Full.Jobs) != 5 {
+		t.Errorf("runs = %v over %d jobs, want 10 of each over 5", runs, len(p.Full.Jobs))
+	}
+}
+
 // TestPlanPayloadPresets: optimized matches full when building
 // saves everywhere; buy-components prunes the subtree; every
 // preset's bought+built equals its materials.
 func TestPlanPayloadPresets(t *testing.T) {
-	res, err := buildplan.Build(planFixtureRecipes(), 1001, buildplan.Input{
+	trees := planTestTrees(t, planFixtureRecipes(), 1001, buildplan.Input{
 		Runs: 1, Prices: planFixturePrices(),
-		Adjusted: planFixtureAdjusted(), CostIndex: 0.05,
+		Adjusted: planFixtureAdjusted(), CostIndex: new(0.05),
 	})
-	if err != nil {
-		t.Fatalf("buildPlan: %v", err)
-	}
-	unitOf := func(id int64) (float64, bool) { return buildplan.UnitPrice(planFixturePrices(), id) }
-	p := buildPlanPayload(res, 1001, planFixturePrices(), nil, unitOf, 1, planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 1001, planFixturePrices(), planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, planFixtureName, nil)
 	if len(p.Root.Kids) != 2 {
 		t.Fatalf("root kids = %d, want 2", len(p.Root.Kids))
 	}
@@ -101,15 +191,11 @@ func TestPlanPayloadPresets(t *testing.T) {
 // TestPlanPayloadSchedule: two slots run the component, then
 // the root; the critical path covers both jobs.
 func TestPlanPayloadSchedule(t *testing.T) {
-	res, err := buildplan.Build(planFixtureRecipes(), 1001, buildplan.Input{
+	trees := planTestTrees(t, planFixtureRecipes(), 1001, buildplan.Input{
 		Runs: 1, Prices: planFixturePrices(),
-		Adjusted: planFixtureAdjusted(), CostIndex: 0.05,
+		Adjusted: planFixtureAdjusted(), CostIndex: new(0.05),
 	})
-	if err != nil {
-		t.Fatalf("buildPlan: %v", err)
-	}
-	unitOf := func(id int64) (float64, bool) { return buildplan.UnitPrice(planFixturePrices(), id) }
-	p := buildPlanPayload(res, 1001, planFixturePrices(), nil, unitOf, 1, planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 1001, planFixturePrices(), planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, planFixtureName, nil)
 	if p.Optimized.Elapsed != 900 {
 		t.Errorf("elapsed = %v, want 900 (300 then 600)", p.Optimized.Elapsed)
 	}
@@ -133,128 +219,33 @@ func TestPlanPayloadSchedule(t *testing.T) {
 	}
 }
 
-// TestPlanShoppingKnownNodeCoversPricedLines locks the contract
-// the client's shopping lookup relies on. The engine prices
-// shortfalls only, so a stock-covered leaf carries no price while
-// a deeper twin of the same type can be priced; the client must
-// resolve the priced twin, not the first twin. Stock here covers
-// the direct Tritanium (10 of 12) but not the nested shortfall
-// (5 needed, 2 left), which is the shape that once tripped the
-// client/server cross-check.
-func TestPlanShoppingKnownNodeCoversPricedLines(t *testing.T) {
+// TestPlanBuildsTheProductAtALoss: a product that costs less bought than
+// built is still planned as a build. The money, the shopping and the time
+// are the build's, the margin is the loss, and the verdict says what
+// buying it finished would save.
+func TestPlanBuildsTheProductAtALoss(t *testing.T) {
 	prices := planFixturePrices()
-	res, err := buildplan.Build(planFixtureRecipes(), 1001, buildplan.Input{
+	prices[1001] = 50
+	trees := planTestTrees(t, planFixtureRecipes(), 1001, buildplan.Input{
 		Runs: 1, Prices: prices, Adjusted: planFixtureAdjusted(),
-		CostIndex: 0.05, Stock: map[int64]int64{34: 12},
+		CostIndex: new(0.05),
 	})
-	if err != nil {
-		t.Fatalf("buildPlan: %v", err)
-	}
-	unitOf := func(id int64) (float64, bool) { return buildplan.UnitPrice(prices, id) }
-	p := buildPlanPayload(res, 1001, prices, nil, unitOf, 1, planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
-
-	known := map[int64]int64{}
-	var walk func(n *planNodeDTO)
-	walk = func(n *planNodeDTO) {
-		if n == nil {
-			return
-		}
-		if n.Known {
-			if _, ok := known[n.ID]; !ok {
-				known[n.ID] = n.Unit
-			}
-		}
-		for _, k := range n.Kids {
-			walk(k)
-		}
-	}
-	walk(p.Root)
-	// Shape guard: Tritanium must appear twice with mixed
-	// pricing, or this test no longer exercises the hazard.
-	seen, priced := 0, 0
-	var recount func(n *planNodeDTO)
-	recount = func(n *planNodeDTO) {
-		if n == nil {
-			return
-		}
-		if n.ID == 34 {
-			seen++
-			if n.Known {
-				priced++
-			}
-		}
-		for _, k := range n.Kids {
-			recount(k)
-		}
-	}
-	recount(p.Root)
-	if seen != 2 || priced != 1 {
-		t.Fatalf("tritanium twins = %d nodes %d priced, want 2/1 (covered direct, short nested)", seen, priced)
-	}
-	// Contract: every priced shopping line resolves to a priced
-	// tree node with the same unit.
-	for _, preset := range []planPresetTotals{p.Full, p.Optimized, p.BuyComp} {
-		for _, line := range preset.Shopping {
-			if !line.Known {
-				continue
-			}
-			u, ok := known[line.TypeID]
-			if !ok || u != line.Unit {
-				t.Errorf("shopping %+v resolves to node unit %v ok=%v, want a priced twin", line, u, ok)
-			}
-		}
-	}
-	// The nested shortfall is the only Tritanium line here.
-	if len(p.Optimized.Shopping) != 1 || p.Optimized.Shopping[0].Qty != 3 {
-		t.Errorf("optimized shopping = %+v, want one Tritanium line of 3", p.Optimized.Shopping)
-	}
-}
-
-// TestPlanShoppingExcludesRoot: when optimized buys the finished
-// product outright (its price undercuts the build cost), the
-// product itself must not appear as a shopping line, the buy
-// verdict lives in the header, and the Avatar is not an input to
-// its own build. The bought cost still accrues to the money
-// totals; only the aggregation skips the root, on both sides of
-// the client cross-check.
-func TestPlanShoppingExcludesRoot(t *testing.T) {
-	prices := planFixturePrices()
-	prices[1001] = esi.MarketPrice{TypeID: 1001, AveragePrice: 50}
-	res, err := buildplan.Build(planFixtureRecipes(), 1001, buildplan.Input{
-		Runs: 1, Prices: prices, Adjusted: planFixtureAdjusted(),
-		CostIndex: 0.05,
-	})
-	if err != nil {
-		t.Fatalf("buildPlan: %v", err)
-	}
-	unitOf := func(id int64) (float64, bool) { return buildplan.UnitPrice(prices, id) }
-	p := buildPlanPayload(res, 1001, prices, nil, unitOf, 1, planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 1001, prices, planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, planFixtureName, nil)
 
 	b := p.Optimized
-	for _, line := range b.Shopping {
-		if line.TypeID == 1001 {
-			t.Errorf("optimized shopping contains the finished product: %+v", line)
-		}
+	if b.Materials != 15000 || b.Fees != 5940 || b.Landed != 20940 || len(b.Jobs) != 2 {
+		t.Errorf("optimized = %v/%v/%v over %d jobs, want 15000/5940/20940 over 2", b.Materials, b.Fees, b.Landed, len(b.Jobs))
 	}
-	if len(b.Shopping) != 0 {
-		t.Errorf("optimized shopping = %+v, want empty (root bought outright)", b.Shopping)
+	if b.Profit != 5000-20940 || !b.ProfKnown {
+		t.Errorf("optimized profit = %v known=%v, want -15940/true", b.Profit, b.ProfKnown)
 	}
-	// The money still counts the bought hull: 1 x 50.
-	if b.Materials != 5000 || b.Bought != 5000 || b.Landed != 5000 {
-		t.Errorf("optimized money = %v/%v/%v, want 5000/5000/5000", b.Materials, b.Bought, b.Landed)
+	if b.Verdict != "Buying it finished saves 159.40 ISK" || b.VerdictCls != "buy" {
+		t.Errorf("verdict = %q (%s), want what buying it saves", b.Verdict, b.VerdictCls)
 	}
-	if b.Profit != 0 || !b.ProfKnown {
-		t.Errorf("optimized profit = %v known=%v, want 0/true (buying at market)", b.Profit, b.ProfKnown)
+	// The product's card carries every job fee beneath it.
+	if p.Root.BuildCost != p.Full.Landed {
+		t.Errorf("root card = %v, want the full build's %v", p.Root.BuildCost, p.Full.Landed)
 	}
-	// The verdict says to buy: a zero margin is not a saving, so it
-	// must not read "Building saves 0.00 ISK".
-	if !b.RootBought || p.Full.RootBought || p.BuyComp.RootBought {
-		t.Errorf("rootBought optimized/full/buycomp = %v/%v/%v, want true/false/false", b.RootBought, p.Full.RootBought, p.BuyComp.RootBought)
-	}
-	if text, cls := planVerdictLine(p); text != "Buy it on the market: building costs more" || cls != "buy" {
-		t.Errorf("verdict = %q (%s), want the plain buy line", text, cls)
-	}
-	// Full build is untouched: the mineral lines stay.
 	if len(p.Full.Shopping) != 1 || p.Full.Shopping[0].TypeID != 34 {
 		t.Errorf("full shopping = %+v, want the one Tritanium line", p.Full.Shopping)
 	}
@@ -279,12 +270,14 @@ func TestPlanTimeFactorAndSlots(t *testing.T) {
 	if f < want-1e-12 || f > want+1e-12 {
 		t.Errorf("skilled factor = %v, want %v", f, want)
 	}
-	s, _ := planSlots("3", ids, plannerScopeData{}, nil)
-	if s != 3 {
-		t.Errorf("manual slots = %d, want 3", s)
+	// The All V stand-in has every level and no character behind it.
+	if f, _ = planTimeFactor("", ids, plannerScopeData{}, &allVPilot); f != 0.8*0.85 {
+		t.Errorf("All V factor = %v, want 0.68", f)
 	}
-	s, _ = planSlots("", map[string]int64{}, plannerScopeData{}, nil)
-	if s != 1 {
+	if s := planSlots(ids, plannerScopeData{}, &allVPilot); s != 11 {
+		t.Errorf("All V slots = %d, want 11", s)
+	}
+	if s := planSlots(map[string]int64{}, plannerScopeData{}, nil); s != 1 {
 		t.Errorf("default slots = %d, want 1 without skills", s)
 	}
 }
@@ -311,19 +304,15 @@ func TestPlanSkillsAreOneCharacters(t *testing.T) {
 	if !strings.Contains(note, "Ann") {
 		t.Errorf("time note %q does not name the character", note)
 	}
-	s, note := planSlots("", slotIDs, data, &ann)
-	if s != 6 {
+	if s := planSlots(slotIDs, data, &ann); s != 6 {
 		t.Errorf("Ann's slots = %d, want 6 (1 + her Mass Production V)", s)
-	}
-	if !strings.Contains(note, "Ann") {
-		t.Errorf("slots note %q does not name the character", note)
 	}
 	// Bob owns it: Advanced Industry V alone (0.85), five slots.
 	f, _ = planTimeFactor("", timeIDs, data, &bob)
 	if f < 0.85-1e-12 || f > 0.85+1e-12 {
 		t.Errorf("Bob's time factor = %v, want 0.85", f)
 	}
-	if s, _ = planSlots("", slotIDs, data, &bob); s != 5 {
+	if s := planSlots(slotIDs, data, &bob); s != 5 {
 		t.Errorf("Bob's slots = %d, want 5 (1 + his Advanced Mass Production IV)", s)
 	}
 
@@ -339,10 +328,11 @@ func TestPlanSkillsAreOneCharacters(t *testing.T) {
 	if o := planOwner(nil, 7); o != nil {
 		t.Errorf("owner of an empty scope = %+v, want none", o)
 	}
-	if got := planOwnerNote(&ann, both); !strings.Contains(got, "Ann") || !strings.Contains(got, "2 characters") {
+	crew := planCrew{Pilots: []planPilot{{Name: "Ann"}}}
+	if got := crew.note(both); !strings.Contains(got, "Ann") || !strings.Contains(got, "2 characters") {
 		t.Errorf("spanning note = %q, want the owner and the pooled count", got)
 	}
-	if got := planOwnerNote(&ann, []db.Character{ann}); got != "" {
+	if got := crew.note(both[:1]); got != "" {
 		t.Errorf("one-character note = %q, want none", got)
 	}
 }
@@ -352,14 +342,10 @@ func TestPlanSkillsAreOneCharacters(t *testing.T) {
 // reaction product by SDE group, ordinary minerals unclassified,
 // buildable nodes unclassified.
 func TestPlanPayloadOrigins(t *testing.T) {
-	res, err := buildplan.Build(planFixtureRecipes(), 1001, buildplan.Input{
+	trees := planTestTrees(t, planFixtureRecipes(), 1001, buildplan.Input{
 		Runs: 1, Prices: planFixturePrices(),
-		Adjusted: planFixtureAdjusted(), CostIndex: 0.05,
+		Adjusted: planFixtureAdjusted(), CostIndex: new(0.05),
 	})
-	if err != nil {
-		t.Fatalf("buildPlan: %v", err)
-	}
-	unitOf := func(id int64) (float64, bool) { return buildplan.UnitPrice(planFixturePrices(), id) }
 	nameOf := func(id int64) string {
 		if id == 34 {
 			return "Biocells" // a PI commodity name
@@ -367,7 +353,7 @@ func TestPlanPayloadOrigins(t *testing.T) {
 		return planFixtureName(id)
 	}
 	originOf := planOriginClassifier(map[int64]string{1002: "Composite"})
-	p := buildPlanPayload(res, 1001, planFixturePrices(), nil, unitOf, 1, planSlotCount{Mfg: 2, Rx: 1}, nil, nameOf, originOf)
+	p := buildPlanPayload(trees, 1001, planFixturePrices(), planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, nameOf, originOf)
 	var mineral, comp *planNodeDTO
 	for _, k := range p.Root.Kids {
 		switch k.ID {
@@ -397,57 +383,56 @@ func TestPlanPayloadOrigins(t *testing.T) {
 	}
 }
 
-// TestPlanPayloadBookWalkCostParity verifies that for multi-run builds walking
-// multiple sell price tiers, Cost Summary Materials strictly equals the Buy
-// List sum(Shopping[i].Cost) down to the cent across all presets.
-func TestPlanPayloadBookWalkCostParity(t *testing.T) {
-	res, err := buildplan.Build(planFixtureRecipes(), 1001, buildplan.Input{
-		Runs: 10, Prices: planFixturePrices(),
-		Adjusted: planFixtureAdjusted(), CostIndex: 0.05,
+// TestPlanFiguresAreOneScenarios: what a card says building saves is its
+// own buying price less its own build cost, also where a part beneath would
+// cost less bought. Stock is in the hub split only where the plan uses it.
+func TestPlanFiguresAreOneScenarios(t *testing.T) {
+	recipes := planTestSource{
+		1:  {ProductTypeID: 1, ProductQuantity: 1, TimeSeconds: 100, Materials: []buildplan.Material{{TypeID: 10, Quantity: 1}}},
+		10: {ProductTypeID: 10, ProductQuantity: 1, TimeSeconds: 100, Materials: []buildplan.Material{{TypeID: 11, Quantity: 1}}},
+		11: {ProductTypeID: 11, ProductQuantity: 1, TimeSeconds: 100, Materials: []buildplan.Material{{TypeID: 34, Quantity: 11}}},
+	}
+	in := buildplan.Input{Runs: 1, Prices: map[int64]float64{1: 500, 10: 80, 11: 30, 34: 10}, Adjusted: map[int64]float64{34: 10}, CostIndex: new(0.05)}
+	payload := func() *planPayload {
+		return buildPlanPayload(planTestTrees(t, recipes, 1, in), 1, in.Prices, planCrew{Pilots: []planPilot{{Mfg: 1, Rx: 1}}}, planFixtureName, nil)
+	}
+	if part := payload().Root.Kids[0]; !part.DeltaOn || part.Delta >= 0 || part.Delta != part.Buy-part.BuildCost {
+		t.Errorf("part saves %d (shown %v), want its %d to buy less its %d to build", part.Delta, part.DeltaOn, part.Buy, part.BuildCost)
+	}
+	in.Stock = map[int64]int64{34: 90}
+	if p := payload(); p.Full.StockPctRound != 100 || p.BuyComp.StockPctRound != 0 {
+		t.Errorf("stock share = %d%% of the full build and %d%% with the parts bought, want 100 and 0", p.Full.StockPctRound, p.BuyComp.StockPctRound)
+	}
+}
+
+// TestPlanBuysFromTheSellOrders: what a plan buys costs what is on sale,
+// cheapest first over all its places. The parts, the buy list and the
+// landed cost agree to the cent, the buy list says when the market has too
+// few, and one cheap unit on sale does not make buying ten look cheap.
+func TestPlanBuysFromTheSellOrders(t *testing.T) {
+	prices := planFixturePrices()
+	prices[1002] = 40
+	trees := planTestTrees(t, planFixtureRecipes(), 1001, buildplan.Input{
+		Runs: 10, Prices: prices, Adjusted: planFixtureAdjusted(), CostIndex: new(0.05),
+		Orders: map[int64]pricing.SellBook{
+			34:   {Orders: []pricing.Order{{Price: 10, VolumeRemain: 40}, {Price: 12, VolumeRemain: 60}, {Price: 15, VolumeRemain: 40}}},
+			1002: {Orders: []pricing.Order{{Price: 40, VolumeRemain: 1}, {Price: 500, VolumeRemain: 20}}},
+		},
 	})
-	if err != nil {
-		t.Fatalf("buildPlan: %v", err)
-	}
-	unitOf := func(id int64) (float64, bool) { return buildplan.UnitPrice(planFixturePrices(), id) }
-	// Multi-tier sell depth for type 34 (need 150 units across root + component)
-	// and type 1002 (need 10 units if bought): forces walking across multiple
-	// price tiers so flat unit*qty would disagree with the buy list.
-	depth := map[int64][][2]int64{
-		34: {
-			{1000, 40},  // 40 @ 10.00 ISK
-			{1200, 60},  // 60 @ 12.00 ISK
-			{1500, 200}, // remaining @ 15.00 ISK
-		},
-		1002: {
-			{48000, 4},  // 4 @ 480.00 ISK
-			{55000, 10}, // remaining @ 550.00 ISK
-		},
-	}
-	p := buildPlanPayload(res, 1001, planFixturePrices(), depth, unitOf, 1, planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 1001, prices, planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, planFixtureName, nil)
 
-	checkPreset := func(name string, pr planPresetTotals) {
-		t.Helper()
-		var shopSum int64
-		for _, line := range pr.Shopping {
-			shopSum += line.Cost
-		}
-		if pr.Materials != shopSum {
-			t.Errorf("%s: Cost Summary Materials = %d cents, Buy List sum = %d cents (must match strictly)", name, pr.Materials, shopSum)
-		}
-		if pr.Bought+pr.Built != pr.Materials {
-			t.Errorf("%s: Bought(%d) + Built(%d) != Materials(%d)", name, pr.Bought, pr.Built, pr.Materials)
-		}
-		if pr.Landed != pr.Materials+pr.Fees {
-			t.Errorf("%s: Landed(%d) != Materials(%d) + Fees(%d)", name, pr.Landed, pr.Materials, pr.Fees)
+	// 150 minerals: 40 at 10, 60 at 12, 40 at 15, and the 10 nobody sells
+	// at 15 too.
+	for name, pr := range map[string]planPresetTotals{"full": p.Full, "optimized": p.Optimized} {
+		if pr.Materials != 187000 || len(pr.Shopping) != 1 || pr.Shopping[0].Cost != 187000 || pr.Shopping[0].OnSale != "only 140 of 150 on sale" {
+			t.Errorf("%s buys %+v for %d, want 150 minerals for 187000 and only 140 on sale", name, pr.Shopping, pr.Materials)
 		}
 	}
-
-	// Expected full/optimized cost for 150 units of type 34:
-	// 40*1000 + 60*1200 + 50*1500 = 40000 + 72000 + 75000 = 187000 cents.
-	if p.Full.Materials != 187000 {
-		t.Fatalf("Full.Materials = %d, want 187000 (walked across 3 sell tiers)", p.Full.Materials)
+	if p.Root.BuildCost != p.Full.Landed {
+		t.Errorf("the tree adds up to %d, want the landed %d", p.Root.BuildCost, p.Full.Landed)
 	}
-	checkPreset("Full", p.Full)
-	checkPreset("Optimized", p.Optimized)
-	checkPreset("BuyComp", p.BuyComp)
+	// Ten parts bought: one at 40, nine at 500, beside the 100 minerals.
+	if p.BuyComp.Materials != 454000+112000 || p.BuyComp.Bought != 454000 {
+		t.Errorf("buying the parts costs %d of %d, want 454000 of 566000", p.BuyComp.Bought, p.BuyComp.Materials)
+	}
 }

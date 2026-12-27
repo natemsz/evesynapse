@@ -2,7 +2,7 @@ package app
 
 // ---------------------------------------------------------------------------
 // Intel channels owned by a corporation or alliance, shared by the same
-// rules as everything else an organisation runs here.
+// rules as everything else an organization runs here.
 //
 // A personal channel is managed by the account that made it, as
 // before. A corporation's channel is managed like its other programmes
@@ -12,15 +12,17 @@ package app
 // its Discord server is.
 //
 // Besides naming a pilot, corporation, alliance or group (channels.go),
-// an organisation's channel is shared by rule: members, one corporation
+// an organization's channel is shared by rule: members, one corporation
 // of the alliance, CEOs, an in-game role, a group, or everyone who has
 // connected EveSynapse -- the rules Discord roles are given by,
 // judged against the reader's standing the same way (internal/standing).
-// A new organisation channel starts shared with its members.
+// A new organization channel starts shared with its members.
 // ---------------------------------------------------------------------------
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -41,37 +43,33 @@ type accessChannel struct {
 	Manage bool
 }
 
-// Org is the channel's owner organisation; ok is false for a personal
+// Org is the channel's owner organization; ok is false for a personal
 // channel.
-func (c accessChannel) Org() (orgOwner, bool) {
+func (c accessChannel) Org() (standing.Owner, bool) {
 	if c.OwnerKind == "" {
-		return orgOwner{}, false
+		return standing.Owner{}, false
 	}
-	return orgOwner{Kind: c.OwnerKind, ID: c.OwnerID}, true
+	return standing.Owner{Kind: c.OwnerKind, ID: c.OwnerID}, true
 }
 
 // intelManagedOrgs lists the corporations and alliances whose channels
 // an account of that standing manages.
-func (app *Application) intelManagedOrgs(ctx context.Context, st orgStanding) []orgOwner {
+func (app *Application) intelManagedOrgs(ctx context.Context, st standing.Standing) []standing.Owner {
 	if !st.Working {
 		return nil
 	}
-	corps := make([]int64, 0, len(st.Corps))
-	for corp := range st.Corps {
-		corps = append(corps, corp)
-	}
-	sort.Slice(corps, func(i, j int) bool { return corps[i] < corps[j] })
-	var out []orgOwner
+	corps := slices.Sorted(maps.Keys(st.Corps))
+	var out []standing.Owner
 	checked := make(map[int64]bool, len(corps))
 	for _, corp := range corps {
-		if own := (orgOwner{Kind: ownerCorporation, ID: corp}); app.ownerPermits(ctx, st, own, permIntel) {
+		if own := (standing.Owner{Kind: standing.OwnerCorporation, ID: corp}); app.OwnerPermits(ctx, st, own, permIntel) {
 			out = append(out, own)
 		}
 		// Any member corporation's pilot can hold an alliance's hand-off,
 		// so every alliance is asked once, not only the executor's.
-		if alliance, _ := app.corpAlliance(ctx, corp); alliance != 0 && !checked[alliance] {
+		if alliance, _ := app.CorpAlliance(ctx, corp); alliance != 0 && !checked[alliance] {
 			checked[alliance] = true
-			if a := (orgOwner{Kind: ownerAlliance, ID: alliance}); app.ownerPermits(ctx, st, a, permIntel) {
+			if a := (standing.Owner{Kind: standing.OwnerAlliance, ID: alliance}); app.OwnerPermits(ctx, st, a, permIntel) {
 				out = append(out, a)
 			}
 		}
@@ -87,13 +85,13 @@ func (id intelIdentity) managesChannel(ownerKind string, ownerID, ownerUserID in
 	if ownerKind == "" {
 		return ownerUserID == id.userID
 	}
-	return ownersInclude(id.managed, orgOwner{Kind: ownerKind, ID: ownerID})
+	return standing.Includes(id.managed, standing.Owner{Kind: ownerKind, ID: ownerID})
 }
 
 // accessibleChannels lists the channels an account can read: its own,
 // those granted to its characters, corporations, alliances and groups,
-// the organisation channels whose rules it meets, and every channel of
-// the organisations it manages. Sorted by name.
+// the organization channels whose rules it meets, and every channel of
+// the organizations it manages. Sorted by name.
 func (app *Application) accessibleChannels(ctx context.Context, id intelIdentity) []accessChannel {
 	if id.userID == 0 {
 		return nil
@@ -132,7 +130,7 @@ func (app *Application) accessibleChannels(ctx context.Context, id intelIdentity
 			logging.Warnf("channels: rule grants: %v", err)
 		}
 		for _, g := range rules {
-			owner := orgOwner{Kind: g.OwnerKind, ID: g.OwnerID}
+			owner := standing.Owner{Kind: g.OwnerKind, ID: g.OwnerID}
 			if !id.standing.Meets(owner, standing.Rule{Kind: g.RuleKind, Ref: g.RuleRef}) {
 				continue
 			}
@@ -165,13 +163,32 @@ func (app *Application) accessibleChannels(ctx context.Context, id intelIdentity
 	return out
 }
 
-// channelRowOf is a channel as the channel list shows it.
-func (app *Application) channelRowOf(ctx context.Context, c accessChannel) channelRow {
-	row := channelRow{ID: c.ID, Name: c.Name, Description: c.Description, Owner: c.Manage, CanPost: c.CanPost}
-	if o, ok := c.Org(); ok {
-		row.Org = app.ownerName(ctx, o)
+// channelRows are channels as the channel list shows them, each with its
+// newest report.
+func (app *Application) channelRows(ctx context.Context, channels []accessChannel) []channelRow {
+	rows := make([]channelRow, len(channels))
+	at := make(map[int64]*channelRow, len(channels))
+	ids := make([]int64, len(channels))
+	for i, c := range channels {
+		rows[i] = channelRow{ID: c.ID, Name: c.Name, Description: c.Description, Owner: c.Manage, CanPost: c.CanPost}
+		if o, ok := c.Org(); ok {
+			rows[i].Org = app.OwnerName(ctx, o)
+		}
+		ids[i], at[c.ID] = c.ID, &rows[i]
 	}
-	return row
+	now := time.Now()
+	active, err := app.queries.ListIntelChannelActivity(ctx, db.ListIntelChannelActivityParams{ChannelIds: ids, Since: now.Add(-24 * time.Hour), Newest: channelDayMost})
+	if err != nil {
+		logging.Warnf("channels: activity: %v", err)
+	}
+	names := app.newKillNames(ctx)
+	for _, a := range active {
+		sys := names.system(a.SystemID)
+		last := &channelLast{Kind: intelKindLabels[a.Kind], SystemID: a.SystemID, SystemName: sys.Name, Ago: ageText(now, a.SeenAt), Time: a.SeenAt}
+		last.SecText, last.SecTier = secRound(sys.Security)
+		at[a.ChannelID].Last, at[a.ChannelID].Day = last, a.Day
+	}
+	return rows
 }
 
 // channelOwnerOption is one owner a new channel can have.
@@ -179,19 +196,19 @@ type channelOwnerOption struct {
 	Value, Label string
 }
 
-// channelOwnerOptions: just me, then the organisations the account
+// channelOwnerOptions: just me, then the organizations the account
 // manages channels for.
 func (app *Application) channelOwnerOptions(ctx context.Context, id intelIdentity) []channelOwnerOption {
 	out := []channelOwnerOption{{Value: "", Label: "Just me"}}
 	for _, o := range id.managed {
-		out = append(out, channelOwnerOption{Value: o.Key(), Label: app.ownerName(ctx, o)})
+		out = append(out, channelOwnerOption{Value: o.Key(), Label: app.OwnerName(ctx, o)})
 	}
 	return out
 }
 
-// channelRuleGrants lists an organisation channel's rule grants as the
+// channelRuleGrants lists an organization channel's rule grants as the
 // access list shows them.
-func (app *Application) channelRuleGrants(ctx context.Context, owner orgOwner, channelID int64) []grantView {
+func (app *Application) channelRuleGrants(ctx context.Context, owner standing.Owner, channelID int64) []grantView {
 	rows, err := app.queries.ListIntelChannelRules(ctx, channelID)
 	if err != nil {
 		return nil
@@ -208,10 +225,10 @@ func (app *Application) channelRuleGrants(ctx context.Context, owner orgOwner, c
 	return out
 }
 
-// addChannelRule shares an organisation channel with everyone who
+// addChannelRule shares an organization channel with everyone who
 // meets a rule. raw is a "Who" choice ("kind" or "kind:ref").
-func (app *Application) addChannelRule(ctx context.Context, owner orgOwner, channelID int64, raw string, canPost bool) (label string, ok bool) {
-	kind, ref, valid := app.parseRuleWho(ctx, owner, raw)
+func (app *Application) addChannelRule(ctx context.Context, owner standing.Owner, channelID int64, raw string, canPost bool) (label string, ok bool) {
+	kind, ref, valid := app.ParseRuleWho(ctx, owner, raw)
 	if !valid {
 		return "", false
 	}

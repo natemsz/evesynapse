@@ -20,12 +20,14 @@ package tradeideas
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/csv"
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"sync/atomic"
 	"time"
@@ -202,18 +204,6 @@ func noteAttempt(ctx context.Context, q *db.Queries, at time.Time, failures int)
 // asks about. It matches the scanner's default region.
 const forgeRegionID = markethistory.ForgeRegionID
 
-// BuildCSV renders the Forge scanner's top rows as the CSV the model
-// reads, capped to limit rows. Each row leads with its 1-based "#"
-// number, the reference the model's answer names; the rest of the
-// CSV is byte-identical to what it has always been.
-func BuildCSV(ctx context.Context, deps module.Deps, limit int) (string, bool) {
-	rows, ok := BuildCSVRows(ctx, deps, limit)
-	if !ok {
-		return "", false
-	}
-	return RenderCSV(rows), true
-}
-
 // otherTradeHubs are the major regional hubs outside The Forge checked
 // for inter-hub arbitrage spreads from Jita.
 var otherTradeHubs = []struct {
@@ -294,10 +284,7 @@ func BuildCSVRows(ctx context.Context, deps module.Deps, limit int) ([]ideas.Row
 		capN = tradeIdeasPageCSVRows
 	}
 	minIsk := float64(markethistory.DefaultMinISK(forgeRegionID))
-	primaryCap := int64(max(capN*2, rowLimit))
-	if primaryCap > 400 {
-		primaryCap = 400
-	}
+	primaryCap := min(int64(max(capN*2, rowLimit)), 400)
 	opp, err := q.ListScannerOpportunities(ctx, db.ListScannerOpportunitiesParams{
 		RegionID:  forgeRegionID,
 		Cutoff:    time.Now().UTC().Add(-3 * 24 * time.Hour),
@@ -549,14 +536,12 @@ func BuildCSVRows(ctx context.Context, deps module.Deps, limit int) ([]ideas.Row
 }
 
 func sortByNetProfit(cands []ideaCandidate) {
-	sort.SliceStable(cands, func(i, j int) bool {
-		if cands[i].netProfit != cands[j].netProfit {
-			return cands[i].netProfit > cands[j].netProfit
-		}
-		if cands[i].s.TypeID != cands[j].s.TypeID {
-			return cands[i].s.TypeID < cands[j].s.TypeID
-		}
-		return cands[i].s.LocationID < cands[j].s.LocationID
+	slices.SortStableFunc(cands, func(a, b ideaCandidate) int {
+		return cmp.Or(
+			cmp.Compare(b.netProfit, a.netProfit),
+			cmp.Compare(a.s.TypeID, b.s.TypeID),
+			cmp.Compare(a.s.LocationID, b.s.LocationID),
+		)
 	})
 }
 

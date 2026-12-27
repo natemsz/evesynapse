@@ -16,13 +16,15 @@ package app
 // (writeNames covers them); no new names are invented.
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
-	json "github.com/goccy/go-json"
-	"sort"
+	"slices"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
@@ -36,6 +38,10 @@ const (
 	demoBattleLossMail = int64(2900007001)
 	demoBattleKillMail = int64(2900007002)
 )
+
+// demoHostileMails counts up from here for the kills of the intel
+// channel's known hostiles, which exist in their records only.
+const demoHostileMails = int64(2900008000)
 
 var demoGangMailIDs = []int64{2900007011, 2900007012, 2900007013}
 
@@ -153,6 +159,9 @@ func (s *demoSeed) writePilotActivityProfiles(ctx context.Context) error {
 	for _, c := range demoFictionalChars {
 		cast = append(cast, c.ID)
 	}
+	for _, h := range demoIntelHostiles {
+		cast = append(cast, h.ID)
+	}
 	// A reseed replants the fights with fresh times; clear the
 	// cast's earlier fold so its markers cannot hold the new
 	// fold to the first run's aggregates.
@@ -168,6 +177,16 @@ func (s *demoSeed) writePilotActivityProfiles(ctx context.Context) error {
 		}
 	}
 	folded := map[int64]bool{}
+	claim := func(id int64) error {
+		if folded[id] {
+			return nil
+		}
+		folded[id] = true
+		if err := q.ClaimPilotActivityProfile(ctx, db.ClaimPilotActivityProfileParams{CharacterID: id, UpdatedAt: s.now}); err != nil {
+			return fmt.Errorf("demo seed: claim activity profile %d: %w", id, err)
+		}
+		return nil
+	}
 	for _, r := range rows {
 		var km esi.Killmail
 		if err := json.Unmarshal([]byte(r.Payload), &km); err != nil {
@@ -189,16 +208,34 @@ func (s *demoSeed) writePilotActivityProfiles(ctx context.Context) error {
 			if id <= 0 {
 				continue
 			}
-			if !folded[id] {
-				if err := q.ClaimPilotActivityProfile(ctx, db.ClaimPilotActivityProfileParams{
-					CharacterID: id, UpdatedAt: s.now,
-				}); err != nil {
-					return fmt.Errorf("demo seed: claim activity profile %d: %w", id, err)
-				}
-				folded[id] = true
+			if err := claim(id); err != nil {
+				return err
 			}
 			if _, err := s.app.applyPilotKill(ctx, id, full, false); err != nil {
 				return fmt.Errorf("demo seed: fold killmail %d for pilot %d: %w", r.KillmailID, id, err)
+			}
+		}
+	}
+	// The intel channel's known hostiles are in none of these fights.
+	// They get the kills a local list shows beside them, a day or two
+	// apart, around the same time of day.
+	mail := demoHostileMails
+	for _, h := range demoIntelHostiles {
+		if h.Kills == 0 || folded[h.ID] {
+			continue
+		}
+		if err := claim(h.ID); err != nil {
+			return err
+		}
+		for n := range h.Kills {
+			mail++
+			part := pilotKillPart{
+				KillmailID: mail, Time: s.now.Add(-time.Duration(20+h.Kills+47*n) * time.Hour),
+				SystemID: []int64{s.tamaSystemID, s.kedamaSystemID, s.tamaSystemID, s.sujaSystemID}[n%4],
+				Attacker: true, AttackerShip: h.Ship, FinalBlow: n%3 == 0, Gang: 4 + int(n%4),
+			}
+			if _, err := s.app.applyPilotPart(ctx, h.ID, part, false); err != nil {
+				return fmt.Errorf("demo seed: fold a kill of hostile %d: %w", h.ID, err)
 			}
 		}
 	}
@@ -322,10 +359,7 @@ func demoDeal(seed, total int64, from, to, step time.Duration) []demoShot {
 	var shots []demoShot
 	left := total
 	for i := 0; i < n-1; i++ {
-		amt := int64(avg * (0.55 + 0.9*demoJitter(seed+int64(i))))
-		if amt < 1 {
-			amt = 1
-		}
+		amt := max(int64(avg*(0.55+0.9*demoJitter(seed+int64(i)))), 1)
 		if left-amt < reserve {
 			amt = left - reserve
 		}
@@ -381,14 +415,14 @@ func demoTackleOnMe(at time.Duration, kind string, party demoParty) demoLogLine 
 }
 
 // demoTackleByMe is the listener's own attempt on a party.
-func demoTackleByMe(at time.Duration, kind string, party demoParty) demoLogLine {
-	return demoLogLine{at: at, text: fmt.Sprintf("(notify) Warp %s attempt from <b>you</b> to <b>%s</b>%s!", kind, party.name, party.suffix)}
+func demoTackleByMe(at time.Duration, party demoParty) demoLogLine {
+	return demoLogLine{at: at, text: fmt.Sprintf("(notify) Warp scramble attempt from <b>you</b> to <b>%s</b>%s!", party.name, party.suffix)}
 }
 
 // render lays the lines out as a game log: the header the
 // client writes, then the lines in time order.
 func (sm *demoLogSmith) render(start time.Time, lines []demoLogLine) demoLogText {
-	sort.SliceStable(lines, func(i, j int) bool { return lines[i].at < lines[j].at })
+	slices.SortStableFunc(lines, func(a, b demoLogLine) int { return cmp.Compare(a.at, b.at) })
 	var b strings.Builder
 	b.WriteString("------------------------------------------------------------\r\n")
 	b.WriteString("  Gamelog\r\n")
@@ -426,7 +460,7 @@ func (sm *demoLogSmith) winLog(km esi.Killmail) (demoLogText, bool) {
 	start := killAt.Add(-110 * time.Second)
 	sec := time.Second
 	var lines []demoLogLine
-	lines = append(lines, demoTackleByMe(2*sec, "scramble", victim))
+	lines = append(lines, demoTackleByMe(2*sec, victim))
 	lines = append(lines, demoDamage(
 		demoDeal(km.KillmailID, mine.DamageDone, 4*sec, 110*sec, 2*sec),
 		true, victim, myWeapon, "Wrecks")...)
@@ -489,7 +523,7 @@ func (sm *demoLogSmith) lossLog(km esi.Killmail) (demoLogText, bool) {
 // each mail the mail's own figure for her, and each victim
 // shooting back until they die.
 func (sm *demoLogSmith) gangLog(kms []esi.Killmail) (demoLogText, bool) {
-	sort.Slice(kms, func(i, j int) bool { return kms[i].KillmailTime < kms[j].KillmailTime })
+	slices.SortFunc(kms, func(a, b esi.Killmail) int { return cmp.Compare(a.KillmailTime, b.KillmailTime) })
 	first, ok := demoMailTime(kms[0])
 	if !ok {
 		return demoLogText{}, false
@@ -544,7 +578,7 @@ func (sm *demoLogSmith) gangLog(kms []esi.Killmail) (demoLogText, bool) {
 			lines = append(lines, demoMissOut(from+45*sec, victim, sm.weapon(sm.typesByID[mine.ShipTypeID])))
 		}
 		if i == 2 {
-			lines = append(lines, demoTackleByMe(prev+7*sec, "scramble", victim))
+			lines = append(lines, demoTackleByMe(prev+7*sec, victim))
 		}
 		prev = killAt
 	}

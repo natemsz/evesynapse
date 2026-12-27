@@ -136,7 +136,7 @@ func TestBuildThreatStructureKills(t *testing.T) {
 	// The farm: sixteen structure kills over thirty minutes, the
 	// victims from five different corporations, two pilots of one
 	// alliance alternating on all of them.
-	for i := 0; i < 16; i++ {
+	for i := range 16 {
 		pilot := int64(1)
 		if i%2 == 1 {
 			pilot = 2
@@ -148,7 +148,7 @@ func TestBuildThreatStructureKills(t *testing.T) {
 	for i, m := range []int{5, 20, 35} {
 		add(mixed, m, int64(1+i), false, 1)
 	}
-	for i := 0; i < 13; i++ {
+	for i := range 13 {
 		add(mixed, 3+2*i, int64(1+i%5), true, 1)
 	}
 	// A genuine camp: five ship kills on passers-by over forty
@@ -169,7 +169,7 @@ func TestBuildThreatStructureKills(t *testing.T) {
 		}
 		addL(real, m, int64(11+i), loc, 1)
 	}
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		add(real, 6+3*i, int64(1+i%5), true, 1)
 	}
 	th := buildThreat(now, kills, atk, func(kind string, gid int64) string { return "The Campers" })

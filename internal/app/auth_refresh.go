@@ -112,8 +112,7 @@ func (app *Application) validAccessToken(ctx context.Context, ch db.Character) (
 // token we believed valid. Only definitive failures park a
 // character as token-dead; everything else retries next cycle.
 func isDefinitiveTokenFailure(err error) bool {
-	var rerr *oauth2.RetrieveError
-	if errors.As(err, &rerr) {
+	if rerr, ok := errors.AsType[*oauth2.RetrieveError](err); ok {
 		switch rerr.ErrorCode {
 		case "invalid_grant", "invalid_token":
 			return true

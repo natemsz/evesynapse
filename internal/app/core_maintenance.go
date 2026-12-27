@@ -33,11 +33,10 @@ import (
 	"path/filepath"
 	"time"
 
+	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/pidfile"
 	"evesynapse/internal/store"
-
-	db "evesynapse/internal/db/sqlc"
 )
 
 // Version returns the rendered product version: "v" followed by the

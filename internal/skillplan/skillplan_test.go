@@ -6,7 +6,8 @@ package skillplan
 // skill graph; nothing here needs a database.
 
 import (
-	"sort"
+	"cmp"
+	"slices"
 	"testing"
 	"time"
 )
@@ -177,7 +178,7 @@ func TestFitClosureExpandsThroughSkills(t *testing.T) {
 // index into them whatever order the engine produced.
 func sortedTargets(targets []Target) []Target {
 	out := append([]Target(nil), targets...)
-	sort.Slice(out, func(i, j int) bool { return out[i].SkillID < out[j].SkillID })
+	slices.SortFunc(out, func(a, b Target) int { return cmp.Compare(a.SkillID, b.SkillID) })
 	return out
 }
 

@@ -51,7 +51,7 @@ var mapLayerTitles = map[string]string{
 	"threat":   "Threat now",
 }
 
-// The security bands' colours on a region card: tiers from the
+// The security bands' colors on a region card: tiers from the
 // killboard's scale, one per band.
 const (
 	bandHighTier = 8
@@ -140,9 +140,9 @@ func (app *Application) regionCard(ctx context.Context, id int64) (card.Card, bo
 func (app *Application) sovHolderName(ctx context.Context, allianceID, corpID, factionID int64, factionName string) string {
 	switch {
 	case allianceID > 0:
-		return app.allianceDisplayName(ctx, allianceID)
+		return app.AllianceDisplayName(ctx, allianceID)
 	case corpID > 0:
-		return app.corpDisplayName(ctx, corpID)
+		return app.CorpDisplayName(ctx, corpID)
 	case factionID > 0:
 		if factionName != "" {
 			return factionName

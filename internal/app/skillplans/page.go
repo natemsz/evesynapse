@@ -3,13 +3,14 @@ package skillplans
 import (
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html/template"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -25,7 +26,7 @@ import (
 // plan-from-fit, and the data loaders the skill
 // pages share. Everything renders from local state, the schema-012
 // SDE graph and the worker-warmed skills/skillqueue/attributes
-// snapshots, so no handler ever calls ESI (loadCorpSnapshot reads
+// snapshots, so no handler ever calls ESI (LoadSnapshot reads
 // the snapshot table only).
 // ---------------------------------------------------------------------------
 
@@ -38,7 +39,7 @@ func (app *plans) loadCharTraining(ctx context.Context, characterID int64) (skil
 		QueuedTo: make(map[int64]int),
 	}
 	var skills esi.Skills
-	if !app.deps.LoadCorpSnapshot(ctx, characterID, esi.SnapSkills, &skills) {
+	if !app.deps.LoadSnapshot(ctx, characterID, esi.SnapSkills, &skills) {
 		return ct, esi.Attributes{}, false
 	}
 	for _, s := range skills.Skills {
@@ -47,23 +48,23 @@ func (app *plans) loadCharTraining(ctx context.Context, characterID int64) (skil
 	ct.Unallocated = skills.UnallocatedSP
 
 	var queue esi.Skillqueue
-	if app.deps.LoadCorpSnapshot(ctx, characterID, esi.SnapSkillqueue, &queue) {
+	if app.deps.LoadSnapshot(ctx, characterID, esi.SnapSkillqueue, &queue) {
 		// Live entries only: a finished level is already in the
 		// trained skills and must not also count as queued.
 		for _, e := range app.deps.LiveSkillqueue(queue, time.Now()) {
 			if e.FinishedLevel > ct.QueuedTo[e.SkillID] {
 				ct.QueuedTo[e.SkillID] = e.FinishedLevel
 			}
-			if e.FinishDate != "" {
-				if t, err := time.Parse(time.RFC3339, e.FinishDate); err == nil && t.After(ct.QueueEnd) {
-					ct.QueueEnd = t
-				}
+			finish, dated := module.ParseRFC3339(e.FinishDate)
+			if finish.After(ct.QueueEnd) {
+				ct.QueueEnd = finish
 			}
+			ct.QueueOpen = ct.QueueOpen || !dated
 		}
 	}
 
 	var attrs esi.Attributes
-	app.deps.LoadCorpSnapshot(ctx, characterID, esi.SnapAttributes, &attrs)
+	app.deps.LoadSnapshot(ctx, characterID, esi.SnapAttributes, &attrs)
 	return ct, attrs, true
 }
 
@@ -72,7 +73,7 @@ func (app *plans) loadCharTraining(ctx context.Context, characterID int64) (skil
 // times fall back to a flat 20 spread with a notice either way).
 func (app *plans) characterAttrsLoaded(ctx context.Context, characterID int64) bool {
 	var raw esi.Attributes
-	return app.deps.LoadCorpSnapshot(ctx, characterID, esi.SnapAttributes, &raw)
+	return app.deps.LoadSnapshot(ctx, characterID, esi.SnapAttributes, &raw)
 }
 
 // typeNames resolves names for IDs from local caches only.
@@ -98,7 +99,7 @@ type skillPlanSummary struct {
 	Items     int
 	Character int64
 	Selected  bool   // the plan open in the editor
-	Left      string // "19h 8m left", "all trained" or "empty": what reviewing the list needs
+	Meta      string // "3 skills · 19h 8m left": what reviewing the list needs
 }
 
 // planListTimedMax is how many plans the picker times: each one is a full
@@ -116,90 +117,103 @@ type skillPlanRow struct {
 	NeededBy string        // for a prerequisite: "for Beta Skill"
 	Covered  bool          // already trained to the target (left out of the timing)
 	Squares  template.HTML // the five level boxes: trained, planned, empty
-	FromTo   string        // "III → V"
-	SP       string
-	Time     string
-	Finish   string // UTC
-	Note     string // "in queue", "already trained"
-	CanUp    bool   // a move up is allowed (and would change the order)
-	CanDown  bool
-	UpWhy    string // when CanUp is false: why (a prerequisite blocks it, or it is first)
-	DownWhy  string
+	To       string        // the level it is planned to: "V"
+	// Levels are the levels it can be planned to, when there is more than
+	// one: above what is trained and queued, and no lower than the plan's
+	// other skills need it (Floor, "Beta Skill needs it at III").
+	Levels  module.Options
+	Floor   string
+	SP      string
+	Time    string
+	Finish  string // UTC
+	Note    string // "in queue", "already trained"
+	CanUp   bool   // a move up is allowed (and would change the order)
+	CanDown bool
+	UpWhy   string // when CanUp is false: why (a prerequisite blocks it, or it is first)
+	DownWhy string
 }
 
-// planTimeline is the plan's training order drawn to scale: one
-// segment per row, its length the row's share of the plan's total
-// time, and tick marks at a step that keeps them readable. Segment
-// geometry is in a 1000-unit wide SVG viewBox; tick positions are
-// percentages for the data-left geometry attribute.
-type planTimeline struct {
-	Segments []planSegment
-	Ticks    []planTick
-	Total    string // the plan's total training time
-}
+// The current queue's stretch at the start of the timeline: one much longer
+// than the plan is cut short, to leave the plan room, and one of minutes is
+// still wide enough to see.
+const (
+	queueWidthMin = 12.0
+	queueWidthMax = 300.0
+)
 
-type planSegment struct {
-	X, W   string // viewBox units, one decimal
-	Direct bool   // a plan skill (false: a prerequisite pulled in)
-	Title  string // "Amarr Battleship IV, 2d 4h"
-}
+// timelineStepRoom is what "+14d" needs under the bar on a phone.
+const timelineStepRoom = 120.0
 
-type planTick struct {
-	Left  string // percent of the strip's width
-	Label string // "2d", "6h"
-}
-
-// timelineStep picks a tick step for a total span: whole days when
-// the plan runs past two days, hours below that, never more than
-// about eight ticks.
-func timelineStep(total time.Duration) time.Duration {
-	steps := []time.Duration{time.Hour, 2 * time.Hour, 6 * time.Hour, 12 * time.Hour,
-		24 * time.Hour, 48 * time.Hour, 7 * 24 * time.Hour, 14 * 24 * time.Hour, 30 * 24 * time.Hour}
-	for _, st := range steps {
-		if total/st <= 8 {
-			return st
+// timelineStep is the shortest round step between two ticks that leaves
+// each label its room, for a span drawn width wide.
+func timelineStep(span time.Duration, width float64) time.Duration {
+	const day = 24 * time.Hour
+	fits := func(step time.Duration) bool { return float64(step)/float64(span)*width >= timelineStepRoom }
+	for _, step := range []time.Duration{time.Hour, 2 * time.Hour, 6 * time.Hour, 12 * time.Hour, day, 2 * day, 7 * day, 14 * day} {
+		if fits(step) {
+			return step
 		}
 	}
-	return 60 * 24 * time.Hour
+	step := 30 * day
+	for !fits(step) {
+		step *= 2
+	}
+	return step
 }
 
 func tickLabel(d time.Duration) string {
 	if d%(24*time.Hour) == 0 {
-		return fmt.Sprintf("%dd", int(d/(24*time.Hour)))
+		return fmt.Sprintf("+%dd", int(d/(24*time.Hour)))
 	}
-	return fmt.Sprintf("%dh", int(d/time.Hour))
+	return fmt.Sprintf("+%dh", int(d/time.Hour))
 }
 
-// buildTimeline draws the steps the table shows, in the same order.
-func buildTimeline(steps []skillplan.Step, rows []skillPlanRow, total string) *planTimeline {
-	var sum float64
-	for _, st := range steps {
-		sum += st.Seconds
-	}
-	if sum <= 0 || len(rows) != len(steps) {
+// buildTimeline draws the steps the table shows, in the same order, after
+// the queue they wait for.
+func buildTimeline(out skillplan.Outcome, now time.Time, rows []skillPlanRow, total string) *module.TrainingBar {
+	if out.TotalSecond <= 0 || len(rows) != len(out.Steps) {
 		return nil
 	}
-	tl := &planTimeline{Total: total}
-	var at float64
-	for i, st := range steps {
-		w := st.Seconds / sum * 1000
-		tl.Segments = append(tl.Segments, planSegment{
-			X:      strconv.FormatFloat(at, 'f', 1, 64),
-			W:      strconv.FormatFloat(w, 'f', 1, 64),
-			Direct: rows[i].Direct,
-			Title:  fmt.Sprintf("%s %s, %s", rows[i].Skill, rows[i].FromTo, rows[i].Time),
-		})
+	ends := ""
+	if out.QueueOpen {
+		ends = "after "
+	}
+	span := time.Duration(out.TotalSecond * float64(time.Second))
+	bar := module.NewTrainingBar(ends + module.TrainingDay(now, out.StartsAt.Add(span)))
+	at := 0.0
+	if queue := out.StartsAt.Sub(now); queue > 0 {
+		share := queue.Seconds() / (queue.Seconds() + out.TotalSecond) * module.TrainingBarWidth
+		at = min(max(share, queueWidthMin), queueWidthMax)
+		key, title := "Current queue, "+humanize.Duration(queue), "Current queue, "+humanize.Duration(queue)+", ends "+ends+humanize.Moment(out.StartsAt)
+		if share > queueWidthMax {
+			bar.CutAt(at / 2)
+			key, title = key+" (drawn shorter)", title+". Drawn shorter than it is"
+		}
+		bar.Segment(module.TrainingQueued, 0, at, title)
+		bar.Key(module.TrainingQueued, key)
+	}
+	bar.Key(module.TrainingPlanned, "This plan, "+total)
+	start, width := at, module.TrainingBarWidth-at
+	if start > 0 {
+		bar.Tick(start, ends+module.TrainingDay(now, out.StartsAt))
+	}
+	prereqs := false
+	for i, st := range out.Steps {
+		kind, w := module.TrainingPlanned, st.Seconds/out.TotalSecond*width
+		if !rows[i].Direct {
+			kind, prereqs = module.TrainingPrereq, true
+		}
+		bar.Segment(kind, at, w, fmt.Sprintf("%s to %s, %s", rows[i].Skill, rows[i].To, rows[i].Time))
 		at += w
 	}
-	span := time.Duration(sum * float64(time.Second))
-	step := timelineStep(span)
-	for t := step; t < span; t += step {
-		tl.Ticks = append(tl.Ticks, planTick{
-			Left:  strconv.FormatFloat(float64(t)/float64(span)*100, 'f', 2, 64),
-			Label: tickLabel(t),
-		})
+	if prereqs {
+		bar.Key(module.TrainingPrereq, "Prerequisites in it")
 	}
-	return tl
+	step := timelineStep(span, width)
+	for t := step; t < span; t += step {
+		bar.Tick(start+float64(t)/float64(span)*width, tickLabel(t))
+	}
+	return bar
 }
 
 // skillPlansView is the /skills/plans page body.
@@ -216,7 +230,7 @@ type skillPlansView struct {
 	SearchQuery   string
 	SearchFix     string // the corrected query the hits answer when SearchQuery as typed found nothing
 	SearchResults []skillSearchRow
-	Message       string // set on a refused move, shown inside the editor
+	Message       string // set on a refused edit, shown inside the editor
 }
 
 // skillPlanDetail is the selected plan, computed.
@@ -233,13 +247,24 @@ type skillPlanDetail struct {
 	AttrsNote       string
 	AttrsLine       string
 	UnallocatedNote string
-	Timeline        *planTimeline // the training order drawn to scale; nil when nothing is left to train
-	Finish          string        // when the last skill finishes, UTC; "" when nothing is left
-	EVEText         string        // the plan as EVE's skill plan import reads it: one "Skill Name 4" line a level
+	Timeline        *module.TrainingBar // the training order drawn to scale; nil when nothing is left to train
+	Finish          string              // when the last skill finishes, UTC; "" when nothing is left
+	EVEText         string              // the plan as EVE's skill plan import reads it: one "Skill Name 4" line a level
 	Remap           *remapView
 	ConfirmDelete   bool
 
 	order []int64 // the plan's own skills in training order (what a move trades places with)
+}
+
+// ownRow is the row of one of the plan's own skills still to be trained,
+// nil for any other.
+func (d *skillPlanDetail) ownRow(skillID int64) *skillPlanRow {
+	for i := range d.Rows {
+		if d.Rows[i].SkillID == skillID && d.Rows[i].Direct {
+			return &d.Rows[i]
+		}
+	}
+	return nil
 }
 
 // remapView is the remap advisor panel.
@@ -257,15 +282,17 @@ type skillSearchRow struct {
 	SkillID int64
 	Name    string
 	Rank    string
-	Squares template.HTML // the character's trained level
-	Levels  []levelOption // the levels still worth planning; empty when trained to V
+	Squares template.HTML  // the character's trained level
+	Levels  module.Options // the levels still worth planning; empty when trained to V
 }
 
-// levelOption is one entry of a target-level picker.
-type levelOption struct {
-	Value    int
-	Roman    string
-	Selected bool
+// levelOptions are the levels from lowest to V, with one selected.
+func levelOptions(lowest, selected int) module.Options {
+	var out module.Options
+	for l := lowest; l <= 5; l++ {
+		out = append(out, module.Option{Value: strconv.Itoa(l), Label: esi.RomanLevel(l), Selected: l == selected})
+	}
+	return out
 }
 
 // fitPreview is the plan-from-fit preview: the closure checklist
@@ -365,7 +392,8 @@ func (app *plans) handleSkillPlans(w http.ResponseWriter, r *http.Request) {
 	}
 	view.PlanPicked = selected != nil && want > 0 && selected.ID == want
 	if selected != nil {
-		view.Plan = app.buildPlanDetailEnv(ctx, env, active, *selected, r.URL.Query().Get("confirm") == "delete")
+		view.Plan = app.buildPlanDetailEnv(ctx, env, active, *selected)
+		view.Plan.ConfirmDelete = r.URL.Query().Get("confirm") == "delete"
 	}
 
 	// The picker: every plan with what is left to train in it, narrowed by
@@ -375,12 +403,14 @@ func (app *plans) handleSkillPlans(w http.ResponseWriter, r *http.Request) {
 		p := &all[i]
 		p.Selected = selected != nil && p.ID == selected.ID
 		switch {
-		case p.Items == 0:
-			p.Left = "empty"
 		case p.Selected:
-			p.Left = planLeft(view.Plan)
+			p.Meta = view.Plan.Meta()
+		case p.Items == 0:
+			p.Meta = (&skillPlanDetail{}).Meta()
 		case i < planListTimedMax:
-			p.Left = planLeft(app.buildPlanDetailEnv(ctx, env, active, plans[i], false))
+			p.Meta = app.buildPlanDetailEnv(ctx, env, active, plans[i]).Meta()
+		default:
+			p.Meta = humanize.Plural(p.Items, "skill")
 		}
 	}
 	view.PlanTotal = len(all)
@@ -415,12 +445,10 @@ func (app *plans) handleSkillPlans(w http.ResponseWriter, r *http.Request) {
 			}
 			row := skillSearchRow{
 				SkillID: hit.TypeID, Name: hit.Name, Rank: humanize.Rank(hit.Rank),
-				Squares: planLevels(trained, trained),
-			}
-			// Only the levels above what is trained: those are what a plan
-			// is for. V is the usual goal, so it starts selected.
-			for l := trained + 1; l <= 5; l++ {
-				row.Levels = append(row.Levels, levelOption{Value: l, Roman: esi.RomanLevel(l), Selected: l == 5})
+				Squares: module.SkillLevels{Trained: trained}.Boxes(),
+				// Only the levels above what is trained: those are what a
+				// plan is for. V is the usual goal, so it starts selected.
+				Levels: levelOptions(trained+1, 5),
 			}
 			view.SearchResults = append(view.SearchResults, row)
 		}
@@ -429,17 +457,19 @@ func (app *plans) handleSkillPlans(w http.ResponseWriter, r *http.Request) {
 	app.deps.Render(ctx, w, http.StatusOK, "skillplans.html", data)
 }
 
-// planLeft says what is left in a computed plan, for the picker's list.
-func planLeft(d *skillPlanDetail) string {
+// Meta is a computed plan's line in the picker's list: its skills and
+// what is left to train.
+func (d *skillPlanDetail) Meta() string {
+	meta := humanize.Plural(d.Count, "skill")
 	switch {
-	case d == nil:
-		return ""
+	case d.Count == 0:
+		return meta + " · empty"
 	case d.TotalTime != "":
-		return d.TotalTime + " left"
-	case d.Count > 0 && len(d.Rows) == 0:
-		return "all trained"
+		return meta + " · " + d.TotalTime + " left"
+	case len(d.Rows) == 0:
+		return meta + " · all trained"
 	}
-	return ""
+	return meta
 }
 
 // ---------------------------------------------------------------------------
@@ -528,14 +558,14 @@ func (env *planBuildEnv) attrsLoaded(app *plans, ctx context.Context, cl *planCh
 
 // buildPlanDetail computes one plan against the character's
 // current training state and shapes it for the editor.
-func (app *plans) buildPlanDetail(ctx context.Context, ch db.Character, plan db.SkillPlan, confirmDelete bool) *skillPlanDetail {
-	return app.buildPlanDetailEnv(ctx, newPlanBuildEnv(), ch, plan, confirmDelete)
+func (app *plans) buildPlanDetail(ctx context.Context, ch db.Character, plan db.SkillPlan) *skillPlanDetail {
+	return app.buildPlanDetailEnv(ctx, newPlanBuildEnv(), ch, plan)
 }
 
 // buildPlanDetailEnv is buildPlanDetail against a shared
 // per-request environment (see planBuildEnv).
-func (app *plans) buildPlanDetailEnv(ctx context.Context, env *planBuildEnv, ch db.Character, plan db.SkillPlan, confirmDelete bool) *skillPlanDetail {
-	detail := &skillPlanDetail{ID: plan.ID, Name: plan.Name, ConfirmDelete: confirmDelete}
+func (app *plans) buildPlanDetailEnv(ctx context.Context, env *planBuildEnv, ch db.Character, plan db.SkillPlan) *skillPlanDetail {
+	detail := &skillPlanDetail{ID: plan.ID, Name: plan.Name}
 
 	items, err := env.itemsFor(app, ctx, plan.ID)
 	if err != nil {
@@ -557,7 +587,8 @@ func (app *plans) buildPlanDetailEnv(ctx context.Context, env *planBuildEnv, ch 
 		})
 	}
 
-	outcome := skillplan.Compute(graph, targets, ct, attrs, time.Now())
+	now := time.Now()
+	outcome := skillplan.Compute(graph, targets, ct, attrs, now)
 	if !skillsLoaded {
 		// Without the skills snapshot every step would read as
 		// from-scratch; say so instead of presenting fiction.
@@ -581,15 +612,23 @@ func (app *plans) buildPlanDetailEnv(ctx context.Context, env *planBuildEnv, ch 
 	detail.Count = len(items)
 
 	// What each plan skill needs (transitively): which prerequisite row is
-	// for which skill, and which moves a prerequisite rules out.
-	needs := make(map[int64]map[int64]bool, len(items))
+	// for which skill, which moves a prerequisite rules out, and the lowest
+	// level each can be planned to.
+	needs := make(map[int64]map[int64]int, len(items))
 	neededBy := make(map[int64][]string)
-	for _, item := range items {
-		needs[item.SkillTypeID] = prerequisiteClosure(graph, item.SkillTypeID)
+	type floor struct {
+		level int
+		by    string
 	}
+	floors := make(map[int64]floor)
 	for _, item := range items {
-		for pre := range needs[item.SkillTypeID] {
-			neededBy[pre] = append(neededBy[pre], nameOrID(names, item.SkillTypeID))
+		name := nameOrID(names, item.SkillTypeID)
+		needs[item.SkillTypeID] = prerequisites(graph, item.SkillTypeID)
+		for pre, level := range needs[item.SkillTypeID] {
+			neededBy[pre] = append(neededBy[pre], name)
+			if level > floors[pre].level {
+				floors[pre] = floor{level, name}
+			}
 		}
 	}
 
@@ -619,20 +658,27 @@ func (app *plans) buildPlanDetailEnv(ctx context.Context, env *planBuildEnv, ch 
 			SkillID: s.SkillID,
 			Skill:   nameOrID(names, s.SkillID),
 			Direct:  inPlan[s.SkillID],
-			Squares: planLevels(s.FromLevel, s.ToLevel),
-			FromTo:  fmt.Sprintf("%s → %s", esi.RomanLevel(s.FromLevel), esi.RomanLevel(s.ToLevel)),
+			Squares: module.SkillLevels{Trained: min(trainedLevel(graph, ct, s.SkillID), s.FromLevel), Queued: s.FromLevel, Planned: s.ToLevel}.Boxes(),
+			To:      esi.RomanLevel(s.ToLevel),
 			SP:      esi.FormatInt(s.SPRemaining),
 			Time:    humanize.Duration(time.Duration(s.Seconds * float64(time.Second))),
-			Finish:  s.Finish.UTC().Format("2006-01-02 15:04 UTC"),
+			Finish:  humanize.Moment(s.Finish),
 		}
 		if !row.Direct {
 			row.NeededBy = neededByText(neededBy[s.SkillID])
 		} else {
+			lowest := s.FromLevel + 1
+			if need := floors[s.SkillID]; need.level > lowest {
+				lowest, row.Floor = need.level, fmt.Sprintf("%s needs it at %s", need.by, esi.RomanLevel(need.level))
+			}
+			if lowest < 5 {
+				row.Levels = levelOptions(lowest, s.ToLevel)
+			}
 			i := slot[s.SkillID]
 			switch {
 			case i == 0:
 				row.UpWhy = "it is already first"
-			case needs[s.SkillID][order[i-1]]:
+			case needs[s.SkillID][order[i-1]] > 0:
 				row.UpWhy = fmt.Sprintf("%s has to be trained before it", nameOrID(names, order[i-1]))
 			default:
 				row.CanUp = true
@@ -640,7 +686,7 @@ func (app *plans) buildPlanDetailEnv(ctx context.Context, env *planBuildEnv, ch 
 			switch {
 			case i == len(order)-1:
 				row.DownWhy = "it is already last"
-			case needs[order[i+1]][s.SkillID]:
+			case needs[order[i+1]][s.SkillID] > 0:
 				row.DownWhy = fmt.Sprintf("%s needs it first", nameOrID(names, order[i+1]))
 			default:
 				row.CanDown = true
@@ -678,8 +724,8 @@ func (app *plans) buildPlanDetailEnv(ctx context.Context, env *planBuildEnv, ch 
 			Skill:   nameOrID(names, item.SkillTypeID),
 			Direct:  true,
 			Covered: true,
-			Squares: planLevels(level, level),
-			FromTo:  esi.RomanLevel(level),
+			Squares: module.SkillLevels{Trained: min(trainedLevel(graph, ct, item.SkillTypeID), level), Queued: level}.Boxes(),
+			To:      esi.RomanLevel(level),
 			Note:    note,
 		})
 	}
@@ -687,14 +733,19 @@ func (app *plans) buildPlanDetailEnv(ctx context.Context, env *planBuildEnv, ch 
 	if len(outcome.Steps) > 0 {
 		detail.TotalSP = esi.FormatInt(outcome.TotalSP)
 		detail.TotalTime = humanize.Duration(time.Duration(outcome.TotalSecond * float64(time.Second)))
-		detail.Timeline = buildTimeline(outcome.Steps, detail.Rows, detail.TotalTime)
-		detail.Finish = outcome.Steps[len(outcome.Steps)-1].Finish.UTC().Format("2006-01-02 15:04 UTC")
+		detail.Timeline = buildTimeline(outcome, now, detail.Rows, detail.TotalTime)
+		detail.Finish = humanize.Moment(outcome.Steps[len(outcome.Steps)-1].Finish)
 		detail.EVEText = eveImportText(outcome.Steps, names)
-		if ct.QueueEnd.After(time.Now()) {
-			detail.StartsNote = fmt.Sprintf("Plan timing starts when your current queue finishes (%s).",
-				ct.QueueEnd.UTC().Format("2006-01-02 15:04 UTC"))
-		} else {
-			detail.StartsNote = "Plan timing starts now: your queue is empty."
+		queue := outcome.StartsAt.Sub(now)
+		switch {
+		case outcome.QueueOpen:
+			detail.Finish = "after " + detail.Finish
+			detail.StartsNote = "Your current queue trains first. Some of its levels have no finish date, so the plan can start and finish later than shown."
+		case queue > 0:
+			detail.StartsNote = fmt.Sprintf("Your current queue trains first. It takes %s and ends %s, and the plan starts then.",
+				humanize.Duration(queue), humanize.Moment(outcome.StartsAt))
+		default:
+			detail.StartsNote = "Your queue is empty, so the plan starts now."
 		}
 	}
 	if attrsKnown {
@@ -712,7 +763,7 @@ func (app *plans) buildPlanDetailEnv(ctx context.Context, env *planBuildEnv, ch 
 			rv.Saving = humanize.Duration(time.Duration(saving * float64(time.Second)))
 		}
 		if rawAttrs.BonusRemaps != nil {
-			rv.BonusNote = fmt.Sprintf("%d bonus remap(s) available", *rawAttrs.BonusRemaps)
+			rv.BonusNote = humanize.Plural(*rawAttrs.BonusRemaps, "bonus remap") + " available"
 		}
 		detail.Remap = rv
 	} else if detail.AttrsNote == "" {
@@ -764,9 +815,7 @@ func (app *plans) handleSkillPlanCreate(w http.ResponseWriter, r *http.Request) 
 	if name == "" {
 		name = "Untitled plan"
 	}
-	if len(name) > 80 {
-		name = name[:80]
-	}
+	name = module.Clip(name, 80)
 	if !app.userOwnsCharacter(ctx, userID, characterID) {
 		http.Redirect(w, r, "/skills/plans", http.StatusSeeOther)
 		return
@@ -815,12 +864,7 @@ func (app *plans) handleSkillPlanItemAdd(w http.ResponseWriter, r *http.Request)
 		skillPlansRedirect(w, r, characterID, 0)
 		return
 	}
-	if level < 1 {
-		level = 1
-	}
-	if level > 5 {
-		level = 5
-	}
+	level = min(max(level, 1), 5)
 	// Only real skills can enter a plan (the browser/editor search
 	// only offers them; a crafted POST gets the same answer).
 	addGraph := module.NewSDESkillGraph(ctx, app.queries, "skill plans")
@@ -867,10 +911,6 @@ func (app *plans) handleSkillPlanItemAdd(w http.ResponseWriter, r *http.Request)
 		PlanID: planID, SkillTypeID: skillID, TargetLevel: int64(level), Position: pos,
 	}); err != nil {
 		logging.Errorf("skill plans: add skill %d to plan %d: %v", skillID, planID, err)
-	}
-	if r.FormValue("return") == "character" {
-		http.Redirect(w, r, fmt.Sprintf("/character/?character=%d#browse", characterID), http.StatusSeeOther)
-		return
 	}
 	skillPlansRedirect(w, r, characterID, planID)
 }
@@ -980,7 +1020,7 @@ func (app *plans) handleSkillPlanItemsAddBulk(w http.ResponseWriter, r *http.Req
 	http.Redirect(w, r, back, http.StatusSeeOther)
 }
 
-// planEditRequest is what the in-place edit endpoints (move, remove) have
+// planEditRequest is what the in-place edit endpoints (level, move, remove) have
 // in common: the signed-in user, the character and a plan they own.
 type planEditRequest struct {
 	userID      int64
@@ -996,7 +1036,7 @@ func (app *plans) planEditFromRequest(w http.ResponseWriter, r *http.Request) (r
 	ctx := r.Context()
 	req.userID = app.deps.UserID(ctx)
 	if err := r.ParseForm(); err != nil || req.userID == 0 {
-		if wantsFragment(r) {
+		if module.FromScript(r) {
 			http.Error(w, "not signed in", http.StatusUnauthorized)
 			return req, false
 		}
@@ -1008,7 +1048,7 @@ func (app *plans) planEditFromRequest(w http.ResponseWriter, r *http.Request) (r
 	req.skillID, _ = strconv.ParseInt(r.FormValue("skill"), 10, 64)
 	plan, owned := app.ownedPlan(ctx, req.userID, req.characterID, planID)
 	if !owned || req.skillID <= 0 {
-		if wantsFragment(r) {
+		if module.FromScript(r) {
 			http.Error(w, "no such plan", http.StatusNotFound)
 			return req, false
 		}
@@ -1019,19 +1059,12 @@ func (app *plans) planEditFromRequest(w http.ResponseWriter, r *http.Request) (r
 	return req, true
 }
 
-// wantsFragment is true for the planner's own script, which sends the
-// edit with fetch and swaps the returned editor into the page; a plain
-// form post (no JavaScript) gets a redirect back to the page instead.
-func wantsFragment(r *http.Request) bool {
-	return r.Header.Get("X-Requested-With") == "XMLHttpRequest"
-}
-
 // planEdited answers an edit: the refreshed editor for the in-place
 // caller (409 with the reason shown inside it when refused), or a
 // redirect back to the page with the reason as a flash message.
 func (app *plans) planEdited(w http.ResponseWriter, r *http.Request, req planEditRequest, refusal string) {
 	ctx := r.Context()
-	if !wantsFragment(r) {
+	if !module.FromScript(r) {
 		if refusal != "" {
 			app.deps.Flash(ctx, refusal)
 		}
@@ -1040,7 +1073,7 @@ func (app *plans) planEdited(w http.ResponseWriter, r *http.Request, req planEdi
 	}
 	view := &skillPlansView{
 		CharacterID: req.characterID,
-		Plan:        app.buildPlanDetail(ctx, db.Character{CharacterID: req.characterID}, req.plan, false),
+		Plan:        app.buildPlanDetail(ctx, db.Character{CharacterID: req.characterID}, req.plan),
 		Message:     refusal,
 	}
 	status := http.StatusOK
@@ -1059,6 +1092,35 @@ func (app *plans) handleSkillPlanItemRemove(w http.ResponseWriter, r *http.Reque
 		logging.Errorf("skill plans: remove skill %d from plan %d: %v", req.skillID, req.plan.ID, err)
 	}
 	app.planEdited(w, r, req, "")
+}
+
+func (app *plans) handleSkillPlanItemLevel(w http.ResponseWriter, r *http.Request) {
+	req, ok := app.planEditFromRequest(w, r)
+	if !ok {
+		return
+	}
+	app.planEdited(w, r, req, app.setPlanLevel(r.Context(), req.plan, req.skillID, r.FormValue("level")))
+}
+
+// setPlanLevel plans one of the plan's own skills to another of the levels
+// its row offers. It returns why it could not, or "" once it is saved.
+func (app *plans) setPlanLevel(ctx context.Context, plan db.SkillPlan, skillID int64, level string) string {
+	row := app.buildPlanDetail(ctx, db.Character{CharacterID: plan.CharacterID}, plan).ownRow(skillID)
+	if row == nil {
+		return "That skill is not waiting to be trained, so its level stays as it is."
+	}
+	if !row.Levels.Has(level) {
+		if row.Floor != "" {
+			return fmt.Sprintf("%s can't be planned to that level: %s.", row.Skill, row.Floor)
+		}
+		return fmt.Sprintf("%s can't be planned to that level.", row.Skill)
+	}
+	target, _ := strconv.ParseInt(level, 10, 64)
+	if err := app.queries.SetSkillPlanItemLevel(ctx, db.SetSkillPlanItemLevelParams{PlanID: plan.ID, SkillTypeID: skillID, TargetLevel: target}); err != nil {
+		logging.Errorf("skill plans: set skill %d in plan %d to level %d: %v", skillID, plan.ID, target, err)
+		return "Could not save the level; check the server log."
+	}
+	return ""
 }
 
 func (app *plans) handleSkillPlanItemMove(w http.ResponseWriter, r *http.Request) {
@@ -1083,14 +1145,8 @@ func (app *plans) movePlanSkill(ctx context.Context, plan db.SkillPlan, skillID 
 	if dir != "up" && dir != "down" {
 		return "Pick a direction to move it."
 	}
-	detail := app.buildPlanDetail(ctx, db.Character{CharacterID: plan.CharacterID}, plan, false)
-	var row *skillPlanRow
-	for i := range detail.Rows {
-		if detail.Rows[i].SkillID == skillID && detail.Rows[i].Direct {
-			row = &detail.Rows[i]
-			break
-		}
-	}
+	detail := app.buildPlanDetail(ctx, db.Character{CharacterID: plan.CharacterID}, plan)
+	row := detail.ownRow(skillID)
 	if row == nil {
 		return "That skill is not waiting to be trained, so there is nothing to move."
 	}
@@ -1213,7 +1269,7 @@ func (app *plans) uniquePlanName(ctx context.Context, userID, characterID int64,
 // snapshot.
 func (app *plans) loadFitting(ctx context.Context, characterID, fittingID int64) (esi.Fitting, bool) {
 	var fittings esi.Fittings
-	if !app.deps.LoadCorpSnapshot(ctx, characterID, esi.SnapFittings, &fittings) {
+	if !app.deps.LoadSnapshot(ctx, characterID, esi.SnapFittings, &fittings) {
 		return esi.Fitting{}, false
 	}
 	for _, f := range fittings {
@@ -1459,19 +1515,22 @@ func (app *plans) untrainedTargets(ctx context.Context, characterID int64, graph
 	return kept, skipped, true
 }
 
-// prerequisiteClosure is every skill a skill needs, directly or through
-// other skills (not the skill itself). A requirement cycle in the data
-// ends the walk instead of looping.
-func prerequisiteClosure(graph skillplan.Graph, skillID int64) map[int64]bool {
-	out := make(map[int64]bool)
+// prerequisites is every skill a skill needs, directly or through other
+// skills (not the skill itself), with the level it is needed at. A
+// requirement cycle in the data ends the walk instead of looping.
+func prerequisites(graph skillplan.Graph, skillID int64) map[int64]int {
+	out := make(map[int64]int)
 	var walk func(id int64)
 	walk = func(id int64) {
 		for _, req := range graph.Requirements(id) {
-			if req.SkillID == skillID || out[req.SkillID] {
+			if req.SkillID == skillID {
 				continue
 			}
-			out[req.SkillID] = true
-			walk(req.SkillID)
+			_, walked := out[req.SkillID]
+			out[req.SkillID] = max(out[req.SkillID], req.Level)
+			if !walked {
+				walk(req.SkillID)
+			}
 		}
 	}
 	walk(skillID)
@@ -1489,41 +1548,6 @@ func neededByText(names []string) string {
 	default:
 		return fmt.Sprintf("for %s +%d", strings.Join(names[:2], ", "), len(names)-2)
 	}
-}
-
-// planLevels draws the five level boxes of a plan row: filled for the
-// levels already trained (or in the queue), shaded in the ember accent
-// for the levels this plan trains, empty beyond. from and to are the
-// plan step's first untrained level minus one and its target.
-func planLevels(from, to int) template.HTML {
-	if from < 0 {
-		from = 0
-	}
-	if to > 5 {
-		to = 5
-	}
-	label := fmt.Sprintf("Trained to level %d", from)
-	if to > from {
-		label += fmt.Sprintf(", plan trains it to level %d", to)
-	}
-	var b strings.Builder
-	b.WriteString(`<span class="lvl lvl-plan" role="img" aria-label="`)
-	b.WriteString(label)
-	b.WriteString(`">`)
-	for i := 1; i <= 5; i++ {
-		switch {
-		case i <= from && from >= 5:
-			b.WriteString(`<i class="on max"></i>`)
-		case i <= from:
-			b.WriteString(`<i class="on"></i>`)
-		case i <= to:
-			b.WriteString(`<i class="plan"></i>`)
-		default:
-			b.WriteString(`<i></i>`)
-		}
-	}
-	b.WriteString(`</span>`)
-	return template.HTML(b.String())
 }
 
 // eveImportText writes the plan's training order the way the game's

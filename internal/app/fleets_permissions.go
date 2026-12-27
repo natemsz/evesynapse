@@ -2,7 +2,9 @@ package app
 
 import (
 	"net/http"
+	"slices"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
@@ -19,14 +21,9 @@ const fleetPermissionsPath = "/fleets/permissions/"
 
 // fleetPermissionsView is the page, for one owner.
 type fleetPermissionsView struct {
-	OwnerOptions []corpOption
-	OwnerKey     string // empty when the viewer runs no such owner
-	OwnerName    string
-	Community    bool
-	Doctrines    []permissionChoice
-	Fleets       []permissionChoice
-	SRP          []permissionChoice // empty when the module is not built in
-	GroupsHref   string
+	Head        module.OwnerHead
+	OwnerKey    string // empty when the viewer runs no such owner
+	Permissions *permissionsView
 	// Corporations: the viewer directs a corporation, whose choices are
 	// in its settings.
 	Corporations bool
@@ -34,10 +31,10 @@ type fleetPermissionsView struct {
 
 // handOverOwners lists the alliances and communities the viewer runs by
 // position.
-func (app *Application) handOverOwners(r *http.Request, v fleetViewer) []orgOwner {
-	var out []orgOwner
+func (app *Application) handOverOwners(r *http.Request, v fleetViewer) []standing.Owner {
+	var out []standing.Owner
 	for _, owner := range v.owners() {
-		if owner.Kind != ownerCorporation && app.holdsProgramme(r.Context(), v.Standing, owner, permDoctrines) {
+		if owner.Kind != standing.OwnerCorporation && app.HoldsProgramme(r.Context(), v.Standing, owner, permDoctrines) {
 			out = append(out, owner)
 		}
 	}
@@ -46,28 +43,19 @@ func (app *Application) handOverOwners(r *http.Request, v fleetViewer) []orgOwne
 
 // handOverChoices lists who an owner can hand a programme to, from what
 // the viewer's standing already holds, with the stored choice kept.
-func (app *Application) handOverChoices(r *http.Request, v fleetViewer, owner orgOwner, permission string) []permissionChoice {
+func (app *Application) handOverChoices(r *http.Request, v fleetViewer, owner standing.Owner, permission string) []module.Option {
 	ctx := r.Context()
 	current := ""
 	if rule, err := app.queries.GetOwnerPermission(ctx, ownerPermissionKey(owner, permission)); err == nil {
 		current = ruleValue(rule.Kind, rule.Ref)
 	}
-	out := []permissionChoice{{Value: "", Label: "Nobody else", Selected: current == ""}}
+	out := []module.Option{{Value: "", Label: "Nobody else", Selected: current == ""}}
 	for _, who := range app.fleetRuleChoices(ctx, v, owner, current) {
 		if permissionRule(owner, who.Value) {
-			out = append(out, permissionChoice{Value: who.Value, Label: who.Label, Selected: who.Value == current})
+			out = append(out, module.Option{Value: who.Value, Label: who.Label, Selected: who.Value == current})
 		}
 	}
 	return out
-}
-
-func hasPermissionChoice(choices []permissionChoice, value string) bool {
-	for _, c := range choices {
-		if c.Value == value {
-			return true
-		}
-	}
-	return false
 }
 
 func (app *Application) handleFleetPermissions(w http.ResponseWriter, r *http.Request) {
@@ -79,19 +67,23 @@ func (app *Application) handleFleetPermissions(w http.ResponseWriter, r *http.Re
 		return
 	}
 	view := &fleetPermissionsView{Corporations: len(app.directedCorps(ctx, v.UserID)) > 0}
-	if owner, options, ok := app.pickOwner(ctx, r, app.handOverOwners(r, v)); ok {
-		view.OwnerOptions, view.OwnerKey, view.OwnerName = options, owner.Key(), app.ownerName(ctx, owner)
-		view.Community = owner.Kind == ownerCommunity
-		view.Doctrines = app.handOverChoices(r, v, owner, permDoctrines)
-		view.Fleets = app.handOverChoices(r, v, owner, permFleets)
-		if moduleCompiledIn("srp") {
-			view.SRP = app.handOverChoices(r, v, owner, permSRP)
+	data := pageData{ShellData: app.PublicShell(ctx), FleetPermissions: view}
+	if owner, options, ok := app.PickOwner(ctx, r, app.handOverOwners(r, v)); ok {
+		data.NavOwner = owner
+		view.Head, view.OwnerKey = app.OwnerHead(ctx, owner, options, module.OwnerPermissions), owner.Key()
+		programmes := []string{permFleets, permDoctrines}
+		if app.ModuleEnabled("srp") {
+			programmes = append(programmes, permSRP)
 		}
-		if moduleCompiledIn("groups") {
-			view.GroupsHref = standing.Address("/groups/", owner.Key())
+		view.Permissions = app.permissionsFor(owner, programmes, func(permission string) []module.Option {
+			return app.handOverChoices(r, v, owner, permission)
+		})
+		view.Permissions.Save = true
+		if owner.Kind == standing.OwnerCommunity {
+			data.NavAs = "communities.html"
 		}
 	}
-	app.render(ctx, w, http.StatusOK, "fleet_permissions.html", pageData{ShellData: app.PublicShell(ctx), FleetPermissions: view})
+	app.render(ctx, w, http.StatusOK, "fleet_permissions.html", data)
 }
 
 // handleFleetPermissionsSave stores every choice or none.
@@ -102,8 +94,8 @@ func (app *Application) handleFleetPermissionsSave(w http.ResponseWriter, r *htt
 		http.Redirect(w, r, fleetsPath, http.StatusSeeOther)
 		return
 	}
-	owner, ok := parseAnyOwner(r.PostForm.Get("owner"))
-	if !ok || !ownersInclude(app.handOverOwners(r, v), owner) {
+	owner, ok := standing.ParseAnyOwner(r.PostForm.Get("owner"))
+	if !ok || !standing.Includes(app.handOverOwners(r, v), owner) {
 		app.flashBack(w, r, fleetPermissionsPath)("Only the people who run it can change that.")
 		return
 	}
@@ -114,7 +106,8 @@ func (app *Application) handleFleetPermissionsSave(w http.ResponseWriter, r *htt
 		choices = append(choices, handOver{permSRP, r.PostForm.Get("srp_who")})
 	}
 	for _, choice := range choices {
-		if !hasPermissionChoice(app.handOverChoices(r, v, owner, choice.permission), choice.value) {
+		offered := app.handOverChoices(r, v, owner, choice.permission)
+		if !slices.ContainsFunc(offered, func(c module.Option) bool { return c.Value == choice.value }) {
 			back("That cannot be handed to the choice made; nothing was saved.")
 			return
 		}

@@ -3,17 +3,19 @@ package app
 import (
 	"context"
 	"errors"
-	json "github.com/goccy/go-json"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 	"unicode"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -33,11 +35,11 @@ import (
 // reaction formulas) carry no market group because they change
 // hands through contracts alone, so 'all' admits their
 // published rows too. On top of the floor:
-//   market, the floor alone (the Market page's behaviour)
+//   market, the floor alone (the Market page's behavior)
 //   planner, types a blueprint builds
 //   skills, skill types (the skill-plan add box)
 //   all, the floor plus contract-only blueprint types,
-//             broadly labelled (Items DB, top banner)
+//             broadly labeled (Items DB, top banner)
 // ---------------------------------------------------------------------------
 
 const (
@@ -142,6 +144,10 @@ func suggestLabel(category, group string) string {
 func writeSuggestJSON(w http.ResponseWriter, rows []suggestItem) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "private, max-age=30")
+	if slices.ContainsFunc(rows, func(row suggestItem) bool { return row.Kind == "pilot-pending" }) {
+		// Asked again until the name is found (pilotPendingHit).
+		w.Header().Set("Cache-Control", "no-store")
+	}
 	if rows == nil {
 		rows = []suggestItem{}
 	}
@@ -169,7 +175,7 @@ func (app *Application) handleItemSearchJSON(w http.ResponseWriter, r *http.Requ
 
 // handleMarketSuggest serves the Market search box's live
 // suggestions. It predates the shared feed and keeps its exact
-// behaviour (market pool, ten rows, no label) on the shared core.
+// behavior (market pool, ten rows, no label) on the shared core.
 func (app *Application) handleMarketSuggest(w http.ResponseWriter, r *http.Request) {
 	items := app.suggestTypes(r.Context(), r.URL.Query().Get("q"), suggestPoolMarket, 10)
 	if app.userID(r.Context()) > 0 { // anonymous suggestions warm nothing

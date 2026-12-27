@@ -26,14 +26,14 @@
 <h2>Notification Types</h2>
 {{$campText := ""}}
 <div class="tw notify-settings-wrap">
-<table class="notify-settings">
+<table class="notify-settings" data-nosort>
   <thead>
     <tr><th>Notify me about</th><th>Briefing card</th><th>Works for</th></tr>
   </thead>
   <tbody>
     {{range .Rows}}
     <tr>
-      <td>{{if .DigestOnly}}{{.Title}}{{else}}<label><input type="checkbox" name="kind" value="{{.ID}}"{{if .On}} checked{{end}}> {{.Title}}</label>{{end}}{{if .Minutes}} <label class="notify-minutes"><select name="op_reminder_minutes" aria-label="How long before an op starts to remind you">{{range .Minutes}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select> before it starts</label>{{end}}{{if .Frequency}} <label class="notify-minutes"><select name="undercut_digest_hours" aria-label="How often the undercut digest may appear">{{range .Frequency}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>{{end}}{{if eq .ID "camp"}}{{$campText = .CampSystemsText}} <span class="notify-extra"><button type="button" class="btn btn-quiet camp-open" data-open-camp-modal title="Enter the systems to watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg> Watched systems</button> <small>Alerts fire only while one of your characters is online.</small></span>{{end}}</td>
+      <td>{{if .DigestOnly}}{{.Title}}{{else}}<label><input type="checkbox" name="kind" value="{{.ID}}"{{if .On}} checked{{end}}> {{.Title}}</label>{{end}}{{if .Minutes}} <label class="notify-minutes"><select name="op_reminder_minutes" aria-label="How long before an op starts to remind you">{{template "options" .Minutes}}</select> before it starts</label>{{end}}{{if .Frequency}} <label class="notify-minutes"><select name="undercut_digest_hours" aria-label="How often the undercut digest may appear">{{template "options" .Frequency}}</select></label>{{end}}{{if eq .ID "camp"}}{{$campText = .CampSystemsText}} <span class="notify-extra"><button type="button" class="btn btn-quiet camp-open" data-open-modal="camp-modal" title="Enter the systems to watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg> Watched systems</button> <small>Alerts fire only while one of your characters is online.</small></span>{{end}}</td>
       <td class="notify-card">{{if .HasCard}}<label><input type="checkbox" name="card.{{.ID}}" value="1"{{if .CardOn}} checked{{end}}> Show as a card</label>{{else}}<small>No card</small>{{end}}</td>
       <td>{{$kind := .ID}}{{if .Characters}}
         <div class="charselector checkselector" data-checkselector data-title="{{.Title}}">
@@ -95,7 +95,7 @@
   <form method="post" action="/settings/fitting" class="scheme-row holo-row" data-holo-row>
     <div class="scheme-swatch holo-swatch" aria-hidden="true"></div>
     <div class="scheme-meta"><div class="scheme-name">3D ship</div><div class="scheme-sub">Shows the ship in the fitting tool as a 3D hologram you can turn. Off, the ring shows its line drawing.</div></div>
-    <div class="tier-seg" role="group" aria-label="3D ship">
+    <div class="l-seg tier-seg" role="group" aria-label="3D ship">
       <button type="submit" name="hologram" value=""{{if not $holo}} class="on"{{end}} aria-pressed="{{if $holo}}false{{else}}true{{end}}">Off</button><button type="submit" name="hologram" value="1"{{if $holo}} class="on"{{end}} aria-pressed="{{if $holo}}true{{else}}false{{end}}">On</button>
     </div>
   </form>

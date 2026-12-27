@@ -20,21 +20,24 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"database/sql"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
+	"maps"
 	"math/big"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -308,7 +311,7 @@ type dscanReading struct {
 type scanTypePrice struct {
 	Unit float64   `json:"unit"`
 	Tier string    `json:"tier"`
-	AsOf time.Time `json:"as_of,omitempty"`
+	AsOf time.Time `json:"as_of"`
 }
 
 type localPilot struct {
@@ -317,7 +320,7 @@ type localPilot struct {
 	CorpID     int64     `json:"corp"`
 	AllianceID int64     `json:"alliance,omitempty"`
 	Kills      int64     `json:"kills,omitempty"`
-	LastKill   time.Time `json:"last_kill,omitempty"`
+	LastKill   time.Time `json:"last_kill"`
 	LastSystem int64     `json:"last_system,omitempty"`
 }
 
@@ -394,11 +397,8 @@ func (t *tally) sorted() []scanCount {
 	for _, k := range t.order {
 		out = append(out, *t.at[k])
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].N != out[j].N {
-			return out[i].N > out[j].N
-		}
-		return out[i].Name < out[j].Name
+	slices.SortStableFunc(out, func(a, b scanCount) int {
+		return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Name, b.Name))
 	})
 	return out
 }
@@ -642,11 +642,8 @@ func (app *Application) readDScan(ctx context.Context, rows []scan.DScanRow) (*d
 	for s := range sysVotes {
 		cands = append(cands, s)
 	}
-	sort.Slice(cands, func(i, j int) bool {
-		if sysVotes[cands[i]] != sysVotes[cands[j]] {
-			return sysVotes[cands[i]] > sysVotes[cands[j]]
-		}
-		return cands[i] < cands[j]
+	slices.SortFunc(cands, func(a, b string) int {
+		return cmp.Or(cmp.Compare(sysVotes[b], sysVotes[a]), cmp.Compare(a, b))
 	})
 	for i, s := range cands {
 		if i == 6 {
@@ -713,7 +710,7 @@ func (app *Application) reconstructFusedDScan(ctx context.Context, text string) 
 	if len(ends) == 0 {
 		return scan.Result{}, 0, 0
 	}
-	sort.Slice(ends, func(a, b int) bool { return ends[a].start < ends[b].start })
+	slices.SortFunc(ends, func(a, b rowEnd) int { return cmp.Compare(a.start, b.start) })
 	locs := make([][2]int, len(ends))
 	for i, e := range ends {
 		locs[i] = [2]int{e.start, e.end}
@@ -817,11 +814,8 @@ func notableCallouts(d *dscanReading) []scanCount {
 			}
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].N != out[j].N {
-			return out[i].N > out[j].N
-		}
-		return out[i].Name < out[j].Name
+	slices.SortStableFunc(out, func(a, b scanCount) int {
+		return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Name, b.Name))
 	})
 	if len(out) > 8 {
 		out = out[:8]
@@ -944,9 +938,7 @@ func (app *Application) readLocal(ctx context.Context, names []string) *localRea
 	}
 	if len(missing) > 0 {
 		got, _ := app.resolveUniverseNamesLimited(ctx, budget, missing)
-		for id, n := range got {
-			orgName[id] = n
-		}
+		maps.Copy(orgName, got)
 	}
 	l.Alliances = groupLocal(l.Pilots, orgName)
 	return l
@@ -1004,19 +996,13 @@ func groupLocal(pilots []localPilot, orgName map[int64]string) []localGroup {
 	out := make([]localGroup, 0, len(order))
 	for _, gid := range order {
 		g := groups[gid]
-		sort.Slice(g.Corps, func(i, j int) bool {
-			if g.Corps[i].N != g.Corps[j].N {
-				return g.Corps[i].N > g.Corps[j].N
-			}
-			return g.Corps[i].Name < g.Corps[j].Name
+		slices.SortFunc(g.Corps, func(a, b localGroup) int {
+			return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Name, b.Name))
 		})
 		out = append(out, *g)
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].N != out[j].N {
-			return out[i].N > out[j].N
-		}
-		return out[i].Name < out[j].Name
+	slices.SortStableFunc(out, func(a, b localGroup) int {
+		return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Name, b.Name))
 	})
 	return out
 }
@@ -1245,7 +1231,7 @@ func (app *Application) scanReportText(ctx context.Context, channelID int64, res
 		if res.Local == nil {
 			break
 		}
-		return localSentence(res.Local, res.SystemID, posterID, time.Now(), st.ofLocal, shipKills24h, npcKills24h)
+		return localSentence(res.Local, res.DScan != nil, res.SystemID, posterID, time.Now(), st.ofLocal, shipKills24h, npcKills24h)
 	case scan.KindFleet:
 		if res.Fleet == nil {
 			break
@@ -1294,11 +1280,8 @@ func tallyHulls(m map[string]int) []hullTally {
 	for name, n := range m {
 		out = append(out, hullTally{name, n})
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].n != out[j].n {
-			return out[i].n > out[j].n
-		}
-		return out[i].name < out[j].name
+	slices.SortFunc(out, func(a, b hullTally) int {
+		return cmp.Or(cmp.Compare(b.n, a.n), cmp.Compare(a.name, b.name))
 	})
 	return out
 }
@@ -1363,11 +1346,11 @@ func killedHereNotes(names []string) string {
 		return ""
 	}
 	if len(names) > 2 {
-		return fmt.Sprintf("; %s, %s +%d more killed here this week", names[0], names[1], len(names)-2)
+		return fmt.Sprintf("; %s, %s +%d more got kills here this week", names[0], names[1], len(names)-2)
 	}
 	var out strings.Builder
 	for _, n := range names {
-		out.WriteString("; " + n + " killed here this week")
+		out.WriteString("; " + n + " got a kill here this week")
 	}
 	return out.String()
 }
@@ -1579,11 +1562,8 @@ func hostileClusters(names []string) (descs []string, altCut int) {
 			found = append(found, desc{fmt.Sprintf("%s ×%d", g.surname, len(g.names)), len(g.names), g.first})
 		}
 	}
-	sort.SliceStable(found, func(i, j int) bool {
-		if found[i].n != found[j].n {
-			return found[i].n > found[j].n
-		}
-		return found[i].at < found[j].at
+	slices.SortStableFunc(found, func(a, b desc) int {
+		return cmp.Or(cmp.Compare(b.n, a.n), cmp.Compare(a.at, b.at))
 	})
 	for i, d := range found {
 		if i == 3 {
@@ -1594,14 +1574,14 @@ func hostileClusters(names []string) (descs []string, altCut int) {
 	return descs, altCut
 }
 
-// localSentence synthesises a local roster: its size, its counts
-// by standing with the reporting pilot counted friendly when the
-// roster names them, the hostile name clusters, and the honest
-// gap -- a local list alone says nothing about ships or grid, and
-// the sentence says so. Neutral and unclassified pilots whose
-// stored kills put them in this system within the week are
-// flagged: standing alone understates them.
-func localSentence(l *localReading, systemID, posterID int64, now time.Time,
+// localSentence synthesises a local roster: its size, its counts by
+// standing with the reporting pilot counted friendly when the roster
+// names them, the hostile name clusters, and, unless a d-scan came with
+// it (scanned), the gap: a local list alone says nothing about ships or
+// grid. Neutral and unclassified pilots whose stored kills put them in
+// this system within the week are flagged: standing alone understates
+// them.
+func localSentence(l *localReading, scanned bool, systemID, posterID int64, now time.Time,
 	standingOf func(localPilot) int, shipKills24h, npcKills24h int64) (string, [4]int) {
 
 	var counts [4]int
@@ -1648,7 +1628,9 @@ func localSentence(l *localReading, systemID, posterID int64, now time.Time,
 			s += fmt.Sprintf(" (%d hostile names ≈ %d pilots)", counts[bucketHostile], counts[bucketHostile]-altCut)
 		}
 	}
-	s += ", no scan attached, ships unknown"
+	if !scanned {
+		s += ", no scan attached, ships unknown"
+	}
 	s += killedHereNotes(flagged)
 	s += systemNotes(shipKills24h, npcKills24h, counts[bucketNeutral]+counts[bucketUnknown]+len(l.Unknown))
 	// The split a stats bar shows folds the roster's unresolved
@@ -1656,6 +1638,24 @@ func localSentence(l *localReading, systemID, posterID int64, now time.Time,
 	// a proportion does not need to.
 	counts[bucketUnknown] += len(l.Unknown)
 	return s + ".", counts
+}
+
+// localNotes is what a local's sentence says besides its counts, for a page
+// that shows those as figures. Any other sentence is returned whole.
+func localNotes(sentence string) string {
+	n, rest, _ := strings.Cut(sentence, " in local")
+	rest, partial := strings.CutPrefix(rest, " (partial roster)")
+	if _, err := strconv.Atoi(n); err != nil || !strings.HasPrefix(rest, ": ") {
+		return sentence
+	}
+	_, notes, _ := strings.Cut(rest, "; ")
+	if partial {
+		notes = strings.TrimSuffix("partial roster; "+notes, "; ")
+	}
+	if notes == "" {
+		return ""
+	}
+	return strings.ToUpper(notes[:1]) + notes[1:]
 }
 
 // fleetSentence synthesises a fleet composition: its members are
@@ -1786,11 +1786,7 @@ func validScanID(id string) bool {
 // --- The reader's own scans ---
 
 func (app *Application) sessionScanIDs(ctx context.Context) []string {
-	s := app.sessions.GetString(ctx, scanSessionKey)
-	if s == "" {
-		return nil
-	}
-	return strings.Split(s, ",")
+	return module.SplitList(app.sessions.GetString(ctx, scanSessionKey))
 }
 
 func (app *Application) rememberScan(ctx context.Context, id string) {
@@ -2190,14 +2186,6 @@ type scanStripSeg struct {
 	Tone int
 }
 
-// stripShare is n's share of total, in percent, for a strip's width.
-func stripShare(n, total int) float64 {
-	if total <= 0 {
-		return 0
-	}
-	return float64(n) * 100 / float64(total)
-}
-
 // scanRailEntry is one scan in a group timeline or the
 // related-scans rail: its headline, and how it differs from
 // the scan it is listed beside.
@@ -2247,11 +2235,8 @@ type probeSig struct {
 // sortCounts orders tallies most first, then by name, as tally's
 // own listing does.
 func sortCounts(list []scanCount) []scanCount {
-	sort.SliceStable(list, func(i, j int) bool {
-		if list[i].N != list[j].N {
-			return list[i].N > list[j].N
-		}
-		return list[i].Name < list[j].Name
+	slices.SortStableFunc(list, func(a, b scanCount) int {
+		return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Name, b.Name))
 	})
 	return list
 }
@@ -2281,18 +2266,18 @@ func prepScanView(v *scanPageView) {
 						other += rest.N
 					}
 					v.StripComp = append(v.StripComp, scanStripSeg{Name: "Other", N: other,
-						Pct: other * 100 / d.Ships, W: stripShare(other, d.Ships), Tone: 7})
+						Pct: other * 100 / d.Ships, W: sharePct(other, d.Ships), Tone: 7})
 					break
 				}
 				if i >= 6 {
 					break
 				}
 				v.StripComp = append(v.StripComp, scanStripSeg{Name: c.Name, N: c.N,
-					Pct: c.N * 100 / d.Ships, W: stripShare(c.N, d.Ships), Tone: i})
+					Pct: c.N * 100 / d.Ships, W: sharePct(c.N, d.Ships), Tone: i})
 			}
 			v.StripGrid = []scanStripSeg{
-				{Name: "On grid", N: d.ShipsGrid, Pct: d.ShipsGrid * 100 / d.Ships, W: stripShare(d.ShipsGrid, d.Ships), Tone: 0},
-				{Name: "Off grid", N: d.ShipsOff, Pct: d.ShipsOff * 100 / d.Ships, W: stripShare(d.ShipsOff, d.Ships), Tone: 6},
+				{Name: "On grid", N: d.ShipsGrid, Pct: d.ShipsGrid * 100 / d.Ships, W: sharePct(d.ShipsGrid, d.Ships), Tone: 0},
+				{Name: "Off grid", N: d.ShipsOff, Pct: d.ShipsOff * 100 / d.Ships, W: sharePct(d.ShipsOff, d.Ships), Tone: 6},
 			}
 		}
 		for _, c := range d.Types {
@@ -2306,7 +2291,7 @@ func prepScanView(v *scanPageView) {
 		v.TypesGrid = withPct(sortCounts(v.TypesGrid))
 		v.TypesOff = withPct(sortCounts(v.TypesOff))
 		if d.Value > 0 && len(d.Prices) > 0 {
-			v.ValueText = iskCompact(d.Value)
+			v.ValueText = humanize.ISKCompact(d.Value)
 			vals := make([]scanTypeValue, 0, len(d.Prices))
 			for _, c := range d.Types {
 				p, ok := d.Prices[c.ID]
@@ -2321,7 +2306,7 @@ func prepScanView(v *scanPageView) {
 				}
 				vals = append(vals, tv)
 			}
-			sort.SliceStable(vals, func(i, j int) bool { return vals[i].line > vals[j].line })
+			slices.SortStableFunc(vals, func(a, b scanTypeValue) int { return cmp.Compare(b.line, a.line) })
 			if len(vals) > 12 {
 				vals = vals[:12]
 			}
@@ -2381,7 +2366,7 @@ func fillLocalRosters(l *localReading) {
 		}
 	}
 	capList := func(ps []localPilot) ([]localPilot, int) {
-		sort.Slice(ps, func(i, j int) bool { return ps[i].Name < ps[j].Name })
+		slices.SortFunc(ps, func(a, b localPilot) int { return cmp.Compare(a.Name, b.Name) })
 		if len(ps) > scanRosterCap {
 			return ps[:scanRosterCap], len(ps) - scanRosterCap
 		}
@@ -2569,7 +2554,7 @@ func (app *Application) handleScanPage(w http.ResponseWriter, r *http.Request) {
 			}
 			v.Killers = append(v.Killers, k)
 		}
-		sort.SliceStable(v.Killers, func(i, j int) bool { return v.Killers[i].Kills > v.Killers[j].Kills })
+		slices.SortStableFunc(v.Killers, func(a, b scanKiller) int { return cmp.Compare(b.Kills, a.Kills) })
 	}
 	uid := app.userID(ctx)
 	v.Mine = uid > 0 && row.UserID == uid
@@ -2610,7 +2595,7 @@ func scanDescription(v *scanPageView) string {
 		s := "D-scan in " + place + ": " + humanize.Plural(r.DScan.Ships, "ship") + ", " +
 			strconv.Itoa(r.DScan.ShipsGrid) + " on grid."
 		if r.DScan.Value > 0 {
-			s += " Hull value ≈ " + iskCompact(r.DScan.Value) + " ISK."
+			s += " Hull value ≈ " + humanize.ISKCompact(r.DScan.Value) + " ISK."
 		}
 		return s
 	case r.Local != nil:

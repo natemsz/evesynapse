@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
-	"evesynapse/internal/app/module"
 	"fmt"
 	"net/http"
 	"strconv"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
@@ -31,13 +31,8 @@ import (
 // snapshots and local tables only, never ESI.
 // ---------------------------------------------------------------------------
 
-// walletDivisionCount is EVE's fixed corporation wallet division
-// count (divisions 1..7; 1 is the master wallet).
-const walletDivisionCount = module.WalletDivisionCount
-
 // Fetch-state values stored in snapshot_fetch_state.state.
 const (
-	fetchStateOK          = module.FetchStateOK
 	fetchStateRoleMissing = "role_missing"
 	fetchStateError       = "error"
 	// fetchStateDead marks a definitive market failure (the
@@ -64,10 +59,10 @@ func corpSnapshotKinds() []string {
 		esi.SnapCorpMemberTracking,
 		esi.SnapCorpWallets,
 	}
-	for d := int64(1); d <= walletDivisionCount; d++ {
+	for d := int64(1); d <= module.WalletDivisionCount; d++ {
 		kinds = append(kinds, esi.CorpJournalKind(d))
 	}
-	for d := int64(1); d <= walletDivisionCount; d++ {
+	for d := int64(1); d <= module.WalletDivisionCount; d++ {
 		kinds = append(kinds, esi.CorpTxnsKind(d))
 	}
 	return append(kinds,
@@ -106,7 +101,7 @@ func divisionOfKind(kind string) (int64, bool) {
 	for _, prefix := range []string{esi.SnapCorpJournalPrefix, esi.SnapCorpTxnsPrefix} {
 		if len(kind) > len(prefix) && kind[:len(prefix)] == prefix {
 			var d int64
-			if _, err := fmt.Sscanf(kind[len(prefix):], "%d", &d); err == nil && d >= 1 && d <= walletDivisionCount {
+			if _, err := fmt.Sscanf(kind[len(prefix):], "%d", &d); err == nil && d >= 1 && d <= module.WalletDivisionCount {
 				return d, true
 			}
 		}
@@ -130,40 +125,35 @@ func (app *Application) corpKindState(ctx context.Context, characterID int64, ki
 	return row.State, row.Detail, true
 }
 
-// corpSectionState is the empty-state triage every corporation
-// section renders from: data loaded, still warming, or refused for
-// want of an in-game role.
-type corpSectionState = module.CorpSectionState
-
-// corpSection resolves the display state for one snapshot kind:
+// CorpSection resolves the display state for one snapshot kind:
 // a recorded role refusal wins, whatever is still stored; then a
 // decoded snapshot; otherwise the section is warming. A character
 // whose login lapsed is not warming, and neither is one that did not
 // grant the scope behind the kind or any of the module that reads it:
 // nobody feeds this section, and the state carries the sign-in link
 // that would change that.
-func (app *Application) corpSection(ctx context.Context, characterID int64, kind string, out any) corpSectionState {
+func (app *Application) CorpSection(ctx context.Context, characterID int64, kind string, out any) module.CorpSectionState {
 	state, detail, found := app.corpKindState(ctx, characterID, kind)
 	refused := found && state == fetchStateRoleMissing
 	if !refused {
 		if at, ok := app.loadSnapshotAt(ctx, characterID, kind, out); ok {
-			return corpSectionState{Loaded: true, FetchedAt: at}
+			return module.CorpSectionState{Loaded: true, FetchedAt: at}
 		}
 	}
 	ch, err := app.queries.GetCharacter(ctx, characterID)
-	if err == nil && !characterSyncs(ch) {
+	if err == nil && !module.CharacterSyncs(ch) {
 		why, signIn := lapsedLogin(ch)
-		return corpSectionState{Lapsed: why, SignInURL: signIn}
+		return module.CorpSectionState{Lapsed: why, SignInURL: signIn}
 	}
 	if refused {
-		return corpSectionState{Forbidden: true, RoleMissing: detail}
+		return module.CorpSectionState{Forbidden: true, RoleMissing: detail}
 	}
 	if m, ok := snapshotModule(kind); ok && err == nil {
 		if granted := scopeSet(ch.Scopes); kindLockedOut(granted, kind) || kindExcludedByGrants(granted, kind) {
-			return corpSectionState{Warming: true, NoFeeder: true, AddScopesURL: relinkURL(m.ID, characterID)}
+			return module.CorpSectionState{Warming: true, NoFeeder: true, AddScopesURL: relinkURL(m.ID, characterID)}
 		}
 	}
-	return corpSectionState{Warming: true}
+	return module.CorpSectionState{Warming: true}
 }
 
 // lapsedLogin says why a character that no longer syncs does not, and
@@ -184,44 +174,68 @@ func lapsedLogin(ch db.Character) (why, signIn string) {
 // the display identity of that corporation.
 // ---------------------------------------------------------------------------
 
-// corpViewBase carries what every corporation subpage header
-// renders: the viewing character, the corporation's display title,
-// and the IDs the switcher/sub-nav links need. Embedded in each
-// subpage's view.
-type corpViewBase = module.CorpViewBase
-
-// corpPageSelection is pickCorpPage's result: the switcher state
-// plus the selected character's corporation (from local tables
-// only).
-type corpPageSelection = module.CorpPageSelection
-
-// pickCorpPage resolves the corporation subpage context: the
-// signed-in user's characters and active one (pickCharacter
-// semantics), the active character's corporation ID from the
-// worker-maintained map, and the corporation's display identity
-// from its stored public payload. ok=false means the session has
-// no user or no characters yet.
-func (app *Application) pickCorpPage(ctx context.Context, r *http.Request) (corpPageSelection, bool, error) {
-	_, active, links, err := app.pickCharacter(ctx, r)
+// PickCorpPage resolves the corporation subpage context: the
+// corporation of the character in use (pickCharacter), which of the
+// account's characters in it the page reads kind through, a chooser of
+// the account's corporations, and the corporation's display identity from
+// its stored public payload. ok=false means the session has no user or
+// no characters yet.
+func (app *Application) PickCorpPage(ctx context.Context, r *http.Request, kind string) (module.CorpPageSelection, bool, error) {
+	characters, active, _, err := app.pickCharacter(ctx, r)
 	if err != nil {
-		return corpPageSelection{}, false, err
+		return module.CorpPageSelection{}, false, err
 	}
-	if links == nil {
-		return corpPageSelection{}, false, nil
+	if len(characters) == 0 {
+		return module.CorpPageSelection{}, false, nil
+	}
+	rows, err := app.queries.ListCorpReadersByUser(ctx, db.ListCorpReadersByUserParams{UserID: app.userID(ctx), Kind: kind})
+	if err != nil {
+		return module.CorpPageSelection{}, false, err
+	}
+	seats := make(map[int64]db.ListCorpReadersByUserRow, len(rows))
+	for _, row := range rows {
+		seats[row.CharacterID] = row
+	}
+	corp := seats[active.CharacterID].CorporationID
+	var corps []int64
+	readers := make(map[int64]db.Character)
+	for _, ch := range characters {
+		seat, known := seats[ch.CharacterID]
+		if !known {
+			continue
+		}
+		reader, seen := readers[seat.CorporationID]
+		if !seen {
+			corps = append(corps, seat.CorporationID)
+		}
+		// One with a copy to show, and among those the character in use.
+		reads, inUse := seats[reader.CharacterID].Reads, ch.CharacterID == active.CharacterID
+		if !seen || seat.Reads && !reads || inUse && seat.Reads == reads {
+			readers[seat.CorporationID] = ch
+		}
+	}
+	if reader, ok := readers[corp]; ok {
+		active = reader
 	}
 
-	sel := corpPageSelection{Active: active, Links: links}
-	base := corpViewBase{
+	sel := module.CorpPageSelection{Active: active}
+	for _, id := range corps {
+		sel.Corps = append(sel.Corps, module.OwnerOption{
+			ID: id, Name: app.CorpDisplayName(ctx, id), Active: id == corp,
+			Param: "character", Value: strconv.FormatInt(readers[id].CharacterID, 10),
+		})
+	}
+	base := module.CorpViewBase{
 		CharacterName: active.Name,
 		CharacterID:   active.CharacterID,
 		CorpTitle:     "Corporation",
+		CorpID:        corp,
 	}
-	if row, err := app.queries.GetCharacterCorporation(ctx, active.CharacterID); err == nil {
-		base.CorpID = row.CorporationID
-		base.CorpTitle = fmt.Sprintf("Corporation #%d", row.CorporationID)
+	if corp != 0 {
+		base.CorpTitle = fmt.Sprintf("Corporation #%d", corp)
 	}
 	var info esi.Corporation
-	if app.loadCorpSnapshot(ctx, active.CharacterID, esi.SnapCorpInfo, &info) && info.Name != "" {
+	if app.LoadSnapshot(ctx, active.CharacterID, esi.SnapCorpInfo, &info) && info.Name != "" {
 		base.CorpTitle = info.Name
 		if info.Ticker != "" {
 			base.CorpTitle = fmt.Sprintf("%s [%s]", info.Name, info.Ticker)
@@ -232,12 +246,12 @@ func (app *Application) pickCorpPage(ctx context.Context, r *http.Request) (corp
 	return sel, true, nil
 }
 
-// corpStructureNames decodes the stored structures snapshot into a
+// CorpStructureNames decodes the stored structures snapshot into a
 // structure ID to name map (payload names, no ESI), used to title
 // structure locations on the orders/assets pages.
-func (app *Application) corpStructureNames(ctx context.Context, characterID int64) map[int64]string {
+func (app *Application) CorpStructureNames(ctx context.Context, characterID int64) map[int64]string {
 	var structures esi.CorpStructures
-	if !app.loadCorpSnapshot(ctx, characterID, esi.SnapCorpStructures, &structures) {
+	if !app.LoadSnapshot(ctx, characterID, esi.SnapCorpStructures, &structures) {
 		return nil
 	}
 	names := make(map[int64]string, len(structures))
@@ -249,19 +263,19 @@ func (app *Application) corpStructureNames(ctx context.Context, characterID int6
 	return names
 }
 
-// corpLocationTitle renders an order/tracking location: NPC
+// CorpLocationTitle renders an order/tracking location: NPC
 // station and system names from the local caches, player
 // structures from the structures snapshot when it named them,
 // then the resolved structure-name cache (structures.go), and
 // "#<id>" fallbacks otherwise.
-func (app *Application) corpLocationTitle(ctx context.Context, locationID int64, structureNames map[int64]string) string {
+func (app *Application) CorpLocationTitle(ctx context.Context, locationID int64, structureNames map[int64]string) string {
 	if name, ok := app.esi.CachedPlaceName(ctx, locationID); ok {
 		return name
 	}
 	if name, ok := structureNames[locationID]; ok {
 		return name
 	}
-	if name := app.resolvedStructureTitle(ctx, locationID); name != "" {
+	if name := app.ResolvedStructureTitle(ctx, locationID); name != "" {
 		return name
 	}
 	// Upwell structure IDs live up around 1e12, far above the

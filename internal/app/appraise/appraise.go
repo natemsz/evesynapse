@@ -15,7 +15,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"html/template"
 	"math"
 	"net/http"
@@ -25,11 +24,13 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/fitview"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
 )
@@ -104,6 +105,13 @@ type snapLine struct {
 	RollsPending bool `json:"rolls_pending,omitempty"`
 }
 
+// onMarket is whether the line can be bought on the market: blueprint
+// copies and mutated modules change hands by contract only.
+func (ln snapLine) onMarket() bool {
+	return !ln.Copy && !ln.RollsPending && ln.Tier != module.AppraisalTierAbyssal &&
+		ln.Tier != module.AppraisalTierCopyMedian && ln.Tier != module.AppraisalTierCopyRunsEstimate
+}
+
 // snapUnresolved is one pasted line no name candidate could
 // resolve, kept verbatim with the reason and, where the item
 // database offers one, the nearest real name.
@@ -175,10 +183,7 @@ func parseMultiplier(raw string) int64 {
 	if err != nil || n < 1 {
 		return 1
 	}
-	if n > 1000 {
-		return 1000
-	}
-	return n
+	return min(n, 1000)
 }
 
 // computeAppraisal runs the whole flow over one paste under
@@ -248,22 +253,11 @@ func (app *page) computeAppraisal(ctx context.Context, input string, basis prici
 		pl := module.AppraisalLine{TypeID: ln.TypeID, Quantity: ln.Qty, ItemID: ln.ItemID, Included: true}
 		if ln.Facts.HasFacts {
 			// Blueprint facts ride to the core for copies and researched
-			// originals alike. Copies without explicit ME/TE pass -1/-1 so
-			// GetBlueprintPrices resolves pooled copy medians directly.
+			// originals alike.
 			if ln.Facts.Copy {
-				pl.BlueprintCopy = true
-				pl.Runs = ln.Facts.Runs
-				if !ln.Facts.HasME && !ln.Facts.HasTE {
-					pl.MaterialEfficiency = -1
-					pl.TimeEfficiency = -1
-				} else {
-					pl.MaterialEfficiency = ln.Facts.ME
-					pl.TimeEfficiency = ln.Facts.TE
-				}
-			} else {
-				pl.MaterialEfficiency = ln.Facts.ME
-				pl.TimeEfficiency = ln.Facts.TE
+				pl.BlueprintCopy, pl.Runs = true, ln.Facts.Runs
 			}
+			pl.MaterialEfficiency, pl.TimeEfficiency = ln.Facts.research()
 		}
 		priceLines = append(priceLines, pl)
 	}
@@ -323,21 +317,10 @@ func (app *page) computeAppraisal(ctx context.Context, input string, basis prici
 		sl.RollsPending = ln.RollsPending
 		if ln.Facts.HasFacts {
 			if ln.Facts.Copy {
-				sl.Copy = true
-				sl.Runs = ln.Facts.Runs
-				if !ln.Facts.HasME && !ln.Facts.HasTE {
-					sl.ME = -1
-					sl.TE = -1
-				} else {
-					sl.ME = ln.Facts.ME
-					sl.TE = ln.Facts.TE
-				}
-			} else {
-				// An improved original keeps its research level so a stored
-				// snapshot re-prices it through GetBlueprintPrices.
-				sl.ME = ln.Facts.ME
-				sl.TE = ln.Facts.TE
+				sl.Copy, sl.Runs = true, ln.Facts.Runs
 			}
+			// Kept so a stored snapshot re-prices it the same way.
+			sl.ME, sl.TE = ln.Facts.research()
 		}
 		sl.UnitVolume = volumes[ln.TypeID]
 		sl.LineVolume = sl.UnitVolume * float64(ln.Qty)
@@ -578,7 +561,7 @@ func (app *page) resolveList(ctx context.Context, parsed pasteResult, queueWants
 		if hit == nil {
 			u := snapUnresolved{Text: pl.Candidates[0].Name, Qty: pl.Candidates[0].Qty,
 				Reason: "That name is not in the item database."}
-			if _, isMutated := mutationBase(pl.Candidates[0].Name); isMutated {
+			if _, isMutated := fitview.StripMutationPrefix(pl.Candidates[0].Name); isMutated {
 				u.Reason = "This mutated item's base item could not be named."
 			}
 			unresolved = append(unresolved, u)
@@ -930,7 +913,7 @@ func lineNote(ln resolvedLine) string {
 	case ln.AbyssalBase:
 		parts = append(parts, "Base item price: this mutated item was pasted without its link, so its own rolls were not priced")
 	default:
-		if _, mutated := mutationBase(ln.Name); mutated {
+		if _, mutated := fitview.StripMutationPrefix(ln.Name); mutated {
 			parts = append(parts, "Base item price: this mutated item was pasted without its link, so its own rolls were not priced")
 		}
 	}
@@ -1005,6 +988,7 @@ type resultView struct {
 	TotalRaw    string // the total ungrouped, for copy actions
 	CoverageSub string // the coverage card's sub-line
 	Multisell   string // "<TypeName> <Price>" lines at this basis, for copying
+	Multibuy    string // every line the market sells, for the game's Multibuy window
 	// The sell list: the priced lines one tick under the
 	// cheapest sale order at the basis hub's station right now,
 	// for pasting into the client's MultiSell window as new
@@ -1032,7 +1016,6 @@ type resultView struct {
 	RepriceURL string              // where the reprice form posts, when offered
 	Created    string              // "Oct 17, 2026, 6:52 PM" for a stored snapshot
 	Shared     bool                // rendered from a share link
-	OwnID      int64               // the signed-in owner's appraisal id, when it is theirs
 	ShareURL   string
 	CanDelete  bool   // the viewer created this appraisal and may delete it
 	DeleteURL  string // where the delete form posts, when CanDelete
@@ -1079,20 +1062,14 @@ func tickDown(best float64) (under float64, ok bool) {
 	for best/mag >= 10 {
 		mag *= 10
 	}
-	tick := mag / 1000
-	if tick < 0.01 {
-		tick = 0.01
-	}
+	tick := max(mag/1000, 0.01)
 	if floored := math.Floor(best/tick+1e-9) * tick; floored < best {
 		return math.Round(floored*100) / 100, floored > 0
 	}
 	// best sits on the grid: step one tick down, with the finer
 	// tick of the decade below when best is a power of ten.
 	if best == mag {
-		tick = mag / 10000
-		if tick < 0.01 {
-			tick = 0.01
-		}
+		tick = max(mag/10000, 0.01)
 	}
 	under = math.Round((best-tick)*100) / 100
 	return under, under > 0
@@ -1182,12 +1159,16 @@ func (app *page) buildResult(ctx context.Context, snap *snapshot) *resultView {
 	}
 	v.Hubs = app.hubOptions(ctx, basis.RegionID)
 	var ms []string
+	var buy humanize.Multibuy
 	for _, ln := range snap.Lines {
 		if ln.Priced {
 			ms = append(ms, fmt.Sprintf("%s %s", ln.Name, strconv.FormatFloat(ln.UnitPrice, 'f', 2, 64)))
 		}
+		if ln.onMarket() {
+			buy.Add(ln.Name, ln.Qty)
+		}
 	}
-	v.Multisell = strings.Join(ms, "\n")
+	v.Multisell, v.Multibuy = strings.Join(ms, "\n"), buy.String()
 	// Sell these items: the priced lines one tick under the
 	// cheapest sale order at the basis hub's station right now,
 	// ready to paste into the client's MultiSell window, which
@@ -1322,7 +1303,7 @@ func (app *page) buildResult(ctx context.Context, snap *snapshot) *resultView {
 				rl.SharePct = share
 			}
 			if !ln.AsOf.IsZero() {
-				rl.AsOf = ln.AsOf.Format("Jan 2, 3:04 PM")
+				rl.AsOf = humanize.Moment(ln.AsOf)
 				if (module.IsHubTier(ln.Tier) || ln.Tier == module.AppraisalTierBuyDepth || ln.Tier == module.AppraisalTierSellDepth ||
 					ln.Tier == module.AppraisalTierEstimate ||
 					ln.Tier == module.AppraisalTierCopyMedian || ln.Tier == module.AppraisalTierCopyRunsEstimate ||
@@ -1398,10 +1379,7 @@ func snapshotHasItemLines(snap *snapshot) bool {
 // pricing basis: region, mode, percent, multiplier and exclusions), so
 // dated versions of one appraisal can be grouped later.
 func appraisalKeyHash(input string, snap *snapshot) string {
-	mult := snap.Multiplier
-	if mult < 1 {
-		mult = 1
-	}
+	mult := max(snap.Multiplier, 1)
 	h := sha256.New()
 	fmt.Fprintf(h, "v2\x00%d\x00%s\x00%.4f\x00%d\x00%s\x00%s",
 		snap.Basis.RegionID, snap.Basis.Mode, snap.Basis.Percent,
@@ -1600,8 +1578,6 @@ func storedSnapshot(row db.UserAppraisal) *snapshot {
 	return &snap
 }
 
-// storedResult rebuilds a stored row's result view: the
-// snapshot renders verbatim, never repriced.
 // appraisalLiveURL is the fragment a stored result polls while its
 // lines read their rolls (handleAppraiseLive).
 func appraisalLiveURL(row db.UserAppraisal) string {
@@ -1677,6 +1653,8 @@ func (app *page) fillPendingRolls(ctx context.Context, snap *snapshot) bool {
 	return still
 }
 
+// storedResult rebuilds a stored row's result view: the
+// snapshot renders verbatim, never repriced.
 func (app *page) storedResult(ctx context.Context, row db.UserAppraisal) (*resultView, error) {
 	var snap snapshot
 	if err := json.Unmarshal(row.Snapshot, &snap); err != nil {
@@ -1684,7 +1662,7 @@ func (app *page) storedResult(ctx context.Context, row db.UserAppraisal) (*resul
 	}
 	pending := app.fillPendingRolls(ctx, &snap)
 	v := app.buildResult(ctx, &snap)
-	v.Created = row.CreatedAt.Format("Jan 2, 2006, 3:04 PM")
+	v.Created = humanize.Moment(row.CreatedAt)
 	if pending {
 		v.RollsPending = true
 		v.LiveURL = appraisalLiveURL(row)
@@ -1696,7 +1674,7 @@ func (app *page) storedResult(ctx context.Context, row db.UserAppraisal) (*resul
 // saved table ("The Forge • Worth"), from the snapshot
 // the list query already read, no extra read. Snapshots
 // stored before the basis was kept have none to show.
-func (app *page) savedBasisText(ctx context.Context, row db.UserAppraisal) string {
+func (app *page) savedBasisText(row db.UserAppraisal) string {
 	snap := storedSnapshot(row)
 	if snap == nil || snap.Basis.RegionID == 0 {
 		return ""
@@ -1815,10 +1793,10 @@ func (app *page) savedListPage(ctx context.Context, userID, beforeID, afterID, a
 	out := make([]savedRow, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, savedRow{
-			ID: row.ID, Created: row.CreatedAt.Format("Jan 2, 2006, 3:04 PM"),
+			ID: row.ID, Created: humanize.Moment(row.CreatedAt),
 			Total: esi.FormatISK(row.TotalValue), Priced: row.PricedLines, TotalLn: row.TotalLines,
 			ShareURL: "/market/appraise/s/" + row.ShareToken + "/",
-			Basis:    app.savedBasisText(ctx, row), Failed: row.TotalValue == 0,
+			Basis:    app.savedBasisText(row), Failed: row.TotalValue == 0,
 		})
 	}
 	var newerURL, olderURL string
@@ -1858,10 +1836,10 @@ func (app *page) anonSavedList(ctx context.Context, tokens []string) []savedRow 
 			continue
 		}
 		out = append(out, savedRow{
-			ID: row.ID, Created: row.CreatedAt.Format("Jan 2, 2006, 3:04 PM"),
+			ID: row.ID, Created: humanize.Moment(row.CreatedAt),
 			Total: esi.FormatISK(row.TotalValue), Priced: row.PricedLines, TotalLn: row.TotalLines,
 			ShareURL: "/market/appraise/s/" + row.ShareToken + "/", Anon: true,
-			Basis: app.savedBasisText(ctx, row), Failed: row.TotalValue == 0,
+			Basis: app.savedBasisText(row), Failed: row.TotalValue == 0,
 		})
 	}
 	return out
@@ -2018,17 +1996,10 @@ func (app *page) handleAppraiseSubmit(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/market/appraise/s/"+token+"/", http.StatusSeeOther)
 }
 
-// handleAppraiseShare renders one saved snapshot read-only
-// from its share token: stored values verbatim, no recompute.
-// Viewing an anonymous appraisal refreshes its last-viewed
-// time, which is what its 180-day expiry counts from. Its
-// creator (account owner, or the history-cookie holder for an
-// anonymous appraisal) also gets the delete control.
 // decorateOwnResult shapes a stored result for its owner's view
 // (?a=<id>): the hub strip, its links and delete.
 func (app *page) decorateOwnResult(ctx context.Context, res *resultView, row db.UserAppraisal) {
 	app.attachHubStrip(ctx, storedSnapshot(row), res)
-	res.OwnID = row.ID
 	res.ShareURL = "/market/appraise/s/" + row.ShareToken + "/"
 	res.RepriceURL = "/market/appraise/" + strconv.FormatInt(row.ID, 10) + "/reprice"
 	res.CanDelete = true
@@ -2109,6 +2080,12 @@ func (app *page) handleAppraiseLive(w http.ResponseWriter, r *http.Request) {
 	app.deps.RenderFragment(w, "market_appraise.html", "ap-result", &appraiseView{Result: res})
 }
 
+// handleAppraiseShare renders one saved snapshot read-only
+// from its share token: stored values verbatim, no recompute.
+// Viewing an anonymous appraisal refreshes its last-viewed
+// time, which is what its 180-day expiry counts from. Its
+// creator (account owner, or the history-cookie holder for an
+// anonymous appraisal) also gets the delete control.
 func (app *page) handleAppraiseShare(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := &PageData{ShellData: app.deps.PublicShell(ctx)}
@@ -2187,7 +2164,7 @@ func (app *page) storedBasis(ctx context.Context, row db.UserAppraisal) pricingB
 			return b
 		}
 	}
-	return app.defaultBasis(ctx)
+	return app.defaultBasis()
 }
 
 // storedExclude reads a stored row's recorded exclusion

@@ -30,16 +30,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
+	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
+	"evesynapse/internal/standing"
 )
 
 // The demo cast. Character and corporation IDs are fictional and
@@ -118,7 +121,7 @@ func (app *Application) sessionIsDemo(ctx context.Context) bool {
 // plus the demo account, whose pilots have no tokens to spend and
 // whose data is the seed's, never ESI's.
 func (app *Application) characterMaySync(ctx context.Context, ch db.Character) bool {
-	if !characterSyncs(ch) {
+	if !module.CharacterSyncs(ch) {
 		return false
 	}
 	return !app.isDemoUser(ctx, ch.UserID)
@@ -198,7 +201,7 @@ func (app *Application) ensureDemoAccount(ctx context.Context) error {
 // older explorer build, so the demo seeds again to show the current one.
 // The worker never rebuilds the demo's reports itself.
 func (app *Application) demoExplorersStale(ctx context.Context) bool {
-	rows, err := app.queries.ListOwnerFleetDetailVersions(ctx, db.ListOwnerFleetDetailVersionsParams{OwnerKind: ownerCommunity, OwnerID: demoCommunityID})
+	rows, err := app.queries.ListOwnerFleetDetailVersions(ctx, db.ListOwnerFleetDetailVersionsParams{OwnerKind: standing.OwnerCommunity, OwnerID: demoCommunityID})
 	if err != nil {
 		return false
 	}
@@ -308,7 +311,7 @@ func (app *Application) demoSeedPresent(ctx context.Context) bool {
 	// A fleet battle seeded before battles had explorers makes the seed
 	// out of date: the worker never rebuilds the demo's reports, so the
 	// demo seeds again to gain them.
-	missing, err := app.queries.CountFleetBattlesWithoutDetail(ctx, db.CountFleetBattlesWithoutDetailParams{OwnerKind: ownerCommunity, OwnerID: demoCommunityID})
+	missing, err := app.queries.CountFleetBattlesWithoutDetail(ctx, db.CountFleetBattlesWithoutDetailParams{OwnerKind: standing.OwnerCommunity, OwnerID: demoCommunityID})
 	if err != nil || missing != 0 {
 		return false
 	}
@@ -380,6 +383,11 @@ func demoPostAllowed(path string) bool {
 	// the next login. Blocking them made demo show "you can't do
 	// that on demo" on a plain dismiss, which is not a write.
 	if path == "/notifications/prompt" || path == "/home/customize-prompt" {
+		return true
+	}
+	// The workbench's view goes into the address; for demo the handler
+	// saves none under a name.
+	if path == "/intel/workbench/view" {
 		return true
 	}
 	// The fitting tool's 3D switch: for demo the handler keeps it in
@@ -464,7 +472,7 @@ func demoBackTarget(r *http.Request) string {
 	if referer == "" {
 		return "/"
 	}
-	if u, err := url.Parse(referer); err == nil && u.Host == r.Host && safeLocalNext(u.Path) {
+	if u, err := url.Parse(referer); err == nil && u.Host == r.Host && module.IsLocalPath(u.Path) {
 		return u.Path
 	}
 	return "/"

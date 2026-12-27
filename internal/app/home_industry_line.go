@@ -1,12 +1,16 @@
 package app
 
 import (
+	"cmp"
 	"context"
+	"slices"
 	"sort"
 	"time"
 
 	"evesynapse/internal/app/contracts"
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -30,7 +34,7 @@ import (
 // healthy: a day, the same horizon the briefing uses.
 const prodLineDueWithin = 24 * time.Hour
 
-// prodLine states.
+// What state a production line is in.
 const (
 	prodLineDue     = "due"
 	prodLineRestart = "restart"
@@ -64,18 +68,12 @@ type prodLineRow struct {
 // A job missing either stamp, or with an end not after its
 // start, leaves the row without a bar.
 func prodLineBar(row *prodLineRow, startRaw, endRaw string, now time.Time) {
-	start, okS := parseRFC3339(startRaw)
-	end, okE := parseRFC3339(endRaw)
+	start, okS := module.ParseRFC3339(startRaw)
+	end, okE := module.ParseRFC3339(endRaw)
 	if !okS || !okE || !end.After(start) {
 		return
 	}
-	pct := int(now.Sub(start) * 100 / end.Sub(start))
-	if pct < 0 {
-		pct = 0
-	}
-	if pct > 100 {
-		pct = 100
-	}
+	pct := min(max(int(now.Sub(start)*100/end.Sub(start)), 0), 100)
 	row.HasBar, row.BarPct = true, pct
 }
 
@@ -153,7 +151,7 @@ func (app *Application) buildProdLine(ctx context.Context, userID int64, bundles
 				if j.BlueprintTypeID != bp {
 					continue
 				}
-				end, _ := parseRFC3339(j.EndDate)
+				end, _ := module.ParseRFC3339(j.EndDate)
 				switch j.Status {
 				case "ready":
 					dueReady = true
@@ -187,7 +185,7 @@ func (app *Application) buildProdLine(ctx context.Context, userID int64, bundles
 		case !dueEnd.IsZero():
 			row.State = prodLineDue
 			if dueEnd.After(now) {
-				row.Note = "Delivers in " + humanDuration(time.Until(dueEnd).Round(time.Minute))
+				row.Note = "Delivers in " + humanize.Duration(time.Until(dueEnd).Round(time.Minute))
 			} else {
 				row.Note = "Ready for delivery"
 			}
@@ -200,7 +198,7 @@ func (app *Application) buildProdLine(ctx context.Context, userID int64, bundles
 		// measured on the job that set the state, from its
 		// stored start and end. A due line's bar carries its
 		// note as the timing label; a healthy line's bar is
-		// labelled with the time left on its next job.
+		// labeled with the time left on its next job.
 		switch row.State {
 		case prodLineDue:
 			row.Chip = "Due"
@@ -214,7 +212,7 @@ func (app *Application) buildProdLine(ctx context.Context, userID int64, bundles
 			row.Chip = "healthy"
 			prodLineBar(&row, runnerStart, runnerEnds, now)
 			if row.HasBar {
-				row.BarLabel = "Ends in " + humanDuration(time.Until(runnerEnd).Round(time.Minute))
+				row.BarLabel = "Ends in " + humanize.Duration(time.Until(runnerEnd).Round(time.Minute))
 			}
 		default:
 			row.Chip = row.Note
@@ -229,7 +227,7 @@ func (app *Application) buildProdLine(ctx context.Context, userID int64, bundles
 			}
 		}
 		if detailed && runnerName != "" {
-			row.Runner = runnerName + " · ends " + formatFinish(runnerEnds)
+			row.Runner = runnerName + " · ends " + humanize.MomentOf(runnerEnds)
 		}
 		judged = append(judged, judgement{bp: bp, row: row, end: dueEnd})
 	}
@@ -328,7 +326,7 @@ func (app *Application) buildProdLine(ctx context.Context, userID int64, bundles
 				for id := range lineNeed {
 					ids = append(ids, id)
 				}
-				sort.Slice(ids, func(i, j int) bool { return matNames[ids[i]] < matNames[ids[j]] })
+				slices.SortFunc(ids, func(a, b int64) int { return cmp.Compare(matNames[a], matNames[b]) })
 				rows := make([]prodLineBuyRow, 0, len(ids))
 				for _, id := range ids {
 					if left := lineNeed[id] - stock[id]; left > 0 {

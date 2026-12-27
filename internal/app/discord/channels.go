@@ -3,7 +3,7 @@ package discord
 import (
 	"context"
 	"net/http"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -90,7 +90,7 @@ func (app *mod) discordChannelViews(ctx context.Context, guildID string, channel
 		if !known {
 			name = "a channel that is no longer in the server"
 		}
-		sort.Strings(byChannel[id])
+		slices.Sort(byChannel[id])
 		out = append(out, discordChannelView{ID: id, Name: name, Roles: strings.Join(byChannel[id], ", ")})
 	}
 	return out

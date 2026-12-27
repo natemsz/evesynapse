@@ -2,7 +2,7 @@
      the intel dashboard renders it compact (.map-compact, with
      data-map-compact), following the open thread. The data is
      loadMapPageView's mapPageView. */}}
-<div class="map" data-map{{if .Ready}} data-src="{{.PayloadURL}}"{{end}}{{if .LayersURL}} data-layers="{{.LayersURL}}"{{end}}{{with .Route}}{{if .SignedIn}} data-route-signed-in{{end}}{{if .Waypoints}} data-route-can-send{{end}}{{if .Here}} data-route-here="{{.Here}}"{{end}}{{end}}>
+<div class="map" data-map data-map-reports="{{.IntelURL}}"{{if .Ready}} data-src="{{.PayloadURL}}"{{end}}{{if .LayersURL}} data-layers="{{.LayersURL}}"{{end}}{{with .Route}}{{if .SignedIn}} data-route-signed-in{{end}}{{if .Waypoints}} data-route-can-send{{end}}{{if .Here}} data-route-here="{{.Here}}"{{end}}{{end}}>
   <div class="map-bar">
     <nav class="map-crumbs" aria-label="Map location">
       <button type="button" class="map-crumb" data-map-universe>New Eden</button>
@@ -72,7 +72,7 @@
     {{/* The layer picker: what the map colors by. Security needs
          no live data; the rest unlock once the layers payload has
          loaded (map.js). */}}
-    <div class="map-layers" role="radiogroup" aria-label="Map layer">
+    <div class="l-seg l-seg--row map-layers" role="radiogroup" aria-label="Map layer">
       <button type="button" role="radio" aria-checked="true" data-map-layer="security">Security</button>
       <button type="button" role="radio" aria-checked="false" data-map-layer="threat" disabled>Threat</button>
       <button type="button" role="radio" aria-checked="false" data-map-layer="kills" disabled>Kills</button>
@@ -162,7 +162,7 @@
            Ansiblex bridges, when known), or by jump drive, cyno to
            cyno, with the ship and the pilot's Jump Drive Calibration
            setting the range (map_jump.go). */}}
-      <div class="map-route-travel" role="radiogroup" aria-label="Travel by">
+      <div class="l-seg map-route-pick" role="radiogroup" aria-label="Travel by">
         <button type="button" role="radio" aria-checked="true" data-route-travel="gates">Gates</button>
         <button type="button" role="radio" aria-checked="false" data-route-travel="jump">Jump drive</button>
       </div>
@@ -173,7 +173,7 @@
         <p class="map-route-range"><span data-route-range></span></p>
         <button type="button" class="btn small map-route-3d" data-map-3d aria-pressed="false">See it in 3D</button>
       </div>
-      <div class="map-route-modes" role="radiogroup" aria-label="Route preference">
+      <div class="l-seg map-route-pick" role="radiogroup" aria-label="Route preference">
         <button type="button" role="radio" aria-checked="true" data-route-mode="short" title="The fewest jumps">Shortest</button>
         <button type="button" role="radio" aria-checked="false" data-route-mode="safe" title="High-sec wherever it can, and around trouble">Safer</button>
         <button type="button" role="radio" aria-checked="false" data-route-mode="calm" title="Few jumps, skirting active threat and gate camps">Avoid danger</button>
@@ -194,8 +194,8 @@
     </section>
     <aside class="map-card l-scroll" aria-live="polite" hidden>
       <button type="button" class="map-card-close" data-map-close aria-label="Close system details">×</button>
-      <h2 class="map-card-name"></h2>
-      <p class="map-card-where"><span class="map-card-sec sec"></span> <span class="map-card-path"></span></p>
+      <h2 class="map-card-name"><span class="map-card-sec sec"></span> <span class="map-card-system"></span></h2>
+      <p class="map-card-where map-card-path"></p>
       <dl class="map-card-live" hidden></dl>
       {{/* The data behind the kills and threat layers
            (/map/system.json), filled by map.js: a camp on now, the
@@ -255,7 +255,7 @@
     </aside>
     </div>
     <ol class="map-legend" aria-label="Security status colors">
-      {{range $t := mapSecTiers}}<li><span class="map-swatch sec sec-{{$t}}" data-tier="{{$t}}"></span><span class="map-legend-v">{{if eq $t 10}}1.0{{else if eq $t 5}}0.5{{else if eq $t 0}}0.0{{end}}</span></li>{{end}}
+      {{range $t := mapSecTiers}}<li><span class="map-swatch sec-{{$t}}" data-tier="{{$t}}"></span><span class="map-legend-v">{{if eq $t 10}}1.0{{else if eq $t 5}}0.5{{else if eq $t 0}}0.0{{end}}</span></li>{{end}}
     </ol>
     {{/* The menu on a system or a region name (right-click, long
          press, M), filled by map.js. */}}

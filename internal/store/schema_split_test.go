@@ -7,9 +7,7 @@ import (
 
 // TestSplitSchemaStatements: the splitter is lexically aware,
 // semicolons inside literals, quoted identifiers, comments, and
-// dollar-quoted bodies do not end a statement, and comments are
-// stripped. The old splitter cut on every ";" outside full-line
-// comments.
+// dollar-quoted bodies do not end a statement, and comments are stripped.
 func TestSplitSchemaStatements(t *testing.T) {
 	script := `-- a full-line comment; with a semicolon
 CREATE TABLE split_test (

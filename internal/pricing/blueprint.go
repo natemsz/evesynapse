@@ -279,8 +279,8 @@ func EstimateBlueprintFormula(key BlueprintKey, inp BlueprintFormulaInput) (Item
 		if inp.BPOPrice <= 0 {
 			return ItemPrice{}, false
 		}
-		me := clampInt(int(key.ME), 0, 10)
-		teStep := clampInt(int(key.TE), 0, 20) / 2
+		me := clamp(int(key.ME), 0, 10)
+		teStep := clamp(int(key.TE), 0, 20) / 2
 		rf := (bpCumRes[me] + bpCumRes[teStep]) / 512000.0
 		resDays := (bpCumRes[me]/105.0*float64(max(inp.ResMETimeSec, 0)) +
 			bpCumRes[teStep]/105.0*float64(max(inp.ResTETimeSec, 0))) / 86400.0 * 0.50
@@ -308,7 +308,7 @@ func EstimateBlueprintFormula(key BlueprintKey, inp BlueprintFormulaInput) (Item
 				eivTerm = 0.004 * 5e8 * math.Pow(eivTot/5e8, 0.55)
 			}
 			frac := math.Pow(runs/maxRuns, 0.65)
-			me := clampInt(int(key.ME), 0, 10)
+			me := clamp(int(key.ME), 0, 10)
 			meMult := 0.55 + 0.045*float64(me)
 			raw := (150_000.0 + 400_000.0*math.Pow(copyDays, 0.75) + eivTerm + 0.002*inp.BPOPrice*frac) * meMult
 			price = raw
@@ -348,14 +348,4 @@ func EstimateBlueprintFormula(key BlueprintKey, inp BlueprintFormulaInput) (Item
 		Note:       note,
 		UpdatedAt:  inp.UpdatedAt.UTC(),
 	}, true
-}
-
-func clampInt(v, lo, hi int) int {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
 }

@@ -3,10 +3,11 @@ package app
 import (
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 	"time"
 
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 func init() {
@@ -25,7 +26,7 @@ func init() {
 		Needs: []string{esi.SnapPlanets, needPlanetLayouts},
 		Options: []widgetOption{
 			optScope(),
-			withHint(optToggle("visit", "Only planets that need a visit", false),
+			withHint(optToggle("visit", "Only planets that need a visit"),
 				"Planets whose extractors have stopped or stop within a day."),
 		},
 		Build: buildPIWidget,
@@ -278,14 +279,14 @@ func piExpiryRows(ctx context.Context, app *Application, bundles []*charSnaps, n
 				row := piExpiryLine{
 					Char: b.ch.Name, CharID: b.ch.CharacterID, Planet: planet, Count: 1,
 					ExpiresRaw: ex.Expiry.UTC().Format(time.RFC3339),
-					Expires:    formatFinish(ex.Expiry.UTC().Format(time.RFC3339)),
+					Expires:    humanize.Moment(ex.Expiry),
 					at:         ex.Expiry,
 				}
 				if ex.Expiry.Before(now) {
 					row.Expired = true
 					row.Search = b.ch.Name + " " + planet + " expired"
 				} else {
-					row.Left = humanDuration(ex.Expiry.Sub(now))
+					row.Left = humanize.Duration(ex.Expiry.Sub(now))
 					row.Soon = ex.Expiry.Sub(now) <= piSoon
 					row.Search = b.ch.Name + " " + planet
 				}
@@ -298,6 +299,6 @@ func piExpiryRows(ctx context.Context, app *Application, bundles []*charSnaps, n
 			}
 		}
 	}
-	sort.SliceStable(rows, func(i, j int) bool { return rows[i].at.Before(rows[j].at) })
+	slices.SortStableFunc(rows, func(a, b piExpiryLine) int { return a.at.Compare(b.at) })
 	return rows
 }

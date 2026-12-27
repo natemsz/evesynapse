@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 
+	"github.com/jackc/pgx/v5"
+
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -112,7 +114,7 @@ func (app *Application) fetchSnapshotKind(ctx context.Context, ch db.Character, 
 			return corpFetchFailed
 		}
 	}
-	app.recordCorpFetchState(ctx, ch.CharacterID, kind, fetchStateOK, "")
+	app.recordCorpFetchState(ctx, ch.CharacterID, kind, module.FetchStateOK, "")
 	return corpFetchOK
 }
 
@@ -131,7 +133,7 @@ func (app *Application) warmMailBodies(ctx context.Context, ch db.Character, all
 		return 0, false // the mail login is refused; bodies would be too
 	}
 	var headers esi.MailHeaders
-	if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapMail, &headers) {
+	if !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapMail, &headers) {
 		return 0, false // no header list yet; nothing to warm
 	}
 
@@ -205,7 +207,7 @@ func (app *Application) warmCalendarDetails(ctx context.Context, ch db.Character
 		return 0, false // the calendar login is refused; details would be too
 	}
 	var events esi.CalendarEventSummaries
-	if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCalendar, &events) {
+	if !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapCalendar, &events) {
 		return 0, false // no event list yet; nothing to detail
 	}
 

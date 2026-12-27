@@ -1,8 +1,9 @@
 package sectorheat
 
 import (
+	"cmp"
 	"math"
-	"sort"
+	"slices"
 )
 
 // rect is one laid-out box in the layout's own units.
@@ -27,7 +28,7 @@ func squarify(weights []float64, r rect) []rect {
 	if total <= 0 || r.W <= 0 || r.H <= 0 {
 		return out
 	}
-	sort.SliceStable(idx, func(a, b int) bool { return weights[idx[a]] > weights[idx[b]] })
+	slices.SortStableFunc(idx, func(a, b int) int { return cmp.Compare(weights[b], weights[a]) })
 	scale := r.W * r.H / total
 	areas := make([]float64, len(idx))
 	for k, i := range idx {

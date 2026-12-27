@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
 )
@@ -39,16 +40,16 @@ const (
 type viewedBookReads struct {
 	mu    sync.Mutex
 	start time.Time
-	keys  map[marketKey]bool
+	keys  map[module.MarketKey]bool
 }
 
 // take records a live read of key; false when the window already
 // holds viewedItemReadsPer other items.
-func (r *viewedBookReads) take(key marketKey, now time.Time) bool {
+func (r *viewedBookReads) take(key module.MarketKey, now time.Time) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.keys == nil || now.Sub(r.start) >= viewedItemReadWindow {
-		r.start, r.keys = now, make(map[marketKey]bool)
+		r.start, r.keys = now, make(map[module.MarketKey]bool)
 	}
 	if r.keys[key] {
 		return true
@@ -69,7 +70,7 @@ func (app *Application) viewedItemBook(ctx context.Context, held *hubBook, regio
 	if held == nil || held.expires.IsZero() || now.Before(held.expires) || isMadeUpMarketRegion(regionID) {
 		return nil, nil, false
 	}
-	key := marketKey{RegionID: regionID, TypeID: typeID}
+	key := module.MarketKey{RegionID: regionID, TypeID: typeID}
 	if e, hit := app.books.get(key, now); hit && e.at.After(held.sweptAt) && !e.truncated {
 		return append([]esi.MarketOrder(nil), e.sells...), append([]esi.MarketOrder(nil), e.buys...), true
 	}

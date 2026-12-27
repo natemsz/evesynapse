@@ -28,10 +28,7 @@ func geoClass(prop string, v any) string {
 	if !ok {
 		return ""
 	}
-	tenths := int64(math.Round(math.Abs(f) * 10))
-	if tenths > 9999 {
-		tenths = 9999
-	}
+	tenths := min(int64(math.Round(math.Abs(f)*10)), 9999)
 	base := "g" + prop
 	var b strings.Builder
 	b.WriteString(base)

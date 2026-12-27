@@ -18,7 +18,7 @@ func TestFitEFTParseHostileBounds(t *testing.T) {
 
 	text := "[Fixture Frigate, Hostile]\n" +
 		strings.Repeat("Fixture Blaster, Fixture Charge S\n", 20000)
-	doc, _ := app.fitBuilder().ParseEFT(ctx, text)
+	doc, _ := app.FitBuilder().ParseEFT(ctx, text)
 	if doc.ShipTypeID != fitShipID {
 		t.Fatalf("ship = %d, want %d", doc.ShipTypeID, fitShipID)
 	}
@@ -40,7 +40,7 @@ func TestFitEFTParseRepeatedUnknown(t *testing.T) {
 
 	text := "[Fixture Frigate, Unknowns]\n" +
 		strings.Repeat("Not A Real Module\n", 600)
-	doc, notes := app.fitBuilder().ParseEFT(ctx, text)
+	doc, notes := app.FitBuilder().ParseEFT(ctx, text)
 	if len(doc.Items) != 0 {
 		t.Fatalf("items = %v, want none placed", doc.Items)
 	}

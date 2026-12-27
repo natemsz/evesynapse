@@ -20,23 +20,10 @@
         btn.textContent = "Copied";
         setTimeout(function () { btn.textContent = "Copy link"; }, 1600);
       }
-      if (window.EveSynapseContent && window.EveSynapseContent.copyText) {
-        window.EveSynapseContent.copyText(link.value, done, function () { link.select(); });
-      } else if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(link.value).then(done, function () { link.select(); });
-      } else {
-        link.select();
-        try { if (document.execCommand("copy")) done(); } catch (e) { /* select is the fallback */ }
-      }
+      window.EveSynapseContent.copyText(link.value, done, function () { link.select(); });
     });
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () { init(document); });
-  } else {
-    init(document);
-  }
-  if (window.EveSynapseContent && window.EveSynapseContent.onReady) {
-    window.EveSynapseContent.onReady(init);
-  }
+  init(document);
+  window.EveSynapseContent.onReady(init);
 })();

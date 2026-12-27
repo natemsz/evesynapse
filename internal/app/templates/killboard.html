@@ -13,7 +13,7 @@
   {{template "kb-stats" .}}
   {{with .FleetRecord}}<p class="kb-fleet"><a href="{{.Href}}">{{.Text}}</a></p>{{end}}
 
-  <div class="l-cluster kb-bar">
+  <div class="l-cluster controls-lg kb-bar">
     <form method="get" action="/intel/kills/" class="kb-search" role="search">
       <span class="searchwrap">
         <input type="text" name="q" id="kb-q" value="{{.SearchQ}}" placeholder="Pilot, corporation, alliance, system, region or ship" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="kb-suggest" aria-autocomplete="list">
@@ -22,36 +22,34 @@
       <button class="btn" type="submit">Search</button>
     </form>
     {{if .ScopeKind}}<p class="kb-scope"><span class="kb-scope-k">{{.ScopeLabel}}</span> {{if .ScopeProfileHref}}<a href="{{.ScopeProfileHref}}"><strong>{{.ScopeName}}</strong></a>{{else}}<strong>{{.ScopeName}}</strong>{{end}} <a class="kb-scope-x" href="{{.ClearHref}}" aria-label="Show every kill">×</a></p>{{end}}
-    <nav class="kb-chips" data-narrow="swipe" aria-label="Show">
-      {{range .Chips}}<a href="{{.Href}}"{{if .Active}} class="active" aria-current="true"{{end}}>{{.Label}}</a>{{end}}
-    </nav>
+    {{template "switch" (switchOf "Show" .Chips)}}
     <span class="badge kill kb-live-pill" data-live-pill role="status" hidden>Live</span>
   </div>
   {{with .Filter}}{{if .Bands}}
   {{/* The filters (killboard_filter.go): each picker reloads the
        page on change on desktop and applies together from the phone
        sheet footer; the scope rides along as hidden fields. */}}
-  <form method="get" action="/intel/kills/" class="l-panel l-focus l-filterbar kb-filters" aria-label="Filter kills">
+  <form method="get" action="/intel/kills/" class="l-panel l-filterbar controls-sm kb-filters" aria-label="Filter kills">
     {{range .Hidden}}<input type="hidden" name="{{.Value}}" value="{{.Label}}">{{end}}
     {{template "filter-toggle" "kb-filters"}}
     <div class="filter-fields" id="kb-filters" data-narrow="sheet" data-sheet-title="Killboard filters" data-sheet-count="{{.Count}}">
-    {{if .ShowRegion}}<div class="kb-f"><span class="kb-f-l">Region</span>{{template "regionselector" .RegionPicker}}</div>{{end}}
-    <label class="kb-f"><span class="kb-f-l">Security</span>
-      <select name="sec" data-autosubmit><option value="">Any</option>{{range .Bands}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+    {{if .ShowRegion}}<div class="region-pick"><span class="field-label">Region</span>{{template "regionselector" .RegionPicker}}</div>{{end}}
+    <label><small>Security</small>
+      <select name="sec" data-autosubmit><option value="">Any</option>{{template "options" .Bands}}</select>
     </label>
-    <label class="kb-f"><span class="kb-f-l">Ship class</span>
-      <select name="class" data-autosubmit><option value="">Any</option>{{range .Classes}}<optgroup label="{{.Label}}">{{range .Opts}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</optgroup>{{end}}</select>
+    <label><small>Ship class</small>
+      <select name="class" data-autosubmit><option value="">Any</option>{{range .Classes}}<optgroup label="{{.Label}}">{{template "options" .Opts}}</optgroup>{{end}}</select>
     </label>
-    <label class="kb-f"><span class="kb-f-l">Fleet size</span>
-      <select name="fleet" data-autosubmit><option value="">Any</option>{{range .Fleets}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+    <label><small>Fleet size</small>
+      <select name="fleet" data-autosubmit><option value="">Any</option>{{template "options" .Fleets}}</select>
     </label>
-    <label class="kb-f"><span class="kb-f-l">Value</span>
-      <select name="value" data-autosubmit><option value="">Any</option>{{range .Values}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+    <label><small>Value</small>
+      <select name="value" data-autosubmit><option value="">Any</option>{{template "options" .Values}}</select>
     </label>
-    {{if .ShowSide}}<label class="kb-f"><span class="kb-f-l">Show</span>
-      <select name="side" data-autosubmit><option value="">Kills and losses</option>{{range .Sides}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+    {{if .ShowSide}}<label><small>Show</small>
+      <select name="side" data-autosubmit><option value="">Kills and losses</option>{{template "options" .Sides}}</select>
     </label>{{end}}
-    <label class="kb-f"><span class="kb-f-l">Up to</span>
+    <label><small>Up to</small>
       <input type="date" name="date" value="{{.Date}}" min="2003-05-06" max="{{.Today}}" data-autosubmit>
     </label>
     <div class="sheet-foot sheet-only">{{if .Active}}<a class="btn btn-quiet" href="{{.ClearHref}}">Clear</a>{{end}}<button class="btn" type="submit">Apply</button></div>
@@ -59,8 +57,8 @@
     <noscript><button class="btn small" type="submit">Apply</button></noscript>
     {{if .Pills}}
     <nav class="fchips l-chips" data-narrow="swipe" aria-label="Active filters">
-      {{range .Pills}}<a class="fchip kb-pill" href="{{.Href}}" aria-label="Remove {{.Label}}">{{.Label}} <span aria-hidden="true">×</span></a>{{end}}
-      {{if .Active}}<a class="fchip kb-f-clear" href="{{.ClearHref}}">Clear filters</a>{{end}}
+      {{range .Pills}}<a class="fchip" href="{{.Href}}" aria-label="Reset {{.Label}}">{{.Label}} <span aria-hidden="true">×</span></a>{{end}}
+      {{if .Active}}<a class="fchip" href="{{.ClearHref}}">Clear filters</a>{{end}}
     </nav>
     {{end}}
   </form>
@@ -71,38 +69,9 @@
 
   <div class="kb-layout">
     <ol class="kb-list" aria-label="Kills, newest first">
-      {{if .Kills}}<li class="kb-head" aria-hidden="true"><span class="kb-h-detail">Details</span><span class="kb-h-ship">Ship</span><span class="kb-h-main">Victim</span><span class="kb-h-atk">Final blow</span><span class="kb-h-where">System</span><span class="kb-h-value">Est. value</span></li>{{end}}
+      <li class="kb-head" aria-hidden="true"><span class="kb-h-detail">Details</span><span class="kb-h-ship">Ship</span><span class="kb-h-main">Victim</span><span class="kb-h-atk">Final blow</span><span class="kb-h-where">System</span><span class="kb-h-value">Est. value</span></li>
       {{range .Kills}}
-      <li class="kb-kill{{if .Big}} big{{end}}" data-kill-id="{{.ID}}">
-        <img class="kb-kill-ship" src="https://images.evetech.net/types/{{.ShipTypeID}}/icon?size=64" alt="" width="44" height="44" loading="lazy">
-        <div class="kb-kill-main">
-          <a class="kb-kill-link" href="/intel/kill/{{.ID}}/">{{.ShipName}}</a>
-          <div class="kb-party">
-            {{if .VictimIsStructure}}{{if .CorpID}}<img class="kb-face" src="https://images.evetech.net/corporations/{{.CorpID}}/logo?size=64" alt="" width="34" height="34" loading="lazy">{{end}}{{else}}<img class="kb-face" src="{{portrait .VictimID 64}}" alt="" width="34" height="34" loading="lazy">{{end}}
-            <div class="kb-party-info">
-              <span class="kb-role">Victim</span>
-              <span class="kb-party-name">{{if .VictimIsStructure}}{{if .CorpID}}<a href="/intel/kills/?corporation={{.CorpID}}">{{.CorpName}}</a>{{end}}{{else}}<a href="/intel/kills/?character={{.VictimID}}">{{.VictimName}}</a>{{end}}</span>
-              {{if not .VictimIsStructure}}<span class="kb-party-orgs">{{if .CorpID}}<a class="kb-org" href="/intel/kills/?corporation={{.CorpID}}"><img src="https://images.evetech.net/corporations/{{.CorpID}}/logo?size=32" alt="" width="14" height="14" loading="lazy"><span class="kb-org-n">{{.CorpName}}</span></a>{{end}}{{if .AllianceID}}<a class="kb-org" href="/intel/kills/?alliance={{.AllianceID}}"><img src="https://images.evetech.net/alliances/{{.AllianceID}}/logo?size=32" alt="" width="14" height="14" loading="lazy"><span class="kb-org-n">{{.AllianceName}}</span></a>{{end}}</span>{{end}}
-            </div>
-          </div>
-        </div>
-        <div class="kb-party kb-atk">
-          {{if .FinalID}}<img class="kb-face" src="{{portrait .FinalID 64}}" alt="" width="34" height="34" loading="lazy">
-          <div class="kb-party-info">
-            <span class="kb-role">Attacker</span>
-            <span class="kb-party-name"><a href="/intel/kills/?character={{.FinalID}}">{{.FinalName}}</a></span>
-            <span class="kb-party-orgs">{{if .FinalCorpID}}<a class="kb-org" href="/intel/kills/?corporation={{.FinalCorpID}}"><img src="https://images.evetech.net/corporations/{{.FinalCorpID}}/logo?size=32" alt="" width="14" height="14" loading="lazy"><span class="kb-org-n">{{.FinalCorpName}}</span></a>{{end}}{{if .FinalAllianceID}}<a class="kb-org" href="/intel/kills/?alliance={{.FinalAllianceID}}"><img src="https://images.evetech.net/alliances/{{.FinalAllianceID}}/logo?size=32" alt="" width="14" height="14" loading="lazy"><span class="kb-org-n">{{.FinalAllianceName}}</span></a>{{end}}</span>
-          </div>{{else if .FinalCorpID}}<img class="kb-face" src="https://images.evetech.net/corporations/{{.FinalCorpID}}/logo?size=64" alt="" width="34" height="34" loading="lazy">
-          <div class="kb-party-info">
-            <span class="kb-role">Attacker</span>
-            <span class="kb-party-name"><a href="/intel/kills/?corporation={{.FinalCorpID}}">{{.FinalCorpName}}</a></span>
-            {{if .FinalAllianceID}}<span class="kb-party-orgs"><a class="kb-org" href="/intel/kills/?alliance={{.FinalAllianceID}}"><img src="https://images.evetech.net/alliances/{{.FinalAllianceID}}/logo?size=32" alt="" width="14" height="14" loading="lazy"><span class="kb-org-n">{{.FinalAllianceName}}</span></a></span>{{end}}
-          </div>{{end}}
-        </div>
-        <div class="kb-kill-where"><span class="sec-pill sec-{{.SecTier}}">{{.SecText}}</span> <a href="/intel/kills/?system={{.SystemID}}">{{.SystemName}}</a>{{mapJump .SystemID .SystemName}} <a class="kb-kill-region" href="/intel/kills/?region={{.RegionID}}">{{.RegionName}}</a></div>
-        <div class="kb-kill-value">{{if .Value}}{{.Value}}{{else}}<span class="muted">pricing…</span>{{end}}</div>
-        <div class="kb-kill-meta"><time datetime="{{rfc3339 .Time}}" title="{{.When}} EVE">{{.Ago}}</time><span class="kb-att"> · {{.Attackers}} {{if eq .Attackers 1}}attacker{{else}}attackers{{end}}</span>{{if .Solo}} <span class="kb-tag">solo</span>{{end}}{{if .Awox}} <span class="kb-tag warn">awox</span>{{end}}{{if .NPC}} <span class="kb-tag dim">NPC</span>{{end}}{{with .Battle}} <a class="kb-tag kb-battle" href="{{.}}">battle</a>{{end}}</div>
-      </li>
+      {{template "kb-kill" .}}
       {{else}}
       <li class="prose">{{if .ScanNote}}{{else if .Filtered}}No kills match these filters.{{else if .ScopeKind}}No public kills here yet.{{else}}No kills yet. The killboard fills from zKillboard's live stream within a minute of starting.{{end}}</li>
       {{end}}
@@ -111,16 +80,51 @@
     {{template "kb-side" .}}
   </div>
   {{if .ScanNote}}<p class="kb-scan-note" role="status">{{.ScanNote}}</p>{{end}}
-  {{if .Older}}<p class="kb-more"><a class="btn" href="{{.Older}}">Older kills</a></p>{{end}}
+  {{if .Older}}<nav class="l-pager" aria-label="More kills"><a class="btn btn-quiet sm l-pager-btn" href="{{.Older}}">Older kills</a></nav>{{end}}
 </div>
 {{end}}
+{{end}}
+
+{{/* One kill in the list. The page renders its rows with it, and the
+     live feed (killFrame in livefeed.go) each one that arrives later. */}}
+{{define "kb-kill"}}
+<li class="kb-kill{{if .Big}} big{{end}}" data-kill-id="{{.ID}}">
+  <img class="kb-kill-ship" src="https://images.evetech.net/types/{{.ShipTypeID}}/icon?size=64" alt="" width="44" height="44" loading="lazy">
+  <div class="kb-kill-main">
+    <a class="kb-kill-link" href="/intel/kill/{{.ID}}/">{{.ShipName}}</a>
+    <div class="kb-party">
+      {{if .VictimIsStructure}}{{if .CorpID}}<img class="kb-face" src="https://images.evetech.net/corporations/{{.CorpID}}/logo?size=64" alt="" width="34" height="34" loading="lazy">{{end}}{{else}}<img class="kb-face" src="{{portrait .VictimID 64}}" alt="" width="34" height="34" loading="lazy">{{end}}
+      <div class="kb-party-info">
+        <span class="kb-role">Victim</span>
+        <span class="kb-party-name">{{if .VictimIsStructure}}{{if .CorpID}}<a href="/intel/kills/?corporation={{.CorpID}}">{{.CorpName}}</a>{{end}}{{else}}<a href="/intel/kills/?character={{.VictimID}}">{{.VictimName}}</a>{{end}}</span>
+        {{if not .VictimIsStructure}}<span class="kb-party-orgs">{{if .CorpID}}<a class="kb-org" href="/intel/kills/?corporation={{.CorpID}}"><img src="https://images.evetech.net/corporations/{{.CorpID}}/logo?size=32" alt="" width="14" height="14" loading="lazy"><span class="kb-org-n">{{.CorpName}}</span></a>{{end}}{{if .AllianceID}}<a class="kb-org" href="/intel/kills/?alliance={{.AllianceID}}"><img src="https://images.evetech.net/alliances/{{.AllianceID}}/logo?size=32" alt="" width="14" height="14" loading="lazy"><span class="kb-org-n">{{.AllianceName}}</span></a>{{end}}</span>{{end}}
+      </div>
+    </div>
+  </div>
+  <div class="kb-party kb-atk">
+    {{if .FinalID}}<img class="kb-face" src="{{portrait .FinalID 64}}" alt="" width="34" height="34" loading="lazy">
+    <div class="kb-party-info">
+      <span class="kb-role">Attacker</span>
+      <span class="kb-party-name"><a href="/intel/kills/?character={{.FinalID}}">{{.FinalName}}</a></span>
+      <span class="kb-party-orgs">{{if .FinalCorpID}}<a class="kb-org" href="/intel/kills/?corporation={{.FinalCorpID}}"><img src="https://images.evetech.net/corporations/{{.FinalCorpID}}/logo?size=32" alt="" width="14" height="14" loading="lazy"><span class="kb-org-n">{{.FinalCorpName}}</span></a>{{end}}{{if .FinalAllianceID}}<a class="kb-org" href="/intel/kills/?alliance={{.FinalAllianceID}}"><img src="https://images.evetech.net/alliances/{{.FinalAllianceID}}/logo?size=32" alt="" width="14" height="14" loading="lazy"><span class="kb-org-n">{{.FinalAllianceName}}</span></a>{{end}}</span>
+    </div>{{else if .FinalCorpID}}<img class="kb-face" src="https://images.evetech.net/corporations/{{.FinalCorpID}}/logo?size=64" alt="" width="34" height="34" loading="lazy">
+    <div class="kb-party-info">
+      <span class="kb-role">Attacker</span>
+      <span class="kb-party-name"><a href="/intel/kills/?corporation={{.FinalCorpID}}">{{.FinalCorpName}}</a></span>
+      {{if .FinalAllianceID}}<span class="kb-party-orgs"><a class="kb-org" href="/intel/kills/?alliance={{.FinalAllianceID}}"><img src="https://images.evetech.net/alliances/{{.FinalAllianceID}}/logo?size=32" alt="" width="14" height="14" loading="lazy"><span class="kb-org-n">{{.FinalAllianceName}}</span></a></span>{{end}}
+    </div>{{end}}
+  </div>
+  <div class="kb-kill-where">{{secBadge .SecText .SecTier}} <a href="/intel/kills/?system={{.SystemID}}">{{.SystemName}}</a>{{mapJump .SystemID .SystemName}} <a class="kb-kill-region" href="/intel/kills/?region={{.RegionID}}">{{.RegionName}}</a></div>
+  <div class="kb-kill-value">{{if .Value}}{{.Value}}{{else}}<span class="muted">pricing…</span>{{end}}</div>
+  <div class="kb-kill-meta"><time datetime="{{rfc3339 .Time}}" title="{{.When}} EVE">{{.Ago}}</time><span class="kb-att"> · {{.Attackers}} {{if eq .Attackers 1}}attacker{{else}}attackers{{end}}</span>{{if .Solo}} <span class="kb-tag">solo</span>{{end}}{{if .Awox}} <span class="kb-tag warn">awox</span>{{end}}{{if .NPC}} <span class="kb-tag dim">NPC</span>{{end}}{{with .Battle}} <a class="kb-tag kb-battle" href="{{.}}">battle</a>{{end}}</div>
+</li>
 {{end}}
 
 {{/* The board's headline band and leaders rail. The page renders
      them in place; the live stats event (publishKillboardStats in
      livefeed.go) renders them again for open streams. */}}
 {{define "kb-stats"}}
-<div class="l-tiles kb-stats" data-narrow="figures" aria-label="{{.Stats.AriaLabel}}">
+<div class="l-split l-focus kb-stats" data-narrow="figures" aria-label="{{.Stats.AriaLabel}}">
   {{if .Stats.Scoped}}
   <div class="l-stat"><span class="l-stat-label">Kills</span><span class="l-stat-value">{{.Stats.Kills}}</span><span class="l-stat-sub">{{if .Stats.HasSolo}}{{.Stats.Solo}} solo · {{end}}{{.Stats.ScopeNote}}</span></div>
   <div class="l-stat"><span class="l-stat-label">Losses</span><span class="l-stat-value">{{.Stats.Losses}}</span><span class="l-stat-sub">{{.Stats.ScopeNote}}</span></div>
@@ -172,6 +176,10 @@
     <ol>{{range .Top.Systems}}<li><a href="/intel/kills/?system={{.ID}}"><span class="kb-top-sec sec sec-{{.Tier}}">{{.Note}}</span><span class="kb-top-n">{{.Name}}</span><span class="kb-top-c">{{.Count}}</span></a></li>{{end}}</ol>
   </section>{{end}}
   {{end}}
+  {{if not (or .Top.TopShips .Top.Ships .Top.Systems .Top.Alliances .Top.Pilots)}}<section class="kb-top">
+    <h2>Leaders</h2>
+    <p class="l-note">No kills in this time yet.</p>
+  </section>{{end}}
   <a class="kb-top-more" href="{{if .Top.LeadersHref}}{{.Top.LeadersHref}}{{else}}{{.LeadersHref}}{{end}}">Full leaderboards</a>
 </aside>
 {{end}}

@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/fitview"
 	"evesynapse/internal/pricing"
-
-	"github.com/jackc/pgx/v5"
 )
 
 // ---------------------------------------------------------------------------
@@ -144,33 +144,31 @@ func TestTrueValueContractFilters(t *testing.T) {
 		t.Error("fitted contract with two hulls sampled")
 	}
 
-	// Ship types no longer price through this function at
-	// all: they feed every tier into the learned correction
-	// (truevalue_learn.go, pinned in truevalue_learn_test.go).
-	// What remains here is the tiered estimate thin NON-ship
-	// types still use, over the samples inside their anchor's
-	// band: the strongest tier with two samples speaks --
-	// recorded sales over likely sales over asks -- and a
-	// lone sample at any tier cannot.
+	// Ship types do not price through this function: they feed every tier
+	// into the learned correction (truevalue_learn.go, pinned in
+	// truevalue_learn_test.go). What remains here is the tiered estimate
+	// thin NON-ship types still use, over the samples inside their anchor's
+	// band: the strongest tier with two samples speaks -- recorded sales
+	// over likely sales over asks -- and a lone sample at any tier cannot.
 	tiered := func(p float64, source string) tvContractSample {
 		return tvContractSample{price: p, at: time.Now(), source: source}
 	}
-	if est, source, n, ok := estimatedSellTiered([]tvContractSample{
+	if est, source, n, ok := rankEvidenceTiers([]tvContractSample{
 		tiered(600e9, tvSampleFulfilled), tiered(620e9, tvSampleFulfilled),
 		tiered(590e9, tvSampleListing), tiered(595e9, tvSampleListing), tiered(598e9, tvSampleListing),
-	}); !ok || est != 610e9 || source != tvSampleFulfilled || n != 2 {
+	}, tvRuleBuilt, time.Now()); !ok || est != 610e9 || source != tvSampleFulfilled || n != 2 {
 		t.Errorf("fulfilled over listings = (%v, %q, %d, %v), want (610e9, fulfilled, 2, true)", est, source, n, ok)
 	}
-	if est, source, n, ok := estimatedSellTiered([]tvContractSample{
+	if est, source, n, ok := rankEvidenceTiers([]tvContractSample{
 		tiered(600e9, tvSampleFulfilled),
 		tiered(500e9, tvSampleVanished), tiered(520e9, tvSampleVanished),
 		tiered(590e9, tvSampleListing), tiered(610e9, tvSampleListing),
-	}); !ok || est != 510e9 || source != tvSampleVanished || n != 2 {
+	}, tvRuleBuilt, time.Now()); !ok || est != 510e9 || source != tvSampleVanished || n != 2 {
 		t.Errorf("vanished over listings = (%v, %q, %d, %v), want (510e9, vanished, 2, true)", est, source, n, ok)
 	}
-	if est, source, n, ok := estimatedSellTiered([]tvContractSample{
+	if est, source, n, ok := rankEvidenceTiers([]tvContractSample{
 		tiered(600e9, tvSampleFulfilled), tiered(500e9, tvSampleVanished), tiered(590e9, tvSampleListing),
-	}); ok || est != 0 || source != "" || n != 3 {
+	}, tvRuleBuilt, time.Now()); ok || est != 0 || source != "" || n != 3 {
 		t.Errorf("one sample per tier = (%v, %q, %d, %v), want no estimate (0, \"\", 3, false)", est, source, n, ok)
 	}
 
@@ -735,7 +733,7 @@ func TestTrueValueFitPricing(t *testing.T) {
 
 // TestTrueValueItemPage: the item page of a contract-traded
 // type shows Build cost and Estimated sell with its basis,
-// and CCP's adjusted price no longer poses as the price;
+// and never CCP's adjusted price as the price;
 // a healthy type's page is untouched.
 func TestTrueValueItemPage(t *testing.T) {
 	transport := &countingTransport{}
@@ -817,7 +815,7 @@ func TestTrueValueMarketPage(t *testing.T) {
 		t.Fatalf("market page: status %d", code)
 	}
 	mustContain(t, "/market/ avatar", body,
-		`kpi-k">Estimated value`,
+		`l-stat-label">Estimated value`,
 		"590,000,000,000",
 		"from 4 public contracts",
 	)
@@ -1005,11 +1003,11 @@ func TestFitPricingGlobalOnlyReprice(t *testing.T) {
 	}
 }
 
-// TestHouseValuationsFollowTheAppraisalOrder: assets, net worth and
-// profit value a unit in the appraisal tool's order. A fresh Forge
-// worth wins; a traded item's stale row still speaks over a stored
-// estimate (estimates price only items with no real market) and over
-// the outside fallback, and still speaks when nothing else can; a build cost prices only what nothing else
+// TestHouseValuationsFollowTheAppraisalOrder: assets, net worth and profit
+// value a unit in the appraisal tool's order. A fresh Forge worth wins; a
+// traded item's stale row still speaks over a stored estimate (estimates price
+// only items with no real market) and over the outside fallback, and still
+// speaks when nothing else can; a build cost prices only what nothing else
 // does; the guide average prices nothing.
 func TestHouseValuationsFollowTheAppraisalOrder(t *testing.T) {
 	app, _, q := buildCorpTestApp(t, &countingTransport{})
@@ -1046,7 +1044,7 @@ func TestHouseValuationsFollowTheAppraisalOrder(t *testing.T) {
 	if _, err := app.db.ExecContext(ctx, `UPDATE market_region_stats SET isk_traded_7d = 100, avg_vol_7d = 1 WHERE type_id IN (9001, 9002, 9003, 9004)`); err != nil {
 		t.Fatalf("seed trades: %v", err)
 	}
-	fallback(9004, 90, now.Add(-2*fallbackHardExpiry))
+	fallback(9004, 90, now.Add(-2*pricing.OutsideFallbackHardExpiry))
 	seedTrueValue(t, q, 9005, 33, 0, 0) // build cost only
 	if err := q.UpsertGuidePrice(ctx, db.UpsertGuidePriceParams{TypeID: 9006, AveragePrice: 50, AdjustedPrice: 40}); err != nil {
 		t.Fatalf("seed guide: %v", err)
@@ -1164,12 +1162,12 @@ func TestTrueValueContractOnlyPrices(t *testing.T) {
 
 	// Type 28261: four live asks and no sales: with no build cost to
 	// band against, asks alone need tvEvidenceOnlyMinListings.
-	for i := int64(0); i < 4; i++ {
+	for i := range int64(4) {
 		seedContract(10100+i, 4_000_000, nil, futureExp, []tvPublicContractItem{{TypeID: 28261, Quantity: 1, IsIncluded: true}})
 	}
 
 	// Type 28262 has a Forge market price: not contract-only.
-	for i := int64(0); i < 5; i++ {
+	for i := range int64(5) {
 		seedContract(10200+i, 10_000_000, nil, futureExp, []tvPublicContractItem{{TypeID: 28262, Quantity: 1, IsIncluded: true}})
 	}
 
@@ -1328,20 +1326,24 @@ func TestBlueprintObservationCorpusIngest(t *testing.T) {
 	seedBPContract(20002, 500, 120_000_000, issued48h, futureExp, nil, nil, false, 0, 10, 20, false)
 	// 20003: already departed-before-expiry BPC (7d backfill warm start).
 	seedBPContract(20003, 500, 38_000_000, issued48h, futureExp, &van6h, nil, true, 10, 10, 20, false)
-	// Excluded rows: unresearched BPO (0/0), unknown-runs BPC (runs 0), multi-item bundle, expired unsold.
+	// Excluded rows: unresearched BPO (0/0), unknown-runs BPC (runs 0),
+	// multi-item bundle, expired unsold.
 	seedBPContract(20004, 500, 10_000_000, issued48h, futureExp, nil, nil, false, 0, 0, 0, false)
 	seedBPContract(20005, 500, 10_000_000, issued48h, futureExp, nil, nil, true, 0, 10, 20, false)
 	seedBPContract(20006, 500, 10_000_000, issued48h, futureExp, nil, nil, true, 10, 10, 20, true)
 	seedBPContract(20007, 500, 99_000_000, issued48h, pastExp, &van6h, nil, true, 10, 10, 20, false)
 
-	// (c) Cancel-and-relist test fixtures (exact variant: type 7001, copy, 10 runs, ME 10, TE 20):
-	// 20010 (issuer 501, 50M, vanished -6h) + 20011 (issuer 501, 45M strictly lower, issued -4h) -> 20010 EXCLUDED.
+	// (c) Cancel-and-relist test fixtures (exact variant: type 7001, copy, 10
+	// runs, ME 10, TE 20): 20010 (issuer 501, 50M, vanished -6h) + 20011
+	// (issuer 501, 45M strictly lower, issued -4h) -> 20010 EXCLUDED.
 	seedBPContract(20010, 501, 50_000_000, issued48h, futureExp, &van6h, nil, true, 10, 10, 20, false)
 	seedBPContract(20011, 501, 45_000_000, issued4h, futureExp, nil, nil, true, 10, 10, 20, false)
-	// 20012 (issuer 502, 40M, vanished -6h) + 20013 (issuer 502, 40M same-price restock, issued -4h) -> 20012 KEPT.
+	// 20012 (issuer 502, 40M, vanished -6h) + 20013 (issuer 502, 40M
+	// same-price restock, issued -4h) -> 20012 KEPT.
 	seedBPContract(20012, 502, 40_000_000, issued48h, futureExp, &van6h, nil, true, 10, 10, 20, false)
 	seedBPContract(20013, 502, 40_000_000, issued4h, futureExp, nil, nil, true, 10, 10, 20, false)
-	// 20014 (issuer 503, 42M, vanished -6h) + 20015 (issuer 504 different seller, 35M, issued -4h) -> 20014 KEPT.
+	// 20014 (issuer 503, 42M, vanished -6h) + 20015 (issuer 504 different
+	// seller, 35M, issued -4h) -> 20014 KEPT.
 	seedBPContract(20014, 503, 42_000_000, issued48h, futureExp, &van6h, nil, true, 10, 10, 20, false)
 	seedBPContract(20015, 504, 35_000_000, issued4h, futureExp, nil, nil, true, 10, 10, 20, false)
 
@@ -1522,7 +1524,7 @@ func TestBlueprintObservationCorpusIngest(t *testing.T) {
 	if err := conn.QueryRowContext(ctx, `SELECT type_id FROM true_value_contract_observations WHERE contract_id = 20003`).Scan(&bpType); err != nil {
 		t.Fatalf("blueprint type: %v", err)
 	}
-	for i := int64(0); i < 15; i++ {
+	for i := range int64(15) {
 		for j, typeID := range []int64{5001, bpType} {
 			if _, err := conn.ExecContext(ctx,
 				`INSERT INTO true_value_contract_observations (contract_id, region_id, type_id, shape, listed_price, sample_price, first_seen_at, last_seen_at, expires_at)

@@ -18,12 +18,13 @@ import (
 	"runtime/debug"
 	"runtime/metrics"
 	"runtime/pprof"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 	"unsafe"
 
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/memsize"
@@ -44,10 +45,7 @@ func applyMemoryLimit() {
 	if total <= 0 {
 		return
 	}
-	limit := total / 4
-	if limit < 1<<30 {
-		limit = 1 << 30
-	}
+	limit := max(total/4, 1<<30)
 	debug.SetMemoryLimit(limit)
 	logging.Infof("memory: limit %s (a quarter of %s)", humanBytes(limit), humanBytes(total))
 }
@@ -58,7 +56,7 @@ func hostMemTotal() int64 {
 	if err != nil {
 		return 0
 	}
-	for _, line := range strings.Split(string(mem), "\n") {
+	for line := range strings.SplitSeq(string(mem), "\n") {
 		f := strings.Fields(line)
 		if len(f) >= 2 && f[0] == "MemTotal:" {
 			kb, _ := strconv.ParseInt(f[1], 10, 64)
@@ -94,9 +92,6 @@ type memoryView struct {
 	Limit      string // the runtime's soft memory limit
 	FromOS     string // what the runtime holds from the OS
 	Collection string // garbage collections so far
-	HeapBytes  int64
-	RSSBytes   int64
-	LimitBytes int64
 	At         time.Time
 	Age        string // how long ago At was, set per render
 }
@@ -144,9 +139,9 @@ func (app *Application) refreshMemoryBreakdown(now time.Time) {
 	app.statPackIdx.mu.RUnlock()
 
 	if app.esi != nil {
-		chars, corps, alliances := app.esi.NameCacheCounts()
+		chars, corps, alliances, bytes := app.esi.NameCacheSizes()
 		parts = append(parts, surface{"names", "Name cache",
-			fmt.Sprintf("%s characters, %s corporations, %s alliances", n(chars), n(corps), n(alliances)), app.esi.NameCacheBytes()})
+			fmt.Sprintf("%s characters, %s corporations, %s alliances", n(chars), n(corps), n(alliances)), bytes})
 	}
 
 	app.searchIdx.mu.RLock()
@@ -193,7 +188,7 @@ func (app *Application) refreshMemoryBreakdown(now time.Time) {
 		}
 		unwritten := len(m.unwritten)
 		m.mu.RUnlock()
-		size := int64(capDays)*int64(unsafe.Sizeof(histDay{})) + int64(pairs)*(int64(unsafe.Sizeof(marketKey{}))+24+16)
+		size := int64(capDays)*int64(unsafe.Sizeof(histDay{})) + int64(pairs)*(int64(unsafe.Sizeof(module.MarketKey{}))+24+16)
 		parts = append(parts, surface{"history", "Market history",
 			fmt.Sprintf("%s days for %s item and region pairs, %s not yet written", n(days), n(pairs), n(unwritten)), size})
 	}
@@ -253,7 +248,7 @@ func (app *Application) refreshMemoryBreakdown(now time.Time) {
 		Stack: humanBytes(int64(ms.StackInuse)), AppRSS: rssText,
 		Limit: humanBytes(limit), FromOS: humanBytes(int64(ms.Sys)),
 		Collection: esi.FormatInt(int64(ms.NumGC)),
-		HeapBytes:  heap, RSSBytes: rss, LimitBytes: limit, At: now,
+		At:         now,
 	}
 	x := 0.0
 	for _, p := range parts {
@@ -404,7 +399,7 @@ func pruneHeapProfiles(dir string, keep int) {
 	if len(names) <= keep {
 		return
 	}
-	sort.Strings(names)
+	slices.Sort(names)
 	for _, n := range names[:len(names)-keep] {
 		_ = os.Remove(filepath.Join(dir, n))
 	}

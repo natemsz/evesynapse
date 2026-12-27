@@ -31,11 +31,13 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
      current. The tab bar's last button toggles the page's
      module search panel (it lives outside the fragment, so a
      re-render can never take it with the old workbench). */}}
-<div class="fit-mtabs" role="tablist" aria-label="Fitting views">
-  <button type="button" role="tab" data-fit-view="racks" aria-selected="false">Slot Racks</button>
-  <button type="button" role="tab" data-fit-view="stats" aria-selected="false">Resists &amp; Cap</button>
-  <button type="button" role="tab" data-fit-view="radial" aria-selected="true">Radial</button>
-  <button type="button" role="tab" data-fit-view="browse" aria-selected="false">Browse</button>
+<div class="fit-mtabs">
+  <div class="l-seg l-seg--row fit-views" role="tablist" aria-label="Fitting views">
+    <button type="button" role="tab" data-fit-view="racks" aria-selected="false">Slot Racks</button>
+    <button type="button" role="tab" data-fit-view="stats" aria-selected="false">Resists &amp; Cap</button>
+    <button type="button" role="tab" data-fit-view="radial" aria-selected="true">Radial</button>
+    <button type="button" role="tab" data-fit-view="browse" aria-selected="false">Browse</button>
+  </div>
   <button type="button" class="fit-msearch-btn" data-fit-search-btn aria-expanded="false" aria-controls="fit-modsearch" aria-label="Search modules" title="Search modules"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 L21 21"/></svg></button>
 </div>
 <div class="fit-mhead">
@@ -98,7 +100,7 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
   {{if .Visual.Segs}}<svg class="fit-vsegs" viewBox="0 0 100 100" aria-hidden="true">{{range .Visual.Segs}}<path d="{{.D}}" class="fit-vseg"/>{{end}}</svg>{{end}}
   {{/* The hull as a hologram: a line still the server picks (a T3
        shows the subsystems it has fitted), drawn by the theme's
-       --holo colours; fitholo.js lights the canvas over it when the
+       --holo colors; fitholo.js lights the canvas over it when the
        browser has WebGL 2. A hull newer than the bake shows its render. */}}
   {{with .Visual.Holo}}<div class="fit-vship fit-vship-holo"><button type="button" class="fit-vship-info" data-fit-info="{{$.Visual.ShipID}}" title="Ship details{{if not .Static}}. Drag to turn it{{end}}"><svg class="fit-holo-still" viewBox="{{.ViewBox}}" role="img" aria-label="{{$.Visual.ShipName}} details">{{range .Parts}}<use href="{{.Still}}" transform="{{.Translate}}"/>{{end}}</svg>{{if not .Static}}<canvas class="fit-holo" data-holo="{{.Data}}" aria-hidden="true"></canvas>{{end}}</button></div>
   {{else}}<div class="fit-vship"><button type="button" class="fit-vship-info" data-fit-info="{{.Visual.ShipID}}" title="Ship details"><img src="{{typeRender .Visual.ShipID 512}}" alt="{{.Visual.ShipName}} details" draggable="false"></button></div>{{end}}
@@ -117,7 +119,7 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
   {{end}}
   {{/* Cargo, charges, implants and fleet boosts open as windows from
        the ring's corners (fit.js places them by their button; without
-       JS they open centred). */}}
+       JS they open centered). */}}
   <div class="fit-vcorners">
     {{if .Structure}}{{with .Stats}}
     {{/* A structure takes no implants, boosts or fleet effects: its
@@ -135,7 +137,7 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
      destroyer, the Anhinga), the hardpoint and calibration tiles, then the
      Fitting card, a rack card of powergrid and CPU bars with the
      slots in use beside its heading. */}}
-{{if .Modes}}<div class="seg fit-modes" role="group" aria-label="Mode"><span class="fit-modes-k" aria-hidden="true">Mode</span>{{range .Modes}}{{if $.ReadOnly}}<span class="fit-mode{{if .On}} on{{end}}"{{if .On}} aria-current="true"{{end}} data-tip-hover data-tip-name="{{.Name}} mode" data-tip-lines="{{.TipLines}}">{{template "fit-g" .Glyph}}{{.Name}}</span>{{else}}<button type="button" class="fit-mode{{if .On}} on{{end}}" aria-pressed="{{.On}}" data-fit-mode="{{.TypeID}}" data-tip-hover data-tip-name="{{.Name}} mode" data-tip-lines="{{.TipLines}}">{{template "fit-g" .Glyph}}{{.Name}}</button>{{end}}{{end}}</div>{{end}}
+{{if .Modes}}<div class="l-seg fit-modes" role="group" aria-label="Mode"><span class="fit-modes-k" aria-hidden="true">Mode</span>{{range .Modes}}{{if $.ReadOnly}}<span class="fit-mode{{if .On}} on{{end}}"{{if .On}} aria-current="true"{{end}} data-tip-hover data-tip-name="{{.Name}} mode" data-tip-lines="{{.TipLines}}">{{template "fit-g" .Glyph}}{{.Name}}</span>{{else}}<button type="button" class="fit-mode{{if .On}} on{{end}}" aria-pressed="{{.On}}" data-fit-mode="{{.TypeID}}" data-tip-hover data-tip-name="{{.Name}} mode" data-tip-lines="{{.TipLines}}">{{template "fit-g" .Glyph}}{{.Name}}</button>{{end}}{{end}}</div>{{end}}
 {{with .Stats}}<div class="fit-tiles">{{range .Tiles}}<div class="fit-tile{{if .Over}} over{{end}}"><span>{{.Label}}</span><strong>{{.Value}}</strong></div>{{end}}</div>{{end}}
 {{with .Stats}}<section class="fit-group fit-fitting-group" aria-label="Fitting">
   <h4><span>Fitting</span> <small class="fit-count prose-figs{{if .SlotsOver}} fit-over{{end}}">{{.SlotLine}}</small></h4>
@@ -547,7 +549,7 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
               <span class="fit-ftr-note{{if .Held}} held{{end}}">{{.Note}}{{if .DPS}}<b>{{.DPS}}</b>{{end}}</span>
               {{if .CanLaunch}}<span class="fit-ftr-acts"><button type="button" class="fit-ftr-launch" data-fit-fighter-launch="{{$chip.TypeID}}" title="Load a squadron into the next open launch tube">+ Launch</button></span>{{end}}
             </span>
-            {{if and (not $group.FighterDeck) .Abilities}}<span class="fit-ftr-abil" role="group" aria-label="Abilities">{{range .Abilities}}<button type="button" class="fit-ftr-ab{{if .On}} on{{end}}{{if .Damage}} dmg{{end}}" data-fit-ability="{{.Key}}"{{if .Default}} data-fit-ability-default="1"{{end}}{{if .Prop}} data-fit-ability-prop="1"{{end}} aria-pressed="{{if .On}}true{{else}}false{{end}}" title="{{if .Damage}}Counts toward DPS when on{{else if .Prop}}One movement ability runs at a time{{else}}Switch on or off{{end}}">{{.Name}}</button>{{end}}</span>{{end}}
+            {{if and (not $group.FighterDeck) .Abilities}}<span class="fit-ftr-abil" role="group" aria-label="Abilities">{{range .Abilities}}{{template "fit-ability" .}}{{end}}</span>{{end}}
           </span>{{end}}{{end}}
         </span>
         {{end}}
@@ -600,7 +602,7 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
         {{if .DPS}}<b class="fit-tube-dps">{{.DPS}}</b>{{end}}
       </div>
       {{if .Sub}}{{template "fit-chip-sub" .Sub}}{{end}}
-      {{if .Abilities}}<div class="fit-ftr-abil" role="group" aria-label="Tube {{.Label}} abilities">{{range .Abilities}}{{if $deck.ReadOnly}}{{if .On}}<span class="fit-ftr-ab on{{if .Damage}} dmg{{end}}">{{.Name}}</span>{{end}}{{else}}<button type="button" class="fit-ftr-ab{{if .On}} on{{end}}{{if .Damage}} dmg{{end}}" data-fit-ability="{{.Key}}"{{if .Default}} data-fit-ability-default="1"{{end}}{{if .Prop}} data-fit-ability-prop="1"{{end}} aria-pressed="{{if .On}}true{{else}}false{{end}}" title="{{if .Damage}}Counts toward DPS when on{{else if .Prop}}One movement ability runs at a time{{else}}Switch on or off{{end}}">{{.Name}}</button>{{end}}{{end}}</div>{{end}}
+      {{if .Abilities}}<div class="fit-ftr-abil" role="group" aria-label="Tube {{.Label}} abilities">{{range .Abilities}}{{if $deck.ReadOnly}}{{if .On}}{{template "fit-ability-on" .}}{{end}}{{else}}{{template "fit-ability" .}}{{end}}{{end}}</div>{{end}}
     </div>
     {{else}}
     <div class="fit-tube is-empty" data-fit-tube="{{.Tube}}" data-fit-tube-type="0">
@@ -624,16 +626,14 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
 </div>
 {{end}}
 
-{{/* A fighter line's launch report and its ability switches. */}}
-{{define "fit-fighter"}}<span class="fit-ftr">
-  <span class="fit-ftr-note{{if .Held}} held{{end}}">{{.Note}}{{if .DPS}}<b>{{.DPS}}</b>{{end}}</span>
-  {{if .Abilities}}<span class="fit-ftr-abil" role="group" aria-label="Abilities">{{range .Abilities}}<button type="button" class="fit-ftr-ab{{if .On}} on{{end}}{{if .Damage}} dmg{{end}}" data-fit-ability="{{.Key}}"{{if .Default}} data-fit-ability-default="1"{{end}}{{if .Prop}} data-fit-ability-prop="1"{{end}} aria-pressed="{{if .On}}true{{else}}false{{end}}" title="{{if .Damage}}Counts toward DPS when on{{else if .Prop}}One movement ability runs at a time{{else}}Switch on or off{{end}}">{{.Name}}</button>{{end}}</span>{{end}}
-</span>{{end}}
+{{/* One ability of a fighter: its switch, and what a read-only page shows of one that is on. */}}
+{{define "fit-ability"}}<button type="button" class="fit-ftr-ab{{if .On}} on{{end}}{{if .Damage}} dmg{{end}}" data-fit-ability="{{.Key}}"{{if .Default}} data-fit-ability-default="1"{{end}}{{if .Prop}} data-fit-ability-prop="1"{{end}} aria-pressed="{{if .On}}true{{else}}false{{end}}" title="{{if .Damage}}Counts toward DPS when on{{else if .Prop}}One movement ability runs at a time{{else}}Switch on or off{{end}}">{{.Name}}</button>{{end}}
+{{define "fit-ability-on"}}<span class="fit-ftr-ab on{{if .Damage}} dmg{{end}}">{{.Name}}</span>{{end}}
 
-{{/* The same report on a read-only page: the abilities that are on. */}}
+{{/* A fighter line's launch report on a read-only page, with the abilities that are on. */}}
 {{define "fit-fighter-ro"}}<span class="fit-ftr">
   <span class="fit-ftr-note{{if .Held}} held{{end}}">{{.Note}}{{if .DPS}}<b>{{.DPS}}</b>{{end}}</span>
-  {{if .Abilities}}<span class="fit-ftr-abil">{{range .Abilities}}{{if .On}}<span class="fit-ftr-ab on{{if .Damage}} dmg{{end}}">{{.Name}}</span>{{end}}{{end}}</span>{{end}}
+  {{if .Abilities}}<span class="fit-ftr-abil">{{range .Abilities}}{{if .On}}{{template "fit-ability-on" .}}{{end}}{{end}}</span>{{end}}
 </span>{{end}}
 
 {{define "fit-chip-sub"}}<span class="fit-chip-sub">{{range .}}<span class="fit-fig{{if .Kind}} k-{{.Kind}}{{end}}">{{if .Kind}}{{template "fit-g" .Kind}}{{end}}{{.Label}} <b class="{{.Class}}">{{.Value}}</b></span>{{end}}</span>{{end}}

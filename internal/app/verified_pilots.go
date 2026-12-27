@@ -49,7 +49,7 @@ func (app *Application) handlePilotSignIn(w http.ResponseWriter, r *http.Request
 	}
 	ctx := r.Context()
 	target := pilotHomePath
-	if next := r.URL.Query().Get("next"); safeReturnPath(next) && (strings.HasPrefix(next, fleetsPath) || strings.HasPrefix(next, "/f/")) && !strings.Contains(next, "..") {
+	if next := r.URL.Query().Get("next"); module.IsLocalPath(next) && (strings.HasPrefix(next, fleetsPath) || strings.HasPrefix(next, "/f/")) && !strings.Contains(next, "..") {
 		target = next
 	}
 	if app.userID(ctx) != 0 {
@@ -209,15 +209,15 @@ func (app *Application) handlePilotForget(w http.ResponseWriter, r *http.Request
 // or is an admin of. Discord and intel keep using ManageableOwners, so
 // communities stay out of those surfaces.
 func (app *Application) GroupOwners(ctx context.Context, userID int64) []standing.Owner {
-	owners := app.manageableOwners(ctx, userID)
-	st, err := app.standingFor(ctx, userID)
+	owners := app.ManageableOwners(ctx, userID)
+	st, err := app.StandingFor(ctx, userID)
 	if err != nil {
 		logging.Errorf("groups: standing of user %d: %v", userID, err)
 		return owners
 	}
 	for _, id := range slices.Sorted(maps.Keys(st.Communities)) {
 		if st.ManagesCommunity(id) {
-			owners = append(owners, standing.Owner{Kind: ownerCommunity, ID: id})
+			owners = append(owners, standing.Owner{Kind: standing.OwnerCommunity, ID: id})
 		}
 	}
 	return owners

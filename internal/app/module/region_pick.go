@@ -1,6 +1,7 @@
 package module
 
 import (
+	"maps"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -25,9 +26,7 @@ func RegionQueryHref(path string, query url.Values, param string) func(regionID 
 	}
 	return func(regionID int64) string {
 		v := make(url.Values, len(q)+1)
-		for k, vs := range q {
-			v[k] = vs
-		}
+		maps.Copy(v, q)
 		v.Set(param, strconv.FormatInt(regionID, 10))
 		return path + "?" + v.Encode()
 	}

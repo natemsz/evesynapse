@@ -105,37 +105,26 @@ func (app *Application) checkHealth(ctx context.Context) (problems, logLines []s
 
 	// Only an application that runs a worker can have a stalled one
 	// (the test fixtures build it without). Flag a stall if either of
-	// the two 60s workers (characters, main) stops starting cycles.
-	// The off-cycle 5m market sweep lane is observed on /admin/sync/
-	// without gating /healthz during cold start.
+	// the two 60s workers (characters, main) stops starting cycles; one
+	// that has not run yet is measured from startup. The off-cycle 5m
+	// market sweep lane is observed on /admin/sync/ without gating
+	// /healthz during cold start.
 	if app.workerDone != nil {
 		st := app.snapshotWorkerStatus()
-		if st.hasSubWorkerActivity() {
-			subs := []struct {
-				name string
-				last time.Time
-			}{
-				{"characters", st.Characters.LastRunAt},
-				{"main", st.Main.LastRunAt},
-			}
-			for _, sub := range subs {
-				last := sub.last
-				if last.IsZero() {
-					last = app.startedAt
-				}
-				if idle := time.Since(last); idle > workerStallAfter {
-					logLines = append(logLines, fmt.Sprintf("healthz: worker (%s): no cycle has started for %s", sub.name, idle.Round(time.Second)))
-					problems = append(problems, fmt.Sprintf("worker: stalled (%s)", sub.name))
-				}
-			}
-		} else {
-			last := st.LastRunAt
+		for _, sub := range []struct {
+			name string
+			last time.Time
+		}{
+			{"characters", st.Characters.LastRunAt},
+			{"main", st.Main.LastRunAt},
+		} {
+			last := sub.last
 			if last.IsZero() {
 				last = app.startedAt
 			}
 			if idle := time.Since(last); idle > workerStallAfter {
-				logLines = append(logLines, fmt.Sprintf("healthz: worker: no cycle has started for %s", idle.Round(time.Second)))
-				problems = append(problems, "worker: stalled")
+				logLines = append(logLines, fmt.Sprintf("healthz: worker (%s): no cycle has started for %s", sub.name, idle.Round(time.Second)))
+				problems = append(problems, fmt.Sprintf("worker: stalled (%s)", sub.name))
 			}
 		}
 	}

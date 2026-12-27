@@ -21,10 +21,12 @@ import (
 	json "github.com/goccy/go-json"
 
 	"evesynapse/internal/app/contracts"
+	"evesynapse/internal/app/module"
 	"evesynapse/internal/card"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/fitview"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/markethistory"
 	"evesynapse/internal/tradefees"
 )
@@ -101,10 +103,10 @@ func (app *Application) fitCard(ctx context.Context, src fitCardSource) cardJob 
 		if doc.ShipTypeID == 0 {
 			doc.ShipTypeID = src.shipTypeID
 		}
-		if cost := app.fitBuilder().FitCost(ctx, &doc, nil); cost.Known {
-			price = iskCompact(cost.TotalRaw) + " ISK"
+		if cost := app.FitBuilder().FitCost(ctx, &doc, nil); cost.Known {
+			price = humanize.ISKCompact(cost.TotalRaw) + " ISK"
 			if cost.BuildPriced {
-				price = iskCompact(cost.TotalRaw) + "* ISK"
+				price = humanize.ISKCompact(cost.TotalRaw) + "* ISK"
 			}
 		}
 	}
@@ -217,11 +219,11 @@ func (app *Application) itemCardJob(ctx context.Context, typeID int64) (cardJob,
 		}
 		var where []string
 		if sellAt != nil {
-			c.Stats = append(c.Stats, card.Stat{Label: "LOWEST SELL", Value: card.Figure(iskCompact(sellAt.sell))})
+			c.Stats = append(c.Stats, card.Stat{Label: "LOWEST SELL", Value: card.Figure(humanize.ISKCompact(sellAt.sell))})
 			where = append(where, "lowest sell in "+sellAt.Region)
 		}
 		if buyAt != nil {
-			c.Stats = append(c.Stats, card.Stat{Label: "HIGHEST BUY", Value: card.Figure(iskCompact(buyAt.buy))})
+			c.Stats = append(c.Stats, card.Stat{Label: "HIGHEST BUY", Value: card.Figure(humanize.ISKCompact(buyAt.buy))})
 			where = append(where, "highest buy in "+buyAt.Region)
 		}
 		if len(where) > 0 {
@@ -273,20 +275,20 @@ func (app *Application) marketCardJob(ctx context.Context, typeID, regionID int6
 	if err != nil {
 		return cardJob{}, false
 	}
-	regionName, ok := app.marketRegionName(ctx, regionID)
+	regionName, ok := app.MarketRegionName(ctx, regionID)
 	if !ok {
 		return cardJob{}, false
 	}
 	c := card.Card{Kind: "MARKET", Title: t.Name, Subtitle: regionName}
 	if ip, ok := app.GetItemPrice(ctx, regionID, typeID); ok {
 		if ip.AskBest > 0 {
-			c.Stats = append(c.Stats, card.Stat{Label: "BEST SELL", Value: card.Figure(iskCompact(ip.AskBest))})
+			c.Stats = append(c.Stats, card.Stat{Label: "BEST SELL", Value: card.Figure(humanize.ISKCompact(ip.AskBest))})
 		}
 		if ip.BidBest > 0 {
-			c.Stats = append(c.Stats, card.Stat{Label: "BEST BUY", Value: card.Figure(iskCompact(ip.BidBest))})
+			c.Stats = append(c.Stats, card.Stat{Label: "BEST BUY", Value: card.Figure(humanize.ISKCompact(ip.BidBest))})
 		}
 		if ip.Mark > 0 {
-			c.Stats = append(c.Stats, card.Stat{Label: "VALUE", Value: card.Figure(iskCompact(ip.Mark))})
+			c.Stats = append(c.Stats, card.Stat{Label: "VALUE", Value: card.Figure(humanize.ISKCompact(ip.Mark))})
 		} else if ip.AskBest > ip.BidBest && ip.BidBest > 0 {
 			margin := tradefees.NetMarginPct(ip.BidBest, ip.AskBest, tradefees.PerfectBrokerFee(), tradefees.PerfectSalesTax())
 			c.Stats = append(c.Stats, card.Stat{Label: "MARGIN", Value: card.Figure(strconv.FormatFloat(margin, 'f', 1, 64) + "%")})
@@ -338,7 +340,7 @@ func (app *Application) handleMarketCard(w http.ResponseWriter, r *http.Request)
 // date, tax rate and CEO, as its page shows them.
 func (app *Application) corporationCardJob(ctx context.Context, id int64) (cardJob, bool) {
 	rec, err := app.queries.GetCorporationRecord(ctx, id)
-	if err != nil || rec.State != orgStateReady || rec.Payload == "" {
+	if err != nil || rec.State != module.OrgStateReady || rec.Payload == "" {
 		return cardJob{}, false
 	}
 	v, ok := app.buildCorporationView(ctx, id, rec.Payload)
@@ -377,7 +379,7 @@ func (app *Application) corporationCardJob(ctx context.Context, id int64) (cardJ
 // corporations, systems held, founding date and executor.
 func (app *Application) allianceCardJob(ctx context.Context, id int64) (cardJob, bool) {
 	rec, err := app.queries.GetAllianceRecord(ctx, id)
-	if err != nil || rec.State != orgStateReady || rec.Payload == "" {
+	if err != nil || rec.State != module.OrgStateReady || rec.Payload == "" {
 		return cardJob{}, false
 	}
 	v, ok := app.buildAllianceView(ctx, id, rec.Payload)
@@ -451,10 +453,10 @@ func (app *Application) battleCardJob(ctx context.Context, f db.BattleFight) car
 		{Label: "LOSSES", Value: card.Figure(esi.FormatInt(int64(f.Losses)))},
 	}
 	if f.IskDestroyed > 0 {
-		c.Stats = append(c.Stats, card.Stat{Label: "ISK DESTROYED", Value: card.Figure(iskCompact(f.IskDestroyed))})
+		c.Stats = append(c.Stats, card.Stat{Label: "ISK DESTROYED", Value: card.Figure(humanize.ISKCompact(f.IskDestroyed))})
 	}
 	if f.IskLost > 0 {
-		c.Stats = append(c.Stats, card.Stat{Label: "ISK LOST", Value: card.Figure(iskCompact(f.IskLost))})
+		c.Stats = append(c.Stats, card.Stat{Label: "ISK LOST", Value: card.Figure(humanize.ISKCompact(f.IskLost))})
 	}
 	pilot := f.Listener
 	if f.HullTypeID > 0 {
@@ -510,7 +512,7 @@ func (app *Application) sovCardJob(ctx context.Context, regionID, allianceID int
 	var pic string
 	switch {
 	case allianceID > 0:
-		c.Title = app.allianceDisplayName(ctx, allianceID)
+		c.Title = app.AllianceDisplayName(ctx, allianceID)
 		c.Subtitle = "Sovereignty held"
 		c.Mark = false
 		pic = fmt.Sprintf("https://images.evetech.net/alliances/%d/logo?size=128", allianceID)

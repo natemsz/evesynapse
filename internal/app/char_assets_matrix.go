@@ -716,17 +716,21 @@ func (app *Application) buildAssetsPage(ctx context.Context, userID int64, chara
 	return view
 }
 
-// CorpAssets is the body of a corporation's assets page, read through one
-// of the account's pilots. The caller has checked that the pilot may.
-func (app *Application) CorpAssets(ctx context.Context, reader db.Character, corp module.CorpViewBase, q url.Values) any {
+// CorpAssets draws the console over what a corporation owns, read through
+// one of the account's pilots: "" when it owns nothing. The caller has
+// checked that the pilot may.
+func (app *Application) CorpAssets(ctx context.Context, reader db.Character, corp module.CorpViewBase, q url.Values) (template.HTML, error) {
 	st := parseAssetPageState(assetFrame{
 		path: "/corporations/assets/", reader: reader.CharacterID,
 		tabs: app.corpHangars(ctx, reader.CharacterID), places: app.CorpStructureNames(ctx, reader.CharacterID),
 	}, q, nil, db.Character{})
 	view := newAssetsView(st)
 	app.fillAssets(ctx, view, reader.UserID, []assetOwner{corpAssets(reader.UserID, corp.CorpID, corp.CorpTitle, reader.CharacterID)}, st)
+	if view.Places == 0 {
+		return "", nil
+	}
 	app.attachAssetSparks(ctx, view)
-	return view
+	return app.Fragment("assets.html", "assets-console", view)
 }
 
 // fillAssets fills the panes with what owners, whose lists are stored, hold.

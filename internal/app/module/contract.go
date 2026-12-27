@@ -1574,9 +1574,10 @@ type Deps interface {
 	ResolvedStructureTitle(ctx context.Context, structureID int64) string
 	// TxnCounterparty names the other side of a wallet transaction.
 	TxnCounterparty(ctx context.Context, id int64) (name string, isChar, isCorp bool)
-	// CorpAssets is the body of a corporation's assets page, read by the
-	// template only. The caller has checked that reader may see them.
-	CorpAssets(ctx context.Context, reader db.Character, corp CorpViewBase, q url.Values) any
+	// CorpAssets draws the Assets page's console over what a corporation
+	// owns, "" when it owns nothing. The caller has checked that reader
+	// may see it.
+	CorpAssets(ctx context.Context, reader db.Character, corp CorpViewBase, q url.Values) (template.HTML, error)
 	// OrderHealthText says how an order’s price stands against the market.
 	OrderHealthText(myPrice float64, status string, stationBest, regionBest float64) (string, bool)
 	// CorpDisplayName and OwnerPermits are the access model the

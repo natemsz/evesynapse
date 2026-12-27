@@ -601,7 +601,7 @@ func (app *mod) handleCorpOrders(w http.ResponseWriter, r *http.Request) {
 type corpAssetsView struct {
 	module.CorpViewBase
 	module.CorpSectionState
-	Page any // the pilot Assets page's body over the corporation's list
+	Console template.HTML // "" when the corporation owns nothing
 }
 
 func (app *mod) handleCorpAssets(w http.ResponseWriter, r *http.Request) {
@@ -619,7 +619,10 @@ func (app *mod) handleCorpAssets(w http.ResponseWriter, r *http.Request) {
 		var list json.RawMessage // the page reads the list itself when it has to
 		view.CorpSectionState = app.deps.CorpSection(ctx, sel.Active.CharacterID, esi.SnapCorpAssets, &list)
 		if view.Loaded {
-			view.Page = app.deps.CorpAssets(ctx, sel.Active, sel.Base, r.URL.Query())
+			if view.Console, err = app.deps.CorpAssets(ctx, sel.Active, sel.Base, r.URL.Query()); err != nil {
+				logging.Errorf("corp assets: draw: %v", err)
+				data.Error = "Could not draw the corporation's assets; check the server log."
+			}
 		}
 	}
 	app.deps.Render(ctx, w, http.StatusOK, "corp_assets.html", data)

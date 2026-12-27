@@ -25,8 +25,8 @@
   {{else if .Warming}}
   <div class="l-panel co-gate"><p>Still syncing.{{if $.IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</p></div>
   {{else if .Loaded}}
-  {{if .Page.Places}}{{template "assets-console" .Page}}
-  {{else}}<div class="l-panel co-gate"><p>This corporation owns no assets in its latest snapshot.</p></div>{{end}}
+  {{if .Console}}{{.Console}}
+  {{else if not $.Error}}<div class="l-panel co-gate"><p>This corporation owns no assets in its latest snapshot.</p></div>{{end}}
   {{end}}
 {{else}}
   <p>No corporation to show yet. <a href="/auth/link">Link a character</a> first.</p>

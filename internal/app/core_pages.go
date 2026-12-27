@@ -253,9 +253,7 @@ var pageSharedTemplates = []string{"templates/base.html", "templates/wordmark.ht
 // shared ones: the home page carries every widget template, and the two
 // Assets pages their console.
 var pageExtraTemplates = map[string][]string{
-	"home.html":        {"templates/widgets/*.html"},
-	"assets.html":      {"templates/assets_parts.html"},
-	"corp_assets.html": {"templates/assets_parts.html"},
+	"home.html": {"templates/widgets/*.html"},
 }
 
 // pageTemplate is the page file's set.

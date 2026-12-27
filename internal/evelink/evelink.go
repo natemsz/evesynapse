@@ -66,13 +66,22 @@ var (
 	linkOpen = regexp.MustCompile(`(?i)<(?:a\s[^<>]*?href|url)\s*=\s*["']?([a-z]+):([^"'<>\s]*)`)
 )
 
+// plainText decodes a run of a mail's text. One that spells out a tag of
+// the game's keeps its escapes, or sending it on would make the tag work.
+func plainText(s string) string {
+	if text := html.UnescapeString(s); !gameTag.MatchString(text) {
+		return text
+	}
+	return s
+}
+
 // Plain is a mail as text to write on from: tags dropped, line breaks
 // and links into the game kept.
 func Plain(body string) string {
 	var b strings.Builder
 	last, linked := 0, false
 	for _, m := range anyTag.FindAllStringSubmatchIndex(body, -1) {
-		b.WriteString(html.UnescapeString(body[last:m[0]]))
+		b.WriteString(plainText(body[last:m[0]]))
 		last = m[1]
 		tag, name := body[m[0]:m[1]], strings.ToLower(body[m[2]:m[3]])
 		closing := strings.HasPrefix(tag, "</")
@@ -90,7 +99,7 @@ func Plain(body string) string {
 			}
 		}
 	}
-	b.WriteString(html.UnescapeString(body[last:]))
+	b.WriteString(plainText(body[last:]))
 	if linked {
 		b.WriteString("</url>")
 	}

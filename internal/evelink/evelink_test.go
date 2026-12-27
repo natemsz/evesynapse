@@ -11,6 +11,8 @@ func TestMailText(t *testing.T) {
 			`I &lt;3 <b>this</b>, 2 &gt; 1 <url=showinfo:5//30000142>Jita</url>`},
 		{"plain", Plain(`<font size="12">Go to <a href="showinfo:5//30000142"><b>Jita</b></a><br>see <a href="https://example.com">this</a> &lt;3</font>`),
 			"Go to <url=showinfo:5//30000142>Jita</url>\nsee this <3"},
+		{"forwarded example", Typed(Plain(`Type &lt;url=showinfo:648&gt;Badger&lt;/url&gt;, as in <url=showinfo:648>Badger</url>`)),
+			`Type &lt;url=showinfo:648&gt;Badger&lt;/url&gt;, as in <url=showinfo:648>Badger</url>`},
 		{"tag", Tag(Kill(5001, "abc"), "Rifter <lost>"), `<url=killReport:5001:abc>Rifter lost</url>`},
 	} {
 		if tc.got != tc.want {

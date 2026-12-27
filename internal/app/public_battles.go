@@ -4,6 +4,7 @@ package app
 // Battle reports: battles found in the public killmails.
 //
 // Only killmails anyone can see go in, so a report is public to everyone.
+// An awox (killmailFull.awox) is no part of a battle and stays out.
 // Fight analysis (battle_*.go) is one pilot's own, from game logs, and a
 // fleet report (fleet_report*.go) is a group's; neither feeds this one.
 //
@@ -133,7 +134,7 @@ func (app *Application) buildBattles(ctx context.Context, system int64, from, to
 	if n < battle.MinKills {
 		return nil, nil
 	}
-	kills, region, unpriced, err := app.loadBattleKills(ctx, system, from, to)
+	kills, ids, region, unpriced, err := app.loadBattleKills(ctx, system, from, to)
 	if err != nil {
 		return nil, err
 	}
@@ -180,10 +181,6 @@ func (app *Application) buildBattles(ctx context.Context, system int64, from, to
 	if !next.IsZero() {
 		app.requeueBattle(ctx, system, since, to, next)
 	}
-	ids := make([]int64, len(kills))
-	for i, k := range kills {
-		ids[i] = k.ID
-	}
 	if err := app.storeBattles(ctx, system, region, ids, waiting, built, now); err != nil {
 		return nil, err
 	}
@@ -203,25 +200,30 @@ func earlier(a, b time.Time) time.Time {
 	return a
 }
 
-// loadBattleKills reads a system's kills with their attackers.
-func (app *Application) loadBattleKills(ctx context.Context, system int64, from, to time.Time) (kills []battle.Kill, region int64, unpriced map[int64]bool, err error) {
+// loadBattleKills reads a system's kills with their attackers. ids has the
+// awoxes too, so a report that once held some gives them up.
+func (app *Application) loadBattleKills(ctx context.Context, system int64, from, to time.Time) (kills []battle.Kill, ids []int64, region int64, unpriced map[int64]bool, err error) {
 	rows, err := app.queries.ListKillsForBattles(ctx, db.ListKillsForBattlesParams{SystemID: system, FromTime: from, ToTime: to})
 	if err != nil {
-		return nil, 0, nil, fmt.Errorf("kills: %w", err)
+		return nil, nil, 0, nil, fmt.Errorf("kills: %w", err)
 	}
 	attackers, err := app.queries.ListAttackersForBattles(ctx, db.ListAttackersForBattlesParams{SystemID: system, FromTime: from, ToTime: to})
 	if err != nil {
-		return nil, 0, nil, fmt.Errorf("attackers: %w", err)
+		return nil, nil, 0, nil, fmt.Errorf("attackers: %w", err)
 	}
 	at := make(map[int64]int, len(rows))
-	kills = make([]battle.Kill, len(rows))
+	kills = make([]battle.Kill, 0, len(rows))
 	unpriced = map[int64]bool{}
-	for i, r := range rows {
-		at[r.KillmailID] = i
+	for _, r := range rows {
 		region = r.RegionID
-		kills[i] = battle.Kill{ID: r.KillmailID, At: r.KillmailTime, Value: r.ValueOurs.Float64, Victim: battle.Party{
+		ids = append(ids, r.KillmailID)
+		if r.Awox {
+			continue
+		}
+		at[r.KillmailID] = len(kills)
+		kills = append(kills, battle.Kill{ID: r.KillmailID, At: r.KillmailTime, Value: r.ValueOurs.Float64, Victim: battle.Party{
 			Character: r.VictimCharacterID, Corporation: r.VictimCorporationID, Alliance: r.VictimAllianceID,
-			Ship: r.ShipTypeID, Damage: r.DamageTaken}}
+			Ship: r.ShipTypeID, Damage: r.DamageTaken}})
 		if !r.ValueOurs.Valid {
 			unpriced[r.KillmailID] = true
 		}
@@ -232,7 +234,7 @@ func (app *Application) loadBattleKills(ctx context.Context, system int64, from,
 				Alliance: a.AllianceID, Ship: a.ShipTypeID, Damage: a.DamageDone, FinalBlow: a.FinalBlow})
 		}
 	}
-	return kills, region, unpriced, nil
+	return kills, ids, region, unpriced, nil
 }
 
 func (app *Application) battleShipRank(ship int64) int {
@@ -412,7 +414,7 @@ func whoFought(r *battle.Report) []int64 {
 // reaches the first day the public stream was followed all day. Raising
 // battleFormat walks it again, which rebuilds every battle in place.
 const (
-	battleFormat           = 1
+	battleFormat           = 2
 	siteSettingBattlesPast = "battles_backfill"
 	// battleWholeDay is the fewest public kills of a day the stream was
 	// followed through. New Eden has about 10,000.
@@ -443,8 +445,15 @@ func (app *Application) backfillBattles(ctx context.Context, now time.Time) {
 	} else if p.Next.Before(p.First) {
 		return
 	}
+	// A day reaches back far enough to hold a battle across midnight whole:
+	// the kills before it, too few to count as a day's own, are a pause apart.
+	from, to := p.Next.Add(-battle.MinKills*battle.MaxGap), p.Next.Add(24*time.Hour)
+	if err := app.queries.MarkAwoxKills(ctx, db.MarkAwoxKillsParams{FromTime: from, ToTime: to}); err != nil {
+		logging.Errorf("battles: mark the awoxes of %s: %v", p.Next.Format(time.DateOnly), err)
+		return
+	}
 	systems, err := app.queries.ListBattleSystemsOfDay(ctx, db.ListBattleSystemsOfDayParams{
-		FromTime: p.Next, ToTime: p.Next.Add(24 * time.Hour), MinKills: battle.MinKills})
+		FromTime: from, ToTime: to, MinKills: battle.MinKills})
 	if err != nil {
 		logging.Errorf("battles: systems of %s: %v", p.Next.Format(time.DateOnly), err)
 		return

@@ -14,7 +14,9 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
+	"slices"
 	"time"
 
 	db "evesynapse/internal/db/sqlc"
@@ -35,6 +37,48 @@ func killValueOf(k db.Kill) float64 {
 	return 0
 }
 
+// killEntities are the character, corporation and alliance of one party to
+// a kill.
+func killEntities(character, corporation, alliance int64) [3]killEntityRef {
+	return [3]killEntityRef{{"character", character}, {"corporation", corporation}, {"alliance", alliance}}
+}
+
+// killSide is an entity a kill counts for: with the loss, or with the kill.
+type killSide struct {
+	killEntityRef
+	lost bool
+}
+
+// killCredits lists the entities a kill counts for, each once: the victim's
+// with the loss and, unless NPCs made the kill, every attacker's that is not
+// the victim's too. Their order is always the same. Whoever writes the daily
+// rows takes them in it, so two kills at once wait for each other and never
+// deadlock.
+func killCredits(k db.Kill, attackers []db.ListKillInvolvementRow) []killSide {
+	victim := killEntities(k.VictimCharacterID, k.VictimCorporationID, k.VictimAllianceID)
+	var sides []killSide
+	for _, e := range victim {
+		sides = append(sides, killSide{e, true})
+	}
+	if !k.Npc {
+		for _, a := range attackers {
+			for _, e := range killEntities(a.CharacterID, a.CorporationID, a.AllianceID) {
+				if !slices.Contains(victim[:], e) {
+					sides = append(sides, killSide{e, false})
+				}
+			}
+		}
+	}
+	sides = slices.DeleteFunc(sides, func(s killSide) bool { return s.id <= 0 })
+	slices.SortFunc(sides, func(a, b killSide) int {
+		return cmp.Or(cmp.Compare(a.kind, b.kind), cmp.Compare(a.id, b.id))
+	})
+	return slices.Compact(sides)
+}
+
+// killDay is the EVE day a kill counts in.
+func killDay(k db.Kill) time.Time { return k.KillmailTime.UTC().Truncate(24 * time.Hour) }
+
 // foldKillStats folds one stored public kill into the daily
 // entity aggregates exactly once: the fold claims the kill's row in
 // kill_stats_pending in the same transaction as the aggregates, so
@@ -42,84 +86,27 @@ func killValueOf(k db.Kill) float64 {
 // never count a kill twice, and a kill no one queued is never
 // counted here. Feed rows land either way.
 func (app *Application) foldKillStats(ctx context.Context, killmailID int64) error {
-	k, err := app.queries.GetKill(ctx, killmailID)
-	if err != nil {
-		return err
-	}
-	inv, err := app.queries.ListKillInvolvement(ctx, killmailID)
-	if err != nil {
-		return err
-	}
-	ships, err := app.queries.ListKillAttackerShips(ctx, killmailID)
-	if err != nil {
-		return err
-	}
-	value := killValueOf(k)
-	kt := k.KillmailTime.UTC()
-	day := time.Date(kt.Year(), kt.Month(), kt.Day(), 0, 0, 0, 0, time.UTC)
-	victim := map[string]int64{"character": k.VictimCharacterID, "corporation": k.VictimCorporationID, "alliance": k.VictimAllianceID}
-
-	// One combined delta per entity: an entity can sit on both
-	// sides of one kill (a corporation that loses a ship to its
-	// own members), and both sides count.
-	type delta struct {
-		p       db.ApplyKillEntityDailyParams
-		systems bool
-	}
-	deltas := map[killEntityRef]*delta{}
-	get := func(e killEntityRef) *delta {
-		d, ok := deltas[e]
-		if !ok {
-			d = &delta{p: db.ApplyKillEntityDailyParams{Day: day, Kind: e.kind, EntityID: e.id}}
-			deltas[e] = d
-		}
-		return d
-	}
-	if !k.Npc {
-		seen := map[killEntityRef]bool{}
-		for _, a := range inv {
-			for _, e := range []killEntityRef{{"character", a.CharacterID}, {"corporation", a.CorporationID}, {"alliance", a.AllianceID}} {
-				if e.id <= 0 || e.id == victim[e.kind] || seen[e] {
-					continue
-				}
-				seen[e] = true
-				d := get(e)
-				d.p.Kills = 1
-				d.p.IskKilled = value
-				d.p.BiggestKillmailID = killmailID
-				d.p.BiggestValue = value
-				if k.Solo {
-					d.p.Solo = 1
-				}
-				d.systems = k.SystemID > 0
-			}
-		}
-	}
-	for kind, id := range victim {
-		if id <= 0 {
-			continue
-		}
-		d := get(killEntityRef{kind, id})
-		d.p.Losses = 1
-		d.p.IskLost = value
-	}
-	if len(deltas) == 0 {
-		// Nothing to count (no character, corporation or alliance
-		// on either side): the kill leaves the queue all the same.
-		if k.Public {
-			if _, err := app.queries.ClaimKillStatsPending(ctx, killmailID); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-
 	tx, err := app.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
 	q := db.New(tx)
+	k, err := q.GetKillForUpdate(ctx, killmailID)
+	if err != nil {
+		return err
+	}
+	attackers, err := q.ListKillInvolvement(ctx, killmailID)
+	if err != nil {
+		return err
+	}
+	ships, err := q.ListKillAttackerShips(ctx, killmailID)
+	if err != nil {
+		return err
+	}
+	// The daily aggregates count a claimed public kill only: a
+	// private kill gets its feed rows (its owner's pages read
+	// them) and nothing else until it turns public and is queued.
 	counting := false
 	if k.Public {
 		n, err := q.ClaimKillStatsPending(ctx, killmailID)
@@ -128,66 +115,54 @@ func (app *Application) foldKillStats(ctx context.Context, killmailID int64) err
 		}
 		counting = n > 0
 	}
-	folded := map[killEntityRef]bool{}
-	feedValue := 0.0
-	if k.ValueOurs.Valid {
-		feedValue = k.ValueOurs.Float64
-	}
-	for e, d := range deltas {
-		// The feed row lands whatever the aggregates' marker
-		// says: kills folded before the feed existed gain their
-		// rows here without counting twice in the aggregates.
+	value, day, sides := killValueOf(k), killDay(k), killCredits(k, attackers)
+	credited := map[killEntityRef]bool{}
+	for _, s := range sides {
 		if err := q.InsertKillEntityFeed(ctx, db.InsertKillEntityFeedParams{
-			Kind: e.kind, EntityID: e.id, KillmailTime: k.KillmailTime, KillmailID: killmailID, Solo: k.Solo, Value: feedValue,
+			Kind: s.kind, EntityID: s.id, KillmailTime: k.KillmailTime, KillmailID: killmailID, Solo: k.Solo, Value: value,
 		}); err != nil {
 			return err
 		}
-		// The daily aggregates count a claimed public kill only: a
-		// private kill gets its feed rows (its owner's pages read
-		// them) and nothing else until it turns public and is
-		// queued.
 		if !counting {
 			continue
 		}
-		folded[e] = true
-		if err := q.ApplyKillEntityDaily(ctx, d.p); err != nil {
+		p := db.ApplyKillEntityDailyParams{Day: day, Kind: s.kind, EntityID: s.id}
+		if s.lost {
+			p.Losses, p.IskLost = 1, value
+		} else {
+			p.Kills, p.IskKilled, p.BiggestKillmailID, p.BiggestValue = 1, value, killmailID, value
+			if k.Solo {
+				p.Solo = 1
+			}
+			credited[s.killEntityRef] = true
+		}
+		if err := q.ApplyKillEntityDaily(ctx, p); err != nil {
 			return err
 		}
-		if d.systems {
-			if err := q.ApplyKillEntityDailySystem(ctx, db.ApplyKillEntityDailySystemParams{Day: day, Kind: e.kind, EntityID: e.id, SystemID: k.SystemID}); err != nil {
+		if s.lost && k.ShipTypeID > 0 {
+			if err := q.ApplyKillEntityDailyShip(ctx, db.ApplyKillEntityDailyShipParams{Day: day, Kind: s.kind, EntityID: s.id, ShipTypeID: k.ShipTypeID, Lost: 1}); err != nil {
+				return err
+			}
+		}
+		if !s.lost && k.SystemID > 0 {
+			if err := q.ApplyKillEntityDailySystem(ctx, db.ApplyKillEntityDailySystemParams{Day: day, Kind: s.kind, EntityID: s.id, SystemID: k.SystemID}); err != nil {
 				return err
 			}
 		}
 	}
-	if !k.Npc {
-		type shipKey struct {
-			e    killEntityRef
-			ship int64
-		}
-		seenShip := map[shipKey]bool{}
-		for _, a := range ships {
-			if a.ShipTypeID <= 0 {
-				continue
-			}
-			for _, e := range []killEntityRef{{"character", a.CharacterID}, {"corporation", a.CorporationID}, {"alliance", a.AllianceID}} {
-				key := shipKey{e, a.ShipTypeID}
-				if !folded[e] || e.id == victim[e.kind] || seenShip[key] {
-					continue
-				}
-				seenShip[key] = true
-				if err := q.ApplyKillEntityDailyShip(ctx, db.ApplyKillEntityDailyShipParams{Day: day, Kind: e.kind, EntityID: e.id, ShipTypeID: a.ShipTypeID, Flown: 1}); err != nil {
-					return err
-				}
-			}
-		}
+	type flown struct {
+		killEntityRef
+		ship int64
 	}
-	if k.ShipTypeID > 0 {
-		for kind, id := range victim {
-			e := killEntityRef{kind, id}
-			if !folded[e] {
+	seen := map[flown]bool{}
+	for _, a := range ships {
+		for _, e := range killEntities(a.CharacterID, a.CorporationID, a.AllianceID) {
+			f := flown{e, a.ShipTypeID}
+			if f.ship <= 0 || !credited[e] || seen[f] {
 				continue
 			}
-			if err := q.ApplyKillEntityDailyShip(ctx, db.ApplyKillEntityDailyShipParams{Day: day, Kind: kind, EntityID: id, ShipTypeID: k.ShipTypeID, Lost: 1}); err != nil {
+			seen[f] = true
+			if err := q.ApplyKillEntityDailyShip(ctx, db.ApplyKillEntityDailyShipParams{Day: day, Kind: e.kind, EntityID: e.id, ShipTypeID: f.ship, Flown: 1}); err != nil {
 				return err
 			}
 		}
@@ -195,64 +170,85 @@ func (app *Application) foldKillStats(ctx context.Context, killmailID int64) err
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
-	for e := range folded {
-		app.killLive.noteEntityStats(e.kind, e.id)
+	if counting {
+		for _, s := range sides {
+			app.killLive.noteEntityStats(s.kind, s.id)
+		}
 	}
 	return nil
 }
 
-// adjustKillStatsValue moves a counted kill's ISK in the daily
-// aggregates from its old value to its new one: ISK destroyed for
-// the attackers the fold credited, ISK lost for the victim. A kill
-// still queued (or private) is left alone: its fold counts the new
-// value. A raised value can also become the day's biggest kill.
-func (app *Application) adjustKillStatsValue(ctx context.Context, k db.Kill, oldValue, newValue float64) error {
-	delta := newValue - oldValue
-	if delta == 0 || !k.Public {
-		return nil
-	}
+// setKillValue stores a kill's priced value with the prices of its lines,
+// in its lists too, and moves a counted kill's ISK in the daily aggregates
+// from the old value to the new one: all of it or nothing. It holds the
+// kill as the fold does, so neither works from a value the other is
+// changing.
+func (app *Application) setKillValue(ctx context.Context, p db.SetKillValueParams, lines db.InsertKillLinePricesParams) error {
 	tx, err := app.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
 	q := db.New(tx)
+	k, err := q.GetKillForUpdate(ctx, p.KillmailID)
+	if err != nil {
+		return err
+	}
+	if _, err := q.PruneKillLinePrices(ctx, []int64{p.KillmailID}); err != nil {
+		return err
+	}
+	if len(lines.TypeIds) > 0 {
+		if err := q.InsertKillLinePrices(ctx, lines); err != nil {
+			return err
+		}
+	}
+	if err := q.SetKillValue(ctx, p); err != nil {
+		return err
+	}
+	if err := q.SetKillEntityFeedValue(ctx, db.SetKillEntityFeedValueParams{KillmailID: p.KillmailID, Value: p.ValueOurs}); err != nil {
+		return err
+	}
+	if err := adjustKillStatsValue(ctx, q, k, p.ValueOurs); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// adjustKillStatsValue moves a counted kill's ISK: destroyed for the
+// attackers the fold credited, lost for the victim. A kill still queued
+// (or private) is left alone: its fold counts the new value. A raised
+// value can become the day's biggest kill, and a lowered one can lose
+// that place.
+func adjustKillStatsValue(ctx context.Context, q *db.Queries, k db.Kill, value float64) error {
+	delta := value - killValueOf(k)
+	if delta == 0 || !k.Public {
+		return nil
+	}
 	if queued, err := q.KillStatsQueued(ctx, k.KillmailID); err != nil || queued {
 		return err
 	}
-	kt := k.KillmailTime.UTC()
-	day := time.Date(kt.Year(), kt.Month(), kt.Day(), 0, 0, 0, 0, time.UTC)
-	victim := map[string]int64{"character": k.VictimCharacterID, "corporation": k.VictimCorporationID, "alliance": k.VictimAllianceID}
-	if !k.Npc {
-		inv, err := q.ListKillInvolvement(ctx, k.KillmailID)
-		if err != nil {
+	attackers, err := q.ListKillInvolvement(ctx, k.KillmailID)
+	if err != nil {
+		return err
+	}
+	day := killDay(k)
+	for _, s := range killCredits(k, attackers) {
+		p := db.ApplyKillEntityDailyParams{Day: day, Kind: s.kind, EntityID: s.id}
+		if s.lost {
+			p.IskLost = delta
+		} else {
+			p.IskKilled, p.BiggestKillmailID, p.BiggestValue = delta, k.KillmailID, value
+		}
+		if err := q.ApplyKillEntityDaily(ctx, p); err != nil {
 			return err
 		}
-		seen := map[killEntityRef]bool{}
-		for _, a := range inv {
-			for _, e := range []killEntityRef{{"character", a.CharacterID}, {"corporation", a.CorporationID}, {"alliance", a.AllianceID}} {
-				if e.id <= 0 || e.id == victim[e.kind] || seen[e] {
-					continue
-				}
-				seen[e] = true
-				if err := q.ApplyKillEntityDaily(ctx, db.ApplyKillEntityDailyParams{
-					Day: day, Kind: e.kind, EntityID: e.id, IskKilled: delta,
-					BiggestKillmailID: k.KillmailID, BiggestValue: newValue,
-				}); err != nil {
-					return err
-				}
+		if !s.lost && delta < 0 {
+			if err := q.RefreshKillEntityDailyBiggest(ctx, db.RefreshKillEntityDailyBiggestParams{Day: day, Kind: s.kind, EntityID: s.id, KillmailID: k.KillmailID}); err != nil {
+				return err
 			}
 		}
 	}
-	for kind, id := range victim {
-		if id <= 0 {
-			continue
-		}
-		if err := q.ApplyKillEntityDaily(ctx, db.ApplyKillEntityDailyParams{Day: day, Kind: kind, EntityID: id, IskLost: delta}); err != nil {
-			return err
-		}
-	}
-	return tx.Commit(ctx)
+	return nil
 }
 
 // backfillKillStats is the maintenance sweep: queued public kills

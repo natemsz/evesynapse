@@ -146,6 +146,7 @@ type jlStation struct {
 	OperationID      int64 `json:"operationID"`
 	SolarSystemID    int64 `json:"solarSystemID"`
 	UseOperationName bool  `json:"useOperationName"`
+	Position         jlPos `json:"position"`
 }
 
 // jlCelestial is a star, planet, moon or asteroid belt; the id field
@@ -159,12 +160,14 @@ type jlCelestial struct {
 	CelestialIndex int64   `json:"celestialIndex"`
 	OrbitIndex     int64   `json:"orbitIndex"`
 	UniqueName     locText `json:"uniqueName"`
+	Position       jlPos   `json:"position"`
 }
 
 type jlStargate struct {
 	StargateID    int64 `json:"stargateID"`
 	SolarSystemID int64 `json:"solarSystemID"`
 	TypeID        int64 `json:"typeID"`
+	Position      jlPos `json:"position"`
 	Destination   struct {
 		SolarSystemID int64 `json:"solarSystemID"`
 	} `json:"destination"`
@@ -932,7 +935,7 @@ func (parsed *parsedSDE) finishJSONL() {
 			if orbit := names[s.OrbitID]; orbit != "" {
 				name = orbit + " - " + name
 			}
-			parsed.stations = append(parsed.stations, sdeStationRow{stationID: s.StationID, name: name, systemID: s.SolarSystemID, corporationID: s.OwnerID})
+			parsed.stations = append(parsed.stations, sdeStationRow{stationID: s.StationID, name: name, systemID: s.SolarSystemID, corporationID: s.OwnerID, pos: s.Position})
 		}
 	}
 
@@ -943,7 +946,7 @@ func (parsed *parsedSDE) finishJSONL() {
 	}
 	add := func(list []jlCelestial) {
 		for _, c := range list {
-			parsed.celestials = append(parsed.celestials, sdeCelestialRow{itemID: c.id, systemID: c.SolarSystemID, typeID: c.TypeID, radius: c.Radius, name: names[c.id]})
+			parsed.celestials = append(parsed.celestials, sdeCelestialRow{itemID: c.id, systemID: c.SolarSystemID, typeID: c.TypeID, radius: c.Radius, name: names[c.id], pos: c.Position})
 		}
 	}
 	add(st.stars)
@@ -952,7 +955,7 @@ func (parsed *parsedSDE) finishJSONL() {
 	add(st.belts)
 	for _, g := range st.gates {
 		parsed.celestials = append(parsed.celestials, sdeCelestialRow{
-			itemID: g.StargateID, systemID: g.SolarSystemID, typeID: g.TypeID,
+			itemID: g.StargateID, systemID: g.SolarSystemID, typeID: g.TypeID, pos: g.Position,
 			name: "Stargate (" + st.systemName[g.Destination.SolarSystemID] + ")",
 		})
 	}

@@ -120,10 +120,6 @@
   function boxesOverlap(x, y, w, h, o) {
     return x < o[0] + o[2] && x + w > o[0] && y < o[1] + o[3] && y + h > o[1];
   }
-  // Zooming in enters a region only under the preference; every
-  // other way in (a name, the search, the index) is unconditional,
-  // and zooming back out of a region always leaves it.
-  function zoomEntryAllowed(prefOn) { return !!prefOn; }
   // The mousewheel always zooms about the cursor, never pans:
   // wheel up (negative delta) zooms in, wheel down zooms out. A
   // pinch (browsers send it as a wheel with ctrlKey set) zooms
@@ -1070,6 +1066,7 @@
     var card = el.querySelector(".map-card");
     var crumbSep = el.querySelector(".map-crumb-sep");
     var crumbRegion = el.querySelector(".map-crumb-region");
+    var crumbSystem = el.querySelector(".map-crumb-system");
     var findInput = el.querySelector(".map-find-input");
     var findList = el.querySelector(".map-find-list");
     var zoomPref = el.querySelector("[data-map-zoom-tactical]");
@@ -1079,12 +1076,14 @@
     // URL: it neither opens on ?system= nor writes it back.
     var compact = !!(el.closest && el.closest("[data-map-compact]"));
 
-    // The one preference: whether zooming deep into a region
-    // enters its tactical view. Off by default -- clicking the
-    // region's name is the way in -- and remembered per browser.
-    var ZOOM_TACTICAL_KEY = "evesynapse-map-zoom-tactical";
-    var zoomTactical = false;
-    try { zoomTactical = window.localStorage.getItem(ZOOM_TACTICAL_KEY) === "1"; } catch (e) { /* private mode */ }
+    // Whether zooming in stops at a region's tactical view on the way
+    // to a system. On, every level opens in 2D, and 3D lasts for that
+    // visit. Off, the default, it goes straight to the system, and New
+    // Eden (UNIVERSE_3D_KEY) and systems (systemmap.js) each open in 2D
+    // or 3D as the reader last had them. All per browser.
+    var ZOOM_TACTICAL_KEY = "evesynapse-map-zoom-tactical", UNIVERSE_3D_KEY = "evesynapse-map-3d";
+    var zoomTactical = false, universe3D = false;
+    try { zoomTactical = window.localStorage.getItem(ZOOM_TACTICAL_KEY) === "1"; universe3D = window.localStorage.getItem(UNIVERSE_3D_KEY) === "1"; } catch (e) { /* private mode */ }
 
     var cw = 0, ch = 0, dpr = 1;
     // Name pictures for 3D (labelSprite), by font, color and text;
@@ -1268,7 +1267,7 @@
     function glideZoom(px, py, factor, dur) {
       wheelZ = null;
       var k = clampK((anim && anim.kind === "zoom" ? Math.exp(anim.l1) : cam.k) * factor);
-      if (still) { setZoomAt(px, py, k); recentre(factor > 1 ? 1 : -1); afterZoom(factor > 1 ? 1 : -1); schedule(); return; }
+      if (still) { setZoomAt(px, py, k); recentre(factor > 1 ? 1 : -1); afterZoom(factor > 1 ? 1 : -1, px, py); schedule(); return; }
       anim = { kind: "zoom", t0: performance.now(), dur: dur || 260, px: px, py: py,
         l0: Math.log(cam.k), l1: Math.log(k) };
       schedule();
@@ -1297,7 +1296,7 @@
           setZoomAt(a.px, a.py, Math.exp(a.l0 + (a.l1 - a.l0) * e));
           if (t >= 1) anim = null; else more = true;
           recentre(a.l1 > a.l0 ? 1 : -1);
-          afterZoom(a.l1 > a.l0 ? 1 : -1);
+          afterZoom(a.l1 > a.l0 ? 1 : -1, a.px, a.py);
         }
       }
       if (wheelZ) {
@@ -1307,7 +1306,7 @@
         recentre(lt > lk ? 1 : -1);
         var w = wheelZ;
         if (done) wheelZ = null; else more = true;
-        afterZoom(lt > lk ? 1 : -1);
+        afterZoom(lt > lk ? 1 : -1, w.px, w.py);
         if (wheelZ === w && !done) more = true;
       }
       // The glide has settled: the address now says where it ended,
@@ -1320,7 +1319,7 @@
       anim = null;
       var base = wheelZ ? wheelZ.k : cam.k;
       var k = clampK(base * factor);
-      if (still) { setZoomAt(px, py, k); recentre(factor > 1 ? 1 : -1); afterZoom(factor > 1 ? 1 : -1); schedule(); return; }
+      if (still) { setZoomAt(px, py, k); recentre(factor > 1 ? 1 : -1); afterZoom(factor > 1 ? 1 : -1, px, py); schedule(); return; }
       wheelZ = { k: k, px: px, py: py };
       schedule();
     }
@@ -2288,6 +2287,7 @@
       if (compact || v3.on) return;
       if (!JUMP) { v3.pending = true; loadJump(); hint("Loading star positions…"); return; }
       if (!frameLY()) return;
+      v3.back = false;
       if (mode !== "universe") leaveRegion();
       stopMotion();
       var p = travel === "jump" && routePath && routePath.length ? routePath[routePath.length >> 1] : sel >= 0 ? sel : nearestUniverse(cam.x, cam.y);
@@ -2346,7 +2346,10 @@
       if (layer === "zones") renderLegend();
       schedule();
     }
-    function toggle3D() { if (v3.on) exit3D(); else enter3D(); }
+    function toggle3D() {
+      if (!zoomTactical) try { window.localStorage.setItem(UNIVERSE_3D_KEY, v3.on ? "0" : "1"); } catch (e) { /* private mode */ }
+      if (v3.on) exit3D(); else enter3D();
+    }
     // repivot3 turns the view about the system nearest the middle
     // from here on, held where it is on screen.
     // glide3 brings system p to the middle of the view in 3D: it
@@ -2411,7 +2414,7 @@
     function spinStart() {
       spin.timer = 0;
       if (!el.isConnected || !v3.on || still || !V3) return;
-      if (v3.anim || gesture || document.hidden) { spinWake(); return; }
+      if (v3.anim || gesture || document.hidden || solar.i >= 0) { spinWake(); return; }
       // Following kills, the spin turns about the kill showing.
       var p = TOUR.on && layer === "feed" && TOUR.cur ? TOUR.cur.s
         : sel >= 0 ? sel
@@ -4054,17 +4057,22 @@
     // dir is the zoom's direction (+1 in, -1 out): each threshold
     // fires only its own way, so zooming in while a region's fly-in
     // still sits below the exit scale never throws you back out.
-    function afterZoom(dir) {
-      if (v3.on) return;
-      if (mode !== "universe") {
-        if (dir < 0 && cam.k < fitK() * 0.7) leaveRegion();
-        return;
-      }
-      if (dir <= 0 || !zoomEntryAllowed(zoomTactical)) return;
-      var c = toWorld(cw / 2, ch / 2), s = nearestUniverse(c[0], c[1]);
-      if (s < 0) return;
-      var bb = uBounds(S.r[s]), ext = Math.max(bb[2] - bb[0], bb[3] - bb[1]) * cam.k;
-      if (ext >= Math.min(cw, ch) * 1.25) enterRegion(S.r[s], s, true);
+    // Under the same preference a region's closest zoom goes on into
+    // the system it points at (px, py).
+    function afterZoom(dir, px, py) {
+      if (v3.anim) return;
+      if (dir < 0) {
+        // At the closest zoom a wheel turned further in moves nothing and
+        // reads as out: only a real step out calls off the system.
+        if (cam.k < maxK() * 0.97) solar.want = -1;
+        if (mode !== "universe" && cam.k < fitK() * 0.7) leaveRegion();
+      } else if (mode === "universe" && zoomTactical) {
+        var s = nearestUniverse(cam.x, cam.y);
+        if (s < 0) return;
+        var ms = G.members[S.r[s]], xs = ms.map(wx), ys = ms.map(wy);
+        var ext = Math.max(Math.max.apply(null, xs) - Math.min.apply(null, xs), Math.max.apply(null, ys) - Math.min.apply(null, ys)) * cam.k;
+        if (ext >= Math.min(cw, ch) * 1.25) enterRegion(S.r[s], s, true);
+      } else if (cam.k > maxK() * 0.97) enterSolar(nearestTo(px, py));
     }
     function nearestUniverse(x, y) {
       var best = -1, bd = Infinity;
@@ -4075,12 +4083,83 @@
       return best;
     }
 
+    // The system nearest a point on the screen, of those showing.
+    function nearestTo(px, py) {
+      var at = toWorld(px, py), best = -1, bd = Infinity;
+      for (var i = 0; i < G.n; i++) {
+        if (mode !== "universe" && S.r[i] !== region) continue;
+        var d = Math.hypot(wx(i) - at[0], wy(i) - at[1]);
+        if (d < bd) { bd = d; best = i; }
+      }
+      return best;
+    }
+
+    // --- The solar system ---
+    // The last level in: the map of one system (systemmap.js) over the
+    // canvas. i is the system open, want the one still loading; both
+    // are -1 when the canvas is the map.
+    var solarBox = compact ? null : el.querySelector(".map-solar"), solar = { i: -1, want: -1, map: null };
+    function enterSolar(i) {
+      if (!solarBox || i < 0 || solar.i === i || solar.want === i) return;
+      solar.want = i;
+      Promise.all([
+        fetch("/map/solar.json?system=" + S.id[i], { credentials: "same-origin" }).then(function (r) { if (!r.ok) throw new Error("no map"); return r.json(); }),
+        window.EveSynapseContent.loadScript(solarBox.getAttribute("data-script"))
+      ]).then(function (got) {
+        if (solar.want !== i) return;
+        stopMotion();
+        spinWake();
+        solar.want = -1;
+        solar.i = sel = i;
+        cardWaits = true;
+        solarBox.textContent = "";
+        solarBox.hidden = false;
+        solar.map = window.SystemMap(solarBox, got[0], leaveSolar, zoomTactical);
+        crumbs();
+        hint("Inside " + S.n[i] + ". Zoom out to return to " + (mode === "universe" ? "New Eden" : P.regions[region].name) + ".");
+        syncURL();
+      }).catch(function () {
+        if (solar.want !== i) return;
+        solar.want = -1;
+        hint("The map of " + S.n[i] + " did not load.");
+      });
+    }
+    // Closes it, or calls it off while it still loads.
+    function closeSolar() {
+      solar.want = -1;
+      if (solar.i < 0) return;
+      solar.i = -1;
+      solar.map = null;
+      solarBox.hidden = true;
+      solarBox.textContent = "";
+    }
+    // Back to the map it was opened from, on that system and far enough
+    // out that the next zoom step does not go straight in again.
+    function leaveSolar() {
+      var i = solar.i;
+      closeSolar();
+      if (i < 0) return;
+      stopMotion();
+      v3.hold = v3.glide = null;
+      cam.x = wx(i);
+      cam.y = wy(i);
+      cam.k = maxK() * 0.75;
+      flyTo(cam.x, cam.y, maxK() * 0.44, 300);
+      crumbs();
+      canvas.focus({ preventScroll: true });
+      hint(S.n[i] + " in " + P.regions[S.r[i]].name + ".");
+      syncURL();
+    }
+
     // Entering flies in: the region opens from a little farther out
     // (just past the exit threshold when the zoom brought us here,
     // so the glide carries on) to its fit, or to the focus system.
     function enterRegion(ri, focus, byZoom) {
       if (ri < 0) return;
-      // A region's tactical view is its own 2D layout.
+      closeSolar();
+      // A region's tactical view is its own 2D layout. New Eden in 3D
+      // comes back after it, unless zooming keeps to 2D.
+      if (v3.on) v3.back = !zoomTactical;
       exit3D(true);
       stopMotion();
       mode = "region";
@@ -4101,6 +4180,7 @@
     }
     function leaveRegion() {
       if (mode === "universe") return;
+      closeSolar();
       var rg = P.regions[region], bb = uBounds(region);
       stopMotion();
       mode = "universe";
@@ -4118,6 +4198,7 @@
       hint(rg.name + " in New Eden.");
       syncURL();
       schedule();
+      if (v3.back) enter3D();
     }
 
     // --- Chrome: crumbs, hint, card, URL ---
@@ -4127,7 +4208,10 @@
       crumbSep.hidden = !inRegion;
       crumbRegion.hidden = !inRegion;
       crumbRegion.textContent = inRegion ? P.regions[region].name : "";
+      crumbSystem.hidden = solar.i < 0;
+      crumbSystem.textContent = solar.i < 0 ? "" : S.n[solar.i];
       el.classList.toggle("map-tactical", inRegion);
+      el.classList.toggle("map-inside", solar.i >= 0);
       updateCard();
     }
     function hint(text) {
@@ -4144,6 +4228,7 @@
       var q = [];
       if (mode !== "universe") q.push("region=" + P.regions[region].id);
       if (sel >= 0) q.push("system=" + S.id[sel]);
+      if (solar.i >= 0) q.push("inside=1");
       q.push("view=" + formatView(cam.x, cam.y, cam.k / fitK()));
       var shownLayer = LY ? layer : wantLayer || layer;
       if (shownLayer && shownLayer !== "security") q.push("layer=" + encodeURIComponent(shownLayer));
@@ -4174,6 +4259,9 @@
     function select(i, follow) {
       sel = i;
       cardWaits = false;
+      var inside = solar.i >= 0;
+      closeSolar();
+      if (inside) crumbs();
       if (i >= 0 && follow && mode !== "universe" && S.r[i] !== region) {
         enterRegion(S.r[i], i);
       }
@@ -6117,7 +6205,7 @@
         // Fingers track exactly: no easing under a pinch.
         cam.x -= (mid[0] - gesture.mid[0]) / cam.k;
         cam.y -= (mid[1] - gesture.mid[1]) / cam.k;
-        if (gesture.d > 0) { setZoomAt(mid[0], mid[1], cam.k * d / gesture.d); recentre(d > gesture.d ? 1 : -1); afterZoom(d > gesture.d ? 1 : -1); }
+        if (gesture.d > 0) { setZoomAt(mid[0], mid[1], cam.k * d / gesture.d); recentre(d > gesture.d ? 1 : -1); afterZoom(d > gesture.d ? 1 : -1, mid[0], mid[1]); }
         gesture.d = d;
         gesture.mid = mid;
         schedule();
@@ -6230,6 +6318,7 @@
     }
     function flyFit() {
       var w = whole();
+      closeSolar();
       v3.hold = null;
       flyTo(w.x, w.y, w.k, 360);
     }
@@ -6250,11 +6339,18 @@
       flyTo((base ? base.x1 : cam.x) + dx / cam.k, (base ? base.y1 : cam.y) + dy / cam.k,
         base ? Math.exp(base.l1) : cam.k, 180);
     }
+    // The keys that mean something inside a system; the region under it
+    // must not move meanwhile.
+    function solarKey(key) {
+      if (key === "Escape") { if (keysPanel.hidden) leaveSolar(); else toggleKeys(false); return true; }
+      return solar.map.key(key) || ["F", "/", "?"].indexOf(key) < 0;
+    }
     // Keys work anywhere in the map frame but the search box.
     function onKey(e) {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
       var t = e.target;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")) return;
+      if (solar.i >= 0 && solarKey(e.key)) { e.preventDefault(); return; }
       switch (e.key) {
         case "ArrowLeft": case "a": pan(-90, 0); break;
         case "ArrowRight": case "d": pan(90, 0); break;
@@ -6297,6 +6393,7 @@
           // The card lies over the route, so it goes first. A route with
           // stops took work: only its own button clears it.
           else if (sel >= 0) select(-1);
+          else if (solar.want >= 0) closeSolar();
           else if ((routeFrom >= 0 || routeTo >= 0) && !routeStops.length) clearRoute();
           else if (mode !== "universe" || !el.classList.contains("map-full")) leaveRegion();
           else toggleFull(false);
@@ -6562,10 +6659,12 @@
       }
       if (t.closest("[data-map-close]") || t.closest("[data-route-show]")) { select(-1); return; }
       if (t.closest("[data-map-enter]")) { if (sel >= 0) enterRegion(S.r[sel], sel); return; }
-      if (t.closest("[data-map-universe]")) { leaveRegion(); return; }
+      if (t.closest("[data-map-universe]")) { if (mode === "universe") leaveSolar(); else leaveRegion(); return; }
+      if (t.closest("[data-map-crumb-region]")) { if (solar.i >= 0) leaveSolar(); else flyFit(); return; }
       var z = t.closest("[data-map-zoom]");
       if (z) {
         var how = z.getAttribute("data-map-zoom");
+        if (solar.i >= 0) { if (how === "fit") solar.map.fit(); else solar.map.zoomBy(how === "in" ? 1.6 : 1 / 1.6); return; }
         if (how === "fit") flyFit(); else glideZoom(cw / 2, ch / 2, how === "in" ? 1.6 : 1 / 1.6);
         return;
       }
@@ -6750,7 +6849,11 @@
         fitted = true;
         restore();
         if (pendingFocus >= 0) { focusOn(pendingFocus); pendingFocus = -1; }
-        if (!compact && startQuery.get("3d") === "1") enter3D();
+        // A link's own view stands. Without one New Eden opens as the
+        // reader last had it, now or on the way out of a region.
+        var last3D = !compact && universe3D && !zoomTactical && !startQuery.has("view");
+        if (!compact && startQuery.get("3d") === "1" || last3D && mode === "universe") enter3D();
+        else v3.back = last3D;
       }
       else if (hadK) cam.k = fitK() * hadK;
       draw();
@@ -6762,7 +6865,9 @@
       var sys = G.byID[+qs.get("system")];
       var ri = G.regionByID[+qs.get("region")];
       if (sys !== undefined) sel = sys;
+      var inside = sys !== undefined && qs.get("inside") === "1";
       if (ri !== undefined) enterRegion(ri, sys !== undefined ? sys : -1);
+      else if (inside) { cam.x = wx(sys); cam.y = wy(sys); cam.k = maxK() * 0.44; }
       else if (sys !== undefined) enterRegion(S.r[sys], sys);
       // A shared view: the exact centre and zoom it was copied at.
       // A shared route that will fly to fit itself (below) wins.
@@ -6784,6 +6889,7 @@
       fitNext = sys === undefined && ri === undefined;
       if (routeFrom >= 0 || routeTo >= 0) replan();
       updateCard();
+      if (inside) enterSolar(sys);
     }
 
     // --- Wiring and teardown ---
@@ -6826,9 +6932,10 @@
       zoomPref.addEventListener("change", function () {
         zoomTactical = zoomPref.checked;
         try { window.localStorage.setItem(ZOOM_TACTICAL_KEY, zoomTactical ? "1" : "0"); } catch (e) { /* private mode */ }
+        if (zoomTactical) { v3.back = false; exit3D(); }
         hint(zoomTactical
-          ? "Zoom to tactical is on: zooming deep into a region opens its tactical view."
-          : "Zoom to tactical is off: click a region's name for its tactical view.");
+          ? "Zoom to tactical is on: zooming in opens a region's tactical view, then a system, in 2D."
+          : "Zoom to tactical is off: zooming in goes straight to a system. Click a region's name for its tactical view.");
       });
     }
     if (projPref) {
@@ -7035,7 +7142,7 @@
 
   // Exposed for the node tests only (jstest/map_test.js).
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { bridgeZone: bridgeZone, orbit3: orbit3, swapStops: swapStops, secRounded: secRounded, secTier: secTier, secText: secText, gateClass: gateClass, gateBatch: gateBatch, prepare: prepare, regionLabelAlpha: regionLabelAlpha, labelTier: labelTier, midTierLabels: midTierLabels, boxesOverlap: boxesOverlap, LABEL_MID_CAP: LABEL_MID_CAP, zoomEntryAllowed: zoomEntryAllowed, wheelZoomFactor: wheelZoomFactor, pickReach: pickReach, pickScore: pickScore, routeFitScale: routeFitScale, formatView: formatView, parseView: parseView, viewFits: viewFits, sovPalette: sovPalette, territoryField: territoryField, territoryLoops: territoryLoops,
+    module.exports = { bridgeZone: bridgeZone, orbit3: orbit3, swapStops: swapStops, secRounded: secRounded, secTier: secTier, secText: secText, gateClass: gateClass, gateBatch: gateBatch, prepare: prepare, regionLabelAlpha: regionLabelAlpha, labelTier: labelTier, midTierLabels: midTierLabels, boxesOverlap: boxesOverlap, LABEL_MID_CAP: LABEL_MID_CAP, wheelZoomFactor: wheelZoomFactor, pickReach: pickReach, pickScore: pickScore, routeFitScale: routeFitScale, formatView: formatView, parseView: parseView, viewFits: viewFits, sovPalette: sovPalette, territoryField: territoryField, territoryLoops: territoryLoops,
       frameX: frameX, frameY: frameY, sovFieldKey: sovFieldKey, resolveProj: resolveProj, PROJ_PREF_KEY: PROJ_PREF_KEY,
       joinLayers: joinLayers, heatT: heatT, allianceHue: allianceHue, threatLevel: threatLevel,
       routeCost: routeCost, planRoute: planRoute, planTrip: planTrip, pointsAt: pointsAt, tripCosts: tripCosts, bestOrder: bestOrder, avoidMask: avoidMask, avoidCost: avoidCost, routeSummary: routeSummary, joinIntel: joinIntel,

@@ -543,6 +543,7 @@ func (app *Application) mountMapAndStructureRoutes(r chi.Router, anonPages func(
 		r.Get("/layers.json", app.handleMapLayersJSON)
 		r.Get("/scans.json", app.handleMapScans)
 		r.Get("/system.json", app.handleMapSystem)
+		r.Get("/solar.json", app.handleMapSolar)
 		r.Get("/intel.json", app.handleMapIntel)
 		r.Get("/mine.json", app.handleMapMine)
 		r.Get("/jump.json", app.handleMapJump)

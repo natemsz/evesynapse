@@ -128,8 +128,13 @@
   font: inherit;
   cursor: pointer;
 }
-.map:not(.map-tactical) .map-crumb { color: var(--text-bright); cursor: default; }
-.map-tactical .map-crumb:hover { color: var(--accent); }
+.map:not(.map-tactical, .map-inside) .map-crumb { color: var(--text-bright); cursor: default; }
+:is(.map-tactical, .map-inside) .map-crumb:hover { color: var(--accent); }
+.map-crumb-system { white-space: nowrap; color: var(--text-bright); }
+.map-crumb-system::before { content: "›"; margin-right: 0.4rem; color: var(--muted); }
+.map-inside .map-crumb-region { color: var(--muted); }
+/* Inside a system the canvas is covered: what acts on it steps aside. */
+.map-inside :is(.map-shot, .map-legend, .map-side, [data-map-3d]) { display: none; }
 .map-crumb-sep { color: var(--muted); }
 .map-crumb-region {
   color: var(--text-bright);

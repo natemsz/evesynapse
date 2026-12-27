@@ -31,7 +31,7 @@ type sdeTopologySnapshot struct {
 	types        map[int64]db.SdeType
 	groups       map[int64]db.SdeGroup
 	marketGroups map[int64]db.SdeMarketGroup
-	stations     map[int64]db.SdeStation
+	stations     map[int64]db.ListSDETopologyStationsRow
 }
 
 type sdeTopologyState = memSnapshot[sdeTopologySnapshot]
@@ -92,7 +92,7 @@ func (app *Application) buildSDETopology(ctx context.Context) error {
 		types:        make(map[int64]db.SdeType, len(typeRows)),
 		groups:       make(map[int64]db.SdeGroup, len(groupRows)),
 		marketGroups: make(map[int64]db.SdeMarketGroup, len(mgRows)),
-		stations:     make(map[int64]db.SdeStation, len(stationRows)),
+		stations:     make(map[int64]db.ListSDETopologyStationsRow, len(stationRows)),
 	}
 
 	for _, r := range regRows {

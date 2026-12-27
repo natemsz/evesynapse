@@ -492,8 +492,11 @@ type mapPageView struct {
 	LayersURL string
 	// IntelURL is where the map asks for the reader's intel reports.
 	IntelURL string
-	Systems  int
-	Regions  []mapRegionLink
+	// SolarScript draws the inside of a system (systemmap.js), fetched
+	// the first time a reader zooms into one.
+	SolarScript string
+	Systems     int
+	Regions     []mapRegionLink
 	// Route is the reader's side of routing (map_route.go).
 	Route mapRouteView
 }
@@ -501,7 +504,7 @@ type mapPageView struct {
 // loadMapPageView reads the stored payload's meta and the region
 // list; nothing is computed here.
 func (app *Application) loadMapPageView(ctx context.Context) *mapPageView {
-	v := &mapPageView{IntelURL: "/map/intel.json"}
+	v := &mapPageView{IntelURL: "/map/intel.json", SolarScript: "/static/systemmap.js?v=" + staticAssetVersion()}
 	if meta, err := app.queries.GetMapUniverseMeta(ctx); err == nil {
 		v.Ready = true
 		v.PayloadURL = "/map/universe.json?v=" + meta.Etag

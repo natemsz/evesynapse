@@ -108,11 +108,6 @@ test("region names stay visible and zoom entry needs the preference", () => {
   assert.ok(map.regionLabelAlpha(12) < 1 && map.regionLabelAlpha(12) >= 0.55,
     "thinned but present at f=12, got " + map.regionLabelAlpha(12));
   assert.strictEqual(map.regionLabelAlpha(60), 0.55, "floor at deep zoom");
-  // Clicking a name is the default way in; zooming in enters a
-  // region only when the preference is on.
-  assert.strictEqual(map.zoomEntryAllowed(false), false);
-  assert.strictEqual(map.zoomEntryAllowed(undefined), false);
-  assert.strictEqual(map.zoomEntryAllowed(true), true);
 });
 
 test("system names are rationed by zoom tier", () => {

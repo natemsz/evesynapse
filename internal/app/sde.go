@@ -231,7 +231,7 @@ func (app *Application) sdeMaintenance(ctx context.Context) {
 
 // sdeImportVersion is the importer's column-set marker (see
 // sdeMaintenance): an import stored under an older one re-imports.
-const sdeImportVersion = "23"
+const sdeImportVersion = "24"
 
 // sdeMeta reads one sde_meta value ("" when absent).
 func (app *Application) sdeMeta(ctx context.Context, key string) (string, error) {
@@ -760,6 +760,7 @@ type sdeStationRow struct {
 	name          string
 	systemID      int64
 	corporationID int64
+	pos           jlPos // metres from the star
 }
 
 // sdeNPCCorpRow is one NPC corporation from npcCorporations: the
@@ -802,6 +803,7 @@ type sdeCelestialRow struct {
 	typeID   int64
 	radius   float64 // metres
 	name     string
+	pos      jlPos // metres from the star
 }
 
 type sdeRegionRow struct {
@@ -1070,9 +1072,9 @@ func (app *Application) storeSDE(ctx context.Context, base string, parsed *parse
 	}); err != nil {
 		return 0, err
 	}
-	if err := insert("INSERT INTO sde_stations (station_id, name, system_id, corporation_id) VALUES ($1, $2, $3, $4)", len(parsed.stations), func(i int) []any {
+	if err := insert("INSERT INTO sde_stations (station_id, name, system_id, corporation_id, x, y, z) VALUES ($1, $2, $3, $4, $5, $6, $7)", len(parsed.stations), func(i int) []any {
 		r := parsed.stations[i]
-		return []any{r.stationID, r.name, r.systemID, r.corporationID}
+		return []any{r.stationID, r.name, r.systemID, r.corporationID, r.pos.X, r.pos.Y, r.pos.Z}
 	}); err != nil {
 		return 0, err
 	}
@@ -1224,9 +1226,9 @@ func (app *Application) storeSDE(ctx context.Context, base string, parsed *parse
 		if _, err := tx.Exec(ctx, "DELETE FROM sde_celestials"); err != nil {
 			return 0, fmt.Errorf("clear sde_celestials: %w", err)
 		}
-		if err := insert("INSERT INTO sde_celestials (item_id, system_id, name, type_id, radius) VALUES ($1, $2, $3, $4, $5)", len(parsed.celestials), func(i int) []any {
+		if err := insert("INSERT INTO sde_celestials (item_id, system_id, name, type_id, radius, x, y, z) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)", len(parsed.celestials), func(i int) []any {
 			r := parsed.celestials[i]
-			return []any{r.itemID, r.systemID, r.name, r.typeID, r.radius}
+			return []any{r.itemID, r.systemID, r.name, r.typeID, r.radius, r.pos.X, r.pos.Y, r.pos.Z}
 		}); err != nil {
 			return 0, err
 		}

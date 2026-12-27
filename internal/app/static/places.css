@@ -107,3 +107,7 @@
   font-size: var(--fs-xs); letter-spacing: 0.08em; text-transform: uppercase;
 }
 .pl-report-group > h4 a { color: inherit; }
+
+/* --- The map of a system (systemmap.js) ----------------------------- */
+.pl-map-ico { width: 1rem; height: 1rem; }
+.modal.pl-map-modal { width: min(52rem, calc(100vw - 2rem)); max-width: none; }

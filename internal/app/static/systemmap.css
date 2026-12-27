@@ -1,0 +1,65 @@
+/* The map of a solar system (systemmap.js): in a modal on its page, and the
+   last zoom level of the universe map. */
+.sm { position: relative; container-type: inline-size; }
+.sm:focus { outline: none; }
+.sm-plot { position: relative; height: min(35rem, 100cqw, 100dvh - 15rem); min-height: 16rem; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: radial-gradient(circle at 50% 50%, #12151b, #0a0c10 70%); }
+.sm-plot svg { display: block; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.sm-plot svg.is-over { cursor: pointer !important; }
+.sm-bar { position: absolute; z-index: 1; top: var(--space-2); right: var(--space-2); display: flex; align-items: center; gap: var(--space-2); }
+.sm-bar .l-seg button { padding: 0.35rem 0.8rem; }
+.sm-ring { fill: none; stroke: #fff; stroke-opacity: 0.09; stroke-dasharray: 2 5; }
+.sm-au { fill: #fff; fill-opacity: 0.38; font: var(--fs-2xs) var(--font-num); text-anchor: middle; }
+.sm-orbit { fill: none; stroke: #cfd8e6; stroke-width: 1; stroke-linecap: round; }
+.sm-drop { stroke: #fff; stroke-opacity: 0.16; stroke-dasharray: 1 3; }
+.sm-ball { stroke: var(--accent); stroke-opacity: 0.5; }
+.sm-globe { fill: none; stroke: var(--accent); stroke-opacity: 0.24; }
+.sm-globe.is-far { stroke-opacity: 0.08; }
+.sm-reach { fill: var(--accent); stroke: var(--accent); stroke-opacity: 0.4; stroke-dasharray: 3 5; }
+.sm-mark { outline: none; transition: opacity 0.15s; }
+.sm-mark.is-gate .sm-body { fill: #0c0e12; stroke: var(--c); stroke-width: 1.8; }
+.sm-dot { fill: var(--c); }
+.sm-station { fill: #e9edf2; stroke: #0c0e12; }
+.sm-halo { fill: none; stroke: none; }
+.sm-mark:focus-visible .sm-halo { stroke: var(--accent); stroke-width: 2; }
+.sm-mark.is-out .sm-body { fill: #0c0e12; stroke: var(--c); stroke-opacity: 0.55; stroke-width: 1.2; }
+.sm-mark.is-out :is(.sm-station, .sm-dot) { opacity: 0.3; }
+.sm-mark.is-from .sm-halo { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 3 3; }
+.sm-mark.is-pinned .sm-halo { stroke-dasharray: none; }
+.sm-labels { pointer-events: none; font-size: var(--fs-sm); }
+.sm-label { dominant-baseline: central; paint-order: stroke; stroke: #0b0d11; stroke-width: 3.5px; stroke-linejoin: round; font-family: var(--font-body); }
+.sm-n { fill: #eef1f6; }
+.is-planet > .sm-n { fill: #fff; fill-opacity: 0.66; font-size: var(--fs-rel-small); }
+.sm-d { fill: #fff; fill-opacity: 0.6; font-size: var(--fs-rel-small); font-family: var(--font-num); }
+.sm-label.is-out { opacity: 0.42; }
+/* What a scan from here shows. The map is round, so on a wide screen the
+   words have a corner; on a phone they get a strip of fixed height. */
+.sm-strip { display: grid; align-content: start; gap: 0.15rem; min-height: 4rem; padding-top: var(--space-3); font-size: var(--fs-sm); line-height: 1.4; }
+.sm-strip small { color: var(--muted-2); font-size: var(--fs-xs); }
+.sm-strip b { color: var(--text-bright); font-weight: var(--fw-display); }
+.sm-strip i { display: block; color: var(--muted-2); font-size: var(--fs-xs); font-style: normal; }
+.sm-strip.is-on > span:first-child b { font-size: var(--fs-lg); }
+.sm-sum b { color: var(--accent); }
+@container (min-width: 34.01rem) {
+  .sm-strip.is-on > span { display: inline; }
+  .sm-strip.is-on { display: block; }
+  .sm-strip.is-on > span:first-child { margin-right: var(--space-3); }
+  .sm-strip i { display: inline; margin-left: var(--space-2); }
+  .sm-strip small { display: block; }
+}
+.sm-choice { position: absolute; display: grid; max-height: calc(100% - 12px); overflow-y: auto; overscroll-behavior: contain; min-width: 11rem; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--surface-float); box-shadow: 0 10px 30px rgb(0 0 0 / 0.5); }
+.sm-choice[hidden] { display: none; }
+.sm-choice button { min-height: 44px; padding: 0 0.9rem; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; text-transform: none; letter-spacing: normal; box-shadow: none; }
+@container (max-width: 34rem) {
+  .sm-bar { position: static; justify-content: flex-end; margin-bottom: var(--space-2); }
+  .sm-reset { margin-right: auto; }
+  .sm-labels { font-size: var(--fs-xs); }
+  .sm-strip { min-height: 8rem; }
+}
+/* As a level of the universe map it fills the stage, and the map's own
+   buttons zoom it. */
+.map-solar { position: absolute; inset: 0; z-index: 2; padding: var(--space-2); background: var(--map-space); }
+.map-solar[hidden] { display: none; }
+.map-solar .sm { display: flex; flex-direction: column; height: 100%; }
+.map-solar .sm-plot { flex: 1; height: auto; min-height: 0; border: 0; background: none; }
+.map-solar :is(.sm-reset, .sm-zoom) { display: none; }
+.map-solar .sm-strip { padding: var(--space-2) var(--space-3) 0; }

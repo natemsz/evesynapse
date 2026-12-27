@@ -141,15 +141,19 @@ func TestKillLeadersAllTime(t *testing.T) {
 	ago := func(days int) time.Time { return today.AddDate(0, 0, -days) }
 	exec(`INSERT INTO kill_history (through) VALUES ($1)`, ago(33))
 	exec(`INSERT INTO kill_leaders_totals (day, board, scope, scope_id, entity_id, kills, solo, isk) VALUES ('1970-01-02', 1, 0, 0, $1, 1000, 10, 1e12)`, pilot)
-	// In the archive's last day, after it but about to leave, and recent.
-	for id, day := range []time.Time{ago(33), ago(32), ago(3)} {
+	kill := func(id int, day time.Time) {
+		t.Helper()
 		exec(`INSERT INTO kills (killmail_id, killmail_time, system_id, region_id, victim_character_id, victim_corporation_id, ship_type_id, attacker_count, source, public, ingested_at, value_ours)
-			VALUES ($1, $2, 30004759, 10000060, 92000001, 98000009, 587, 1, 'zkill', true, $2, 1e9)`, id+1, day.Add(12*time.Hour))
-		exec(`INSERT INTO kill_attackers (killmail_id, seq, character_id, corporation_id, ship_type_id, final_blow) VALUES ($1, 0, $2, $3, 626, true)`, id+1, pilot, corp)
+			VALUES ($1, $2, 30004759, 10000060, 92000001, 98000009, 587, 1, 'zkill', true, $2, 1e9)`, id, day.Add(12*time.Hour))
+		exec(`INSERT INTO kill_attackers (killmail_id, seq, character_id, corporation_id, ship_type_id, final_blow) VALUES ($1, 0, $2, $3, 626, true)`, id, pilot, corp)
 		if _, err := app.totalKillLeaders(ctx, day, day, day.Add(24*time.Hour)); err != nil {
 			t.Fatal(err)
 		}
 	}
+	// In the archive's last day, after it but about to leave, and recent.
+	kill(1, ago(33))
+	kill(2, ago(32))
+	kill(3, ago(3))
 	allTime := func() int64 {
 		t.Helper()
 		// A pass does one unit of work: a day's totals or one ranking.
@@ -165,8 +169,12 @@ func TestKillLeadersAllTime(t *testing.T) {
 	if n := allTime(); n != 1002 {
 		t.Fatalf("all-time kills = %d; want the archive's 1000 and the two days after it", n)
 	}
-	exec(`DELETE FROM kill_leaders_state WHERE period <> 'day'`)
-	if n := allTime(); n != 1002 {
-		t.Fatalf("all-time kills ranked again = %d; want 1002", n)
+	// Another day leaves, and all time is the first ranking due after it.
+	kill(4, ago(31))
+	for range 2 {
+		exec(`DELETE FROM kill_leaders_state WHERE period = 'all'`)
+		if n := allTime(); n != 1003 {
+			t.Fatalf("all-time kills as a day leaves = %d; want 1003", n)
+		}
 	}
 }

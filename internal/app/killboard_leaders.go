@@ -220,6 +220,13 @@ func (app *Application) refreshKillLeaders(ctx context.Context) {
 				return
 			}
 		}
+		// A day past the longest period joins the all-time totals first, so
+		// no ranking finds it in neither.
+		if err := app.queries.RollKillLeadersDays(ctx, today.AddDate(0, 0, 1-longest)); err != nil {
+			killLeadersFail(p.Key, p.Every, now)
+			logging.Errorf("killboard leaders: old days: %v", err)
+			return
+		}
 		if err := app.rankKillLeaders(ctx, p, days, days[len(days)-1], now, 0); err != nil {
 			killLeadersFail(p.Key, p.Every, now)
 			logging.Errorf("killboard leaders: rank %s: %v", p.Key, err)
@@ -227,9 +234,6 @@ func (app *Application) refreshKillLeaders(ctx context.Context) {
 		}
 		killLeadersOK(p.Key)
 		logRun("ranked "+p.Text, start, 0)
-		if err := app.queries.RollKillLeadersDays(ctx, today.AddDate(0, 0, 1-longest)); err != nil {
-			logging.Warnf("killboard leaders: old days: %v", err)
-		}
 		return
 	}
 

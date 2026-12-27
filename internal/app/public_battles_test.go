@@ -156,9 +156,10 @@ func TestLateKillmailJoinsTwoBattles(t *testing.T) {
 	}
 }
 
-// TestBattlesLeaveOutPrivateKills: a killmail only our own character's
-// access reached is not public and stays out of the public report.
-func TestBattlesLeaveOutPrivateKills(t *testing.T) {
+// TestBattlesLeaveOutPrivateKillsAndAwoxes: a killmail only our own
+// character's access reached is not public and stays out of the public
+// report, and so does one whose attackers are mostly the victim's own.
+func TestBattlesLeaveOutPrivateKillsAndAwoxes(t *testing.T) {
 	app, _, q := buildCorpTestApp(t, nil)
 	ctx := context.Background()
 	start := time.Now().UTC().Add(-2 * time.Hour).Truncate(time.Second)
@@ -166,10 +167,13 @@ func TestBattlesLeaveOutPrivateKills(t *testing.T) {
 	if _, err := app.ingestKill(ctx, battleKillJSON(9, start.Add(2*time.Minute), 120, 1, 2), "h9", nil, "esi", false, true); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := app.ingestKill(ctx, battleKillJSON(10, start.Add(3*time.Minute), 4, 1, 2, 101), "h10", nil, "zkill", true, true); err != nil {
+		t.Fatal(err)
+	}
 	app.refreshBattles(ctx, time.Now().UTC().Add(10*time.Minute))
 	b, err := q.GetBattle(ctx, battleOf(t, q, 1))
-	if err != nil || b.Kills != 7 || battleOf(t, q, 9) != 0 {
-		t.Errorf("the report has %d kills, the private one in report %d, %v", b.Kills, battleOf(t, q, 9), err)
+	if err != nil || b.Kills != 7 || battleOf(t, q, 9) != 0 || battleOf(t, q, 10) != 0 {
+		t.Errorf("the report has %d kills, the private one in report %d, the awox in %d, %v", b.Kills, battleOf(t, q, 9), battleOf(t, q, 10), err)
 	}
 }
 

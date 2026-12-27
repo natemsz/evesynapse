@@ -34,10 +34,25 @@ ON CONFLICT (killmail_id) DO UPDATE SET
     location_id = GREATEST(kills.location_id, EXCLUDED.location_id),
     npc         = CASE WHEN EXCLUDED.source = 'zkill' THEN EXCLUDED.npc ELSE kills.npc END,
     solo        = CASE WHEN EXCLUDED.source = 'zkill' THEN EXCLUDED.solo ELSE kills.solo END,
-    awox        = CASE WHEN EXCLUDED.source = 'zkill' THEN EXCLUDED.awox ELSE kills.awox END,
+    awox        = EXCLUDED.awox,
     points      = GREATEST(kills.points, EXCLUDED.points),
     value_zkill = COALESCE(EXCLUDED.value_zkill, kills.value_zkill)
 RETURNING (xmax = 0) AS inserted;
+
+-- Marks the awoxes among some days' kills by the rule killmailFull.awox
+-- follows, for kills stored before it.
+-- name: MarkAwoxKills :exec
+UPDATE kills k SET awox = m.awox
+FROM (
+    SELECT v.killmail_id, 2 * count(*) FILTER (WHERE CASE WHEN v.victim_alliance_id > 0
+            THEN a.alliance_id = v.victim_alliance_id
+            ELSE a.alliance_id = 0 AND a.corporation_id = v.victim_corporation_id AND v.victim_corporation_id >= 2000000 END)
+        > count(*) AS awox
+    FROM kills v JOIN kill_attackers a ON a.killmail_id = v.killmail_id AND a.character_id > 0
+    WHERE v.killmail_time >= sqlc.arg(from_time)::timestamptz AND v.killmail_time < sqlc.arg(to_time)::timestamptz
+    GROUP BY v.killmail_id
+) m
+WHERE k.killmail_id = m.killmail_id AND k.awox <> m.awox;
 
 -- name: InsertKillAttackers :exec
 INSERT INTO kill_attackers (killmail_id, seq, character_id, corporation_id, alliance_id,

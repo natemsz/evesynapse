@@ -27,6 +27,7 @@
   }
 
   var asked = 0, opener = null, listScroll = 0;
+  function named() { return new URL(window.location.href).searchParams.get("look"); }
   function address(key) {
     var u = new URL(window.location.href);
     if (key) u.searchParams.set("look", key);
@@ -67,10 +68,12 @@
       con.setAttribute("data-depth", "2");
     });
     if (window.EveSynapseContent.panes(con) === 1) con.scrollIntoView();
+    // Closed, gone back from or asked for something else since: no answer counts.
+    function wanted() { return now === asked && document.contains(insp) && named() === key; }
     fetch("/look/" + key, { credentials: "same-origin" }).then(function (r) {
       return r.ok ? r.text() : Promise.reject(r.status);
     }).then(function (html) {
-      if (now !== asked || !document.contains(insp)) return;
+      if (!wanted()) return;
       put(html);
       insp.scrollTop = 0;
       var shut = insp.querySelector(window.EveSynapseContent.panes(con) === 1 ? ".l-back" : ".l-close");
@@ -79,7 +82,7 @@
       if (window.EveSynapseContent.panes(con) > 1) insp.scrollIntoView({ block: "nearest" });
       document.dispatchEvent(new CustomEvent("evesynapse:content-ready", { detail: { root: insp } }));
     }).catch(function () {
-      if (now === asked) window.location.href = a.href;
+      if (wanted()) window.location.href = a.href;
     });
   }
   function shut(con) {
@@ -115,7 +118,7 @@
 
   function wire(root) {
     var con = root.querySelector("[data-look]");
-    if (con) mark(con, new URL(window.location.href).searchParams.get("look"));
+    if (con) mark(con, named());
   }
   window.EveSynapseContent.onReady(wire);
   wire(document);

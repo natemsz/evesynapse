@@ -135,6 +135,9 @@ func (app *Application) loadLook(ctx context.Context, key string) *lookView {
 			v.Pic = eveimg.TypeRender(id, 128)
 		}
 		v.Item = &lookItem{Stats: app.buildItemBasicStatsFromSheet(ctx, id, sh, nil), Bonuses: sh.Bonuses}
+		if v.Item.Stats != nil {
+			v.Item.Stats.Full = true
+		}
 		if res, err := app.AppraiseLines(ctx, []module.AppraisalLine{{TypeID: id, Quantity: 1}}); err != nil {
 			logging.Errorf("look: price %d: %v", id, err)
 		} else if len(res.Lines) == 1 && res.Lines[0].Priced {
@@ -152,7 +155,7 @@ func (app *Application) loadLook(ctx context.Context, key string) *lookView {
 		p := app.killPageFor(ctx, names, k)
 		p.Attackers = p.Attackers[:min(len(p.Attackers), lookAttackers)]
 		v.Kill, v.Page, v.Name, v.Pic = p, "Full killmail", p.Row.ShipName, eveimg.TypeRender(p.Row.ShipTypeID, 128)
-		v.Sub = p.Row.Time.UTC().Format("2006-01-02 15:04") + " EVE"
+		v.Sub = p.Row.Time.UTC().Format("2006-01-02 15:04") + " UTC"
 		if p.ShipGroup != "" {
 			v.Sub = p.ShipGroup + " · " + v.Sub
 		}
@@ -171,8 +174,6 @@ func (app *Application) orgRecord(ctx context.Context, kind string, id int64) *p
 		logging.Errorf("look: %s %d kills: %v", kind, id, err)
 	}
 	v := &pilotIntelView{Kills: st.Kills, Solo: st.Solo, Losses: st.Losses, Any: st.Kills+st.Losses > 0}
-	if st.IskKilled > 0 {
-		v.ISK = humanize.ISKCompact(st.IskKilled)
-	}
+	v.setISK(st)
 	return v
 }

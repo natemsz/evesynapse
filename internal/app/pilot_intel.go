@@ -124,6 +124,7 @@ type pilotIntelView struct {
 	Solo       int64
 	Losses     int64
 	ISK        string
+	ISKLost    string
 	LastSeen   *pilotKill
 	Ships      []pilotCount
 	Systems    []pilotCount
@@ -148,6 +149,16 @@ type pilotIntelView struct {
 	Scans    []pilotScan
 	Watched  []pilotWatch
 	CanWatch []channelRow // channels the reader may add the pilot to
+}
+
+// setISK is what was destroyed and what was lost, each empty at nothing.
+func (v *pilotIntelView) setISK(st db.GetKillEntityStatsRow) {
+	if st.IskKilled > 0 {
+		v.ISK = humanize.ISKCompact(st.IskKilled)
+	}
+	if st.IskLost > 0 {
+		v.ISKLost = humanize.ISKCompact(st.IskLost)
+	}
 }
 
 func pctOf(n, top int64) int {
@@ -183,9 +194,7 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 	if !profileBacked {
 		if st, err := app.queries.GetKillEntityStats(ctx, db.GetKillEntityStatsParams{Kind: "character", EntityID: id, Since: since}); err == nil {
 			v.Kills, v.Solo, v.Losses = st.Kills, st.Solo, st.Losses
-			if st.IskKilled > 0 {
-				v.ISK = humanize.ISKCompact(st.IskKilled)
-			}
+			v.setISK(st)
 		} else {
 			logging.Warnf("pilot intel %d: stats: %v", id, err)
 		}
@@ -243,9 +252,7 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 		v.Kills, v.Losses = act.Kills, act.Losses
 		if st, err := app.pilotAllTimeStats(ctx, id); err == nil {
 			v.Solo = st.Solo
-			if st.IskKilled > 0 {
-				v.ISK = humanize.ISKCompact(st.IskKilled)
-			}
+			v.setISK(st)
 		} else {
 			logging.Warnf("pilot intel %d: stats: %v", id, err)
 		}

@@ -382,6 +382,9 @@ func (app *Application) mountCharacterAndPlaceRoutes(r chi.Router, anonPages fun
 		r.With(app.requireAuth).Post("/watch", app.handlePilotWatch)
 	})
 
+	// The quick look at any of them, for a page already open.
+	r.With(anonPages).Get("/look/{key}", app.handleLook)
+
 	// Public record pages (pilot, corporation, alliance, system,
 	// station, structure). Every render reads stored rows only: the
 	// instance's own data and the swarm data it has applied (which

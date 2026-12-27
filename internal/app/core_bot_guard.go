@@ -471,6 +471,14 @@ func enumTargetID(r *http.Request) (int64, bool) {
 	if after, ok := strings.CutPrefix(r.URL.Path, "/intel/kill/"); ok {
 		return parse(strings.TrimSuffix(after, "/"))
 	}
+	// A quick look, on its own or over the page it opens on.
+	look, own := strings.CutPrefix(r.URL.Path, "/look/")
+	if !own {
+		look = r.URL.Query().Get("look")
+	}
+	if _, id, _ := lookTarget(look); id > 0 {
+		return id, true
+	}
 	if strings.HasPrefix(r.URL.Path, "/intel/") || r.URL.Path == "/pilot/" || r.URL.Path == "/killmails/" {
 		q := r.URL.Query()
 		for _, key := range []string{"character", "corporation", "alliance", "system", "ship"} {

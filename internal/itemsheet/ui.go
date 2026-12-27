@@ -235,6 +235,8 @@ type ItemStatsView struct {
 	Resists []ResistRow
 	Slot    string
 	Lines   []AttrRow
+	// Full writes the resists out: hit points, and the damage types over them.
+	Full bool
 }
 
 // Kind is the layer's kind for its glyph and color: shield, armor or
@@ -257,5 +259,5 @@ type ResistsView struct {
 	Full bool
 }
 
-// ResistsView is the block's resists in the compact layout.
-func (v ItemStatsView) ResistsView() ResistsView { return ResistsView{Rows: v.Resists} }
+// ResistsView is the block's resists, compact unless it is Full.
+func (v ItemStatsView) ResistsView() ResistsView { return ResistsView{Rows: v.Resists, Full: v.Full} }

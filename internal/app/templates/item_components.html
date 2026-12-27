@@ -12,6 +12,8 @@
                     resist cells, compact or Full.
      ui-item-stats  an itemsheet.ItemStatsView: the inspectors' stats
                     block (slot, slot counts, resists, top rows).
+     ui-bonus       an itemsheet.BonusBlock: a hull's bonuses under one
+                    heading, inside an .is-bonus that names it.
      ui-rolls       an itemsheet.RollsView: a mutated item's rolls, each
                     with its glyph, value and change; Full adds where
                     the roll landed in its mutaplasmid's band. */}}
@@ -65,6 +67,8 @@
   {{template "ui-resists" .ResistsView}}
   {{if .Lines}}<div class="attr-list attr-list--full">{{range .Lines}}{{template "ui-attr-row" .}}{{end}}</div>{{end}}
 </div>{{end}}{{end}}
+
+{{define "ui-bonus"}}<ul>{{range .Lines}}<li><b class="is-fig">{{.Figure}}</b><span>{{.Text}}</span></li>{{end}}</ul>{{end}}
 
 {{define "ui-rolls"}}{{with .}}{{if .Rows}}<div class="attr-list attr-rolls{{if .Full}} attr-rolls--full{{end}}">
   {{$full := .Full}}{{range .Rows}}<div class="attr-row{{if .Kind}} k-{{.Kind}}{{end}}">

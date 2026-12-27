@@ -694,6 +694,7 @@ type killPageView struct {
 	Attackers   []killAttackerRow
 	Detailed    bool   // the full killmail is still held (a year)
 	Fit         string // the lost fitting as EFT text, "" without the full killmail
+	ViewerChars map[int64]bool
 	GameLink    string // the kill report's in-game link
 }
 
@@ -774,7 +775,7 @@ func (app *Application) handleKillPage(w http.ResponseWriter, r *http.Request) {
 // split, the ship group, and the fitting and attackers while the full
 // killmail is held. The kill page and the Killmails inspector share it.
 func (app *Application) killPageFor(ctx context.Context, names *killNames, k db.Kill) *killPageView {
-	v := &killPageView{Row: names.row(k), Points: k.Points}
+	v := &killPageView{Row: names.row(k), Points: k.Points, ViewerChars: app.viewerCharSet(ctx)}
 	v.Row.Battle = app.publicBattleLinks(ctx, []int64{k.KillmailID})[k.KillmailID]
 	v.Damage = esi.FormatInt(k.DamageTaken)
 	if k.Hash != "" {

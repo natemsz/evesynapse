@@ -21,7 +21,7 @@
     <h3>Bonuses</h3>
     {{range .Bonuses}}<div class="is-bonus">
       <h4>{{.Title}}</h4>
-      <ul>{{range .Lines}}<li><b class="is-fig">{{.Figure}}</b><span>{{.Text}}</span></li>{{end}}</ul>
+      {{template "ui-bonus" .}}
     </div>{{end}}
   </section>{{end}}
   {{if $skillsBesideBonuses}}<div class="l-stack l-stack--fill is-side-stack">

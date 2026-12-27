@@ -55,13 +55,8 @@ body:has(.fit-wb[data-ship-stills]) .is-ship-pic:has(> .is-ship-still) > img { d
 }
 :is(.is-bonuses, .is-fits, .is-attrs, .is-skills) h3 + :is(h4, div > h4:first-child), .is-sec > h4:first-child { margin-top: 0; }
 
-/* Bonuses: the figure in the highlight color, then the game's text. */
-.is-bonus ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
-.is-bonus li { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); gap: var(--space-2); align-items: baseline; line-height: 1.45; }
-.is-fig { color: var(--text-bright); font-family: var(--font-num); font-variant-numeric: tabular-nums; }
-
-/* The Defense grid and the attribute rows are the shared partials
-   (ui-resists, ui-attr-row in item_components.html). */
+/* The bonuses, the Defense grid and the attribute rows are the shared
+   partials (ui-bonus, ui-resists, ui-attr-row in item_components.html). */
 
 /* Definition grid: label left, figure right, one size. */
 .is-dl { margin: 0; display: grid; gap: 0; }

@@ -32,7 +32,7 @@ ORDER BY killmail_time;
 
 -- name: ListKillsForBattles :many
 SELECT killmail_id, killmail_time, region_id, victim_character_id, victim_corporation_id, victim_alliance_id,
-       ship_type_id, damage_taken, value_ours
+       ship_type_id, damage_taken, value_ours, awox
 FROM kills
 WHERE system_id = sqlc.arg(system_id)::bigint AND killmail_time BETWEEN sqlc.arg(from_time)::timestamptz AND sqlc.arg(to_time)::timestamptz
   AND public AND NOT npc
@@ -42,7 +42,7 @@ ORDER BY killmail_time, killmail_id;
 SELECT a.killmail_id, a.character_id, a.corporation_id, a.alliance_id, a.ship_type_id, a.damage_done, a.final_blow
 FROM kills k JOIN kill_attackers a ON a.killmail_id = k.killmail_id
 WHERE k.system_id = sqlc.arg(system_id)::bigint AND k.killmail_time BETWEEN sqlc.arg(from_time)::timestamptz AND sqlc.arg(to_time)::timestamptz
-  AND k.public AND NOT k.npc
+  AND k.public AND NOT k.npc AND NOT k.awox
 ORDER BY a.killmail_id, a.seq;
 
 -- The battles some kills are in now, and how many of them each holds.

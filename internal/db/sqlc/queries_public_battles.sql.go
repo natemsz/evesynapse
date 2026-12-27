@@ -203,7 +203,7 @@ const listAttackersForBattles = `-- name: ListAttackersForBattles :many
 SELECT a.killmail_id, a.character_id, a.corporation_id, a.alliance_id, a.ship_type_id, a.damage_done, a.final_blow
 FROM kills k JOIN kill_attackers a ON a.killmail_id = k.killmail_id
 WHERE k.system_id = $1::bigint AND k.killmail_time BETWEEN $2::timestamptz AND $3::timestamptz
-  AND k.public AND NOT k.npc
+  AND k.public AND NOT k.npc AND NOT k.awox
 ORDER BY a.killmail_id, a.seq
 `
 
@@ -448,7 +448,7 @@ func (q *Queries) ListBattlesHoldingKills(ctx context.Context, killmailIds []int
 
 const listKillsForBattles = `-- name: ListKillsForBattles :many
 SELECT killmail_id, killmail_time, region_id, victim_character_id, victim_corporation_id, victim_alliance_id,
-       ship_type_id, damage_taken, value_ours
+       ship_type_id, damage_taken, value_ours, awox
 FROM kills
 WHERE system_id = $1::bigint AND killmail_time BETWEEN $2::timestamptz AND $3::timestamptz
   AND public AND NOT npc
@@ -471,6 +471,7 @@ type ListKillsForBattlesRow struct {
 	ShipTypeID          int64           `json:"ship_type_id"`
 	DamageTaken         int64           `json:"damage_taken"`
 	ValueOurs           sql.NullFloat64 `json:"value_ours"`
+	Awox                bool            `json:"awox"`
 }
 
 func (q *Queries) ListKillsForBattles(ctx context.Context, arg ListKillsForBattlesParams) ([]ListKillsForBattlesRow, error) {
@@ -492,6 +493,7 @@ func (q *Queries) ListKillsForBattles(ctx context.Context, arg ListKillsForBattl
 			&i.ShipTypeID,
 			&i.DamageTaken,
 			&i.ValueOurs,
+			&i.Awox,
 		); err != nil {
 			return nil, err
 		}

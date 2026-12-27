@@ -668,8 +668,10 @@ div:has(> .l-seg + .l-seg) { column-gap: var(--space-4); }
    them sit in .l-tiles. */
 .l-stat { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--edge-line, var(--hairline)); border-radius: var(--r-md); background: var(--edge-ground, var(--surface-inset)); box-shadow: var(--lift); color: var(--text); text-decoration: none; container-type: inline-size; }
 a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--hairline)); text-decoration: none; }
-/* A block that is flat at rest catches the light under the pointer. */
-:is(.l-card:has(.l-card-link:hover), .pc-card:not(.on):hover) { border-color: transparent; background: linear-gradient(var(--surface-inset) 0 0) padding-box, linear-gradient(var(--panel) 0 0) padding-box, linear-gradient(to top right, var(--hairline) 25%, color-mix(in srgb, var(--accent) 75%, transparent)) border-box; }
+/* A block that is flat at rest catches the light under the pointer. One with
+   a stripe along its start, or a ground of its own, keeps it
+   (--card-stripe, --card-ground). */
+:is(.l-card:has(.l-card-link:hover), .pc-card:not(.on):hover, .br-card:hover, .br-loss:hover) { border-color: transparent; border-inline-start-color: var(--card-stripe, transparent); background: linear-gradient(var(--card-ground, var(--surface-inset)) 0 0) padding-box, linear-gradient(var(--panel) 0 0) padding-box, linear-gradient(to top right, var(--hairline) 25%, color-mix(in srgb, var(--accent) 75%, transparent)) border-box; }
 .l-stat.on { --edge-line: var(--sel-edge); --edge-ground: var(--sel-bg); }
 
 /* Amounts size relative to their tile (cqw against the .l-stat

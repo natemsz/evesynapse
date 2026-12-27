@@ -309,6 +309,49 @@ func (q *Queries) GetKillEntityStats(ctx context.Context, arg GetKillEntityStats
 	return i, err
 }
 
+const getKillForUpdate = `-- name: GetKillForUpdate :one
+SELECT killmail_id, hash, killmail_time, system_id, region_id, location_id, victim_character_id, victim_corporation_id, victim_alliance_id, victim_faction_id, ship_type_id, damage_taken, attacker_count, fb_character_id, fb_corporation_id, fb_alliance_id, fb_ship_type_id, npc, solo, awox, points, value_zkill, value_ours, value_dropped_ours, value_coverage, priced_at, source, public, ingested_at FROM kills WHERE killmail_id = $1 FOR UPDATE
+`
+
+// The same kill, held until the transaction ends: counting a kill and
+// pricing it take turns.
+func (q *Queries) GetKillForUpdate(ctx context.Context, killmailID int64) (Kill, error) {
+	row := q.db.QueryRow(ctx, getKillForUpdate, killmailID)
+	var i Kill
+	err := row.Scan(
+		&i.KillmailID,
+		&i.Hash,
+		&i.KillmailTime,
+		&i.SystemID,
+		&i.RegionID,
+		&i.LocationID,
+		&i.VictimCharacterID,
+		&i.VictimCorporationID,
+		&i.VictimAllianceID,
+		&i.VictimFactionID,
+		&i.ShipTypeID,
+		&i.DamageTaken,
+		&i.AttackerCount,
+		&i.FbCharacterID,
+		&i.FbCorporationID,
+		&i.FbAllianceID,
+		&i.FbShipTypeID,
+		&i.Npc,
+		&i.Solo,
+		&i.Awox,
+		&i.Points,
+		&i.ValueZkill,
+		&i.ValueOurs,
+		&i.ValueDroppedOurs,
+		&i.ValueCoverage,
+		&i.PricedAt,
+		&i.Source,
+		&i.Public,
+		&i.IngestedAt,
+	)
+	return i, err
+}
+
 const getKillLinePrices = `-- name: GetKillLinePrices :many
 SELECT type_id, unit_price, tier FROM kill_line_prices
 WHERE killmail_id = $1::bigint
@@ -1865,6 +1908,42 @@ func (q *Queries) PruneKillLinePrices(ctx context.Context, killmailIds []int64) 
 	return result.RowsAffected(), nil
 }
 
+const refreshKillEntityDailyBiggest = `-- name: RefreshKillEntityDailyBiggest :exec
+UPDATE kill_entity_daily d SET biggest_killmail_id = b.killmail_id, biggest_value = b.value
+FROM (
+    SELECT k.killmail_id, COALESCE(k.value_ours, 0) AS value FROM kill_entity_feed f JOIN kills k ON k.killmail_id = f.killmail_id
+    WHERE f.kind = $2::text AND f.entity_id = $3::bigint
+      AND (f.killmail_time AT TIME ZONE 'UTC')::date = $1::date
+      AND f.killmail_time >= $1::date - 1 AND f.killmail_time < $1::date + 2
+      AND k.public AND NOT k.npc
+      AND f.entity_id <> CASE f.kind WHEN 'character' THEN k.victim_character_id WHEN 'corporation' THEN k.victim_corporation_id ELSE k.victim_alliance_id END
+      AND NOT EXISTS (SELECT 1 FROM kill_stats_pending p WHERE p.killmail_id = f.killmail_id)
+    ORDER BY k.value_ours DESC NULLS LAST, k.killmail_id
+    LIMIT 1
+) b
+WHERE d.day = $1::date AND d.kind = $2::text AND d.entity_id = $3::bigint
+  AND d.biggest_killmail_id = $4::bigint
+`
+
+type RefreshKillEntityDailyBiggestParams struct {
+	Day        time.Time `json:"day"`
+	Kind       string    `json:"kind"`
+	EntityID   int64     `json:"entity_id"`
+	KillmailID int64     `json:"killmail_id"`
+}
+
+// When the day's biggest kill came down in price: the biggest of the
+// entity's counted kills of that day now.
+func (q *Queries) RefreshKillEntityDailyBiggest(ctx context.Context, arg RefreshKillEntityDailyBiggestParams) error {
+	_, err := q.db.Exec(ctx, refreshKillEntityDailyBiggest,
+		arg.Day,
+		arg.Kind,
+		arg.EntityID,
+		arg.KillmailID,
+	)
+	return err
+}
+
 const replaceKillboardTop = `-- name: ReplaceKillboardTop :execrows
 WITH del AS (DELETE FROM killboard_top WHERE kind = $1::text)
 INSERT INTO killboard_top (kind, entity_id, kills, isk)
@@ -1891,6 +1970,21 @@ func (q *Queries) ReplaceKillboardTop(ctx context.Context, arg ReplaceKillboardT
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setKillEntityFeedValue = `-- name: SetKillEntityFeedValue :exec
+UPDATE kill_entity_feed SET value = $1::double precision
+WHERE killmail_id = $2::bigint AND value <> $1::double precision
+`
+
+type SetKillEntityFeedValueParams struct {
+	Value      float64 `json:"value"`
+	KillmailID int64   `json:"killmail_id"`
+}
+
+func (q *Queries) SetKillEntityFeedValue(ctx context.Context, arg SetKillEntityFeedValueParams) error {
+	_, err := q.db.Exec(ctx, setKillEntityFeedValue, arg.Value, arg.KillmailID)
+	return err
 }
 
 const setKillValue = `-- name: SetKillValue :exec

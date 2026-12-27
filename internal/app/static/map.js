@@ -1070,6 +1070,7 @@
     var card = el.querySelector(".map-card");
     var crumbSep = el.querySelector(".map-crumb-sep");
     var crumbRegion = el.querySelector(".map-crumb-region");
+    var crumbSystem = el.querySelector(".map-crumb-system");
     var findInput = el.querySelector(".map-find-input");
     var findList = el.querySelector(".map-find-list");
     var zoomPref = el.querySelector("[data-map-zoom-tactical]");
@@ -1268,7 +1269,7 @@
     function glideZoom(px, py, factor, dur) {
       wheelZ = null;
       var k = clampK((anim && anim.kind === "zoom" ? Math.exp(anim.l1) : cam.k) * factor);
-      if (still) { setZoomAt(px, py, k); recentre(factor > 1 ? 1 : -1); afterZoom(factor > 1 ? 1 : -1); schedule(); return; }
+      if (still) { setZoomAt(px, py, k); recentre(factor > 1 ? 1 : -1); afterZoom(factor > 1 ? 1 : -1, px, py); schedule(); return; }
       anim = { kind: "zoom", t0: performance.now(), dur: dur || 260, px: px, py: py,
         l0: Math.log(cam.k), l1: Math.log(k) };
       schedule();
@@ -1297,7 +1298,7 @@
           setZoomAt(a.px, a.py, Math.exp(a.l0 + (a.l1 - a.l0) * e));
           if (t >= 1) anim = null; else more = true;
           recentre(a.l1 > a.l0 ? 1 : -1);
-          afterZoom(a.l1 > a.l0 ? 1 : -1);
+          afterZoom(a.l1 > a.l0 ? 1 : -1, a.px, a.py);
         }
       }
       if (wheelZ) {
@@ -1307,7 +1308,7 @@
         recentre(lt > lk ? 1 : -1);
         var w = wheelZ;
         if (done) wheelZ = null; else more = true;
-        afterZoom(lt > lk ? 1 : -1);
+        afterZoom(lt > lk ? 1 : -1, w.px, w.py);
         if (wheelZ === w && !done) more = true;
       }
       // The glide has settled: the address now says where it ended,
@@ -1320,7 +1321,7 @@
       anim = null;
       var base = wheelZ ? wheelZ.k : cam.k;
       var k = clampK(base * factor);
-      if (still) { setZoomAt(px, py, k); recentre(factor > 1 ? 1 : -1); afterZoom(factor > 1 ? 1 : -1); schedule(); return; }
+      if (still) { setZoomAt(px, py, k); recentre(factor > 1 ? 1 : -1); afterZoom(factor > 1 ? 1 : -1, px, py); schedule(); return; }
       wheelZ = { k: k, px: px, py: py };
       schedule();
     }
@@ -4054,10 +4055,16 @@
     // dir is the zoom's direction (+1 in, -1 out): each threshold
     // fires only its own way, so zooming in while a region's fly-in
     // still sits below the exit scale never throws you back out.
-    function afterZoom(dir) {
+    // Under the same preference a region's closest zoom goes on into
+    // the system it points at (px, py).
+    function afterZoom(dir, px, py) {
       if (v3.on) return;
       if (mode !== "universe") {
+        // At the closest zoom a wheel turned further in moves nothing and
+        // reads as out: only a real step out calls off the system.
+        if (dir < 0 && cam.k < maxK() * 0.97) solar.want = -1;
         if (dir < 0 && cam.k < fitK() * 0.7) leaveRegion();
+        else if (dir > 0 && cam.k > maxK() * 0.97 && zoomEntryAllowed(zoomTactical)) enterSolar(nearestInRegion(px, py));
         return;
       }
       if (dir <= 0 || !zoomEntryAllowed(zoomTactical)) return;
@@ -4075,11 +4082,76 @@
       return best;
     }
 
+    function nearestInRegion(px, py) {
+      var at = toWorld(px, py), best = -1, bd = Infinity;
+      for (var i = 0; i < G.n; i++) {
+        if (S.r[i] !== region) continue;
+        var d = Math.hypot(wx(i) - at[0], wy(i) - at[1]);
+        if (d < bd) { bd = d; best = i; }
+      }
+      return best;
+    }
+
+    // --- The solar system ---
+    // The last level in: the map of one system (systemmap.js) over the
+    // canvas. i is the system open, want the one still loading; both
+    // are -1 when the canvas is the map.
+    var solarBox = compact ? null : el.querySelector(".map-solar"), solar = { i: -1, want: -1, map: null };
+    function enterSolar(i) {
+      if (!solarBox || i < 0 || solar.i === i || solar.want === i) return;
+      solar.want = i;
+      Promise.all([
+        fetch("/map/solar.json?system=" + S.id[i], { credentials: "same-origin" }).then(function (r) { if (!r.ok) throw new Error("no map"); return r.json(); }),
+        window.EveSynapseContent.loadScript(solarBox.getAttribute("data-script"))
+      ]).then(function (got) {
+        if (solar.want !== i) return;
+        stopMotion();
+        solar.want = -1;
+        solar.i = sel = i;
+        cardWaits = true;
+        solarBox.textContent = "";
+        solarBox.hidden = false;
+        solar.map = window.SystemMap(solarBox, got[0], leaveSolar);
+        crumbs();
+        hint("Inside " + S.n[i] + ". Zoom out to return to " + P.regions[region].name + ".");
+        syncURL();
+      }).catch(function () {
+        if (solar.want !== i) return;
+        solar.want = -1;
+        hint("The map of " + S.n[i] + " did not load.");
+      });
+    }
+    function closeSolar() {
+      solar.want = -1;
+      if (solar.i < 0) return;
+      solar.i = -1;
+      solar.map = null;
+      solarBox.hidden = true;
+      solarBox.textContent = "";
+    }
+    // Back to the region, on the system it came from and far enough out
+    // that the next zoom step does not go straight in again.
+    function leaveSolar() {
+      var i = solar.i;
+      if (i < 0) return;
+      closeSolar();
+      stopMotion();
+      cam.x = wx(i);
+      cam.y = wy(i);
+      cam.k = fitK() * 6;
+      flyTo(cam.x, cam.y, fitK() * 3.5, 300);
+      crumbs();
+      canvas.focus({ preventScroll: true });
+      hint(S.n[i] + " in " + P.regions[region].name + ".");
+      syncURL();
+    }
+
     // Entering flies in: the region opens from a little farther out
     // (just past the exit threshold when the zoom brought us here,
     // so the glide carries on) to its fit, or to the focus system.
     function enterRegion(ri, focus, byZoom) {
       if (ri < 0) return;
+      closeSolar();
       // A region's tactical view is its own 2D layout.
       exit3D(true);
       stopMotion();
@@ -4101,6 +4173,7 @@
     }
     function leaveRegion() {
       if (mode === "universe") return;
+      closeSolar();
       var rg = P.regions[region], bb = uBounds(region);
       stopMotion();
       mode = "universe";
@@ -4127,7 +4200,10 @@
       crumbSep.hidden = !inRegion;
       crumbRegion.hidden = !inRegion;
       crumbRegion.textContent = inRegion ? P.regions[region].name : "";
+      crumbSystem.hidden = solar.i < 0;
+      crumbSystem.textContent = solar.i < 0 ? "" : S.n[solar.i];
       el.classList.toggle("map-tactical", inRegion);
+      el.classList.toggle("map-inside", solar.i >= 0);
       updateCard();
     }
     function hint(text) {
@@ -4144,6 +4220,7 @@
       var q = [];
       if (mode !== "universe") q.push("region=" + P.regions[region].id);
       if (sel >= 0) q.push("system=" + S.id[sel]);
+      if (solar.i >= 0) q.push("inside=1");
       q.push("view=" + formatView(cam.x, cam.y, cam.k / fitK()));
       var shownLayer = LY ? layer : wantLayer || layer;
       if (shownLayer && shownLayer !== "security") q.push("layer=" + encodeURIComponent(shownLayer));
@@ -4174,6 +4251,7 @@
     function select(i, follow) {
       sel = i;
       cardWaits = false;
+      if (solar.i >= 0) { closeSolar(); crumbs(); }
       if (i >= 0 && follow && mode !== "universe" && S.r[i] !== region) {
         enterRegion(S.r[i], i);
       }
@@ -6117,7 +6195,7 @@
         // Fingers track exactly: no easing under a pinch.
         cam.x -= (mid[0] - gesture.mid[0]) / cam.k;
         cam.y -= (mid[1] - gesture.mid[1]) / cam.k;
-        if (gesture.d > 0) { setZoomAt(mid[0], mid[1], cam.k * d / gesture.d); recentre(d > gesture.d ? 1 : -1); afterZoom(d > gesture.d ? 1 : -1); }
+        if (gesture.d > 0) { setZoomAt(mid[0], mid[1], cam.k * d / gesture.d); recentre(d > gesture.d ? 1 : -1); afterZoom(d > gesture.d ? 1 : -1, mid[0], mid[1]); }
         gesture.d = d;
         gesture.mid = mid;
         schedule();
@@ -6250,11 +6328,23 @@
       flyTo((base ? base.x1 : cam.x) + dx / cam.k, (base ? base.y1 : cam.y) + dy / cam.k,
         base ? Math.exp(base.l1) : cam.k, 180);
     }
+    // The keys that mean something inside a system; the region under it
+    // must not move meanwhile.
+    function solarKey(key) {
+      switch (key) {
+        case "+": case "=": case "e": solar.map.zoomBy(1.5); return true;
+        case "-": case "_": case "q": solar.map.zoomBy(1 / 1.5); return true;
+        case "0": case "f": solar.map.fit(); return true;
+        case "Escape": if (keysPanel.hidden) leaveSolar(); else toggleKeys(false); return true;
+      }
+      return ["F", "/", "?"].indexOf(key) < 0;
+    }
     // Keys work anywhere in the map frame but the search box.
     function onKey(e) {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
       var t = e.target;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")) return;
+      if (solar.i >= 0 && solarKey(e.key)) { e.preventDefault(); return; }
       switch (e.key) {
         case "ArrowLeft": case "a": pan(-90, 0); break;
         case "ArrowRight": case "d": pan(90, 0); break;
@@ -6563,9 +6653,11 @@
       if (t.closest("[data-map-close]") || t.closest("[data-route-show]")) { select(-1); return; }
       if (t.closest("[data-map-enter]")) { if (sel >= 0) enterRegion(S.r[sel], sel); return; }
       if (t.closest("[data-map-universe]")) { leaveRegion(); return; }
+      if (t.closest("[data-map-crumb-region]")) { if (solar.i >= 0) leaveSolar(); else flyFit(); return; }
       var z = t.closest("[data-map-zoom]");
       if (z) {
         var how = z.getAttribute("data-map-zoom");
+        if (solar.i >= 0) { if (how === "fit") solar.map.fit(); else solar.map.zoomBy(how === "in" ? 1.6 : 1 / 1.6); return; }
         if (how === "fit") flyFit(); else glideZoom(cw / 2, ch / 2, how === "in" ? 1.6 : 1 / 1.6);
         return;
       }
@@ -6784,6 +6876,7 @@
       fitNext = sys === undefined && ri === undefined;
       if (routeFrom >= 0 || routeTo >= 0) replan();
       updateCard();
+      if (sys !== undefined && qs.get("inside") === "1") enterSolar(sys);
     }
 
     // --- Wiring and teardown ---
@@ -6827,7 +6920,7 @@
         zoomTactical = zoomPref.checked;
         try { window.localStorage.setItem(ZOOM_TACTICAL_KEY, zoomTactical ? "1" : "0"); } catch (e) { /* private mode */ }
         hint(zoomTactical
-          ? "Zoom to tactical is on: zooming deep into a region opens its tactical view."
+          ? "Zoom to tactical is on: zooming deep into a region opens its tactical view, and deeper still a system."
           : "Zoom to tactical is off: click a region's name for its tactical view.");
       });
     }

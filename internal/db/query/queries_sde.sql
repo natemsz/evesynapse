@@ -1159,6 +1159,35 @@ FROM sde_celestials c
 LEFT JOIN sde_systems s ON s.system_id = c.system_id
 WHERE c.item_id = ANY(sqlc.arg(ids)::bigint[]);
 
+-- name: ListSystemMapBodies :many
+-- What the map of one solar system draws: its star, planets and stargates.
+-- A planet says how many moons, belts and stations are within 0.1 AU of it, a
+-- stargate where it leads. No rows until the static data has positions.
+SELECT c.item_id, c.name, c.type_id, t.name AS type_name, c.radius, c.x, c.y, c.z,
+       (g.name = 'Sun')::boolean AS star, (g.name = 'Stargate')::boolean AS gate,
+       COALESCE(d.system_id, 0)::bigint AS to_id, COALESCE(d.name, '')::text AS to_name, COALESCE(d.security, 0)::float8 AS to_security,
+       COALESCE(n.moons, 0)::bigint AS moons, COALESCE(n.belts, 0)::bigint AS belts,
+       (SELECT count(*) FROM sde_stations st
+        WHERE g.name = 'Planet' AND st.system_id = c.system_id
+          AND (st.x-c.x)*(st.x-c.x) + (st.y-c.y)*(st.y-c.y) + (st.z-c.z)*(st.z-c.z) < 2.238e20)::bigint AS stations
+FROM sde_celestials c
+JOIN sde_types t ON t.type_id = c.type_id
+JOIN sde_groups g ON g.group_id = t.group_id AND g.name IN ('Sun', 'Planet', 'Stargate')
+LEFT JOIN LATERAL (
+    SELECT s.system_id, s.name, s.security FROM sde_system_jumps j JOIN sde_systems s ON s.system_id = j.to_system_id
+    WHERE g.name = 'Stargate' AND j.from_system_id = c.system_id AND c.name = 'Stargate (' || s.name || ')'
+    LIMIT 1
+) d ON true
+LEFT JOIN LATERAL (
+    SELECT count(*) FILTER (WHERE mg.name = 'Moon') AS moons, count(*) FILTER (WHERE mg.name = 'Asteroid Belt') AS belts
+    FROM sde_celestials m JOIN sde_types mt ON mt.type_id = m.type_id JOIN sde_groups mg ON mg.group_id = mt.group_id
+    WHERE g.name = 'Planet' AND m.system_id = c.system_id
+      AND (m.x-c.x)*(m.x-c.x) + (m.y-c.y)*(m.y-c.y) + (m.z-c.z)*(m.z-c.z) < 2.238e20
+) n ON true
+WHERE c.system_id = sqlc.arg(system_id)::bigint
+  AND EXISTS (SELECT 1 FROM sde_celestials p WHERE p.system_id = c.system_id AND p.x <> 0)
+ORDER BY star DESC, gate, c.x*c.x + c.y*c.y + c.z*c.z;
+
 -- name: GetSDECharacterTitle :one
 -- Cosmetic character title name by UUID (chrTitles.csv).
 SELECT name FROM sde_character_titles

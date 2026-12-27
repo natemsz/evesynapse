@@ -3,6 +3,7 @@ package app
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -171,6 +172,9 @@ type systemPageView struct {
 	Camp  *systemCampView
 	// Battles are the system's newest battle reports.
 	Battles *battleStripView
+	// Map is what the map of the system draws (systemmap.js), as JSON;
+	// empty until the static data has positions.
+	Map string
 	// Reports is the intel reported about this system in the
 	// channels the page's reader can access, grouped by channel,
 	// newest first. Empty for signed-out readers.
@@ -519,6 +523,7 @@ func (app *Application) loadSystemView(ctx context.Context, id int64) *systemPag
 	}
 
 	view.CostIndices, view.CostIndicesAge = app.loadSystemCostIndices(ctx, id)
+	view.Map = app.systemMapData(ctx, id, sys.Name)
 
 	var totalOrders int64
 	var totalValue float64
@@ -638,6 +643,59 @@ func mergeSystemKills(limit int, sources ...[]systemKill) []db.Kill {
 		out = out[:limit]
 	}
 	return out
+}
+
+// systemMapBody is a planet or a stargate on the map of its system.
+type systemMapBody struct {
+	Name     string     `json:"name"`
+	At       [3]float64 `json:"at"` // AU from the star
+	Type     int64      `json:"type,omitempty"`
+	Radius   float64    `json:"radius,omitempty"` // metres
+	Moons    int64      `json:"moons,omitempty"`
+	Belts    int64      `json:"belts,omitempty"`
+	Stations int64      `json:"stations,omitempty"`
+	Security *float64   `json:"security,omitempty"` // of the system a stargate leads to
+}
+
+// systemMapData is the star, planets and stargates of a system for its map.
+func (app *Application) systemMapData(ctx context.Context, id int64, name string) string {
+	rows, err := app.queries.ListSystemMapBodies(ctx, id)
+	if err != nil {
+		logging.Errorf("system page: map of system %d: %v", id, err)
+		return ""
+	}
+	const au = 149597870700.0
+	m := struct {
+		Name    string          `json:"name"`
+		Star    string          `json:"star"`
+		Planets []systemMapBody `json:"planets"`
+		Gates   []systemMapBody `json:"gates"`
+	}{Name: name}
+	for _, r := range rows {
+		b := systemMapBody{Name: r.Name, At: [3]float64{r.X / au, r.Y / au, r.Z / au}}
+		switch {
+		case r.Star:
+			m.Star = r.TypeName // "Sun K5 (Orange Bright)"
+		case r.Gate:
+			if r.ToID == 0 {
+				continue
+			}
+			b.Name, b.Security = r.ToName, &r.ToSecurity
+			m.Gates = append(m.Gates, b)
+		default:
+			b.Type, b.Radius, b.Moons, b.Belts, b.Stations = r.TypeID, r.Radius, r.Moons, r.Belts, r.Stations
+			m.Planets = append(m.Planets, b)
+		}
+	}
+	if len(m.Planets)+len(m.Gates) == 0 {
+		return ""
+	}
+	out, err := json.Marshal(m)
+	if err != nil {
+		logging.Errorf("system page: map of system %d: %v", id, err)
+		return ""
+	}
+	return string(out)
 }
 
 // systemCampViewOf renders the map card's camp for the page: the

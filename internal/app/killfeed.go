@@ -56,6 +56,7 @@ import (
 	"evesynapse/internal/app/module"
 	"evesynapse/internal/battle"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/eveid"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/pricing"
 )
@@ -382,6 +383,27 @@ func (app *Application) ingestKillPackage(ctx context.Context, body []byte) erro
 	return err
 }
 
+// killLabels reads what zKillboard flags out of the killmail itself. A kill
+// is NPC when no player shot, or an NPC corporation lost the ship. It is
+// solo when one player shot, whatever NPCs and structures did beside them,
+// and the loss was a ship flown to fight.
+func (app *Application) killLabels(ctx context.Context, km killmailFull) (npc, solo bool, err error) {
+	if km.Victim.CharacterID == 0 && eveid.Of(km.Victim.CorporationID) == eveid.NPCCorporation {
+		return true, false, nil
+	}
+	pilots, corporation := 0, false
+	for _, a := range km.Attackers {
+		if eveid.Fits(a.CharacterID, eveid.Character) {
+			pilots++
+		}
+		corporation = corporation || eveid.PlayerCorporation(a.CorporationID)
+	}
+	if pilots == 1 {
+		solo, err = app.queries.IsFightingShip(ctx, km.Victim.ShipTypeID)
+	}
+	return pilots == 0 && !corporation, solo, err
+}
+
 // ingestKill stores one kill from either source: the summary row
 // (or, for a kill already held, what this copy adds), and on the
 // first copy its permanent involvement record and, unless the
@@ -422,15 +444,10 @@ func (app *Application) ingestKill(ctx context.Context, raw json.RawMessage, has
 		p.LocationID, p.Points = z.LocationID, z.Points
 		p.Npc, p.Solo = z.NPC, z.Solo
 	} else {
-		// Our own reading of what zKillboard flags: every attacker
-		// an NPC, or a lone attacker.
-		npc := len(km.Attackers) > 0
-		for _, a := range km.Attackers {
-			if a.CharacterID > 0 {
-				npc = false
-			}
+		var err error
+		if p.Npc, p.Solo, err = app.killLabels(ctx, km); err != nil {
+			return false, fmt.Errorf("label kill %d: %w", km.KillmailID, err)
 		}
-		p.Npc, p.Solo = npc, !npc && len(km.Attackers) == 1
 	}
 
 	tx, err := app.pool.Begin(ctx)
@@ -901,60 +918,20 @@ func killValue(lines []killLine, price map[int64]float64) (total, dropped float6
 	return total, dropped, coverage
 }
 
-// priceKills prices one batch of unpriced kills with our own
-// appraisal, one AppraiseLines call for every type in the batch.
+// priceKills prices one batch of unpriced kills, each at the prices of its
+// own day.
 func (app *Application) priceKills(ctx context.Context) (int, error) {
 	rows, err := app.queries.ListUnpricedKills(ctx, killPriceBatch)
-	if err != nil || len(rows) == 0 {
-		return 0, err
-	}
-	type pending struct {
-		id    int64
-		at    time.Time
-		lines []killLine
-	}
-	var work []pending
-	types := map[int64]bool{}
-	for _, r := range rows {
-		raw, err := killDetailRaw(r.Payload)
-		if err != nil {
-			continue
-		}
-		var km killmailFull
-		if goccyjson.Unmarshal(raw, &km) != nil {
-			continue
-		}
-		ls := killLines(km)
-		for _, l := range ls {
-			types[l.typeID] = true
-		}
-		work = append(work, pending{id: r.KillmailID, at: km.KillmailTime, lines: ls})
-	}
-	lines := make([]module.AppraisalLine, 0, len(types))
-	for id := range types {
-		lines = append(lines, module.AppraisalLine{TypeID: id, Quantity: 1, Included: true})
-	}
-	price := map[int64]float64{}
-	tiers := map[int64]string{}
-	if len(lines) > 0 {
-		res, err := app.AppraiseLines(ctx, lines)
-		if err != nil {
-			return 0, err
-		}
-		for _, l := range res.Lines {
-			if l.Priced {
-				price[l.TypeID] = l.UnitPrice
-				tiers[l.TypeID] = l.Tier
-			}
-		}
-	}
-	now := time.Now().UTC()
 	n := 0
-	for _, w := range work {
-		if err := app.storeKillPrices(ctx, w.id, w.at, w.lines, price, tiers, now); err != nil {
+	for _, r := range rows {
+		km, ok := decodeKillDetail(r.Payload)
+		if !ok {
+			continue
+		}
+		if err := app.priceKillLines(ctx, km); err != nil {
 			return n, err
 		}
 		n++
 	}
-	return n, nil
+	return n, err
 }

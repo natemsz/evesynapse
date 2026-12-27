@@ -402,6 +402,33 @@ FROM kill_entity_daily
 WHERE kind = sqlc.arg(kind)::text AND entity_id = sqlc.arg(entity_id)::bigint
   AND day >= (sqlc.arg(since)::timestamptz)::date;
 
+-- Whether a type is a ship someone flies to fight: not a capsule, shuttle or
+-- corvette.
+-- name: IsFightingShip :one
+SELECT EXISTS (
+    SELECT 1 FROM sde_types t JOIN sde_groups g ON g.group_id = t.group_id
+    WHERE t.type_id = sqlc.arg(type_id)::bigint AND g.category_id = 6 AND t.group_id NOT IN (29, 31, 237)
+)::boolean;
+
+-- Everything an entity ever did: the archive's months, then the days after
+-- them. Without the archive's figures (complete is false), the days there are.
+-- name: GetKillEntityAllTime :one
+SELECT COALESCE(SUM(t.kills), 0)::bigint AS kills, COALESCE(SUM(t.solo), 0)::bigint AS solo,
+    COALESCE(SUM(t.losses), 0)::bigint AS losses,
+    COALESCE(SUM(t.isk_killed), 0)::double precision AS isk_killed,
+    COALESCE(SUM(t.isk_lost), 0)::double precision AS isk_lost,
+    EXISTS (SELECT 1 FROM kill_history)::boolean AS complete
+FROM (
+    SELECT m.kills, m.solo, m.losses, m.isk_killed, m.isk_lost
+    FROM kill_entity_months m
+    WHERE m.entity_id = sqlc.arg(entity_id)::bigint
+    UNION ALL
+    SELECT d.kills, d.solo, d.losses, d.isk_killed, d.isk_lost
+    FROM kill_entity_daily d
+    WHERE d.kind = sqlc.arg(kind)::text AND d.entity_id = sqlc.arg(entity_id)::bigint
+      AND d.day > COALESCE((SELECT through FROM kill_history), DATE '1970-01-01')
+) t;
+
 -- name: GetKillEntityBiggest :one
 SELECT biggest_killmail_id FROM kill_entity_daily
 WHERE kind = sqlc.arg(kind)::text AND entity_id = sqlc.arg(entity_id)::bigint

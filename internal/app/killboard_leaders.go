@@ -11,12 +11,16 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -26,18 +30,29 @@ import (
 
 // killLeaderPeriod is one ranked window and how often it is ranked.
 // Days is how many EVE days of totals it adds up, today included; 0
-// ranks the rolling last 24 hours.
+// ranks the rolling last 24 hours. All adds everything before those days,
+// which needs the archive's figures (kill_history).
 type killLeaderPeriod struct {
 	Key   string
 	Label string
+	Text  string // in a sentence
 	Days  int
 	Every time.Duration
+	All   bool
 }
 
 var killLeaderPeriods = []killLeaderPeriod{
-	{"day", "24 hours", 0, 10 * time.Minute},
-	{"week", "7 days", 7, time.Hour},
-	{"month", "30 days", 30, 6 * time.Hour},
+	{"day", "Last 24 hours", "the last 24 hours", 0, 10 * time.Minute, false},
+	{"week", "Last 7 days", "the last 7 days", 7, time.Hour, false},
+	{"month", "Last 30 days", "the last 30 days", 30, 6 * time.Hour, false},
+	{"all", "All time", "all time", 30, 24 * time.Hour, true},
+}
+
+// ranks reports whether the period ranks a (board, scope) pair. What came
+// before the kept days has no single kills, and no systems' or hulls' own
+// boards.
+func (p killLeaderPeriod) ranks(board, scope int16) bool {
+	return !p.All || board != killLeadersBoardCodes["kill"] && scope != 2 && scope != 3
 }
 
 // killPaddingValue is the loss under which a kill is padding for the
@@ -61,6 +76,10 @@ var killLeadersMu sync.Mutex
 // killLeadersRolling is where the rolling last 24 hours' totals sit:
 // a day no kill is from.
 var killLeadersRolling = time.Unix(0, 0).UTC()
+
+// killLeadersBefore is where the totals of everything before the kept days
+// sit: the archive's, and each day since as it leaves (RollKillLeadersDays).
+var killLeadersBefore = killLeadersRolling.AddDate(0, 0, 1)
 
 type killLeadersRetryState struct {
 	next  time.Time
@@ -108,11 +127,10 @@ var killLeadersBoardCodes = map[string]int16{
 func killLeadersDayKey(day time.Time) string { return day.Format("2006-01-02") }
 
 // refreshKillLeaders does one unit of the ranking per killboard pass,
-// the most urgent first: the 24 hours when due, then the 7 days and
-// the 30 days when due, then a finished day that has no totals
-// (newest first) or is due its late totalling. A 7 or 30 day rank
-// waits until every day it adds up has totals, so it never ranks a
-// partial window.
+// the most urgent first: the 24 hours when due, then the longer periods
+// when due, then a finished day that has no totals (newest first) or is
+// due its late totalling. A longer period waits until every day it adds
+// up has totals, so it never ranks a partial window.
 func (app *Application) refreshKillLeaders(ctx context.Context) {
 	if !killLeadersMu.TryLock() {
 		return
@@ -159,26 +177,37 @@ func (app *Application) refreshKillLeaders(ctx context.Context) {
 			return
 		}
 		killLeadersOK(p.Key)
-		logRun("ranked the last "+p.Label, start, n)
+		logRun("ranked "+p.Text, start, n)
 		return
 	}
 
 	longest := killLeaderPeriods[len(killLeaderPeriods)-1].Days
+	through, err := app.queries.GetKillHistoryThrough(ctx)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		logging.Errorf("killboard leaders: history: %v", err)
+		return
+	}
 
-	// The 7 and 30 days: today's totals refreshed, then the days
+	// The longer periods: today's totals refreshed, then the days
 	// added up.
 	for _, p := range killLeaderPeriods[1:] {
-		if !due(p) || killLeadersBlocked(p.Key, now) {
+		if !due(p) || killLeadersBlocked(p.Key, now) || p.All && through.IsZero() {
 			continue
 		}
-		days := make([]time.Time, 0, p.Days)
+		days := make([]time.Time, 0, p.Days+1)
 		complete := true
 		for d := 0; d < p.Days; d++ {
 			day := today.AddDate(0, 0, -d)
+			if p.All && !day.After(through) {
+				break
+			}
 			if _, ok := totalled[killLeadersDayKey(day)]; !ok && d > 0 {
 				complete = false
 			}
 			days = append(days, day)
+		}
+		if p.All {
+			days = append(days, killLeadersBefore)
 		}
 		if !complete {
 			continue
@@ -191,16 +220,20 @@ func (app *Application) refreshKillLeaders(ctx context.Context) {
 				return
 			}
 		}
-		if err := app.rankKillLeaders(ctx, p, days, today.AddDate(0, 0, 1-p.Days), now, 0); err != nil {
+		// A day past the longest period joins the all-time totals first, so
+		// no ranking finds it in neither.
+		if err := app.queries.RollKillLeadersDays(ctx, today.AddDate(0, 0, 1-longest)); err != nil {
+			killLeadersFail(p.Key, p.Every, now)
+			logging.Errorf("killboard leaders: old days: %v", err)
+			return
+		}
+		if err := app.rankKillLeaders(ctx, p, days, days[len(days)-1], now, 0); err != nil {
 			killLeadersFail(p.Key, p.Every, now)
 			logging.Errorf("killboard leaders: rank %s: %v", p.Key, err)
 			return
 		}
 		killLeadersOK(p.Key)
-		logRun("ranked the last "+p.Label, start, 0)
-		if err := app.queries.PruneKillLeadersDays(ctx, today.AddDate(0, 0, 1-longest)); err != nil {
-			logging.Warnf("killboard leaders: prune: %v", err)
-		}
+		logRun("ranked "+p.Text, start, 0)
 		return
 	}
 
@@ -320,6 +353,9 @@ func (app *Application) rankKillLeaders(ctx context.Context, p killLeaderPeriod,
 		return err
 	}
 	for _, pair := range killLeaderRankPairs {
+		if !p.ranks(pair[0], pair[1]) {
+			continue
+		}
 		if err := q.RankKillLeaders(ctx, db.RankKillLeadersParams{Period: p.Key, Days: days, Board: pair[0], Scope: pair[1]}); err != nil {
 			return err
 		}
@@ -464,36 +500,49 @@ func (app *Application) handleKillLeaders(w http.ResponseWriter, r *http.Request
 	ctx := r.Context()
 	data := app.publicPage(ctx)
 	qs := r.URL.Query()
-	v := &killLeadersView{Period: "week", ByISK: qs.Get("rank") == "isk"}
-	for _, p := range killLeaderPeriods {
-		if qs.Get("period") == p.Key {
-			v.Period = p.Key
-		}
-	}
-	// The form's empty region means New Eden: answer with the short
-	// URL, as the killboard does.
-	if qs.Has("region") && (qs.Get("region") == "" || qs.Get("region") == "0") {
-		http.Redirect(w, r, killLeadersHref(v.Period, v.ByISK, "", 0, qs.Get("board")), http.StatusFound)
-		return
-	}
+	v := &killLeadersView{ByISK: qs.Get("rank") == "isk"}
 	for _, s := range []string{"region", "system", "ship", "alliance", "corporation"} {
 		if n, err := strconv.ParseInt(qs.Get(s), 10, 64); err == nil && n > 0 {
 			v.ScopeKind, v.ScopeID = s, n
 			break
 		}
 	}
-	boards := killLeaderBoards(v.ScopeKind)
+	ranked := map[string]time.Time{}
+	states, err := app.queries.ListKillLeadersState(ctx)
+	if err != nil {
+		logging.Errorf("killboard leaders: state: %v", err)
+	}
+	for _, s := range states {
+		ranked[s.Period] = s.ComputedAt
+	}
+	var periods []killLeaderPeriod
+	for _, p := range killLeaderPeriods {
+		if !p.All || !ranked[p.Key].IsZero() && v.ScopeKind != "system" && v.ScopeKind != "ship" {
+			periods = append(periods, p)
+		}
+	}
+	period := periods[1]
+	for _, p := range periods {
+		if qs.Get("period") == p.Key {
+			period = p
+		}
+	}
+	v.Period, v.PeriodText = period.Key, period.Text
+	// The form's empty region means New Eden: answer with the short
+	// URL, as the killboard does.
+	if qs.Has("region") && (qs.Get("region") == "" || qs.Get("region") == "0") {
+		http.Redirect(w, r, killLeadersHref(v.Period, v.ByISK, "", 0, qs.Get("board")), http.StatusFound)
+		return
+	}
+	boards := slices.DeleteFunc(killLeaderBoards(v.ScopeKind), func(b string) bool { return b == "kill" && period.All })
 	for _, b := range boards {
 		if qs.Get("board") == b {
 			v.Board = b
 		}
 	}
 	names := app.newKillNames(ctx)
-	for _, p := range killLeaderPeriods {
-		if p.Key == v.Period {
-			v.PeriodText = p.Label
-		}
-		v.Periods = append(v.Periods, module.NavLink{Label: "Last " + p.Label, Href: killLeadersHref(p.Key, v.ByISK, v.ScopeKind, v.ScopeID, v.Board), Active: p.Key == v.Period})
+	for _, p := range periods {
+		v.Periods = append(v.Periods, module.NavLink{Label: p.Label, Href: killLeadersHref(p.Key, v.ByISK, v.ScopeKind, v.ScopeID, v.Board), Active: p.Key == v.Period})
 	}
 	v.Ranks = []module.NavLink{
 		{Label: "By kills", Href: killLeadersHref(v.Period, false, v.ScopeKind, v.ScopeID, v.Board), Active: !v.ByISK},
@@ -531,16 +580,11 @@ func (app *Application) handleKillLeaders(w http.ResponseWriter, r *http.Request
 		v.OverHref = killLeadersHref(v.Period, v.ByISK, v.ScopeKind, v.ScopeID, "")
 	}
 
-	states, err := app.queries.ListKillLeadersState(ctx)
-	if err != nil {
-		logging.Errorf("killboard leaders: state: %v", err)
+	if at := ranked[v.Period]; at.IsZero() {
+		v.Warming = true
+	} else {
+		v.Updated = agoText(time.Since(at))
 	}
-	for _, s := range states {
-		if s.Period == v.Period {
-			v.Updated = agoText(time.Since(s.ComputedAt))
-		}
-	}
-	v.Warming = v.Updated == ""
 
 	cut := killLeaderCut(v.ScopeKind)
 	show := boards

@@ -200,11 +200,15 @@ func (app *Application) pilotCardJob(ctx context.Context, id int64) (cardJob, bo
 	case err == nil:
 		data += "|profile:" + prof.UpdatedAt.UTC().Format(time.RFC3339Nano)
 		if prof.Kills+prof.Losses > 0 {
-			c.Stats = []card.Stat{
-				{Label: "KILLS", Value: card.Figure(esi.FormatInt(prof.Kills))},
-				{Label: "LOSSES", Value: card.Figure(esi.FormatInt(prof.Losses))},
+			st, err := app.pilotAllTimeStats(ctx, id, prof.Kills, prof.Losses)
+			if err != nil {
+				logging.Warnf("pilot card %d: stats: %v", id, err)
 			}
-			if st, err := app.pilotAllTimeStats(ctx, id); err == nil && st.IskKilled > 0 {
+			c.Stats = []card.Stat{
+				{Label: "KILLS", Value: card.Figure(esi.FormatInt(st.Kills))},
+				{Label: "LOSSES", Value: card.Figure(esi.FormatInt(st.Losses))},
+			}
+			if st.IskKilled > 0 {
 				c.Stats = append(c.Stats, card.Stat{Label: "ISK DESTROYED", Value: card.Figure(humanize.ISKCompact(st.IskKilled))})
 			}
 		}

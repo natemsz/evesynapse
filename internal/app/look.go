@@ -174,6 +174,6 @@ func (app *Application) orgRecord(ctx context.Context, kind string, id int64) *p
 		logging.Errorf("look: %s %d kills: %v", kind, id, err)
 	}
 	v := &pilotIntelView{Kills: st.Kills, Solo: st.Solo, Losses: st.Losses, Any: st.Kills+st.Losses > 0}
-	v.setISK(st)
+	v.setISK(st.IskKilled, st.IskLost)
 	return v
 }

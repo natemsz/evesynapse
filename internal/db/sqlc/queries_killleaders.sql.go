@@ -95,6 +95,19 @@ func (q *Queries) FillKillLeadersWin(ctx context.Context, arg FillKillLeadersWin
 	return result.RowsAffected(), nil
 }
 
+const getKillHistoryThrough = `-- name: GetKillHistoryThrough :one
+SELECT through FROM kill_history
+`
+
+// The last day the archive's figures cover (kill_history); no row until
+// they are loaded.
+func (q *Queries) GetKillHistoryThrough(ctx context.Context) (time.Time, error) {
+	row := q.db.QueryRow(ctx, getKillHistoryThrough)
+	var through time.Time
+	err := row.Scan(&through)
+	return through, err
+}
+
 const insertKillLeadersTotalsEntity = `-- name: InsertKillLeadersTotalsEntity :exec
 INSERT INTO kill_leaders_totals_stage (day, board, scope, scope_id, entity_id, kills, solo, isk)
 SELECT $1::date, $2::smallint, p.scope, p.scope_id, p.entity_id, count(*)::integer,
@@ -476,19 +489,6 @@ func (q *Queries) MergeKillLeadersTotalsDay(ctx context.Context, day time.Time) 
 	return err
 }
 
-const pruneKillLeadersDays = `-- name: PruneKillLeadersDays :exec
-WITH gone AS (
-    DELETE FROM kill_leaders_days WHERE day > DATE '1970-01-01' AND day < $1::date RETURNING day
-)
-DELETE FROM kill_leaders_totals t USING gone WHERE t.day = gone.day
-`
-
-// Days older than the longest period go; the rolling day stays.
-func (q *Queries) PruneKillLeadersDays(ctx context.Context, oldest time.Time) error {
-	_, err := q.db.Exec(ctx, pruneKillLeadersDays, oldest)
-	return err
-}
-
 const rankKillLeaders = `-- name: RankKillLeaders :exec
 INSERT INTO kill_leaders_stage (period, scope_kind, scope_id, board, entity_id, kills, solo, isk, rank_kills, rank_isk)
 SELECT $1::text,
@@ -506,6 +506,8 @@ FROM (
         FROM kill_leaders_totals t
         WHERE t.day = ANY($2::date[])
           AND t.board = $3::smallint AND t.scope = $4::smallint
+          -- NPC corporations (ids of 1 million) do not rank.
+          AND NOT (t.board = 2 AND t.entity_id BETWEEN 1000000 AND 1999999)
         GROUP BY t.board, t.scope, t.scope_id, t.entity_id
     ) g
 ) r
@@ -530,6 +532,35 @@ func (q *Queries) RankKillLeaders(ctx context.Context, arg RankKillLeadersParams
 		arg.Board,
 		arg.Scope,
 	)
+	return err
+}
+
+const rollKillLeadersDays = `-- name: RollKillLeadersDays :exec
+WITH gone AS (
+    DELETE FROM kill_leaders_days WHERE day > DATE '1970-01-01' AND day < $1::date RETURNING day
+),
+old AS (
+    DELETE FROM kill_leaders_totals t USING gone WHERE t.day = gone.day
+    RETURNING t.day, t.board, t.scope, t.scope_id, t.entity_id, t.kills, t.solo, t.isk
+)
+INSERT INTO kill_leaders_totals AS a (day, board, scope, scope_id, entity_id, kills, solo, isk)
+SELECT DATE '1970-01-02', o.board, o.scope, o.scope_id, o.entity_id, sum(o.kills)::integer, sum(o.solo)::integer, sum(o.isk)
+FROM old o
+JOIN kill_history h ON o.day > h.through
+WHERE o.scope IN (0, 1, 4, 5) AND o.board < 8
+GROUP BY o.board, o.scope, o.scope_id, o.entity_id
+ON CONFLICT (day, board, scope, scope_id, entity_id) DO UPDATE SET
+    kills = a.kills + EXCLUDED.kills,
+    solo  = a.solo + EXCLUDED.solo,
+    isk   = a.isk + EXCLUDED.isk
+`
+
+// Days older than the longest period go; the rolling day stays. With the
+// archive's figures loaded, a day after them is added to the all-time
+// totals (1970-01-02) as it goes: New Eden's, the regions' and the alliances'
+// and corporations' own, without the single kills.
+func (q *Queries) RollKillLeadersDays(ctx context.Context, oldest time.Time) error {
+	_, err := q.db.Exec(ctx, rollKillLeadersDays, oldest)
 	return err
 }
 

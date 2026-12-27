@@ -1407,11 +1407,25 @@ type KillEntityFeed struct {
 	Value        float64   `json:"value"`
 }
 
+type KillEntityMonth struct {
+	EntityID  int64     `json:"entity_id"`
+	Month     time.Time `json:"month"`
+	Kills     int32     `json:"kills"`
+	Solo      int32     `json:"solo"`
+	Losses    int32     `json:"losses"`
+	IskKilled float64   `json:"isk_killed"`
+	IskLost   float64   `json:"isk_lost"`
+}
+
 type KillFeedBackfillState struct {
 	ID         int32        `json:"id"`
 	CursorTime time.Time    `json:"cursor_time"`
 	CursorID   int64        `json:"cursor_id"`
 	DoneAt     sql.NullTime `json:"done_at"`
+}
+
+type KillHistory struct {
+	Through time.Time `json:"through"`
 }
 
 type KillInvolvement struct {
@@ -2050,6 +2064,12 @@ type MarketItemPriceDaily struct {
 	DailyVolume float64   `json:"daily_volume"`
 	Confidence  string    `json:"confidence"`
 	Source      string    `json:"source"`
+}
+
+type MarketItemPriceMonthly struct {
+	TypeID int64     `json:"type_id"`
+	Month  time.Time `json:"month"`
+	Price  float64   `json:"price"`
 }
 
 type MarketMoversRanked struct {

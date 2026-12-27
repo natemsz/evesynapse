@@ -835,6 +835,54 @@ func (q *Queries) ListMarketItemPricesForTypes(ctx context.Context, arg ListMark
 	return items, nil
 }
 
+const listMarketItemPricesOfMonth = `-- name: ListMarketItemPricesOfMonth :many
+SELECT t.type_id::bigint AS type_id, p.month, p.price
+FROM unnest($1::bigint[]) AS t(type_id)
+CROSS JOIN LATERAL (
+    SELECT near.month, near.price FROM (
+        (SELECT b.month, b.price FROM market_item_price_monthly b
+         WHERE b.type_id = t.type_id AND b.month <= $2::date ORDER BY b.month DESC LIMIT 1)
+        UNION ALL
+        (SELECT a.month, a.price FROM market_item_price_monthly a
+         WHERE a.type_id = t.type_id AND a.month > $2::date ORDER BY a.month LIMIT 1)
+    ) near
+    ORDER BY abs(near.month - $2::date), near.month LIMIT 1
+) p
+`
+
+type ListMarketItemPricesOfMonthParams struct {
+	TypeIds []int64   `json:"type_ids"`
+	Month   time.Time `json:"month"`
+}
+
+type ListMarketItemPricesOfMonthRow struct {
+	TypeID int64     `json:"type_id"`
+	Month  time.Time `json:"month"`
+	Price  float64   `json:"price"`
+}
+
+// What each type sold for in the month, or in the nearest month that has a
+// price.
+func (q *Queries) ListMarketItemPricesOfMonth(ctx context.Context, arg ListMarketItemPricesOfMonthParams) ([]ListMarketItemPricesOfMonthRow, error) {
+	rows, err := q.db.Query(ctx, listMarketItemPricesOfMonth, arg.TypeIds, arg.Month)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMarketItemPricesOfMonthRow
+	for rows.Next() {
+		var i ListMarketItemPricesOfMonthRow
+		if err := rows.Scan(&i.TypeID, &i.Month, &i.Price); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const snapshotMarketItemPricesDaily = `-- name: SnapshotMarketItemPricesDaily :execrows
 INSERT INTO market_item_price_daily (
     price_date, region_id, type_id, buy, sell, mark, h_mid,

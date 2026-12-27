@@ -152,13 +152,13 @@ func (app *Application) pilotSheetJob(ctx context.Context, id int64, theme, visi
 	switch {
 	case err == nil && prof.Kills+prof.Losses > 0:
 		data += "|profile:" + prof.UpdatedAt.UTC().Format(time.RFC3339Nano)
-		st, stErr := app.pilotAllTimeStats(ctx, id)
+		st, stErr := app.pilotAllTimeStats(ctx, id, prof.Kills, prof.Losses)
 		if stErr != nil {
 			logging.Warnf("pilot sheet %d: stats: %v", id, stErr)
 		}
 		s.Figures = []card.Stat{
-			{Label: "KILLS", Value: card.Figure(esi.FormatInt(prof.Kills))},
-			{Label: "LOSSES", Value: card.Figure(esi.FormatInt(prof.Losses))},
+			{Label: "KILLS", Value: card.Figure(esi.FormatInt(st.Kills))},
+			{Label: "LOSSES", Value: card.Figure(esi.FormatInt(st.Losses))},
 		}
 		if st.IskKilled > 0 {
 			s.Figures = append(s.Figures, card.Stat{Label: "ISK DESTROYED", Value: card.Figure(humanize.ISKCompact(st.IskKilled))})

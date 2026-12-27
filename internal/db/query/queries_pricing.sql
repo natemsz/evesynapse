@@ -399,6 +399,22 @@ WHERE region_id = sqlc.arg(region_id)::bigint
   AND price_date >= sqlc.arg(min_date)::date
 ORDER BY type_id, price_date DESC;
 
+-- name: ListMarketItemPricesOfMonth :many
+-- What each type sold for in the month, or in the nearest month that has a
+-- price.
+SELECT t.type_id::bigint AS type_id, p.month, p.price
+FROM unnest(sqlc.arg(type_ids)::bigint[]) AS t(type_id)
+CROSS JOIN LATERAL (
+    SELECT near.month, near.price FROM (
+        (SELECT b.month, b.price FROM market_item_price_monthly b
+         WHERE b.type_id = t.type_id AND b.month <= sqlc.arg(month)::date ORDER BY b.month DESC LIMIT 1)
+        UNION ALL
+        (SELECT a.month, a.price FROM market_item_price_monthly a
+         WHERE a.type_id = t.type_id AND a.month > sqlc.arg(month)::date ORDER BY a.month LIMIT 1)
+    ) near
+    ORDER BY abs(near.month - sqlc.arg(month)::date), near.month LIMIT 1
+) p;
+
 -- name: ListMarketItemPriceDailySeries :many
 SELECT price_date, region_id, type_id, buy, sell, mark, h_mid,
     flow_alpha, daily_volume, confidence, source

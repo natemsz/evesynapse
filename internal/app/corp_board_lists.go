@@ -166,7 +166,7 @@ func (b *corpBoardBuild) leaders() {
 			logging.Errorf("corporation: best pilot of %d over the %s: %v", b.ref.CorpID, p.Key, err)
 		}
 		for _, r := range rows {
-			b.board.Leaders = append(b.board.Leaders, corpBoardLeader{ID: r.EntityID, Name: names.character(r.EntityID), Period: "Last " + p.Label,
+			b.board.Leaders = append(b.board.Leaders, corpBoardLeader{ID: r.EntityID, Name: names.character(r.EntityID), Period: p.Label,
 				Kills: humanize.Plural(int(r.Kills), "kill"), Value: humanize.ISKCompact(r.Isk)})
 		}
 	}

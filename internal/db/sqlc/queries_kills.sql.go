@@ -251,6 +251,54 @@ func (q *Queries) GetKillDetail(ctx context.Context, killmailID int64) ([]byte, 
 	return payload, err
 }
 
+const getKillEntityAllTime = `-- name: GetKillEntityAllTime :one
+SELECT COALESCE(SUM(t.kills), 0)::bigint AS kills, COALESCE(SUM(t.solo), 0)::bigint AS solo,
+    COALESCE(SUM(t.losses), 0)::bigint AS losses,
+    COALESCE(SUM(t.isk_killed), 0)::double precision AS isk_killed,
+    COALESCE(SUM(t.isk_lost), 0)::double precision AS isk_lost,
+    EXISTS (SELECT 1 FROM kill_history)::boolean AS complete
+FROM (
+    SELECT m.kills, m.solo, m.losses, m.isk_killed, m.isk_lost
+    FROM kill_entity_months m
+    WHERE m.entity_id = $1::bigint
+    UNION ALL
+    SELECT d.kills, d.solo, d.losses, d.isk_killed, d.isk_lost
+    FROM kill_entity_daily d
+    WHERE d.kind = $2::text AND d.entity_id = $1::bigint
+      AND d.day > COALESCE((SELECT through FROM kill_history), DATE '1970-01-01')
+) t
+`
+
+type GetKillEntityAllTimeParams struct {
+	EntityID int64  `json:"entity_id"`
+	Kind     string `json:"kind"`
+}
+
+type GetKillEntityAllTimeRow struct {
+	Kills     int64   `json:"kills"`
+	Solo      int64   `json:"solo"`
+	Losses    int64   `json:"losses"`
+	IskKilled float64 `json:"isk_killed"`
+	IskLost   float64 `json:"isk_lost"`
+	Complete  bool    `json:"complete"`
+}
+
+// Everything an entity ever did: the archive's months, then the days after
+// them. Without the archive's figures (complete is false), the days there are.
+func (q *Queries) GetKillEntityAllTime(ctx context.Context, arg GetKillEntityAllTimeParams) (GetKillEntityAllTimeRow, error) {
+	row := q.db.QueryRow(ctx, getKillEntityAllTime, arg.EntityID, arg.Kind)
+	var i GetKillEntityAllTimeRow
+	err := row.Scan(
+		&i.Kills,
+		&i.Solo,
+		&i.Losses,
+		&i.IskKilled,
+		&i.IskLost,
+		&i.Complete,
+	)
+	return i, err
+}
+
 const getKillEntityBiggest = `-- name: GetKillEntityBiggest :one
 SELECT biggest_killmail_id FROM kill_entity_daily
 WHERE kind = $1::text AND entity_id = $2::bigint
@@ -717,6 +765,22 @@ func (q *Queries) InsertSystemCamp(ctx context.Context, arg InsertSystemCampPara
 		arg.DetectedAt,
 	)
 	return err
+}
+
+const isFightingShip = `-- name: IsFightingShip :one
+SELECT EXISTS (
+    SELECT 1 FROM sde_types t JOIN sde_groups g ON g.group_id = t.group_id
+    WHERE t.type_id = $1::bigint AND g.category_id = 6 AND t.group_id NOT IN (29, 31, 237)
+)::boolean
+`
+
+// Whether a type is a ship someone flies to fight: not a capsule, shuttle or
+// corvette.
+func (q *Queries) IsFightingShip(ctx context.Context, typeID int64) (bool, error) {
+	row := q.db.QueryRow(ctx, isFightingShip, typeID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const killStatsQueued = `-- name: KillStatsQueued :one

@@ -402,16 +402,8 @@ func (app *Application) TradePricer(ctx context.Context, q map[string][]string, 
 			sel := buildScopeSelector(characters, scope, func(sc string) string {
 				return scopeHref(q, path, sc)
 			})
-			p.selector = &module.ScopeSelector{
-				Label: sel.Label, All: sel.All, AllHref: sel.AllHref, Info: info,
-			}
-			for _, c := range sel.Chars {
-				p.selector.Chars = append(p.selector.Chars, module.ScopeSelectorChar{
-					ID: c.ID, Name: c.Name, Image: c.Image, Tags: c.Tags,
-					TagsText: c.TagsText, Checked: c.Checked,
-					ToggleHref: c.ToggleHref, OnlyHref: c.OnlyHref,
-				})
-			}
+			sel.Info = info
+			p.selector = &sel
 		}
 		return p
 	}
@@ -422,25 +414,7 @@ func (app *Application) TradePricer(ctx context.Context, q map[string][]string, 
 		aset := buildTradeFeeAssetSelector(characters, sel, info, func(sc string) string {
 			return scopeHref(q, path, sc)
 		})
-		p.selector = &module.ScopeSelector{
-			Label:      aset.Label,
-			All:        aset.All,
-			AllHref:    aset.AllHref,
-			FeeMode:    aset.FeeMode,
-			ActiveOn:   aset.ActiveOn,
-			ActiveName: aset.ActiveName,
-			ActiveHref: aset.ActiveHref,
-			BestOn:     aset.BestOn,
-			BestHref:   aset.BestHref,
-			Info:       aset.Info,
-		}
-		for _, c := range aset.Chars {
-			p.selector.Chars = append(p.selector.Chars, module.ScopeSelectorChar{
-				ID: c.ID, Name: c.Name, Image: c.Image, Tags: c.Tags,
-				TagsText: c.TagsText, Checked: c.Checked,
-				ToggleHref: c.ToggleHref, OnlyHref: c.OnlyHref,
-			})
-		}
+		p.selector = &aset
 	}
 	return p
 }

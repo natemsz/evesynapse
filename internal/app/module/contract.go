@@ -1445,6 +1445,10 @@ type Deps interface {
 	// MarketHubStation is a hub region's main trade station:
 	// the one market an appraisal in that region centers on.
 	MarketHubStation(regionID int64) (int64, bool)
+	// CharScope reads the ?scope= of a page about several of the
+	// reader's characters: the ones in it, and the picker that
+	// changes it, whose links keep the rest of the address.
+	CharScope(characters []db.Character, q map[string][]string, path string) ([]db.Character, *ScopeSelector)
 	// TradePricer resolves net-trade rates for a page render:
 	// the broker fee and sales tax a round trip pays, for the
 	// characters in the page's scope (the ?scope= parameter).

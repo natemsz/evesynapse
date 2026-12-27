@@ -3,10 +3,11 @@
 // between them and the goods moving along them. Structures can be
 // dragged, added, removed and retooled; every change goes to the
 // server (POST /industry/pi/colony), which lays links and routes
-// again and answers with the fit, the rates and the game template,
+// again and answers with the facts, the fit and the game template,
 // so the view always shows the planner's own math. Colonies the
 // player shaped can be kept while the rest of the plan is solved
-// again around them.
+// again around them. The list beside it is the server's: this file
+// opens a colony from it in place, filters it and ticks it off.
 (function () {
   "use strict";
 
@@ -20,9 +21,19 @@
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
-  function fmt(n) {
-    return Math.round(n).toLocaleString("en-US");
+  // What the reader did to each plan's colonies, by plan: it outlives the
+  // page's in-place swaps, so Back and another view of the list keep it.
+  var kept = {};
+  function keptFor(token) {
+    return kept[token] || (kept[token] = {
+      edited: {},  // colony index -> edited colony
+      answers: {}, // colony index -> last server answer
+      peaks: {},   // colony index -> {raw: survey peak}
+      at: -1       // the colony last opened
+    });
   }
+  // The planets' surfaces, drawn once per type.
+  var textures = {};
 
   // Deterministic value noise for the planet surface. The lattice wraps
   // at a period so the texture tiles without seams or mirrored shapes.
@@ -103,47 +114,178 @@
   }
 
   function View(root) {
+    var self = this;
     this.root = root;
     this.token = root.getAttribute("data-plan");
+    this.keep = keptFor(this.token);
     this.panel = document.getElementById("pi-view");
     this.canvas = document.getElementById("pi-canvas");
     this.ctx = this.canvas.getContext("2d");
     this.tip = document.getElementById("pi-tip");
-    this.grid = root.querySelector(".pi-plan-grid");
-    this.edited = {};    // colony index -> edited colony
-    this.answers = {};   // colony index -> last server answer
-    this.peaks = {};     // colony index -> {raw: survey peak}
     this.sel = -1;
     this.hover = -1;
     this.index = -1;
     this.t0 = performance.now();
-    this.textures = {};
-    var self = this;
-    fetch("/industry/pi/plan.json?plan=" + encodeURIComponent(this.token), { credentials: "same-origin" })
-      .then(function (r) { if (!r.ok) throw new Error("plan"); return r.json(); })
-      .then(function (j) {
-        self.catalog = j.catalog;
-        self.plan = j.plan;
-        self.wire();
-        var want = parseInt((location.hash.match(/colony-(\d+)/) || [])[1], 10);
-        var wide = self.grid.clientWidth > 900;
-        if (!isNaN(want)) self.open(want);
-        else if (wide && self.plan.solution.colonies.length) self.open(self.plan.solution.colonies[0].index);
-      })
-      .catch(function () { /* the board stays usable without the view */ });
+    this.still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.touch = window.matchMedia("(pointer: coarse)").matches;
+    this.wireList();
+    var old = /^#colony-(\d+)$/.exec(window.location.hash); // links made before ?colony=
+    if (old && this.row(old[1])) this.pick(parseInt(old[1], 10), this.row(old[1]).querySelector("a").getAttribute("href"));
+    else if (root.getAttribute("data-depth") === "0" && this.row(this.keep.at)) {
+      // Back on the list: it is open where the reader left it.
+      root.querySelectorAll("[data-colony-group][open]").forEach(function (g) { g.open = false; });
+      this.wanted = this.keep.at;
+      this.highlight(this.wanted);
+    }
+    var plan = this.keep.plan || fetch("/industry/pi/plan.json?plan=" + encodeURIComponent(this.token), { credentials: "same-origin" })
+      .then(function (r) { if (!r.ok) throw new Error("plan"); return r.json(); });
+    this.keep.plan = plan;
+    plan.then(function (j) {
+      self.catalog = j.catalog;
+      self.colonies = {};
+      j.colonies.forEach(function (c) { self.colonies[c.index] = c; });
+      self.wire();
+      Object.keys(self.keep.edited).forEach(function (i) { self.mark(i); });
+      self.open(self.wanted !== undefined ? self.wanted : parseInt(self.panel.getAttribute("data-colony"), 10));
+    }).catch(function () {
+      // The page stays as the server drew it: each row opens its colony.
+      delete self.keep.plan;
+      self.colonies = null;
+    });
   }
+
+  // --- the list ---------------------------------------------------------
+
+  View.prototype.row = function (i) {
+    return this.root.querySelector('.pi-row[data-colony="' + i + '"]');
+  };
+
+  View.prototype.wireList = function () {
+    var self = this;
+    this.root.addEventListener("click", function (ev) {
+      var tick = ev.target.closest(".pi-tick");
+      if (tick) {
+        ev.preventDefault();
+        self.tick(tick, tick.getAttribute("aria-pressed") !== "true");
+        return;
+      }
+      if (ev.target.closest("[data-colony-back]")) { ev.preventDefault(); ev.stopPropagation(); self.back(); return; }
+      var link = ev.target.closest("[data-open-colony]");
+      if (!link || self.colonies === null || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      self.pick(parseInt(link.getAttribute("data-open-colony"), 10), link.getAttribute("href"));
+    });
+    var find = this.root.querySelector("[data-colony-find]");
+    if (!find) return;
+    find.addEventListener("input", function () { self.keep.find = find.value; self.filter(find.value); });
+    if (this.keep.find) { find.value = this.keep.find; this.filter(find.value); }
+  };
+
+  // pick opens a colony from the list. Beside the list only the address
+  // follows; where it takes the list's place it is a step Back undoes.
+  View.prototype.pick = function (i, href) {
+    var page = window.EveSynapseContent;
+    if (page.panes(this.root) === 1) {
+      page.stepTo(href);
+      this.root.setAttribute("data-depth", "1");
+      this.root.scrollIntoView({ block: "start" });
+    } else {
+      page.keepScroll(href);
+    }
+    this.highlight(i);
+    if (this.colonies) this.open(i);
+    else this.wanted = i; // the plan is still on its way
+  };
+
+  // back closes a colony that took the list's place: the list is as it was,
+  // at the colony the reader comes from.
+  View.prototype.back = function () {
+    window.EveSynapseContent.stepTo(this.panel.querySelector("[data-colony-back]").getAttribute("href"));
+    this.root.setAttribute("data-depth", "0");
+    var link = this.row(this.index).querySelector("a");
+    link.scrollIntoView({ block: "center" });
+    link.focus({ preventScroll: true });
+  };
+
+  View.prototype.highlight = function (i) {
+    this.root.querySelectorAll(".pi-row").forEach(function (el) {
+      var on = el.getAttribute("data-colony") === String(i);
+      el.classList.toggle("on", on);
+      if (on) el.querySelector("a").setAttribute("aria-current", "true");
+      else el.querySelector("a").removeAttribute("aria-current");
+      if (on) el.closest("[data-colony-group]").open = true;
+    });
+  };
+
+  // filter leaves the colonies whose planet, pilot, job or product has
+  // every word typed, with their groups open.
+  View.prototype.filter = function (text) {
+    var words = text.toLowerCase().split(/\s+/).filter(Boolean), any = false;
+    this.root.querySelectorAll("[data-colony-group]").forEach(function (group) {
+      var hits = 0;
+      group.querySelectorAll(".pi-row").forEach(function (el) {
+        var hay = el.getAttribute("data-search").toLowerCase();
+        var hit = words.every(function (w) { return hay.indexOf(w) !== -1; });
+        el.hidden = !hit;
+        if (hit) hits++;
+      });
+      if (!group.hasAttribute("data-was")) group.setAttribute("data-was", group.open ? "open" : "shut");
+      group.hidden = hits === 0;
+      group.open = words.length ? hits > 0 : group.getAttribute("data-was") === "open";
+      if (!words.length) group.removeAttribute("data-was");
+      any = any || hits > 0;
+    });
+    this.root.querySelector("[data-colony-none]").hidden = any;
+  };
+
+  // tick marks a colony as set up in the game, or takes the mark back. The
+  // plan keeps it.
+  View.prototype.tick = function (btn, on) {
+    var self = this;
+    var row = btn.closest(".pi-row"), group = row.closest("[data-colony-group]");
+    var show = function (done) {
+      btn.setAttribute("aria-pressed", String(done));
+      btn.setAttribute("formaction", "/industry/pi/done?done=" + (done ? 0 : 1));
+      row.classList.toggle("done", done);
+      var n = group.querySelectorAll(".pi-row.done").length, of = group.querySelector("[data-colony-done]");
+      of.hidden = n === 0;
+      of.querySelector("b").textContent = n;
+      var all = group.querySelectorAll(".pi-row").length;
+      group.querySelector("[data-colony-word]").textContent = n ? "done" : all === 1 ? "planet" : "planets";
+    };
+    show(on);
+    var body = new URLSearchParams({ plan: this.token, colony: row.getAttribute("data-colony"), done: on ? "1" : "0" });
+    fetch("/industry/pi/done", {
+      method: "POST", credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }, body: body
+    }).then(function (r) { if (!r.ok) throw new Error("tick"); }).catch(function () {
+      show(!on);
+      self.say("The tick could not be saved. Try again.");
+    });
+  };
+
+  // mark shows a colony as changed by the reader, or not, and the buttons
+  // that act on such changes.
+  View.prototype.mark = function (i) {
+    var row = this.row(i);
+    if (row) row.querySelector("[data-colony-edited]").hidden = !this.keep.edited[i];
+    this.panel.querySelector("[data-colony-edits]").hidden = !Object.keys(this.keep.edited).length;
+    this.panel.querySelector("[data-colony-reset]").hidden = !this.keep.edited[this.index];
+  };
+
+  View.prototype.edit = function () {
+    this.keep.edited[this.index] = clone(this.colony);
+    this.mark(this.index);
+  };
+
+  // --- the colony -------------------------------------------------------
 
   View.prototype.wire = function () {
     var self = this;
-    this.root.addEventListener("click", function (ev) {
-      var open = ev.target.closest("[data-open-colony]");
-      if (open) { self.open(parseInt(open.getAttribute("data-open-colony"), 10)); return; }
-      if (ev.target.closest("[data-colony-back]")) { self.close(); return; }
+    this.panel.addEventListener("click", function (ev) {
       var add = ev.target.closest("[data-add]");
       if (add) { self.addPin(add.getAttribute("data-add")); return; }
       if (ev.target.closest("[data-copy-template]")) { self.copyTemplate(); return; }
-      var cardCopy = ev.target.closest("[data-copy-card-template]");
-      if (cardCopy) { self.copyCardTemplate(cardCopy); return; }
       if (ev.target.closest("[data-replan]")) { self.replan(); return; }
       if (ev.target.closest("[data-colony-reset]")) { self.reset(); return; }
       if (ev.target.closest("[data-arrange]")) { self.arrange(); return; }
@@ -171,57 +313,46 @@
     c.tabIndex = 0;
     c.addEventListener("keydown", function (ev) { self.key(ev); });
     if (window.ResizeObserver) {
-      new ResizeObserver(function () { self.resize(); }).observe(c);
+      new ResizeObserver(function () {
+        self.resize(); // which clears it
+        if (self.colony && c.clientWidth) self.draw();
+      }).observe(c);
     }
+    // Only while the canvas is on the page and in view of the reader's tab.
     var loop = function () {
-      if (self.colony && !self.panel.hidden && document.contains(self.canvas)) self.draw();
-      if (document.contains(self.canvas)) requestAnimationFrame(loop);
+      if (!document.contains(self.canvas)) return;
+      if (self.colony && self.canvas.clientWidth) self.draw();
+      requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   };
 
-  View.prototype.colonyByIndex = function (i) {
-    var cols = this.plan.solution.colonies;
-    for (var k = 0; k < cols.length; k++) if (cols[k].index === i) return cols[k];
-    return null;
-  };
-
   View.prototype.open = function (i) {
-    var pc = this.colonyByIndex(i);
+    var pc = this.colonies[i], row = this.row(i);
     if (!pc) return;
-    this.index = i;
-    this.pc = pc;
-    this.colony = clone(this.edited[i] || pc.colony);
+    this.index = this.keep.at = i;
+    this.colony = clone(this.keep.edited[i] || pc.colony);
     this.sel = -1;
-    this.panel.hidden = false;
-    this.grid.classList.add("viewing");
-    this.root.querySelectorAll(".pi-card").forEach(function (el) {
-      el.classList.toggle("on", parseInt(el.getAttribute("data-colony"), 10) === i);
-    });
-    var cardName = this.root.querySelector('.pi-card[data-colony="' + i + '"] .pi-card-top b');
-    var name = cardName ? cardName.textContent : pc.planetName;
-    document.getElementById("pi-view-title").textContent = name + (pc.planetId ? " (" + pc.planetType + ")" : "");
+    this.panel.setAttribute("data-colony", i);
+    if (row) {
+      this.panel.querySelector("[data-colony-name]").textContent = row.querySelector("b").textContent;
+      this.panel.querySelector("[data-colony-of]").textContent = row.getAttribute("data-of");
+    }
     document.getElementById("pi-view-cc").value = String(this.colony.ccLevel);
-    window.EveSynapseContent.keepScroll(location.pathname + location.search + "#colony-" + i);
+    this.say("");
+    this.mark(i);
     this.resize();
     this.fitView();
     this.toolbar();
     this.inspect();
-    if (this.answers[i]) this.show(this.answers[i]);
-    else this.recompute();
-    if (this.grid.clientWidth <= 900) this.panel.scrollIntoView({ block: "start" });
-  };
-
-  View.prototype.close = function () {
-    this.panel.hidden = true;
-    this.grid.classList.remove("viewing");
-    var card = this.root.querySelector('.pi-card[data-colony="' + this.index + '"] .pi-card-open');
-    if (card) card.focus();
+    // An edited colony without an answer is one whose check was cut off.
+    if (this.keep.edited[i] && !this.keep.answers[i]) this.recompute();
+    else this.show(this.keep.answers[i] || pc);
   };
 
   View.prototype.toolbar = function () {
     var holds = (this.catalog.holds[this.colony.planetType] || []);
-    this.root.querySelectorAll("[data-add]").forEach(function (b) {
+    this.panel.querySelectorAll("[data-add]").forEach(function (b) {
       b.hidden = holds.indexOf(b.getAttribute("data-add")) < 0;
     });
   };
@@ -238,12 +369,17 @@
       c.height = Math.round(h * dpr);
     }
     this.dpr = dpr;
+    var first = !this.w;
     this.w = w;
     this.h = h;
+    // Opened out of sight (another view, a phone's list), it is framed when
+    // it first has a size.
+    if (first && this.colony) this.fitView();
   };
 
-  // fitView frames the working structures. The command center counts only
-  // when nothing else is down: it often sits far from the cluster.
+  // fitView frames the working structures and the extractors' heads. The
+  // command center counts only when nothing else is down: it often sits far
+  // from the cluster.
   View.prototype.fitView = function () {
     var all = this.colony.pins;
     this.ccSaved = null;
@@ -252,15 +388,24 @@
     var pins = all.filter(function (p) { return p.kind !== "cc"; });
     if (!pins.length) pins = all;
     var minLa = 9, maxLa = -9, minLo = 9, maxLo = -9;
-    pins.forEach(function (p) {
+    var take = function (p) {
       minLa = Math.min(minLa, p.lat); maxLa = Math.max(maxLa, p.lat);
       minLo = Math.min(minLo, p.lon); maxLo = Math.max(maxLo, p.lon);
+    };
+    var spread = false; // heads without a place of their own are drawn around their unit
+    pins.forEach(function (p) {
+      take(p);
+      if (p.kind !== "ecu" || p.change === "remove") return;
+      if (p.headPos && p.headPos.length) p.headPos.forEach(take);
+      else spread = true;
     });
     this.center = { lat: (minLa + maxLa) / 2, lon: (minLo + maxLo) / 2 };
     // One east-west factor per colony, so panning never stretches the map.
     this.sx = Math.max(0.2, Math.sin(this.center.lat) || 1);
-    var spanX = Math.max((maxLo - minLo) * this.sx, 0.04), spanY = Math.max(maxLa - minLa, 0.04);
-    this.scale = Math.max(800, Math.min(60000, Math.min((this.w || 600) / (spanX * 1.5), (this.h || 400) / (spanY * 1.5))));
+    var spanX = Math.max((maxLo - minLo) * this.sx, 0.02), spanY = Math.max(maxLa - minLa, 0.02);
+    // Room at the edge for a structure and its label, or for its heads.
+    var edge = spread ? 84 : 48, w = this.w || 600, h = this.h || 400;
+    this.scale = Math.max(800, Math.min(60000, Math.min(Math.max(w - 2 * edge, w / 3) / spanX, Math.max(h - 2 * edge, h / 3) / spanY)));
   };
 
   // jumpCC centres on the command center; pressed again it returns to
@@ -281,8 +426,7 @@
   };
 
   View.prototype.ccButton = function () {
-    var b = this.root.querySelector("[data-jump-cc]");
-    if (!b) return;
+    var b = this.panel.querySelector("[data-jump-cc]");
     b.textContent = this.ccSaved ? "Back to the colony" : "Command center";
     b.setAttribute("aria-pressed", this.ccSaved ? "true" : "false");
   };
@@ -312,17 +456,19 @@
   };
 
   View.prototype.pinRadius = function () {
-    return Math.max(9, Math.min(22, this.scale * 0.0045));
+    return Math.max(9, Math.min(22, this.w * 0.045, this.scale * 0.0045));
   };
 
+  // pinAt is the structure nearest to a point, within a finger's reach on
+  // a touch screen.
   View.prototype.pinAt = function (x, y) {
-    var r = this.pinRadius() + 3;
-    var pins = this.colony.pins;
-    for (var i = pins.length - 1; i >= 0; i--) {
-      var p = this.toScreen(pins[i].lat, pins[i].lon);
-      if ((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y) <= r * r) return i;
-    }
-    return -1;
+    var near = this.pinRadius() + 3, hit = -1, self = this;
+    if (this.touch) near = Math.max(near, 22);
+    this.colony.pins.forEach(function (pin, i) {
+      var p = self.toScreen(pin.lat, pin.lon), d = Math.hypot(p.x - x, p.y - y);
+      if (d <= near) { near = d; hit = i; }
+    });
+    return hit;
   };
 
   // --- pointer ---------------------------------------------------------
@@ -380,7 +526,6 @@
       var at = this.toPlanet(ev.offsetX, ev.offsetY);
       p.lat = at.lat;
       p.lon = at.lon;
-      if (p.change === "keep" || p.change === "retool") p.change = p.change; // a moved pin keeps its building
       this.canvas.style.cursor = "grabbing";
     } else {
       var s = this.sx || 1;
@@ -506,9 +651,7 @@
   };
 
   View.prototype.changed = function () {
-    this.edited[this.index] = clone(this.colony);
-    var card = this.root.querySelector('.pi-card[data-colony="' + this.index + '"]');
-    if (card) card.classList.add("edited");
+    this.edit();
     clearTimeout(this.timer);
     var self = this;
     this.timer = setTimeout(function () { self.recompute(); }, 120);
@@ -519,9 +662,7 @@
   View.prototype.arrange = function () {
     if (!this.colony) return;
     clearTimeout(this.timer);
-    this.edited[this.index] = clone(this.colony);
-    var card = this.root.querySelector('.pi-card[data-colony="' + this.index + '"]');
-    if (card) card.classList.add("edited");
+    this.edit();
     this.recompute(true);
   };
 
@@ -529,7 +670,7 @@
     var self = this;
     var idx = this.index;
     var body = clone(this.colony);
-    var peaks = this.peaks[idx] || {};
+    var peaks = this.keep.peaks[idx] || {};
     body.pins.forEach(function (p) {
       if (p.kind === "ecu" && peaks[p.product]) { p.peak = peaks[p.product]; p.qtyPerCycle = 0; }
     });
@@ -539,7 +680,7 @@
       body: JSON.stringify(body)
     }).then(function (r) { return r.json(); }).then(function (ans) {
       if (ans.error && !ans.colony) { self.say(ans.error); return; }
-      self.answers[idx] = ans;
+      self.keep.answers[idx] = ans;
       if (idx !== self.index) return;
       // Keep the player's own positions; take the server's links,
       // routes and levels.
@@ -548,71 +689,48 @@
         self.colony.links = ans.colony.links || [];
         self.colony.routes = ans.colony.routes || [];
         self.colony.pins = ans.colony.pins || [];
-        if (self.edited[idx]) self.edited[idx] = clone(self.colony);
+        if (self.keep.edited[idx]) self.keep.edited[idx] = clone(self.colony);
       }
       self.show(ans);
       if (arrange) self.say(ans.arranged ? "Layout optimized: factories and storage moved to where their links cost the least. The launchpad, command center and extractors stay where you put them." : "This layout already costs the least; nothing moved.");
     }).catch(function () { self.say("The colony could not be checked. Try again."); });
   };
 
+  // show writes what the server says about the colony, as colonies_view.go
+  // first put it on the page.
   View.prototype.show = function (ans) {
-    this.crowded = {};
     var self = this;
+    var el = function (tag, text, cls) {
+      var e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    };
+    this.crowded = {};
     (ans.crowded || []).forEach(function (i) { self.crowded[i] = true; });
-    var f = ans.fit;
-    var fitEl = document.getElementById("pi-view-fit");
-    fitEl.textContent = "";
-    var bar = function (label, used, cap, unit) {
-      var wrap = document.createElement("div");
-      wrap.className = "pi-fitbar" + (used > cap ? " over" : "");
-      var l = document.createElement("span");
-      l.className = "pi-meter-label";
-      l.textContent = label;
-      var track = document.createElement("span");
-      track.className = "pi-fit-track";
-      var fill = document.createElement("span");
-      fill.className = "pi-fit-fill";
-      fill.style.inlineSize = Math.min(100, cap ? used * 100 / cap : 0) + "%";
-      track.appendChild(fill);
-      var fig = document.createElement("span");
-      fig.className = "pi-meter-fig";
-      fig.textContent = fmt(used) + " / " + fmt(cap) + " " + unit;
-      wrap.appendChild(l); wrap.appendChild(track); wrap.appendChild(fig);
-      fitEl.appendChild(wrap);
-    };
-    bar("CPU", f.CPUUsed, f.CPUCap, "tf");
-    bar("Power", f.PGUsed, f.PGCap, "MW");
-    if (!ans.fits) {
-      var warn = document.createElement("p");
-      warn.className = "pi-warn";
-      warn.textContent = "Over the command center's budget: raise its level, drop a structure or shorten links.";
-      fitEl.appendChild(warn);
-    }
-    if (ans.crowded && ans.crowded.length) {
-      var w2 = document.createElement("p");
-      w2.className = "pi-warn";
-      w2.textContent = ans.crowded.length + " structures sit closer than the game allows; drag them apart.";
-      fitEl.appendChild(w2);
-    }
-    var rates = document.getElementById("pi-view-rates");
-    rates.textContent = "";
-    var list = function (title, m, cls) {
-      var keys = Object.keys(m || {});
-      if (!keys.length) return;
-      var h = document.createElement("p");
-      h.className = "pi-rates-h";
-      h.textContent = title;
-      rates.appendChild(h);
-      keys.sort().forEach(function (k) {
-        var s = document.createElement("span");
-        s.className = "pi-rate " + cls;
-        s.textContent = k + " " + fmt(m[k] * 24) + "/day";
-        rates.appendChild(s);
-      });
-    };
-    list("Sends out", ans.out, "out");
-    list("Needs in", ans.in, "in");
-    this.template = ans.template;
+    var facts = document.getElementById("pi-facts");
+    facts.replaceChildren.apply(facts, (ans.facts || []).map(function (f) {
+      var d = el("div");
+      d.append(el("dt", f.label), el("dd", f.value));
+      return d;
+    }));
+    var over = false;
+    var fit = document.getElementById("pi-view-fit");
+    fit.replaceChildren.apply(fit, (ans.fit || []).map(function (f) {
+      over = over || f.over;
+      var bar = el("div", undefined, "pi-fitbar" + (f.over ? " over" : ""));
+      var meter = el("span", undefined, "l-meter"), fill = el("i");
+      fill.style.inlineSize = f.pct + "%";
+      meter.append(fill);
+      bar.append(el("span", f.label), meter, el("span", f.text, "pi-fit-text"));
+      return bar;
+    }));
+    var warn = document.getElementById("pi-warn"), says = [];
+    if (over) says.push("Over what the command center carries: raise its level, drop a structure or shorten links.");
+    if (ans.crowded && ans.crowded.length) says.push(ans.crowded.length + " structures sit closer than the game allows. Drag them apart.");
+    warn.textContent = says.join(" ");
+    warn.hidden = !says.length;
+    document.getElementById("pi-template").value = ans.template || "";
   };
 
   View.prototype.inspect = function () {
@@ -620,8 +738,8 @@
     box.textContent = "";
     if (this.sel < 0 || !this.colony.pins[this.sel]) {
       var hint = document.createElement("p");
-      hint.className = "pi-help";
-      hint.textContent = "Select a structure to change it. Drag to move; arrow keys nudge the selected one.";
+      hint.textContent = this.touch ? "Tap a structure to change it, drag it to move it. Two fingers zoom." :
+        "Select a structure to change it, drag it to move it. Arrow keys nudge the one selected.";
       box.appendChild(hint);
       return;
     }
@@ -629,8 +747,7 @@
     var p = this.colony.pins[this.sel];
     var sel = this.sel;
     var live = function () { return self.colony.pins[sel] || p; };
-    var title = document.createElement("p");
-    title.className = "pi-inspect-h";
+    var title = document.createElement("h4");
     title.textContent = (this.catalog.labels[p.kind] || p.kind) + (p.change === "add" ? " (to build)" : p.change === "remove" ? " (to remove)" : "");
     box.appendChild(title);
     var row = document.createElement("div");
@@ -682,7 +799,7 @@
       var progs = this.catalog.programs.map(function (v) { return { value: v, label: v < 48 ? v + " hours" : (v / 24) + " days" }; });
       var pg = field("Program", select(progs, p.programHours || 24));
       pg.addEventListener("change", function () { live().programHours = parseFloat(pg.value); self.changed(); });
-      var peaks = this.peaks[this.index] || (this.peaks[this.index] = {});
+      var peaks = this.keep.peaks[this.index] || (this.keep.peaks[this.index] = {});
       var inp = document.createElement("input");
       inp.type = "number"; inp.min = "50"; inp.step = "50"; inp.inputMode = "numeric";
       var measured = p.qtyPerCycle > 0 && p.heads > 0 ? Math.round(p.qtyPerCycle * 4 / p.heads) : 0;
@@ -693,7 +810,7 @@
         var v = parseFloat(inp.value);
         var q = live();
         if (v > 0) peaks[q.product] = v; else delete peaks[q.product];
-        self.edited[self.index] = clone(self.colony);
+        self.edit();
         self.recompute();
       });
     }
@@ -708,47 +825,34 @@
   };
 
   View.prototype.reset = function () {
-    delete this.edited[this.index];
-    delete this.answers[this.index];
-    delete this.peaks[this.index];
-    var card = this.root.querySelector('.pi-card[data-colony="' + this.index + '"]');
-    if (card) card.classList.remove("edited");
+    clearTimeout(this.timer);
+    delete this.keep.edited[this.index];
+    delete this.keep.answers[this.index];
+    delete this.keep.peaks[this.index];
     this.open(this.index);
   };
 
+  // copyTemplate puts the colony's game template on the clipboard.
   View.prototype.copyTemplate = function () {
-    var t = this.template;
-    if (!t) {
-      var ta = this.root.querySelector('[data-template="' + this.index + '"]');
-      t = ta ? ta.value : "";
-    }
-    if (!t) { this.say("No template for this colony."); return; }
     var self = this;
-    window.EveSynapseContent.copyText(t, function () { self.say("Copied. In game: Templates, Import, Load from clipboard."); });
-  };
-
-  // copyCardTemplate copies a plan card's game template (the card's
-  // Game template disclosure) and says so on the button.
-  View.prototype.copyCardTemplate = function (btn) {
-    var ta = this.root.querySelector('[data-template="' + btn.getAttribute("data-copy-card-template") + '"]');
-    var t = ta ? ta.value : "";
-    if (!t) return;
-    window.EveSynapseContent.copyText(t, function () { btn.textContent = "Copied"; });
+    var t = document.getElementById("pi-template").value;
+    if (!t) { this.say("No template can be made for this colony."); return; }
+    window.EveSynapseContent.copyText(t, function () {
+      self.say("Copied. In game: Templates, Import, Load from clipboard.");
+    }, function () { self.say("The browser did not allow copying. The template is under Game template below."); });
   };
 
   View.prototype.replan = function () {
     var self = this;
     var pins = [];
-    Object.keys(this.edited).forEach(function (k) {
-      var i = parseInt(k, 10);
-      var pc = self.colonyByIndex(i);
+    Object.keys(this.keep.edited).forEach(function (i) {
+      var pc = self.colonies[i];
       if (!pc) return;
       pins.push({
-        colony: self.edited[k], charId: pc.charId || 0, peak: self.peaks[i] || null,
+        colony: self.keep.edited[i], charId: pc.charId || 0, peak: self.keep.peaks[i] || null,
         system: pc.system || "", jumps: pc.jumps || 0, existing: !!pc.existing
       });
     });
-    if (!pins.length) { this.say("Change a colony first; the plan as it stands is already solved."); return; }
     var body = new URLSearchParams();
     body.set("base", this.token);
     body.set("pins", JSON.stringify(pins));
@@ -767,7 +871,7 @@
     var el = document.getElementById("pi-view-msg");
     el.textContent = msg;
     clearTimeout(this.sayTimer);
-    this.sayTimer = setTimeout(function () { el.textContent = ""; }, 6000);
+    if (msg) this.sayTimer = setTimeout(function () { el.textContent = ""; }, 6000);
   };
 
   // --- drawing ----------------------------------------------------------
@@ -780,7 +884,7 @@
 
   View.prototype.surface = function (type) {
     var key = "m|" + type;
-    if (this.textures[key]) return this.textures[key];
+    if (textures[key]) return textures[key];
     var n = MACRO_N;
     var off = document.createElement("canvas");
     off.width = n; off.height = n;
@@ -803,12 +907,12 @@
       }
     }
     g.putImageData(img, 0, 0);
-    this.textures[key] = this.ctx.createPattern(off, "repeat");
-    return this.textures[key];
+    textures[key] = this.ctx.createPattern(off, "repeat");
+    return textures[key];
   };
 
   View.prototype.detail = function () {
-    if (this.textures.detail) return this.textures.detail;
+    if (textures.detail) return textures.detail;
     var n = DETAIL_N;
     var off = document.createElement("canvas");
     off.width = n; off.height = n;
@@ -823,8 +927,8 @@
       }
     }
     g.putImageData(img, 0, 0);
-    this.textures.detail = this.ctx.createPattern(off, "repeat");
-    return this.textures.detail;
+    textures.detail = this.ctx.createPattern(off, "repeat");
+    return textures.detail;
   };
 
   // paintTile fills the canvas with pattern pat, one tile spanning rad
@@ -847,7 +951,7 @@
     if (!this.w) this.resize();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     var c = this.colony, self = this;
-    var t = (performance.now() - this.t0) / 1000;
+    var t = this.still ? 0.4 : (performance.now() - this.t0) / 1000;
 
     // Surface, fixed to the planet.
     ctx.save();
@@ -1013,15 +1117,9 @@
         ctx.lineWidth = i === self.sel ? 2.5 : 1.5;
         ctx.beginPath(); ctx.arc(q.x, q.y, R * 1.25 + (i === self.sel ? Math.sin(t * 4) * 1.5 : 0), 0, TAU); ctx.stroke();
       }
-      // Product label when there is room.
-      if (p.product && self.scale > 5000) {
-        ctx.globalAlpha = removing ? 0.4 : 0.9;
-        ctx.fillStyle = css(self.panel, "--text", "#e6e6e6");
-        ctx.font = Math.round(Math.max(10, R * 0.55)) + "px " + css(self.panel, "--font-body", "sans-serif");
-        ctx.fillText(p.product, q.x, q.y + R * 1.55);
-      }
       ctx.globalAlpha = 1;
     });
+    this.labels(pos, R);
 
     // Scale bar.
     var km = c.radiusKm || 5000;
@@ -1039,6 +1137,38 @@
     ctx.fillText(Math.round(target) + " km", 14, this.h - 20);
   };
 
+  // labels names what each structure handles, over everything drawn. One
+  // that would cover another structure or label is left out; the structure
+  // selected or under the pointer always has its own.
+  View.prototype.labels = function (pos, R) {
+    var ctx = this.ctx, self = this;
+    var size = Math.round(Math.max(11, R * 0.6)), y = R * 1.3 + size / 2;
+    ctx.font = size + "px " + css(this.panel, "--font-body", "sans-serif");
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    var taken = pos.map(function (q) { return { l: q.x - R, r: q.x + R, t: q.y - R, b: q.y + R }; });
+    var front = function (i) { return i === self.sel || i === self.hover; };
+    this.colony.pins.map(function (p, i) { return i; }).sort(function (a, b) { return front(b) - front(a); }).forEach(function (i) {
+      var p = self.colony.pins[i];
+      if (!p.product) return;
+      var half = ctx.measureText(p.product).width / 2 + 2, q = pos[i];
+      var box = { l: q.x - half, r: q.x + half, t: q.y + y - size / 2, b: q.y + y + size / 2 };
+      var hidden = !front(i) && taken.some(function (o, k) {
+        return k !== i && box.l < o.r && box.r > o.l && box.t < o.b && box.b > o.t;
+      });
+      if (hidden) return;
+      taken.push(box);
+      ctx.globalAlpha = p.change === "remove" ? 0.4 : 1;
+      ctx.strokeStyle = "rgba(8,12,20,0.8)";
+      ctx.lineWidth = 3;
+      ctx.strokeText(p.product, q.x, q.y + y);
+      ctx.fillStyle = css(self.panel, "--text", "#e6e6e6");
+      ctx.fillText(p.product, q.x, q.y + y);
+    });
+    ctx.globalAlpha = 1;
+  };
+
   // --- boot ---------------------------------------------------------------
 
   var booted = null;
@@ -1049,37 +1179,6 @@
     new View(root);
   }
 
-  // The goal form's product moves the chain tabs to the same product.
-  var goalBooted = null;
-  function bootGoal() {
-    var sel = document.getElementById("pi-goal-product");
-    if (!sel || sel === goalBooted) return;
-    goalBooted = sel;
-    var form = document.getElementById("pi-goal");
-    if (form) {
-      // The search can take a few seconds: say it is working.
-      form.addEventListener("submit", function () {
-        var go = form.querySelector(".pi-goal-go");
-        if (go) { go.textContent = "Planning..."; go.setAttribute("aria-busy", "true"); }
-      });
-    }
-    sel.addEventListener("change", function () {
-      var chain = document.getElementById("pi-product");
-      if (chain && chain.value !== sel.value) {
-        chain.value = sel.value;
-        chain.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-    });
-  }
-
-  function all() { boot(); bootGoal(); }
-  all();
-  document.addEventListener("evesynapse:content-ready", all);
-  // A page restored from the back-forward cache keeps the busy label.
-  window.addEventListener("pageshow", function () {
-    document.querySelectorAll(".pi-goal-go[aria-busy]").forEach(function (b) {
-      b.textContent = "Plan colonies";
-      b.removeAttribute("aria-busy");
-    });
-  });
+  boot();
+  document.addEventListener("evesynapse:content-ready", boot);
 })();

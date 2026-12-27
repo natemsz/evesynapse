@@ -61,7 +61,7 @@ func TestPIPlannerRendersChain(t *testing.T) {
 		"PI Planner",
 		"Production map",
 		"Coolant",
-		"Colony plan",
+		"Plan colonies for Coolant",
 		`id="pi-goal"`,
 		"Covered",
 		// The live-coverage hooks pi.js drives: the verdict
@@ -255,4 +255,42 @@ func TestPIPlannerTypedHome(t *testing.T) {
 	}
 	apptest.MustContain(t, "plan near a typed system", solve("hrokkur"), `value="Hrokkur"`, "Hrokkur I")
 	apptest.MustContain(t, "plan near no such system", solve("Nowhere"), "no system is called")
+}
+
+// TestPIPlanTicksAreTheAccounts: a colony ticked off stays ticked on the
+// plan, and only the account that made the plan can tick it.
+func TestPIPlanTicksAreTheAccounts(t *testing.T) {
+	rig := apptest.Build(t, &apptest.CountingTransport{})
+	q := rig.Queries()
+	var cookies []*http.Cookie
+	for _, id := range []int64{apptest.FixtureCharA, apptest.FixtureCharA + 1} {
+		user, err := q.CreateUser(context.Background())
+		if err != nil {
+			t.Fatalf("create user: %v", err)
+		}
+		apptest.SeedCharacter(t, q, user.ID, id, "Fixture Ceo")
+		cookies = append(cookies, apptest.SessionCookie(t, rig, user.ID, id, "Fixture Ceo"))
+	}
+	post := func(cookie *http.Cookie, path string, form url.Values) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.AddCookie(cookie)
+		rec := httptest.NewRecorder()
+		rig.Handler().ServeHTTP(rec, req)
+		return rec
+	}
+	page := post(cookies[0], "/industry/pi/solve", url.Values{"product": {"Bacteria"}, "source": {"pilots"}}).Header().Get("Location")
+	_, token, ok := strings.Cut(page, "plan=")
+	if !ok {
+		t.Fatalf("solve led to %q, want a plan", page)
+	}
+	tick := url.Values{"plan": {token}, "colony": {"0"}}
+	if got := post(cookies[1], "/industry/pi/done?done=1", tick).Code; got != http.StatusNotFound {
+		t.Errorf("another account's tick: status %d, want 404", got)
+	}
+	for _, step := range []struct{ done, want string }{{"1", "true"}, {"0", "false"}} {
+		post(cookies[0], "/industry/pi/done?done="+step.done, tick)
+		_, body := apptest.GetPage(t, rig, cookies[0], page)
+		apptest.MustContain(t, "plan after done="+step.done, body, `aria-pressed="`+step.want+`" aria-label="Barren planet`)
+	}
 }

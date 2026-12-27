@@ -918,60 +918,20 @@ func killValue(lines []killLine, price map[int64]float64) (total, dropped float6
 	return total, dropped, coverage
 }
 
-// priceKills prices one batch of unpriced kills with our own
-// appraisal, one AppraiseLines call for every type in the batch.
+// priceKills prices one batch of unpriced kills, each at the prices of its
+// own day.
 func (app *Application) priceKills(ctx context.Context) (int, error) {
 	rows, err := app.queries.ListUnpricedKills(ctx, killPriceBatch)
-	if err != nil || len(rows) == 0 {
-		return 0, err
-	}
-	type pending struct {
-		id    int64
-		at    time.Time
-		lines []killLine
-	}
-	var work []pending
-	types := map[int64]bool{}
-	for _, r := range rows {
-		raw, err := killDetailRaw(r.Payload)
-		if err != nil {
-			continue
-		}
-		var km killmailFull
-		if goccyjson.Unmarshal(raw, &km) != nil {
-			continue
-		}
-		ls := killLines(km)
-		for _, l := range ls {
-			types[l.typeID] = true
-		}
-		work = append(work, pending{id: r.KillmailID, at: km.KillmailTime, lines: ls})
-	}
-	lines := make([]module.AppraisalLine, 0, len(types))
-	for id := range types {
-		lines = append(lines, module.AppraisalLine{TypeID: id, Quantity: 1, Included: true})
-	}
-	price := map[int64]float64{}
-	tiers := map[int64]string{}
-	if len(lines) > 0 {
-		res, err := app.AppraiseLines(ctx, lines)
-		if err != nil {
-			return 0, err
-		}
-		for _, l := range res.Lines {
-			if l.Priced {
-				price[l.TypeID] = l.UnitPrice
-				tiers[l.TypeID] = l.Tier
-			}
-		}
-	}
-	now := time.Now().UTC()
 	n := 0
-	for _, w := range work {
-		if err := app.storeKillPrices(ctx, w.id, w.at, w.lines, price, tiers, now); err != nil {
+	for _, r := range rows {
+		km, ok := decodeKillDetail(r.Payload)
+		if !ok {
+			continue
+		}
+		if err := app.priceKillLines(ctx, km); err != nil {
 			return n, err
 		}
 		n++
 	}
-	return n, nil
+	return n, err
 }

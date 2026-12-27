@@ -288,6 +288,9 @@ type killboardStats struct {
 	HasSolo         bool
 	Losses          int64
 	ISKDestroyed    string
+	// Everything they ever did, beside a figure of the last 90 days;
+	// empty until the archive's figures are loaded.
+	EverKills, EverLosses, EverISK string
 }
 
 type killboardTop struct {
@@ -568,34 +571,24 @@ func scopedBiggestRow(names *killNames, k db.Kill) *killRow {
 // killboardScopedHeadline is a character, corporation or
 // alliance board's headline: the scoped entity's own figures
 // instead of New Eden's. A character with a stored activity
-// profile reads kills and losses from the profile and the
-// biggest kill from the all-time board read; solo kills and
-// ISK destroyed come from the all-time stats read over the
-// permanent involvement record, since the profile carries
-// neither. A character without a profile, and corporations
-// and alliances, read the 90-day board window. The rail
-// reads the 90-day window for all three kinds. Held a
-// minute per entity, like the global headline.
+// profile shows its whole record. A character without one, and
+// corporations and alliances, show the last 90 days, with their
+// whole record beside it.
 func (app *Application) killboardScopedHeadline(ctx context.Context, names *killNames, kind string, id int64) (killboardStats, killboardTop) {
 	now := time.Now().UTC()
 	since := now.Add(-pilotIntelWindow)
 	st := killboardStats{Scoped: true, ScopeNote: "last 90 days"}
-	// A profiled pilot's stored profile backs the headline: its
-	// kills and losses cover every recorded kill, kept current at
-	// ingest. Solo and ISK have no profile column; they come from
-	// the stored daily aggregates, over all time like the profile.
 	if kind == "character" {
 		if act := app.loadPilotActivity(ctx, id, names, now); act != nil && act.Any {
-			st.Kills, st.Losses = act.Kills, act.Losses
 			st.ScopeNote = "every recorded kill and loss"
 			st.ScopeUpdatedAgo = act.UpdatedAgo
-			if s, err := app.queries.GetKillEntityStats(ctx, db.GetKillEntityStatsParams{Kind: kind, EntityID: id, Since: time.Unix(0, 0).UTC()}); err == nil {
-				st.Solo, st.HasSolo = s.Solo, true
-				if s.IskKilled > 0 {
-					st.ISKDestroyed = humanize.ISKCompact(s.IskKilled)
-				}
-			} else {
+			s, err := app.pilotAllTimeStats(ctx, id, act.Kills, act.Losses)
+			if err != nil {
 				logging.Warnf("killboard scoped %s %d: stats: %v", kind, id, err)
+			}
+			st.Kills, st.Losses, st.Solo, st.HasSolo = s.Kills, s.Losses, s.Solo, err == nil
+			if s.IskKilled > 0 {
+				st.ISKDestroyed = humanize.ISKCompact(s.IskKilled)
 			}
 			st.Biggest = app.killEntityBiggest(ctx, names, kind, id, time.Unix(0, 0).UTC())
 			return st, app.killEntityTop(ctx, names, kind, id, time.Unix(0, 0).UTC())
@@ -609,6 +602,11 @@ func (app *Application) killboardScopedHeadline(ctx context.Context, names *kill
 		}
 	} else {
 		logging.Warnf("killboard scoped %s %d: stats: %v", kind, id, err)
+	}
+	if s, err := app.queries.GetKillEntityAllTime(ctx, db.GetKillEntityAllTimeParams{Kind: kind, EntityID: id}); err != nil {
+		logging.Warnf("killboard scoped %s %d: all time: %v", kind, id, err)
+	} else if s.Complete {
+		st.EverKills, st.EverLosses, st.EverISK = esi.FormatInt(s.Kills), esi.FormatInt(s.Losses), humanize.ISKCompact(s.IskKilled)
 	}
 	st.Biggest = app.killEntityBiggest(ctx, names, kind, id, since)
 	return st, app.killEntityTop(ctx, names, kind, id, since)

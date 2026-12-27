@@ -157,13 +157,14 @@ func pctOf(n, top int64) int {
 	return max(3, int(n*100/top))
 }
 
-// pilotAllTimeStats reads a pilot's solo kills and ISK
-// destroyed over their whole recorded history from the stored
-// daily aggregates folded at ingest. Profile-backed surfaces
-// take kills and losses from the stored profile, which has no
-// solo or ISK column; those two figures come from this read.
-func (app *Application) pilotAllTimeStats(ctx context.Context, id int64) (db.GetKillEntityStatsRow, error) {
-	return app.queries.GetKillEntityStats(ctx, db.GetKillEntityStatsParams{Kind: "character", EntityID: id, Since: time.Unix(0, 0).UTC()})
+// pilotAllTimeStats is everything a pilot ever did, from the stored
+// totals. kills and losses are what their activity profile counted; until
+// the archive's figures are loaded either count can reach further back, and
+// the higher one stands.
+func (app *Application) pilotAllTimeStats(ctx context.Context, id, kills, losses int64) (db.GetKillEntityAllTimeRow, error) {
+	st, err := app.queries.GetKillEntityAllTime(ctx, db.GetKillEntityAllTimeParams{Kind: "character", EntityID: id})
+	st.Kills, st.Losses = max(st.Kills, kills), max(st.Losses, losses)
+	return st, err
 }
 
 func (app *Application) loadPilotIntel(ctx context.Context, id int64, name string) *pilotIntelView {
@@ -232,22 +233,18 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 				CorpID: r.CorporationID, CorpName: names.corp(r.CorporationID), AllianceID: r.AllianceID, AllianceName: names.alliance(r.AllianceID)})
 		}
 	}
-	// The stored profile, when the pilot has one with a record:
-	// its aggregates cover the whole of their kill history and
-	// are kept current at ingest, so they take over the section's
-	// kills and losses from the 90-day stored read above. Solo
-	// kills and ISK destroyed have no profile column; they come
-	// from the all-time stored aggregates. The latest kills and
-	// the companions stay board reads either way.
+	// The stored profile, when the pilot has one with a record: its
+	// aggregates are kept current at ingest and take the place of the
+	// 90-day read above, and the counts are the pilot's whole record.
+	// The latest kills and the companions stay board reads either way.
 	if profileBacked {
-		v.Kills, v.Losses = act.Kills, act.Losses
-		if st, err := app.pilotAllTimeStats(ctx, id); err == nil {
-			v.Solo = st.Solo
-			if st.IskKilled > 0 {
-				v.ISK = humanize.ISKCompact(st.IskKilled)
-			}
-		} else {
+		st, err := app.pilotAllTimeStats(ctx, id, act.Kills, act.Losses)
+		if err != nil {
 			logging.Warnf("pilot intel %d: stats: %v", id, err)
+		}
+		v.Kills, v.Losses, v.Solo = st.Kills, st.Losses, st.Solo
+		if st.IskKilled > 0 {
+			v.ISK = humanize.ISKCompact(st.IskKilled)
 		}
 		v.Ships = nil
 		for _, s := range act.Ships {

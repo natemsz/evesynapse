@@ -55,6 +55,7 @@ import (
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/eveid"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/pricing"
 )
@@ -363,6 +364,27 @@ func (app *Application) ingestKillPackage(ctx context.Context, body []byte) erro
 	return err
 }
 
+// killLabels reads what zKillboard flags out of the killmail itself. A kill
+// is NPC when no player shot, or an NPC corporation lost the ship. It is
+// solo when one player shot, whatever NPCs and structures did beside them,
+// and the loss was a ship flown to fight.
+func (app *Application) killLabels(ctx context.Context, km killmailFull) (npc, solo bool, err error) {
+	if km.Victim.CharacterID == 0 && eveid.Of(km.Victim.CorporationID) == eveid.NPCCorporation {
+		return true, false, nil
+	}
+	pilots, corporation := 0, false
+	for _, a := range km.Attackers {
+		if eveid.Fits(a.CharacterID, eveid.Character) {
+			pilots++
+		}
+		corporation = corporation || eveid.PlayerCorporation(a.CorporationID)
+	}
+	if pilots == 1 {
+		solo, err = app.queries.IsFightingShip(ctx, km.Victim.ShipTypeID)
+	}
+	return pilots == 0 && !corporation, solo, err
+}
+
 // ingestKill stores one kill from either source: the summary row
 // (or, for a kill already held, what this copy adds), and on the
 // first copy its permanent involvement record and, unless the
@@ -402,15 +424,10 @@ func (app *Application) ingestKill(ctx context.Context, raw json.RawMessage, has
 		p.LocationID, p.Points = z.LocationID, z.Points
 		p.Npc, p.Solo, p.Awox = z.NPC, z.Solo, z.Awox
 	} else {
-		// Our own reading of what zKillboard flags: every attacker
-		// an NPC, or a lone attacker.
-		npc := len(km.Attackers) > 0
-		for _, a := range km.Attackers {
-			if a.CharacterID > 0 {
-				npc = false
-			}
+		var err error
+		if p.Npc, p.Solo, err = app.killLabels(ctx, km); err != nil {
+			return false, fmt.Errorf("label kill %d: %w", km.KillmailID, err)
 		}
-		p.Npc, p.Solo = npc, !npc && len(km.Attackers) == 1
 	}
 
 	tx, err := app.pool.Begin(ctx)

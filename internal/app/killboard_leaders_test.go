@@ -124,3 +124,49 @@ func TestKillLeaders(t *testing.T) {
 		t.Fatalf("merge differs from a rebuild from empty:\nmerged     %v\nfrom empty %v", merged, fromEmpty)
 	}
 }
+
+// TestKillLeadersAllTime: all time is the archive's figures plus every day
+// after them, each counted once, also when a day leaves the kept thirty.
+func TestKillLeadersAllTime(t *testing.T) {
+	app, _, _ := buildCorpTestApp(t, &countingTransport{})
+	ctx := context.Background()
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := app.db.ExecContext(ctx, q, args...); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	const pilot, corp = 91000001, 98000001
+	today := time.Now().UTC().Truncate(24 * time.Hour)
+	ago := func(days int) time.Time { return today.AddDate(0, 0, -days) }
+	exec(`INSERT INTO kill_history (through) VALUES ($1)`, ago(33))
+	exec(`INSERT INTO kill_leaders_totals (day, board, scope, scope_id, entity_id, kills, solo, isk) VALUES ('1970-01-02', 1, 0, 0, $1, 1000, 10, 1e12)`, pilot)
+	// In the archive's last day, after it but about to leave, and recent.
+	for id, day := range []time.Time{ago(33), ago(32), ago(3)} {
+		exec(`INSERT INTO kills (killmail_id, killmail_time, system_id, region_id, victim_character_id, victim_corporation_id, ship_type_id, attacker_count, source, public, ingested_at, value_ours)
+			VALUES ($1, $2, 30004759, 10000060, 92000001, 98000009, 587, 1, 'zkill', true, $2, 1e9)`, id+1, day.Add(12*time.Hour))
+		exec(`INSERT INTO kill_attackers (killmail_id, seq, character_id, corporation_id, ship_type_id, final_blow) VALUES ($1, 0, $2, $3, 626, true)`, id+1, pilot, corp)
+		if _, err := app.totalKillLeaders(ctx, day, day, day.Add(24*time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	allTime := func() int64 {
+		t.Helper()
+		// A pass does one unit of work: a day's totals or one ranking.
+		for range 40 {
+			app.refreshKillLeaders(ctx)
+		}
+		rows, err := app.queries.ListKillLeaders(ctx, db.ListKillLeadersParams{Period: "all", Board: "character", MaxRows: 10})
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("all time: %+v, %v", rows, err)
+		}
+		return rows[0].Kills
+	}
+	if n := allTime(); n != 1002 {
+		t.Fatalf("all-time kills = %d; want the archive's 1000 and the two days after it", n)
+	}
+	exec(`DELETE FROM kill_leaders_state WHERE period <> 'day'`)
+	if n := allTime(); n != 1002 {
+		t.Fatalf("all-time kills ranked again = %d; want 1002", n)
+	}
+}

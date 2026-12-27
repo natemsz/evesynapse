@@ -128,8 +128,8 @@
   font: inherit;
   cursor: pointer;
 }
-.map:not(.map-tactical) .map-crumb { color: var(--text-bright); cursor: default; }
-.map-tactical .map-crumb:hover { color: var(--accent); }
+.map:not(.map-tactical, .map-inside) .map-crumb { color: var(--text-bright); cursor: default; }
+:is(.map-tactical, .map-inside) .map-crumb:hover { color: var(--accent); }
 .map-crumb-system { white-space: nowrap; color: var(--text-bright); }
 .map-crumb-system::before { content: "›"; margin-right: 0.4rem; color: var(--muted); }
 .map-inside .map-crumb-region { color: var(--muted); }

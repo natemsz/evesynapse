@@ -173,6 +173,13 @@ func (app *Application) newAnalyticsBuild(ctx context.Context, rangeKey string, 
 	return b
 }
 
+// bars is how many step-wide bars cover the window. The last one is
+// still filling.
+func (b *analyticsBuild) bars() int {
+	step := time.Duration(b.rng.Step) * time.Second
+	return int((b.to.Sub(b.from) + step - 1) / step)
+}
+
 // finishBars prebuilds the SVG meter for every bar row and the
 // phase split for the cycle section: bar widths are SVG geometry,
 // never an inline style (the CSP allows none).
@@ -261,7 +268,7 @@ func (b *analyticsBuild) traffic() trafficData {
 			logging.Errorf("admin analytics: traffic: %v", err)
 		}
 	}
-	out.buckets = int(b.to.Sub(b.from).Seconds()) / int(b.rng.Step)
+	out.buckets = b.bars()
 	out.series = make([][]int64, len(trafficClasses))
 	for i := range out.series {
 		out.series[i] = make([]int64, out.buckets)
@@ -732,32 +739,44 @@ func (b *analyticsBuild) activitySection(v *analyticsView) {
 
 // --- Growth ------------------------------------------------------------------------
 
+// growth charts the accounts made in the page's window: by the hour over
+// 24 hours, by the day over a longer one, from the hour or day the window
+// opens in to the one in progress.
 func (b *analyticsBuild) growth(v *analyticsView) {
-	from := b.now.Add(-14 * 24 * time.Hour).Truncate(24 * time.Hour)
+	per, step := "day", 24*time.Hour
+	if b.rng.Window <= step {
+		per, step = "hour", time.Hour
+	}
+	values := make([]int64, b.rng.Window/step+1)
+	dates := make([]string, len(values))
+	last := b.now.Truncate(step)
+	at := func(bar int) time.Time { return last.Add(time.Duration(bar-len(values)+1) * step) }
+
 	b.queries++
-	rows, err := b.app.queries.StatsSignupsByDay(b.ctx, from)
+	rows, err := b.app.queries.StatsSignupsSeries(b.ctx, db.StatsSignupsSeriesParams{StepSeconds: step.Seconds(), FromTs: at(0)})
 	if err != nil {
 		logging.Errorf("admin analytics: signups: %v", err)
+		v.GrowthNote = "Could not load new accounts; check the server log."
+		return
 	}
-	byDay := map[string]int64{}
 	for _, r := range rows {
-		byDay[r.Day.Format("2006-01-02")] = r.Signups
+		if bar := int(r.Bucket.Sub(at(0)) / step); bar < len(values) {
+			values[bar] = r.Signups
+		}
 	}
-	values := make([]int64, 14)
-	dates := make([]string, 14)
-	var some bool
-	for i := range 14 {
-		day := from.Add(time.Duration(i) * 24 * time.Hour)
-		values[i] = byDay[day.Format("2006-01-02")]
-		dates[i] = day.UTC().Format("Mon Jan 2") + " UTC"
-		some = some || values[i] > 0
+	mid := at(len(values) / 2)
+	ticks, label := adminTimeTicks(at(0), mid, last, false), humanize.Moment
+	if per == "day" {
+		ticks = [3]string{at(0).Format("Jan 2"), mid.Format("Jan 2"), last.Format("Jan 2") + " UTC"}
+		label = func(t time.Time) string { return t.Format("Mon Jan 2") + " UTC" }
 	}
-	last := from.Add(13 * 24 * time.Hour).UTC()
-	ticks := [3]string{from.UTC().Format("Jan 2"), from.Add(7 * 24 * time.Hour).UTC().Format("Jan 2"), last.Format("Jan 2") + " UTC"}
-	v.GrowthChart = barsSVG(values, "an-s2", 520, 120, dates, ticks)
-	note := "New accounts per day, last 14 days."
-	if !some {
-		note = "No new accounts in the last 14 days."
+	for i := range dates {
+		dates[i] = label(at(i))
+	}
+	v.GrowthChart = barsSVG(values, "an-s2", 520, 120, dates, ticks, "per "+per)
+	note := fmt.Sprintf("New accounts per %s since %s.", per, dates[0])
+	if len(rows) == 0 {
+		note = fmt.Sprintf("No new accounts since %s.", dates[0])
 	}
 	if b.totals.OK {
 		note += fmt.Sprintf(" %s accounts, %s linked characters in total.", esi.FormatInt(b.totals.Accounts), esi.FormatInt(b.totals.Characters))

@@ -1671,43 +1671,6 @@ func (q *Queries) StatsRegionSweepsByRegions(ctx context.Context, regions []int6
 	return items, nil
 }
 
-const statsSignupsByDay = `-- name: StatsSignupsByDay :many
-
-SELECT date_trunc('day', created_at)::timestamptz AS day, count(*)::bigint AS signups
-FROM users
-WHERE created_at >= $1::timestamptz
-GROUP BY 1 ORDER BY 1
-`
-
-type StatsSignupsByDayRow struct {
-	Day     time.Time `json:"day"`
-	Signups int64     `json:"signups"`
-}
-
-// ---------------------------------------------------------------------
-// Growth, activity and freshness: single aggregate reads over the
-// owning tables, each with an indexed window predicate.
-// ---------------------------------------------------------------------
-func (q *Queries) StatsSignupsByDay(ctx context.Context, fromTs time.Time) ([]StatsSignupsByDayRow, error) {
-	rows, err := q.db.Query(ctx, statsSignupsByDay, fromTs)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []StatsSignupsByDayRow
-	for rows.Next() {
-		var i StatsSignupsByDayRow
-		if err := rows.Scan(&i.Day, &i.Signups); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const statsSignupsCountWindow = `-- name: StatsSignupsCountWindow :one
 SELECT count(*)::bigint AS signups
 FROM users
@@ -1724,6 +1687,49 @@ func (q *Queries) StatsSignupsCountWindow(ctx context.Context, arg StatsSignupsC
 	var signups int64
 	err := row.Scan(&signups)
 	return signups, err
+}
+
+const statsSignupsSeries = `-- name: StatsSignupsSeries :many
+
+SELECT (to_timestamp(floor(extract(epoch FROM created_at) / $1::float8) * $1::float8))::timestamptz AS bucket,
+       count(*)::bigint AS signups
+FROM users
+WHERE created_at >= $2::timestamptz
+GROUP BY 1 ORDER BY 1
+`
+
+type StatsSignupsSeriesParams struct {
+	StepSeconds float64   `json:"step_seconds"`
+	FromTs      time.Time `json:"from_ts"`
+}
+
+type StatsSignupsSeriesRow struct {
+	Bucket  time.Time `json:"bucket"`
+	Signups int64     `json:"signups"`
+}
+
+// ---------------------------------------------------------------------
+// Growth, activity and freshness: single aggregate reads over the
+// owning tables, each with an indexed window predicate.
+// ---------------------------------------------------------------------
+func (q *Queries) StatsSignupsSeries(ctx context.Context, arg StatsSignupsSeriesParams) ([]StatsSignupsSeriesRow, error) {
+	rows, err := q.db.Query(ctx, statsSignupsSeries, arg.StepSeconds, arg.FromTs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StatsSignupsSeriesRow
+	for rows.Next() {
+		var i StatsSignupsSeriesRow
+		if err := rows.Scan(&i.Bucket, &i.Signups); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const statsSlowRoutesHours = `-- name: StatsSlowRoutesHours :many

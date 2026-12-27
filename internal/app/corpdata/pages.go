@@ -3,6 +3,7 @@ package corpdata
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -596,23 +597,11 @@ func (app *mod) handleCorpOrders(w http.ResponseWriter, r *http.Request) {
 // Corporation assets.
 // ---------------------------------------------------------------------------
 
-// corpAssetsView is the Corporation Assets page body (grouping and
-// rows shared with the character Assets page).
+// corpAssetsView is the Corporation Assets page body.
 type corpAssetsView struct {
 	module.CorpViewBase
 	module.CorpSectionState
-	Stacks     int
-	TotalItems int64
-	ItemsText  string // TotalItems, thousands-separated
-	Locations  any
-	// Pick is the location asked for (?loc=), 0 for none: the main
-	// pane then shows the biggest place, and on a phone the directory
-	// is the reader's place (Depth 0).
-	Pick  int64
-	Depth int
-	// Structures names the corporation's own structures by location, the
-	// ones the workbench can open.
-	Structures map[int64]string
+	Page any // the pilot Assets page's body over the corporation's list
 }
 
 func (app *mod) handleCorpAssets(w http.ResponseWriter, r *http.Request) {
@@ -623,55 +612,16 @@ func (app *mod) handleCorpAssets(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		logging.Errorf("corp assets: pick character: %v", err)
 		data.Error = "Could not load corporation data; check the server log."
-		app.deps.Render(ctx, w, http.StatusOK, "corp_assets.html", data)
-		return
-	}
-	if !ok {
-		app.deps.Render(ctx, w, http.StatusOK, "corp_assets.html", data)
-		return
-	}
-	data.CorpOptions = sel.Corps
-
-	view := &corpAssetsView{CorpViewBase: sel.Base}
-	data.CorpAssets = view
-
-	var items []esi.Asset
-	view.CorpSectionState = app.deps.CorpSection(ctx, sel.Active.CharacterID, esi.SnapCorpAssets, &items)
-	if !view.Loaded {
-		app.deps.Render(ctx, w, http.StatusOK, "corp_assets.html", data)
-		return
-	}
-
-	view.Stacks = len(items)
-	for _, it := range items {
-		view.TotalItems += it.Quantity
-	}
-	view.ItemsText = esi.FormatInt(view.TotalItems)
-	if loc, err := strconv.ParseInt(r.URL.Query().Get("loc"), 10, 64); err == nil && loc > 0 {
-		view.Pick, view.Depth = loc, 1
-	}
-
-	// Player-given singleton names (worker-warmed) override type
-	// names; the corp's own structures title their locations.
-	// The lookup is batched over this page's item IDs only.
-	overrides := make(map[int64]string)
-	if len(items) > 0 {
-		itemIDs := make([]int64, 0, len(items))
-		for _, it := range items {
-			itemIDs = append(itemIDs, it.ItemID)
-		}
-		if rows, err := app.queries.ListItemNamesByIDs(ctx, itemIDs); err != nil {
-			logging.Errorf("corp assets: list item names: %v", err)
-		} else {
-			for _, row := range rows {
-				overrides[row.ItemID] = row.Name
-			}
+	} else if ok {
+		data.CorpOptions = sel.Corps
+		view := &corpAssetsView{CorpViewBase: sel.Base}
+		data.CorpAssets = view
+		var list json.RawMessage // the page reads the list itself when it has to
+		view.CorpSectionState = app.deps.CorpSection(ctx, sel.Active.CharacterID, esi.SnapCorpAssets, &list)
+		if view.Loaded {
+			view.Page = app.deps.CorpAssets(ctx, sel.Active, sel.Base, r.URL.Query())
 		}
 	}
-	view.Structures = app.deps.CorpStructureNames(ctx, sel.Active.CharacterID)
-
-	view.Locations = app.deps.AssetLocations(ctx, items, view.Structures, overrides)
-
 	app.deps.Render(ctx, w, http.StatusOK, "corp_assets.html", data)
 }
 

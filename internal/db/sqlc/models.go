@@ -288,6 +288,7 @@ type AssetItemValue struct {
 	PriceTier       string       `json:"price_tier"`
 	PriceAsof       sql.NullTime `json:"price_asof"`
 	ComputedAt      time.Time    `json:"computed_at"`
+	Hangar          string       `json:"hangar"`
 }
 
 type AssetLocationValue struct {

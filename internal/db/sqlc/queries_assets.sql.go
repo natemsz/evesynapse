@@ -11,7 +11,7 @@ import (
 )
 
 const countAssetItemValueDivisions = `-- name: CountAssetItemValueDivisions :many
-SELECT division, COUNT(*)::bigint AS row_count
+SELECT division, hangar, COUNT(*)::bigint AS row_count
 FROM asset_item_values
 WHERE user_id = $1
   AND character_id = ANY($2::bigint[])
@@ -23,7 +23,7 @@ WHERE user_id = $1
        AND $4::bigint = ANY(ancestor_ids)
        AND NOT (parent_item_id = $4::bigint AND NOT is_ship AND has_children))
   )
-GROUP BY division
+GROUP BY division, hangar
 `
 
 type CountAssetItemValueDivisionsParams struct {
@@ -35,6 +35,7 @@ type CountAssetItemValueDivisionsParams struct {
 
 type CountAssetItemValueDivisionsRow struct {
 	Division string `json:"division"`
+	Hangar   string `json:"hangar"`
 	RowCount int64  `json:"row_count"`
 }
 
@@ -52,7 +53,7 @@ func (q *Queries) CountAssetItemValueDivisions(ctx context.Context, arg CountAss
 	var items []CountAssetItemValueDivisionsRow
 	for rows.Next() {
 		var i CountAssetItemValueDivisionsRow
-		if err := rows.Scan(&i.Division, &i.RowCount); err != nil {
+		if err := rows.Scan(&i.Division, &i.Hangar, &i.RowCount); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -61,17 +62,6 @@ func (q *Queries) CountAssetItemValueDivisions(ctx context.Context, arg CountAss
 		return nil, err
 	}
 	return items, nil
-}
-
-const countAssetItemValuesByUser = `-- name: CountAssetItemValuesByUser :one
-SELECT COUNT(*) FROM asset_item_values WHERE user_id = $1
-`
-
-func (q *Queries) CountAssetItemValuesByUser(ctx context.Context, userID int64) (int64, error) {
-	row := q.db.QueryRow(ctx, countAssetItemValuesByUser, userID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
 }
 
 const deleteAssetItemValuesExcept = `-- name: DeleteAssetItemValuesExcept :exec
@@ -178,6 +168,36 @@ func (q *Queries) DeleteBlueprintBuildableExcept(ctx context.Context, arg Delete
 	return err
 }
 
+const deleteUnownedAssetValues = `-- name: DeleteUnownedAssetValues :execrows
+WITH gone AS (
+    SELECT o.user_id, o.character_id
+    FROM (SELECT DISTINCT user_id, character_id FROM asset_location_values) o
+    WHERE NOT EXISTS (
+        SELECT 1 FROM characters c WHERE c.user_id = o.user_id AND c.character_id = o.character_id
+    ) AND NOT EXISTS (
+        SELECT 1 FROM characters c
+        JOIN character_corporations cc ON cc.character_id = c.character_id
+        JOIN character_snapshots s ON s.character_id = c.character_id AND s.kind = $1
+        WHERE c.user_id = o.user_id AND cc.corporation_id = o.character_id
+    )
+), items AS (
+    DELETE FROM asset_item_values v USING gone g
+    WHERE v.user_id = g.user_id AND v.character_id = g.character_id
+)
+DELETE FROM asset_location_values v USING gone g
+WHERE v.user_id = g.user_id AND v.character_id = g.character_id
+`
+
+// Forgets the stored rows of whoever an account no longer reads: a pilot
+// that left it, or a corporation none of its pilots holds the asset list of.
+func (q *Queries) DeleteUnownedAssetValues(ctx context.Context, corpAssetsKind string) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUnownedAssetValues, corpAssetsKind)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const findAssetItemValueRank = `-- name: FindAssetItemValueRank :one
 WITH ranked AS (
     SELECT item_id,
@@ -216,7 +236,7 @@ WITH ranked AS (
            AND $8::bigint = ANY(ancestor_ids)
            AND NOT (parent_item_id = $8::bigint AND NOT is_ship AND has_children))
       )
-      AND ($9::text = 'all' OR division = $9::text)
+      AND ($9::text = 'all' OR $9::text IN (division, hangar))
 )
 SELECT rn FROM ranked WHERE item_id = $1::bigint LIMIT 1
 `
@@ -259,7 +279,8 @@ SELECT user_id, character_id, item_id, location_id, location_type,
        est_value, value_buy, has_value, has_buy,
        inside_est_value, inside_value_buy, inside_volume, inside_stacks, inside_unpriced,
        sub_slots, high_slots, mid_slots, low_slots, rig_slots, cargo_stacks,
-       price_tier, price_asof, computed_at
+       price_tier, price_asof, computed_at,
+       hangar
 FROM asset_item_values
 WHERE user_id = $1
   AND character_id = ANY($2::bigint[])
@@ -317,6 +338,7 @@ func (q *Queries) GetAssetItemValueByItem(ctx context.Context, arg GetAssetItemV
 		&i.PriceTier,
 		&i.PriceAsof,
 		&i.ComputedAt,
+		&i.Hangar,
 	)
 	return i, err
 }
@@ -441,7 +463,8 @@ func (q *Queries) ListAbyssalResultingTypeIDs(ctx context.Context, typeIds []int
 
 const listAssetCanCards = `-- name: ListAssetCanCards :many
 SELECT item_id, character_id, location_id, name, type_name,
-       inside_stacks, inside_est_value, inside_value_buy
+       inside_stacks, inside_est_value, inside_value_buy,
+       hangar
 FROM asset_item_values
 WHERE user_id = $1
   AND character_id = ANY($2::bigint[])
@@ -449,6 +472,7 @@ WHERE user_id = $1
   AND NOT is_ship
   AND has_children
   AND parent_item_id = $4::bigint
+  AND ($5::text = '' OR hangar = $5::text)
 ORDER BY name ASC, item_id ASC
 `
 
@@ -457,6 +481,7 @@ type ListAssetCanCardsParams struct {
 	CharacterIds []int64 `json:"character_ids"`
 	LocationID   int64   `json:"location_id"`
 	CanID        int64   `json:"can_id"`
+	Hangar       string  `json:"hangar"`
 }
 
 type ListAssetCanCardsRow struct {
@@ -468,6 +493,7 @@ type ListAssetCanCardsRow struct {
 	InsideStacks   int32   `json:"inside_stacks"`
 	InsideEstValue float64 `json:"inside_est_value"`
 	InsideValueBuy float64 `json:"inside_value_buy"`
+	Hangar         string  `json:"hangar"`
 }
 
 func (q *Queries) ListAssetCanCards(ctx context.Context, arg ListAssetCanCardsParams) ([]ListAssetCanCardsRow, error) {
@@ -476,6 +502,7 @@ func (q *Queries) ListAssetCanCards(ctx context.Context, arg ListAssetCanCardsPa
 		arg.CharacterIds,
 		arg.LocationID,
 		arg.CanID,
+		arg.Hangar,
 	)
 	if err != nil {
 		return nil, err
@@ -493,6 +520,7 @@ func (q *Queries) ListAssetCanCards(ctx context.Context, arg ListAssetCanCardsPa
 			&i.InsideStacks,
 			&i.InsideEstValue,
 			&i.InsideValueBuy,
+			&i.Hangar,
 		); err != nil {
 			return nil, err
 		}
@@ -549,7 +577,8 @@ SELECT user_id, character_id, item_id, location_id, location_type,
        est_value, value_buy, has_value, has_buy,
        inside_est_value, inside_value_buy, inside_volume, inside_stacks, inside_unpriced,
        sub_slots, high_slots, mid_slots, low_slots, rig_slots, cargo_stacks,
-       price_tier, price_asof, computed_at
+       price_tier, price_asof, computed_at,
+       hangar
 FROM asset_item_values
 WHERE user_id = $1
   AND character_id = ANY($2::bigint[])
@@ -561,7 +590,7 @@ WHERE user_id = $1
        AND $4::bigint = ANY(ancestor_ids)
        AND NOT (parent_item_id = $4::bigint AND NOT is_ship AND has_children))
   )
-  AND ($5::text = 'all' OR division = $5::text)
+  AND ($5::text = 'all' OR $5::text IN (division, hangar))
 ORDER BY
     CASE WHEN $6::text = 'value' THEN
         (CASE WHEN $7::bool THEN has_buy ELSE has_value END)
@@ -661,6 +690,7 @@ func (q *Queries) ListAssetItemValuesPage(ctx context.Context, arg ListAssetItem
 			&i.PriceTier,
 			&i.PriceAsof,
 			&i.ComputedAt,
+			&i.Hangar,
 		); err != nil {
 			return nil, err
 		}
@@ -672,15 +702,21 @@ func (q *Queries) ListAssetItemValuesPage(ctx context.Context, arg ListAssetItem
 	return items, nil
 }
 
-const listAssetLocationValuesByUser = `-- name: ListAssetLocationValuesByUser :many
+const listAssetLocationValues = `-- name: ListAssetLocationValues :many
 SELECT user_id, character_id, location_id, location_type,
        est_value, value_buy, priced_stacks, total_stacks, total_items, ships, volume, computed_at
 FROM asset_location_values
 WHERE user_id = $1
+  AND character_id = ANY($2::bigint[])
 ORDER BY location_id, character_id
 `
 
-type ListAssetLocationValuesByUserRow struct {
+type ListAssetLocationValuesParams struct {
+	UserID       int64   `json:"user_id"`
+	CharacterIds []int64 `json:"character_ids"`
+}
+
+type ListAssetLocationValuesRow struct {
 	UserID       int64     `json:"user_id"`
 	CharacterID  int64     `json:"character_id"`
 	LocationID   int64     `json:"location_id"`
@@ -695,15 +731,16 @@ type ListAssetLocationValuesByUserRow struct {
 	ComputedAt   time.Time `json:"computed_at"`
 }
 
-func (q *Queries) ListAssetLocationValuesByUser(ctx context.Context, userID int64) ([]ListAssetLocationValuesByUserRow, error) {
-	rows, err := q.db.Query(ctx, listAssetLocationValuesByUser, userID)
+// The places of some of an account's characters or corporations.
+func (q *Queries) ListAssetLocationValues(ctx context.Context, arg ListAssetLocationValuesParams) ([]ListAssetLocationValuesRow, error) {
+	rows, err := q.db.Query(ctx, listAssetLocationValues, arg.UserID, arg.CharacterIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListAssetLocationValuesByUserRow
+	var items []ListAssetLocationValuesRow
 	for rows.Next() {
-		var i ListAssetLocationValuesByUserRow
+		var i ListAssetLocationValuesRow
 		if err := rows.Scan(
 			&i.UserID,
 			&i.CharacterID,
@@ -955,7 +992,7 @@ func (q *Queries) ListUserTopAssetLocations(ctx context.Context, arg ListUserTop
 
 const upsertAssetItemValuesBatch = `-- name: UpsertAssetItemValuesBatch :exec
 INSERT INTO asset_item_values (
-    user_id, character_id, item_id, location_id, location_type,
+    user_id, character_id, item_id, location_id, location_type, hangar,
     division, parent_item_id, ancestor_ids, has_children,
     type_id, group_id, category_id, meta_group,
     is_ship, is_singleton, is_blueprint_copy, is_abyssal, assembled,
@@ -971,6 +1008,7 @@ SELECT
     t.item_id,
     t.location_id,
     t.location_type,
+    t.hangar,
     t.division,
     t.parent_item_id,
     CASE WHEN t.ancestor_csv = '' THEN '{}'::bigint[] ELSE string_to_array(t.ancestor_csv, ',')::bigint[] END,
@@ -1011,44 +1049,46 @@ FROM (
         unnest($4::bigint[]) AS item_id,
         unnest($5::bigint[]) AS location_id,
         unnest($6::text[]) AS location_type,
-        unnest($7::text[]) AS division,
-        unnest($8::bigint[]) AS parent_item_id,
-        unnest($9::text[]) AS ancestor_csv,
-        unnest($10::bool[]) AS has_children,
-        unnest($11::bigint[]) AS type_id,
-        unnest($12::bigint[]) AS group_id,
-        unnest($13::bigint[]) AS category_id,
-        unnest($14::int[]) AS meta_group,
-        unnest($15::bool[]) AS is_ship,
-        unnest($16::bool[]) AS is_singleton,
-        unnest($17::bool[]) AS is_blueprint_copy,
-        unnest($18::bool[]) AS is_abyssal,
-        unnest($19::bool[]) AS assembled,
-        unnest($20::text[]) AS name,
-        unnest($21::text[]) AS type_name,
-        unnest($22::bigint[]) AS quantity,
-        unnest($23::float8[]) AS volume,
-        unnest($24::float8[]) AS est_value,
-        unnest($25::float8[]) AS value_buy,
-        unnest($26::bool[]) AS has_value,
-        unnest($27::bool[]) AS has_buy,
-        unnest($28::float8[]) AS inside_est_value,
-        unnest($29::float8[]) AS inside_value_buy,
-        unnest($30::float8[]) AS inside_volume,
-        unnest($31::int[]) AS inside_stacks,
-        unnest($32::int[]) AS inside_unpriced,
-        unnest($33::int[]) AS sub_slots,
-        unnest($34::int[]) AS high_slots,
-        unnest($35::int[]) AS mid_slots,
-        unnest($36::int[]) AS low_slots,
-        unnest($37::int[]) AS rig_slots,
-        unnest($38::int[]) AS cargo_stacks,
-        unnest($39::text[]) AS price_tier,
-        unnest($40::bigint[]) AS price_asof_unix
+        unnest($7::text[]) AS hangar,
+        unnest($8::text[]) AS division,
+        unnest($9::bigint[]) AS parent_item_id,
+        unnest($10::text[]) AS ancestor_csv,
+        unnest($11::bool[]) AS has_children,
+        unnest($12::bigint[]) AS type_id,
+        unnest($13::bigint[]) AS group_id,
+        unnest($14::bigint[]) AS category_id,
+        unnest($15::int[]) AS meta_group,
+        unnest($16::bool[]) AS is_ship,
+        unnest($17::bool[]) AS is_singleton,
+        unnest($18::bool[]) AS is_blueprint_copy,
+        unnest($19::bool[]) AS is_abyssal,
+        unnest($20::bool[]) AS assembled,
+        unnest($21::text[]) AS name,
+        unnest($22::text[]) AS type_name,
+        unnest($23::bigint[]) AS quantity,
+        unnest($24::float8[]) AS volume,
+        unnest($25::float8[]) AS est_value,
+        unnest($26::float8[]) AS value_buy,
+        unnest($27::bool[]) AS has_value,
+        unnest($28::bool[]) AS has_buy,
+        unnest($29::float8[]) AS inside_est_value,
+        unnest($30::float8[]) AS inside_value_buy,
+        unnest($31::float8[]) AS inside_volume,
+        unnest($32::int[]) AS inside_stacks,
+        unnest($33::int[]) AS inside_unpriced,
+        unnest($34::int[]) AS sub_slots,
+        unnest($35::int[]) AS high_slots,
+        unnest($36::int[]) AS mid_slots,
+        unnest($37::int[]) AS low_slots,
+        unnest($38::int[]) AS rig_slots,
+        unnest($39::int[]) AS cargo_stacks,
+        unnest($40::text[]) AS price_tier,
+        unnest($41::bigint[]) AS price_asof_unix
 ) AS t
 ON CONFLICT (user_id, character_id, item_id) DO UPDATE SET
     location_id       = EXCLUDED.location_id,
     location_type     = EXCLUDED.location_type,
+    hangar            = EXCLUDED.hangar,
     division          = EXCLUDED.division,
     parent_item_id    = EXCLUDED.parent_item_id,
     ancestor_ids      = EXCLUDED.ancestor_ids,
@@ -1084,7 +1124,8 @@ ON CONFLICT (user_id, character_id, item_id) DO UPDATE SET
     price_tier        = EXCLUDED.price_tier,
     price_asof        = EXCLUDED.price_asof,
     computed_at       = EXCLUDED.computed_at
-WHERE (asset_item_values.location_id, asset_item_values.location_type, asset_item_values.division,
+WHERE (asset_item_values.location_id, asset_item_values.location_type,
+       asset_item_values.hangar, asset_item_values.division,
        asset_item_values.parent_item_id, asset_item_values.ancestor_ids, asset_item_values.has_children,
        asset_item_values.type_id, asset_item_values.group_id, asset_item_values.category_id,
        asset_item_values.meta_group, asset_item_values.is_ship, asset_item_values.is_singleton,
@@ -1097,7 +1138,8 @@ WHERE (asset_item_values.location_id, asset_item_values.location_type, asset_ite
        asset_item_values.rig_slots, asset_item_values.cargo_stacks, asset_item_values.price_tier,
        asset_item_values.price_asof)
   IS DISTINCT FROM
-      (EXCLUDED.location_id, EXCLUDED.location_type, EXCLUDED.division,
+      (EXCLUDED.location_id, EXCLUDED.location_type,
+       EXCLUDED.hangar, EXCLUDED.division,
        EXCLUDED.parent_item_id, EXCLUDED.ancestor_ids, EXCLUDED.has_children,
        EXCLUDED.type_id, EXCLUDED.group_id, EXCLUDED.category_id,
        EXCLUDED.meta_group, EXCLUDED.is_ship, EXCLUDED.is_singleton,
@@ -1118,6 +1160,7 @@ type UpsertAssetItemValuesBatchParams struct {
 	ItemIds           []int64   `json:"item_ids"`
 	LocationIds       []int64   `json:"location_ids"`
 	LocationTypes     []string  `json:"location_types"`
+	Hangars           []string  `json:"hangars"`
 	Divisions         []string  `json:"divisions"`
 	ParentItemIds     []int64   `json:"parent_item_ids"`
 	AncestorCsvs      []string  `json:"ancestor_csvs"`
@@ -1164,6 +1207,7 @@ func (q *Queries) UpsertAssetItemValuesBatch(ctx context.Context, arg UpsertAsse
 		arg.ItemIds,
 		arg.LocationIds,
 		arg.LocationTypes,
+		arg.Hangars,
 		arg.Divisions,
 		arg.ParentItemIds,
 		arg.AncestorCsvs,

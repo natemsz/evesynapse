@@ -28,11 +28,13 @@ ON CONFLICT (user_id, character_id, location_id) DO UPDATE SET
 DELETE FROM asset_location_values
 WHERE user_id = sqlc.arg(user_id) AND character_id = sqlc.arg(character_id);
 
--- name: ListAssetLocationValuesByUser :many
+-- name: ListAssetLocationValues :many
+-- The places of some of an account's characters or corporations.
 SELECT user_id, character_id, location_id, location_type,
        est_value, value_buy, priced_stacks, total_stacks, total_items, ships, volume, computed_at
 FROM asset_location_values
 WHERE user_id = sqlc.arg(user_id)
+  AND character_id = ANY(sqlc.arg(character_ids)::bigint[])
 ORDER BY location_id, character_id;
 
 -- The account's most valuable places, summed over its characters,
@@ -191,7 +193,7 @@ WHERE resulting_type_id = ANY(sqlc.arg(type_ids)::bigint[]);
 
 -- name: UpsertAssetItemValuesBatch :exec
 INSERT INTO asset_item_values (
-    user_id, character_id, item_id, location_id, location_type,
+    user_id, character_id, item_id, location_id, location_type, hangar,
     division, parent_item_id, ancestor_ids, has_children,
     type_id, group_id, category_id, meta_group,
     is_ship, is_singleton, is_blueprint_copy, is_abyssal, assembled,
@@ -207,6 +209,7 @@ SELECT
     t.item_id,
     t.location_id,
     t.location_type,
+    t.hangar,
     t.division,
     t.parent_item_id,
     CASE WHEN t.ancestor_csv = '' THEN '{}'::bigint[] ELSE string_to_array(t.ancestor_csv, ',')::bigint[] END,
@@ -247,6 +250,7 @@ FROM (
         unnest(sqlc.arg(item_ids)::bigint[]) AS item_id,
         unnest(sqlc.arg(location_ids)::bigint[]) AS location_id,
         unnest(sqlc.arg(location_types)::text[]) AS location_type,
+        unnest(sqlc.arg(hangars)::text[]) AS hangar,
         unnest(sqlc.arg(divisions)::text[]) AS division,
         unnest(sqlc.arg(parent_item_ids)::bigint[]) AS parent_item_id,
         unnest(sqlc.arg(ancestor_csvs)::text[]) AS ancestor_csv,
@@ -285,6 +289,7 @@ FROM (
 ON CONFLICT (user_id, character_id, item_id) DO UPDATE SET
     location_id       = EXCLUDED.location_id,
     location_type     = EXCLUDED.location_type,
+    hangar            = EXCLUDED.hangar,
     division          = EXCLUDED.division,
     parent_item_id    = EXCLUDED.parent_item_id,
     ancestor_ids      = EXCLUDED.ancestor_ids,
@@ -322,7 +327,8 @@ ON CONFLICT (user_id, character_id, item_id) DO UPDATE SET
     computed_at       = EXCLUDED.computed_at
 -- A row whose contents did not change is left as it is: a fold rewrites
 -- only what moved.
-WHERE (asset_item_values.location_id, asset_item_values.location_type, asset_item_values.division,
+WHERE (asset_item_values.location_id, asset_item_values.location_type,
+       asset_item_values.hangar, asset_item_values.division,
        asset_item_values.parent_item_id, asset_item_values.ancestor_ids, asset_item_values.has_children,
        asset_item_values.type_id, asset_item_values.group_id, asset_item_values.category_id,
        asset_item_values.meta_group, asset_item_values.is_ship, asset_item_values.is_singleton,
@@ -335,7 +341,8 @@ WHERE (asset_item_values.location_id, asset_item_values.location_type, asset_ite
        asset_item_values.rig_slots, asset_item_values.cargo_stacks, asset_item_values.price_tier,
        asset_item_values.price_asof)
   IS DISTINCT FROM
-      (EXCLUDED.location_id, EXCLUDED.location_type, EXCLUDED.division,
+      (EXCLUDED.location_id, EXCLUDED.location_type,
+       EXCLUDED.hangar, EXCLUDED.division,
        EXCLUDED.parent_item_id, EXCLUDED.ancestor_ids, EXCLUDED.has_children,
        EXCLUDED.type_id, EXCLUDED.group_id, EXCLUDED.category_id,
        EXCLUDED.meta_group, EXCLUDED.is_ship, EXCLUDED.is_singleton,
@@ -359,9 +366,6 @@ WHERE user_id = sqlc.arg(user_id)
 -- name: DeleteAssetItemValuesForCharacter :exec
 DELETE FROM asset_item_values
 WHERE user_id = sqlc.arg(user_id) AND character_id = sqlc.arg(character_id);
-
--- name: CountAssetItemValuesByUser :one
-SELECT COUNT(*) FROM asset_item_values WHERE user_id = sqlc.arg(user_id);
 
 -- name: ListAssetItemValueCharactersIn :many
 -- Which of these characters have stored per-item rows: one index probe
@@ -399,7 +403,8 @@ SELECT user_id, character_id, item_id, location_id, location_type,
        est_value, value_buy, has_value, has_buy,
        inside_est_value, inside_value_buy, inside_volume, inside_stacks, inside_unpriced,
        sub_slots, high_slots, mid_slots, low_slots, rig_slots, cargo_stacks,
-       price_tier, price_asof, computed_at
+       price_tier, price_asof, computed_at,
+       hangar
 FROM asset_item_values
 WHERE user_id = sqlc.arg(user_id)
   AND character_id = ANY(sqlc.arg(character_ids)::bigint[])
@@ -408,7 +413,8 @@ LIMIT 1;
 
 -- name: ListAssetCanCards :many
 SELECT item_id, character_id, location_id, name, type_name,
-       inside_stacks, inside_est_value, inside_value_buy
+       inside_stacks, inside_est_value, inside_value_buy,
+       hangar
 FROM asset_item_values
 WHERE user_id = sqlc.arg(user_id)
   AND character_id = ANY(sqlc.arg(character_ids)::bigint[])
@@ -416,10 +422,11 @@ WHERE user_id = sqlc.arg(user_id)
   AND NOT is_ship
   AND has_children
   AND parent_item_id = sqlc.arg(can_id)::bigint
+  AND (sqlc.arg(hangar)::text = '' OR hangar = sqlc.arg(hangar)::text)
 ORDER BY name ASC, item_id ASC;
 
 -- name: CountAssetItemValueDivisions :many
-SELECT division, COUNT(*)::bigint AS row_count
+SELECT division, hangar, COUNT(*)::bigint AS row_count
 FROM asset_item_values
 WHERE user_id = sqlc.arg(user_id)
   AND character_id = ANY(sqlc.arg(character_ids)::bigint[])
@@ -431,7 +438,7 @@ WHERE user_id = sqlc.arg(user_id)
        AND sqlc.arg(can_id)::bigint = ANY(ancestor_ids)
        AND NOT (parent_item_id = sqlc.arg(can_id)::bigint AND NOT is_ship AND has_children))
   )
-GROUP BY division;
+GROUP BY division, hangar;
 
 -- name: ListAssetItemValuesPage :many
 SELECT user_id, character_id, item_id, location_id, location_type,
@@ -442,7 +449,8 @@ SELECT user_id, character_id, item_id, location_id, location_type,
        est_value, value_buy, has_value, has_buy,
        inside_est_value, inside_value_buy, inside_volume, inside_stacks, inside_unpriced,
        sub_slots, high_slots, mid_slots, low_slots, rig_slots, cargo_stacks,
-       price_tier, price_asof, computed_at
+       price_tier, price_asof, computed_at,
+       hangar
 FROM asset_item_values
 WHERE user_id = sqlc.arg(user_id)
   AND character_id = ANY(sqlc.arg(character_ids)::bigint[])
@@ -454,7 +462,7 @@ WHERE user_id = sqlc.arg(user_id)
        AND sqlc.arg(can_id)::bigint = ANY(ancestor_ids)
        AND NOT (parent_item_id = sqlc.arg(can_id)::bigint AND NOT is_ship AND has_children))
   )
-  AND (sqlc.arg(tab)::text = 'all' OR division = sqlc.arg(tab)::text)
+  AND (sqlc.arg(tab)::text = 'all' OR sqlc.arg(tab)::text IN (division, hangar))
 ORDER BY
     CASE WHEN sqlc.arg(sort_by)::text = 'value' THEN
         (CASE WHEN sqlc.arg(buy_basis)::bool THEN has_buy ELSE has_value END)
@@ -517,6 +525,27 @@ WITH ranked AS (
            AND sqlc.arg(can_id)::bigint = ANY(ancestor_ids)
            AND NOT (parent_item_id = sqlc.arg(can_id)::bigint AND NOT is_ship AND has_children))
       )
-      AND (sqlc.arg(tab)::text = 'all' OR division = sqlc.arg(tab)::text)
+      AND (sqlc.arg(tab)::text = 'all' OR sqlc.arg(tab)::text IN (division, hangar))
 )
 SELECT rn FROM ranked WHERE item_id = sqlc.arg(target_item_id)::bigint LIMIT 1;
+
+-- name: DeleteUnownedAssetValues :execrows
+-- Forgets the stored rows of whoever an account no longer reads: a pilot
+-- that left it, or a corporation none of its pilots holds the asset list of.
+WITH gone AS (
+    SELECT o.user_id, o.character_id
+    FROM (SELECT DISTINCT user_id, character_id FROM asset_location_values) o
+    WHERE NOT EXISTS (
+        SELECT 1 FROM characters c WHERE c.user_id = o.user_id AND c.character_id = o.character_id
+    ) AND NOT EXISTS (
+        SELECT 1 FROM characters c
+        JOIN character_corporations cc ON cc.character_id = c.character_id
+        JOIN character_snapshots s ON s.character_id = c.character_id AND s.kind = sqlc.arg(corp_assets_kind)
+        WHERE c.user_id = o.user_id AND cc.corporation_id = o.character_id
+    )
+), items AS (
+    DELETE FROM asset_item_values v USING gone g
+    WHERE v.user_id = g.user_id AND v.character_id = g.character_id
+)
+DELETE FROM asset_location_values v USING gone g
+WHERE v.user_id = g.user_id AND v.character_id = g.character_id;

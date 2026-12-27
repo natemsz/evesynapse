@@ -1,5 +1,5 @@
-/* EveSynapse: the Assets page. Only what is unique to this page
-   lives here: the page head, the toolbar, the container strip, the
+/* EveSynapse: the Assets pages, a pilot's and a corporation's. Only
+   what is unique to them lives here: the page head, the toolbar, the container strip, the
    matrix table and the narrow-console content forms. Where the
    panes go and when they collapse is the layout framework's
    console (layout.css); the shared row patterns (directory rows,

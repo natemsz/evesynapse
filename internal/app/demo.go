@@ -322,13 +322,10 @@ func (app *Application) demoSeedPresent(ctx context.Context) bool {
 			return false
 		}
 	}
-	// A seed from before per-item stored asset rows has
-	// no rows in asset_item_values and no seeded abyssal asset: seed
-	// again to gain them.
-	if n, err := app.queries.CountAssetItemValuesByUser(ctx, app.demoUserID(ctx)); err != nil || n == 0 {
-		return false
-	}
-	return true
+	// A seed from before the corporation's asset rows has none in
+	// asset_item_values: seed again to gain them.
+	held, err := app.queries.HasAssetItemValuesForCharacter(ctx, db.HasAssetItemValuesForCharacterParams{UserID: app.demoUserID(ctx), CharacterID: demoCorpID})
+	return err == nil && held
 }
 
 // handleDemoSignIn is GET /auth/demo: the landing page's Try it

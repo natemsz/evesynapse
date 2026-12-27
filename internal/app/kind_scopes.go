@@ -76,6 +76,7 @@ var kindScopes = map[string]string{
 	esi.SnapCorpMemberTracking: "esi-corporations.track_members.v1",
 	esi.SnapCorpWallets:        "esi-wallet.read_corporation_wallets.v1",
 	esi.SnapCorpOrders:         "esi-markets.read_corporation_orders.v1",
+	esi.SnapCorpDivisions:      "esi-corporations.read_divisions.v1",
 	esi.SnapCorpAssets:         "esi-assets.read_corporation_assets.v1",
 	esi.SnapCorpStructures:     "esi-corporations.read_structures.v1",
 	esi.SnapCorpKillmails:      "esi-killmails.read_corporation_killmails.v1",

@@ -177,6 +177,33 @@ func TestBattlesLeaveOutPrivateKillsAndAwoxes(t *testing.T) {
 	}
 }
 
+// TestPastIsRebuiltAcrossMidnight: walking the past again takes an awox out of
+// a report made with it, also where neither day has a battle's kills alone.
+func TestPastIsRebuiltAcrossMidnight(t *testing.T) {
+	app, conn, q := buildCorpTestApp(t, nil)
+	ctx := context.Background()
+	day := time.Now().UTC().Truncate(24 * time.Hour).Add(-48 * time.Hour)
+	aFight(t, app, 1, 1, day.Add(-3*time.Minute))
+	if _, err := app.ingestKill(ctx, battleKillJSON(10, day.Add(-2*time.Minute), 4, 1, 2, 101), "h10", nil, "zkill", true, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`UPDATE kills SET awox = false`); err != nil {
+		t.Fatal(err)
+	}
+	app.refreshBattles(ctx, time.Now().UTC().Add(10*time.Minute))
+	id := battleOf(t, q, 1)
+	if b, err := q.GetBattle(ctx, id); err != nil || b.Kills != 8 {
+		t.Fatalf("the old report has %d kills, want 8, %v", b.Kills, err)
+	}
+	past, _ := json.Marshal(battlePast{Format: battleFormat, Next: day, First: day.Add(-24 * time.Hour)})
+	app.putSiteSetting(ctx, siteSettingBattlesPast, string(past))
+	app.backfillBattles(ctx, time.Now().UTC())
+	app.backfillBattles(ctx, time.Now().UTC())
+	if b, err := q.GetBattle(ctx, id); err != nil || b.Kills != 7 || battleOf(t, q, 10) != 0 {
+		t.Errorf("rebuilt, the report has %d kills and the awox is in %d, want 7 and none, %v", b.Kills, battleOf(t, q, 10), err)
+	}
+}
+
 // TestBattlePagesOpenSignedOut: every view of a report, the lists, and
 // the pages that lead to one render for anyone, and the address of a
 // report that joined another leads to the one that stayed.

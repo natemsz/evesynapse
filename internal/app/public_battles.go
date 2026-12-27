@@ -445,12 +445,15 @@ func (app *Application) backfillBattles(ctx context.Context, now time.Time) {
 	} else if p.Next.Before(p.First) {
 		return
 	}
-	if err := app.queries.MarkAwoxKills(ctx, db.MarkAwoxKillsParams{FromTime: p.Next, ToTime: p.Next.Add(24 * time.Hour)}); err != nil {
+	// A day reaches back far enough to hold a battle across midnight whole:
+	// the kills before it, too few to count as a day's own, are a pause apart.
+	from, to := p.Next.Add(-battle.MinKills*battle.MaxGap), p.Next.Add(24*time.Hour)
+	if err := app.queries.MarkAwoxKills(ctx, db.MarkAwoxKillsParams{FromTime: from, ToTime: to}); err != nil {
 		logging.Errorf("battles: mark the awoxes of %s: %v", p.Next.Format(time.DateOnly), err)
 		return
 	}
 	systems, err := app.queries.ListBattleSystemsOfDay(ctx, db.ListBattleSystemsOfDayParams{
-		FromTime: p.Next, ToTime: p.Next.Add(24 * time.Hour), MinKills: battle.MinKills})
+		FromTime: from, ToTime: to, MinKills: battle.MinKills})
 	if err != nil {
 		logging.Errorf("battles: systems of %s: %v", p.Next.Format(time.DateOnly), err)
 		return

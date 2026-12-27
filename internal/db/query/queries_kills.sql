@@ -44,11 +44,11 @@ RETURNING (xmax = 0) AS inserted;
 -- name: MarkAwoxKills :exec
 UPDATE kills k SET awox = m.awox
 FROM (
-    SELECT v.killmail_id, 2 * count(*) FILTER (WHERE CASE WHEN v.victim_alliance_id > 0
+    SELECT v.killmail_id, 2 * count(*) FILTER (WHERE a.character_id > 0 AND CASE WHEN v.victim_alliance_id > 0
             THEN a.alliance_id = v.victim_alliance_id
             ELSE a.alliance_id = 0 AND a.corporation_id = v.victim_corporation_id AND v.victim_corporation_id >= 2000000 END)
-        > count(*) AS awox
-    FROM kills v JOIN kill_attackers a ON a.killmail_id = v.killmail_id AND a.character_id > 0
+        > count(*) FILTER (WHERE a.character_id > 0) AS awox
+    FROM kills v JOIN kill_attackers a ON a.killmail_id = v.killmail_id
     WHERE v.killmail_time >= sqlc.arg(from_time)::timestamptz AND v.killmail_time < sqlc.arg(to_time)::timestamptz
     GROUP BY v.killmail_id
 ) m

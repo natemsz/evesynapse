@@ -7,7 +7,7 @@
 // universe map: zooming out well past the whole system calls leave. It
 // opens flat or in 3D as the reader last had one, but with flat always flat,
 // and then what they switch to is for this visit only. It returns
-// zoomBy(factor), fit() and flip() for that map's buttons and keys.
+// zoomBy(factor), fit() and key(name) for that map's buttons and keys.
 (() => {
   const NS = 'http://www.w3.org/2000/svg', RANGE = 2147483647 / 149597870.7; // AU the scanner reaches
   const TYPES = { 11: ['Temperate', '#7fcf97'], 12: ['Ice', '#b9dcee'], 13: ['Gas', '#b7a2ef'], 2014: ['Oceanic', '#63b9e4'], 2015: ['Lava', '#ee8156'], 2016: ['Barren', '#cbb08a'], 2017: ['Storm', '#8ea3c9'], 2063: ['Plasma', '#e87a9c'], 30889: ['Shattered', '#9aa5b1'] };
@@ -20,6 +20,9 @@
   const secColor = s => `var(--sec-${Math.max(0, Math.round(secShown(s) * 10))})`;
   const au = v => v < 0.1 ? '<0.1' : v < 10 ? v.toFixed(1) : Math.round(v).toString();
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  // The lines of a globe, each a circle a goes around: four of latitude and
+  // the eight of longitude.
+  const GLOBE = [...[-60, -30, 30, 60].map(d => d * Math.PI / 180).map(h => a => [Math.cos(h) * Math.cos(a), Math.sin(h), Math.cos(h) * Math.sin(a)]), ...[0, 1, 2, 3].map(i => i * Math.PI / 4).map(y => a => [Math.cos(a) * Math.cos(y), Math.sin(a), Math.cos(a) * Math.sin(y)])];
   const SAVED = 'evesynapse-system-map-3d';
   const last = () => { try { return localStorage.getItem(SAVED) === '1' ? '3d' : 'flat'; } catch { return 'flat'; } };
   let uid = 0;
@@ -47,7 +50,7 @@
     const ball = el('radialGradient', { id: id + 'ball' }); ball.append(el('stop', { offset: 0, 'stop-color': 'var(--accent)', 'stop-opacity': 0 }), el('stop', { offset: 0.7, 'stop-color': 'var(--accent)', 'stop-opacity': 0.025 }), el('stop', { offset: 1, 'stop-color': 'var(--accent)', 'stop-opacity': 0.13 }));
     defs.append(starFill, ball); svg.append(defs, gGrid, gOrbit, gDrop, gScan, gMark, gLabel);
     const rings = [5, 10, 20, 40, 80].filter(r => r < far * 1.3).map(r => { const e = el('path', { class: 'sm-ring' }), t = el('text', { class: 'sm-au' }, r + ' AU'); gGrid.append(e, t); return { r, e, t }; });
-    const sphere = el('circle', { class: 'sm-ball', fill: `url(#${id}ball)` }), reach = el('path', { class: 'sm-reach' }); gScan.append(sphere, reach);
+    const sphere = el('circle', { class: 'sm-ball', fill: `url(#${id}ball)` }), reach = el('path', { class: 'sm-reach' }), globe = ['is-far', 'is-near'].map(c => el('path', { class: 'sm-globe ' + c })); gScan.append(sphere, ...globe, reach);
     for (const t of things) {
       const g = t.g = el('g', { class: 'sm-mark is-' + t.kind, tabindex: 0, role: 'button', 'aria-label': t.name, 'data-key': t.key }); g.style.setProperty('--c', t.color);
       if (t.kind === 'star') g.append(el('circle', { r: 26, fill: `url(#${id}star)` }));
@@ -67,7 +70,7 @@
     const bar = mk('div', 'sm-bar'), seg = mk('div', 'l-seg'), fit = mk('button', 'btn btn-quiet small sm-reset', 'Reset view'); fit.type = 'button';
     const modes = [['flat', 'Flat'], ['3d', '3D']].map(([k, t]) => { const b = mk('button', k === view ? 'on' : '', t); b.type = 'button'; b.setAttribute('aria-pressed', k === view); b.onclick = () => turn(k); seg.append(b); return [k, b]; });
     const zooms = [['Zoom out', '\u2212', 1 / 1.5], ['Zoom in', '+', 1.5]].map(([l, t, f]) => { const b = mk('button', 'btn btn-quiet small sm-zoom', t); b.type = 'button'; b.setAttribute('aria-label', l); b.onclick = () => zoomBy(f); return b; });
-    bar.append(fit, ...zooms, seg); plot.append(svg, choice); root.append(bar, plot, strip); host.append(root);
+    bar.append(fit, ...zooms, seg); plot.append(svg, choice); root.append(bar, plot, strip); root.tabIndex = -1; host.append(root); // a press on the map gives it the keys
 
     // --- Where a point lands: x to the left and z up, as the game has it ---
     const span = () => Math.min(W, H) / 2 - (W < 500 ? 30 : 42);
@@ -101,13 +104,22 @@
       // What a D-Scan reaches: a ball in 3D, and the circle it cuts level
       // with where it is made, which the flat map bends like everything else.
       gScan.style.opacity = from ? 1 : 0;
-      if (from) { set(sphere, { cx: from.q[0], cy: from.q[1], r: RANGE * perAU(), opacity: tilt }); set(reach, { d: line(Array.from({ length: 120 }, (_, i) => { const a = i / 60 * Math.PI; return place([from.p[0] + Math.cos(a) * RANGE, from.p[1], from.p[2] + Math.sin(a) * RANGE]); })) + 'Z', 'fill-opacity': 0.13 * (1 - tilt) }); }
+      if (from) { set(sphere, { cx: from.q[0], cy: from.q[1], r: RANGE * perAU(), opacity: tilt }); set(reach, { d: line(Array.from({ length: 120 }, (_, i) => { const a = i / 60 * Math.PI; return place([from.p[0] + Math.cos(a) * RANGE, from.p[1], from.p[2] + Math.sin(a) * RANGE]); })) + 'Z', 'fill-opacity': 0.13 * (1 - tilt) }); round(from); }
       // Marks, the nearest last.
       [...things].sort((a, b) => (a === from) - (b === from) || a.q[2] - b.q[2]).forEach((t, i) => { if (gMark.children[i] !== t.g && tilt) gMark.insertBefore(t.g, gMark.children[i] || null); t.g.setAttribute('transform', `translate(${t.q[0].toFixed(1)} ${t.q[1].toFixed(1)})`);
         t.g.classList.toggle('is-from', t === from); t.g.classList.toggle('is-pinned', t === pinned); t.g.classList.toggle('is-out', !!from && t !== from && !inReach(from, t)); t.g.setAttribute('aria-pressed', t === pinned); });
       if (from && gMark.lastChild !== from.g) gMark.append(from.g);
       if (focused && document.activeElement !== focused) focused.focus({ preventScroll: true });
       labels(from);
+    }
+    // The lines around the ball, its far half fainter than its near one.
+    function round(from) {
+      const half = [[], []];
+      if (tilt) for (const ring of GLOBE) {
+        let run, was;
+        for (let i = 0; i <= 60; i++) { const v = ring(i / 30 * Math.PI), q = place(from.p.map((n, j) => n + v[j] * RANGE)), front = +(q[2] >= from.q[2]); run?.push(q); if (front !== was) half[was = front].push(run = [q]); }
+      }
+      half.forEach((runs, i) => set(globe[i], { d: runs.map(line).join(''), opacity: tilt }));
     }
     function labels(from) {
       const fs = parseFloat(getComputedStyle(gLabel).fontSize), boxes = things.map(t => [t.q[0] - t.size - 2, t.q[1] - t.size - 2, t.q[0] + t.size + 2, t.q[1] + t.size + 2]);
@@ -194,6 +206,17 @@
       return { zoom: z, shift: shift.map((v, i) => m[i] + (v - m[i]) * z / zoom) };
     }
     function zoomBy(f) { settle(); const to = zoomed(f); if (to) glide(to, 260); }
+    // The keys of the universe map, here too. True when it took the key.
+    function key(k) {
+      const way = { ArrowLeft: [1, 0], a: [1, 0], ArrowRight: [-1, 0], d: [-1, 0], ArrowUp: [0, 1], w: [0, 1], ArrowDown: [0, -1], s: [0, -1] }[k];
+      if (way) { settle(); glide({ shift: shift.map((v, i) => v + way[i] * 90) }, 180); }
+      else if ('+=e'.includes(k)) zoomBy(1.5);
+      else if ('-_q'.includes(k)) zoomBy(1 / 1.5);
+      else if ('0f'.includes(k)) reset();
+      else if (k === '3') turn(view === '3d' ? 'flat' : '3d');
+      else return false;
+      return true;
+    }
     // 3D turns around what is nearest the middle, wherever that is drawn.
     function pivot() {
       const off = t => Math.hypot(t.q[0] - W / 2, t.q[1] - H / 2), t = things.reduce((a, b) => off(b) < off(a) ? b : a), q = place(t.p);
@@ -241,6 +264,10 @@
     svg.addEventListener('keydown', e => { const t = by.get(e.target.dataset?.key); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pin(t); } if (e.key === 'Escape' && pinned) { e.preventDefault(); pin(pinned); } });
     new ResizeObserver(() => { const opening = !W; W = plot.clientWidth; H = plot.clientHeight; set(svg, { viewBox: `0 0 ${W} ${H}`, width: W, height: H }); if (opening && W) take(home()); draw(); }).observe(plot);
     say();
-    return { zoomBy, fit: () => reset(), flip: () => turn(view === '3d' ? 'flat' : '3d') };
+    // In a modal the keys work wherever its focus is.
+    const modal = !leave && host.closest('.modal-backdrop');
+    const press = e => { if (!root.isConnected) modal.removeEventListener('keydown', press); else if (!e.altKey && !e.ctrlKey && !e.metaKey && key(e.key)) e.preventDefault(); };
+    if (modal) modal.addEventListener('keydown', press);
+    return { zoomBy, fit: () => reset(), key };
   };
 })();

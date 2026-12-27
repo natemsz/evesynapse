@@ -135,7 +135,8 @@ sheet styles only what is special to its content.
   swatches), `systemmap.js` with `systemmap.css` (the map of one
   solar system: `SystemMap(host, sys)` draws it in the modal on the
   system page, and with a third argument, the way out, as the last
-  zoom level of the universe map), and the surface files split out
+  zoom level of the universe map; it opens in 2D or 3D as last left,
+  or always in 2D with a fourth), and the surface files split out
   of app.js. A script only some visits need loads on demand with
   `EveSynapseContent.loadScript(url)`, once per page load. A page
   script gated to one page loads after the shell's first

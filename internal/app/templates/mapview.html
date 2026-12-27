@@ -92,7 +92,7 @@
     <p class="map-status" role="status">{{if .Ready}}Charting New Eden…{{else}}The map is drawn from the static data export, and this server has not imported its star geometry yet. It appears after the next static data update.{{end}}</p>
     <noscript><p class="map-status">The interactive map needs JavaScript. Every region is listed below.</p></noscript>
     {{/* The inside of a system, the last zoom level (systemmap.js). */}}
-    <div class="map-solar" tabindex="-1" data-script="{{.SolarScript}}" hidden></div>
+    <div class="map-solar" data-script="{{.SolarScript}}" hidden></div>
     <div class="map-hint" hidden></div>
     {{/* The brand, faint in a corner of the full-screen map (and
          drawn into every screenshot by map.js), and the screenshot

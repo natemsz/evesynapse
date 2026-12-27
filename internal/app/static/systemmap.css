@@ -1,6 +1,7 @@
 /* The map of a solar system (systemmap.js): in a modal on its page, and the
    last zoom level of the universe map. */
 .sm { position: relative; container-type: inline-size; }
+.sm:focus { outline: none; }
 .sm-plot { position: relative; height: min(35rem, 100cqw, 100dvh - 15rem); min-height: 16rem; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: radial-gradient(circle at 50% 50%, #12151b, #0a0c10 70%); }
 .sm-plot svg { display: block; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 .sm-plot svg.is-over { cursor: pointer !important; }
@@ -11,6 +12,8 @@
 .sm-orbit { fill: none; stroke: #cfd8e6; stroke-width: 1; stroke-linecap: round; }
 .sm-drop { stroke: #fff; stroke-opacity: 0.16; stroke-dasharray: 1 3; }
 .sm-ball { stroke: var(--accent); stroke-opacity: 0.5; }
+.sm-globe { fill: none; stroke: var(--accent); stroke-opacity: 0.24; }
+.sm-globe.is-far { stroke-opacity: 0.08; }
 .sm-reach { fill: var(--accent); stroke: var(--accent); stroke-opacity: 0.4; stroke-dasharray: 3 5; }
 .sm-mark { outline: none; transition: opacity 0.15s; }
 .sm-mark.is-gate .sm-body { fill: #0c0e12; stroke: var(--c); stroke-width: 1.8; }
@@ -55,7 +58,6 @@
 /* As a level of the universe map it fills the stage, and the map's own
    buttons zoom it. */
 .map-solar { position: absolute; inset: 0; z-index: 2; padding: var(--space-2); background: var(--map-space); }
-.map-solar:focus { outline: none; }
 .map-solar[hidden] { display: none; }
 .map-solar .sm { display: flex; flex-direction: column; height: 100%; }
 .map-solar .sm-plot { flex: 1; height: auto; min-height: 0; border: 0; background: none; }

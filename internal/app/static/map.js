@@ -6338,14 +6338,8 @@
     // The keys that mean something inside a system; the region under it
     // must not move meanwhile.
     function solarKey(key) {
-      switch (key) {
-        case "+": case "=": case "e": solar.map.zoomBy(1.5); return true;
-        case "-": case "_": case "q": solar.map.zoomBy(1 / 1.5); return true;
-        case "0": case "f": solar.map.fit(); return true;
-        case "3": solar.map.flip(); return true;
-        case "Escape": if (keysPanel.hidden) leaveSolar(); else toggleKeys(false); return true;
-      }
-      return ["F", "/", "?"].indexOf(key) < 0;
+      if (key === "Escape") { if (keysPanel.hidden) leaveSolar(); else toggleKeys(false); return true; }
+      return solar.map.key(key) || ["F", "/", "?"].indexOf(key) < 0;
     }
     // Keys work anywhere in the map frame but the search box.
     function onKey(e) {

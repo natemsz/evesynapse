@@ -2,13 +2,9 @@ package app
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"slices"
 
-	json "github.com/goccy/go-json"
-	"github.com/jackc/pgx/v5"
-
-	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
 )
@@ -18,10 +14,10 @@ import (
 // is: a station, a structure, a system, or another asset (the ship or
 // container it is inside).
 //
-// The index below arranges one character's snapshot by that
-// containment: every asset knows the place its outermost container
-// sits in, which is what the matrix page (char_assets_matrix.go),
-// the value fold (char_assets_values.go) and the search all file by.
+// The tree below arranges one owner's list by that containment: every
+// asset knows the place its outermost container sits in, which is what
+// the matrix page (char_assets_matrix.go), the value fold
+// (char_assets_values.go) and the search all file by.
 // ---------------------------------------------------------------------------
 
 // assetNestMax bounds how deep containment is followed. EVE's own
@@ -29,28 +25,65 @@ import (
 // or looping snapshot harmless.
 const assetNestMax = 12
 
-// assetIndex is one character's assets arranged by containment.
-type assetIndex struct {
+// assetTree is one owner's assets arranged by containment.
+type assetTree struct {
 	byID     map[int64]esi.Asset
 	children map[int64][]esi.Asset // an asset's id -> the assets directly inside it
-	names    map[int64]string      // type id -> name, as far as local data knows
-	given    map[int64]string      // an asset's id -> the name its owner gave it (ships, containers)
+}
+
+func newAssetTree(items []esi.Asset) assetTree {
+	t := assetTree{byID: make(map[int64]esi.Asset, len(items)), children: map[int64][]esi.Asset{}}
+	for _, it := range items {
+		t.byID[it.ItemID] = it
+	}
+	for _, it := range items {
+		if in, ok := t.holder(it); ok {
+			t.children[in.ItemID] = append(t.children[in.ItemID], it)
+		}
+	}
+	return t
+}
+
+// holder is the asset another one is inside. What is in a station, a
+// system or a structure is inside nothing, even when the list holds the
+// structure as well.
+func (t assetTree) holder(it esi.Asset) (esi.Asset, bool) {
+	switch it.LocationType {
+	case "station", "solar_system", "structure":
+		return esi.Asset{}, false
+	}
+	in, ok := t.byID[it.LocationID]
+	return in, ok && in.ItemID != it.ItemID
+}
+
+// place finds where an asset really is: the location of its
+// outermost container. containers lists what it is inside, outermost
+// first (empty for a top-level asset).
+func (t assetTree) place(it esi.Asset) (locID int64, locType string, containers []esi.Asset) {
+	for range assetNestMax {
+		in, ok := t.holder(it)
+		if !ok {
+			break
+		}
+		containers = append(containers, in)
+		it = in
+	}
+	slices.Reverse(containers)
+	return it.LocationID, it.LocationType, containers
+}
+
+// assetIndex is an asset tree with its names.
+type assetIndex struct {
+	assetTree
+	names map[int64]string // type id -> name, as far as local data knows
+	given map[int64]string // an asset's id -> the name its owner gave it (ships, containers)
 }
 
 func (app *Application) newAssetIndex(ctx context.Context, items []esi.Asset) *assetIndex {
-	ix := &assetIndex{
-		byID:     make(map[int64]esi.Asset, len(items)),
-		children: map[int64][]esi.Asset{},
-	}
+	ix := &assetIndex{assetTree: newAssetTree(items)}
 	typeIDs := make([]int64, 0, len(items))
 	for _, it := range items {
-		ix.byID[it.ItemID] = it
 		typeIDs = append(typeIDs, it.TypeID)
-	}
-	for _, it := range items {
-		if _, inside := ix.byID[it.LocationID]; inside && it.LocationID != it.ItemID {
-			ix.children[it.LocationID] = append(ix.children[it.LocationID], it)
-		}
 	}
 	ix.names = app.esi.CachedTypeNames(ctx, typeIDs)
 	// Player-given names, where the worker has fetched them
@@ -103,22 +136,6 @@ func (ix *assetIndex) label(it esi.Asset) (name, typeName string) {
 	return ix.nameOf(it.TypeID), ""
 }
 
-// place finds where an asset really is: the location of its
-// outermost container. containers lists what it is inside, outermost
-// first (empty for a top-level asset).
-func (ix *assetIndex) place(it esi.Asset) (locID int64, locType string, containers []esi.Asset) {
-	cur := it
-	for range assetNestMax {
-		parent, inside := ix.byID[cur.LocationID]
-		if !inside || parent.ItemID == cur.ItemID {
-			break
-		}
-		containers = append([]esi.Asset{parent}, containers...)
-		cur = parent
-	}
-	return cur.LocationID, cur.LocationType, containers
-}
-
 // inside counts every stack within an asset, at any depth.
 func (ix *assetIndex) inside(it esi.Asset, depth int) int {
 	if depth >= assetNestMax {
@@ -129,21 +146,4 @@ func (ix *assetIndex) inside(it esi.Asset, depth int) int {
 		n += 1 + ix.inside(child, depth+1)
 	}
 	return n
-}
-
-// characterAssets reads one character's stored asset list. ok is
-// false when there is none yet or it cannot be read.
-func (app *Application) characterAssets(ctx context.Context, ch db.Character) (items []esi.Asset, ok bool) {
-	snap, err := app.queries.GetSnapshot(ctx, db.GetSnapshotParams{CharacterID: ch.CharacterID, Kind: esi.SnapAssets})
-	if err != nil {
-		if !errors.Is(err, pgx.ErrNoRows) {
-			logging.Errorf("assets: read snapshot for character %d: %v", ch.CharacterID, err)
-		}
-		return nil, false
-	}
-	if err := json.Unmarshal([]byte(snap.Payload), &items); err != nil {
-		logging.Errorf("assets: decode snapshot for character %d: %v", ch.CharacterID, err)
-		return nil, false
-	}
-	return items, true
 }

@@ -32,6 +32,9 @@ import (
 // loc, tab, can (a drilled-into container), ship (the inspected
 // ship), q (account search) and sort. Saved quick filters
 // (below) store a q/tab/scope triple under a name the user chose.
+//
+// A corporation's assets are the same page over one other owner
+// (asset_owner.go), with its hangars for the divisions.
 // ---------------------------------------------------------------------------
 
 // maxMatrixRows caps one matrix render, the doctrine bound for a
@@ -103,6 +106,7 @@ type assetCanCard struct {
 	TypeName  string
 	Stacks    int // stacks inside, at any depth
 	ValueText string
+	Hangar    string // a corporation's hangar it is in, when every hangar shows
 	Href      string
 	HueClass  string // the card icon box's accent, by position in the strip
 }
@@ -124,6 +128,8 @@ type assetMatrixRow struct {
 	ItemHref  string // a plain stack: the row selects it for the inspector's summary
 	Selected  bool
 	Where     string // search hits: the containment chain, outermost first
+	Place     string // search hits: the station or structure
+	Hangar    string // as assetCanCard.Hangar
 	Note      string // BPC
 	// Loadout chips, for ships holding anything.
 	HasLoadout      bool
@@ -181,6 +187,7 @@ type assetInspector struct {
 	Pip           string
 	PipClass      string
 	OwnerName     string
+	Hangar        string // the corporation's hangar it is in
 	TotalText     string
 	PricedNote    string
 	Sections      []assetSlotSection
@@ -219,6 +226,7 @@ type assetMatrix struct {
 	SecText    string
 	SecTier    int
 	Region     string
+	Workbench  string // opens the corporation's own structure in the loadout workbench
 	Stacks     int64
 	VolumeText string
 	ValueText  string
@@ -253,6 +261,9 @@ type assetSearch struct {
 
 // assetsPageView is the Assets page body.
 type assetsPageView struct {
+	Path      string // the page's address, for the search form
+	Reader    int64  // the pilot a corporation's assets are read through, 0 on a pilot's own page
+	Home      string // the page with nothing picked
 	Loaded    bool
 	Deep      bool // a place, container or search is picked, so a phone shows the main pane instead of the directory
 	Warming   bool
@@ -275,8 +286,41 @@ type assetsPageView struct {
 	BasisBuyHref  string
 }
 
+// assetTab is one entry of the switch over the matrix.
+type assetTab struct{ id, label string }
+
+// pilotAssetTabs divide a pilot's hangar by what is in it.
+var pilotAssetTabs = []assetTab{
+	{"all", "All Assets"},
+	{"ships", "Ship Hangar"},
+	{"items", "Item Hangar"},
+	{"cans", "Station Cans"},
+}
+
+// pilotAssetFrame is the page of a pilot's own assets.
+var pilotAssetFrame = assetFrame{path: "/assets/", tabs: pilotAssetTabs}
+
+// assetFrame is what stays the same across every link of an assets page.
+type assetFrame struct {
+	path   string
+	reader int64            // assetsPageView.Reader
+	tabs   []assetTab       // "all" first
+	places map[int64]string // the corporation's own structures by id
+}
+
+// hangarName is what the page calls a corporation's hangar.
+func (f assetFrame) hangarName(id string) string {
+	for _, t := range f.tabs {
+		if t.id == id {
+			return t.label
+		}
+	}
+	return ""
+}
+
 // assetPageState is the parsed query-string state of the page.
 type assetPageState struct {
+	assetFrame
 	scopeAll bool
 	scopeIDs []int64 // the selected characters, in account order, when not scopeAll
 	loc      string  // "", "all", or a location id
@@ -318,26 +362,91 @@ func (st assetPageState) scopeParam() string {
 	return module.JoinIDs(st.scopeIDs)
 }
 
-var assetTabs = []struct{ id, label string }{
-	{"all", "All Assets"},
-	{"ships", "Ship Hangar"},
-	{"items", "Item Hangar"},
-	{"cans", "Station Cans"},
+func validAssetTab(tabs []assetTab, id string) bool {
+	return slices.ContainsFunc(tabs, func(t assetTab) bool { return t.id == id })
 }
 
-func validAssetTab(id string) bool {
-	for _, t := range assetTabs {
-		if t.id == id {
-			return true
-		}
+// hangar is the one hangar of a corporation the page shows, "" for all.
+func (st assetPageState) hangar() string {
+	if st.reader == 0 || st.tab == "all" {
+		return ""
 	}
-	return false
+	return st.tab
+}
+
+// rowHangar names a row's hangar while the page shows every hangar.
+func (st assetPageState) rowHangar(id string) string {
+	if st.hangar() != "" {
+		return ""
+	}
+	return st.hangarName(id)
+}
+
+// tabLinks are the switch's entries: rowsIn counts the stacks of each, cans
+// the containers. A corporation's empty hangars stay out, and one hangar
+// alone needs no switch.
+func (st assetPageState) tabLinks(rowsIn map[string]int, total, cans int) []module.NavLink {
+	var links []module.NavLink
+	for _, t := range st.tabs {
+		n := rowsIn[t.id]
+		switch t.id {
+		case "all":
+			n = total
+		case "cans":
+			n = cans
+		}
+		if st.reader != 0 && n == 0 && t.id != "all" && t.id != st.tab {
+			continue
+		}
+		links = append(links, module.NavLink{
+			Label: t.label, Count: esi.FormatInt(int64(n)), Active: st.tab == t.id,
+			Href: st.href(map[string]string{"tab": t.id, "can": "", "ship": "", "item": ""}),
+		})
+	}
+	if st.reader != 0 && st.tab == "all" && len(links) < 3 {
+		return nil
+	}
+	return links
 }
 
 // parseAssetPageState reads the page's query-string state,
-// defaulting anything unrecognized to the plain view.
-func parseAssetPageState(q url.Values, characters []db.Character, active db.Character) assetPageState {
-	st := assetPageState{tab: "all", sort: "value", scopeAll: true}
+// defaulting anything unrecognized to the plain view. A
+// corporation's page has no characters to scope by.
+func parseAssetPageState(frame assetFrame, q url.Values, characters []db.Character, active db.Character) assetPageState {
+	st := assetPageState{assetFrame: frame, tab: "all", sort: "value", scopeAll: true}
+	if frame.reader == 0 {
+		st.readScope(q, characters, active)
+	}
+	st.loc = q.Get("loc")
+	if tab := q.Get("tab"); validAssetTab(st.tabs, tab) {
+		st.tab = tab
+	}
+	st.can, _ = strconv.ParseInt(q.Get("can"), 10, 64)
+	st.ship, _ = strconv.ParseInt(q.Get("ship"), 10, 64)
+	st.item, _ = strconv.ParseInt(q.Get("item"), 10, 64)
+	st.query = strings.TrimSpace(q.Get("q"))
+	st.buyBasis = strings.EqualFold(strings.TrimSpace(q.Get("basis")), "buy")
+	switch q.Get("sort") {
+	case "name", "volume", "stacks", "qty":
+		st.sort = q.Get("sort")
+	}
+	st.dir = defaultAssetSortDir(st.sort)
+	switch q.Get("dir") {
+	case "asc", "desc":
+		st.dir = q.Get("dir")
+	}
+	st.page = 1
+	if raw := strings.TrimSpace(q.Get("page")); raw != "" {
+		if p, err := strconv.Atoi(raw); err == nil && p >= 1 {
+			st.page = p
+			st.hasPage = true
+		}
+	}
+	return st
+}
+
+// readScope reads which characters the page covers.
+func (st *assetPageState) readScope(q url.Values, characters []db.Character, active db.Character) {
 	if s := q.Get("scope"); s == "none" {
 		// An explicit empty scope: every character unselected.
 		// The selector's All row unselects into it, and it is a
@@ -369,32 +478,6 @@ func parseAssetPageState(q url.Values, characters []db.Character, active db.Char
 	if q.Get("only") == "1" {
 		st.scopeAll, st.scopeIDs = false, []int64{active.CharacterID}
 	}
-	st.loc = q.Get("loc")
-	if tab := q.Get("tab"); validAssetTab(tab) {
-		st.tab = tab
-	}
-	st.can, _ = strconv.ParseInt(q.Get("can"), 10, 64)
-	st.ship, _ = strconv.ParseInt(q.Get("ship"), 10, 64)
-	st.item, _ = strconv.ParseInt(q.Get("item"), 10, 64)
-	st.query = strings.TrimSpace(q.Get("q"))
-	st.buyBasis = strings.EqualFold(strings.TrimSpace(q.Get("basis")), "buy")
-	switch q.Get("sort") {
-	case "name", "volume", "stacks", "qty":
-		st.sort = q.Get("sort")
-	}
-	st.dir = defaultAssetSortDir(st.sort)
-	switch q.Get("dir") {
-	case "asc", "desc":
-		st.dir = q.Get("dir")
-	}
-	st.page = 1
-	if raw := strings.TrimSpace(q.Get("page")); raw != "" {
-		if p, err := strconv.Atoi(raw); err == nil && p >= 1 {
-			st.page = p
-			st.hasPage = true
-		}
-	}
-	return st
 }
 
 // viewLoc names the place the view is showing the way a
@@ -415,6 +498,9 @@ func (st assetPageState) viewLoc() string {
 // resets pagination to page 1 unless mut specifies "page".
 func (st assetPageState) href(mut map[string]string) string {
 	v := url.Values{}
+	if st.reader != 0 {
+		v.Set("character", strconv.FormatInt(st.reader, 10))
+	}
 	if !st.scopeAll {
 		v.Set("scope", st.scopeParam())
 	}
@@ -483,20 +569,31 @@ func (st assetPageState) href(mut map[string]string) string {
 		v.Set("page", strconv.Itoa(pageVal))
 	}
 	if len(v) == 0 {
-		return "/assets/"
+		return st.path
 	}
 	// The scope set's commas stay readable in the address bar;
 	// a literal comma is a legal query character and decodes
 	// back to the same value.
-	return "/assets/?" + strings.ReplaceAll(v.Encode(), "%2C", ",")
+	return st.path + "?" + strings.ReplaceAll(v.Encode(), "%2C", ",")
 }
 
-// assetCharData is one character's prepared snapshot: the flat
+// assetOwnerData is one owner's prepared snapshot: the flat
 // list plus its containment index.
-type assetCharData struct {
-	ch    db.Character
+type assetOwnerData struct {
+	owner assetOwner
 	items []esi.Asset
 	ix    *assetIndex
+}
+
+// hangar is the corporation's hangar something is in, "" on a pilot's own.
+func (d *assetOwnerData) hangar(it esi.Asset) string {
+	if !d.owner.corp() {
+		return ""
+	}
+	if _, _, containers := d.ix.place(it); len(containers) > 0 {
+		it = containers[0]
+	}
+	return assetHangar(it)
 }
 
 // handleAssets renders the Assets page. Asset data comes through
@@ -550,15 +647,25 @@ func (app *Application) handleAssets(w http.ResponseWriter, r *http.Request) {
 	app.render(ctx, w, http.StatusOK, "assets.html", data)
 }
 
-// buildAssetsPage assembles the whole page body for one state.
-func (app *Application) buildAssetsPage(ctx context.Context, userID int64, characters []db.Character, active db.Character, q url.Values) *assetsPageView {
-	st := parseAssetPageState(q, characters, active)
-	view := &assetsPageView{
+// newAssetsView is the page body for one state, before its panes.
+func newAssetsView(st assetPageState) *assetsPageView {
+	return &assetsPageView{
+		Path: st.path, Reader: st.reader,
+		Home:          assetPageState{assetFrame: st.assetFrame, tab: "all", sort: "value", scopeAll: true}.href(nil),
 		Deep:          st.loc != "" || st.can != 0 || st.ship != 0 || st.item != 0 || st.query != "",
+		FormQuery:     st.query,
+		FormTab:       st.tab,
+		FormScope:     "all",
 		BuyBasis:      st.buyBasis,
 		BasisMarkHref: st.href(map[string]string{"basis": ""}),
 		BasisBuyHref:  st.href(map[string]string{"basis": "buy"}),
 	}
+}
+
+// buildAssetsPage assembles a pilot's own page for one state.
+func (app *Application) buildAssetsPage(ctx context.Context, userID int64, characters []db.Character, active db.Character, q url.Values) *assetsPageView {
+	st := parseAssetPageState(pilotAssetFrame, q, characters, active)
+	view := newAssetsView(st)
 
 	// The characters in scope, in account order.
 	var scopeChars []db.Character
@@ -584,26 +691,20 @@ func (app *Application) buildAssetsPage(ctx context.Context, userID int64, chara
 			logging.Errorf("assets: list snapshot stamps: %v", err)
 		}
 	}
-	var syncedChars []db.Character
+	var synced []assetOwner
 	for _, ch := range scopeChars {
 		if !hasSnap[ch.CharacterID] {
 			view.Syncing = append(view.Syncing, ch.Name)
 			continue
 		}
-		syncedChars = append(syncedChars, ch)
+		synced = append(synced, pilotAssets(ch))
 	}
-	view.Loaded = len(syncedChars) > 0
-	view.Warming = !view.Loaded
 
 	// The scope selector and saved quick filters work in every mode.
 	view.Selector = buildScopeSelector(characters, charScope{all: st.scopeAll, ids: st.scopeIDs}, func(scope string) string {
 		return st.href(map[string]string{"scope": scope, "can": "", "ship": "", "item": ""})
 	})
-	view.FormQuery = st.query
-	view.FormTab = st.tab
-	if st.scopeAll {
-		view.FormScope = "all"
-	} else {
+	if !st.scopeAll {
 		view.FormScope = st.scopeParam()
 	}
 	view.Saved = module.SavedViews{Label: "My filters", One: "filter", Path: "/assets/filters", Save: "+ Save current view",
@@ -611,109 +712,95 @@ func (app *Application) buildAssetsPage(ctx context.Context, userID int64, chara
 	for _, f := range app.assetFiltersFor(ctx, userID) {
 		view.Saved.Views = append(view.Saved.Views, module.NavLink{Label: f.Name, Href: f.href()})
 	}
+	app.fillAssets(ctx, view, userID, synced, st)
+	return view
+}
 
-	// Fast path: when browsing (not searching) and every synced
-	// character in scope has stored per-item rows,
-	// render directory and matrix directly from Postgres without
-	// unmarshaling asset snapshots or pricing items on render.
-	useStoredRows := false
-	if st.query == "" && len(syncedChars) > 0 {
-		syncedIDs := make([]int64, len(syncedChars))
-		for i, ch := range syncedChars {
-			syncedIDs[i] = ch.CharacterID
-		}
-		if storedIDs, err := app.queries.ListAssetItemValueCharactersIn(ctx, db.ListAssetItemValueCharactersInParams{
-			UserID: userID, CharacterIds: syncedIDs,
-		}); err == nil && len(storedIDs) > 0 {
-			storedSet := make(map[int64]bool, len(storedIDs))
-			for _, id := range storedIDs {
-				storedSet[id] = true
-			}
-			useStoredRows = true
-			for _, ch := range syncedChars {
-				if !storedSet[ch.CharacterID] {
-					useStoredRows = false
-					break
-				}
-			}
-		}
+// CorpAssets draws the console over what a corporation owns, read through
+// one of the account's pilots: "" when it owns nothing. The caller has
+// checked that the pilot may.
+func (app *Application) CorpAssets(ctx context.Context, reader db.Character, corp module.CorpViewBase, q url.Values) (template.HTML, error) {
+	st := parseAssetPageState(assetFrame{
+		path: "/corporations/assets/", reader: reader.CharacterID,
+		tabs: app.corpHangars(ctx, reader.CharacterID), places: app.CorpStructureNames(ctx, reader.CharacterID),
+	}, q, nil, db.Character{})
+	view := newAssetsView(st)
+	app.fillAssets(ctx, view, reader.UserID, []assetOwner{corpAssets(reader.UserID, corp.CorpID, corp.CorpTitle, reader.CharacterID)}, st)
+	if view.Places == 0 {
+		return "", nil
 	}
-	if useStoredRows && st.item != 0 && st.ship == 0 {
-		syncedIDs := make([]int64, len(syncedChars))
-		for i, ch := range syncedChars {
-			syncedIDs[i] = ch.CharacterID
-		}
-		if _, err := app.queries.GetAssetItemValueByItem(ctx, db.GetAssetItemValueByItemParams{
-			UserID: userID, CharacterIds: syncedIDs, ItemID: st.item,
-		}); err != nil {
-			// Item is not a top-level or container row (for example it sits
-			// inside an assembled ship): resolve its enclosing ship below.
-			useStoredRows = false
-		}
-	}
+	app.attachAssetSparks(ctx, view)
+	return app.Fragment("assets.html", "assets-console", view)
+}
 
-	if useStoredRows {
-		view.Directory = app.buildAssetDirectoryFromStore(ctx, userID, syncedChars, st)
-		for _, e := range view.Directory {
-			if e.All {
-				view.ItemsText = esi.FormatInt(e.Items)
-				if e.HasValue {
-					view.TotalText, view.HasTotal = e.ValueText, true
-				}
-			} else {
-				view.Places++
-			}
-		}
-		view.Matrix = app.buildAssetMatrixFromStore(ctx, userID, syncedChars, st, view.Directory)
-		return view
+// fillAssets fills the panes with what owners, whose lists are stored, hold.
+func (app *Application) fillAssets(ctx context.Context, view *assetsPageView, userID int64, owners []assetOwner, st assetPageState) {
+	ownerIDs := make([]int64, len(owners))
+	for i, o := range owners {
+		ownerIDs[i] = o.ID
+	}
+	// Browsing reads the stored rows, once every owner has them. A search
+	// reads the lists themselves, and so does an item no row stands for:
+	// it is inside an assembled ship, whose inspector opens instead.
+	stored := false
+	if st.query == "" && len(owners) > 0 {
+		ids, err := app.queries.ListAssetItemValueCharactersIn(ctx, db.ListAssetItemValueCharactersInParams{UserID: userID, CharacterIds: ownerIDs})
+		stored = err == nil && len(ids) == len(owners)
+	}
+	if stored && st.item != 0 && st.ship == 0 {
+		_, err := app.queries.GetAssetItemValueByItem(ctx, db.GetAssetItemValueByItemParams{UserID: userID, CharacterIds: ownerIDs, ItemID: st.item})
+		stored = err == nil
 	}
 
-	// Fallback path: search queries, or characters whose first
-	// worker fold has not landed yet.
-	datas := make([]*assetCharData, 0, len(syncedChars))
-	var allItems []esi.Asset
-	for _, ch := range syncedChars {
-		items, ok := app.characterAssets(ctx, ch)
-		if !ok {
-			view.Syncing = append(view.Syncing, ch.Name)
-			continue
+	datas := make([]*assetOwnerData, 0, len(owners))
+	lk := assetLookups{volumeOf: func(int64) float64 { return 0 }}
+	if stored {
+		for _, o := range owners {
+			datas = append(datas, &assetOwnerData{owner: o})
 		}
-		allItems = append(allItems, items...)
-		datas = append(datas, &assetCharData{ch: ch, items: items, ix: app.newAssetIndex(ctx, items)})
+	} else {
+		var allItems []esi.Asset
+		for _, o := range owners {
+			items, _, ok := app.ownerAssets(ctx, o)
+			if !ok {
+				view.Syncing = append(view.Syncing, o.Name)
+				continue
+			}
+			allItems = append(allItems, items...)
+			datas = append(datas, &assetOwnerData{owner: o, items: items, ix: app.newAssetIndex(ctx, items)})
+		}
+		// A search prices only what it can show: its hits, and what a hit
+		// that holds things carries (a ship is worth its contents). Every
+		// item still gets its type facts (ship, volume) for the directory.
+		// A page view never queues abyssal reads; the worker's fold does.
+		priced := allItems
+		if st.query != "" {
+			priced = assetSearchPricedItems(datas, st.query)
+		}
+		lk = app.buildAssetLookupsPriced(ctx, allItems, priced, st.buyBasis)
 	}
 	view.Loaded = len(datas) > 0
 	view.Warming = !view.Loaded
 
-	// A search prices only what it can show: its hits, and what a hit
-	// that holds things carries (a ship is worth its contents). Every
-	// item still gets its type facts (ship, volume) for the directory.
-	// A page view never queues abyssal reads; the worker's fold does.
-	priced := allItems
-	if st.query != "" {
-		priced = assetSearchPricedItems(datas, st.query)
-	}
-	lk := app.buildAssetLookupsPriced(ctx, allItems, priced, st.buyBasis)
-
-	// The directory, from the stored folds with a counts-only
-	// fallback for characters whose first fold has not landed.
 	view.Directory = app.buildAssetDirectory(ctx, userID, datas, st, lk)
 	for _, e := range view.Directory {
-		if e.All {
-			view.ItemsText = esi.FormatInt(e.Items)
-			if e.HasValue {
-				view.TotalText, view.HasTotal = e.ValueText, true
-			}
-		} else {
+		if !e.All {
 			view.Places++
+			continue
+		}
+		view.ItemsText = esi.FormatInt(e.Items)
+		if e.HasValue {
+			view.TotalText, view.HasTotal = e.ValueText, true
 		}
 	}
-
-	if st.query != "" {
+	switch {
+	case st.query != "":
 		view.Search = app.buildAssetSearch(ctx, datas, st, view.Directory, lk)
-		return view
+	case stored:
+		view.Matrix = app.buildAssetMatrixFromStore(ctx, userID, owners, st, view.Directory)
+	default:
+		view.Matrix = app.buildAssetMatrix(ctx, datas, st, view.Directory, lk)
 	}
-	view.Matrix = app.buildAssetMatrix(ctx, datas, st, view.Directory, lk)
-	return view
 }
 
 // buildAssetLookupsForItems builds bounded type and item-aware
@@ -826,25 +913,13 @@ func (app *Application) buildAssetLookupsPriced(ctx context.Context, items, pric
 	return lk
 }
 
-// buildAssetDirectoryFromStore builds the station directory purely
-// from stored asset_location_values for characters in scope.
-func (app *Application) buildAssetDirectoryFromStore(ctx context.Context, userID int64, chars []db.Character, st assetPageState) []assetDirEntry {
-	datas := make([]*assetCharData, len(chars))
-	for i, ch := range chars {
-		datas[i] = &assetCharData{ch: ch}
-	}
-	return app.buildAssetDirectory(ctx, userID, datas, st, assetLookups{
-		volumeOf: func(int64) float64 { return 0 },
-	})
-}
-
 // buildAssetDirectory folds the stored per-location values of the
-// characters in scope into directory entries, sorted by value.
-// A character with a snapshot but no stored fold yet contributes
+// owners in scope into directory entries, sorted by value.
+// One with a snapshot but no stored fold yet contributes
 // counts folded on the spot, with no value claimed: its places
 // show their stacks and ships, and the value lands at the next
 // worker cycle.
-func (app *Application) buildAssetDirectory(ctx context.Context, userID int64, datas []*assetCharData, st assetPageState, lk assetLookups) []assetDirEntry {
+func (app *Application) buildAssetDirectory(ctx context.Context, userID int64, datas []*assetOwnerData, st assetPageState, lk assetLookups) []assetDirEntry {
 	type agg struct {
 		locType string
 		value   float64
@@ -871,19 +946,16 @@ func (app *Application) buildAssetDirectory(ctx context.Context, userID int64, d
 		a.volume += v.Volume
 	}
 
-	foldedChars := make(map[int64]bool)
-	if rows, err := app.queries.ListAssetLocationValuesByUser(ctx, userID); err != nil {
+	folded := make(map[int64]bool)
+	ids := make([]int64, len(datas))
+	for i, cd := range datas {
+		ids[i] = cd.owner.ID
+	}
+	if rows, err := app.queries.ListAssetLocationValues(ctx, db.ListAssetLocationValuesParams{UserID: userID, CharacterIds: ids}); err != nil {
 		logging.Errorf("assets: list location values for user %d: %v", userID, err)
 	} else {
-		inScope := make(map[int64]bool)
-		for _, cd := range datas {
-			inScope[cd.ch.CharacterID] = true
-		}
 		for _, row := range rows {
-			if !inScope[row.CharacterID] {
-				continue
-			}
-			foldedChars[row.CharacterID] = true
+			folded[row.CharacterID] = true
 			estVal := row.EstValue
 			if st.buyBasis {
 				estVal = row.ValueBuy
@@ -898,7 +970,7 @@ func (app *Application) buildAssetDirectory(ctx context.Context, userID int64, d
 	}
 	noPrice := func(esi.Asset) (float64, bool) { return 0, false }
 	for _, cd := range datas {
-		if foldedChars[cd.ch.CharacterID] {
+		if folded[cd.owner.ID] {
 			continue
 		}
 		for _, v := range foldAssetLocationValues(cd.items, func(id int64) bool { return lk.shipTypes[id] }, noPrice, lk.volumeOf) {
@@ -916,7 +988,7 @@ func (app *Application) buildAssetDirectory(ctx context.Context, userID int64, d
 		}
 		title := app.assetLocationTitle(ctx, locID, a.locType, nil, func(typeID int64) string {
 			return fmt.Sprintf("Type #%d", typeID)
-		}, nil)
+		}, st.places)
 		// An item-parented place cannot occur at the top level, so
 		// the name lookup above is never the answer.
 		e := assetDirEntry{

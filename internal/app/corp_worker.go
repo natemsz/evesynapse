@@ -164,6 +164,8 @@ func (app *Application) refreshCorpSnapshotsFor(ctx context.Context, ch db.Chara
 
 	// Singleton names for the assets we just (or earlier) stored.
 	app.warmCorpAssetNames(ctx, ch, corpID)
+	// The rows its assets page reads, from the same list.
+	app.foldAssets(ctx, corpAssets(ch.UserID, corpID, "", ch.CharacterID), false)
 	return refreshed
 }
 
@@ -172,7 +174,7 @@ func (app *Application) refreshCorpSnapshotsFor(ctx context.Context, ch db.Chara
 // Empty for kinds any corporation member can read.
 func corpKindRequiredRoles(kind string) []string {
 	switch kind {
-	case esi.SnapCorpMemberTracking, esi.SnapCorpAssets, esi.SnapCorpKillmails:
+	case esi.SnapCorpMemberTracking, esi.SnapCorpDivisions, esi.SnapCorpAssets, esi.SnapCorpKillmails:
 		return []string{"Director"}
 	case esi.SnapCorpOrders:
 		return []string{"Director", "Accountant", "Trader"}
@@ -370,7 +372,8 @@ func (app *Application) storeCorpMapping(ctx context.Context, characterID, corpI
 // dropUncheckedCorpLists deletes, at most once an hour, the corporation
 // lists no login could check for corpUncheckedKeep: its owner may have lost
 // the role or left since. The pages then say why (CorpSection). The public
-// corporation sheet needs no access and stays.
+// corporation sheet needs no access and stays. The asset rows folded from
+// lists that are gone, a pilot's or a corporation's, go with them.
 func (app *Application) dropUncheckedCorpLists(ctx context.Context, now time.Time) {
 	last := corpListsCheckedAt.Load()
 	if now.Unix()-last < int64(time.Hour/time.Second) || !corpListsCheckedAt.CompareAndSwap(last, now.Unix()) {
@@ -384,6 +387,9 @@ func (app *Application) dropUncheckedCorpLists(ctx context.Context, now time.Tim
 		logging.Errorf("worker: drop unchecked corporation lists: %v", err)
 	} else if gone > 0 {
 		logging.Infof("worker: dropped %d corporation list(s) no login could check for %s", gone, corpUncheckedKeep)
+	}
+	if _, err := app.queries.DeleteUnownedAssetValues(ctx, esi.SnapCorpAssets); err != nil {
+		logging.Errorf("worker: drop asset rows without a list: %v", err)
 	}
 }
 

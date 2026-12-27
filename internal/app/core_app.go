@@ -1387,10 +1387,6 @@ func (app *Application) KillFitEFT(ctx context.Context, killID int64) (string, i
 	return app.killFitEFTFor(ctx, killID)
 }
 
-func (app *Application) AssetLocations(ctx context.Context, items []esi.Asset, extraTitles, nameOverrides map[int64]string) any {
-	return app.buildAssetLocationsWith(ctx, items, extraTitles, nameOverrides)
-}
-
 func (app *Application) OrderHealthText(myPrice float64, status string, stationBest, regionBest float64) (string, bool) {
 	return orderHealthText(myPrice, status, stationBest, regionBest)
 }

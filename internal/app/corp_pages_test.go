@@ -348,7 +348,7 @@ func TestCorpPagesRenderFromSnapshots(t *testing.T) {
 
 	// SDE fixtures: two types, a station, a system, a region.
 	for _, stmt := range []string{
-		`INSERT INTO sde_types (type_id, name, group_id) VALUES (587, 'Rifter', 25), (34, 'Tritanium', 18), (35832, 'Astrahus', 1404)`,
+		`INSERT INTO sde_types (type_id, name, group_id) VALUES (587, 'Rifter', 25), (34, 'Tritanium', 18), (35832, 'Astrahus', 1404), (3467, 'Small Secure Container', 340)`,
 		`INSERT INTO sde_stations (station_id, name, system_id) VALUES (60003760, 'Jita 4 - Moon 4 - Caldari Navy Assembly Plant', 30000142)`,
 		`INSERT INTO sde_systems (system_id, name, region_id, security) VALUES (30000142, 'Jita', 10000002, 0.9)`,
 		`INSERT INTO sde_regions (region_id, name) VALUES (10000002, 'The Forge')`,
@@ -394,11 +394,18 @@ func TestCorpPagesRenderFromSnapshots(t *testing.T) {
 	seedSnapshot(t, q, fixtureCharA, esi.SnapCorpStructures, []esi.CorpStructure{
 		{StructureID: structureID, CorporationID: fixtureCorpA, TypeID: 35832, SystemID: 30000142, Name: "Fixture Astra", State: "shield_full", FuelExpires: now.Add(72 * time.Hour).Format(time.RFC3339), Services: []esi.CorpStructureService{{Name: "Market", State: "online"}}},
 	})
+	// The hangars the way EVE files them: inside an office, at a station
+	// (1000) and in the corporation's own structure (1010).
 	seedSnapshot(t, q, fixtureCharA, esi.SnapCorpAssets, []esi.Asset{
-		{ItemID: 1001, TypeID: 587, LocationID: 60003760, LocationType: "station", LocationFlag: "CorpSAG1", IsSingleton: true, Quantity: 1},
-		{ItemID: 1002, TypeID: 34, LocationID: 60003760, LocationType: "station", LocationFlag: "CorpSAG1", Quantity: 5000},
-		{ItemID: 1003, TypeID: 587, LocationID: structureID, LocationType: "item", LocationFlag: "CorpHangar", Quantity: 2},
+		{ItemID: 1000, TypeID: officeType, LocationID: 60003760, LocationType: "station", LocationFlag: "OfficeFolder", IsSingleton: true, Quantity: 1},
+		{ItemID: 1001, TypeID: 587, LocationID: 1000, LocationType: "item", LocationFlag: "CorpSAG1", IsSingleton: true, Quantity: 1},
+		{ItemID: 1002, TypeID: 34, LocationID: 1000, LocationType: "item", LocationFlag: "CorpSAG1", Quantity: 5000},
+		{ItemID: 1004, TypeID: 3467, LocationID: 1000, LocationType: "item", LocationFlag: "CorpSAG3", IsSingleton: true, Quantity: 1},
+		{ItemID: 1005, TypeID: 34, LocationID: 1004, LocationType: "item", LocationFlag: "Unlocked", Quantity: 750},
+		{ItemID: 1010, TypeID: officeType, LocationID: structureID, LocationType: "item", LocationFlag: "OfficeFolder", IsSingleton: true, Quantity: 1},
+		{ItemID: 1003, TypeID: 587, LocationID: 1010, LocationType: "item", LocationFlag: "CorpSAG1", Quantity: 2},
 	})
+	seedSnapshot(t, q, fixtureCharA, esi.SnapCorpDivisions, `{"hangar":[{"division":1},{"division":3,"name":"Fixture Ammo"}]}`)
 	// The character's own recent list (for the character page
 	// render below): same two mails, both kills from
 	// the character's point of view.
@@ -497,13 +504,27 @@ func TestCorpPagesRenderFromSnapshots(t *testing.T) {
 	mustContain(t, "/corporations/orders/", body,
 		"Rifter", "1,234,567.89", "7 / 10", "The Forge", "Member One")
 
-	code, body = getPage(t, app, cookie, "/corporations/assets/?character=90000001")
-	if code != http.StatusOK {
-		t.Fatalf("assets page: status %d", code)
+	// The assets read the same from the list itself and from the rows the
+	// worker folds it into.
+	for _, from := range []string{"the list", "the stored rows"} {
+		if from == "the stored rows" {
+			app.foldAssets(ctx, corpAssets(user.ID, fixtureCorpA, "", fixtureCharA), false)
+		}
+		code, body = getPage(t, app, cookie, "/corporations/assets/?character=90000001&loc=60003760")
+		if code != http.StatusOK {
+			t.Fatalf("assets page from %s: status %d", from, code)
+		}
+		mustContain(t, "/corporations/assets/ from "+from, body,
+			"Fixture Flagship", "Tritanium", "5,000", "Fixture Astra", "Jita 4 - Moon 4 - Caldari Navy Assembly Plant",
+			"Division 1", "Fixture Ammo · 1 stack", "can=1004")
+		if strings.Contains(body, "Type #27") {
+			t.Errorf("assets from %s list the office as an item", from)
+		}
+		_, body = getPage(t, app, cookie, "/corporations/assets/?character=90000001&loc=60003760&tab=3")
+		if strings.Contains(body, "Fixture Flagship") || !strings.Contains(body, "750") {
+			t.Errorf("division 3 from %s does not show what is in it alone", from)
+		}
 	}
-	mustContain(t, "/corporations/assets/", body,
-		"Fixture Flagship", "Tritanium", "Fixture Astra",
-		"Jita 4 - Moon 4 - Caldari Navy Assembly Plant")
 
 	code, body = getPage(t, app, cookie, "/corporations/structures/?character=90000001")
 	if code != http.StatusOK {
@@ -595,6 +616,8 @@ func (s *corpStubTransport) RoundTrip(req *http.Request) (*http.Response, error)
 		return respond(http.StatusOK, `[]`)
 	case strings.HasSuffix(path, "/assets/"):
 		return respond(http.StatusOK, `[]`)
+	case strings.HasSuffix(path, "/divisions/"):
+		return respond(http.StatusOK, `{}`)
 	case strings.HasSuffix(path, "/structures/"):
 		return respond(http.StatusOK, `[]`)
 	case strings.HasSuffix(path, "/killmails/recent/"):

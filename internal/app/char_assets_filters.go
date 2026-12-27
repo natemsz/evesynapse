@@ -44,7 +44,7 @@ func (f assetSavedFilter) savedName() string { return f.Name }
 // href is the page URL this filter applies.
 func (f assetSavedFilter) href() string {
 	set := f.scopeSet()
-	st := assetPageState{tab: "all", sort: "value", scopeAll: len(set) == 0, scopeIDs: set, query: f.Query}
+	st := assetPageState{assetFrame: pilotAssetFrame, tab: "all", sort: "value", scopeAll: len(set) == 0, scopeIDs: set, query: f.Query}
 	if f.Tab != "" {
 		st.tab = f.Tab
 	}
@@ -55,7 +55,7 @@ func (f assetSavedFilter) href() string {
 func (app *Application) assetFiltersFor(ctx context.Context, userID int64) []assetSavedFilter {
 	filters := savedList[assetSavedFilter](ctx, app, userID, assetsFiltersConfigID)
 	for i := range filters {
-		if !validAssetTab(filters[i].Tab) {
+		if !validAssetTab(pilotAssetTabs, filters[i].Tab) {
 			filters[i].Tab = "all"
 		}
 	}
@@ -101,7 +101,7 @@ func (app *Application) postedAssetFilter(r *http.Request) assetSavedFilter {
 		Tab:    r.FormValue("tab"),
 		Scopes: validFilterScope(ctx, app, app.userID(ctx), r.FormValue("scope")),
 	}
-	if !validAssetTab(f.Tab) {
+	if !validAssetTab(pilotAssetTabs, f.Tab) {
 		f.Tab = "all"
 	}
 	return f

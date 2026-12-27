@@ -269,7 +269,7 @@ var moduleManifest = []moduleDef{
 			opt("esi-corporations.read_titles.v1", "Corporation titles."),
 			req("esi-corporations.read_divisions.v1", "Hangar and wallet division names."),
 		},
-		Snapshots: []string{esi.SnapCorpMembers, esi.SnapCorpMemberTracking}},
+		Snapshots: []string{esi.SnapCorpMembers, esi.SnapCorpMemberTracking, esi.SnapCorpDivisions}},
 	{ID: "corp_standings", Title: "Corporation standings", Layer: layerCorp,
 		Activities: []string{"corporation"},
 		Scopes: []scopeUse{

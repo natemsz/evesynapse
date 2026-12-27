@@ -967,7 +967,7 @@
   // as URLSearchParams.
   function landingFor(pathname, from, to) {
     var path = (pathname || "").replace(/\/$/, "");
-    if (path === "/assets") {
+    if (path === "/assets" || path === "/corporations/assets") {
       // Picking a different station changes which place the
       // list shows, so it lands at the top like a new page. The
       // current place is spelled two ways: no loc at all, or

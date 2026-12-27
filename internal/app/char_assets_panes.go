@@ -202,6 +202,12 @@ type assetRowCand struct {
 	volume   float64
 	qty      int64
 	division string // ships | items | cans
+	hangar   string // assetItemFold.Hangar
+}
+
+// in reports whether the row is under a tab of the page's switch.
+func (c assetRowCand) in(tab string) bool {
+	return tab == "all" || c.division == tab || c.hangar == tab
 }
 
 // buildAssetSortHrefs builds the header-click URLs for every sortable
@@ -319,7 +325,7 @@ func (app *Application) attachAssetInspectorLinks(ctx context.Context, insp *ass
 // selected place (a drilled-into container or an inspected ship
 // can move it), collects the rows from every character in scope,
 // and attaches the inspector when a ship is open.
-func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetCharData, st assetPageState, directory []assetDirEntry, lk assetLookups) *assetMatrix {
+func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetOwnerData, st assetPageState, directory []assetDirEntry, lk assetLookups) *assetMatrix {
 	titles := make(map[int64]string)
 	entries := make(map[int64]*assetDirEntry)
 	var globalEntry *assetDirEntry
@@ -333,7 +339,7 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 		entries[e.LocationID] = e
 	}
 
-	find := func(itemID int64) (*assetCharData, esi.Asset, bool) {
+	find := func(itemID int64) (*assetOwnerData, esi.Asset, bool) {
 		for _, cd := range datas {
 			if it, ok := cd.ix.byID[itemID]; ok {
 				return cd, it, true
@@ -344,7 +350,7 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 
 	// A drilled-into container and an inspected ship both anchor
 	// the view to the place they sit in.
-	var canCD *assetCharData
+	var canCD *assetOwnerData
 	var canItem esi.Asset
 	canPlace := int64(0)
 	if st.can != 0 {
@@ -353,7 +359,7 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 			canPlace, _, _ = cd.ix.place(it)
 		}
 	}
-	var shipCD *assetCharData
+	var shipCD *assetOwnerData
 	var shipItem esi.Asset
 	shipPlace := int64(0)
 	if st.ship != 0 {
@@ -365,7 +371,7 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 	// A selected plain stack anchors the view the same way. If it
 	// sits inside an assembled ship, open that ship's inspector
 	// with the item highlighted instead of dropping the selection.
-	var itemCD *assetCharData
+	var itemCD *assetOwnerData
 	var itemSel esi.Asset
 	itemPlace := int64(0)
 	if st.item != 0 && shipCD == nil {
@@ -399,7 +405,7 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 	var cands []assetRowCand
 	var cans []assetCanCard
 	for _, cd := range datas {
-		r, c := collectCharRows(cd, locFilter, st.can, st, lk, showOwner)
+		r, c := collectAssetRows(cd, locFilter, st.can, st, lk, showOwner)
 		cands = append(cands, r...)
 		cans = append(cans, c...)
 	}
@@ -415,8 +421,8 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 	counts := map[string]int{}
 	for _, c := range cands {
 		counts[c.division]++
+		counts[c.hangar]++
 	}
-	counts["cans"] = len(cans)
 	total := len(cands)
 
 	if canCD != nil {
@@ -446,20 +452,11 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 		}
 		m.VolumeText = assetVolume(vol)
 	}
-	for _, t := range assetTabs {
-		n := total
-		if t.id != "all" {
-			n = counts[t.id]
-		}
-		m.Tabs = append(m.Tabs, module.NavLink{
-			Label: t.label, Count: esi.FormatInt(int64(n)), Active: st.tab == t.id,
-			Href: st.href(map[string]string{"tab": t.id, "can": "", "ship": "", "item": ""}),
-		})
-	}
+	m.Tabs = st.tabLinks(counts, total, len(cans))
 
 	var filtered []assetRowCand
 	for _, c := range cands {
-		if st.tab == "all" || c.division == st.tab {
+		if c.in(st.tab) {
 			filtered = append(filtered, c)
 		}
 	}
@@ -560,13 +557,14 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 				TypeName:  typeName,
 				GroupName: row.GroupName,
 				IconURL:   row.IconURL,
+				Hangar:    st.hangarName(itemCD.hangar(itemSel)),
 				CloseHref: stPage.href(map[string]string{"item": "", "page": module.PageParam(page)}),
 				ValueText: row.ValueText,
 				ValueNote: row.ValueNote,
 			}
 			insp.Pip, insp.PipClass = assetPip(lk, itemSel.TypeID, row.GroupName)
 			if showOwner {
-				insp.OwnerName = itemCD.ch.Name
+				insp.OwnerName = itemCD.owner.Name
 			}
 			insp.QuantityText = esi.FormatInt(itemSel.Quantity)
 			insp.VolumeText = row.VolumeText
@@ -639,18 +637,18 @@ func sortAssetRows(rows []assetRowCand, by, dir string) {
 	})
 }
 
-// collectCharRows turns one character's stacks at one place (or
+// collectAssetRows turns one owner's stacks at one place (or
 // at every place, when locFilter is 0) into matrix candidates and
 // container cards. Inside a ship is not a row: it rides the
 // ship's loadout chips and its inspector. Inside a container is
 // a row under the cans division.
-func collectCharRows(cd *assetCharData, locFilter, canFilter int64, st assetPageState, lk assetLookups, showOwner bool) ([]assetRowCand, []assetCanCard) {
+func collectAssetRows(cd *assetOwnerData, locFilter, canFilter int64, st assetPageState, lk assetLookups, showOwner bool) ([]assetRowCand, []assetCanCard) {
 	var rows []assetRowCand
 	var cans []assetCanCard
 	base := func(it esi.Asset) assetMatrixRow {
 		name, typeName := cd.ix.label(it)
 		row := assetMatrixRow{
-			ItemID: it.ItemID, OwnerID: cd.ch.CharacterID,
+			ItemID: it.ItemID, OwnerID: cd.owner.ID,
 			Name: name, TypeName: typeName, TypeID: it.TypeID,
 			GroupName: lk.groupOf(it.TypeID),
 			Quantity:  esi.FormatInt(it.Quantity),
@@ -663,7 +661,7 @@ func collectCharRows(cd *assetCharData, locFilter, canFilter int64, st assetPage
 		row.Pip, row.PipClass = assetPip(lk, it.TypeID, row.GroupName)
 		row.IconURL = assetRowIconURL(lk, it.TypeID)
 		if showOwner {
-			row.OwnerName = cd.ch.Name
+			row.OwnerName = cd.owner.Name
 		}
 		return row
 	}
@@ -679,6 +677,11 @@ func collectCharRows(cd *assetCharData, locFilter, canFilter int64, st assetPage
 		locID, _, containers := cd.ix.place(it)
 		if locFilter != 0 && locID != locFilter {
 			continue
+		}
+		hangar := cd.hangar(it)
+		add := func(c assetRowCand) {
+			c.hangar, c.row.Hangar = hangar, st.rowHangar(hangar)
+			rows = append(rows, c)
 		}
 		inCan := false
 		if canFilter != 0 {
@@ -699,13 +702,14 @@ func collectCharRows(cd *assetCharData, locFilter, canFilter int64, st assetPage
 			if canFilter != 0 && len(containers) == 1 && containers[0].ItemID == canFilter {
 				isCard = true
 			}
-			if isCard {
+			if isCard && (st.hangar() == "" || st.hangar() == hangar) {
 				name, typeName := cd.ix.label(it)
 				val, _, _ := cd.ix.subtreeValue(it, lk.itemPrice)
 				own, _, _ := ownValue(it)
 				card := assetCanCard{
 					ItemID: it.ItemID, Name: name, TypeName: typeName,
 					Stacks: cd.ix.inside(it, 0),
+					Hangar: st.rowHangar(hangar),
 					Href:   st.href(map[string]string{"can": strconv.FormatInt(it.ItemID, 10), "ship": "", "loc": strconv.FormatInt(locID, 10)}),
 				}
 				if inside := val - own; inside > 0 {
@@ -725,16 +729,16 @@ func collectCharRows(cd *assetCharData, locFilter, canFilter int64, st assetPage
 			// with anything in it became a card above; an empty
 			// one is a plain stack like any other.
 			if lk.shipTypes[it.TypeID] {
-				rows = append(rows, shipRowCand(cd, it, st, lk, base(it)))
+				add(shipRowCand(cd, it, st, lk, base(it)))
 			} else {
-				rows = append(rows, plainRowCand(it, "items", lk, base(it)))
+				add(plainRowCand(it, "items", lk, base(it)))
 			}
 		default:
 			outer := containers[0]
 			if lk.shipTypes[outer.TypeID] && canFilter == 0 {
 				continue // inside a ship: the ship's row carries it
 			}
-			rows = append(rows, plainRowCand(it, "cans", lk, base(it)))
+			add(plainRowCand(it, "cans", lk, base(it)))
 		}
 	}
 	return rows, cans
@@ -759,7 +763,7 @@ func plainRowCand(it esi.Asset, division string, lk assetLookups, row assetMatri
 // shipRowCand builds an assembled or packaged ship's row: the
 // loadout chips from what sits directly inside it, and the
 // hull-plus-contents value.
-func shipRowCand(cd *assetCharData, it esi.Asset, st assetPageState, lk assetLookups, row assetMatrixRow) assetRowCand {
+func shipRowCand(cd *assetOwnerData, it esi.Asset, st assetPageState, lk assetLookups, row assetMatrixRow) assetRowCand {
 	cand := assetRowCand{row: row, qty: it.Quantity, division: "ships"}
 	value, priced, _ := cd.ix.subtreeValue(it, lk.itemPrice)
 	if priced > 0 {
@@ -801,7 +805,7 @@ func shipRowCand(cd *assetCharData, it esi.Asset, st assetPageState, lk assetLoo
 // buildAssetInspector assembles the right pane for one assembled
 // ship: its fit grouped by slot family with per-type values, the
 // hull-plus-fitted total, and the fit's EFT.
-func (app *Application) buildAssetInspector(ctx context.Context, cd *assetCharData, ship esi.Asset, st assetPageState, lk assetLookups) *assetInspector {
+func (app *Application) buildAssetInspector(ctx context.Context, cd *assetOwnerData, ship esi.Asset, st assetPageState, lk assetLookups) *assetInspector {
 	name, typeName := cd.ix.label(ship)
 	insp := &assetInspector{
 		ItemID:    ship.ItemID,
@@ -809,7 +813,8 @@ func (app *Application) buildAssetInspector(ctx context.Context, cd *assetCharDa
 		TypeName:  typeName,
 		GroupName: lk.groupOf(ship.TypeID),
 		IconURL:   eveimg.TypeRender(ship.TypeID, 128),
-		OwnerName: cd.ch.Name,
+		OwnerName: cd.owner.Name,
+		Hangar:    st.hangarName(cd.hangar(ship)),
 		CloseHref: st.href(map[string]string{"ship": "", "item": ""}),
 	}
 	insp.Pip, insp.PipClass = assetPip(lk, ship.TypeID, insp.GroupName)
@@ -1034,7 +1039,7 @@ func assetStatsToTipLines(st *itemsheet.ItemStatsView) string {
 // modules by slot flag, drone bay, and cargo stacks, preserving
 // AbyssalItemID on mutated singletons so the fitting tool simulates
 // their rolled attributes.
-func assetFitDoc(cd *assetCharData, ship esi.Asset, lk assetLookups) *fitview.FitDoc {
+func assetFitDoc(cd *assetOwnerData, ship esi.Asset, lk assetLookups) *fitview.FitDoc {
 	name, _ := cd.ix.label(ship)
 	doc := &fitview.FitDoc{Name: name, ShipTypeID: ship.TypeID}
 	kids := append([]esi.Asset(nil), cd.ix.children[ship.ItemID]...)
@@ -1067,7 +1072,7 @@ func assetFitDoc(cd *assetCharData, ship esi.Asset, lk assetLookups) *fitview.Fi
 
 // assetSearchHit reports whether an asset matches a search: its type
 // name or its given name contains needle (lower case).
-func assetSearchHit(cd *assetCharData, it esi.Asset, needle string) bool {
+func assetSearchHit(cd *assetOwnerData, it esi.Asset, needle string) bool {
 	return strings.Contains(strings.ToLower(cd.ix.nameOf(it.TypeID)), needle) ||
 		strings.Contains(strings.ToLower(cd.ix.given[it.ItemID]), needle)
 }
@@ -1075,11 +1080,11 @@ func assetSearchHit(cd *assetCharData, it esi.Asset, needle string) bool {
 // assetSearchPricedItems is what a search has to price: its hits, and
 // everything a hit holds (a ship is worth its contents), so a search
 // prices what it can show, not the whole account.
-func assetSearchPricedItems(datas []*assetCharData, query string) []esi.Asset {
+func assetSearchPricedItems(datas []*assetOwnerData, query string) []esi.Asset {
 	needle := strings.ToLower(query)
 	var out []esi.Asset
-	var walk func(cd *assetCharData, it esi.Asset, depth int)
-	walk = func(cd *assetCharData, it esi.Asset, depth int) {
+	var walk func(cd *assetOwnerData, it esi.Asset, depth int)
+	walk = func(cd *assetOwnerData, it esi.Asset, depth int) {
 		if depth >= assetNestMax {
 			return
 		}
@@ -1102,7 +1107,7 @@ func assetSearchPricedItems(datas []*assetCharData, query string) []esi.Asset {
 // buildAssetSearch assembles the search pane: every stack in
 // scope whose type name or given name matches, flat, each saying
 // which place it is in, what it is inside, and whose it is.
-func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetCharData, st assetPageState, directory []assetDirEntry, lk assetLookups) *assetSearch {
+func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetOwnerData, st assetPageState, directory []assetDirEntry, lk assetLookups) *assetSearch {
 	needle := strings.ToLower(st.query)
 	titles := make(map[int64]string)
 	for _, e := range directory {
@@ -1118,9 +1123,9 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 		SortHrefs: buildAssetSortHrefs(st),
 	}
 	showOwner := len(datas) > 1
-	var shipCD *assetCharData
+	var shipCD *assetOwnerData
 	var shipItem esi.Asset
-	var itemCD *assetCharData
+	var itemCD *assetOwnerData
 	var itemSel esi.Asset
 	var itemOuterShip esi.Asset
 	hitChars := make(map[int64]bool)
@@ -1147,8 +1152,8 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 			if !assetSearchHit(cd, it, needle) {
 				continue
 			}
-			hitChars[cd.ch.CharacterID] = true
-			_, _, containers := cd.ix.place(it)
+			hitChars[cd.owner.ID] = true
+			locID, _, containers := cd.ix.place(it)
 			var outerShip esi.Asset
 			for _, c := range containers {
 				if lk.shipTypes[c.TypeID] && c.IsSingleton {
@@ -1158,11 +1163,16 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 			}
 			name, typeName := cd.ix.label(it)
 			row := assetMatrixRow{
-				ItemID: it.ItemID, OwnerID: cd.ch.CharacterID, OwnerName: cd.ch.Name,
+				ItemID: it.ItemID, OwnerID: cd.owner.ID,
 				Name: name, TypeName: typeName, TypeID: it.TypeID,
 				GroupName: lk.groupOf(it.TypeID),
 				Quantity:  esi.FormatInt(it.Quantity),
 				Note:      assetNote(it),
+				Hangar:    st.hangarName(cd.hangar(it)),
+				Place:     titles[locID],
+			}
+			if !cd.owner.corp() {
+				row.OwnerName = cd.owner.Name
 			}
 			row.Pip, row.PipClass = assetPip(lk, it.TypeID, row.GroupName)
 			row.IconURL = assetRowIconURL(lk, it.TypeID)
@@ -1308,6 +1318,7 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 			Name:         name,
 			TypeName:     typeName,
 			GroupName:    gname,
+			Hangar:       st.hangarName(itemCD.hangar(itemSel)),
 			IconURL:      iconURL,
 			CloseHref:    stPage.href(map[string]string{"item": "", "ship": "", "page": pParam}),
 			QuantityText: esi.FormatInt(itemSel.Quantity),
@@ -1317,7 +1328,7 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 		}
 		insp.Pip, insp.PipClass = assetPip(lk, itemSel.TypeID, gname)
 		if showOwner {
-			insp.OwnerName = itemCD.ch.Name
+			insp.OwnerName = itemCD.owner.Name
 		}
 		app.attachAssetInspectorLinks(ctx, insp, itemSel.ItemID, itemSel.TypeID, itemSel.IsBlueprintCopy)
 		view.Inspector = insp
@@ -1375,6 +1386,9 @@ func initAssetMatrixSelection(st assetPageState, directory []assetDirEntry, entr
 		m.SecKnown, m.SecText, m.SecTier, m.Region = sel.SecKnown, sel.SecText, sel.SecTier, sel.Region
 		m.Stacks, m.Unpriced = sel.Stacks, sel.Unpriced
 		m.VolumeText = assetVolume(sel.volume)
+		if st.places[sel.LocationID] != "" {
+			m.Workbench = "/fittings/?structure=" + strconv.FormatInt(sel.LocationID, 10)
+		}
 		if sel.HasValue {
 			m.ValueText = humanize.ISKCompact(sel.Value)
 		}
@@ -1396,12 +1410,12 @@ func initAssetMatrixSelection(st assetPageState, directory []assetDirEntry, entr
 // LIMIT, without unmarshaling snapshots or pricing items on render.
 // Only opening a ship inspector loads that one ship owner's snapshot
 // and prices the items inside that ship.
-func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID int64, chars []db.Character, st assetPageState, directory []assetDirEntry) *assetMatrix {
-	charIDs := make([]int64, 0, len(chars))
-	charByID := make(map[int64]db.Character, len(chars))
-	for _, ch := range chars {
-		charIDs = append(charIDs, ch.CharacterID)
-		charByID[ch.CharacterID] = ch
+func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID int64, owners []assetOwner, st assetPageState, directory []assetDirEntry) *assetMatrix {
+	ownerIDs := make([]int64, 0, len(owners))
+	ownerByID := make(map[int64]assetOwner, len(owners))
+	for _, o := range owners {
+		ownerIDs = append(ownerIDs, o.ID)
+		ownerByID[o.ID] = o
 	}
 
 	entries := make(map[int64]*assetDirEntry)
@@ -1419,7 +1433,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 	canPlace := int64(0)
 	if st.can != 0 {
 		if row, err := app.queries.GetAssetItemValueByItem(ctx, db.GetAssetItemValueByItemParams{
-			UserID: userID, CharacterIds: charIDs, ItemID: st.can,
+			UserID: userID, CharacterIds: ownerIDs, ItemID: st.can,
 		}); err == nil && !row.IsShip {
 			canRow = &row
 			canPlace = row.LocationID
@@ -1429,7 +1443,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 	shipPlace := int64(0)
 	if st.ship != 0 {
 		if row, err := app.queries.GetAssetItemValueByItem(ctx, db.GetAssetItemValueByItemParams{
-			UserID: userID, CharacterIds: charIDs, ItemID: st.ship,
+			UserID: userID, CharacterIds: ownerIDs, ItemID: st.ship,
 		}); err == nil && row.IsShip && row.IsSingleton {
 			shipRow = &row
 			shipPlace = row.LocationID
@@ -1439,7 +1453,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 	itemPlace := int64(0)
 	if st.item != 0 && shipRow == nil {
 		if row, err := app.queries.GetAssetItemValueByItem(ctx, db.GetAssetItemValueByItemParams{
-			UserID: userID, CharacterIds: charIDs, ItemID: st.item,
+			UserID: userID, CharacterIds: ownerIDs, ItemID: st.item,
 		}); err == nil {
 			itemRow = &row
 			itemPlace = row.LocationID
@@ -1456,7 +1470,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 
 	// Container cards for this place or drilled container.
 	if canCards, err := app.queries.ListAssetCanCards(ctx, db.ListAssetCanCardsParams{
-		UserID: userID, CharacterIds: charIDs, LocationID: locFilter, CanID: canID,
+		UserID: userID, CharacterIds: ownerIDs, LocationID: locFilter, CanID: canID, Hangar: st.hangar(),
 	}); err != nil {
 		logging.Errorf("assets: list can cards: %v", err)
 	} else {
@@ -1467,6 +1481,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 				Name:     c.Name,
 				TypeName: c.TypeName,
 				Stacks:   int(c.InsideStacks),
+				Hangar:   st.rowHangar(c.Hangar),
 				HueClass: fmt.Sprintf("can-h%d", i%4),
 				Href:     st.href(map[string]string{"can": strconv.FormatInt(c.ItemID, 10), "ship": "", "loc": strconv.FormatInt(c.LocationID, 10)}),
 			}
@@ -1483,16 +1498,18 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 		m.Cans = cans
 	}
 
-	// Division counts for tab badges and total pagination count.
-	divCounts := map[string]int{}
+	// Counts for the switch and the pages: by division for a pilot's
+	// tabs, by hangar for a corporation's.
+	counts := map[string]int{}
 	total := 0
 	if rows, err := app.queries.CountAssetItemValueDivisions(ctx, db.CountAssetItemValueDivisionsParams{
-		UserID: userID, CharacterIds: charIDs, LocationID: locFilter, CanID: canID,
+		UserID: userID, CharacterIds: ownerIDs, LocationID: locFilter, CanID: canID,
 	}); err != nil {
 		logging.Errorf("assets: count divisions: %v", err)
 	} else {
 		for _, r := range rows {
-			divCounts[r.Division] = int(r.RowCount)
+			counts[r.Division] += int(r.RowCount)
+			counts[r.Hangar] += int(r.RowCount)
 			total += int(r.RowCount)
 		}
 	}
@@ -1516,25 +1533,11 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 		m.VolumeText = assetVolume(canRow.InsideVolume)
 	}
 
-	tabCounts := map[string]int{
-		"ships": divCounts["ships"],
-		"items": divCounts["items"],
-		"cans":  len(m.Cans),
-	}
-	for _, t := range assetTabs {
-		n := total
-		if t.id != "all" {
-			n = tabCounts[t.id]
-		}
-		m.Tabs = append(m.Tabs, module.NavLink{
-			Label: t.label, Count: esi.FormatInt(int64(n)), Active: st.tab == t.id,
-			Href: st.href(map[string]string{"tab": t.id, "can": "", "ship": "", "item": ""}),
-		})
-	}
+	m.Tabs = st.tabLinks(counts, total, len(m.Cans))
 
 	totalRows := total
 	if st.tab != "all" {
-		totalRows = divCounts[st.tab]
+		totalRows = counts[st.tab]
 	}
 	pages := max((totalRows+maxMatrixRows-1)/maxMatrixRows, 1)
 	page := st.page
@@ -1545,7 +1548,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 			targetID = st.item
 		}
 		if rn, err := app.queries.FindAssetItemValueRank(ctx, db.FindAssetItemValueRankParams{
-			UserID: userID, CharacterIds: charIDs, LocationID: locFilter, CanID: canID,
+			UserID: userID, CharacterIds: ownerIDs, LocationID: locFilter, CanID: canID,
 			Tab: st.tab, SortBy: st.sort, BuyBasis: st.buyBasis, SortAsc: sortAsc,
 			TargetItemID: targetID,
 		}); err == nil && rn >= 1 {
@@ -1557,7 +1560,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 	stPage.page = page
 
 	pageRows, err := app.queries.ListAssetItemValuesPage(ctx, db.ListAssetItemValuesPageParams{
-		UserID: userID, CharacterIds: charIDs, LocationID: locFilter, CanID: canID,
+		UserID: userID, CharacterIds: ownerIDs, LocationID: locFilter, CanID: canID,
 		Tab: st.tab, SortBy: st.sort, BuyBasis: st.buyBasis, SortAsc: sortAsc,
 		RowLimit: maxMatrixRows, RowOffset: int32((page - 1) * maxMatrixRows),
 	})
@@ -1579,7 +1582,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 	}
 	groupNames := app.esi.CachedGroupNames(ctx, uniqGroups)
 
-	showOwner := len(chars) > 1
+	showOwner := len(owners) > 1
 	now := time.Now().UTC()
 	rowLoc := stPage.loc
 	if global {
@@ -1623,6 +1626,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 			OwnerID:    r.CharacterID,
 			Name:       r.Name,
 			TypeName:   r.TypeName,
+			Hangar:     st.rowHangar(r.Hangar),
 			TypeID:     r.TypeID,
 			GroupName:  gname,
 			IconURL:    assetIconFromMeta(r.TypeID, r.IsShip, r.CategoryID),
@@ -1638,7 +1642,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 		}
 		row.Pip, row.PipClass = assetPipFromMeta(int(r.MetaGroup), gname)
 		if showOwner {
-			row.OwnerName = charByID[r.CharacterID].Name
+			row.OwnerName = ownerByID[r.CharacterID].Name
 		}
 		if r.IsShip && r.InsideStacks > 0 {
 			row.HasLoadout = true
@@ -1659,13 +1663,13 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 	// Ship inspector: load only the one owner's snapshot and price
 	// only the items inside this ship's subtree.
 	if shipRow != nil && (global || (sel != nil && shipPlace == sel.LocationID)) {
-		if ch, ok := charByID[shipRow.CharacterID]; ok {
-			if items, ok := app.characterAssets(ctx, ch); ok {
+		if o, ok := ownerByID[shipRow.CharacterID]; ok {
+			if items, _, ok := app.ownerAssets(ctx, o); ok {
 				ix := app.newAssetIndex(ctx, items)
 				if shipIt, ok := ix.byID[shipRow.ItemID]; ok {
 					subItems := collectSubtreeAssets(ix, shipIt)
 					lk := app.buildAssetLookupsForItems(ctx, subItems, st.buyBasis)
-					cd := &assetCharData{ch: ch, items: items, ix: ix}
+					cd := &assetOwnerData{owner: o, items: items, ix: ix}
 					m.Inspector = app.buildAssetInspector(ctx, cd, shipIt, stPage, lk)
 				}
 			}
@@ -1704,6 +1708,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 			Name:         itemRow.Name,
 			TypeName:     itemRow.TypeName,
 			GroupName:    gname,
+			Hangar:       st.hangarName(itemRow.Hangar),
 			IconURL:      assetIconFromMeta(itemRow.TypeID, itemRow.IsShip, itemRow.CategoryID),
 			CloseHref:    stPage.href(map[string]string{"item": "", "page": module.PageParam(page)}),
 			QuantityText: esi.FormatInt(itemRow.Quantity),
@@ -1713,7 +1718,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 		}
 		insp.Pip, insp.PipClass = assetPipFromMeta(int(itemRow.MetaGroup), gname)
 		if showOwner {
-			insp.OwnerName = charByID[itemRow.CharacterID].Name
+			insp.OwnerName = ownerByID[itemRow.CharacterID].Name
 		}
 		app.attachAssetInspectorLinks(ctx, insp, itemRow.ItemID, itemRow.TypeID, itemRow.IsBlueprintCopy)
 		m.Inspector = insp

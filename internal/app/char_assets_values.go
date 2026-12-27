@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	json "github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
 
 	"evesynapse/internal/app/module"
@@ -19,7 +18,7 @@ import (
 
 // ---------------------------------------------------------------------------
 // Per-location and per-item asset values.
-// The worker folds each character's stored asset snapshot into
+// The worker folds each stored asset snapshot into
 // per-place sums (asset_location_values) and per-row entries
 // (asset_item_values) priced from ItemPrice (Mark/Sell and Buy)
 // plus item-aware abyssal estimates from abyssal_items. Unestimated
@@ -52,6 +51,7 @@ type assetItemFold struct {
 	ItemID          int64
 	LocationID      int64
 	LocationType    string
+	Hangar          string // a corporation's (assetHangar), "" on a pilot's own
 	Division        string // ships | items | cans | can_card
 	ParentItemID    int64
 	AncestorIDs     []int64
@@ -245,32 +245,11 @@ func formatAssetPriceNote(tier string, asof time.Time, now time.Time) string {
 // of an asset (item-aware for mutated singletons), and volume gives
 // one unit's m3.
 func foldAssetLocationValues(items []esi.Asset, isShip func(typeID int64) bool, price func(it esi.Asset) (float64, bool), volume func(typeID int64) float64) []assetLocValue {
-	byID := make(map[int64]esi.Asset, len(items))
-	for _, it := range items {
-		byID[it.ItemID] = it
-	}
-	// placeOf walks the containment chain to the outermost item,
-	// whose location is the place. The walk is bounded the same
-	// way the page's nesting is (assetNestMax), so a damaged or
-	// looping snapshot still folds somewhere harmless.
-	placeOf := func(it esi.Asset) (int64, string, bool) {
-		cur := it
-		top := true
-		for range assetNestMax {
-			parent, inside := byID[cur.LocationID]
-			if !inside || parent.ItemID == cur.ItemID {
-				break
-			}
-			top = false
-			cur = parent
-		}
-		return cur.LocationID, cur.LocationType, top
-	}
-
+	tree := newAssetTree(items)
 	byLoc := make(map[int64]*assetLocValue)
 	var order []int64
 	for _, it := range items {
-		locID, locType, _ := placeOf(it)
+		locID, locType, _ := tree.place(it)
 		row, ok := byLoc[locID]
 		if !ok {
 			row = &assetLocValue{LocationID: locID, LocationType: locType}
@@ -287,11 +266,10 @@ func foldAssetLocationValues(items []esi.Asset, isShip func(typeID int64) bool, 
 	// Ships and volume are properties of the top level: what sits
 	// directly in the place.
 	for _, it := range items {
-		locID, _, top := placeOf(it)
-		if !top {
+		if _, inside := tree.holder(it); inside {
 			continue
 		}
-		row := byLoc[locID]
+		row := byLoc[it.LocationID]
 		if isShip(it.TypeID) {
 			row.Ships++
 		}
@@ -305,6 +283,7 @@ func foldAssetLocationValues(items []esi.Asset, isShip func(typeID int64) bool, 
 }
 
 type assetFoldMeta struct {
+	hangar     func(outermost esi.Asset) string
 	isShip     func(int64) bool
 	isAbyssal  func(int64) bool
 	priceMark  func(esi.Asset) (float64, bool)
@@ -318,38 +297,14 @@ type assetFoldMeta struct {
 	givenName  func(int64) string
 }
 
-// foldAssetItemValues folds one character's asset snapshot into the
+// foldAssetItemValues folds one owner's asset snapshot into the
 // per-row table the Assets page sorts, filters, and pages in SQL:
 // top-level ships (carrying their full subtree value and loadout),
 // top-level plain stacks, top-level non-empty station containers,
 // and stacks inside station containers. Items inside ships are
 // excluded as standalone rows because they ride the ship's row.
 func foldAssetItemValues(items []esi.Asset, m assetFoldMeta) []assetItemFold {
-	byID := make(map[int64]esi.Asset, len(items))
-	children := make(map[int64][]esi.Asset)
-	for _, it := range items {
-		byID[it.ItemID] = it
-	}
-	for _, it := range items {
-		if _, inside := byID[it.LocationID]; inside && it.LocationID != it.ItemID {
-			children[it.LocationID] = append(children[it.LocationID], it)
-		}
-	}
-
-	placeOf := func(it esi.Asset) (int64, string, []esi.Asset) {
-		cur := it
-		var containers []esi.Asset
-		for range assetNestMax {
-			parent, inside := byID[cur.LocationID]
-			if !inside || parent.ItemID == cur.ItemID {
-				break
-			}
-			containers = append([]esi.Asset{parent}, containers...)
-			cur = parent
-		}
-		return cur.LocationID, cur.LocationType, containers
-	}
-
+	tree := newAssetTree(items)
 	type subStats struct {
 		markVal     float64
 		buyVal      float64
@@ -381,7 +336,7 @@ func foldAssetItemValues(items []esi.Asset, m assetFoldMeta) []assetItemFold {
 				st.buyVal += unit * float64(n.it.Quantity)
 			}
 			if n.depth < assetNestMax {
-				for _, child := range children[n.it.ItemID] {
+				for _, child := range tree.children[n.it.ItemID] {
 					stack = append(stack, node{child, n.depth + 1})
 				}
 			}
@@ -391,17 +346,19 @@ func foldAssetItemValues(items []esi.Asset, m assetFoldMeta) []assetItemFold {
 
 	out := make([]assetItemFold, 0, len(items))
 	for _, it := range items {
-		locID, locType, containers := placeOf(it)
+		locID, locType, containers := tree.place(it)
 		if len(containers) > 0 && m.isShip(containers[0].TypeID) {
 			continue
 		}
 		isShip := m.isShip(it.TypeID)
-		kids := children[it.ItemID]
+		kids := tree.children[it.ItemID]
 		hasChildren := len(kids) > 0
 
 		var parentItemID int64
 		var ancestorIDs []int64
+		outermost := it
 		if len(containers) > 0 {
+			outermost = containers[0]
 			parentItemID = containers[len(containers)-1].ItemID
 			ancestorIDs = make([]int64, len(containers))
 			for i, c := range containers {
@@ -430,6 +387,7 @@ func foldAssetItemValues(items []esi.Asset, m assetFoldMeta) []assetItemFold {
 			ItemID:          it.ItemID,
 			LocationID:      locID,
 			LocationType:    locType,
+			Hangar:          m.hangar(outermost),
 			Division:        division,
 			ParentItemID:    parentItemID,
 			AncestorIDs:     ancestorIDs,
@@ -530,38 +488,41 @@ func (app *Application) refreshAssetLocationValues(ctx context.Context, ch db.Ch
 	app.foldAssetLocationValues(ctx, ch, false)
 }
 
-// foldAssetLocationValues runs the fold for one character. With
-// force set, the snapshot watermark is skipped so a one-time
-// backfill can re-fold existing snapshots after a schema or pricing
-// change.
+// foldAssetLocationValues runs the fold for one character.
 func (app *Application) foldAssetLocationValues(ctx context.Context, ch db.Character, force bool) {
-	snap, err := app.queries.GetSnapshot(ctx, db.GetSnapshotParams{CharacterID: ch.CharacterID, Kind: esi.SnapAssets})
+	app.foldAssets(ctx, pilotAssets(ch), force)
+}
+
+// foldAssets runs the fold for one owner. With force set, the snapshot
+// watermark is skipped so a one-time backfill can re-fold existing
+// snapshots after a schema or pricing change.
+func (app *Application) foldAssets(ctx context.Context, o assetOwner, force bool) {
+	snap, err := app.queries.GetSnapshot(ctx, db.GetSnapshotParams{CharacterID: o.reader, Kind: o.kind})
 	if err != nil {
 		return // no asset snapshot yet, nothing to fold
 	}
 	if !force {
 		latest, err := app.queries.GetAssetLocationValueLatest(ctx, db.GetAssetLocationValueLatestParams{
-			UserID: ch.UserID, CharacterID: ch.CharacterID,
+			UserID: o.UserID, CharacterID: o.ID,
 		})
 		if err == nil && !snap.FetchedAt.After(latest) {
 			hasRows, hErr := app.queries.HasAssetItemValuesForCharacter(ctx, db.HasAssetItemValuesForCharacterParams{
-				UserID: ch.UserID, CharacterID: ch.CharacterID,
+				UserID: o.UserID, CharacterID: o.ID,
 			})
 			newlyScored, sErr := app.queries.HasNewlyScoredAssetAbyssals(ctx, db.HasNewlyScoredAssetAbyssalsParams{
-				UserID: ch.UserID, CharacterID: ch.CharacterID,
+				UserID: o.UserID, CharacterID: o.ID,
 			})
 			if hErr == nil && hasRows && sErr == nil && !newlyScored {
 				return // the stored folds already cover this snapshot
 			}
 		} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			logging.Errorf("worker: asset values watermark for character %d: %v", ch.CharacterID, err)
+			logging.Errorf("worker: asset values watermark for %d: %v", o.ID, err)
 			return
 		}
 	}
 
-	var items []esi.Asset
-	if err := json.Unmarshal([]byte(snap.Payload), &items); err != nil {
-		logging.Errorf("worker: asset values decode for character %d: %v", ch.CharacterID, err)
+	items, ok := app.decodeAssets(ctx, snap)
+	if !ok {
 		return
 	}
 
@@ -579,9 +540,9 @@ func (app *Application) foldAssetLocationValues(ctx context.Context, ch db.Chara
 	}
 	itemPrices, err := app.GetItemPrices(ctx, defaultMarketRegion, typeIDs)
 	if err != nil {
-		logging.Errorf("worker: asset values prices for character %d: %v", ch.CharacterID, err)
+		logging.Errorf("worker: asset values prices for %d: %v", o.ID, err)
 	}
-	abyssals := app.loadAssetAbyssals(ctx, items, typeIDs, app.abyssalWantRequester(ctx, ch.UserID))
+	abyssals := app.loadAssetAbyssals(ctx, items, typeIDs, app.abyssalWantRequester(ctx, o.UserID))
 
 	typeMark := func(typeID int64) (float64, bool) {
 		ip, ok := itemPrices[typeID]
@@ -607,7 +568,7 @@ func (app *Application) foldAssetLocationValues(ctx context.Context, ch db.Chara
 
 	shipSet := make(map[int64]bool)
 	if ids, err := app.queries.ListSDEShipTypeIDs(ctx, typeIDs); err != nil {
-		logging.Errorf("worker: asset values ship types for character %d: %v", ch.CharacterID, err)
+		logging.Errorf("worker: asset values ship types for %d: %v", o.ID, err)
 	} else {
 		for _, id := range ids {
 			shipSet[id] = true
@@ -615,7 +576,7 @@ func (app *Application) foldAssetLocationValues(ctx context.Context, ch db.Chara
 	}
 	volumes := make(map[int64]float64)
 	if rows, err := app.queries.ListSDETypePhysicsByIDs(ctx, typeIDs); err != nil {
-		logging.Errorf("worker: asset values volumes for character %d: %v", ch.CharacterID, err)
+		logging.Errorf("worker: asset values volumes for %d: %v", o.ID, err)
 	} else {
 		for _, row := range rows {
 			volumes[row.TypeID] = row.Volume
@@ -623,7 +584,7 @@ func (app *Application) foldAssetLocationValues(ctx context.Context, ch db.Chara
 	}
 	metaGroups := make(map[int64]int32)
 	if rows, err := app.queries.ListAssetTypeMetaGroups(ctx, typeIDs); err != nil {
-		logging.Errorf("worker: asset values meta groups for character %d: %v", ch.CharacterID, err)
+		logging.Errorf("worker: asset values meta groups for %d: %v", o.ID, err)
 	} else {
 		for _, row := range rows {
 			metaGroups[row.TypeID] = int32(row.Value)
@@ -631,7 +592,7 @@ func (app *Application) foldAssetLocationValues(ctx context.Context, ch db.Chara
 	}
 	categories := make(map[int64]int64)
 	if rows, err := app.queries.ListSDETypeCategories(ctx, typeIDs); err != nil {
-		logging.Errorf("worker: asset values categories for character %d: %v", ch.CharacterID, err)
+		logging.Errorf("worker: asset values categories for %d: %v", o.ID, err)
 	} else {
 		for _, row := range rows {
 			categories[row.TypeID] = row.CategoryID
@@ -642,7 +603,7 @@ func (app *Application) foldAssetLocationValues(ctx context.Context, ch db.Chara
 	givenNames := make(map[int64]string)
 	if len(singles) > 0 {
 		if rows, err := app.queries.ListItemNamesByIDs(ctx, singles); err != nil {
-			logging.Errorf("worker: asset values item names for character %d: %v", ch.CharacterID, err)
+			logging.Errorf("worker: asset values item names for %d: %v", o.ID, err)
 		} else {
 			for _, row := range rows {
 				if row.Name != "" {
@@ -665,7 +626,12 @@ func (app *Application) foldAssetLocationValues(ctx context.Context, ch db.Chara
 		buyByLoc[b.LocationID] = b.EstValue
 	}
 
+	hangar := func(esi.Asset) string { return "" }
+	if o.corp() {
+		hangar = assetHangar
+	}
 	itemRows := foldAssetItemValues(items, assetFoldMeta{
+		hangar:     hangar,
 		isShip:     func(id int64) bool { return shipSet[id] },
 		isAbyssal:  func(id int64) bool { return abyssals.mutated[id] },
 		priceMark:  priceMark,
@@ -689,7 +655,7 @@ func (app *Application) foldAssetLocationValues(ctx context.Context, ch db.Chara
 	// never reads one fold's totals beside another's rows.
 	tx, err := app.pool.Begin(ctx)
 	if err != nil {
-		logging.Errorf("worker: asset values begin for character %d: %v", ch.CharacterID, err)
+		logging.Errorf("worker: asset values begin for %d: %v", o.ID, err)
 		return
 	}
 	defer tx.Rollback(ctx)
@@ -697,36 +663,36 @@ func (app *Application) foldAssetLocationValues(ctx context.Context, ch db.Chara
 	keep := make([]int64, 0, len(folded))
 	for _, row := range folded {
 		if err := qtx.UpsertAssetLocationValue(ctx, db.UpsertAssetLocationValueParams{
-			UserID: ch.UserID, CharacterID: ch.CharacterID,
+			UserID: o.UserID, CharacterID: o.ID,
 			LocationID: row.LocationID, LocationType: row.LocationType,
 			EstValue: row.EstValue, ValueBuy: buyByLoc[row.LocationID], PricedStacks: row.PricedStacks,
 			TotalStacks: row.TotalStacks, TotalItems: row.TotalItems,
 			Ships: row.Ships, Volume: row.Volume, ComputedAt: now,
 		}); err != nil {
-			logging.Errorf("worker: asset values store for character %d: %v", ch.CharacterID, err)
+			logging.Errorf("worker: asset values store for %d: %v", o.ID, err)
 			return
 		}
 		keep = append(keep, row.LocationID)
 	}
 	if len(keep) == 0 {
 		err = qtx.DeleteAssetLocationValuesForCharacter(ctx, db.DeleteAssetLocationValuesForCharacterParams{
-			UserID: ch.UserID, CharacterID: ch.CharacterID,
+			UserID: o.UserID, CharacterID: o.ID,
 		})
 	} else {
 		err = qtx.DeleteAssetLocationValuesExcept(ctx, db.DeleteAssetLocationValuesExceptParams{
-			UserID: ch.UserID, CharacterID: ch.CharacterID, KeepLocationIds: keep,
+			UserID: o.UserID, CharacterID: o.ID, KeepLocationIds: keep,
 		})
 	}
 	if err != nil {
-		logging.Errorf("worker: asset values sweep for character %d: %v", ch.CharacterID, err)
+		logging.Errorf("worker: asset values sweep for %d: %v", o.ID, err)
 		return
 	}
-	if err := storeAssetItemValues(ctx, qtx, ch.UserID, ch.CharacterID, itemRows, now); err != nil {
-		logging.Errorf("worker: asset item values store for character %d: %v", ch.CharacterID, err)
+	if err := storeAssetItemValues(ctx, qtx, o.UserID, o.ID, itemRows, now); err != nil {
+		logging.Errorf("worker: asset item values store for %d: %v", o.ID, err)
 		return
 	}
 	if err := tx.Commit(ctx); err != nil {
-		logging.Errorf("worker: asset values commit for character %d: %v", ch.CharacterID, err)
+		logging.Errorf("worker: asset values commit for %d: %v", o.ID, err)
 	}
 }
 
@@ -750,6 +716,7 @@ func storeAssetItemValues(ctx context.Context, q *db.Queries, userID, charID int
 			ItemIds:           make([]int64, n),
 			LocationIds:       make([]int64, n),
 			LocationTypes:     make([]string, n),
+			Hangars:           make([]string, n),
 			Divisions:         make([]string, n),
 			ParentItemIds:     make([]int64, n),
 			AncestorCsvs:      make([]string, n),
@@ -789,6 +756,7 @@ func storeAssetItemValues(ctx context.Context, q *db.Queries, userID, charID int
 			p.ItemIds[i] = r.ItemID
 			p.LocationIds[i] = r.LocationID
 			p.LocationTypes[i] = r.LocationType
+			p.Hangars[i] = r.Hangar
 			p.Divisions[i] = r.Division
 			p.ParentItemIds[i] = r.ParentItemID
 			if len(r.AncestorIDs) > 0 {

@@ -89,7 +89,7 @@ func (app *Application) nameableAssets(ctx context.Context, items []esi.Asset) [
 // is stored with an empty name, so it is not asked about again until
 // the daily refresh.
 func (app *Application) warmCharacterAssetNames(ctx context.Context, ch db.Character) (stored int, limited bool) {
-	items, ok := app.characterAssets(ctx, ch)
+	items, _, ok := app.ownerAssets(ctx, pilotAssets(ch))
 	if !ok {
 		return 0, false // no asset list yet: nothing to name
 	}

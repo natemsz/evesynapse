@@ -715,6 +715,7 @@ func (app *Application) seedDemoData(ctx context.Context, now time.Time) error {
 		if err := s.writeDemoWalletHistory(ctx, ch); err != nil {
 			return err
 		}
+		app.foldAssets(ctx, corpAssets(userID, demoCorpID, demoCorpName, ch.CharacterID), true)
 		if err := app.foldRemainder(ctx, ch.CharacterID, s.now.AddDate(0, 0, -364).Format("2006-01-02")); err != nil {
 			return fmt.Errorf("demo seed: fold remainder for pilot %d: %w", pilot.ID, err)
 		}
@@ -2355,6 +2356,91 @@ func (s *demoSeed) writePilotTwo(ctx context.Context) error {
 	return nil
 }
 
+// writeCorpAssets seeds what the corporation keeps, filed the way EVE
+// files it: its hangars are inside an office, at a station or in its own
+// structure. Types this install's SDE does not know are left out, with
+// whatever would be inside them.
+func (s *demoSeed) writeCorpAssets(ctx context.Context, viewerID int64) error {
+	var list []esi.Asset
+	next := demoItemBase + 9100
+	put := func(in int64, inType, flag string, typeID, quantity int64, single bool) int64 {
+		next++
+		if in == 0 || typeID == 0 {
+			return 0
+		}
+		list = append(list, esi.Asset{ItemID: next, TypeID: typeID, Quantity: quantity, LocationID: in, LocationType: inType, LocationFlag: flag, IsSingleton: single})
+		return next
+	}
+	stock := func(in int64, flag, name string, quantity int64) {
+		put(in, "item", flag, s.typeID(name), quantity, false)
+	}
+	names := map[int64]string{}
+	named := func(in int64, flag, typeName, name string) int64 {
+		id := put(in, "item", flag, s.typeID(typeName), 1, true)
+		if id != 0 {
+			names[id] = name
+		}
+		return id
+	}
+
+	jita := put(s.jitaStationID, "station", "OfficeFolder", officeType, 1, true)
+	stock(jita, "CorpSAG1", "Tritanium", 900000)
+	stock(jita, "CorpSAG1", "Pyerite", 640000)
+	stock(jita, "CorpSAG1", "Mexallon", 182000)
+	reserve := named(jita, "CorpSAG1", "Station Warehouse Container", "Build reserve")
+	stock(reserve, "Unlocked", "Isogen", 86000)
+	stock(reserve, "Unlocked", "Tritanium", 2400000)
+	stock(jita, "CorpSAG2", "Rifter", 9)
+	stock(jita, "CorpSAG2", "Thrasher", 5)
+	stock(jita, "CorpSAG2", "Drake", 2)
+	stock(jita, "CorpSAG2", "Vexor", 1)
+	stock(jita, "CorpSAG3", "200mm AutoCannon II", 36)
+	stock(jita, "CorpSAG3", "Warp Scrambler II", 14)
+	stock(jita, "CorpSAG3", "1MN Afterburner II", 12)
+	stock(jita, "CorpSAG3", "Damage Control II", 20)
+	stock(jita, "CorpSAG3", "Hobgoblin II", 60)
+	ammo := named(jita, "CorpSAG3", "Station Container", "Doctrine ammo")
+	stock(ammo, "Unlocked", "Republic Fleet EMP S", 24000)
+	stock(ammo, "Unlocked", "Scourge Heavy Missile", 18400)
+	kits := named(jita, "CorpSAG3", "Small Standard Container", "Rifter refits")
+	stock(kits, "Unlocked", "Gyrostabilizer II", 18)
+	stock(kits, "Unlocked", "125mm Gatling AutoCannon II", 24)
+	loaner := named(jita, "CorpSAG4", "Rifter", "Newbro loaner 1")
+	for _, m := range []struct{ flag, name string }{
+		{"HiSlot0", "200mm AutoCannon II"}, {"HiSlot1", "200mm AutoCannon II"}, {"HiSlot2", "200mm AutoCannon II"},
+		{"MedSlot0", "1MN Afterburner II"}, {"MedSlot1", "Medium Shield Extender II"}, {"MedSlot2", "Warp Scrambler II"},
+		{"LoSlot0", "Damage Control II"}, {"LoSlot1", "Gyrostabilizer II"},
+	} {
+		put(loaner, "item", m.flag, s.typeID(m.name), 1, true)
+	}
+	stock(loaner, "Cargo", "Republic Fleet EMP S", 1200)
+	put(s.jitaStationID, "station", "CorpDeliveries", s.typeID("Pyerite"), 250000, false)
+	amarr := put(s.amarrStationID, "station", "OfficeFolder", officeType, 1, true)
+	stock(amarr, "CorpSAG1", "Veldspar", 1250000)
+	staging := put(1035000000101, "item", "OfficeFolder", officeType, 1, true)
+	stock(staging, "CorpSAG2", "Thrasher", 6)
+	stock(staging, "CorpSAG3", "Republic Fleet EMP S", 9000)
+	stock(staging, "CorpSAG3", "Hobgoblin II", 25)
+	for i, m := range demoStructureModules {
+		if t := s.typeID(m.name); t != 0 {
+			list = append(list, esi.Asset{ItemID: demoItemBase + 9000 + int64(i), TypeID: t, Quantity: max(m.quantity, 1),
+				LocationID: m.structureID, LocationType: "item", LocationFlag: m.flag, IsSingleton: m.quantity == 0})
+		}
+	}
+	if err := s.snap(ctx, viewerID, esi.SnapCorpAssets, list); err != nil {
+		return err
+	}
+	for id, name := range names {
+		if err := s.app.queries.UpsertItemName(ctx, db.UpsertItemNameParams{ItemID: id, Name: name}); err != nil {
+			return err
+		}
+	}
+	return s.snap(ctx, viewerID, esi.SnapCorpDivisions, esi.CorpDivisions{Hangar: []esi.CorpDivision{
+		{Division: 1, Name: "Materials"}, {Division: 2, Name: "Doctrine hulls"}, {Division: 3, Name: "Modules and ammo"}, {Division: 4, Name: "Member loans"},
+		{Division: 5}, {Division: 6}, {Division: 7, Name: "Directors"},
+	}})
+}
+
 // writeCorpSnapshots seeds the Test Pilot Collective's datasets
 // under one viewing pilot; both demo pilots carry the same copy,
 // as either of them opening the corporation pages would hold.
@@ -2464,37 +2550,7 @@ func (s *demoSeed) writeCorpSnapshots(ctx context.Context, viewerID int64) error
 			return err
 		}
 	}
-	corpAssets := []esi.Asset{
-		{ItemID: demoItemBase + 71, TypeID: s.typeID("Tritanium"), Quantity: 900000, LocationID: s.jitaStationID, LocationType: "station", LocationFlag: "CorpHangar1"},
-		{ItemID: demoItemBase + 72, TypeID: s.typeID("Damage Control II"), Quantity: 20, LocationID: s.jitaStationID, LocationType: "station", LocationFlag: "CorpHangar1"},
-		{ItemID: demoItemBase + 73, TypeID: s.typeID("Vexor"), Quantity: 1, LocationID: s.jitaStationID, LocationType: "station", LocationFlag: "CorpHangar2"},
-		// The doctrine hangar: packaged hulls and the fittings,
-		// ammo and drones that go in them.
-		{ItemID: demoItemBase + 74, TypeID: s.typeID("Rifter"), Quantity: 9, LocationID: s.jitaStationID, LocationType: "station", LocationFlag: "CorpHangar2"},
-		{ItemID: demoItemBase + 75, TypeID: s.typeID("Thrasher"), Quantity: 5, LocationID: s.jitaStationID, LocationType: "station", LocationFlag: "CorpHangar2"},
-		{ItemID: demoItemBase + 76, TypeID: s.typeID("Drake"), Quantity: 2, LocationID: s.jitaStationID, LocationType: "station", LocationFlag: "CorpHangar2"},
-		{ItemID: demoItemBase + 77, TypeID: s.typeID("200mm AutoCannon II"), Quantity: 36, LocationID: s.jitaStationID, LocationType: "station", LocationFlag: "CorpHangar3"},
-		{ItemID: demoItemBase + 78, TypeID: s.typeID("Warp Scrambler II"), Quantity: 14, LocationID: s.jitaStationID, LocationType: "station", LocationFlag: "CorpHangar3"},
-		{ItemID: demoItemBase + 79, TypeID: s.typeID("1MN Afterburner II"), Quantity: 12, LocationID: s.jitaStationID, LocationType: "station", LocationFlag: "CorpHangar3"},
-		{ItemID: demoItemBase + 80, TypeID: s.typeID("Republic Fleet EMP S"), Quantity: 24000, LocationID: s.jitaStationID, LocationType: "station", LocationFlag: "CorpHangar3"},
-		{ItemID: demoItemBase + 81, TypeID: s.typeID("Scourge Heavy Missile"), Quantity: 18400, LocationID: s.jitaStationID, LocationType: "station", LocationFlag: "CorpHangar3"},
-		{ItemID: demoItemBase + 82, TypeID: s.typeID("Hobgoblin II"), Quantity: 60, LocationID: s.jitaStationID, LocationType: "station", LocationFlag: "CorpHangar3"},
-		{ItemID: demoItemBase + 83, TypeID: s.typeID("Pyerite"), Quantity: 640000, LocationID: s.jitaStationID, LocationType: "station", LocationFlag: "CorpHangar1"},
-		{ItemID: demoItemBase + 84, TypeID: s.typeID("Mexallon"), Quantity: 182000, LocationID: s.jitaStationID, LocationType: "station", LocationFlag: "CorpHangar1"},
-		{ItemID: demoItemBase + 85, TypeID: s.typeID("Veldspar"), Quantity: 1250000, LocationID: s.amarrStationID, LocationType: "station", LocationFlag: "CorpHangar1"},
-	}
-	for i, m := range demoStructureModules {
-		corpAssets = append(corpAssets, esi.Asset{ItemID: demoItemBase + 9000 + int64(i), TypeID: s.typeID(m.name), Quantity: max(m.quantity, 1),
-			LocationID: m.structureID, LocationType: "item", LocationFlag: m.flag, IsSingleton: m.quantity == 0})
-	}
-	knownAssets := corpAssets[:0]
-	for _, a := range corpAssets {
-		if a.TypeID != 0 && a.LocationID != 0 {
-			knownAssets = append(knownAssets, a)
-		}
-	}
-	corpAssets = knownAssets
-	if err := s.snap(ctx, viewerID, esi.SnapCorpAssets, corpAssets); err != nil {
+	if err := s.writeCorpAssets(ctx, viewerID); err != nil {
 		return err
 	}
 	// Structures so the Structures page shows its states: a healthy

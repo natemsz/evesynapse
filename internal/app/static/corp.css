@@ -43,12 +43,6 @@
 .co-side-Sell { color: var(--good); }
 .co-side-Buy { color: var(--accent); }
 
-/* Assets. */
-.co-assets .l-panes { --l-dir: 20rem; }
-.co-assets .l-pane-bar .co-filter { flex-basis: 12rem; }
-.co-item { display: inline-flex; align-items: center; gap: var(--space-2); }
-.co-item img { flex: none; border-radius: var(--r-xs); }
-
 /* Card grids: structures, groups, doctrines, requests. Each card takes
    at least 20rem and the row fills from the space it has. */
 .co-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: var(--space-3); }

@@ -2149,7 +2149,7 @@
     if (!stash) return;
     try {
       var url = new URL(ev.detail.url, window.location.href);
-      if (url.pathname.replace(/\/$/, "") === "/assets" &&
+      if (/^(\/corporations)?\/assets\/?$/.test(url.pathname) &&
           (url.searchParams.get("q") || "") === stash.q) return;
     } catch (e) { /* an unparseable landing clears the stash */ }
     window.__assetsLiveSearch = null;

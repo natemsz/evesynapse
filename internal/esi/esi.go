@@ -144,6 +144,7 @@ const (
 	SnapCorpMemberTracking = "corp_membertracking"
 	SnapCorpWallets        = "corp_wallets"
 	SnapCorpOrders         = "corp_orders"
+	SnapCorpDivisions      = "corp_divisions" // what the corporation calls its hangars and wallets
 	SnapCorpAssets         = "corp_assets"
 	SnapCorpStructures     = "corp_structures"
 	SnapCorpContracts      = "corp_contracts" // the corporation's contracts; items warm into contract_details
@@ -986,6 +987,19 @@ type CorpStructure struct {
 // CorpStructures is GET /corporations/{id}/structures/ (all pages
 // merged).
 type CorpStructures []CorpStructure
+
+// CorpDivision is one hangar or wallet division. Name is empty on one the
+// corporation never named.
+type CorpDivision struct {
+	Division int64  `json:"division"`
+	Name     string `json:"name"`
+}
+
+// CorpDivisions is GET /corporations/{id}/divisions/.
+type CorpDivisions struct {
+	Hangar []CorpDivision `json:"hangar"`
+	Wallet []CorpDivision `json:"wallet"`
+}
 
 // CharacterFleet is GET /characters/{id}/fleet/: the fleet a
 // character is in right now. ESI answers 404 when it is in none.
@@ -2490,6 +2504,8 @@ func corpSnapshotPath(corporationID int64, kind string) (path string, paginated 
 		return fmt.Sprintf("/corporations/%d/wallets/", corporationID), false, true
 	case SnapCorpOrders:
 		return fmt.Sprintf("/corporations/%d/orders/", corporationID), true, true
+	case SnapCorpDivisions:
+		return fmt.Sprintf("/corporations/%d/divisions/", corporationID), false, true
 	case SnapCorpAssets:
 		return fmt.Sprintf("/corporations/%d/assets/", corporationID), true, true
 	case SnapCorpStructures:

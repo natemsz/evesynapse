@@ -1,9 +1,11 @@
 package reactions
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -265,6 +267,16 @@ func (p *pageCtx) loadChars(ctx context.Context) {
 		p.SlotsMax += cs.Max
 		p.SlotsRunning += cs.Running
 	}
+}
+
+// ByRunning is the pilots for the page head, which has room for a row of
+// them: the ones running the most reactions first, then the most free slots.
+func (p *pageCtx) ByRunning() []charSlots {
+	pilots := slices.Clone(p.Chars)
+	slices.SortStableFunc(pilots, func(a, b charSlots) int {
+		return cmp.Or(b.Running-a.Running, b.Free-a.Free)
+	})
+	return pilots
 }
 
 // loadFacilities builds the facility selector from the shared

@@ -1,12 +1,19 @@
-{{/* Shared by the Reactions pages: the pilot picker with each pilot's
-     reaction slots, the shared facility/price fields, the planner
+{{/* Shared by the Reactions pages: the pilot picker with a row of the
+     pilots' reaction slots and the list of them all, the shared facility/price fields, the planner
      settings grid, and the profit breakdown body. */}}
 {{define "rx-head"}}
 <div class="l-head rx-head">
   {{with .Selector}}<div class="l-head-pick">{{template "charselectormulti" .}}</div>{{end}}
   <div class="l-head-sum rx-slots">
     {{if .Chars}}
-      {{range .Chars}}<span class="lchip rx-chip{{if eq .Free 0}} full{{end}}"><span class="rx-chip-name">{{.Name}}</span> <span class="rx-chip-free">{{.Free}}/{{.Max}} free</span></span>{{end}}
+      {{$pilots := .ByRunning}}
+      <div class="rx-chips">{{range $pilots}}<span class="lchip rx-chip{{if eq .Free 0}} full{{end}}"><span class="rx-chip-name">{{.Name}}</span> <span class="rx-chip-free">{{.Free}}/{{.Max}} free</span></span>{{end}}</div>
+      {{if gt (len $pilots) 1}}
+      <button type="button" class="btn btn-quiet rx-all" popovertarget="rx-pilots" data-sheet-open="rx-pilots">All {{len $pilots}} pilots</button>
+      <div class="rx-pilots" id="rx-pilots" popover data-narrow="sheet" data-sheet-title="Reaction slots">
+        <ul>{{range $pilots}}<li{{if eq .Free 0}} class="full"{{end}}>{{.Name}} <span class="rx-chip-free">{{.Free}} of {{.Max}} free</span></li>{{end}}</ul>
+      </div>
+      {{end}}
       <span class="rx-slot-sum"><b>{{.SlotsFree}}</b> free of {{.SlotsMax}} reaction slots (<a href="{{.RunningHref}}">{{.SlotsRunning}} running</a>)</span>
     {{else}}
       <span class="field-hint">Sign in to fill in your reaction slots, running jobs, stock and corporation refineries.</span>

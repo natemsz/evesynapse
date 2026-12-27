@@ -4,15 +4,46 @@
    This sheet holds what is the pages' own: the slot chips, the field
    row, the chain tree, the schedule lists and the tones. */
 
-/* Slots in the page head. */
-.rx-slots { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
-.rx-chip { display: inline-flex; gap: 0.4rem; align-items: baseline; padding: 0.2rem 0.55rem; border: 1px solid var(--sch-hi, var(--gold)); border-radius: var(--r-sm); background: var(--surface-inset); }
-.rx-chip-name { color: var(--text-bright); }
+/* Slots in the page head: one row of pilots, whatever the number. The
+   ones that do not fit are in the list behind the button, which
+   reactions.js hides when they all do. */
+.rx-slots { flex-basis: 42rem; display: flex; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; }
+.rx-chips { --rx-chip-h: 1.65rem; display: flex; flex-wrap: wrap; gap: var(--space-2); min-width: 0; height: var(--rx-chip-h); overflow: hidden; }
+.rx-chip { display: inline-flex; gap: 0.4rem; align-items: center; max-width: 100%; height: var(--rx-chip-h); padding: 0 0.55rem; border: 1px solid var(--sch-hi, var(--gold)); border-radius: var(--r-sm); background: var(--surface-inset); }
+.rx-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-bright); }
 .rx-chip-free { color: var(--good); font-variant-numeric: tabular-nums; }
 .rx-chip.full { border-color: var(--hairline); }
 .rx-chip.full .rx-chip-free { color: var(--muted); }
+.rx-all, .rx-slot-sum { flex: none; }
 .rx-slot-sum { color: var(--muted); font-variant-numeric: tabular-nums; }
 .rx-slot-sum b { color: var(--text-bright); }
+@container page (width < 34rem) {
+  .rx-slots { flex-wrap: wrap; justify-content: space-between; }
+  .rx-chips { flex: 1 0 100%; }
+}
+
+/* Every pilot's slots: under the button, a sheet on a phone. */
+.rx-pilots:not(.as-sheet) {
+  width: min(48rem, 100vw - 2rem);
+  max-height: 70vh;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--r-md);
+  background: var(--surface-float);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  color: var(--text);
+}
+@supports (position-area: block-end) {
+  .rx-pilots:not(.as-sheet) {
+    inset: auto;
+    margin: var(--space-2) 0;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-inline, flip-block;
+  }
+}
+.rx-pilots ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: 0 var(--space-5); margin: 0; padding: 0; list-style: none; }
+.rx-pilots li { display: flex; justify-content: space-between; gap: var(--space-3); padding: 0.35rem 0; border-bottom: 1px solid var(--hairline); }
+.rx-pilots .full > .rx-chip-free { color: var(--muted); }
 
 /* The labeled controls. */
 .rx-f { display: flex; flex-direction: column; gap: 0.25rem; flex: 0 1 auto; min-width: 0; }

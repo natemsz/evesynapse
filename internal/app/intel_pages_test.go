@@ -550,7 +550,7 @@ func TestPublicToolsNeedNoSession(t *testing.T) {
 			t.Errorf("%s without a session: status %d, want 200", path, code)
 			continue
 		}
-		if !strings.Contains(body, "Not signed in") {
+		if !strings.Contains(body, "sidebar-signin") {
 			t.Errorf("%s without a session renders as signed in", path)
 		}
 	}

@@ -3309,11 +3309,9 @@ html[data-nav="rail"] #nav-collapse .nav-control-svg { transform: scaleX(-1); }
   padding-top: 0.55rem;
   border-top: 1px solid var(--hairline);
 }
-.sidebar-account {
-  margin-top: auto;
-  padding: 0.75rem 0.35rem 0;
-  border-top: 1px solid var(--hairline);
-}
+/* Who is signed in, and the character switcher: in the phone drawer
+   only, as wide screens have both in the top bar. */
+.sidebar-account { display: none; }
 .sidebar-account .who {
   display: block;
   margin: 0 0 0.45rem;
@@ -3325,11 +3323,6 @@ html[data-nav="rail"] #nav-collapse .nav-control-svg { transform: scaleX(-1); }
   font-size: var(--fs-md);
 }
 .sidebar-account .branch .menu { margin-left: 0; }
-.sidebar-account.has-character .sidebar-character { display: none; }
-/* With a signed-in character this block is empty on wide screens (the
-   character is in the top bar), so it draws no rule and takes no space.
-   The phone drawer shows it again. */
-.sidebar-account.has-character { margin-top: 0; padding: 0; border-top: 0; }
 .sidebar-signout {
   display: inline-flex;
   margin-top: 0.45rem;
@@ -3346,7 +3339,6 @@ button.sidebar-signout {
   text-align: left;
 }
 html[data-nav="rail"] .sidebar-inner { overflow: visible; }
-html[data-nav="rail"] .sidebar-account { display: none; }
 html[data-nav="rail"] .sidebar-account-footer { display: flex; }
 html[data-nav="rail"] .nav-label {
   max-width: 0;
@@ -3682,14 +3674,19 @@ tbody tr.order-beaten td { background: color-mix(in srgb, var(--bad) 10%, transp
     opacity: 1;
     transform: none;
   }
-  html[data-nav="rail"] .sidebar-account { display: block; }
-  .sidebar-account.has-character .sidebar-character { display: block; }
-  .sidebar-account.has-character { margin-top: auto; padding: 0.75rem 0.35rem 0; border-top: 1px solid var(--hairline); }
+  .sidebar-account {
+    display: block;
+    margin-top: auto;
+    padding: 0.75rem 0.35rem 0;
+    border-top: 1px solid var(--hairline);
+  }
   html[data-nav="rail"] .sidebar-brand { justify-content: flex-start; padding-right: 0.35rem; padding-left: 0.35rem; }
   html[data-nav="rail"] .sidebar-actions { margin-left: auto; }
   html[data-nav="rail"] .sidenav a.navlink,
+  html[data-nav="rail"] .sidebar-account-footer .navlink,
   html[data-nav="rail"] .sidebar .branch > summary {
     justify-content: flex-start;
+    gap: 0.6rem;
     padding-right: 0.55rem;
     padding-left: 0.55rem;
   }

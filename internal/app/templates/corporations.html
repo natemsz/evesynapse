@@ -66,7 +66,7 @@
 
   {{if .StructuresHref}}
   <section class="l-panel co-structs" aria-labelledby="co-structures-h">
-    <div class="l-panel-head"><h2 id="co-structures-h">Structures</h2><a href="{{.StructuresHref}}">All structures</a></div>
+    <div class="l-panel-head"><h2 id="co-structures-h">Structures</h2><a class="btn btn-quiet" href="{{.StructuresHref}}">All structures</a></div>
     {{if .Structures}}
     <ol>
       {{range .Structures}}
@@ -93,7 +93,7 @@
 
   {{with .Kills}}
   <section class="l-panel co-kills-panel" aria-labelledby="co-kills-h">
-    <div class="l-panel-head"><h2 id="co-kills-h">{{if .Rows}}Last {{len .Rows}} killmails{{else}}Killmails{{end}}</h2><a href="/corporations/killmails/">All killmails</a></div>
+    <div class="l-panel-head"><h2 id="co-kills-h">{{if .Rows}}Last {{len .Rows}} killmails{{else}}Killmails{{end}}</h2><a class="btn btn-quiet" href="/corporations/killmails/">All killmails</a></div>
     {{if .Rows}}
     <dl class="co-kv"><div><dt class="l-label">Kills</dt><dd>{{.Kills}}</dd></div><div><dt class="l-label">Losses</dt><dd>{{.Losses}}</dd></div><div><dt class="l-label">ISK destroyed</dt><dd>{{.Destroyed}}</dd></div><div><dt class="l-label">ISK lost</dt><dd>{{.Lost}}</dd></div>{{if .Efficiency}}<div><dt class="l-label">Efficiency</dt><dd>{{.Efficiency}}</dd></div>{{end}}</dl>
     <ol class="co-kills">
@@ -111,14 +111,14 @@
   <div class="co-pair">
     {{with .Orders}}
     <section class="l-panel" aria-labelledby="co-orders-h">
-      <div class="l-panel-head"><h2 id="co-orders-h">{{if .Rows}}Newest orders{{else}}Orders{{end}}</h2><a href="{{.Href}}">All orders</a></div>
+      <div class="l-panel-head"><h2 id="co-orders-h">{{if .Rows}}Newest orders{{else}}Orders{{end}}</h2><a class="btn btn-quiet" href="{{.Href}}">All orders</a></div>
       <dl class="co-kv"><div><dt class="l-label">Selling</dt><dd>{{.Sells}}</dd></div><div><dt class="l-label">ISK listed</dt><dd>{{.Listed}}</dd></div><div><dt class="l-label">Buying</dt><dd>{{.Buys}}</dd></div><div><dt class="l-label">ISK in escrow</dt><dd>{{.Escrow}}</dd></div></dl>
       {{if .Rows}}{{template "co-lines" .Rows}}{{else}}<p class="co-none">No open orders.</p>{{end}}
     </section>
     {{end}}
     {{with .Contracts}}
     <section class="l-panel" aria-labelledby="co-contracts-h">
-      <div class="l-panel-head"><h2 id="co-contracts-h">{{if .Rows}}Newest contracts{{else}}Contracts{{end}}</h2><a href="{{.Href}}">All contracts</a></div>
+      <div class="l-panel-head"><h2 id="co-contracts-h">{{if .Rows}}Newest contracts{{else}}Contracts{{end}}</h2><a class="btn btn-quiet" href="{{.Href}}">All contracts</a></div>
       <dl class="co-kv"><div><dt class="l-label">Open</dt><dd>{{.Open}}{{with .NextExpiry}} <small>{{.}}</small>{{end}}</dd></div><div><dt class="l-label">Couriers on the way</dt><dd>{{.Couriers}}{{with .NextDelivery}} <small>{{.}}</small>{{end}}</dd></div></dl>
       {{if .Rows}}{{template "co-lines" .Rows}}{{else}}<p class="co-none">No contracts in the last 30 days.</p>{{end}}
     </section>
@@ -130,14 +130,14 @@
 <div class="co-col">
   {{if .Planned}}
   <section class="l-panel co-planned" aria-labelledby="co-planned-h">
-    <div class="l-panel-head"><h2 id="co-planned-h">Coming up</h2><a href="/fleets/">All fleets</a></div>
+    <div class="l-panel-head"><h2 id="co-planned-h">Coming up</h2><a class="btn btn-quiet" href="/fleets/">All fleets</a></div>
     {{template "co-lines" .Planned}}
   </section>
   {{end}}
 
   {{with .Wallets}}
   <section class="l-panel" aria-labelledby="co-wallets-h">
-    <div class="l-panel-head"><h2 id="co-wallets-h">Wallets</h2><a href="{{.Href}}">All wallets</a></div>
+    <div class="l-panel-head"><h2 id="co-wallets-h">Wallets</h2><a class="btn btn-quiet" href="{{.Href}}">All wallets</a></div>
     <p class="co-big">{{.Total}} <small>ISK in all divisions</small></p>
     {{with .Graph}}{{template "balance-chart" .}}<p class="co-axis l-sub"><span>{{.From}}</span><span>{{.To}}</span></p>{{end}}
     <dl class="co-pairs">
@@ -149,7 +149,7 @@
 
   {{with .Members}}
   <section class="l-panel" aria-labelledby="co-members-h">
-    <div class="l-panel-head"><h2 id="co-members-h">Members</h2><a href="{{.Href}}">All members</a></div>
+    <div class="l-panel-head"><h2 id="co-members-h">Members</h2><a class="btn btn-quiet" href="{{.Href}}">All members</a></div>
     <p class="l-sub">{{.Active}}</p>
     <ol class="co-members">
       {{range .Rows}}<li><img src="{{portrait .ID 64}}" alt="" width="34" height="34" loading="lazy"><div><b>{{charLink $.ViewerChars .ID .Name}}</b><span class="l-sub">{{.Ship}}{{if and .Ship .Location}}, {{end}}{{.Location}}</span></div><span class="l-sub">{{if .Seen}}{{.Seen}}{{else}}never{{end}}</span></li>{{end}}
@@ -159,7 +159,7 @@
 
   {{if .Leaders}}
   <section class="l-panel" aria-labelledby="co-leaders-h">
-    <div class="l-panel-head"><h2 id="co-leaders-h">Top pilots</h2><a href="{{.LeadersHref}}">Full ranking</a></div>
+    <div class="l-panel-head"><h2 id="co-leaders-h">Top pilots</h2><a class="btn btn-quiet" href="{{.LeadersHref}}">Full ranking</a></div>
     <ol class="co-lines">
       {{range .Leaders}}<li><span class="l-pic"><img src="{{portrait .ID 64}}" alt="" width="40" height="40" loading="lazy"></span><div><b>{{charLink $.ViewerChars .ID .Name}}</b><span class="l-sub">{{.Period}}</span></div><div class="co-figure"><b>{{.Kills}}</b><span class="l-sub">{{.Value}} ISK</span></div></li>{{end}}
     </ol>
@@ -168,7 +168,7 @@
 
   {{if .Doctrines}}
   <section class="l-panel" aria-labelledby="co-doctrines-h">
-    <div class="l-panel-head"><h2 id="co-doctrines-h">Newest doctrines</h2><a href="{{.DoctrinesHref}}">All doctrines</a></div>
+    <div class="l-panel-head"><h2 id="co-doctrines-h">Newest doctrines</h2><a class="btn btn-quiet" href="{{.DoctrinesHref}}">All doctrines</a></div>
     <ol class="co-doctrines">
       {{range .Doctrines}}<li><div><b><a href="{{.Href}}">{{.Name}}</a></b><span class="l-sub">{{.ShipNames}}</span></div><span class="co-ships">{{range .Ships}}<img src="{{typeRender .ShipTypeID 64}}" alt="" title="{{.Ship}}" width="40" height="40" loading="lazy" data-fallback-src="/static/img/item.svg">{{end}}</span></li>{{end}}
     </ol>

@@ -26,6 +26,7 @@ func TestWrongIDRoute(t *testing.T) {
 		"/characters/98000000/":                     true,
 		"/characters/99999999/":                     true,
 		"/characters/1000125/":                      true,
+		"/characters/500001/":                       true, // a faction
 		"/characters/30000142/":                     true,
 		"/corporations/97999999/":                   true,
 		"/corporations/99000000/":                   true,

@@ -9,15 +9,17 @@ import "math"
 type Kind uint8
 
 const (
-	Unknown        Kind = iota // in no range below
-	NPCCorporation             // the game's own corporations, which nobody runs
-	NPCCharacter               // agents and the heads of NPC corporations
+	Unknown Kind = iota // in no range below
+	Faction
+	NPCCorporation // the game's own corporations, which nobody runs
+	NPCCharacter   // agents and the heads of NPC corporations
 	Region
 	Constellation
 	System
 	Celestial // suns, planets, moons and asteroid belts
 	Stargate
 	Station
+	Fixture // universes, asteroids, control bunkers, promenades and districts
 	Character
 	Corporation
 	Alliance
@@ -31,14 +33,18 @@ var ranges = []struct {
 	from, to int64
 	kind     Kind
 }{
+	{500_000, 599_999, Faction},
 	{1_000_000, 1_999_999, NPCCorporation},
 	{3_000_000, 3_999_999, NPCCharacter},
+	{9_000_000, 9_999_999, Fixture},
 	{10_000_000, 19_999_999, Region},
 	{20_000_000, 29_999_999, Constellation},
 	{30_000_000, 39_999_999, System},
 	{40_000_000, 49_999_999, Celestial},
 	{50_000_000, 59_999_999, Stargate},
 	{60_000_000, 69_999_999, Station},
+	{70_000_000, 80_099_999, Fixture},
+	{81_000_000, 84_999_999, Fixture},
 	{90_000_000, 97_999_999, Character},
 	{98_000_000, 98_999_999, Corporation},
 	{99_000_000, 99_999_999, Alliance},

@@ -365,6 +365,7 @@ func (app *Application) handlePublicBattle(w http.ResponseWriter, r *http.Reques
 	x := &battlePage{app: app, names: n, report: report, view: v, query: r.URL.Query(), mine: app.viewerCharacters(ctx, app.userID(ctx))}
 	x.fill()
 	data.BattleReport = v
+	data.Look = app.pageLook(r)
 	title := "Battle in " + v.System.Name
 	v.Share = battleShareCard(id, v.System.Name, "Anyone can open the link. The report is made of public killmails only.")
 	data.HeadMeta = app.HeadMeta(module.PageMeta{Title: title, CanonicalPath: v.Path, ImagePath: v.Path + "card.png",

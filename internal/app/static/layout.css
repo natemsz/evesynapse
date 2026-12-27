@@ -1009,9 +1009,11 @@ rect.l-flow-down { fill: var(--bad); }
 }
 
 /* .l-panes--bare: no frame and no ground, for a main pane made of
-   panels that bring their own. */
-.l-panes--bare { border: 0; border-radius: 0; background: none; box-shadow: none; }
-.l-panes--bare > .l-pane--main { padding: 0; border: 0; }
+   panels that bring their own. The pane is the page its parts measure, so
+   they rearrange when an inspector opens beside it, as a panel of its own. */
+.l-panes--bare { column-gap: var(--space-4); border: 0; border-radius: 0; background: none; box-shadow: none; }
+.l-panes--bare > .l-pane--main { container: page / inline-size; padding: 0; border: 0; }
+:where(.l-panes--bare) > .l-pane--insp { --ground: var(--panel); background: var(--ground); border: 1px solid var(--hairline); border-radius: var(--r-md); }
 
 /* Medium: directory and main side by side; an open inspector is a
    drawer pinned over the main pane's right edge, with a scrim over
@@ -1052,6 +1054,7 @@ rect.l-flow-down { fill: var(--bad); }
   .l-pane--dir { grid-column: 1; grid-row: 1; border-radius: var(--l-corner) 0 0 var(--l-corner); }
   .l-pane--main { grid-column: 2; grid-row: 1; border-left: 1px solid var(--hairline); border-radius: 0; }
   .l-pane--insp { grid-column: 3; grid-row: 1; border-left: 1px solid var(--hairline); border-radius: 0 var(--l-corner) var(--l-corner) 0; }
+  .l-panes--bare > .l-pane--insp { border-radius: var(--r-md); }
   .l-console:not([data-depth="2"], [data-insp="ambient"]) .l-pane--insp { display: none; }
   /* An inspector that is always there has nothing to close. */
   .l-console:is([data-depth="2"], :not([data-insp="ambient"])) .l-pane--insp .l-close { display: inline-flex; }
@@ -1061,7 +1064,8 @@ rect.l-flow-down { fill: var(--bad); }
      comes first in the pane leaves it room. Bars carrying a title,
      search, or filters keep theirs. */
   .l-pane--insp > .l-pane-bar:not(:has(> :not(.l-back, .l-close))) { align-items: flex-start; height: 0; margin: 0; padding: 0; border: 0; background: none; }
-  .l-pane--insp > .l-pane-bar:not(:has(> :not(.l-back, .l-close))) + * { padding-inline-end: 2rem; }
+  .l-pane--insp > .l-pane-bar:not(:has(> :not(.l-back, .l-close))) + :not(article),
+  .l-pane--insp > .l-pane-bar:not(:has(> :not(.l-back, .l-close))) ~ article > :first-child { padding-inline-end: 2rem; }
   .l-pane--insp:not(:has(> .l-pane-bar > :not(.l-back, .l-close))) { padding-top: var(--space-3); }
 }
 
@@ -1119,6 +1123,7 @@ rect.l-flow-down { fill: var(--bad); }
   .l-pane--dir, .l-pane--insp {
     position: sticky;
     top: var(--l-top);
+    scroll-margin-top: var(--l-top);
     max-height: calc(100dvh - var(--l-top));
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -1380,6 +1385,10 @@ tbody tr.yours { --row-edge: var(--sel-edge); --row-edge-w: 3px; }
 /* As a card, the highlight is the card's own. */
 #main-content table.is-narrow > :is(tbody, tfoot) > tr.yours { padding-left: 0.6rem; padding-right: 0.6rem; background: var(--sel-row); border-radius: var(--r-sm); }
 tbody tr[data-row-sel] { cursor: pointer; }
+/* The row the quick look is about takes the same paint (look.js). */
+[data-look] tbody tr.on { --row-edge: var(--sel-edge); --row-edge-w: 3px; }
+[data-look] .tw tr.on > td { background: var(--sel-row); }
+[data-look] .tw tbody tr.on:is(:hover, :focus-within) > td { background: linear-gradient(var(--row-hover), var(--row-hover)), var(--sel-row); }
 #main-content table.is-narrow > :is(tbody, tfoot) > tr[data-row-sel]:not(.yours):hover { background: var(--row-hover); border-radius: var(--r-sm); }
 
 /* ---- Phone frame ----

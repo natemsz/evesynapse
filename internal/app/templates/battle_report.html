@@ -8,6 +8,9 @@
      Each side keeps its color everywhere: .br-s1, .br-s2, and .br-s3
      for whoever shot at both. */}}
 <div class="l-page br">
+<div class="l-console" data-look data-depth="{{if $.Look.Key}}2{{else}}1{{end}}">
+<div class="l-panes l-panes--bare">
+<div class="l-pane l-pane--main l-stack">
 <section class="l-panel l-focus br-head" aria-label="The battle">
   <div class="br-where">
     <p class="br-place"><span>Battle in</span> {{secBadge .System.SecText .System.SecTier}} {{systemLink .System.ID .System.Name}}{{mapJump .System.ID .System.Name}}</p>
@@ -65,6 +68,10 @@
   </ul>
 </details>
 </div>
+{{template "look" $.Look}}
+</div>
+</div>
+</div>
 {{end}}
 {{end}}
 
@@ -111,8 +118,8 @@
     <tbody>
     {{range .Rows}}
     <tr class="{{if .Kill}}br-lost{{end}}{{if .Mine}} yours{{end}}">
-      <td><span class="br-who"><img src="{{typeRender .Ship 64}}" alt="" width="36" height="36" loading="lazy"><span><span class="br-clip">{{if .Pilot.Name}}<a href="{{.Pilot.Href}}">{{.Pilot.Name}}</a>{{else}}{{itemLink .Ship .ShipName}}{{end}}</span><span class="l-sub br-clip">{{if .Pilot.Name}}{{.ShipName}}{{else}}Structure{{end}}{{with .More}} +{{.}}{{end}}{{if .Pod}}, <span class="neg">pod</span>{{end}}</span></span></span></td>
-      <td><span class="br-clip">{{if .Corp.Name}}<a class="sublink" href="{{.Corp.Href}}">{{.Corp.Name}}</a>{{end}}</span>{{if .Ally.Name}}<span class="l-sub br-clip wide-only">{{.Ally.Name}}</span>{{end}}</td>
+      <td><span class="br-who"><img src="{{typeRender .Ship 64}}" alt="" width="36" height="36" loading="lazy"><span><span class="br-clip">{{if .Pilot.Name}}<a href="{{.Pilot.Href}}">{{.Pilot.Name}}</a>{{else}}{{itemLink .Ship .ShipName}}{{end}}</span><span class="l-sub br-under br-clip">{{if .Pilot.Name}}{{itemLink .Ship .ShipName}}{{else}}Structure{{end}}{{with .More}} +{{.}}{{end}}{{if .Pod}}, <span class="neg">pod</span>{{end}}</span></span></span></td>
+      <td><span class="br-clip">{{if .Corp.Name}}<a class="sublink" href="{{.Corp.Href}}">{{.Corp.Name}}</a>{{end}}</span>{{if .Ally.Name}}<span class="l-sub br-under br-clip wide-only"><a href="{{.Ally.Href}}">{{.Ally.Name}}</a></span>{{end}}</td>
       <td class="num">{{if .Value}}<a class="neg" href="/intel/kill/{{.Kill}}/">{{.Value}}<span class="narrow-only"> ISK</span></a>{{end}}</td>
       <td class="num">{{if .Damage}}{{.Damage}}<span class="narrow-only"> damage</span><span class="l-sub wide-only">{{.Pct}}</span>{{end}}</td>
       <td class="num">{{if .Kills}}{{.Kills}}<span class="narrow-only"> {{if eq .Kills 1}}kill{{else}}kills{{end}}</span>{{with .FinalBlows}}<span class="l-sub br-final" title="{{.}} with the final blow">★{{.}}</span>{{end}}{{end}}</td>
@@ -126,7 +133,7 @@
   {{if .Ships}}
   <div class="br-hulls">
     <h3>Ships in the battle</h3>
-    <ul>{{range .Ships}}<li{{if .Lost}} title="{{.Lost}} lost"{{end}}><img src="{{typeIcon .Ship 32}}" alt="" width="22" height="22" loading="lazy"><b>{{.Count}}</b> {{.Name}}</li>{{end}}
+    <ul>{{range .Ships}}<li{{if .Lost}} title="{{.Lost}} lost"{{end}}><img src="{{typeIcon .Ship 32}}" alt="" width="22" height="22" loading="lazy"><b>{{.Count}}</b> {{itemLink .Ship .Name}}</li>{{end}}
     {{with .Rest}}<li class="is-more"><a href="{{$.Path}}?tab=ships">{{.}} more</a></li>{{end}}</ul>
   </div>
   {{end}}

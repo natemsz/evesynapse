@@ -1,0 +1,121 @@
+{{/* The quick look (look.go, look.js): one pilot, corporation, alliance,
+     item or killmail in a page's inspector, with a link to its own page at
+     the top. "look" is the last thing in a page's .l-panes, and data-look
+     on the console around them turns the page's links into it. Without the
+     script they stay links to the own pages. */}}
+{{define "look"}}
+<aside class="l-pane l-pane--insp insp" aria-label="Quick look">
+  <div class="l-pane-bar"><a class="l-back" data-l-step="out" href="{{.CloseHref}}">Back</a><a class="l-close" href="{{.CloseHref}}" aria-label="Close the quick look">&#10005;</a></div>
+  {{if .Key}}{{template "look-body" .}}{{end}}
+</aside>
+<a class="l-scrim" href="{{.CloseHref}}" aria-label="Close the quick look" tabindex="-1"></a>
+{{end}}
+
+{{define "look-body"}}
+<article data-poll-state="{{.State}}"{{if eq .State "loading"}} data-live-region data-poll-url="/look/{{.Key}}"{{end}}>
+  <div class="insp-head">
+    <span class="l-pic"><img src="{{.Pic}}" alt="" width="72" height="72" data-fallback-src="/static/img/item.svg"></span>
+    <div><h3 class="l-keepcase">{{.Name}}</h3>{{with .Sub}}<span class="l-sub">{{.}}</span>{{end}}</div>
+  </div>
+  <p class="insp-links"><a class="btn" href="{{.Href}}" data-look-page>{{.Page}}</a></p>
+  {{if eq .State "loading"}}<p class="l-note" role="status"><span class="loading-pulse" aria-hidden="true"></span> Loading the public record…</p>
+  {{else if ne .State "ready"}}<p class="l-note">EVE has no public record under this ID.</p>
+  {{else}}
+  {{with .Pilot}}<dl class="insp-facts">
+    {{if .CorpLine}}<div><dt>Corporation</dt><dd>{{corpLink .CorpID .CorpLine}}</dd></div>{{end}}
+    {{if .AllianceLine}}<div><dt>Alliance</dt><dd>{{allianceLink .AllianceID .AllianceLine}}</dd></div>{{end}}
+    {{with .FactionName}}<div><dt>Faction</dt><dd>{{.}}</dd></div>{{end}}
+    <div><dt>Security status</dt><dd>{{.Security}}</dd></div>
+    {{with .Birthday}}<div><dt>Born</dt><dd>{{.}}</dd></div>{{end}}
+  </dl>{{end}}
+  {{with .Corporation}}<dl class="insp-facts">
+    {{if .AllianceID}}<div><dt>Alliance</dt><dd>{{allianceLink .AllianceID .AllianceLine}}</dd></div>{{end}}
+    {{if .CEOID}}<div><dt>CEO</dt><dd>{{charLink .ViewerChars .CEOID .CEOName}}</dd></div>{{end}}
+    <div><dt>Members</dt><dd>{{.MemberCount}}</dd></div>
+    <div><dt>Tax rate</dt><dd>{{.TaxRate}}</dd></div>
+    {{with .Founded}}<div><dt>Founded</dt><dd>{{.}}</dd></div>{{end}}
+    {{with .HomeStation}}<div><dt>Home station</dt><dd>{{.}}</dd></div>{{end}}
+  </dl>{{end}}
+  {{with .Alliance}}<dl class="insp-facts">
+    {{if .ExecutorCorpID}}<div><dt>Executor</dt><dd>{{corpLink .ExecutorCorpID .ExecutorCorp}}</dd></div>{{end}}
+    <div><dt>Member corporations</dt><dd>{{.MemberCount}}</dd></div>
+    {{with .Founded}}<div><dt>Founded</dt><dd>{{.}}</dd></div>{{end}}
+    {{if .CreatorID}}<div><dt>Created by</dt><dd>{{charLink .ViewerChars .CreatorID .CreatorName}}</dd></div>{{end}}
+  </dl>{{end}}
+  {{end}}
+  {{with .Record}}{{template "kill-record" .}}{{end}}
+  {{with .Item}}
+  <dl class="insp-facts"><div><dt>Price</dt><dd>{{if .Price}}{{.Price}} ISK{{with .PriceNote}} <small class="muted">{{.}}</small>{{end}}{{else}}No price{{end}}</dd></div></dl>
+  {{with .Stats}}<div class="insp-stats">{{template "ui-item-stats" .}}</div>{{end}}
+  {{range .Bonuses}}<div class="slotsec is-bonus"><h4>{{.Title}}</h4>{{template "ui-bonus" .}}</div>{{end}}
+  {{end}}
+  {{with .Kill}}
+  {{template "kill-worth" .}}
+  {{if .Fit}}<p class="km-acts"><button type="button" class="btn small" data-copy data-copy-text="{{.Fit}}">Copy fit</button></p>{{end}}
+  {{template "kill-parts" .}}
+  {{end}}
+</article>
+{{end}}
+
+{{/* What is on record of a pilot's, a corporation's or an alliance's kills
+     and losses (pilotIntelView), as an inspector shows it: here and on the
+     Intel Workbench. */}}
+{{define "kill-record"}}
+{{with .Watched}}<p class="warn-note">Known hostile in {{range $i, $w := .}}{{if $i}}, {{end}}<a href="/intel/channels/{{$w.ChannelID}}/">{{$w.Channel}}</a>{{with $w.Note}} ({{.}}){{end}}{{end}}.</p>{{end}}
+{{if .Any}}
+<div class="slotsec"><h4>Kills and losses</h4>
+  <p class="l-note">{{if .ProfileBacked}}Every recorded kill and loss{{with .UpdatedAgo}}, updated {{.}}{{end}}{{else}}Public kills, last 90 days{{end}}</p>
+  <dl class="insp-facts">
+    <div><dt>Kills</dt><dd>{{battleNum .Kills}}{{if .Solo}} ({{battleNum .Solo}} solo){{end}}</dd></div>
+    <div><dt>Losses</dt><dd>{{battleNum .Losses}}</dd></div>
+    {{with .ISK}}<div><dt>ISK destroyed</dt><dd>{{.}}</dd></div>{{end}}
+    {{with .UsualShip}}<div><dt>Usual ship</dt><dd>{{.}}</dd></div>{{end}}
+    {{with .Gang}}<div><dt>Typical gang size</dt><dd>{{.}}</dd></div>{{end}}
+    {{if .ProfileBacked}}{{with .LastActive}}<div><dt>Last active</dt><dd>{{.}}</dd></div>{{end}}{{else}}{{with .LastSeen}}<div><dt>Last seen</dt><dd>{{secBadge .SecText .SecTier}} {{systemLink .SystemID .System}}{{mapJump .SystemID .System}} {{.Ago}}</dd></div>{{end}}{{end}}
+  </dl>
+</div>
+{{if .Hours}}<div class="slotsec"><h4>Active hours{{with .Peak}} <small>Most active {{.}}</small>{{end}}</h4>{{template "hours" .Hours}}</div>{{end}}
+{{with .Ships}}<div class="slotsec"><h4>Flies</h4><dl class="insp-facts">{{range .}}<div><dt>{{itemLink .ID .Name}}</dt><dd>{{or .Text .N}}</dd></div>{{end}}</dl></div>{{end}}
+{{with .Systems}}<div class="slotsec"><h4>Hunts in <small>kills and losses{{if $.ProfileBacked}}, and the last one{{end}}</small></h4><dl class="insp-facts">{{range .}}<div><dt>{{secBadge .SecText .SecTier}} {{systemLink .ID .Name}}{{mapJump .ID .Name}}</dt><dd>{{.N}}{{with .Ago}} · {{.}}{{end}}</dd></div>{{end}}</dl></div>{{end}}
+{{with .Companions}}<div class="slotsec"><h4>Flies with <small>latest 200 kills</small></h4><dl class="insp-facts">{{range .}}<div><dt><a href="/pilot/?character={{.ID}}">{{.Name}}</a><br><small>{{or .AllianceName .CorpName}}</small></dt><dd>{{.N}}</dd></div>{{end}}</dl></div>{{end}}
+{{with .Recent}}<div class="slotsec"><h4>Latest kills and losses</h4><dl class="insp-facts">{{range .}}<div><dt><a href="/intel/kill/{{.KillmailID}}/">{{.Ship}}</a>{{if .Lost}} <span class="neg">lost</span>{{end}}</dt><dd>{{secBadge .SecText .SecTier}} {{systemLink .SystemID .System}}{{mapJump .SystemID .System}} {{.Ago}}</dd></div>{{end}}</dl></div>{{end}}
+{{else}}<p class="l-note">No public kills or losses on our killboard in the last 90 days.</p>{{end}}
+{{with .Reports}}<div class="slotsec"><h4>Named in your channels <small>last 7 days</small></h4><dl class="insp-facts">{{range .}}<div><dt>{{secBadge .SecText .SecTier}} {{systemLink .SystemID .System}}{{mapJump .SystemID .System}} {{.Ago}}</dt><dd>{{.Text}}<br><small>{{.By}} · {{.Channel}}</small></dd></div>{{end}}</dl></div>{{end}}
+{{end}}
+
+{{/* A kill (killPageView) as an inspector shows it, here and on the
+     Killmails page: what it was worth and the facts, then the fitting and
+     who shot it. */}}
+{{define "kill-worth"}}
+{{if .Priced}}<div class="km-value">
+  <p class="km-value-v">{{.ValueFull}} <small>ISK</small></p>
+  <meter class="kp-split" min="0" max="100" value="{{.DroppedPct}}" aria-label="Share of the value that dropped">{{.DroppedPct}}% dropped</meter>
+  <p class="kp-split-key"><span class="kp-drop">Dropped {{.DroppedFull}}</span> <span class="kp-dest">Destroyed {{.DestroyedFull}}</span></p>
+</div>{{end}}
+<dl class="insp-facts">
+  {{if not .Row.VictimIsStructure}}<div><dt>Victim</dt><dd>{{charLink .ViewerChars .Row.VictimID .Row.VictimName}}</dd></div>{{end}}
+  {{if .Row.CorpID}}<div><dt>Corporation</dt><dd>{{corpLink .Row.CorpID .Row.CorpName}}</dd></div>{{end}}
+  {{if .Row.AllianceID}}<div><dt>Alliance</dt><dd>{{allianceLink .Row.AllianceID .Row.AllianceName}}</dd></div>{{end}}
+  <div><dt>Where</dt><dd>{{secBadge .Row.SecText .Row.SecTier}} {{systemLink .Row.SystemID .Row.SystemName}}{{mapJump .Row.SystemID .Row.SystemName}}{{with .Row.RegionName}}, {{.}}{{end}}</dd></div>
+  <div><dt>Damage taken</dt><dd>{{.Damage}}</dd></div>
+  <div><dt>Attackers</dt><dd>{{.Row.Attackers}}{{if .Row.FinalName}}, final blow {{charLink .ViewerChars .Row.FinalID .Row.FinalName}}{{end}}</dd></div>
+</dl>
+{{end}}
+
+{{define "kill-parts"}}
+{{if .Slots}}
+<h4 class="km-h">Fitting and cargo <small class="muted"><span class="kp-drop">dropped</span>, <span class="kp-dest">destroyed</span></small></h4>
+{{range .Slots}}
+<p class="km-slot">{{.Label}}</p>
+<ul class="km-items">
+  {{range .Items}}<li class="kp-item {{if .Dropped}}dropped{{else}}destroyed{{end}}{{if .Depth}} nested{{end}}"><img src="{{typeIcon .TypeID 32}}" alt="" width="24" height="24" loading="lazy"><span class="kp-item-n"><a class="kp-item-link" href="/items/type/{{.TypeID}}/">{{.Name}}</a>{{if .Copy}} <small class="muted">(copy)</small>{{end}}</span><span class="kp-item-q">{{if gt .Qty 1}}× {{.Qty}}{{end}}</span><span class="kp-item-v">{{.Value}}</span></li>{{end}}
+</ul>
+{{end}}
+{{end}}
+{{if .Attackers}}
+<h4 class="km-h">Attackers <small class="muted">{{if lt (len .Attackers) .Row.Attackers}}the {{len .Attackers}} with the most damage, of {{end}}{{.Row.Attackers}}</small></h4>
+<ol class="km-atk">
+  {{range .Attackers}}<li class="km-a{{if .FinalBlow}} fb{{end}}"><span class="km-a-name"><span>{{if .NPC}}{{.Name}}{{else}}{{charLink $.ViewerChars .CharacterID .Name}}{{end}}{{if .FinalBlow}} <span class="kb-tag">final blow</span>{{end}}</span><small>{{.ShipName}}{{if and .WeaponName (ne .WeaponTypeID .ShipTypeID)}}, {{.WeaponName}}{{end}}</small></span><span class="km-a-dmg">{{.Damage}}<small>{{.Share}}%</small></span></li>{{end}}
+</ol>
+{{end}}
+{{end}}

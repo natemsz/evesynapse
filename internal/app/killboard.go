@@ -33,6 +33,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/eveimg"
 	"evesynapse/internal/evelink"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
@@ -625,6 +626,18 @@ type killItemRow struct {
 	Value   string
 	Depth   int  // 1 for a loaded charge and for what is in a container
 	Copy    bool // a blueprint copy
+}
+
+// Icon is the item's picture. A blueprint has its own kind on the image
+// server, and none at the usual address.
+func (r killItemRow) Icon() string {
+	switch {
+	case r.Copy:
+		return eveimg.TypeBlueprintCopy(r.TypeID, 32)
+	case strings.HasSuffix(r.Name, " Blueprint"):
+		return eveimg.TypeBlueprint(r.TypeID, 32)
+	}
+	return eveimg.TypeIcon(r.TypeID, 32)
 }
 
 type killSlotGroup struct {

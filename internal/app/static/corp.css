@@ -188,7 +188,6 @@ form.co-card > label { flex: none !important; }
   & .co-col { display: grid; gap: var(--space-3); min-width: 0; }
   & .co-col:not(:has(> *)) { display: none; }
   & ol, & ul { list-style: none; margin: 0; padding: 0; }
-  & .l-panel-head a { font-size: var(--fs-sm); }
   & b { font-weight: 600; color: var(--text-bright); }
   & .co-none { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
 

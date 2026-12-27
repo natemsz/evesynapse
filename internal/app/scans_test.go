@@ -65,7 +65,7 @@ func TestScanPasteAndRead(t *testing.T) {
 	// Billboards and large collidables are scenery: the reading
 	// leaves them out entirely, totals included. (The paste
 	// itself is still shown verbatim at the foot of the page.)
-	breakdown, _, _ := strings.Cut(body, "<summary>The paste</summary>")
+	breakdown, _, _ := strings.Cut(body, "<summary>Original scan text</summary>")
 	for _, noise := range []string{"CONCORD Billboard", "Large Collidable Object"} {
 		if strings.Contains(breakdown, noise) {
 			t.Errorf("reading shows %q", noise)

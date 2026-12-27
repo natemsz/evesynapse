@@ -89,7 +89,7 @@ func (b *corpBoardBuild) fleets(ours func(string, int64) bool) []corpBoardLine {
 		lines = append(lines, l)
 		if op.OwnerKind == standing.OwnerCorporation && op.ComingCount == 0 && op.StartsAt.After(b.now) && op.StartsAt.Before(b.now.Add(corpBoardAhead)) {
 			b.board.Todo = append(b.board.Todo, corpTodo{Image: l.Image, Title: "Nobody has signed up for " + op.Title,
-				Text: "Starts " + op.StartsAt.UTC().Format("Mon, Jan 2, 15:04") + " EVE time.", Due: l.Figure, Href: l.Href, Act: "Open fleet"})
+				Text: "Starts " + humanize.Moment(op.StartsAt) + ".", Due: l.Figure, Href: l.Href, Act: "Open fleet"})
 		}
 	}
 	return lines

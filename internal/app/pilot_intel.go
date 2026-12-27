@@ -126,6 +126,7 @@ type pilotIntelView struct {
 	Losses     int64
 	ISK        string
 	ISKLost    string
+	Uncounted  bool   // the counts did not load, so no 0 stands for them
 	Lately     string // their kills and losses of the last 90 days
 	Ever       string // and of all time
 	LastSeen   *pilotKill
@@ -205,6 +206,7 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 			v.setISK(st.IskKilled, st.IskLost)
 			v.Lately = killsAndLosses(st.Kills, st.Losses)
 		} else {
+			v.Uncounted = true
 			logging.Warnf("pilot intel %d: stats: %v", id, err)
 		}
 		if st, err := app.pilotAllTimeStats(ctx, id, 0, 0); err == nil && st.Complete && st.Kills+st.Losses > 0 {

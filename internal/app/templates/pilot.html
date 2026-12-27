@@ -36,8 +36,9 @@
      killboard, the last sighting its kill. */}}
 {{define "pilot-tiles"}}
 <div class="l-split pi-stats">
+  {{if .Uncounted}}<div class="l-stat"><span class="l-stat-label">Kills and losses</span><span class="l-stat-value text">Did not load</span></div>{{else}}
   <a class="l-stat" href="/intel/kills/?character={{.CharacterID}}"><span class="l-stat-label">Kills</span><span class="l-stat-value">{{.Kills}}</span>{{if .Solo}}<span class="l-stat-sub">{{.Solo}} solo</span>{{end}}</a>
-  <a class="l-stat" href="/intel/kills/?character={{.CharacterID}}"><span class="l-stat-label">Losses</span><span class="l-stat-value">{{.Losses}}</span></a>
+  <a class="l-stat" href="/intel/kills/?character={{.CharacterID}}"><span class="l-stat-label">Losses</span><span class="l-stat-value">{{.Losses}}</span></a>{{end}}
   {{if .ISK}}<a class="l-stat" href="/intel/kills/?character={{.CharacterID}}"><span class="l-stat-label">ISK destroyed</span><span class="l-stat-value">{{.ISK}}</span></a>{{end}}
   {{if .ProfileBacked}}
   {{if .UsualShip}}<div class="l-stat"><span class="l-stat-label">Usual hull</span><span class="l-stat-value text">{{.UsualShip}}</span></div>{{end}}
@@ -75,7 +76,7 @@
     <ul class="pi-kills">{{range .Recent}}<li class="{{if .Lost}}lost{{end}}"><a href="/intel/kill/{{.KillmailID}}/"><img src="https://images.evetech.net/types/{{.ShipTypeID}}/icon?size=32" alt="" width="24" height="24" loading="lazy"> {{if .Lost}}Lost a {{.Ship}}{{else}}Killed a {{.Ship}}{{end}}</a> <small class="muted">{{secBadge .SecText .SecTier}} {{systemLink .SystemID .System}}{{mapJump .SystemID .System}} {{.Ago}}{{if .Value}} · {{.Value}}{{end}}</small></li>{{end}}</ul>
   </div>{{end}}
   {{else}}
-  <div class="l-panel"><p class="muted">No public kills or losses on our killboard in the last 90 days.</p></div>
+  <div class="l-panel"><p class="muted">{{if .Uncounted}}The kills and losses did not load. Try again in a minute.{{else}}No public kills or losses on our killboard in the last 90 days.{{end}}</p></div>
   {{end}}
 
   {{if .SignedIn}}

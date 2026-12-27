@@ -292,6 +292,7 @@ type killboardStats struct {
 	Solo            int64
 	HasSolo         bool
 	Losses          int64
+	Uncounted       bool // they did not load, so no 0 stands for them
 	ISKDestroyed    string
 	// Everything they ever did, beside a figure of the last 90 days;
 	// empty until the archive's figures are loaded.
@@ -629,6 +630,7 @@ func (app *Application) killboardScopedHeadline(ctx context.Context, names *kill
 			st.ISKDestroyed = humanize.ISKCompact(s.IskKilled)
 		}
 	} else {
+		st.Uncounted = true
 		logging.Warnf("killboard scoped %s %d: stats: %v", kind, id, err)
 	}
 	if s, err := app.queries.GetKillEntityAllTime(ctx, db.GetKillEntityAllTimeParams{Kind: kind, EntityID: id}); err != nil {

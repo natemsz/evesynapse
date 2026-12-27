@@ -81,7 +81,7 @@
 .br-find { flex: 0 1 26rem; min-width: min(100%, 20rem); display: flex; gap: var(--space-2); margin: 0; }
 .br-find > .searchwrap { flex: 1 1 auto; min-width: 0; }
 
-/* A ship lost, as a card: the edge is the side that did the most damage */
+/* A ship lost, as a card: the stripe is the side that got the kill */
 .br-best { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-3); }
 .br-stack { display: grid; gap: var(--space-2); }
 .br-loss {
@@ -155,7 +155,8 @@
 /* A picture beside the name must not push the figures down to its foot. */
 .is-narrow td:has(> .br-who) { align-self: start; }
 .br-lost { --row-edge: var(--bad); --row-edge-w: 2px; }
-.br-lost:not(.yours) > td { background: color-mix(in srgb, var(--bad) 7%, transparent); }
+.br-lost:not(.yours) > td { --tint: color-mix(in srgb, var(--bad) 7%, var(--ground)); background: var(--tint); }
+.tw .br-lost:not(.yours):is(:hover, :focus-within) > td { background: linear-gradient(var(--row-hover), var(--row-hover)), var(--tint); }
 .br-final { color: var(--gold); }
 
 .br-hulls > ul { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: var(--space-2) 0 0; padding: 0; list-style: none; font-size: var(--fs-xs); }

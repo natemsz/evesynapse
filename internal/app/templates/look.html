@@ -110,7 +110,7 @@
 {{range .Slots}}
 <p class="km-slot">{{.Label}}</p>
 <ul class="km-items">
-  {{range .Items}}<li class="kp-item {{if .Dropped}}dropped{{else}}destroyed{{end}}{{if .Depth}} nested{{end}}"><img src="{{typeIcon .TypeID 32}}" alt="" width="24" height="24" loading="lazy"><span class="kp-item-n"><a class="kp-item-link" href="/items/type/{{.TypeID}}/">{{.Name}}</a>{{if .Copy}} <small class="muted">(copy)</small>{{end}}</span><span class="kp-item-q">{{if gt .Qty 1}}× {{.Qty}}{{end}}</span><span class="kp-item-v">{{.Value}}</span></li>{{end}}
+  {{range .Items}}<li class="kp-item {{if .Dropped}}dropped{{else}}destroyed{{end}}{{if .Depth}} nested{{end}}"><img src="{{.Icon}}" alt="" width="24" height="24" loading="lazy"><span class="kp-item-n"><a class="kp-item-link" href="/items/type/{{.TypeID}}/">{{.Name}}</a>{{if .Copy}} <small class="muted">(copy)</small>{{end}}</span><span class="kp-item-q"><span class="visually-hidden">{{if .Dropped}}Dropped{{else}}Destroyed{{end}}</span>{{if gt .Qty 1}}× {{.Qty}}{{end}}</span><span class="kp-item-v">{{.Value}}</span></li>{{end}}
 </ul>
 {{end}}
 {{end}}
@@ -120,7 +120,7 @@
 {{if .Attackers}}
 <h4 class="km-h">Attackers <small class="muted">{{if lt (len .Attackers) .Row.Attackers}}{{len .Attackers}} of {{.Row.Attackers}} by damage, the final blow first{{else}}{{.Row.Attackers}}{{end}}</small></h4>
 <ol class="km-atk">
-  {{range .Attackers}}<li class="km-a{{if .FinalBlow}} fb{{end}}"><span class="km-a-name"><span>{{if .NPC}}{{.Name}}{{else}}{{charLink $.ViewerChars .CharacterID .Name}}{{end}}{{if .FinalBlow}} <span class="kb-tag">final blow</span>{{end}}</span><small>{{.ShipName}}{{if and .WeaponName (ne .WeaponTypeID .ShipTypeID)}}, {{.WeaponName}}{{end}}</small></span><span class="km-a-dmg">{{.Damage}}<small>{{.Share}}%</small></span></li>{{end}}
+  {{range .Attackers}}<li class="km-a{{if .FinalBlow}} fb{{end}}"><span class="km-a-name"><span>{{if .NPC}}{{.Name}} <span class="kb-tag">NPC</span>{{else}}{{charLink $.ViewerChars .CharacterID .Name}}{{end}}{{if .FinalBlow}} <span class="kb-tag">final blow</span>{{end}}</span><small>{{.ShipName}}{{if and .WeaponName (ne .WeaponTypeID .ShipTypeID)}}, {{.WeaponName}}{{end}}</small></span><span class="km-a-dmg">{{.Damage}}<small>{{.Share}}%</small></span></li>{{end}}
 </ol>
 {{end}}
 {{end}}

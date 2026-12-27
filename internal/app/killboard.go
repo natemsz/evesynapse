@@ -30,9 +30,11 @@ import (
 	json "github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
 
+	"evesynapse/internal/app/contracts"
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/eveimg"
 	"evesynapse/internal/evelink"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
@@ -623,8 +625,9 @@ type killItemRow struct {
 	Qty     int64
 	Dropped bool
 	Value   string
-	Depth   int
+	Depth   int  // 1 for a loaded charge and for what is in a container
 	Copy    bool // a blueprint copy
+	Icon    string
 }
 
 type killSlotGroup struct {
@@ -644,6 +647,7 @@ type killAttackerRow struct {
 	WeaponTypeID int64
 	WeaponName   string
 	Damage       string
+	DamageDone   int64
 	Share        int // percent of the damage taken
 	FinalBlow    bool
 	NPC          bool
@@ -655,7 +659,6 @@ type killPageView struct {
 	ShipGroup     string
 	ShipLinkHref  string // /items/type/<id>/ when the victim type is a player-ownable item
 	Damage        string
-	Points        int32
 	ValueFull     string
 	DroppedFull   string
 	DestroyedFull string
@@ -668,10 +671,53 @@ type killPageView struct {
 	BuildPriced bool
 	Slots       []killSlotGroup
 	Attackers   []killAttackerRow
-	Detailed    bool   // the full killmail is still held (a year)
+	Detailed    bool   // the full killmail is still held (two years)
 	Fit         string // the lost fitting as EFT text, "" without the full killmail
 	ViewerChars map[int64]bool
 	GameLink    string // the kill report's in-game link
+}
+
+// categories is the SDE category of some items and of what is in them. A
+// charge is ammunition, a script or the like, that a module is loaded with.
+func (n *killNames) categories(items []killItem) map[int64]int64 {
+	var ids []int64
+	var add func(items []killItem)
+	add = func(items []killItem) {
+		for _, it := range items {
+			ids = append(ids, it.ItemTypeID)
+			add(it.Items)
+		}
+	}
+	add(items)
+	rows, err := n.app.queries.ListSDETypeCategories(n.ctx, ids)
+	if err != nil {
+		logging.Warnf("killboard: item categories: %v", err)
+	}
+	out := map[int64]int64{}
+	for _, r := range rows {
+		out[r.TypeID] = r.CategoryID
+	}
+	return out
+}
+
+// inSlots orders what a ship was fitted with by slot, each module before
+// what it is loaded with. Bays and holds keep the game's order.
+func inSlots(items []killItem, categories map[int64]int64) []killItem {
+	out := slices.Clone(items)
+	slices.SortStableFunc(out, func(a, b killItem) int {
+		c := cmp.Compare(a.Flag, b.Flag)
+		if c == 0 && killFitted(a.Flag) {
+			return cmp.Compare(boolInt(categories[a.ItemTypeID] == sdeCategoryCharge), boolInt(categories[b.ItemTypeID] == sdeCategoryCharge))
+		}
+		return c
+	})
+	return out
+}
+
+// killFitted reports whether an inventory flag is a slot, not a bay or a hold.
+func killFitted(flag int64) bool {
+	_, group := killSlot(flag)
+	return group <= 5
 }
 
 // killSlot names the slot group an inventory flag belongs to, and
@@ -751,7 +797,7 @@ func (app *Application) handleKillPage(w http.ResponseWriter, r *http.Request) {
 // split, the ship group, and the fitting and attackers while the full
 // killmail is held. The kill page and the Killmails inspector share it.
 func (app *Application) killPageFor(ctx context.Context, names *killNames, k db.Kill) *killPageView {
-	v := &killPageView{Row: names.row(k), Points: k.Points, ViewerChars: app.viewerCharSet(ctx)}
+	v := &killPageView{Row: names.row(k), ViewerChars: app.viewerCharSet(ctx)}
 	v.Row.Battle = app.publicBattleLinks(ctx, []int64{k.KillmailID})[k.KillmailID]
 	v.Damage = esi.FormatInt(k.DamageTaken)
 	if k.Hash != "" {
@@ -780,8 +826,9 @@ func (app *Application) killPageFor(ctx context.Context, names *killNames, k db.
 	if payload, err := app.queries.GetKillDetail(ctx, k.KillmailID); err == nil {
 		if km, ok := decodeKillDetail(payload); ok {
 			v.Detailed = true
-			app.fillKillDetail(ctx, names, v, km, k.DamageTaken)
-			v.Fit = killFitEFT(names, v.Row.ShipName, km.Victim.Items)
+			categories := names.categories(km.Victim.Items)
+			app.fillKillDetail(ctx, names, v, km, categories, k.DamageTaken)
+			v.Fit = killFitEFT(names, v.Row.ShipName, km.Victim.Items, categories)
 		}
 	}
 	return v
@@ -792,13 +839,13 @@ func (app *Application) killPageFor(ctx context.Context, names *killNames, k db.
 // slots, rigs, subsystems and service slots, then drones and cargo
 // with counts. A slot's module comes first and its loaded charge after
 // a comma.
-func killFitEFT(names *killNames, ship string, items []killItem) string {
+func killFitEFT(names *killNames, ship string, items []killItem, categories map[int64]int64) string {
 	type line struct {
 		id  int64
 		qty int64
 	}
 	byFlag := map[int64][]line{}
-	for _, it := range items {
+	for _, it := range inSlots(items, categories) {
 		byFlag[it.Flag] = append(byFlag[it.Flag], line{it.ItemTypeID, it.QuantityDestroyed + it.QuantityDropped})
 	}
 	var b strings.Builder
@@ -810,10 +857,9 @@ func killFitEFT(names *killNames, ship string, items []killItem) string {
 		}
 		for f := rack[0]; f <= rack[1]; f++ {
 			ls := byFlag[f]
-			if len(ls) == 0 {
+			if len(ls) == 0 || categories[ls[0].id] == sdeCategoryCharge { // empty, or a charge without its module
 				continue
 			}
-			slices.SortStableFunc(ls, func(a, b line) int { return cmp.Compare(a.qty, b.qty) })
 			b.WriteString(names.typeName(ls[0].id))
 			if len(ls) > 1 {
 				b.WriteString(", ")
@@ -863,7 +909,7 @@ func (app *Application) killFitEFTFor(ctx context.Context, killID int64) (eft st
 		return "", 0, false
 	}
 	names := app.newKillNames(ctx)
-	return killFitEFT(names, names.typeName(k.ShipTypeID), km.Victim.Items), k.SystemID, true
+	return killFitEFT(names, names.typeName(k.ShipTypeID), km.Victim.Items, names.categories(km.Victim.Items)), k.SystemID, true
 }
 
 func decodeKillDetail(payload []byte) (killmailFull, bool) {
@@ -878,15 +924,14 @@ func decodeKillDetail(payload []byte) (killmailFull, bool) {
 // fillKillDetail lays out the fitting by slot and the attackers by
 // damage, items priced at the same unit prices the kill's value
 // used.
-func (app *Application) fillKillDetail(ctx context.Context, names *killNames, v *killPageView, km killmailFull, damageTaken int64) {
+func (app *Application) fillKillDetail(ctx context.Context, names *killNames, v *killPageView, km killmailFull, categories map[int64]int64, damageTaken int64) {
 	// Stored at ingest, read here: a render never reprices.
 	price := map[int64]float64{}
-	if rows, err := app.queries.GetKillLinePrices(ctx, km.KillmailID); err == nil {
-		for _, r := range rows {
-			price[r.TypeID] = r.UnitPrice
-			if r.Tier == module.AppraisalTierBuildCost {
-				v.BuildPriced = true
-			}
+	rows, err := app.queries.GetKillLinePrices(ctx, km.KillmailID)
+	for _, r := range rows {
+		price[r.TypeID] = r.UnitPrice
+		if r.Tier == module.AppraisalTierBuildCost {
+			v.BuildPriced = true
 		}
 	}
 	groups := map[string]*killSlotGroup{}
@@ -903,10 +948,16 @@ func (app *Application) fillKillDetail(ctx context.Context, names *killNames, v 
 	}
 	var lines func(items []killItem, flag int64, depth int)
 	lines = func(items []killItem, flag int64, depth int) {
+		fitted := int64(-1) // the slot whose module was listed last
 		for _, it := range items {
-			f := it.Flag
-			if depth > 0 {
+			f, depth := it.Flag, depth
+			switch {
+			case depth > 0:
 				f = flag // a container's contents sit with the container
+			case categories[it.ItemTypeID] != sdeCategoryCharge:
+				fitted = f
+			case fitted == f && killFitted(f):
+				depth = 1 // what that module was loaded with
 			}
 			for _, part := range []struct {
 				qty     int64
@@ -916,16 +967,22 @@ func (app *Application) fillKillDetail(ctx context.Context, names *killNames, v 
 					continue
 				}
 				row := killItemRow{TypeID: it.ItemTypeID, Name: names.typeName(it.ItemTypeID), Qty: part.qty,
-					Dropped: part.dropped, Depth: depth, Copy: it.Singleton == 2}
+					Dropped: part.dropped, Depth: depth, Copy: it.Singleton == 2,
+					Icon: contracts.TypeCategoryIconURL(it.ItemTypeID, categories[it.ItemTypeID], 32)}
+				if row.Copy {
+					row.Icon = eveimg.TypeBlueprintCopy(it.ItemTypeID, 32)
+				}
 				if p, ok := price[it.ItemTypeID]; ok && !row.Copy {
 					row.Value = humanize.ISKCompact(p * float64(part.qty))
+				} else if v.Priced && err == nil {
+					row.Value = "no price"
 				}
 				add(f, row)
 			}
 			lines(it.Items, f, depth+1)
 		}
 	}
-	lines(km.Victim.Items, 0, 0)
+	lines(inSlots(km.Victim.Items, categories), 0, 0)
 	for _, g := range groups {
 		v.Slots = append(v.Slots, *g)
 	}
@@ -945,7 +1002,7 @@ func (app *Application) fillKillDetail(ctx context.Context, names *killNames, v 
 			AllianceID: a.AllianceID, AllianceName: names.alliance(a.AllianceID),
 			ShipTypeID: a.ShipTypeID, ShipName: names.typeName(a.ShipTypeID),
 			WeaponTypeID: a.WeaponTypeID, WeaponName: names.typeName(a.WeaponTypeID),
-			Damage: esi.FormatInt(a.DamageDone), FinalBlow: a.FinalBlow, NPC: a.CharacterID == 0,
+			Damage: esi.FormatInt(a.DamageDone), DamageDone: a.DamageDone, FinalBlow: a.FinalBlow, NPC: a.CharacterID == 0,
 		}
 		if row.NPC {
 			row.Name = row.ShipName

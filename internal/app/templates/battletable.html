@@ -31,7 +31,7 @@
      (battleStrip): the killboard, a system and a region. */}}
 {{define "battle-strip"}}
 <section class="br-strip" aria-label="{{.Title}}">
-  <div class="l-panel-head"><h2>{{.Title}}</h2>{{with .All}}<a href="{{.}}">All battles</a>{{end}}</div>
+  <div class="l-panel-head"><h2>{{.Title}}</h2>{{with .All}}<a class="btn btn-quiet small" href="{{.}}">All battles</a>{{end}}</div>
   <div class="br-best" data-narrow="swipe">{{range .Rows}}
     <a class="br-card" href="{{.Href}}">
       <span class="br-card-top">{{if $.Here}}<b class="br-clip">{{.When}}</b>{{else}}{{secBadge .SecText .SecTier}}<b class="br-clip">{{.System}}</b>{{end}}<span class="br-card-isk">{{.Value}}</span></span>

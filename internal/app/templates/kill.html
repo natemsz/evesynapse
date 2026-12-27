@@ -7,88 +7,93 @@
 {{if not .Row.ID}}
 <p class="l-panel prose">This kill isn't on the killboard. It may not have been posted publicly yet, or the link is wrong. <a href="/intel/kills/">Back to the killboard</a></p>
 {{else}}
-{{/* One kill (killboard.go). The hero carries what died, whose it
-     was, where, when and what it was worth by our own appraisal; the
-     fitting by slot and the attackers by damage follow, side by side
-     on a wide screen and stacked on a phone. Destroyed lines are red
-     and dropped green, as in the game. */}}
-<div class="kp">
-  <section class="l-panel l-focus kp-hero">
-    <div class="kp-ship"><img src="{{typeRender .Row.ShipTypeID 256}}" alt="{{.Row.ShipName}}" width="256" height="256">{{if .ShipLinkHref}}<a class="kp-ship-link" href="{{.ShipLinkHref}}">Item details</a>{{end}}</div>
-    <div class="kp-head">
-      <p class="kp-shipline"><a href="/intel/kills/?ship={{.Row.ShipTypeID}}">{{.Row.ShipName}}</a>{{if .ShipGroup}}<span class="kp-group">{{.ShipGroup}}</span>{{end}}</p>
-      <div class="kp-victim">
-        {{if not .Row.VictimIsStructure}}<img class="kp-portrait" src="{{portrait .Row.VictimID 128}}" alt="" width="64" height="64">{{end}}
-        <div class="kp-victim-names">
-          {{if not .Row.VictimIsStructure}}<a class="kp-name" href="/intel/kills/?character={{.Row.VictimID}}">{{.Row.VictimName}}</a><a class="info-link" href="/pilot/?character={{.Row.VictimID}}" title="Pilot profile" aria-label="Pilot profile">i</a>{{end}}
-          {{if .Row.CorpID}}<span class="kp-org"><img src="https://images.evetech.net/corporations/{{.Row.CorpID}}/logo?size=64" alt="" width="22" height="22"><a href="/intel/kills/?corporation={{.Row.CorpID}}">{{.Row.CorpName}}</a></span>{{end}}
-          {{if .Row.AllianceID}}<span class="kp-org"><img src="https://images.evetech.net/alliances/{{.Row.AllianceID}}/logo?size=64" alt="" width="22" height="22"><a href="/intel/kills/?alliance={{.Row.AllianceID}}">{{.Row.AllianceName}}</a></span>{{end}}
-        </div>
+{{/* One kill (killboard.go). The card carries what died, whose it was,
+     where and when, and what it was worth by our own appraisal. The
+     fitting by slot and the attackers by damage follow, side by side on
+     a wide page and stacked on a phone. A line's edge says whether it
+     dropped (green) or was destroyed (red), as in the game. */}}
+<section class="l-panel l-focus l-subject kp-hero">
+  <div class="kp-hull"><div class="l-pic"><img src="{{typeRender .Row.ShipTypeID 256}}" alt="{{.Row.ShipName}}" width="256" height="256"></div>{{if .ShipLinkHref}}<a class="kp-ship-link" href="{{.ShipLinkHref}}">Item details</a>{{end}}</div>
+  <div class="l-subject-id">
+    <h2><a href="/intel/kills/?ship={{.Row.ShipTypeID}}">{{.Row.ShipName}}</a></h2>
+    {{with .ShipGroup}}<span class="l-sub">{{.}}</span>{{end}}
+    <div class="l-cluster kp-victim">
+      {{if not .Row.VictimIsStructure}}<img src="{{portrait .Row.VictimID 128}}" alt="" width="64" height="64">{{end}}
+      <div>
+        {{if not .Row.VictimIsStructure}}<span class="kp-org"><a class="kp-name" href="/intel/kills/?character={{.Row.VictimID}}">{{.Row.VictimName}}</a><a class="info-link" href="/pilot/?character={{.Row.VictimID}}" title="Pilot profile" aria-label="Pilot profile">i</a></span>{{end}}
+        {{if .Row.CorpID}}<span class="kp-org"><img src="https://images.evetech.net/corporations/{{.Row.CorpID}}/logo?size=64" alt="" width="22" height="22"><a href="/intel/kills/?corporation={{.Row.CorpID}}">{{.Row.CorpName}}</a></span>{{end}}
+        {{if .Row.AllianceID}}<span class="kp-org"><img src="https://images.evetech.net/alliances/{{.Row.AllianceID}}/logo?size=64" alt="" width="22" height="22"><a href="/intel/kills/?alliance={{.Row.AllianceID}}">{{.Row.AllianceName}}</a></span>{{end}}
       </div>
-      <dl class="kp-facts">
-        <div><dt>Where</dt><dd>{{secBadge .Row.SecText .Row.SecTier}} <a href="/intel/kills/?system={{.Row.SystemID}}">{{.Row.SystemName}}</a>{{mapJump .Row.SystemID .Row.SystemName}} · <a href="/intel/kills/?region={{.Row.RegionID}}">{{.Row.RegionName}}</a></dd></div>
-        <div><dt>When</dt><dd><time datetime="{{rfc3339 .Row.Time}}">{{.Row.Time.UTC.Format "2006-01-02 15:04"}} EVE</time> <span class="muted">({{.Row.Ago}})</span></dd></div>
-        <div><dt>Damage taken</dt><dd>{{.Damage}}</dd></div>
-        <div><dt>Attackers</dt><dd>{{.Row.Attackers}}{{if .Row.Solo}} <span class="kb-tag">solo</span>{{end}}{{if .Row.Awox}} <span class="kb-tag warn">awox</span>{{end}}{{if .Row.NPC}} <span class="kb-tag dim">NPC</span>{{end}}{{if .Points}} <span class="muted">· {{.Points}} points</span>{{end}}</dd></div>
-      </dl>
     </div>
-    <div class="kp-value">
+    <table class="kp-facts"><tbody>
+      <tr><th>Where</th><td>{{secBadge .Row.SecText .Row.SecTier}} <a href="/intel/kills/?system={{.Row.SystemID}}">{{.Row.SystemName}}</a>{{mapJump .Row.SystemID .Row.SystemName}} · <a href="/intel/kills/?region={{.Row.RegionID}}">{{.Row.RegionName}}</a></td></tr>
+      <tr><th>When</th><td><time datetime="{{rfc3339 .Row.Time}}">{{.Row.Time.UTC.Format "2 Jan 2006, 15:04"}} UTC</time> <span class="l-dim">({{.Row.Ago}})</span></td></tr>
+      <tr><th>Damage taken</th><td>{{.Damage}}</td></tr>
+      <tr><th>Attackers</th><td>{{.Row.Attackers}}{{if .Row.Solo}} <span class="kb-tag">solo</span>{{end}}{{if .Row.Awox}} <span class="kb-tag warn">awox</span>{{end}}{{if .Row.NPC}} <span class="kb-tag dim">NPC</span>{{end}}</td></tr>
+    </tbody></table>
+  </div>
+  <div class="kp-side">
+    <div class="l-cluster kp-acts">
+      {{with .Row.Battle}}<a class="btn" href="{{.}}">Battle report</a>{{end}}
+      <a class="btn btn-quiet" href="/map/?system={{.Row.SystemID}}">On the map</a>
+      <button type="button" class="btn btn-quiet" data-copy data-copy-url="/intel/kill/{{.Row.ID}}/" title="Copy a link to this kill">Share</button>
+      {{with .GameLink}}<button type="button" class="btn btn-quiet" data-copy data-copy-text="{{.}}" title="Paste it into EVE chat, a mail or your notes">Copy in-game link</button>{{end}}
+    </div>
+    <div class="kp-worth">
       {{if .Priced}}
-      <p class="kp-value-l">Value</p>
-      <p class="kp-value-v">{{.ValueFull}}{{if .BuildPriced}}*{{end}} <small>ISK</small></p>
+      <strong class="l-fig">{{.ValueFull}}{{if .BuildPriced}}*{{end}} <small>ISK</small></strong>
       <meter class="kp-split" min="0" max="100" value="{{.DroppedPct}}" aria-label="Share of the value that dropped">{{.DroppedPct}}% dropped</meter>
       <p class="kp-split-key"><span class="kp-drop">Dropped {{.DroppedFull}}</span> <span class="kp-dest">Destroyed {{.DestroyedFull}}</span></p>
-      <p class="kp-note">Priced by EveSynapse{{if lt .Coverage 100}} ({{.Coverage}}% of lines priced){{end}}.</p>
-      {{if .BuildPriced}}<p class="kp-note">* Part of this value is priced at build cost, where no market or contract price is known.</p>{{end}}
-      {{else}}
-      <p class="kp-value-l">Value</p>
-      <p class="kp-note">Being priced. It shows within a minute.</p>
-      {{end}}
-      <div class="kp-actions">
-        {{with .Row.Battle}}<a class="btn small" href="{{.}}">Battle report</a>{{end}}
-        {{if .Fit}}<a class="btn small" href="/fittings/?kill={{.Row.ID}}">Open in workbench</a>
-        <button type="button" class="btn small" data-copy data-copy-text="{{.Fit}}">Copy fit</button>{{end}}
-        <a class="btn small" href="/map/?system={{.Row.SystemID}}">On the map</a>
-        <button type="button" class="btn small" data-copy data-copy-url="/intel/kill/{{.Row.ID}}/" title="Copy a link to this kill">Share</button>
-        {{with .GameLink}}<button type="button" class="btn small" data-copy data-copy-text="{{.}}" title="Paste it into EVE chat, a mail or your notes">Copy in-game link</button>{{end}}
-      </div>
+      <span class="l-sub">Priced by EveSynapse{{if lt .Coverage 100}}, {{.Coverage}}% of the lines{{end}}</span>
+      {{if .BuildPriced}}<span class="l-sub">* Part of this value is priced at build cost, where no market or contract price is known.</span>{{end}}
+      {{else}}<span class="l-sub">Being priced. It shows within a minute.</span>{{end}}
     </div>
+  </div>
+</section>
+
+<div class="l-grid kp-cols">
+  <section class="l-panel s6">
+    <div class="l-panel-head">
+      <h2>Fitting and cargo</h2>
+      {{if .Fit}}<div class="l-cluster">
+        <a class="btn btn-quiet small" href="/fittings/?kill={{.Row.ID}}">Open in workbench</a>
+        <button type="button" class="btn btn-quiet small" data-copy data-copy-text="{{.Fit}}">Copy fit</button>
+      </div>{{end}}
+    </div>
+    {{if .Slots}}
+    <table class="kp-fit" data-nosort data-narrow="rows">
+      <thead class="visually-hidden"><tr><th data-col="title">Item</th><th class="num" data-col="figure">Value</th></tr></thead>
+      {{range .Slots}}<tbody>
+        <tr><th scope="rowgroup" colspan="2">{{.Label}}</th></tr>
+        {{range .Items}}<tr class="{{if .Dropped}}kp-dropped{{else}}kp-destroyed{{end}}{{if .Depth}} kp-in{{end}}">
+          <td><span class="kp-line"><img src="{{.Icon}}" alt="" width="28" height="28" loading="lazy"><span><a href="/items/type/{{.TypeID}}/">{{.Name}}</a>{{if .Copy}} <span class="l-dim">(copy)</span>{{end}}{{if gt .Qty 1}} <span class="l-dim">×{{.Qty}}</span>{{end}}<span class="visually-hidden">, {{if .Dropped}}dropped{{else}}destroyed{{end}}</span></span></span></td>
+          <td class="num">{{.Value}}</td>
+        </tr>{{end}}
+      </tbody>{{end}}
+    </table>
+    {{else}}
+    <p class="prose">{{if .Detailed}}Nothing fitted or carried.{{else}}The full killmail is kept for two years. This one is older, so only its summary remains.{{end}}</p>
+    {{end}}
   </section>
 
-  <div class="kp-cols">
-    <section class="l-panel kp-fit">
-      <h2>Fitting and cargo</h2>
-      {{range .Slots}}
-      <h3>{{.Label}}</h3>
-      <ul>
-        {{range .Items}}<li class="kp-item {{if .Dropped}}dropped{{else}}destroyed{{end}}{{if .Depth}} nested{{end}}">
-          <img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="28" height="28" loading="lazy">
-          <span class="kp-item-n"><a class="kp-item-link" href="/items/type/{{.TypeID}}/">{{.Name}}</a>{{if .Copy}} <small class="muted">(copy)</small>{{end}}</span>
-          <span class="kp-item-q">{{if gt .Qty 1}}× {{.Qty}}{{end}}</span>
-          <span class="kp-item-v">{{.Value}}</span>
-        </li>{{end}}
-      </ul>
-      {{else}}
-      <p class="prose">{{if .Detailed}}Nothing fitted or carried.{{else}}The full killmail is kept for a year; this one is older, so only its summary remains.{{end}}</p>
-      {{end}}
-    </section>
-
-    <section class="l-panel kp-atk">
-      <h2>Attackers</h2>
-      <ol>
-        {{range .Attackers}}<li class="kp-a{{if .FinalBlow}} fb{{end}}">
-          {{if .NPC}}<img class="kp-a-face" src="https://images.evetech.net/types/{{.ShipTypeID}}/icon?size=64" alt="" width="40" height="40" loading="lazy">{{else}}<img class="kp-a-face" src="{{portrait .CharacterID 64}}" alt="" width="40" height="40" loading="lazy">{{end}}
-          <div class="kp-a-who">
-            {{if .NPC}}<span class="kp-a-name">{{.Name}}</span>{{else}}<a class="kp-a-name" href="/intel/kills/?character={{.CharacterID}}">{{.Name}}</a><a class="info-link" href="/pilot/?character={{.CharacterID}}" title="Pilot profile" aria-label="Pilot profile">i</a>{{end}}
-            {{if .FinalBlow}}<span class="kb-tag">final blow</span>{{end}}
-            <span class="kp-a-org">{{if .AllianceID}}<a href="/intel/kills/?alliance={{.AllianceID}}">{{.AllianceName}}</a>{{else if .CorpID}}<a href="/intel/kills/?corporation={{.CorpID}}">{{.CorpName}}</a>{{end}}</span>
-          </div>
-          <div class="kp-a-gear">{{if .ShipTypeID}}<img src="https://images.evetech.net/types/{{.ShipTypeID}}/icon?size=32" alt="{{.ShipName}}" title="{{.ShipName}}" width="26" height="26" loading="lazy">{{end}}{{if and .WeaponTypeID (ne .WeaponTypeID .ShipTypeID)}}<img src="https://images.evetech.net/types/{{.WeaponTypeID}}/icon?size=32" alt="{{.WeaponName}}" title="{{.WeaponName}}" width="26" height="26" loading="lazy">{{end}}</div>
-          <div class="kp-a-dmg"><span>{{.Damage}}</span><meter min="0" max="100" value="{{.Share}}" aria-label="Share of the damage">{{.Share}}%</meter></div>
-        </li>{{else}}<li class="prose">{{if .Detailed}}No attackers recorded.{{else}}Attacker details are kept for a year.{{end}}</li>{{end}}
-      </ol>
-    </section>
-  </div>
+  <section class="l-panel s6" id="attackers">
+    <h2>Attackers</h2>
+    {{if .Attackers}}
+    <table class="kp-atk" data-narrow="rows">
+      <thead><tr><th data-col="title">Pilot</th><th>Ship</th><th class="num" data-col="figure">Damage</th></tr></thead>
+      <tbody>
+        {{range .Attackers}}<tr>
+          <td data-sort="{{.Name}}"><span class="kp-a"><img src="{{if .NPC}}{{typeIcon .ShipTypeID 64}}{{else}}{{portrait .CharacterID 64}}{{end}}" alt="" width="36" height="36" loading="lazy"><span>
+            <span class="kp-a-name">{{if .NPC}}{{.Name}} <span class="kb-tag">NPC</span>{{else}}<a href="/intel/kills/?character={{.CharacterID}}">{{.Name}}</a><a class="info-link" href="/pilot/?character={{.CharacterID}}" title="Pilot profile" aria-label="Pilot profile">i</a>{{end}}{{if .FinalBlow}} <span class="kb-tag">final blow</span>{{end}}</span>
+            <span class="l-sub">{{if .AllianceID}}<a href="/intel/kills/?alliance={{.AllianceID}}">{{.AllianceName}}</a>{{else if .CorpID}}<a href="/intel/kills/?corporation={{.CorpID}}">{{.CorpName}}</a>{{end}}</span>
+          </span></span></td>
+          <td data-sort="{{.ShipName}}">{{if .ShipTypeID}}{{itemLink .ShipTypeID .ShipName}}{{if and .WeaponTypeID (ne .WeaponTypeID .ShipTypeID)}}<span class="l-sub">{{itemLink .WeaponTypeID .WeaponName}}</span>{{end}}{{else if .WeaponTypeID}}{{itemLink .WeaponTypeID .WeaponName}}{{end}}</td>
+          <td class="num" data-sort="{{.DamageDone}}">{{.Damage}}{{template "meter" .Share}}</td>
+        </tr>{{end}}
+      </tbody>
+    </table>
+    {{else}}<p class="prose">{{if .Detailed}}No attackers recorded.{{else}}Attacker details are kept for two years.{{end}}</p>{{end}}
+  </section>
 </div>
 {{end}}
 {{end}}

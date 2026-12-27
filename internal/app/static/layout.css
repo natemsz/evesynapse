@@ -780,6 +780,8 @@ rect.l-flow-down { fill: var(--bad); }
 .l-subject-id { flex: 1 1 18rem; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .l-subject-id > :is(h1, h2) { margin: 0; font-size: var(--fs-3xl); line-height: 1.15; letter-spacing: normal; text-transform: none; overflow-wrap: anywhere; }
 .l-subject-id > p { margin: 0; }
+/* What kind of thing it is stands right under its name. */
+.l-subject-id > :is(h1, h2) + .l-sub { margin-top: calc(-1 * var(--space-2)); }
 @container page (max-width: 40rem) {
   .l-subject { --l-pic: 4rem; gap: var(--space-3); }
   .l-subject-id { flex-basis: 12rem; }
@@ -1216,6 +1218,7 @@ td .btn { white-space: nowrap; }
   /* A marked row's edge (see "Row edges") is the card's own side. */
   padding-left: calc(0.15rem + var(--row-edge-w, 0px) * 3);
   box-shadow: inset var(--row-edge-w, 0px) 0 0 var(--row-edge, transparent);
+  border-radius: min(var(--row-edge-w, 0px) * 99, var(--r-xs));
   border-bottom: 1px solid var(--box-edge);
 }
 #main-content table.is-narrow > :is(tbody, tfoot) > tr > :is(td, th) {
@@ -1366,6 +1369,11 @@ table.is-narrow.is-capped:has(> tbody > tr:nth-child(26 of :not([hidden]))) + .b
    a table the edge rides the first cell; as cards it is the card's
    own side (above), so it never lands beside a control. */
 tbody > tr > td:first-child { box-shadow: inset var(--row-edge-w, 0px) 0 0 var(--row-edge, transparent); }
+/* A row with an edge has round corners, as a block with one has: the edge
+   curves in at both ends. Without an edge the width is 0, and so is this. */
+tbody > tr > td { --row-round: min(var(--row-edge-w, 0px) * 99, var(--r-xs)); }
+tbody > tr > td:first-child { border-start-start-radius: var(--row-round); border-end-start-radius: var(--row-round); }
+tbody > tr > td:last-child { border-start-end-radius: var(--row-round); border-end-end-radius: var(--row-round); }
 /* The marks inherit, so a table nested in a marked row starts clean. */
 td table { --row-edge: transparent; --row-edge-w: 0px; }
 #main-content table.is-narrow > :is(tbody, tfoot) > tr > td:first-child { box-shadow: none; }

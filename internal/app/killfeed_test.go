@@ -253,7 +253,7 @@ func TestKillboardPages(t *testing.T) {
 	}
 
 	code, page := get("/intel/kill/700001/")
-	if code != http.StatusOK || !strings.Contains(page, "High slots") || !strings.Contains(page, `class="kp-a fb"`) {
+	if code != http.StatusOK || !strings.Contains(page, "High slots") || !strings.Contains(page, `<span class="kb-tag">final blow</span>`) {
 		t.Errorf("kill page: %d, fitting or attackers missing", code)
 	}
 	if !strings.Contains(page, `Jita</a><a class="map-jump" href="/map/?system=30000142"`) {

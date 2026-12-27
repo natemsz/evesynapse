@@ -294,7 +294,7 @@ func TestKillPageAndKillmailsGateNonItemVictimLinks(t *testing.T) {
 	}
 	mustContain(t, "player ship kill", body,
 		`<a class="kp-ship-link" href="/items/type/587/">Item details</a>`,
-		`<a class="kp-item-link" href="/items/type/2873/">200mm AutoCannon I</a>`,
+		`<a href="/items/type/2873/">200mm AutoCannon I</a>`,
 	)
 	if strings.Contains(body, `/market/?type=587`) || strings.Contains(body, `/market/?type=2873`) {
 		t.Errorf("player ship kill should link to /items/type/, not /market/?type=")

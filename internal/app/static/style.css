@@ -887,7 +887,10 @@ h3 + .tw > table, h3 + table {
   flex: none;
   transition: color var(--t-quick) ease, border-color var(--t-quick) ease, background-color var(--t-quick) ease;
 }
-.info-link { margin-left: 0.35rem; vertical-align: middle; }
+/* Beside a name it is as tall as the name's small letters, and takes a
+   finger around itself. */
+.info-link { position: relative; width: 0.95rem; height: 0.95rem; margin-left: 0.35rem; vertical-align: middle; }
+.info-link::after { content: ""; position: absolute; inset: -0.6rem; border-radius: inherit; }
 .info-link:hover, .info-link:focus-visible,
 .fee-info:hover, .fee-info:focus-visible,
 .info-tip:hover .info-tip-dot, .info-tip:focus-visible .info-tip-dot, .info-tip:focus-within .info-tip-dot {
@@ -895,7 +898,6 @@ h3 + .tw > table, h3 + table {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 20%, transparent);
 }
-@media (pointer: coarse) { .info-link { width: 1.6rem; height: 1.6rem; } }
 .info-tip { position: relative; display: inline-flex; vertical-align: middle; margin-left: 0.4rem; cursor: help; outline: none; }
 .info-tip-pop {
   position: absolute; left: 50%; bottom: calc(100% + 0.55rem); z-index: 70;

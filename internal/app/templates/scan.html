@@ -17,7 +17,7 @@
       · <a href="/map/?system={{$r.SystemID}}">Map</a> · <a href="/intel/kills/?system={{$r.SystemID}}">Kills</a>
       {{else}}<span class="muted">No system</span>{{end}}
       · <time datetime="{{rfc3339 .At}}" title="{{.At.UTC.Format "2006-01-02 15:04"}} EVE">{{.Ago}}</time>
-      {{if .CanCorrect}}· <a href="#sc-system" data-open-modal="sc-system" aria-haspopup="dialog">{{if .SysName}}Wrong system?{{else}}Set the system{{end}}</a>{{end}}
+      {{if .CanCorrect}}· <a href="#sc-system" data-open-modal="sc-system" aria-haspopup="dialog">{{if .SysName}}Change system{{else}}Set system{{end}}</a>{{end}}
     </p>
     <div class="sc-share">
       {{with .Group}}{{if .CanAppend}}<a class="btn" href="#sc-next" data-open-modal="sc-next" aria-haspopup="dialog">Add the next scan</a>{{end}}{{end}}
@@ -122,7 +122,7 @@
   {{end}}
 
   {{if $r.Skipped}}<p class="sc-note muted">{{$r.Skipped}} {{if eq $r.Skipped 1}}line was{{else}}lines were{{end}} not part of the scan and were skipped.</p>{{end}}
-  <details class="l-panel sc-fold"><summary>The paste</summary><pre class="sc-raw">{{.Raw}}</pre></details>
+  <details class="l-panel sc-fold"><summary>Original scan text</summary><pre class="sc-raw">{{.Raw}}</pre></details>
   {{if .HasRail}}</div>
   <aside class="sc-rail">
     {{if .Around}}<section class="l-panel sc-around">
@@ -166,7 +166,7 @@
     </form>
   </div></div>{{end}}{{end}}
   {{if .CanCorrect}}<div class="modal-backdrop" id="sc-system" hidden><div class="modal sc-window" role="dialog" aria-modal="true" aria-labelledby="sc-system-h">
-    <div class="modal-head"><h2 id="sc-system-h">{{if .SysName}}Correct the system{{else}}Set the system{{end}}</h2><a class="modal-close" href="#main-content" data-close-modal aria-label="Close">×</a></div>
+    <div class="modal-head"><h2 id="sc-system-h">{{if .SysName}}Change system{{else}}Set system{{end}}</h2><a class="modal-close" href="#main-content" data-close-modal aria-label="Close">×</a></div>
     <p class="l-sub">Filed under {{if .SysName}}{{.SysName}}{{else}}no system{{end}}.</p>
     <form class="sc-fix" method="post" action="/intel/scan/{{.ID}}/system">
       <label class="field sc-sys"><span class="field-label">System</span><input type="text" name="system" value="{{.SysName}}" autocomplete="off" spellcheck="false" maxlength="40" required></label>

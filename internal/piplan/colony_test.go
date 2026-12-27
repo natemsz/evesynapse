@@ -71,28 +71,50 @@ func TestSchematicIDsMatchRecipes(t *testing.T) {
 	}
 }
 
-// TestOptimizeBuildsFittingColonies: a plan from nothing for a P2
-// fills the pilot's planets with colonies that fit their command
-// centers, imports into the game, makes the product, and is proven
-// best for its model.
+// TestOptimizeBuildsFittingColonies: a plan from nothing for a P3
+// makes the product, however well its leftovers sell, on planets small
+// and large with colonies that fit their command centers and import
+// into the game; it is proven best for its model, and its taxes count
+// what moves between the planets.
 func TestOptimizeBuildsFittingColonies(t *testing.T) {
+	var cands []Candidate
+	for _, pt := range PlanetTypes {
+		for _, size := range []float64{0.5, 2} {
+			cands = append(cands, Candidate{PlanetID: int64(len(cands) + 1), Name: pt, Type: pt, RadiusKm: TypicalRadiusKm[pt] * size})
+		}
+	}
 	sol, err := Optimize(Request{
-		Target: "Coolant", TaxRate: 0.1, SellSurplus: true,
+		Target: "Robotics", TaxRate: 0.1, SellSurplus: true, HaulHours: 72,
 		Characters: []Character{{ID: 1, Name: "Pilot", MaxPlanets: 6, CCLevel: 5}},
-		Prices:     map[string]float64{"Coolant": 15000},
+		Candidates: cands,
+		Prices:     map[string]float64{"Robotics": 60000, "Mechanical Parts": 30000, "Consumer Electronics": 30000},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sol.Short != "" || sol.PerDay < 100 || !sol.Exact || len(sol.Colonies) == 0 || len(sol.Colonies) > 6 {
+	if sol.Short != "" || sol.PerDay < 50 || !sol.Exact || len(sol.Colonies) == 0 || len(sol.Colonies) > 6 {
 		t.Fatalf("plan: %d colonies, %.0f a day, exact %v, short %q", len(sol.Colonies), sol.PerDay, sol.Exact, sol.Short)
+	}
+	sales := 0.0
+	for _, f := range sol.Flows {
+		if f.To == -1 {
+			sales += f.PerDay * AllCommodities[f.Item].TaxValue * 0.1
+		}
+	}
+	if sol.TaxDay < sales*1.05 {
+		t.Errorf("taxes %.0f a day, %.0f of it on what is sold: moves between the planets are left out", sol.TaxDay, sales)
 	}
 	for _, c := range sol.Colonies {
 		if !c.Fit.Fits() {
 			t.Errorf("%s does not fit: %+v", c.PlanetName, c.Fit)
 		}
-		if _, err := c.Colony.Template(); err != nil {
-			t.Errorf("%s template: %v", c.PlanetName, err)
+		// The game names the command center by its level, not as a structure.
+		raw, err := c.Colony.Template()
+		if err != nil {
+			t.Fatalf("%s template: %v", c.PlanetName, err)
+		}
+		if back, err := parseTemplate(raw); err != nil || back.Pins[0].Kind == PinCommandCenter || len(back.Pins) != len(c.Colony.Pins)-1 || len(back.Routes) != len(c.Colony.Routes) {
+			t.Errorf("%s template does not read back as the colony: %v", c.PlanetName, err)
 		}
 		if len(c.Colony.Crowded()) > 0 {
 			t.Errorf("%s has structures closer than the game allows", c.PlanetName)

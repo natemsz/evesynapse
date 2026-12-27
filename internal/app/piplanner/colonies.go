@@ -55,7 +55,7 @@ type planForm struct {
 	ResetHours  float64 `json:"resetHours"`
 	HaulHours   float64 `json:"haulHours"`
 	TaxPct      float64 `json:"taxPct"`
-	Peak        float64 `json:"peak"`
+	Peak        float64 `json:"peak"` // 0: typical for each planet's space
 	AllowBuy    bool    `json:"allowBuy"`
 	BuyMissing  bool    `json:"buyMissing"`
 	SellSurplus bool    `json:"sellSurplus"`
@@ -84,7 +84,7 @@ type storedPlan struct {
 
 func defaultForm() planForm {
 	return planForm{Product: "Coolant", Pilots: 1, PlanetsEach: 6, CCLevel: 5, Jumps: 2,
-		ResetHours: 24, HaulHours: 24, TaxPct: 10, Peak: piplan.DefaultPeakPerHead, SellSurplus: true, UseMine: true}
+		ResetHours: 24, HaulHours: 24, TaxPct: 10, SellSurplus: true, UseMine: true}
 }
 
 func clampF(v, lo, hi, def float64) float64 {
@@ -123,7 +123,7 @@ func parseForm(r *http.Request) planForm {
 	f.ResetHours = clampF(num("reset", 24), 1, 336, 24)
 	f.HaulHours = clampF(num("haul", 24), 1, 336, 24)
 	f.TaxPct = clampF(num("tax", 10), 0, 100, 10)
-	f.Peak = clampF(num("peak", piplan.DefaultPeakPerHead), 50, 50000, piplan.DefaultPeakPerHead)
+	f.Peak = clampF(num("peak", 0), 50, 50000, 0)
 	f.AllowBuy = r.FormValue("buy") == "1"
 	f.BuyMissing = r.FormValue("buy") == "missing"
 	f.SellSurplus = r.FormValue("surplus") == "1"
@@ -253,7 +253,7 @@ func solveAndStore(ctx context.Context, deps module.Deps, r *http.Request, f pla
 			perType[pt]++
 			req.Candidates = append(req.Candidates, piplan.Candidate{
 				PlanetID: p.ItemID, Name: p.Name, Type: pt, System: p.SystemName,
-				Jumps: int(p.Jumps), RadiusKm: p.Radius / 1000,
+				Jumps: int(p.Jumps), RadiusKm: p.Radius / 1000, Typical: piplan.TypicalPeakPerHead(p.Security),
 			})
 		}
 		if len(req.Candidates) == 0 {
@@ -388,7 +388,11 @@ func existingColonies(ctx context.Context, deps module.Deps, chars []db.Characte
 		if !deps.LoadSnapshot(ctx, o.ch.CharacterID, esi.PlanetLayoutKind(o.colony.PlanetID), &layout) {
 			continue
 		}
-		sh := shape[o.colony.PlanetID]
+		sh, known := shape[o.colony.PlanetID]
+		typical := 0.0
+		if known {
+			typical = piplan.TypicalPeakPerHead(sh.Security)
+		}
 		radius := sh.Radius / 1000
 		if radius <= 0 {
 			radius = piplan.TypicalRadiusKm[pt]
@@ -407,7 +411,7 @@ func existingColonies(ctx context.Context, deps module.Deps, chars []db.Characte
 		}
 		out = append(out, piplan.Candidate{
 			PlanetID: o.colony.PlanetID, Name: name, Type: pt, System: sh.SystemName,
-			RadiusKm: radius, Existing: col, OwnerID: o.ch.CharacterID, Peak: peak,
+			RadiusKm: radius, Existing: col, OwnerID: o.ch.CharacterID, Peak: peak, Typical: typical,
 		})
 	}
 	slices.SortStableFunc(out, func(a, b piplan.Candidate) int { return cmp.Compare(a.Name, b.Name) })

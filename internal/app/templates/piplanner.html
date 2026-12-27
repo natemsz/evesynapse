@@ -68,9 +68,9 @@
       <label class="pi-field"><span>Reset extractors</span><select name="reset">{{template "options" .ResetChoice}}</select></label>
       <label class="pi-field"><span>Collect and deliver</span><select name="haul">{{template "options" .HaulChoice}}</select></label>
       <label class="pi-field"><span>Customs tax, %</span><input type="number" name="tax" value="{{.Form.TaxPct}}" min="0" max="100" step="0.5" inputmode="decimal"></label>
-      <label class="pi-field"><span>Yield per head per hour</span><input type="number" name="peak" value="{{.Form.Peak}}" min="50" step="50" inputmode="numeric"></label>
+      <label class="pi-field"><span>Yield per head per hour</span><input type="number" name="peak" value="{{with .Form.Peak}}{{.}}{{end}}" min="50" step="50" inputmode="numeric" placeholder="Typical"></label>
     </div>
-    <p class="pi-help"><small>Shorter extractor programs yield more per hour. Yield per head is an assumption until a survey says otherwise: enter the per-hour figure the game shows when you place heads. Extractors on your own colonies use what they measured.</small></p>
+    <p class="pi-help"><small>Shorter extractor programs yield more per hour. Leave the yield empty to plan with what extractors typically make in high, low or null security space, or enter the per-hour figure the game shows when you place heads. Extractors on your own colonies use what they measured.</small></p>
   </details>
 </form>
 {{end}}
@@ -218,7 +218,7 @@
   </div>
   {{if .Short}}<p class="pi-short">{{.Short}}</p>{{end}}
   {{range .Notes}}<p class="pi-note"><small>{{.}}</small></p>{{end}}
-  {{if .AnyAssumed}}<p class="pi-note"><small>Extraction marked "assumed" uses the yield per head from the settings. Survey the planet in game and enter its figure in the colony view to firm it up.</small></p>{{end}}
+  {{if .AnyAssumed}}<p class="pi-note"><small>Extraction marked "assumed" uses the yield per head from the settings, or what extractors typically make in that space. Survey the planet in game and enter its figure in the colony view to firm it up.</small></p>{{end}}
 
   <div class="pi-plan-grid">
     <div class="pi-board l-stack" id="pi-board-list">

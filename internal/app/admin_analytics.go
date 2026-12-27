@@ -774,9 +774,9 @@ func (b *analyticsBuild) growth(v *analyticsView) {
 		dates[i] = label(at(i))
 	}
 	v.GrowthChart = barsSVG(values, "an-s2", 520, 120, dates, ticks, "per "+per)
-	note := fmt.Sprintf("New accounts per %s, last %s.", per, b.rng.Word)
+	note := fmt.Sprintf("New accounts per %s since %s.", per, dates[0])
 	if len(rows) == 0 {
-		note = fmt.Sprintf("No new accounts in the last %s.", b.rng.Word)
+		note = fmt.Sprintf("No new accounts since %s.", dates[0])
 	}
 	if b.totals.OK {
 		note += fmt.Sprintf(" %s accounts, %s linked characters in total.", esi.FormatInt(b.totals.Accounts), esi.FormatInt(b.totals.Characters))

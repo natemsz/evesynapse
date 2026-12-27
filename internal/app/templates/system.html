@@ -14,7 +14,7 @@
 
 <section class="l-panel l-focus l-subject">
   <div class="l-subject-id">
-    <h1 class="h-with-action"><span class="gt">{{.Name}}</span><a class="h-action" href="/map/?system={{.SystemID}}" title="Open {{.Name}} on the universe map"><svg aria-hidden="true"><use href="#ico-map-mini"/></svg>Map</a></h1>
+    <h1 class="h-with-action"><span class="gt">{{.Name}}</span><a class="h-action" href="/map/?system={{.SystemID}}" title="Open {{.Name}} on the universe map"><svg aria-hidden="true"><use href="#ico-map-mini"/></svg>Universe map</a></h1>
     <div class="l-cluster">
       {{secStatus .Security}}
       {{if .SecurityBand}}<span class="pl-tag">{{.SecurityBand}}</span>{{end}}
@@ -29,6 +29,11 @@
       {{if .RegionID}}<a class="btn btn-quiet small" href="/contracts/search/?region={{.RegionID}}">Public contracts</a>{{end}}
       {{if moduleOn "planner"}}<a class="btn btn-quiet small" href="/planner/">Build Planner</a>{{end}}
     </div>
+    {{if .Map}}
+    <div class="l-cluster">
+      <button class="btn small" type="button" data-open-system-map data-map-script="/static/systemmap.js?v={{$.AssetVersion}}"><svg class="pl-map-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><circle cx="8" cy="8" r="1.7"/><circle cx="8" cy="8" r="6.1"/><circle cx="12.3" cy="3.7" r="1.5" fill="currentColor" stroke="none"/></svg>System map</button>
+    </div>
+    {{end}}
   </div>
 </section>
 
@@ -161,6 +166,17 @@
 </section>
 {{end}}
 
+{{if .Map}}
+<div class="modal-backdrop" id="system-map-modal" hidden>
+  <section class="modal pl-map-modal" role="dialog" aria-modal="true" aria-labelledby="system-map-title">
+    <div class="modal-head">
+      <h2 id="system-map-title">{{.Name}} map</h2>
+      <button class="modal-close" type="button" data-close-modal aria-label="Close">×</button>
+    </div>
+    <div data-system-map="{{.Map}}"><p class="pl-empty" role="status">Loading the map…</p></div>
+  </section>
+</div>
+{{end}}
 {{end}}
 {{end}}
 </div>

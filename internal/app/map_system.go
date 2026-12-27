@@ -16,13 +16,16 @@ package app
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strconv"
 	"time"
 
 	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -126,6 +129,28 @@ func (app *Application) handleMapSystem(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	writeMapSystem(w, *bodyPtr)
+}
+
+// handleMapSolar is GET /map/solar.json?system=: what the map draws once it
+// is zoomed into a system. It changes only with the static data.
+func (app *Application) handleMapSolar(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id, _ := strconv.ParseInt(r.URL.Query().Get("system"), 10, 64)
+	sys, err := app.queries.GetSDESystemDetail(ctx, id)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		logging.Errorf("map: read system %d: %v", id, err)
+	}
+	body := ""
+	if err == nil {
+		body = app.systemMapData(ctx, id, sys.Name)
+	}
+	if body == "" {
+		http.Error(w, "no map of this system", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	_, _ = io.WriteString(w, body)
 }
 
 func writeMapSystem(w http.ResponseWriter, body []byte) {

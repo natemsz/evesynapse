@@ -746,9 +746,16 @@ SELECT station_id, name, system_id, corporation_id FROM sde_stations
 WHERE station_id = $1
 `
 
-func (q *Queries) GetSDEStationDetail(ctx context.Context, stationID int64) (SdeStation, error) {
+type GetSDEStationDetailRow struct {
+	StationID     int64  `json:"station_id"`
+	Name          string `json:"name"`
+	SystemID      int64  `json:"system_id"`
+	CorporationID int64  `json:"corporation_id"`
+}
+
+func (q *Queries) GetSDEStationDetail(ctx context.Context, stationID int64) (GetSDEStationDetailRow, error) {
 	row := q.db.QueryRow(ctx, getSDEStationDetail, stationID)
-	var i SdeStation
+	var i GetSDEStationDetailRow
 	err := row.Scan(
 		&i.StationID,
 		&i.Name,
@@ -3224,15 +3231,22 @@ WHERE system_id = $1
 ORDER BY name
 `
 
-func (q *Queries) ListSDEStationsWithOwnerBySystem(ctx context.Context, systemID int64) ([]SdeStation, error) {
+type ListSDEStationsWithOwnerBySystemRow struct {
+	StationID     int64  `json:"station_id"`
+	Name          string `json:"name"`
+	SystemID      int64  `json:"system_id"`
+	CorporationID int64  `json:"corporation_id"`
+}
+
+func (q *Queries) ListSDEStationsWithOwnerBySystem(ctx context.Context, systemID int64) ([]ListSDEStationsWithOwnerBySystemRow, error) {
 	rows, err := q.db.Query(ctx, listSDEStationsWithOwnerBySystem, systemID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []SdeStation
+	var items []ListSDEStationsWithOwnerBySystemRow
 	for rows.Next() {
-		var i SdeStation
+		var i ListSDEStationsWithOwnerBySystemRow
 		if err := rows.Scan(
 			&i.StationID,
 			&i.Name,
@@ -3379,15 +3393,22 @@ SELECT station_id, name, system_id, corporation_id FROM sde_stations
 ORDER BY station_id
 `
 
-func (q *Queries) ListSDETopologyStations(ctx context.Context) ([]SdeStation, error) {
+type ListSDETopologyStationsRow struct {
+	StationID     int64  `json:"station_id"`
+	Name          string `json:"name"`
+	SystemID      int64  `json:"system_id"`
+	CorporationID int64  `json:"corporation_id"`
+}
+
+func (q *Queries) ListSDETopologyStations(ctx context.Context) ([]ListSDETopologyStationsRow, error) {
 	rows, err := q.db.Query(ctx, listSDETopologyStations)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []SdeStation
+	var items []ListSDETopologyStationsRow
 	for rows.Next() {
-		var i SdeStation
+		var i ListSDETopologyStationsRow
 		if err := rows.Scan(
 			&i.StationID,
 			&i.Name,
@@ -4286,6 +4307,92 @@ func (q *Queries) ListShipModes(ctx context.Context) ([]ListShipModesRow, error)
 			&i.Name,
 			&i.ShipName,
 			&i.Description,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSystemMapBodies = `-- name: ListSystemMapBodies :many
+SELECT c.item_id, c.name, c.type_id, t.name AS type_name, c.radius, c.x, c.y, c.z,
+       (g.name = 'Sun')::boolean AS star, (g.name = 'Stargate')::boolean AS gate,
+       COALESCE(d.system_id, 0)::bigint AS to_id, COALESCE(d.name, '')::text AS to_name, COALESCE(d.security, 0)::float8 AS to_security,
+       COALESCE(n.moons, 0)::bigint AS moons, COALESCE(n.belts, 0)::bigint AS belts,
+       (SELECT count(*) FROM sde_stations st
+        WHERE g.name = 'Planet' AND st.system_id = c.system_id
+          AND (st.x-c.x)*(st.x-c.x) + (st.y-c.y)*(st.y-c.y) + (st.z-c.z)*(st.z-c.z) < 2.238e20)::bigint AS stations
+FROM sde_celestials c
+JOIN sde_types t ON t.type_id = c.type_id
+JOIN sde_groups g ON g.group_id = t.group_id AND g.name IN ('Sun', 'Planet', 'Stargate')
+LEFT JOIN LATERAL (
+    SELECT s.system_id, s.name, s.security FROM sde_system_jumps j JOIN sde_systems s ON s.system_id = j.to_system_id
+    WHERE g.name = 'Stargate' AND j.from_system_id = c.system_id AND c.name = 'Stargate (' || s.name || ')'
+    LIMIT 1
+) d ON true
+LEFT JOIN LATERAL (
+    SELECT count(*) FILTER (WHERE mg.name = 'Moon') AS moons, count(*) FILTER (WHERE mg.name = 'Asteroid Belt') AS belts
+    FROM sde_celestials m JOIN sde_types mt ON mt.type_id = m.type_id JOIN sde_groups mg ON mg.group_id = mt.group_id
+    WHERE g.name = 'Planet' AND m.system_id = c.system_id
+      AND (m.x-c.x)*(m.x-c.x) + (m.y-c.y)*(m.y-c.y) + (m.z-c.z)*(m.z-c.z) < 2.238e20
+) n ON true
+WHERE c.system_id = $1::bigint
+  AND EXISTS (SELECT 1 FROM sde_celestials p WHERE p.system_id = c.system_id AND p.x <> 0)
+ORDER BY star DESC, gate, c.x*c.x + c.y*c.y + c.z*c.z
+`
+
+type ListSystemMapBodiesRow struct {
+	ItemID     int64   `json:"item_id"`
+	Name       string  `json:"name"`
+	TypeID     int64   `json:"type_id"`
+	TypeName   string  `json:"type_name"`
+	Radius     float64 `json:"radius"`
+	X          float64 `json:"x"`
+	Y          float64 `json:"y"`
+	Z          float64 `json:"z"`
+	Star       bool    `json:"star"`
+	Gate       bool    `json:"gate"`
+	ToID       int64   `json:"to_id"`
+	ToName     string  `json:"to_name"`
+	ToSecurity float64 `json:"to_security"`
+	Moons      int64   `json:"moons"`
+	Belts      int64   `json:"belts"`
+	Stations   int64   `json:"stations"`
+}
+
+// What the map of one solar system draws: its star, planets and stargates.
+// A planet says how many moons, belts and stations are within 0.1 AU of it, a
+// stargate where it leads. No rows until the static data has positions.
+func (q *Queries) ListSystemMapBodies(ctx context.Context, systemID int64) ([]ListSystemMapBodiesRow, error) {
+	rows, err := q.db.Query(ctx, listSystemMapBodies, systemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSystemMapBodiesRow
+	for rows.Next() {
+		var i ListSystemMapBodiesRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.Name,
+			&i.TypeID,
+			&i.TypeName,
+			&i.Radius,
+			&i.X,
+			&i.Y,
+			&i.Z,
+			&i.Star,
+			&i.Gate,
+			&i.ToID,
+			&i.ToName,
+			&i.ToSecurity,
+			&i.Moons,
+			&i.Belts,
+			&i.Stations,
 		); err != nil {
 			return nil, err
 		}

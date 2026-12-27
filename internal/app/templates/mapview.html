@@ -7,7 +7,8 @@
     <nav class="map-crumbs" aria-label="Map location">
       <button type="button" class="map-crumb" data-map-universe>New Eden</button>
       <span class="map-crumb-sep" aria-hidden="true" hidden>›</span>
-      <span class="map-crumb-region" hidden></span>
+      <button type="button" class="map-crumb map-crumb-region" data-map-crumb-region hidden></button>
+      <span class="map-crumb-system" hidden></span>
     </nav>
     <div class="map-find">
       <input type="search" class="map-find-input" placeholder="Find a system or region" aria-label="Find a system or region" autocomplete="off" spellcheck="false" aria-controls="map-find-list" aria-expanded="false" role="combobox" disabled>
@@ -63,7 +64,7 @@
       <button type="button" class="map-data-btn" data-map-view aria-expanded="false" aria-controls="map-view-menu">View</button>
       <div class="map-data-menu map-view-menu" id="map-view-menu" role="group" aria-label="Map view" hidden>
         <label><input type="checkbox" data-map-zoom-tactical disabled> Zoom to tactical</label>
-        <p class="map-data-note muted">Zooming deep into a region opens its tactical view. Off: click the region's name instead.</p>
+        <p class="map-data-note muted">Zooming deep into a region opens its tactical view, and deeper still the system you point at. Off: click the region's name for its tactical view.</p>
         <label><input type="checkbox" data-map-proj disabled> Improved projection</label>
         <p class="map-data-note muted">The game's own 2D layout, as the in-game map draws it. Off: true 3D positions.</p>
       </div>
@@ -90,6 +91,8 @@
     <canvas class="map-canvas" tabindex="0" role="img" aria-label="Star map of New Eden's known space. Drag to pan, scroll or pinch to zoom, select a system for its details, or a region name for that region's tactical view."></canvas>
     <p class="map-status" role="status">{{if .Ready}}Charting New Eden…{{else}}The map is drawn from the static data export, and this server has not imported its star geometry yet. It appears after the next static data update.{{end}}</p>
     <noscript><p class="map-status">The interactive map needs JavaScript. Every region is listed below.</p></noscript>
+    {{/* The inside of a system, the last zoom level (systemmap.js). */}}
+    <div class="map-solar" data-script="{{.SolarScript}}" hidden></div>
     <div class="map-hint" hidden></div>
     {{/* The brand, faint in a corner of the full-screen map (and
          drawn into every screenshot by map.js), and the screenshot
@@ -114,7 +117,8 @@
         <div><dt>Double-click · double-tap</dt><dd>Zoom in there</dd></div>
         <div><dt>Click a region name</dt><dd>Tactical view</dd></div>
         <div><dt>Zoom into a region</dt><dd>Tactical view, with “Zoom to tactical” on</dd></div>
-        <div><dt>Zoom out · Esc</dt><dd>Back to New Eden</dd></div>
+        <div><dt>Zoom into a system</dt><dd>Inside it, with “Zoom to tactical” on</dd></div>
+        <div><dt>Zoom out · Esc</dt><dd>Back out</dd></div>
         <div><dt>Enter</dt><dd>Tactical view of the selected system</dd></div>
         <div><dt>0 · F</dt><dd>Fit</dd></div>
         <div><dt>3</dt><dd>3D view, true positions</dd></div>

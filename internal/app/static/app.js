@@ -43,6 +43,9 @@
       }
       return neg && out !== "0" ? "-" + out : out;
     },
+    // loadScript runs a script the first time something needs it, and
+    // resolves at once after that.
+    loadScript: function (url) { return loadScript(url); },
     // panes is how many panes a console shows side by side: 1 is the
     // phone's form, 0 no console. layout.css sets it per width.
     panes: function (con) {
@@ -317,6 +320,11 @@
       openShipSim(simOpener);
       return;
     }
+    var mapOpener = t.closest && t.closest("[data-open-system-map]");
+    if (mapOpener) {
+      openSystemMap(mapOpener);
+      return;
+    }
     if (t.classList.contains("modal-backdrop")) { EveSynapseModal.close(t); return; }
     var closer = t.closest && t.closest("[data-close-modal]");
     var box = closer && closer.closest(".modal-backdrop");
@@ -332,20 +340,31 @@
   });
   // Lazy-loaded 3D ship simulation modal on ship item pages: fitholo.js
   // and the ship mesh are never fetched until the viewer clicks the button.
-  var holoScriptPromise = null;
-  function loadHoloScript(url) {
-    if (window.FitHolo && typeof window.FitHolo.mount === "function") return Promise.resolve();
-    if (!holoScriptPromise) {
-      holoScriptPromise = new Promise(function (resolve, reject) {
-        var s = document.createElement("script");
-        s.src = url;
-        s.async = true;
-        s.onload = function () { resolve(); };
-        s.onerror = function () { holoScriptPromise = null; reject(new Error("script failed")); };
-        document.head.appendChild(s);
-      });
-    }
-    return holoScriptPromise;
+  var lazyScripts = {};
+  function loadScript(url) {
+    return lazyScripts[url] = lazyScripts[url] || new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = url;
+      s.async = true;
+      s.onload = function () { resolve(); };
+      s.onerror = function () { delete lazyScripts[url]; reject(new Error("script failed")); };
+      document.head.appendChild(s);
+    });
+  }
+  // The map of a solar system on its page, drawn the first time it opens.
+  function openSystemMap(opener) {
+    var modal = document.getElementById("system-map-modal");
+    var host = modal && modal.querySelector("[data-system-map]");
+    if (!host) return;
+    EveSynapseModal.open(modal);
+    if (host.querySelector(".sm")) return;
+    loadScript(opener.getAttribute("data-map-script")).then(function () {
+      if (host.querySelector(".sm")) return;
+      host.textContent = "";
+      window.SystemMap(host, JSON.parse(host.getAttribute("data-system-map")));
+    }).catch(function () {
+      host.firstElementChild.textContent = "Could not load the map. Close it and try again.";
+    });
   }
   function openShipSim(opener) {
     var modal = document.getElementById("ship-sim-modal");
@@ -419,7 +438,7 @@
       }
     });
 
-    loadHoloScript(scriptURL).then(function () {
+    (window.FitHolo ? Promise.resolve() : loadScript(scriptURL)).then(function () {
       if (!active) return;
       if (!window.WebGL2RenderingContext || !window.FitHolo || typeof window.FitHolo.mount !== "function") {
         if (status) status.textContent = "3D simulation requires WebGL 2.";

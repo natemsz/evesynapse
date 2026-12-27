@@ -2818,6 +2818,9 @@ type SdeCelestial struct {
 	Name     string  `json:"name"`
 	TypeID   int64   `json:"type_id"`
 	Radius   float64 `json:"radius"`
+	X        float64 `json:"x"`
+	Y        float64 `json:"y"`
+	Z        float64 `json:"z"`
 }
 
 type SdeCharacterTitle struct {
@@ -2960,10 +2963,13 @@ type SdeSkillMetum struct {
 }
 
 type SdeStation struct {
-	StationID     int64  `json:"station_id"`
-	Name          string `json:"name"`
-	SystemID      int64  `json:"system_id"`
-	CorporationID int64  `json:"corporation_id"`
+	StationID     int64   `json:"station_id"`
+	Name          string  `json:"name"`
+	SystemID      int64   `json:"system_id"`
+	CorporationID int64   `json:"corporation_id"`
+	X             float64 `json:"x"`
+	Y             float64 `json:"y"`
+	Z             float64 `json:"z"`
 }
 
 type SdeSystem struct {

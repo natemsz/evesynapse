@@ -434,7 +434,7 @@ func TestPlacePagesWithActivity(t *testing.T) {
 		t.Fatalf("GET /system/: status %d", code)
 	}
 	mustContain(t, "/system/", body,
-		`<a class="h-action" href="/map/?system=30000142" title="Open Jita on the universe map"><svg aria-hidden="true"><use href="#ico-map-mini"/></svg>Map</a>`,
+		`<a class="h-action" href="/map/?system=30000142" title="Open Jita on the universe map"><svg aria-hidden="true"><use href="#ico-map-mini"/></svg>Universe map</a>`,
 		`<a href="/map/?region=10000002"><svg class="map-ic" aria-hidden="true"><use href="#ico-map-mini"/></svg>Map</a>`,
 		`<tr><th>Sovereignty</th><td><a href="/alliance/?alliance=99000001">Fixture Alliance</a></td></tr>`,
 		`<th>Daily average (last day)</th>`,
@@ -481,7 +481,7 @@ func TestPlacePagesWithoutActivity(t *testing.T) {
 		t.Fatalf("GET /system/: status %d", code)
 	}
 	mustContain(t, "/system/ without stats", body,
-		`<a class="h-action" href="/map/?system=30000142" title="Open Jita on the universe map"><svg aria-hidden="true"><use href="#ico-map-mini"/></svg>Map</a>`,
+		`<a class="h-action" href="/map/?system=30000142" title="Open Jita on the universe map"><svg aria-hidden="true"><use href="#ico-map-mini"/></svg>Universe map</a>`,
 		"No activity data collected yet.")
 	if strings.Contains(body, "<th>Sovereignty</th>") {
 		t.Error("system page shows a sovereignty row with none collected")

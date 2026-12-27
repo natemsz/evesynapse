@@ -132,7 +132,12 @@ sheet styles only what is special to its content.
   Customize, the fleet filter, the Briefing pager), `map.js` (the universe map: a canvas drawn from the
   stored, content-hashed payload at `/map/universe.json`, its
   colors read from `map.css` tokens and the legend's `.sec-N`
-  swatches), and the surface files split out of app.js. A page
+  swatches), `systemmap.js` with `systemmap.css` (the map of one
+  solar system: `SystemMap(host, sys)` draws it in the modal on the
+  system page, and with a third argument, the way out, as the last
+  zoom level of the universe map), and the surface files split out
+  of app.js. A script only some visits need loads on demand with
+  `EveSynapseContent.loadScript(url)`, once per page load. A page
   script gated to one page loads after the shell's first
   `content-ready`, so it runs once for the document as it stands
   and subscribes with `onReady` for later swaps (`plan.js` and

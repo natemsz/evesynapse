@@ -232,7 +232,8 @@ form.co-card > label { flex: none !important; }
   & .co-kills .l small { color: var(--bad); }
 
   & .br-strip { --l-title: var(--fs-xl); }
-  & .br-best { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+  /* Four battles: two rows, or one where there is room, never a swipe row. */
+  & .br-best { display: grid; overflow: visible; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   & .co-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--space-3); }
   & .co-pair small { font-size: var(--fs-xs); color: var(--muted); }
   & .co-kv + .co-lines { margin-top: var(--space-3); }
@@ -267,10 +268,17 @@ form.co-card > label { flex: none !important; }
 .co-pilots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: var(--space-2) var(--space-3); margin: 0; padding: 0; list-style: none; }
 .co-pilots li { display: flex; align-items: center; gap: .6rem; min-width: 0; overflow-wrap: anywhere; }
 .co-pilots img { flex: none; border-radius: var(--r-sm); }
+@container page (min-width: 78rem) {
+  .co-board .br-best { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 @container page (max-width: 62rem) {
   .co-id { grid-template-columns: auto minmax(0, 1fr); }
   .co-id .co-id-facts { grid-column: 1 / -1; padding: var(--space-3) 0 0; border-left: 0; border-top: 1px solid var(--hairline); }
   .co-board { grid-template-columns: minmax(0, 1fr); }
+  /* One column: what is coming up follows what needs a decision. */
+  .co-board .co-col { display: contents; }
+  .co-board .co-todo { order: -2; }
+  .co-board .co-planned { order: -1; }
 }
 @container page (max-width: 40rem) {
   .co-id { align-items: start; }
@@ -278,6 +286,7 @@ form.co-card > label { flex: none !important; }
   .co-id h2 { font-size: var(--fs-2xl); }
   .co-id .co-id-facts { grid-template-columns: 1fr 1fr; }
   .co-board {
+    & .br-best { grid-template-columns: minmax(0, 1fr); }
     & .co-todo li { grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; }
     & .co-todo .btn { grid-column: 2 / -1; justify-self: start; }
     & .co-structs > ol > li { grid-template-columns: auto minmax(0, 1fr); align-items: start; }

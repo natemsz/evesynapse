@@ -26,6 +26,7 @@ const (
 	corpBoardEvents  = 20 // in-game events looked at for the corporation's own
 	corpBoardNewest  = 10 // orders and contracts
 	corpBoardFits    = 4
+	corpBoardBattles = 4 // two rows of two where one row has no room
 )
 
 // corpBoardLine is one line of a list: a picture, what it is with a line
@@ -45,6 +46,15 @@ type corpBoardLeader struct {
 	Name         string
 	Period       string
 	Kills, Value string
+}
+
+// battles fills the corporation's newest battles.
+func (b *corpBoardBuild) battles() {
+	strip := b.app.battleStrip(b.ctx, b.app.newKillNames(b.ctx), standing.OwnerCorporation, b.ref.CorpID)
+	if strip != nil {
+		strip.Rows = strip.Rows[:min(len(strip.Rows), corpBoardBattles)]
+	}
+	b.board.Battles = strip
 }
 
 // planned fills what is coming up: the fleets that run now, then fleets

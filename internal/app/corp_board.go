@@ -174,7 +174,7 @@ func (app *Application) corporationBoard(ctx context.Context, userID int64, ref 
 	b.members()
 	b.orders()
 	b.contracts()
-	b.board.Battles = app.battleStrip(ctx, app.newKillNames(ctx), standing.OwnerCorporation, ref.CorpID)
+	b.battles()
 	b.kills()
 	b.leaders()
 	b.claims()

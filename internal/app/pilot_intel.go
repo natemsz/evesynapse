@@ -34,6 +34,7 @@ import (
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/esi"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
@@ -124,6 +125,7 @@ type pilotIntelView struct {
 	Solo       int64
 	Losses     int64
 	ISK        string
+	Ever       string // all their kills and losses, beside a figure of the last 90 days
 	LastSeen   *pilotKill
 	Ships      []pilotCount
 	Systems    []pilotCount
@@ -190,9 +192,16 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 		} else {
 			logging.Warnf("pilot intel %d: stats: %v", id, err)
 		}
+		if st, err := app.pilotAllTimeStats(ctx, id, 0, 0); err == nil && st.Complete && st.Kills+st.Losses > 0 {
+			v.Ever = fmt.Sprintf("%s kills and %s losses", esi.FormatInt(st.Kills), esi.FormatInt(st.Losses))
+		}
 	}
+	historyRead := app.pilotHistoryRead(ctx, id)
 	if rows, err := app.queries.ListPilotRecentKills(ctx, db.ListPilotRecentKillsParams{CharacterID: id, MaxRows: 10}); err == nil {
 		for _, r := range rows {
+			if !historyRead && r.KillmailTime.Before(everyKillSince) {
+				break
+			}
 			sys := names.system(r.SystemID)
 			k := pilotKill{KillmailID: r.KillmailID, Lost: r.Lost, SystemID: r.SystemID, ShipTypeID: r.ShipTypeID, Ship: names.typeName(r.ShipTypeID),
 				System: sys.Name, Ago: ageText(now, r.KillmailTime)}

@@ -73,13 +73,14 @@
       {{range .Kills}}
       {{template "kb-kill" .}}
       {{else}}
-      <li class="prose">{{if .ScanNote}}{{else if .Filtered}}No kills match these filters.{{else if .ScopeKind}}No public kills here yet.{{else}}No kills yet. The killboard fills from zKillboard's live stream within a minute of starting.{{end}}</li>
+      <li class="prose">{{if .ScanNote}}{{else if .Filtered}}No kills match these filters.{{else if .ListSince}}No public kills since {{.ListSince}}.{{else if .ScopeKind}}No public kills here yet.{{else}}No kills yet. The killboard fills from zKillboard's live stream within a minute of starting.{{end}}</li>
       {{end}}
     </ol>
 
     {{template "kb-side" .}}
   </div>
   {{if .ScanNote}}<p class="kb-scan-note" role="status">{{.ScanNote}}</p>{{end}}
+  {{if and .ListSince (not .Older)}}<p class="kb-scan-note">The list starts in {{.ListSince}}, when the site began recording every kill.{{if .Stats.EverKills}} The all-time figures count the ones before.{{end}}</p>{{end}}
   {{if .Older}}<nav class="l-pager" aria-label="More kills"><a class="btn btn-quiet sm l-pager-btn" href="{{.Older}}">Older kills</a></nav>{{end}}
 </div>
 {{end}}

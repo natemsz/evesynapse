@@ -734,10 +734,16 @@ func (app *Application) GetItemPricesByType(ctx context.Context, typeID int64) (
 	return out, nil
 }
 
+// dailyPricesSince is when the site's own daily prices cover every kill: their
+// first days have gaps. Before it a kill is worth what its month paid.
+var dailyPricesSince = time.Date(2025, time.November, 1, 0, 0, 0, 0, time.UTC)
+
 // GetDailyPricesAtDate returns immutable historical ItemPrice snapshots for
 // typeIDs on or before date (within a 14-day lookback window) for Killmail
-// valuation. Checks regionID, then globalMarketRegion (PLEX), and for today's
-// date before the 00:05 UTC snapshot runs falls back to live market_item_prices.
+// valuation. Checks regionID, then globalMarketRegion (PLEX), then for a date
+// before dailyPricesSince the month's price in The Forge, and last (today
+// before the 00:05 UTC snapshot, and what never sells on the market) the live
+// market_item_prices.
 func (app *Application) GetDailyPricesAtDate(ctx context.Context, regionID int64, typeIDs []int64, date time.Time) (map[int64]pricing.ItemPrice, error) {
 	if regionID == 0 {
 		regionID = defaultMarketRegion
@@ -788,30 +794,30 @@ func (app *Application) GetDailyPricesAtDate(ctx context.Context, regionID int64
 		return nil
 	}
 
+	missing := func() []int64 {
+		return slices.DeleteFunc(slices.Clone(ids), func(id int64) bool { _, ok := out[id]; return ok })
+	}
 	if err := fillRegion(regionID, ids); err != nil {
 		return nil, err
 	}
-	var missing []int64
-	for _, id := range ids {
-		if _, ok := out[id]; !ok {
-			missing = append(missing, id)
-		}
-	}
-	if len(missing) > 0 && regionID != globalMarketRegion {
+	if missing := missing(); len(missing) > 0 && regionID != globalMarketRegion {
 		if err := fillRegion(globalMarketRegion, missing); err != nil {
 			return nil, err
 		}
 	}
-	// Re-check missing: for live kills on today's UTC date before the 00:05 UTC
-	// rollup or for contract-only items (capitals/thin items), read canonical
-	// ItemPrice so Killmails stay priced consistently.
-	missing = missing[:0]
-	for _, id := range ids {
-		if _, ok := out[id]; !ok {
-			missing = append(missing, id)
+	if missing := missing(); len(missing) > 0 && dayUTC.Before(dailyPricesSince) {
+		rows, err := app.queries.ListMarketItemPricesOfMonth(ctx, db.ListMarketItemPricesOfMonthParams{TypeIds: missing, Month: dayUTC.AddDate(0, 0, 1-dayUTC.Day())})
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			out[r.TypeID] = pricing.ItemPrice{
+				RegionID: int32(defaultMarketRegion), TypeID: int32(r.TypeID), Mark: r.Price,
+				Confidence: pricing.ConfidenceMedium, Source: pricing.SourceHistoryBackfill, UpdatedAt: r.Month,
+			}
 		}
 	}
-	if len(missing) > 0 {
+	if missing := missing(); len(missing) > 0 {
 		live, err := app.GetItemPrices(ctx, regionID, missing)
 		if err != nil {
 			return nil, err

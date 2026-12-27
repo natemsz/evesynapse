@@ -18,3 +18,14 @@ CREATE TABLE kill_entity_months (
   isk_lost   double precision NOT NULL,
   PRIMARY KEY (entity_id, month)
 );
+
+-- What an item sold for in each month before the site kept daily prices of
+-- its own: the median day of the game's trade history, in The Forge or, where
+-- nobody sold one there, all regions. It values kills from before then. Empty
+-- until loaded.
+CREATE TABLE market_item_price_monthly (
+  type_id bigint NOT NULL,
+  month   date NOT NULL,
+  price   double precision NOT NULL,
+  PRIMARY KEY (type_id, month)
+);

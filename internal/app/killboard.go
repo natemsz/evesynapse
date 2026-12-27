@@ -236,6 +236,9 @@ type killboardView struct {
 	// that came up short (killboard_filter.go).
 	Filter   killFilterView
 	ScanNote string
+	// ListSince is the month the list starts in, for a pilot whose
+	// history before it was never read (pilotHistoryRead).
+	ListSince string
 	// LeadersHref opens the leaderboards for this scope: New Eden,
 	// a place, a hull, or an alliance's or corporation's members.
 	LeadersHref string
@@ -372,6 +375,13 @@ func (app *Application) handleKillboard(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		logging.Errorf("killboard: list: %v", err)
 	}
+	if v.ScopeKind == "character" && !app.pilotHistoryRead(ctx, v.ScopeID) {
+		v.ListSince = everyKillSince.Format("January 2006")
+		kills = slices.DeleteFunc(kills, func(k db.Kill) bool { return k.KillmailTime.Before(everyKillSince) })
+		if edge.KillmailTime.Before(everyKillSince) {
+			edge = db.KillScanEdgeRecentRow{}
+		}
+	}
 	names := app.newKillNames(ctx)
 	ids := make([]int64, 0, len(kills))
 	for _, k := range kills {
@@ -443,6 +453,22 @@ func (app *Application) handleKillboard(w http.ResponseWriter, r *http.Request) 
 	data.HeadMeta = app.HeadMeta(module.PageMeta{Title: title, Description: "Live kills across New Eden: every ship lost, priced by EveSynapse's own appraisal.", CanonicalPath: "/intel/kills/"})
 	app.kickNameResolve()
 	app.render(ctx, w, http.StatusOK, "killboard.html", data)
+}
+
+// everyKillSince is when the site began recording every kill. It has older
+// ones only where it read a pilot's or corporation's whole history.
+var everyKillSince = time.Date(2026, time.October, 21, 0, 0, 0, 0, time.UTC)
+
+// pilotHistoryRead reports whether the site has the pilot's kills from before
+// everyKillSince. Of anyone else it has the odd one, from the histories of
+// others who were there, and lists leave those out.
+func (app *Application) pilotHistoryRead(ctx context.Context, id int64) bool {
+	p, err := app.queries.GetPilotActivityProfile(ctx, id)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		logging.Warnf("pilot %d: read profile: %v", id, err)
+		return true
+	}
+	return p.BackfilledAt.Valid
 }
 
 func (app *Application) listKills(ctx context.Context, kind string, id int64, bt time.Time, bid int64, minValue float64, solo bool) ([]db.Kill, error) {

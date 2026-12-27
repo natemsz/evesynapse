@@ -2066,6 +2066,12 @@ type MarketItemPriceDaily struct {
 	Source      string    `json:"source"`
 }
 
+type MarketItemPriceMonthly struct {
+	TypeID int64     `json:"type_id"`
+	Month  time.Time `json:"month"`
+	Price  float64   `json:"price"`
+}
+
 type MarketMoversRanked struct {
 	RegionID    int64     `json:"region_id"`
 	SortBy      string    `json:"sort_by"`

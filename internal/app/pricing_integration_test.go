@@ -222,6 +222,19 @@ func TestPricingDailySnapshotImmutability(t *testing.T) {
 	if got.Mark != 1000 || got.SellRef != 1050 || got.BuyRef != 950 {
 		t.Errorf("daily snapshot mutated: got mark=%v sell=%v buy=%v, want 1000/1050/950", got.Mark, got.SellRef, got.BuyRef)
 	}
+
+	// A kill from before the site's own daily prices is worth what the
+	// nearest month paid, never what the item costs now.
+	if _, err := app.db.Exec(`INSERT INTO market_item_price_monthly (type_id, month, price) VALUES ($1, '2012-03-01', 300), ($1, '2012-06-01', 700)`, typeID); err != nil {
+		t.Fatalf("seed monthly prices: %v", err)
+	}
+	for date, want := range map[string]float64{"2010-01-15": 300, "2012-03-31": 300, "2012-04-20": 300, "2012-05-20": 700, "2025-10-31": 700, "2025-11-01": 5000} {
+		at, _ := time.Parse(time.DateOnly, date)
+		old, err := app.GetDailyPricesAtDate(ctx, region, []int64{typeID}, at)
+		if err != nil || old[typeID].Mark != want {
+			t.Errorf("price on %s = %v (%v), want %v", date, old[typeID].Mark, err, want)
+		}
+	}
 }
 
 // TestPricingLowRAMModeParity runs identical history + multi-tier order book

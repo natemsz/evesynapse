@@ -79,7 +79,7 @@
       <td><span class="fo-item"><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg"><span>{{itemLink .TypeID .Item}}{{if .Corp}} <span class="fo-tag">Corp</span>{{end}}<small class="fo-sub"><span class="fo-side {{.Side}}">{{.Side}}</span>{{if .Range}} Range: {{.Range}}{{end}}</small></span></span></td>
       <td class="num">{{sparkFigFallback .Price .Spark}}</td>
       <td class="mid fo-trend" data-col="extra">{{.Line}}</td>
-      <td>{{if .Status}}<span class="fo-pill {{.Tone}}">{{.Status}}</span>{{else if not .Heat}}<span class="muted">Nothing to report</span>{{end}}{{if .Heat}}<small class="fo-sub" title="{{.HeatNote}}">Competition: <span class="fo-heat {{.HeatTone}}">{{.Heat}}</span></small>{{end}}</td>
+      <td>{{if .Status}}<span class="fo-pill {{.Tone}}">{{.Status}}</span>{{else if not .Heat}}<span class="muted">Nothing to report</span>{{end}}{{if .Heat}}<small class="fo-sub">Competition: <span class="fo-heat {{.HeatTone}}" title="{{.HeatNote}}">{{.Heat}}</span></small>{{end}}</td>
       <td class="num"><span class="fo-vol">{{.Volume}}</span>{{template "meter" .LeftPct}}</td>
       <td>{{placeLink .Loc}}{{if .Region}}<small class="fo-sub">{{.Region}}</small>{{end}}</td>
       <td><span class="fo-when" title="{{.Expires}}">{{if .Left}}{{.Left}}{{else}}{{.Expires}}{{end}}</span>{{if .ExpiresOn}}<small class="fo-sub">{{.ExpiresOn}}</small>{{end}}<small class="fo-sub">issued {{.IssuedOn}}</small></td>

@@ -1823,7 +1823,9 @@
       // always named first.
       [sel, hover, routeFrom, routeTo].concat(routeStops).forEach(function (s, at, all) {
         if (s < 0 || all.indexOf(s) !== at || (mode !== "universe" && S.r[s] !== region)) return;
-        label(S.n[s], wx(s) * k + ox, wy(s) * k + oy + r + 4, 13, colors.label, "700", true);
+        // The selected one with how far it is from the middle of a reach.
+        var away = s === sel ? reachAway(s) : "";
+        label(S.n[s] + (away && " · " + away), wx(s) * k + ox, wy(s) * k + oy + r + 4, 13, colors.label, "700", true);
       });
 
       if (V3) reachLabels(k, ox, oy, label, queue);
@@ -1878,8 +1880,9 @@
             // could stand in for them and those inside a bubble are named.
             if (F3l && F3l.tier[i] < 2 && !(B3 && B3.inside[i])) continue;
             // Around a selection in 3D its jump reach is named; with
-            // neither, all but the farthest depth slice.
-            if (!F3l && V3 && (S3l ? S3l.tier[i] < 2 : D3 && D3.band[i] === BACK3)) continue;
+            // neither, all but the farthest depth slice; around a reach
+            // the near half (NEAR3).
+            if (!F3l && V3 && (S3l ? S3l.tier[i] < 2 : D3 && D3.band[i] > (D3.reach ? NEAR3 : BACK3 - 1))) continue;
             var sx = wx(i) * k + ox, sy = wy(i) * k + oy;
             if (sx >= 0 && sy >= 0 && sx <= cw && sy <= ch) vis.push(i);
           }
@@ -2502,7 +2505,7 @@
     // warns (intel, pings, watched hostiles) and the route stay strong.
     // The effect grows in with the switch, and is off (D3.on) while a
     // route or a selection decides what is strong.
-    var SLICES3 = 8, BACK3 = SLICES3 - 1;
+    var SLICES3 = 8, BACK3 = SLICES3 - 1, NEAR3 = 3;
     var D3 = null;
     function depthBands3(k) {
       if (!V3) { D3 = null; return null; }
@@ -2529,7 +2532,7 @@
       D3.reach = near;
       for (i = 0; i < n; i++) D3.band[i] = !near ? depthBand3(V3.d[i]) : near.inside[i] ? Math.min(BACK3 - 1, depthBand3(V3.d[i])) : BACK3;
       // The selected system and where its gates lead stay in sight.
-      if (near && sel >= 0) [sel].concat(G.adj[sel]).forEach(function (i) { D3.band[i] = Math.min(BACK3 - 1, D3.band[i]); });
+      if (near && sel >= 0) [sel].concat(G.adj[sel]).forEach(function (i) { D3.band[i] = Math.min(NEAR3, D3.band[i]); });
       return D3;
     }
     // depthBand3: the slice for a depth, by D3's on-screen range.
@@ -2552,9 +2555,9 @@
     // outside.
     function sliceFade(b) {
       var near = Math.min(1, (1 - b / BACK3) / 0.6);
-      return !D3.reach ? 0.38 + 0.62 * near : b === BACK3 ? 1 - 0.8 * D3.q : 0.65 + 0.35 * near;
+      return !D3.reach ? 0.38 + 0.62 * near : b === BACK3 ? 1 - 0.8 * D3.q : 0.35 + 0.65 * near;
     }
-    function sliceSize(b) { return 1 + (0.25 - 0.6 * b / BACK3) * D3.q; }
+    function sliceSize(b) { return 1 + (D3.reach && b < BACK3 ? 0.4 - 0.9 * b / BACK3 : 0.25 - 0.6 * b / BACK3) * D3.q; }
     // fadeOf: how strong a system's own marks are, 1 on a flat map.
     function fadeOf(i) { return V3 && D3.on ? sliceFade(D3.band[i]) : 1; }
     // sel3: with no jump route, a selected system is the focus in 3D:
@@ -2657,6 +2660,11 @@
       R3.list.forEach(function (i) { R3.inside[i] = 1; });
       return R3;
     }
+    // reachAway: how far a system is from the middle of the reach showing.
+    function reachAway(i) {
+      var o = reach3(), ly = o && i !== o.at ? lyBetween(JUMP, o.at, i) : NaN;
+      return ly > 0 ? ly.toFixed(2) + " LY" : "";
+    }
     // reaches: every reach showing in 3D: { at, ly, list, zone }, zone
     // each system's cost zone when it is the zones.
     function reaches() {
@@ -2669,16 +2677,13 @@
     }
     // drawReach3: how far something reaches in 3D, drawn as the solar
     // system map draws a D-Scan: a glass globe with its lines, the near
-    // half stronger. Its distances are rings on the level of its middle,
-    // and each system inside stands on that level by a line, dashed from
-    // below, so how far out and how high it is read apart.
+    // half stronger. Its distances are rings on the level of its middle.
+    var REACH_STANDS = 40;
     var GLOBE3 = [-60, -30, 30, 60, 0, 45, 90, 135];
     function drawReach3(o, k, ox, oy) {
       var u = frameLY() * k, big = o.ly * u, cx = wx(o.at) * k + ox, cy = wy(o.at) * k + oy;
       var steps = reachSteps(o), rim = steps[steps.length - 1].color, c = rgbOf(rim), q = smooth3(tilt3());
       function tint(a) { return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")"; }
-      // Far out the lines would run together: they come up with the zoom.
-      var lines = Math.max(0.1, Math.min(0.36, u / 60));
       ctx.save();
       var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, big);
       g.addColorStop(0, tint(0));
@@ -2721,26 +2726,35 @@
           ctx.stroke();
         });
       });
-      // What each system stands on.
-      steps.forEach(function (st, z) {
-        var up = newPath(), under = newPath(), feet = newPath();
-        o.list.forEach(function (i) {
-          if (i === o.at || (o.zone && o.zone[i] !== z + 1)) return;
-          var x = wx(i) * k + ox, y = wy(i) * k + oy, dh = (JUMP.y[i] - JUMP.y[o.at]) * V3.rise * u, line = dh < 0 ? under : up;
-          line.moveTo(x, y);
-          line.lineTo(x, y + dh);
-          feet.moveTo(x + 1.4, y + dh);
-          feet.arc(x, y + dh, 1.4, 0, Math.PI * 2);
-        });
-        ctx.strokeStyle = ctx.fillStyle = st.color;
-        ctx.lineWidth = 1;
-        ctx.globalAlpha = lines * q;
-        ctx.stroke(up);
-        ctx.fill(feet);
-        ctx.setLineDash([3, 3]);
-        ctx.stroke(under);
+      // Where the systems picked out are: out along that level, then up to
+      // them, or down by a dashed line. With few inside, every one stands
+      // on it; more would be a forest.
+      var picked = [sel, hover].filter(function (i, n, l) { return i >= 0 && i !== o.at && o.list.indexOf(i) >= 0 && l.indexOf(i) === n; });
+      function stand(i, out, a) {
+        var x = wx(i) * k + ox, y = wy(i) * k + oy, foot = y + (JUMP.y[i] - JUMP.y[o.at]) * V3.rise * u;
+        ctx.strokeStyle = ctx.fillStyle = steps[o.zone ? o.zone[i] - 1 : 0].color;
+        if (out) {
+          ctx.globalAlpha = 0.5 * a * q;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(x, foot);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = a * q;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, foot);
+        if (foot < y) ctx.setLineDash([3, 3]);
+        ctx.stroke();
         ctx.setLineDash([]);
-      });
+        ctx.beginPath();
+        ctx.arc(x, foot, out ? 2.5 : 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.lineWidth = 1;
+      if (o.list.length <= REACH_STANDS) o.list.forEach(function (i) { if (i !== o.at) stand(i, false, 0.36); });
+      ctx.lineWidth = 1.6;
+      picked.forEach(function (i) { stand(i, true, 0.9); });
       ctx.restore();
     }
     // reachRoom: for each ring of a reach, the ways out from its middle,
@@ -4126,7 +4140,10 @@
       }
       return rows;
     }
-    function tipRows(i) { return dataRows(i).concat(intelRows(i, 2), layer === "security" || dataHeat() ? [] : layerRows(i, layer, false)); }
+    function tipRows(i) {
+      var away = layer === "zones" ? "" : reachAway(i);
+      return (away ? [["From " + S.n[reach3().at], away]] : []).concat(dataRows(i), intelRows(i, 2), layer === "security" || dataHeat() ? [] : layerRows(i, layer, false));
+    }
     function liveRows(i) {
       var rows = [];
       rows = dataRows(i).concat(intelRows(i, 3));
@@ -4174,12 +4191,13 @@
       }
       placeTip(px, py);
     }
-    // Beside the cursor, flipped to stay inside the stage.
+    // Beside the cursor, flipped to stay inside the stage, and away from
+    // the middle of a reach in 3D: the line to it stays in sight.
     function placeTip(px, py) {
       var w = tipEl.offsetWidth, h = tipEl.offsetHeight, gap = 14;
-      var x = px + gap, y = py + gap;
-      if (x + w > cw - 6) x = px - gap - w;
-      if (y + h > ch - 6) y = py - gap - h;
+      var x = px + gap, y = py + gap, o = reach3();
+      if (x + w > cw - 6 || (o && px - gap - w > 6 && (wx(o.at) - cam.x) * cam.k + cw / 2 > px)) x = px - gap - w;
+      if (y + h > ch - 6 || (o && py - gap - h > 6 && (wy(o.at) - cam.y) * cam.k + ch / 2 > py)) y = py - gap - h;
       tipEl.style.transform = "translate(" + Math.max(6, x) + "px," + Math.max(6, y) + "px)";
     }
 

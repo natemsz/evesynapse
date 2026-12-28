@@ -129,14 +129,21 @@ sheet styles only what is special to its content.
   (`data-sim-mode`) hand it the ship in each mode), `plan.js`
   (build planner), `pi.js` (PI planner), `push.js` (notification
   settings), `home.js` (the home grid: placement, list fitting,
-  Customize, the fleet filter, the Briefing pager), `map.js` (the universe map: a canvas drawn from the
+  Customize, the fleet filter, the Briefing pager), `map.js` (the universe map: drawn from the
   stored, content-hashed payload at `/map/universe.json`, its
   colors read from `map.css` tokens and the legend's `.sec-N`
-  swatches), `systemmap.js` with `systemmap.css` (the map of one
+  swatches), `mapgl.js` (`MapGL(canvas, lost, again)`: a WebGL pen that
+  takes the canvas 2D calls the maps make, so each layer is written
+  once and draws with either; null where WebGL is missing or slow, and
+  the map then keeps its canvas, as it does when the reader turns
+  "Draw with WebGL" off in the View menu; a call the pen does not know
+  has to be added to it), `systemmap.js` with `systemmap.css` (the map of one
   solar system: `SystemMap(host, sys)` draws it in the modal on the
   system page, and with a third argument, the way out, as the last
   zoom level of the universe map; it opens in 2D or 3D as last left,
-  or always in 2D with a fourth), and the surface files split out
+  or always in 2D with a fourth; a fifth makes the small still beside a
+  system's name; `close()` on what it returns gives its WebGL back), and
+  the surface files split out
   of app.js. A script only some visits need loads on demand with
   `EveSynapseContent.loadScript(url)`, once per page load. A page
   script gated to one page loads after the shell's first

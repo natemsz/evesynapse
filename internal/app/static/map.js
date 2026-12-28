@@ -190,20 +190,28 @@
     });
     return { gw: gw, gh: gh, cell: cell, x0: b[0], y0: b[1], best: best, second: second, who: who };
   }
+  // territoryLead: how far holder o is ahead in cell q, below zero where
+  // it does not have it. A holder that leads nowhere near counts as the
+  // runner-up, which keeps the gap where three meet small.
+  function territoryLead(F, floor, q, o) {
+    if (q < 0) return -floor;
+    return F.who[q] === o ? Math.min(F.best[q] - floor, F.best[q] - F.second[q]) : Math.min(F.second[q] - floor, F.second[q] - F.best[q]);
+  }
   // territoryPieces: the pieces the land falls into, numbered from 1:
-  // cells of one holder that touch, corners too, where its pull is over
-  // floor.
+  // cells of one holder that touch, where its pull is over floor. Cells
+  // that touch at a corner join where the outline does.
   function territoryPieces(F, floor) {
     var gw = F.gw, N = F.who.length, piece = new Int32Array(N), last = 0;
     for (var from = 0; from < N; from++) {
       if (piece[from] || F.best[from] < floor) continue;
-      var todo = [from];
+      var todo = [from], o = F.who[from];
       piece[from] = ++last;
       while (todo.length) {
         var q = todo.pop(), x = q % gw;
         for (var dy = -gw; dy <= gw; dy += gw) for (var dx = x ? -1 : 0; dx <= (x < gw - 1 ? 1 : 0); dx++) {
           var t = q + dy + dx;
-          if (t < 0 || t >= N || piece[t] || F.who[t] !== F.who[q] || F.best[t] < floor) continue;
+          if (t < 0 || t >= N || piece[t] || F.who[t] !== o || F.best[t] < floor) continue;
+          if (dx && dy && !(territoryLead(F, floor, q, o) + territoryLead(F, floor, t, o) + territoryLead(F, floor, q + dx, o) + territoryLead(F, floor, q + dy, o) > 0)) continue;
           piece[t] = last;
           todo.push(t);
         }
@@ -219,17 +227,12 @@
   // over the grid serves every holder; a square is looked at only for
   // the holders of its corners, the only ones that can lead there.
   function territoryOutlines(F, floor) {
-    var gw = F.gw, gh = F.gh, who = F.who, best = F.best, second = F.second;
+    var gw = F.gw, gh = F.gh, who = F.who;
     // Edge ids: horizontal (x,y)-(x+1,y) is 2*((y+1)*W+(x+1)),
     // vertical (x,y)-(x,y+1) the same plus one; W spans the grid and
     // the ring of empty cells around it.
     var W = gw + 2, st = {};
-    // A holder that leads nowhere at a corner counts as the runner-up
-    // there, which keeps the gap where three meet down to a speck.
-    function g(q, o) {
-      if (q < 0) return -floor;
-      return who[q] === o ? Math.min(best[q] - floor, best[q] - second[q]) : Math.min(second[q] - floor, second[q] - best[q]);
-    }
+    function g(q, o) { return territoryLead(F, floor, q, o); }
     function at(x, y) { return x >= 0 && y >= 0 && x < gw && y < gh ? y * gw + x : -1; }
     function edge(s, x, y, vert, ga, gb) {
       var id = 2 * ((y + 1) * W + (x + 1)) + (vert ? 1 : 0);
@@ -7244,7 +7247,7 @@
 
   // Exposed for the node tests only (jstest/map_test.js).
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { bridgeZone: bridgeZone, orbit3: orbit3, swapStops: swapStops, secRounded: secRounded, secTier: secTier, secText: secText, gateClass: gateClass, gateBatch: gateBatch, prepare: prepare, regionLabelAlpha: regionLabelAlpha, labelTier: labelTier, midTierLabels: midTierLabels, boxesOverlap: boxesOverlap, LABEL_MID_CAP: LABEL_MID_CAP, wheelZoomFactor: wheelZoomFactor, pickReach: pickReach, pickScore: pickScore, routeFitScale: routeFitScale, formatView: formatView, parseView: parseView, viewFits: viewFits, sovPalette: sovPalette, territoryField: territoryField, territoryLoops: territoryLoops,
+    module.exports = { bridgeZone: bridgeZone, orbit3: orbit3, swapStops: swapStops, secRounded: secRounded, secTier: secTier, secText: secText, gateClass: gateClass, gateBatch: gateBatch, prepare: prepare, regionLabelAlpha: regionLabelAlpha, labelTier: labelTier, midTierLabels: midTierLabels, boxesOverlap: boxesOverlap, LABEL_MID_CAP: LABEL_MID_CAP, wheelZoomFactor: wheelZoomFactor, pickReach: pickReach, pickScore: pickScore, routeFitScale: routeFitScale, formatView: formatView, parseView: parseView, viewFits: viewFits, sovPalette: sovPalette, territoryField: territoryField, territoryPieces: territoryPieces, territoryLoops: territoryLoops,
       frameX: frameX, frameY: frameY, sovFieldKey: sovFieldKey, resolveProj: resolveProj, PROJ_PREF_KEY: PROJ_PREF_KEY,
       joinLayers: joinLayers, heatT: heatT, allianceHue: allianceHue, threatLevel: threatLevel,
       routeCost: routeCost, planRoute: planRoute, planTrip: planTrip, pointsAt: pointsAt, tripCosts: tripCosts, bestOrder: bestOrder, avoidMask: avoidMask, avoidCost: avoidCost, routeSummary: routeSummary, joinIntel: joinIntel,

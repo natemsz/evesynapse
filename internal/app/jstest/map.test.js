@@ -484,6 +484,13 @@ test("territory: split between holders, one body where systems are near, each sy
   assert.strictEqual(map.territoryLoops(field([[0, 90, 50], [0, 110, 50]], 4), 0, 0.6).length, 1);
   F = field([[1, 100, 50], [0, 90, 50], [0, 110, 50], [0, 100, 40], [0, 100, 60]], 15);
   assert.strictEqual(F.who[Math.floor(50 / F.cell) * F.gw + Math.floor(100 / F.cell)], 1);
+  // Two holders across a square's corners: as many pieces as outlines.
+  for (const [w0, w1] of [[1, 0.5], [0.5, 1], [0.5, 0.5]]) {
+    const at = [[0, 0.5, 0.5, w0], [1, 1.5, 0.5, w1], [1, 0.5, 1.5, w1], [0, 1.5, 1.5, w0]];
+    F = map.territoryField({ o: at.map((p) => p[0]), x: at.map((p) => p[1]), y: at.map((p) => p[2]), w: at.map((p) => p[3]) }, [0, 0, 2, 2], 2, 1, 4);
+    const pieces = map.territoryPieces(F, 0.6);
+    for (const o of [0, 1]) assert.strictEqual(new Set([...pieces].filter((p, q) => F.who[q] === o)).size, map.territoryLoops(F, o, 0.6).length, "holder " + o + " at " + w0 + " to " + w1);
+  }
 });
 
 test("system coordinates follow the projection setting", () => {

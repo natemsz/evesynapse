@@ -103,10 +103,12 @@
 .amx-table { margin: 0.9rem 0 0; background: var(--row-alt); border: 1px solid var(--box-edge); border-collapse: separate; border-spacing: 0; border-radius: var(--r-sm); overflow: clip; }
 .amx-table > tbody:last-child > tr:last-child > td { border-bottom: 0; }
 /* The figures take the width they need and no more, so none is cut
-   when the inspector column is open; the item and its loadout share
-   the rest, and the loadout chips wrap inside theirs. */
-.amx-table th:nth-child(1) { width: 50%; }
-.amx-table th:nth-child(2) { width: 50%; }
+   when the inspector column is open. The loadout chips have room for
+   two lines, and the item takes the rest. Where nothing listed has a
+   loadout, its column is left out. */
+.amx-table th:nth-child(2) { width: 15rem; }
+.amx-table:not(:has(.lchips)) :is(th:nth-child(2), .amx-c-load) { display: none; }
+@container console (width >= 80rem) { .amx-table th:nth-child(2) { width: 24rem; } }
 .amx-table th:nth-child(n + 3) { width: 1%; white-space: nowrap; }
 /* Beside an open inspector it stays a table: tighter columns, and the
    unit is left to the total above. */
@@ -153,7 +155,6 @@
 @container console (width < 60rem) {
   .amx-table th:nth-child(2), .amx-table td.amx-c-load,
   .amx-table th:nth-child(4), .amx-table td:nth-child(4) { display: none; }
-  .amx-table th:nth-child(1) { width: auto; }
 }
 
 /* The narrow console (one pane at a time): containers read as

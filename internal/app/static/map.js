@@ -1780,6 +1780,7 @@
           ctx.fillText(q.text, lx, ly + q.size * 0.8);
         }
         if (q.placed) q.placed([lx, ly, w, q.size]);
+        return true;
       }
       // In 3D a name is drawn as a picture of itself, made once and
       // placed at its exact spot: canvas text snaps to whole pixels,
@@ -1807,9 +1808,19 @@
         }
         ctx.drawImage(sp.cv, lx - sp.m, ly - sp.m, sp.w, sp.h);
       }
+      // The hovered system is named under its dot, else over it. With no
+      // room either way the tooltip has its name.
+      function placeHovered() {
+        if (hover < 0 || hover === sel || (mode !== "universe" && S.r[hover] !== region)) return;
+        var q = { text: S.n[hover], x: wx(hover) * k + ox, y: wy(hover) * k + oy + r + 4, size: 13, color: colors.label, weight: "700", alpha: 1, pass: 0 };
+        if (queue.some(function (o) { return o.force && o.text === q.text; }) || place(q)) return;
+        q.y -= 2 * (r + 4) + q.size;
+        place(q);
+      }
       function placeAll() {
         for (var pass = 0; pass < 3; pass++) {
           for (var n = 0; n < queue.length; n++) if (queue[n].pass === pass) place(queue[n]);
+          if (!pass) placeHovered();
         }
         ctx.globalAlpha = 1;
         queue = [];
@@ -1819,9 +1830,8 @@
       ctx.lineJoin = "round";
       var i, s, f = cam.k / fitK();
 
-      // The selected and hovered systems, and the route's ends, are
-      // always named first.
-      [sel, hover, routeFrom, routeTo].concat(routeStops).forEach(function (s, at, all) {
+      // The selected system and the route's ends are always named first.
+      [sel, routeFrom, routeTo].concat(routeStops).forEach(function (s, at, all) {
         if (s < 0 || all.indexOf(s) !== at || (mode !== "universe" && S.r[s] !== region)) return;
         // The selected one with how far it is from the middle of a reach.
         var away = s === sel ? reachAway(s) : "";
@@ -2785,7 +2795,7 @@
         if (b.width && b.height) taken.push([b.left - at.left, b.top - at.top, b.width, b.height]);
       });
       all.forEach(function (o) {
-        if (o.zone && o.at !== sel && o.at !== hover) label(S.n[o.at], wx(o.at) * k + ox, wy(o.at) * k + oy + radius() + 8, 13, colors.route, "700", true, "Z" + o.at);
+        if (o.zone && o.at !== sel) label(S.n[o.at], wx(o.at) * k + ox, wy(o.at) * k + oy + radius() + 8, 13, colors.route, "700", true, "Z" + o.at);
       });
       queue.forEach(function (n) {
         ctx.font = n.weight + " " + n.size + "px " + (n.face || font);

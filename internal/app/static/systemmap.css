@@ -2,7 +2,7 @@
    last zoom level of the universe map. */
 .sm { position: relative; container-type: inline-size; }
 .sm:focus { outline: none; }
-.sm-plot { position: relative; height: min(35rem, 100cqw, 100dvh - 15rem); min-height: 16rem; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: radial-gradient(circle at 50% 50%, #12151b, #0a0c10 70%); }
+.sm-plot { position: relative; height: min(35rem, 100cqw, 100dvh - 15rem); min-height: 16rem; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--map-space); }
 .sm-plot svg { display: block; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 .sm-plot svg.is-over { cursor: pointer !important; }
 .sm-bar { position: absolute; z-index: 1; top: var(--space-2); right: var(--space-2); display: flex; align-items: center; gap: var(--space-2); }
@@ -22,17 +22,17 @@
 .sm-globe.is-far { stroke-opacity: 0.08; }
 .sm-reach { fill: var(--accent); stroke: var(--accent); stroke-opacity: 0.4; stroke-dasharray: 3 5; }
 .sm-mark { outline: none; transition: opacity 0.15s; }
-.sm-mark.is-gate .sm-body { fill: #0c0e12; stroke: var(--c); stroke-width: 1.8; }
+.sm-mark.is-gate .sm-body { fill: var(--sch-ground, #070504); stroke: var(--c); stroke-width: 1.8; }
 .sm-dot { fill: var(--c); }
-.sm-station { fill: #e9edf2; stroke: #0c0e12; }
+.sm-station { fill: #e9edf2; stroke: var(--sch-ground, #070504); }
 .sm-halo { fill: none; stroke: none; }
 .sm-mark:focus-visible .sm-halo { stroke: var(--accent); stroke-width: 2; }
-.sm-mark.is-out .sm-body { fill: #0c0e12; stroke: var(--c); stroke-opacity: 0.55; stroke-width: 1.2; }
+.sm-mark.is-out .sm-body { fill: var(--sch-ground, #070504); stroke: var(--c); stroke-opacity: 0.55; stroke-width: 1.2; }
 .sm-mark.is-out :is(.sm-station, .sm-dot) { opacity: 0.3; }
 .sm-mark.is-from .sm-halo { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 3 3; }
 .sm-mark.is-pinned .sm-halo { stroke-dasharray: none; }
 .sm-labels { pointer-events: none; font-size: var(--fs-sm); }
-.sm-label { dominant-baseline: central; paint-order: stroke; stroke: #0b0d11; stroke-width: 3.5px; stroke-linejoin: round; font-family: var(--font-body); }
+.sm-label { dominant-baseline: central; paint-order: stroke; stroke: var(--sch-ground, #070504); stroke-width: 3.5px; stroke-linejoin: round; font-family: var(--font-body); }
 .sm-n { fill: #eef1f6; }
 .is-planet > .sm-n { fill: #fff; fill-opacity: 0.66; font-size: var(--fs-rel-small); }
 .sm-d { fill: #fff; fill-opacity: 0.6; font-size: var(--fs-rel-small); font-family: var(--font-num); }

@@ -1813,6 +1813,7 @@ that restyles a kit piece.
   | `--surface-raise` | what stands off a panel: a button |
   | `--row-alt` | a box on a panel; see-through, so a box inside that one is a step lighter again |
   | `--surface-pane`, `--surface-float` | drawers, bars, anything over content |
+  | `--map-space` | the ground of a star map |
 
 - Colors, each with one meaning. A scheme and a color-vision mode set
   the same names again, so a page never writes a hex value or names a

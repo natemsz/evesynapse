@@ -1107,7 +1107,7 @@
   // Stub length past a region's edge system, in region-frame units.
   var STUB = 70;
 
-  function mount(el, P) {
+  function mount(el, P, ownURL) {
     var G = prepare(P), S = P.sys;
     var stage = el.querySelector(".map-stage");
     var canvas = el.querySelector(".map-canvas");
@@ -2019,7 +2019,7 @@
     var layer = "security", LY = null;
     // The layer the URL asked for, read before anything rewrites the
     // URL, and kept in it until the layers payload arrives.
-    var startQuery = new URLSearchParams(compact ? "" : location.search);
+    var startQuery = new URLSearchParams(compact ? "" : ownURL.split("?")[1]);
     var wantLayer = startQuery.get("layer");
     var HEAT = { kills: 1, npc: 1, jumps: 1, threat: 1 };
     var heatOrder = {};
@@ -4616,10 +4616,10 @@
       clearTimeout(hintTimer);
       hintTimer = setTimeout(function () { hintEl.hidden = true; }, 3200);
     }
-    // The address as this map left it. When it reads otherwise the reader
-    // is on the way to another page, whose address it is already, and
-    // what this map still had under way must not write over it.
-    var ownURL = location.pathname + location.search;
+    // ownURL is the address as this map left it, at first the one it was
+    // opened with. When it reads otherwise the reader is on the way to
+    // another page, whose address it is already, and what this map still
+    // had under way must not write over it.
     function syncURL() {
       if (compact || location.pathname + location.search !== ownURL) return;
       // Not before the first draw has read the URL (restore): the
@@ -7559,9 +7559,10 @@
     el.setAttribute("data-map-bound", "1");
     var src = el.getAttribute("data-src");
     if (!src || !window.fetch || !window.Path2D || !window.ResizeObserver) return;
+    var url = location.pathname + location.search;
     loadPayload(src).then(function (P) {
       if (!el.isConnected) return;
-      mount(el, P);
+      mount(el, P, url);
     }).catch(function () {
       var st = el.querySelector(".map-status");
       if (st) st.textContent = "The map could not be loaded. Reload the page to try again.";

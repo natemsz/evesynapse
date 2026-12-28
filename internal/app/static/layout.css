@@ -624,10 +624,13 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 .l-seg { display: inline-flex; flex-wrap: wrap; width: fit-content; max-width: 100%; overflow: hidden; border: 1px solid var(--glass-edge); border-radius: var(--r-sm); background: linear-gradient(rgba(255, 255, 255, 0.09), transparent 55%) padding-box, linear-gradient(var(--row-alt) 0 0) padding-box; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(0, 0, 0, 0.45); }
 .l-seg[hidden] { display: none; }
 .l-seg--row { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; }
-/* On a phone, and wherever a finger can swipe it, a switch keeps to one
-   line. Broken over two, its choices end up in uneven boxes that read as
+/* On a phone, in the panes of a console no wider than a tablet, and
+   wherever a finger can swipe it, a switch keeps to one line. Broken over two, its choices end up in uneven boxes that read as
    two switches. */
 @container page (width < 34rem) {
+  .l-seg { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; }
+}
+@container console (width < 60rem) {
   .l-seg { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; }
 }
 @media (pointer: coarse) {

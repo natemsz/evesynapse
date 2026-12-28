@@ -199,19 +199,19 @@
     return F.who[q] === o ? lead : -Math.abs(lead);
   }
   // territoryPieces: the pieces the land falls into, numbered from 1:
-  // cells of one holder that touch, where its pull is over floor. Cells
-  // that touch at a corner join where the outline does.
+  // cells of one holder that touch, where it leads. Cells that touch at
+  // a corner join where the outline does.
   function territoryPieces(F, floor) {
     var gw = F.gw, N = F.who.length, piece = new Int32Array(N), last = 0;
     for (var from = 0; from < N; from++) {
-      if (piece[from] || F.best[from] < floor) continue;
+      if (piece[from] || !(territoryLead(F, floor, from, F.who[from]) > 0)) continue;
       var todo = [from], o = F.who[from];
       piece[from] = ++last;
       while (todo.length) {
         var q = todo.pop(), x = q % gw;
         for (var dy = -gw; dy <= gw; dy += gw) for (var dx = x ? -1 : 0; dx <= (x < gw - 1 ? 1 : 0); dx++) {
           var t = q + dy + dx;
-          if (t < 0 || t >= N || piece[t] || F.who[t] !== o || F.best[t] < floor) continue;
+          if (t < 0 || t >= N || piece[t] || !(territoryLead(F, floor, t, o) > 0)) continue;
           if (dx && dy && !(territoryLead(F, floor, q, o) + territoryLead(F, floor, t, o) + territoryLead(F, floor, q + dx, o) + territoryLead(F, floor, q + dy, o) > 0)) continue;
           piece[t] = last;
           todo.push(t);

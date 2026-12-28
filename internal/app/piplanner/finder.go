@@ -419,7 +419,7 @@ type finderView struct {
 	ApartChoice module.Options
 	Security    module.RangeField
 	Error       string
-	Count       int
+	Count       int64
 	Where       string
 	Rows        []finderRow
 	Pager       *module.PageNav
@@ -484,7 +484,7 @@ func buildFinder(m *finderMap, q finderQuery) finderView {
 		v.Q.Home = q.Home
 	}
 	hits, types := m.search(q)
-	v.Count = len(hits)
+	v.Count = int64(len(hits))
 	switch {
 	case q.Home == "":
 		v.Where = "in New Eden"

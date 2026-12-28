@@ -2646,7 +2646,9 @@
         LIT.at = at;
         LIT.a = LY.sovA[at];
         LIT.inside = new Uint8Array(G.n);
-        for (var j = 0; j < G.n; j++) if (like(j)) LIT.inside[j] = 1;
+        var all = [];
+        for (var j = 0; j < G.n; j++) if (like(j)) { LIT.inside[j] = 1; if (mode === "universe" || S.r[j] === region) all.push(j); }
+        LIT.name = LIT.a < 0 ? null : { a: LIT.a, key: "A" + LIT.a, sys: thickest(all), n: all.length };
       }
       if (LIT.to !== to) { LIT.to = to; LIT.from = LIT.q; LIT.t0 = now; }
       var t = still ? 1 : Math.min(1, (now - LIT.t0) / LIT_MS);
@@ -3803,6 +3805,8 @@
         var land = sovView === "territory" && !V3, held = function (h) { return !!LIT && LIT.a === h.a; };
         // In 3D the larger holders are named, more of them closer in.
         var names = !V3 ? sovNames(land) : sovNames(false).filter(function (h) { return held(h) || h.n * closeness() >= SOV_NAMED; });
+        // A holder too small for a standing name has one while it is lit.
+        if (LIT && LIT.name && !names.some(held)) names = names.concat(LIT.name);
         inPlaceFirst(names, function (h) { return h.key; }, function (h) {
           var m = middle(h.at || h.sys), size = land ? 15 : mode === "universe" ? 11 : 12;
           // On New Eden's land a name is as big as the holding.

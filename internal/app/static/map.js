@@ -4512,7 +4512,7 @@
         cardWaits = true;
         solarBox.textContent = "";
         solarBox.hidden = false;
-        solar.map = window.SystemMap(solarBox, got[0], leaveSolar, zoomTactical);
+        solar.map = window.SystemMap(solarBox, got[0], leaveSolar, zoomTactical, false, ctx !== plain);
         crumbs();
         hint("Inside " + S.n[i] + ". Zoom out to return to " + (mode === "universe" ? "New Eden" : P.regions[region].name) + ".");
         syncURL();
@@ -4616,11 +4616,12 @@
       clearTimeout(hintTimer);
       hintTimer = setTimeout(function () { hintEl.hidden = true; }, 3200);
     }
-    // Set when the reader leaves the page. What was still under way, a
-    // timer or a file, must not write this map's address on the next one.
-    var gone = false;
+    // The address as this map left it. When it reads otherwise the reader
+    // is on the way to another page, whose address it is already, and
+    // what this map still had under way must not write over it.
+    var ownURL = location.pathname + location.search;
     function syncURL() {
-      if (compact || gone) return;
+      if (compact || location.pathname + location.search !== ownURL) return;
       // Not before the first draw has read the URL (restore): the
       // layers can arrive first, and would wipe what it asked for.
       if (!fitted || !window.history || !history.replaceState) return;
@@ -4653,6 +4654,7 @@
       }
       var url = location.pathname + (q.length ? "?" + q.join("&") : "") + location.hash;
       try { history.replaceState(history.state, "", url); } catch (e) { /* sandboxed */ }
+      ownURL = location.pathname + location.search;
     }
 
     function select(i, follow) {
@@ -7500,7 +7502,7 @@
     }
 
     function teardown() {
-      gone = true;
+      ownURL = null;
       solar.want = -1;
       drawWith(false);
       clearTimeout(spin.timer);

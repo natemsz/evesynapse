@@ -9,7 +9,8 @@
 // universe map: zooming out well past the whole system calls leave. It
 // opens flat or in 3D as the reader last had one, but with flat always flat,
 // and then what they switch to is for this visit only. With small it is a
-// still picture of the planets. It returns zoomBy(factor), fit() and key(name)
+// still picture of the planets. webgl says what to draw with; without it
+// that is the reader's saved choice. It returns zoomBy(factor), fit() and key(name)
 // for that map's buttons and keys, drawWith(webgl) and close().
 (() => {
   const RANGE = 2147483647 / 149597870.7; // AU the scanner reaches
@@ -40,7 +41,7 @@
   const last = () => { try { return localStorage.getItem(SAVED) === '1' ? '3d' : 'flat'; } catch { return 'flat'; } };
   let uid = 0;
 
-  window.SystemMap = function (host, sys, leave, flat, small) {
+  window.SystemMap = function (host, sys, leave, flat, small, webgl) {
     const id = 'sm' + ++uid, touch = matchMedia('(hover: none), (pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const cls = /^Sun (\w+)/.exec(sys.star || '')?.[1] || '', sun = sys.star || ''; // "Sun K5 (Orange Bright)"
     // --- What there is to draw ---
@@ -397,8 +398,8 @@
     const watch = new ResizeObserver(() => { const opening = !W; W = plot.clientWidth; H = plot.clientHeight; if (!W) return; look(); start = whole().zoom; if (opening) take(home()); size(); draw(); });
     const theme = new MutationObserver(() => { look(); redraw(); });
     function close() { watch.disconnect(); theme.disconnect(); document.removeEventListener('evesynapse:content-will-swap', close); pen.close?.(); }
-    let wanted = false; try { wanted = !small && localStorage.getItem('evesynapse-map-renderer') !== 'canvas'; } catch { /* private mode */ }
-    drawWith(wanted); press(); watch.observe(plot); theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme', 'data-vision', 'class'] }); document.addEventListener('evesynapse:content-will-swap', close);
+    if (webgl === undefined) try { webgl = !small && localStorage.getItem('evesynapse-map-renderer') !== 'canvas'; } catch { webgl = false; /* private mode */ }
+    drawWith(webgl); press(); watch.observe(plot); theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme', 'data-vision', 'class'] }); document.addEventListener('evesynapse:content-will-swap', close);
     say();
     // In a modal the keys work wherever its focus is.
     const modal = !leave && host.closest('.modal-backdrop');

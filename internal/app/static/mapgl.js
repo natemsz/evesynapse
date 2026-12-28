@@ -108,7 +108,9 @@
         c = texture(sheet, mix(h.xy, h.zw, at)) * color.a;
         ${bodies ? `} else if (k == ${BALL}) { c = ball(); a = 1.; } else if (k == ${SUN}) { c = sun(); a = 1.;` : ''}
       } else {
-        a = clamp(g.z - length(at) + .5, 0., 1.);
+        // A soft edge gives a dot more light than its size, a small one most,
+        // so it stands a little further in: the far ones on a 3D map stay faint.
+        a = clamp(sqrt(max(0., g.z * g.z - 1. / 12.)) - length(at) + .5, 0., 1.);
         if (k == ${GLASS}) c = texture(sheet, mix(h.xy, h.zw, at / g.z * .5 + .5)) * color.a;
       }
       if (a <= 0. || (kind & ${SOLID}) > 0 && a < .999 || (kind & ${EDGE}) > 0 && a >= .999) discard;
@@ -313,13 +315,15 @@
       // shape draws a path's circles, boxes and lines. Where a see-through
       // path covers itself it must not get stronger: those go in one depth,
       // where the first to land wins, their solid parts before their edges.
+      // Thin lines get square ends instead: with round ones, each gate at a
+      // system would light the same spot again.
       shape(path, stroke) {
         this.blend();
         const style = stroke ? this.strokeStyle : this.fillStyle, { k, dx, dy, dash } = this, { circles, lines, boxes } = path;
-        const half = this.lineWidth * k / 2, [on, off] = dash.length ? [dash[0] * k, dash[1] * k] : [0, 0], cap = +(this.lineCap === 'round');
-        if (path !== this.path && ++path.times > 1 && stroke && !circles.length) return this.keep(path, ink(style, this.globalAlpha), on, off, cap, half);
+        const half = this.lineWidth * k / 2, [on, off] = dash.length ? [dash[0] * k, dash[1] * k] : [0, 0], color = style.stops ? 0 : ink(style, this.globalAlpha), cap = +(this.lineCap === 'round' && (half > 1 || color >>> 24 === 255));
+        if (path !== this.path && ++path.times > 1 && stroke && !circles.length) return this.keep(path, color, on, off, cap, half);
         if (style.stops) { for (let i = 0; i < circles.length; i += 3) this.glass(style, circles[i] * k + dx, circles[i + 1] * k + dy, circles[i + 2] * k); return; }
-        const color = ink(style, this.globalAlpha), many = circles.length / 3 + (stroke ? lines.length / 5 : boxes.length / 5) > 1;
+        const many = circles.length / 3 + (stroke ? lines.length / 5 : boxes.length / 5) > 1;
         const parts = many && color >>> 24 < 255 && (!stroke || half > 1) ? [SOLID, EDGE] : [0], depth = parts.length > 1 ? z++ : undefined, joined = parts.length > 1 ? 1 : cap;
         for (const part of parts) {
           for (let i = 0; i < circles.length; i += 3) put((stroke ? RING : DISC) + part, circles[i] * k + dx, circles[i + 1] * k + dy, circles[i + 2] * k, 0, on, off, 0, 0, color, stroke ? half : 0, depth);

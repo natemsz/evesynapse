@@ -775,9 +775,10 @@ rect.l-flow-down { fill: var(--bad); }
 .l-panel, .l-panes, .card { --ground: var(--surface-inset); }
 /* The page's subject: the picture, the name, the tags and the ways
    onward of the one thing a page is about. First on the page, once.
-   --l-pic is the picture's size. */
+   --l-pic is the picture's size, --l-id-at where the name stands beside
+   it. */
 .l-subject { --l-pic: 6rem; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
-.l-subject-id { flex: 1 1 18rem; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.l-subject-id { flex: 1 1 18rem; align-self: var(--l-id-at, center); display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .l-subject-id > :is(h1, h2) { margin: 0; font-size: var(--fs-3xl); line-height: 1.15; letter-spacing: normal; text-transform: none; overflow-wrap: anywhere; }
 .l-subject-id > p { margin: 0; }
 /* What kind of thing it is stands right under its name. */

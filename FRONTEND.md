@@ -2293,7 +2293,7 @@ With less room: it takes the full width. The heading row's link or tabs move und
 With less room: the picture gets smaller and the text wraps beside it.
 
 - `.l-pic`: the picture. --l-pic on the block is its size
-- `.l-subject-id`: the name, a line of what it is, and the links onward in an .l-cluster
+- `.l-subject-id`: the name, a line of what it is, and the links onward in an .l-cluster. --l-id-at places it beside the picture: center, or start for level with the picture's top
 
 **Console** (`/dev/kit/console`). A list, what you picked from it, and the detail of one row, side by side. Use it for any page where people pick from a list.
 With less room: it shows one pane at a time, like the screens of a phone app, with a back link at the top.

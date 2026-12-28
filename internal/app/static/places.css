@@ -114,7 +114,7 @@
    enough for it. The name starts at its top. A phone has only the button. */
 .pl-map-pic { --l-pic: 9rem; cursor: pointer; }
 .pl-map-pic:hover { outline: 1px solid var(--accent); }
-.pl-map-pic + .l-subject-id { align-self: start; }
+.pl-map-pic + .l-subject-id { --l-id-at: start; }
 .pl-map-pic > div { place-self: start; width: 250%; height: 250%; transform: scale(0.4); transform-origin: 0 0; }
 .pl-map-pic .sm-plot { height: calc(2.5 * var(--l-pic)); min-height: 0; border: 0; background: none; }
 .pl-map-pic svg { padding: 0; }

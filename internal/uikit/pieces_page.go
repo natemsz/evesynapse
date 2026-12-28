@@ -53,7 +53,7 @@ var pagePieces = []Piece{
 		},
 		Marks: []Mark{
 			{".l-pic", "the picture. --l-pic on the block is its size"},
-			{".l-subject-id", "the name, a line of what it is, and the links onward in an .l-cluster"},
+			{".l-subject-id", "the name, a line of what it is, and the links onward in an .l-cluster. --l-id-at places it beside the picture: center, or start for level with the picture's top"},
 		},
 	},
 	{

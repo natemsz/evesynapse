@@ -40,8 +40,19 @@
 .wl-fbar-out { background: var(--bad); }
 .wl-note { margin: var(--space-3) 0 0; color: var(--muted-2); font-size: var(--fs-xs); }
 
-.wl-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0 0 var(--space-3); }
-.wl-hint { margin: 0; color: var(--muted-2); }
+/* Over a ledger: its search, period and export on one row, what to show
+   under them. A phone has the search beside a small export button. */
+.wl-bar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-3); }
+.wl-bar > .tbl-filter { flex: 1 1 14rem; margin: 0; }
+.wl-csv { margin-left: auto; }
+.wl-show { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.wl-hint { align-self: center; margin: 0; color: var(--muted-2); }
+@container page (width < 34rem) {
+  .wl-bar > .tbl-filter { flex-basis: calc(100% - 4rem); max-width: none; }
+  .wl-csv { order: -1; }
+  .wl-csv > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .wl-bar > .tbl-filter { order: -2; }
+}
 .wl-profit { margin-left: var(--space-2); font-size: var(--fs-xs); }
 .wl-trow.on > td { background: var(--sel-row); }
 

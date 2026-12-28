@@ -490,11 +490,12 @@
   // --- Section tabs --------------------------------------------
   // Below the fit width the tab strip (and a grouped section's
   // sub-row) is a sideways-scrolling rail; start with the current
-  // page's tab in view rather than off the right edge.
+  // page's tab in view rather than off the right edge. A switch
+  // that keeps to one line starts with its pick in view too.
   function revealSectionTab(root) {
-    var strips = root.querySelectorAll(".section-tabs, .section-subtabs");
+    var strips = root.querySelectorAll(".section-tabs, .section-subtabs, .l-seg, .l-tabbar");
     for (var i = 0; i < strips.length; i++) {
-      var strip = strips[i], on = strip.querySelector("a.active");
+      var strip = strips[i], on = strip.querySelector('a.active, .on, [aria-selected="true"], [aria-current], label:has(> input:checked)');
       if (!on || strip.scrollWidth <= strip.clientWidth) continue;
       strip.scrollLeft = on.offsetLeft - strip.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2;
     }

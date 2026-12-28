@@ -220,7 +220,7 @@
 {{with .Assets}}
 <div class="l-page">
 {{if not .Loaded}}<div class="l-head"><div class="l-head-pick">{{template "charselectormulti" .Selector}}</div></div>{{end}}
-{{if .Syncing}}<p><small>Not included yet: still waiting on the first sync for {{range $i, $n := .Syncing}}{{if $i}}, {{end}}{{$n}}{{end}}.</small></p>{{end}}
+{{if .Syncing}}<div class="l-sub">Not included yet: still waiting on the first sync for {{template "names" .Syncing}}.</div>{{end}}
 {{if .Warming}}
 <p>Still syncing.{{if $.IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</p>
 {{else if .Loaded}}

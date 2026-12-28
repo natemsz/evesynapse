@@ -1151,6 +1151,14 @@ tr[hidden] { display: none !important; }
 .tbl-filter-opt:hover, .tbl-filter-opt.on { background: var(--sel-bg); }
 .tbl-filter-none { margin: 0.4rem 0 0; }
 
+/* A list of names in a sentence, folded to its number. */
+.names { display: inline; }
+.names > summary { display: inline; color: var(--gold); cursor: pointer; list-style: none; }
+.names > summary::-webkit-details-marker { display: none; }
+.names > summary:hover { text-decoration: underline; }
+.names > span { display: block; margin: 0.3rem 0; }
+.names:not([open])::details-content { display: none; }
+
 /* --- alerts --- */
 .err {
   background: color-mix(in srgb, var(--bad) 16%, var(--panel));

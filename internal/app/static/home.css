@@ -242,6 +242,7 @@
 @container widget (aspect-ratio > 2.2) {
   .w-body.w-split { flex-direction: row; align-items: stretch; gap: var(--space-4); }
   .w-body.w-split > :first-child { flex: 0 0 auto; width: clamp(9rem, 30%, 15rem); justify-content: center; }
+  .w-body.w-split > .w-side:only-child { flex: 1 1 auto; width: auto; }
   .w-body.w-split > .w-chart { flex: 1 1 0; height: auto; min-height: 0; }
 }
 
@@ -866,6 +867,8 @@ html.js .w-ti-tabs .ti-h { display: none; }
 .w-chip strong { color: var(--text-bright); font-variant-numeric: proportional-nums; }
 .w-chip.w-chip-zero { color: var(--muted); }
 .w-chip.w-chip-zero strong { color: inherit; }
+/* A card one row high has room for the kinds that changed. */
+@container widget (height < 12rem) { .w-chips:has(> :not(.w-chip-zero)) > .w-chip-zero { display: none; } }
 .w-kind { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 2px; background: var(--w-c, var(--muted)); }
 .w-k-joined { --w-c: var(--w-s1); }
 .w-k-left { --w-c: var(--w-s2); }
@@ -970,6 +973,10 @@ html.js .w-ti-tabs .ti-h { display: none; }
 /* Coming Up: rows of a mark in the item's group color, what and whose,
    and when on the right. */
 .ag-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; min-height: 0; }
+.ag-day > [data-w-scroll] { flex: 1 1 0; overflow: auto; }
+@container page (width < 36rem) {
+  .ag-list[data-w-scroll] { max-height: 24rem; overflow-y: auto; overscroll-behavior-y: contain; }
+}
 .ag-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; column-gap: 0.5rem; padding: 0.3rem 0; border-bottom: 1px solid var(--hairline); font-size: var(--fs-sm); }
 .ag-row:last-child { border-bottom: 0; }
 .ag-head { padding: 0.35rem 0 0.1rem; }

@@ -16,17 +16,25 @@
 <div class="l-sidebar l-sidebar--end cal-split">
 <section class="l-panel cal-month l-root">
 {{with .Calendar.Month}}
+{{$at := printf "/calendar/?character=%d" $.Calendar.CharacterID}}{{if $.Calendar.View}}{{$at = printf "%s&view=1" $at}}{{end}}
 <div class="cal-head">
-  <a class="btn" href="/calendar/?character={{$.Calendar.CharacterID}}&amp;month={{.Prev}}{{if $.Calendar.View}}&amp;view=1{{end}}" aria-label="Previous month">{{template "step-ico" "prev"}}</a>
-  <strong class="cal-title">{{.Title}}</strong>
-  <a class="btn" href="/calendar/?character={{$.Calendar.CharacterID}}&amp;month={{.Next}}{{if $.Calendar.View}}&amp;view=1{{end}}" aria-label="Next month">{{template "step-ico" "next"}}</a>
+  <h2 class="cal-title">{{.Title}}</h2>
+  {{if not .Current}}<a class="btn btn-quiet" href="{{$at}}">Today</a>{{end}}
+  <a class="btn btn-quiet cal-step" href="{{$at}}&amp;month={{.Prev}}" aria-label="Previous month" title="Previous month">{{template "step-ico" "prev"}}</a>
+  <a class="btn btn-quiet cal-step" href="{{$at}}&amp;month={{.Next}}" aria-label="Next month" title="Next month">{{template "step-ico" "next"}}</a>
+</div>
+{{/* A phone's month: the days as numbers with a mark for what is on them.
+     A day leads to its row in the agenda under it. */}}
+<div class="cal-mini">
+  {{range .Weekdays}}<span class="cal-mini-wd" aria-hidden="true">{{slice . 0 1}}</span>{{end}}
+  {{range .Weeks}}{{range .}}{{if and .InMonth .Entries}}<a class="cal-mini-day{{if .Today}} is-today{{end}}" href="#cal-{{.Date}}" aria-label="{{.Date}}, {{len .Entries}} on it">{{.Day}}<span class="cal-mini-dots" aria-hidden="true">{{range $i, $e := .Entries}}{{if lt $i 3}}<i class="cal-{{$e.Kind}}"></i>{{end}}{{end}}</span></a>{{else}}<span class="cal-mini-day{{if .Today}} is-today{{end}}{{if not .InMonth}} is-out{{end}}">{{.Day}}</span>{{end}}{{end}}{{end}}
 </div>
 <div class="cal-wrap">
 <table class="cal" data-narrow="scroll">
   <thead><tr>{{range .Weekdays}}<th>{{.}}</th>{{end}}</tr></thead>
   <tbody>
   {{$wd := .Weekdays}}{{range .Weeks}}<tr>
-    {{range $i, $d := .}}{{with $d}}<td class="cal-day{{if not .InMonth}} cal-out{{end}}{{if .Today}} cal-today{{end}}">
+    {{range $i, $d := .}}{{with $d}}<td id="cal-{{.Date}}" class="cal-day{{if not .InMonth}} cal-out{{end}}{{if .Today}} cal-today{{end}}">
       <span class="cal-num" data-wd="{{index $wd $i}}">{{.Day}}</span>{{if $.Calendar.CanCreate}}<a class="cal-add" href="/fleets/plan?date={{.Date}}" aria-label="Plan a fleet on {{.Date}}" title="Plan a fleet on {{.Date}}">+</a>{{end}}
       {{range .Entries}}<a class="cal-entry cal-{{.Kind}}{{if .Cancelled}} cal-cancelled{{end}}" href="{{.URL}}"><span class="cal-time">{{.Time}}</span> {{.Title}}{{if .Mine}} <small>{{.Mine}}</small>{{end}}</a>
       {{end}}

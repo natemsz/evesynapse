@@ -17,18 +17,18 @@
 .plan-create { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2); margin: 0 0 var(--space-3); }
 .plan-create label { display: flex; flex-direction: column; gap: 0.25rem; flex: 1 1 10rem; min-width: 0; color: var(--muted); font-size: var(--fs-xs); }
 .plan-create input[type="text"] { width: 100%; }
-.plan-picker .plan-list { display: flex; flex-direction: column; gap: 0.35rem; margin: 0; border: 0; background: none; }
+.plan-picker .plan-list { margin: 0; border: 0; background: none; }
 .plan-picker .plan-item,
 .plan-picker .plan-item:nth-child(even) {
   min-height: var(--tap);
-  padding: 0.45rem 0.45rem 0.45rem 0.75rem;
-  border: 1px solid transparent;
-  border-radius: var(--r-sm);
+  padding: 0.45rem 0.3rem 0.45rem 0.75rem;
+  border-top: 1px solid var(--hairline);
   background: none;
 }
 .plan-picker .plan-item:hover { background: var(--row-hover); }
-.plan-picker .plan-item.is-current { background: var(--sel-bg); border-color: var(--sel-edge); box-shadow: none; }
+.plan-picker .plan-item.is-current { background: var(--sel-row); }
 .plan-picker .plan-item.is-current .plan-name { color: var(--text-bright); }
+.plan-picker .plan-item > .plan-btn { border-color: transparent; background: none; }
 .plan-picker .plan-open { flex-direction: column; align-items: flex-start; gap: 0.1rem; }
 .plan-picker .plan-name { font-weight: 600; }
 .plan-picker .plan-meta { font-size: var(--fs-xs); }

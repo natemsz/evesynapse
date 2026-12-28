@@ -146,7 +146,7 @@
       <div class="canstrip-head">
         <span class="canstrip-tools">
           <span class="canstrip-n">{{len .Cans}} containers · {{.CansStacks}} stacks inside</span>
-          <button type="button" class="btn sm canstrip-toggle" id="assets-cantoggle" aria-expanded="false" aria-controls="assets-cangrid" hidden>Show all {{len .Cans}} {{if eq (len .Cans) 1}}container{{else}}containers{{end}}</button>
+          <button type="button" class="btn btn-quiet small canstrip-toggle" id="assets-cantoggle" aria-expanded="false" aria-controls="assets-cangrid" hidden>Show all {{len .Cans}} {{if eq (len .Cans) 1}}container{{else}}containers{{end}}</button>
         </span>
       </div>
       <div class="cangrid" id="assets-cangrid">
@@ -154,21 +154,17 @@
       </div>
     </div>
     {{end}}
-    {{$anyShip := false}}{{range .Rows}}{{if .Assembled}}{{$anyShip = true}}{{end}}{{end}}
-    {{if $anyShip}}
-    <div class="mships">
-      <h3 class="mships-h">Assembled ships</h3>
-      <div class="mships-grid">
-        {{range .Rows}}{{if .Assembled}}<a class="mship" href="{{.ShipHref}}"><img src="{{.IconURL}}" alt="" width="56" height="56" loading="lazy" data-fallback-src="/static/img/item.svg"><span class="mship-n">{{.Name}}</span><span class="mship-t">{{if .TypeName}}{{.TypeName}}{{else}}{{.GroupName}}{{end}}</span>{{if .ValueText}}<span class="mship-v">{{.ValueText}} ISK</span>{{end}}</a>{{end}}{{end}}
-      </div>
-    </div>
-    {{end}}
+    {{/* The ship hangar shows assembled ships as tiles and lists the rest. */}}
+    {{$tiles := eq $.FormTab "ships"}}{{$ships := false}}{{$listed := not $tiles}}{{if $tiles}}{{range .Rows}}{{if .Assembled}}{{$ships = true}}{{else}}{{$listed = true}}{{end}}{{end}}{{end}}
+    {{if $ships}}<div class="mships">
+      {{range .Rows}}{{if .Assembled}}<a class="mship{{if .Selected}} on{{end}}" href="{{.ShipHref}}" data-l-step="in"><img src="{{.IconURL}}" alt="" width="64" height="64" loading="lazy" data-fallback-src="/static/img/item.svg"><span class="mship-id"><span class="mship-n">{{.Name}}</span><span class="mship-t">{{if .TypeName}}{{.TypeName}}{{else}}{{.GroupName}}{{end}}</span>{{if .OwnerName}}<span class="mship-t">{{.OwnerName}}</span>{{end}}</span><span class="mship-v">{{if .ValueText}}{{.ValueText}}{{else}}<span class="muted">no price</span>{{end}}</span></a>{{end}}{{end}}
+    </div>{{end}}
     {{if .Rows}}
     <div class="amx-list-head" id="assets-list-top">{{if .Pager}}{{template "pager" .Pager}}{{end}}</div>
-    <table class="amx-table" data-nosort>
+    {{if $listed}}<table class="amx-table" data-nosort>
       {{template "assets-thead" .}}
-      <tbody>{{range .Rows}}{{template "assets-trow" .}}{{end}}</tbody>
-    </table>
+      <tbody>{{range .Rows}}{{if not (and $tiles .Assembled)}}{{template "assets-trow" .}}{{end}}{{end}}</tbody>
+    </table>{{end}}
     {{if .Pager}}<div class="amx-list-foot">{{template "pager" .Pager}}</div>{{end}}
     {{else}}<p>Nothing here under this division.</p>{{end}}
   {{end}}

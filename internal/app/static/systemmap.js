@@ -50,7 +50,7 @@
     ];
     const by = new Map(things.map(t => [t.key, t])), bodies = things.filter(t => t.kind !== 'star');
     const from0 = bodies.map(t => Math.hypot(...t.p)), far = Math.max(...from0), near0 = Math.min(...from0), edge = 1.06 * Math.max(...bodies.map(t => Math.hypot(t.p[0], t.p[2]))), K = 0.6, squeeze = r => Math.asinh(r / K) / Math.asinh(far / K);
-    let W = 0, H = 0, tilt = 0, yaw = 0, pitch = Math.PI / 2, zoom = 1, moving = false, pinned = null, over = null, view = flat ? 'flat' : last(), raf = 0, down = null;
+    let W = 0, H = 0, fs = 0, tilt = 0, yaw = 0, pitch = Math.PI / 2, zoom = 1, moving = false, pinned = null, over = null, view = flat ? 'flat' : last(), raf = 0, down = null;
     let center = [0, 0, 0], shift = [0, 0]; // the place 3D turns around, and how far from the middle it is drawn
     const VIEW3D = { yaw: -0.5, pitch: 0.5 }, FLAT = { yaw: 0, pitch: Math.PI / 2, zoom: 1, center: [0, 0, 0], shift: [0, 0] };
 
@@ -77,6 +77,9 @@
       g.append(el('circle', { class: 'sm-halo', r: t.size + 6 }));
       if (t.kind !== 'star') { t.drop = el('path', { class: 'sm-drop' + (t.p[1] < 0 ? ' is-under' : '') }); t.foot = el('ellipse', { class: 'sm-foot', rx: 3.5 }); t.foot.style.setProperty('--c', t.color); gDrop.append(t.drop, t.foot); }
       t.label = el('text', { class: 'sm-label is-' + t.kind }); gLabel.append(t.label); gMark.append(g);
+      // The name is written once; as the map moves only the distance after it changes.
+      t.sec = t.kind === 'gate' ? ' ' + secShown(t.security).toFixed(1) : ''; t.away = el('tspan', { class: 'sm-d' });
+      if (t.kind !== 'star') { const sec = el('tspan', { class: 'sm-s' }, t.sec); sec.style.fill = t.color; t.label.append(el('tspan', { class: 'sm-n' }, t.short), sec, t.away); }
     }
     const strip = mk('div', 'sm-strip'), choice = mk('div', 'sm-choice'); strip.setAttribute('role', 'status'); choice.hidden = true;
     const bar = mk('div', 'sm-bar'), seg = mk('div', 'l-seg'), fit = mk('button', 'btn btn-quiet small sm-reset', 'Reset view'); fit.type = 'button';
@@ -145,13 +148,11 @@
       half.forEach((runs, i) => set(globe[i], { d: runs.map(line).join(''), opacity: tilt }));
     }
     function labels(from) {
-      const fs = parseFloat(getComputedStyle(gLabel).fontSize), boxes = things.map(t => [t.q[0] - t.size - 2, t.q[1] - t.size - 2, t.q[0] + t.size + 2, t.q[1] + t.size + 2]);
+      const boxes = things.map(t => [t.q[0] - t.size - 2, t.q[1] - t.size - 2, t.q[0] + t.size + 2, t.q[1] + t.size + 2]);
       // From the side the plane is a line, which no name may sit on.
       const [px, py] = place([0, 0, 0]), pr = edge * perAU(); if (tilt && pr * Math.abs(Math.sin(pitch)) < 8) boxes.push([px - pr, py - 1, px + pr, py + 1]);
       const order = [...bodies].sort((a, b) => (b === from) - (a === from) || (a.kind === 'planet') - (b.kind === 'planet'));
       for (const t of order) {
-        const sec = t.kind === 'gate' ? ' ' + secShown(t.security).toFixed(1) : '';
-        t.label.replaceChildren(el('tspan', { class: 'sm-n' }, t.short)); if (sec) { const s = el('tspan', { class: 'sm-s' }, sec); s.style.fill = t.color; t.label.append(s); } const s1 = el('tspan', { class: 'sm-d' }); t.label.append(s1);
         t.label.classList.toggle('is-out', !!from && t !== from && !inReach(from, t));
         const h = fs + 2, gap = t.size + (from ? 9 : 5), X = t.q[0], Y = t.q[1], out = X >= things[0].q[0] ? 1 : -1, low = Y >= things[0].q[1] ? 1 : -1;
         // In a drag it stays on its side while there is room, and one with no
@@ -162,11 +163,11 @@
         t.side = null;
         // A crowded planet gives up the unit before its distance.
         for (const unit of from && t !== from ? t.kind === 'planet' ? [' AU', ''] : [' AU'] : [null]) {
-          const away = unit === null ? '' : ' ' + au(dist(from.p, t.p)) + unit, w = (t.short.length * 0.56 + sec.length * 0.5 + away.length * 0.46) * fs + 3; s1.textContent = away;
+          const away = unit === null ? '' : ' ' + au(dist(from.p, t.p)) + unit, w = (t.short.length * 0.56 + t.sec.length * 0.5 + away.length * 0.46) * fs + 3;
           for (const side of sides) {
             const [sx, sy, m] = side, x = X + sx * gap * (sy ? 0.8 : m), y = Y + sy * (gap * m + (sx ? 0 : 4)), l = sx > 0 ? x : sx < 0 ? x - w : x - w / 2, b = [l, y - h / 2, l + w, y + h / 2];
             if (b[0] < 3 || b[2] > W - 3 || b[1] < 3 || b[3] > H - 3 || boxes.some((c, i) => things[i] !== t && b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1])) continue;
-            boxes.push(b); set(t.label, { x, y, 'text-anchor': sx > 0 ? 'start' : sx < 0 ? 'end' : 'middle' }); t.side = side; break;
+            boxes.push(b); set(t.label, { x, y, 'text-anchor': sx > 0 ? 'start' : sx < 0 ? 'end' : 'middle' }); t.side = side; if (t.away.textContent !== away) t.away.textContent = away; break;
           }
           if (t.side) break;
         }
@@ -288,7 +289,7 @@
     });
     svg.addEventListener('wheel', e => { e.preventDefault(); settle(); const to = zoomed(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.032 : e.ctrlKey ? 0.01 : 0.002)), ...at(e)); if (to) { ({ zoom, shift } = to); redraw(); } }, { passive: false });
     svg.addEventListener('keydown', e => { const t = by.get(e.target.dataset?.key); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pin(t); } if (e.key === 'Escape' && pinned) { e.preventDefault(); pin(pinned); } });
-    new ResizeObserver(() => { const opening = !W; W = plot.clientWidth; H = plot.clientHeight; set(svg, { viewBox: `0 0 ${W} ${H}`, width: W, height: H }); if (opening && W) take(home()); draw(); }).observe(plot);
+    new ResizeObserver(() => { const opening = !W; W = plot.clientWidth; H = plot.clientHeight; fs = parseFloat(getComputedStyle(gLabel).fontSize); set(svg, { viewBox: `0 0 ${W} ${H}`, width: W, height: H }); if (opening && W) take(home()); draw(); }).observe(plot);
     say();
     // In a modal the keys work wherever its focus is.
     const modal = !leave && host.closest('.modal-backdrop');

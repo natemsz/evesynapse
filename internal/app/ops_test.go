@@ -353,7 +353,7 @@ func TestCalendarShowsOpsAndInGameEventsTogether(t *testing.T) {
 		t.Fatalf("GET /calendar/ = %d", code)
 	}
 	mustContain(t, "/calendar/", body,
-		`<strong class="cal-title">`+month.Format("January 2006")+`</strong>`,
+		`<h2 class="cal-title">`+month.Format("January 2006")+`</h2>`,
 		"month="+month.AddDate(0, -1, 0).Format(calendar.MonthLayout), "month="+month.AddDate(0, 1, 0).Format(calendar.MonthLayout),
 		`<a class="btn cal-new" href="/fleets/plan">Plan a fleet</a>`,
 		`href="/fleets/plan?date=`+opAt.Format("2006-01-02")+`"`,

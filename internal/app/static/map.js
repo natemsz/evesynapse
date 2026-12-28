@@ -1973,6 +1973,7 @@
           fresh.forEach(function (i) {
             if (!free(wx(i) * k + ox - side, wy(i) * k + oy + r - 1 - room, 2 * side, tall)) return;
             var at = queue.length;
+            ctx.globalAlpha = 1; // place leaves the last name's
             nameAll([i]);
             if (queue.length > at) placeOr(queue[at]);
           });

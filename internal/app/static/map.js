@@ -1467,7 +1467,7 @@
       if (webgl === (ctx !== plain)) return;
       var size = [face.width, face.height];
       if (webgl) {
-        var under = root.createElement("canvas"), pen = window.MapGL && window.MapGL(under, function () { drawWith(false); });
+        var under = root.createElement("canvas"), pen = window.MapGL && window.MapGL(under, function () { drawWith(false); }, schedule);
         if (webglPref) webglPref.checked = !!pen;
         if (!pen) return;
         under.className = "map-face";
@@ -1713,7 +1713,7 @@
       drawRouteEnds(k, ox, oy, r);
 
       drawLabels(k, ox, oy, r);
-      if (ctx.flush) ctx.flush();
+      if (ctx.done) ctx.done();
     }
 
     // Labels never overlap: each claims cells of a coarse grid, and
@@ -1815,7 +1815,7 @@
         if (!claim(lx - pad, ly - pad, w + 2 * pad, q.size + 2 * pad) && !q.force) return;
         if (q.key) nextShown[q.key] = 1;
         ctx.globalAlpha = q.alpha;
-        if (V3) labelSprite(q, w, lx, ly);
+        if (V3 && ctx === plain) labelSprite(q, w, lx, ly);
         else {
           ctx.lineWidth = 3;
           ctx.strokeStyle = colors.halo;
@@ -1826,7 +1826,7 @@
         if (q.placed) q.placed([lx, ly, w, q.size]);
         return true;
       }
-      // In 3D a name is drawn as a picture of itself, made once and
+      // In 3D the canvas draws a name as a picture of itself, made once and
       // placed at its exact spot: canvas text snaps to whole pixels,
       // so while the view turns, names drawn as text stepped a pixel
       // at a time against their smoothly moving systems.
@@ -1873,6 +1873,7 @@
         shownLabels = nextShown;
       }
       ctx.textBaseline = "alphabetic";
+      ctx.smooth = !!V3;
       ctx.lineJoin = "round";
       var i, s, f = closeness();
 

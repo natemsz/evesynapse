@@ -2,7 +2,8 @@
  *
  * MapGL(canvas, lost) gives a pen that takes the canvas 2D calls the
  * map makes. The map draws the same way whichever it holds, so every
- * layer is written once and both show the same things.
+ * layer is written once and both show the same things. done ends a
+ * frame, and may ask for one more (again).
  *
  * Each circle, ring, line, box, name or picture is one instance of a
  * quad. They collect in the order they were drawn and go to the
@@ -16,7 +17,7 @@
   'use strict';
   const DISC = 0, RING = 1, LINE = 2, PIC = 3, GLASS = 4, BOX = 5; // GLASS: a disc filled from a picture
   const SOLID = 8, EDGE = 16; // a shape in two parts, see shape()
-  const SIZE = 12, ATLAS = 2048, PAD = 2, TAU = Math.PI * 2;
+  const SIZE = 12, ATLAS = 2048, PAD = 2, TAU = Math.PI * 2, REST = 120; // ms a name keeps its size before it is painted at it
 
   // geo is where: a circle's middle and radius, a line's ends, a picture's
   // corners, a box's middle and half sizes. how is a dash (on, off, start,
@@ -140,7 +141,7 @@
 
   const STATE = { globalAlpha: 1, globalCompositeOperation: 'source-over', fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, lineCap: 'butt', lineJoin: 'miter', font: '10px sans-serif', textAlign: 'start', textBaseline: 'alphabetic', dash: [], k: 1, dx: 0, dy: 0 };
 
-  window.MapGL = (canvas, lost) => {
+  window.MapGL = (canvas, lost, again) => {
     const gl = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: true, powerPreference: 'default', failIfMajorPerformanceCaveat: true });
     if (!gl) return null;
     const free = () => gl.getExtension('WEBGL_lose_context')?.loseContext();
@@ -167,6 +168,9 @@
     const sheet = document.createElement('canvas'), ctx = sheet.getContext('2d', { willReadFrequently: true }); sheet.width = sheet.height = ATLAS;
     const sheetTexture = texture(); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, ATLAS, ATLAS);
     let placed = new Map(), pictures = new WeakMap(), round = 0, fresh = [], cx = 0, cy = 0, ch = 0;
+    // For names that change size: each one's newest picture at any size, when
+    // each size was first asked for, and how this frame got on.
+    let newest = new Map(), asked = new Map(), last = 0, sharpened = 0, rough = false, timer = 0;
     const big = []; // the last few large pictures, each with a texture of its own
 
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -185,7 +189,7 @@
     // room: a free place on the sheet, w by h.
     function room(w, h) {
       if (cx + w > ATLAS) { cx = 0; cy += ch; ch = 0; }
-      if (cy + h > ATLAS) { flush(); placed = new Map(); round++; cx = cy = ch = 0; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, ATLAS, ATLAS); }
+      if (cy + h > ATLAS) { flush(); placed = new Map(); newest = new Map(); round++; cx = cy = ch = 0; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, ATLAS, ATLAS); }
       const at = [cx, cy, w, h]; cx += w; ch = Math.max(ch, h); fresh.push(at);
       return at;
     }
@@ -214,8 +218,11 @@
       data[o + 8] = depth ?? z++; data[o + 9] = kind; inks[o + 10] = color; data[o + 11] = more;
     }
 
+    // A font's size, and the font without it.
+    const fonts = new Map(), sized = font => fonts.get(font) || fonts.set(font, [parseFloat(/([\d.]+)px/.exec(font)[1]), font.replace(/[\d.]+px/, '')]).get(font);
+
     const pen = {
-      ...STATE, path: new Path(), saved: [],
+      ...STATE, path: new Path(), saved: [], smooth: false,
       newPath: () => new Path(),
       save() { const s = {}; for (const k in STATE) s[k] = this[k]; this.saved.push(s); },
       restore() { Object.assign(this, this.saved.pop()); },
@@ -225,7 +232,7 @@
       createRadialGradient(...at) { const g = { at, stops: [], addColorStop: (t, c) => g.stops.push([t, c]) }; return g; },
       measureText(t) { ctx.font = this.font; return ctx.measureText(t); },
       clearRect() {
-        n = 0; z = 1; this.saved.length = 0;
+        n = 0; z = 1; this.saved.length = 0; sharpened = 0; rough = false;
         gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform2f(u.view, canvas.width, canvas.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       },
       blend() { const add = this.globalCompositeOperation === 'lighter'; if (add !== this.adds) { flush(); this.adds = add; gl.blendFunc(gl.ONE, add ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); } },
@@ -274,20 +281,31 @@
         put(GLASS, x, y, r, 0, ...p, ink('#fff', this.globalAlpha), 0);
       },
 
+      // A name is painted once and kept. One that changes size, as many do in
+      // a zoom, has its picture stretched, and is painted again when the size
+      // has settled, a few a frame: sending the chip every name at every size
+      // is what a phone cannot do in time.
       text(t, x, y, stroke) {
         this.blend();
-        const { k, font, textBaseline } = this, style = stroke ? this.strokeStyle : this.fillStyle, wide = stroke ? this.lineWidth : 0, key = [font, k, style, wide, textBaseline, t].join('|');
+        const { k, font, textBaseline } = this, [size, face] = sized(font), style = stroke ? this.strokeStyle : this.fillStyle, wide = stroke ? this.lineWidth : 0, name = [face, k, style, wide, textBaseline, t].join('|'), key = size + name;
         let p = placed.get(key);
+        if (!p && (p = newest.get(name))) {
+          const now = performance.now();
+          if (!asked.has(key)) asked.set(key, last = now);
+          if (now - asked.get(key) > REST && sharpened < 16) { sharpened++; p = null; } else rough = true;
+        }
         if (!p) {
-          ctx.font = font; const w = ctx.measureText(t).width, up = Math.ceil((parseFloat(/([\d.]+)px/.exec(font)[1]) * 1.1 + wide) * k) + PAD, left = Math.ceil(wide * k) + PAD;
+          ctx.font = font; const w = ctx.measureText(t).width, up = Math.ceil((size * 1.1 + wide) * k) + PAD, left = Math.ceil(wide * k) + PAD;
           const [ax, ay, aw, ah] = room(Math.ceil(w * k) + left * 2, up * 2);
           ctx.setTransform(k, 0, 0, k, ax + left, ay + up); ctx.textBaseline = textBaseline; ctx.textAlign = 'left'; ctx.lineJoin = this.lineJoin;
           if (stroke) { ctx.lineWidth = wide; ctx.strokeStyle = style; ctx.strokeText(t, 0, 0); } else { ctx.fillStyle = style; ctx.fillText(t, 0, 0); }
-          placed.set(key, p = { w, left, up, size: [aw, ah], uv: uv([ax, ay, aw, ah]) });
+          placed.set(key, p = { px: size, w, left, up, size: [aw, ah], uv: uv([ax, ay, aw, ah]) }); newest.set(name, p);
         }
-        // On whole pixels, as canvas text is: names stay sharp.
-        const X = Math.round((x - (this.textAlign === 'center' ? p.w / 2 : 0)) * k + this.dx) - p.left, Y = Math.round(y * k + this.dy) - p.up;
-        put(PIC, X, Y, X + p.size[0], Y + p.size[1], ...p.uv, ink('#fff', this.globalAlpha), 0);
+        // On whole pixels, as canvas text is, names stay sharp. One that is
+        // stretched, or turns with the map (smooth), glides.
+        const f = size / p.px, snap = f === 1 && !this.smooth ? Math.round : v => v;
+        const X = snap((x - (this.textAlign === 'center' ? p.w * f / 2 : 0)) * k + this.dx) - p.left * f, Y = snap(y * k + this.dy) - p.up * f;
+        put(PIC, X, Y, X + p.size[0] * f, Y + p.size[1] * f, ...p.uv, ink('#fff', this.globalAlpha), 0);
       },
       fillText(t, x, y) { this.text(t, x, y, false); },
       strokeText(t, x, y) { this.text(t, x, y, true); },
@@ -305,9 +323,9 @@
         if (!p) { if (big.length > 2) gl.deleteTexture(big.shift().texture); big.push(p = { img, texture: texture() }); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); }
         gl.bindTexture(gl.TEXTURE_2D, p.texture); put(PIC, ...at, 0, 0, 1, 1, color, 0); flush(); gl.bindTexture(gl.TEXTURE_2D, sheetTexture);
       },
-      flush,
+      done() { flush(); clearTimeout(timer); if (rough) timer = setTimeout(again, Math.max(0, last + REST + 1 - performance.now())); else asked.clear(); },
       // Gives the chip its memory back now, not when the page is cleaned up.
-      close() { canvas.removeEventListener('webglcontextlost', lost); free(); },
+      close() { clearTimeout(timer); canvas.removeEventListener('webglcontextlost', lost); free(); },
     };
     for (const m of ['moveTo', 'lineTo', 'closePath', 'rect', 'arc', 'ellipse', 'quadraticCurveTo']) pen[m] = function (...a) { this.path[m](...a); };
     canvas.addEventListener('webglcontextlost', lost);

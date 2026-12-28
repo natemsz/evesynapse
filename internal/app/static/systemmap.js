@@ -62,7 +62,7 @@
     defs.append(starFill, ball); svg.append(defs, gGrid, gOrbit, gDrop, gScan, gMark, gLabel);
     const spokes = el('path', { class: 'sm-ring' }); gGrid.append(spokes);
     const rings = [0.2, 0.5, 1, 2, 5, 10, 20, 40, 80, 160].filter(r => r < edge).map(r => { const e = el('path', { class: 'sm-ring' }), t = el('text', { class: 'sm-au' }, r + ' AU'); gGrid.append(e, t); return { r, e, t }; });
-    const sphere = el('circle', { class: 'sm-ball', fill: `url(#${id}ball)` }), reach = el('path', { class: 'sm-reach' }), globe = ['is-far', 'is-near'].map(c => el('path', { class: 'sm-globe ' + c })); gScan.append(sphere, ...globe, reach);
+    const sphere = el('circle', { class: 'sm-ball', fill: `url(#${id}ball)` }), reach = el('path', { class: 'sm-reach' }), globe = ['is-far', 'is-near'].map(c => el('path', { class: 'sm-globe ' + c })), scanAu = el('text', { class: 'sm-au is-scan' }, RANGE.toFixed(1) + ' AU'); gScan.append(sphere, ...globe, reach, scanAu);
     for (const t of things) {
       const g = t.g = el('g', { class: 'sm-mark is-' + t.kind, tabindex: 0, role: 'button', 'aria-label': t.name, 'data-key': t.key }); g.style.setProperty('--c', t.color);
       if (t.kind === 'star') g.append(el('circle', { r: 26, fill: `url(#${id}star)` }));
@@ -130,7 +130,7 @@
       // What a D-Scan reaches: a ball in 3D, and the circle it cuts level
       // with where it is made, which the flat map bends like everything else.
       gScan.style.opacity = from ? 1 : 0;
-      if (from) { set(sphere, { cx: from.q[0], cy: from.q[1], r: RANGE * perAU(), opacity: tilt }); set(reach, { d: line(Array.from({ length: 120 }, (_, i) => { const a = i / 60 * Math.PI; return place([from.p[0] + Math.cos(a) * RANGE, from.p[1], from.p[2] + Math.sin(a) * RANGE]); })) + 'Z', 'fill-opacity': 0.13 * (1 - tilt) }); round(from); }
+      if (from) { set(sphere, { cx: from.q[0], cy: from.q[1], r: RANGE * perAU(), opacity: tilt }); set(reach, { d: line(Array.from({ length: 120 }, (_, i) => { const a = i / 60 * Math.PI; return place([from.p[0] + Math.cos(a) * RANGE, from.p[1], from.p[2] + Math.sin(a) * RANGE]); })) + 'Z', 'fill-opacity': 0.13 * (1 - tilt) }); const at = place([from.p[0], from.p[1], from.p[2] + RANGE]); set(scanAu, { x: at[0], y: at[1] - 4 }); round(from); }
       // Marks, the nearest last.
       [...things].sort((a, b) => (a === from) - (b === from) || a.q[2] - b.q[2]).forEach((t, i) => { if (gMark.children[i] !== t.g && tilt) gMark.insertBefore(t.g, gMark.children[i] || null); t.g.setAttribute('transform', `translate(${t.q[0].toFixed(1)} ${t.q[1].toFixed(1)})`);
         t.g.classList.toggle('is-from', t === from); t.g.classList.toggle('is-pinned', t === pinned); t.g.classList.toggle('is-out', !!from && t !== from && !inReach(from, t)); t.g.setAttribute('aria-pressed', t === pinned); });

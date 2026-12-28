@@ -13,6 +13,7 @@
 .sm-ring { fill: none; stroke: #7f9cc9; stroke-opacity: 0.15; }
 .is-under > .sm-ring { stroke-dasharray: 3 6; }
 .sm-au { fill: #fff; fill-opacity: 0.42; font: var(--fs-2xs) var(--font-num); text-anchor: middle; }
+.sm-au.is-scan { fill: var(--accent); fill-opacity: 1; }
 .sm-orbit { fill: none; stroke: #cfd8e6; stroke-linecap: round; }
 .sm-drop { stroke: #fff; stroke-opacity: 0.24; }
 .sm-drop.is-under { stroke-dasharray: 3 3; }

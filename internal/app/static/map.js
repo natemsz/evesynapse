@@ -1284,16 +1284,34 @@
       var bb = uBounds(region);
       return [bb[0] - STUB - 30, bb[1] - STUB - 30, bb[2] + STUB + 30, bb[3] + STUB + 30];
     }
-    function fitK() {
+    function fitOn(w, h) {
       var b = viewBounds();
       var bw = Math.max(b[2] - b[0], 1), bh = Math.max(b[3] - b[1], 1);
-      return Math.min(cw / bw, ch / bh) * 0.92;
+      return Math.min(w / bw, h / bh) * 0.92;
+    }
+    function fitK() { return fitOn(cw, ch); }
+    // closeness: the zoom what is named and how large it is drawn go by,
+    // counted on the stage a full HD page has. Up to that it is the
+    // multiple of the fit zoom; a larger stage, as in full screen, has
+    // room for more at the same multiple.
+    var PAGE_STAGE = [1600, 730];
+    function closeness() { return cam.k / fitOn(Math.min(cw, PAGE_STAGE[0]), Math.min(ch, PAGE_STAGE[1])); }
+    // framed: what the view was fitted to, as a function giving its centre
+    // and zoom, so another stage size can fit it again (resize). Null once
+    // the reader pans or zooms.
+    var framed = null;
+    function frame(view, dur) {
+      var v = view();
+      if (!v) return;
+      flyTo(v.x, v.y, v.k, dur);
+      framed = view;
     }
     function fit() {
       var b = viewBounds();
       cam.x = (b[0] + b[2]) / 2;
       cam.y = (b[1] + b[3]) / 2;
       cam.k = fitK();
+      framed = whole;
     }
     function minK() { return fitK() * (mode === "universe" ? 0.6 : 0.5); }
     function maxK() { return fitK() * (mode === "universe" ? 60 : 8); }
@@ -1313,7 +1331,7 @@
     // hop (log zoom) pulls the camera back midway, so a long flight
     // shows where it is going.
     function flyTo(x, y, k, dur, hop) {
-      wheelZ = null;
+      wheelZ = framed = null;
       k = clampK(k);
       if (still || !cw) { anim = null; cam.x = x; cam.y = y; cam.k = k; syncURL(); schedule(); return; }
       anim = { kind: "fly", t0: performance.now(), dur: dur || 320, hop: hop || 0,
@@ -1332,6 +1350,7 @@
     // Scale about a screen point: the world point under it stays.
     function setZoomAt(px, py, k) {
       var before = toWorld(px, py);
+      framed = null;
       cam.k = clampK(k);
       var after = toWorld(px, py);
       cam.x += before[0] - after[0];
@@ -1478,7 +1497,7 @@
     }
 
     function radius() {
-      var f = cam.k / fitK();
+      var f = closeness();
       if (mode === "universe") return Math.min(1.3 + (f - 1) * 0.35, 6);
       return Math.min(3.4 + (f - 1) * 1.2, 10);
     }
@@ -1516,7 +1535,7 @@
       // In the projection at the widest tier the gate web is
       // texture behind the region names, not the picture: drawn
       // at reduced alpha until the reader zooms into it.
-      if (mode === "universe" && projOn && labelTier(cam.k / fitK()) === 0) ctx.globalAlpha = 0.45;
+      if (mode === "universe" && projOn && labelTier(closeness()) === 0) ctx.globalAlpha = 0.45;
       // Around a jump route or a selection in 3D the web is the backdrop.
       if (F || SF) ctx.globalAlpha = 0.15;
       if (pp.web) {
@@ -1828,7 +1847,7 @@
       }
       ctx.textBaseline = "alphabetic";
       ctx.lineJoin = "round";
-      var i, s, f = cam.k / fitK();
+      var i, s, f = closeness();
 
       // The selected system and the route's ends are always named first.
       [sel, routeFrom, routeTo].concat(routeStops).forEach(function (s, at, all) {
@@ -1896,7 +1915,7 @@
             var sx = wx(i) * k + ox, sy = wy(i) * k + oy;
             if (sx >= 0 && sy >= 0 && sx <= cw && sy <= ch) vis.push(i);
           }
-          if (ltier === 1) vis = midTierLabels(vis, LABEL_MID_CAP);
+          if (ltier === 1) vis = midTierLabels(vis, LABEL_MID_CAP * Math.max(1, cw * ch / (PAGE_STAGE[0] * PAGE_STAGE[1])));
           inPlaceFirst(vis, function (i) { return "s" + i; }, function (i) {
             label(S.n[i], wx(i) * k + ox, wy(i) * k + oy + r + 3, 11, colors.labelDim, null, false, "s" + i);
           }, function (i) { return D3.band[i]; });
@@ -2024,7 +2043,7 @@
       }
       // Glows widen as the flat map zooms in; in 3D they go
       // by their system's depth, since there the galaxy fills the view.
-      var grow = V3 ? r / radius() : mode === "universe" ? Math.min(1 + (cam.k / fitK() - 1) * 0.15, 3) : 0.9;
+      var grow = V3 ? r / radius() : mode === "universe" ? Math.min(1 + (closeness() - 1) * 0.15, 3) : 0.9;
       for (m = 0; m < order.length; m++) {
         i = order[m];
         if (keep && !keep[i]) continue;
@@ -3698,7 +3717,7 @@
       } else if (layer === "threat") {
         // A camp is named -- who, and how many kills -- once the
         // view is close enough to read it; New Eden shows the rings.
-        if (mode === "universe" && cam.k / fitK() < 2.5) return;
+        if (mode === "universe" && closeness() < 2.5) return;
         inPlaceFirst(LY.camps, function (c) { return "C" + c.sys; }, function (c) {
           if (mode !== "universe" && S.r[c.sys] !== region) return;
           label("Camp · " + c.group + " · " + c.n + " kills", wx(c.sys) * k + ox, wy(c.sys) * k + oy + radius() + 12,
@@ -4221,7 +4240,7 @@
     // the systems, so they never take a system name's place.
     function drawConstellations(k, ox, oy) {
       if (sparse()) return;
-      var cr = projOn ? G.consP : G.consU, size = Math.min(13 + (cam.k / fitK() - 1) * 2, 20);
+      var cr = projOn ? G.consP : G.consU, size = Math.min(13 + (closeness() - 1) * 2, 20);
       ctx.font = "600 " + size + "px " + font;
       ctx.fillStyle = colors.cons;
       ctx.textAlign = "center";
@@ -4408,14 +4427,9 @@
       mode = "region";
       region = ri;
       fit();
-      var tx = cam.x, ty = cam.y, tk = cam.k;
-      if (focus >= 0 && S.r[focus] === ri && !byZoom) {
-        tx = wx(focus);
-        ty = wy(focus);
-        tk = fitK() * 1.6;
-      }
       cam.k = fitK() * (byZoom ? 0.75 : 0.55);
-      flyTo(tx, ty, tk, byZoom ? 260 : 420);
+      if (focus >= 0 && S.r[focus] === ri && !byZoom) flyTo(wx(focus), wy(focus), fitK() * 1.6, 420);
+      else frame(whole, byZoom ? 260 : 420);
       crumbs();
       if (byZoom) hint("Tactical view of " + P.regions[ri].name + ". Zoom out to return to New Eden.");
       syncURL();
@@ -4511,7 +4525,7 @@
       }
       // In 3D a selected system comes to the middle, so the view turns
       // about it and it can always be found again.
-      if (i >= 0 && v3.on && !v3.anim) glide3(i);
+      if (i >= 0 && v3.on && !v3.anim) { framed = null; glide3(i); }
       updateCard();
       syncURL();
       schedule();
@@ -4755,11 +4769,11 @@
       else f.w = Math.max(cw * 0.4, sr.left - cr.left);
       return f;
     }
-    var framed = null;
-    function fitRoute() {
-      // Without a route, the reach showing in 3D.
+    // routeView: the centre and zoom that show the planned route, or without
+    // one the reach showing in 3D.
+    function routeView() {
       var routed = routePath && routePath.length > 1, near = routed ? null : reach3(), stops = routed ? routePath : near ? [near.at] : [];
-      if (!stops.length || !cw) return;
+      if (!stops.length || !cw) return null;
       if (mode !== "universe" && stops.some(function (i) { return S.r[i] !== region; })) leaveRegion();
       var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       stops.forEach(function (i) {
@@ -4778,15 +4792,9 @@
       if (kb && kb.width > cw / 2) { free.h = Math.max(ch * 0.4, Math.min(free.h, kb.top - canvas.getBoundingClientRect().top)); pad = 16; }
       var k = routeFitScale(x1 - x0, y1 - y0, free.w, free.h, pad);
       k = clampK(Math.min(k, fitK() * (mode === "universe" ? 12 : 3)));
-      framed = { x: (x0 + x1) / 2 - (free.w - cw) / 2 / k, y: (y0 + y1) / 2 - (free.h - ch) / 2 / k, k: k };
-      flyTo(framed.x, framed.y, k, 420);
+      return { x: (x0 + x1) / 2 - (free.w - cw) / 2 / k, y: (y0 + y1) / 2 - (free.h - ch) / 2 / k, k: k };
     }
-    // isFramed: whether the view is still where fitRoute put it, or on
-    // its way there.
-    function isFramed() {
-      var to = anim && anim.kind === "fly" ? { x: anim.x1, y: anim.y1, k: Math.exp(anim.l1) } : cam;
-      return !!framed && !wheelZ && Math.abs(to.x - framed.x) + Math.abs(to.y - framed.y) < 0.01 && Math.abs(to.k / framed.k - 1) < 0.001;
-    }
+    function fitRoute() { frame(routeView, 420); }
     // frameReach brings the globe showing in 3D into view, unless a system
     // or a route holds it.
     function frameReach() { if (v3.on && !v3.anim && sel < 0 && !routePath && reach3()) fitRoute(); }
@@ -5465,7 +5473,7 @@
     // them apart.
     function drawAvoided(k, ox, oy, r) {
       if (!avoidOn || (routeFrom < 0 && routeTo < 0)) return;
-      var close = mode !== "universe" || cam.k / fitK() >= 2.5, one = newPath(), area = newPath();
+      var close = mode !== "universe" || closeness() >= 2.5, one = newPath(), area = newPath();
       for (var i = 0; i < G.n; i++) {
         if (!avoidOn[i] || (mode !== "universe" && S.r[i] !== region)) continue;
         var own = avoid.indexOf(S.id[i]) >= 0, path = own ? one : area, d = own ? r + 2 : r;
@@ -5779,7 +5787,7 @@
     // A report's count and age beside its system, once the view is
     // close enough to read it.
     function intelLabels(k, ox, oy, label, inPlaceFirst) {
-      if (!IN || !intelOn || (mode === "universe" && cam.k / fitK() < 2)) return;
+      if (!IN || !intelOn || (mode === "universe" && closeness() < 2)) return;
       var now = intelNow(), r = radius();
       inPlaceFirst(IN.systems, function (i) { return "N" + i; }, function (i) {
         if (mode !== "universe" && S.r[i] !== region) return;
@@ -6073,7 +6081,7 @@
     // Pilots are named where they are; a fleet's count shows up close.
     function dataLabels(k, ox, oy, label, inPlaceFirst) {
       if (!MINE) return;
-      var r = radius(), close = mode !== "universe" || cam.k / fitK() >= 2.5;
+      var r = radius(), close = mode !== "universe" || closeness() >= 2.5;
       if (dataOn.pilots) {
         var keys = Object.keys(MINE.pilots).map(Number);
         inPlaceFirst(keys, function (i) { return "D" + i; }, function (i) {
@@ -6483,6 +6491,7 @@
         canvas.classList.add("dragging");
         schedule();
       } else if (gesture.moved) {
+        framed = null;
         cam.x -= dx / cam.k;
         cam.y -= dy / cam.k;
         canvas.classList.add("dragging");
@@ -6579,10 +6588,9 @@
       return { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, k: fitK() };
     }
     function flyFit() {
-      var w = whole();
       closeSolar();
       v3.hold = null;
-      flyTo(w.x, w.y, w.k, 360);
+      frame(whole, 360);
     }
     // Zooming out past the zoom that shows everything eases the view
     // back to the middle of New Eden, so however far it was panned,
@@ -7098,12 +7106,16 @@
     }
 
     // --- Size ---
+    var resizeSync = 0;
     function resize() {
       var b = stage.getBoundingClientRect();
       var w = Math.max(1, Math.round(b.width)), h = Math.max(1, Math.round(b.height));
       dpr = Math.min(window.devicePixelRatio || 1, 2.5);
       if (w === cw && h === ch && face.width === Math.round(w * dpr)) return;
-      var hadK = fitted ? cam.k / fitK() : 0, again = fitted && isFramed();
+      // The slow turn starts over, and a system held in place in 3D stays
+      // as far from the middle.
+      if (spin.on) spinWake();
+      if (v3.hold) { v3.hold[0] += (w - cw) / 2; v3.hold[1] += (h - ch) / 2; }
       cw = w; ch = h;
       face.width = Math.round(w * dpr);
       face.height = Math.round(h * dpr);
@@ -7118,9 +7130,15 @@
         if (!compact && startQuery.get("3d") === "1" || last3D && mode === "universe") enter3D();
         else v3.back = last3D;
       }
-      else if (hadK) cam.k = fitK() * hadK;
-      // A route or a globe that was framed is framed anew, at once.
-      if (again) { fitRoute(); if (anim) anim.t0 -= anim.dur; }
+      else {
+        // What was framed is framed anew. Any other view keeps its scale,
+        // so a larger stage shows more around it.
+        var v = framed && framed();
+        if (v) { anim = null; cam.x = v.x; cam.y = v.y; cam.k = v.k; }
+        else cam.k = clampK(cam.k);
+        clearTimeout(resizeSync);
+        resizeSync = setTimeout(syncURL, 250);
+      }
       draw();
     }
 
@@ -7132,7 +7150,7 @@
       if (sys !== undefined) sel = sys;
       var inside = sys !== undefined && qs.get("inside") === "1";
       if (ri !== undefined) enterRegion(ri, sys !== undefined ? sys : -1);
-      else if (inside) { cam.x = wx(sys); cam.y = wy(sys); cam.k = maxK() * 0.44; }
+      else if (inside) { framed = null; cam.x = wx(sys); cam.y = wy(sys); cam.k = maxK() * 0.44; }
       else if (sys !== undefined) enterRegion(S.r[sys], sys);
       // A shared view: the exact centre and zoom it was copied at.
       // A shared route that will fly to fit itself (below) wins.
@@ -7140,7 +7158,7 @@
       // view under a region's name) would open on empty space: it is
       // ignored, and the region or system opens as it would without.
       var vw = parseView(qs.get("view"));
-      if (vw && viewFits(vw, viewBounds())) { stopMotion(); cam.x = vw.x; cam.y = vw.y; cam.k = clampK(fitK() * vw.f); }
+      if (vw && viewFits(vw, viewBounds())) { stopMotion(); framed = null; cam.x = vw.x; cam.y = vw.y; cam.k = clampK(fitK() * vw.f); }
       // A shared route: its ends, stops and preference.
       var rf = G.byID[+qs.get("from")], rt = G.byID[+qs.get("to")];
       if (ROUTE_MODES[qs.get("route")]) routeMode = qs.get("route");

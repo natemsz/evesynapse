@@ -60,7 +60,6 @@
     const starFill = el('radialGradient', { id: id + 'star' }); starFill.append(el('stop', { offset: 0, 'stop-color': '#fff' }), el('stop', { offset: 0.16, 'stop-color': starColor }), el('stop', { offset: 0.3, 'stop-color': starColor, 'stop-opacity': 0.32 }), el('stop', { offset: 1, 'stop-color': starColor, 'stop-opacity': 0 }));
     const ball = el('radialGradient', { id: id + 'ball' }); ball.append(el('stop', { offset: 0, 'stop-color': 'var(--accent)', 'stop-opacity': 0 }), el('stop', { offset: 0.7, 'stop-color': 'var(--accent)', 'stop-opacity': 0.025 }), el('stop', { offset: 1, 'stop-color': 'var(--accent)', 'stop-opacity': 0.13 }));
     defs.append(starFill, ball); svg.append(defs, gGrid, gOrbit, gDrop, gScan, gMark, gLabel);
-    const spokes = el('path', { class: 'sm-ring' }); gGrid.append(spokes);
     const rings = [0.2, 0.5, 1, 2, 5, 10, 20, 40, 80, 160].filter(r => r < edge).map(r => { const e = el('path', { class: 'sm-ring' }), t = el('text', { class: 'sm-au' }, r + ' AU'); gGrid.append(e, t); return { r, e, t }; });
     const sphere = el('circle', { class: 'sm-ball', fill: `url(#${id}ball)` }), reach = el('path', { class: 'sm-reach' }), globe = ['is-far', 'is-near'].map(c => el('path', { class: 'sm-globe ' + c })); gScan.append(sphere, ...globe, reach);
     for (const t of things) {
@@ -113,11 +112,9 @@
       // On the flat map a gate that sits on its planet steps aside.
       if (tilt < 1) for (const t of things) { if (t.kind !== 'gate') continue; for (let i = 0; i < 8; i++) { const hit = things.find(o => o !== t && (o.kind !== 'gate' || o.set) && Math.hypot(o.q[0] - t.q[0], o.q[1] - t.q[1]) < 19); if (!hit) break; const a = Math.atan2(t.q[1] - star[1], t.q[0] - star[0]) + i * 0.55, k = 1 - tilt; t.q = [mix(t.q[0], hit.q[0] + Math.cos(a) * 20, k), mix(t.q[1], hit.q[1] + Math.sin(a) * 20, k), t.q[2]]; if (k < 1) break; } t.set = true; }
       things.forEach(t => { t.set = false; });
-      // The plane the planets go around in: solid from above, dashed from below.
-      // Its smaller rings come in as they get room.
-      const rim = circle(edge), hub = circle(24 / perAU());
+      // How far out the plane of the planets is: solid from above, dashed from
+      // below. The smaller rings come in as they get room.
       gGrid.setAttribute('opacity', tilt); gOrbit.setAttribute('stroke-width', 1 + tilt * 0.3); gGrid.classList.toggle('is-under', pitch < 0); move.hidden = side.hidden = view !== '3d'; move.setAttribute('aria-pressed', moving); side.setAttribute('aria-pressed', !pitch);
-      set(spokes, { d: line(rim) + rim.map((q, i) => i % 6 || !i ? '' : line([hub[i], q])).join('') });
       for (const o of rings) { const pts = circle(o.r), q = pts[54], opacity = o.on = clamp(o.r * perAU() / 14 - 2, 0, 1); set(o.e, { d: line(pts), opacity }); set(o.t, { x: q[0], y: q[1] - 4, opacity }); }
       for (const t of bodies) {
         if (t.arcs) { // the orbit, brightest behind its planet

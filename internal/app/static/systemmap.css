@@ -10,7 +10,7 @@
 :is(.sm-move, .sm-side)[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 /* The plane the planets go around in, for the eye to hold on to in 3D. What
    is dashed is seen from below it, or hangs under it. */
-.sm-ring { fill: none; stroke: #7f9cc9; stroke-opacity: 0.15; }
+.sm-ring { fill: none; stroke: #fff; stroke-opacity: 0.08; }
 .is-under > .sm-ring { stroke-dasharray: 3 6; }
 .sm-au { fill: #fff; fill-opacity: 0.42; font: var(--fs-2xs) var(--font-num); text-anchor: middle; }
 .sm-orbit { fill: none; stroke: #cfd8e6; stroke-linecap: round; }

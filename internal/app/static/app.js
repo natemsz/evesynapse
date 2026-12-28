@@ -3691,6 +3691,7 @@
     { name: "My Structures", url: "/industry/structures/" },
     { name: "My Colonies", url: "/planets/" },
     { name: "PI Planner", url: "/industry/pi/" },
+    { name: "Planet Finder", url: "/industry/pi/find/" },
     { name: "Market", url: "/market/" },
     { name: "Contract Search", url: "/contracts/search/" },
     { name: "Abyssal Market", url: "/market/abyssal/" },

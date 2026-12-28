@@ -157,14 +157,14 @@ func (r *finderRecipe) met(types planetMask) int {
 
 // finderQuery is what the reader asks for.
 type finderQuery struct {
-	Product    string // "" for any
-	Home       string // a system's name, "" for anywhere
-	Jumps      int    // from Home
-	Apart      int    // jumps between the planets of one product
-	SecMin     int    // tenths
-	SecMax     int
-	Wormholes  bool
-	Page       int
+	Product   string // "" for any
+	Home      string // a system's name, "" for anywhere
+	Jumps     int    // from Home
+	Apart     int    // jumps between the planets of one product
+	SecMin    int    // tenths
+	SecMax    int
+	Wormholes bool
+	Page      int
 }
 
 func readFinderQuery(v url.Values) finderQuery {

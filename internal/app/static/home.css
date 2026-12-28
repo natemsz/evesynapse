@@ -304,7 +304,8 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
   gap: var(--space-2);
 }
-.w-tile { --fs-stat: var(--fs-2xl); --l-stat-fit: 11cqi; padding: var(--space-2) var(--space-3); }
+/* On a card a tile is its hairline: the card is the ground. */
+.w-tile { background: none; --fs-stat: var(--fs-2xl); --l-stat-fit: 11cqi; padding: var(--space-2) var(--space-3); }
 .w-tile .l-stat-value small { font-size: var(--fs-2xs); color: var(--muted); font-weight: var(--fw-num); }
 
 /* w-chart: legend, plot, dates. The plot's SVG stretches to the plot
@@ -555,7 +556,7 @@
 .wf-ranks { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
 .wf-ranks > .w-aside { flex: 1 1 14rem; }
 
-/* Profit Pulse: the gross in under the kept figure, and the waterfall
+/* Profit Pulse: the total income under the kept figure, and the waterfall
    drawn to fill its column. */
 .pp-gross { display: flex; gap: 0.5rem; align-items: baseline; font-size: var(--fs-sm); color: var(--muted); }
 .pp-gross > b { color: var(--text-bright); font-weight: 600; }

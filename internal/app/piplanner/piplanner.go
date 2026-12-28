@@ -747,18 +747,23 @@ var Module = module.Module{
 	EnhanceScopes: []module.Scope{
 		{Scope: "esi-planets.manage_planets.v1", Unlocks: "Your colonies fill in the planet picker and the coverage check."},
 	},
-	Sitemap:    []module.SitemapEntry{{Path: "/industry/pi/", ChangeFreq: "monthly", Priority: "0.8"}},
+	Sitemap: []module.SitemapEntry{
+		{Path: "/industry/pi/", ChangeFreq: "monthly", Priority: "0.8"},
+		{Path: finderPath, ChangeFreq: "monthly", Priority: "0.8"},
+	},
 	Activities: []string{"industry"},
 	Nav: []module.NavSection{
 		{
 			Section: "industry",
 			Entries: []module.NavEntry{
 				{Href: "/industry/pi/", Label: "PI Planner", Pages: []string{"piplanner.html"}},
+				{Href: finderPath, Label: "Planet Finder", Pages: []string{"pi_finder.html"}},
 			},
 		},
 	},
 	Routes: func(r chi.Router, deps module.Deps) {
 		r.With(deps.AnonPages()).Get("/industry/pi/", HandlePIPlanner(deps))
+		r.With(deps.AnonPages()).Get(finderPath, HandleFinder(deps))
 		r.With(deps.AnonSim()).Post("/industry/pi/solve", HandleSolve(deps))
 		r.With(deps.AnonPages()).Get("/industry/pi/plan.json", HandlePlanJSON(deps))
 		r.With(deps.AnonSim()).Post("/industry/pi/colony", HandleColony(deps))
@@ -772,5 +777,6 @@ var Module = module.Module{
 			Section:  "industry",
 			Scripts:  []string{"/static/pi.js", "/static/pi_colony.js"},
 		},
+		{Template: "pi_finder.html", Section: "industry"},
 	},
 }

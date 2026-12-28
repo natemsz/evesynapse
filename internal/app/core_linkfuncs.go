@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"html"
 	"html/template"
-	"math"
 	"regexp"
 	"strings"
 
@@ -150,6 +149,14 @@ func mapJump(systemID int64, name string) template.HTML {
 	return template.HTML(fmt.Sprintf(`<a class="map-jump" href="/map/?system=%d" title="%s" aria-label="%s"><svg aria-hidden="true"><use href="#ico-map-mini"/></svg></a>`, systemID, label, label))
 }
 
+// solarJump is mapJump for the system's own map: it opens in the page's
+// system map window (pi_finder.html), and leads to the system's page
+// without JavaScript.
+func solarJump(systemID int64, name string) template.HTML {
+	name = html.EscapeString(name)
+	return template.HTML(fmt.Sprintf(`<a class="map-jump" href="/system/?system=%d" data-open-system-map="%d" data-name="%s" title="Map of %s" aria-label="Map of %s"><svg aria-hidden="true"><use href="#ico-map-mini"/></svg></a>`, systemID, systemID, name, name, name))
+}
+
 // regionLink renders a region name as a link to the region page.
 // Plain text when either side is missing.
 func regionLink(regionID int64, name string) template.HTML {
@@ -159,23 +166,8 @@ func regionLink(regionID int64, name string) template.HTML {
 	return template.HTML(fmt.Sprintf(`<a href="/region/?region=%d">%s</a>`, regionID, html.EscapeString(name)))
 }
 
-// secRound is a security status as EVE shows it: one decimal, with
-// anything above 0.0 and under 0.05 shown as 0.1 (it is still
-// high enough to count as low-sec, not null). tier is the color
-// step, 0 (null) to 10 (1.0).
-func secRound(sec float64) (text string, tier int) {
-	r := math.Round(sec*10) / 10
-	switch {
-	case sec > 0 && sec < 0.05:
-		r = 0.1
-	case r == 0:
-		r = 0 // never "-0.0"
-	}
-	if r <= 0 {
-		return fmt.Sprintf("%.1f", r), 0
-	}
-	return fmt.Sprintf("%.1f", r), int(math.Round(r * 10))
-}
+// secRound is a security status as EVE shows it (module.SecRound).
+func secRound(sec float64) (text string, tier int) { return module.SecRound(sec) }
 
 // mapSecTiers is the security color steps, 1.0 down to null: the
 // map's legend, whose swatches the canvas reads its colors from.
@@ -304,6 +296,7 @@ func linkFuncMap() template.FuncMap {
 		"allianceLink":   allianceLink,
 		"systemLink":     systemLink,
 		"mapJump":        mapJump,
+		"solarJump":      solarJump,
 		"regionLink":     regionLink,
 		"secStatus":      secStatus,
 		"secBadge":       secBadge,

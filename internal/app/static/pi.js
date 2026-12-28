@@ -40,6 +40,9 @@
       // Leaving an open plan is a step, so Back returns to it.
       if (host.querySelector("[data-plan]") && !params.has("plan")) window.EveSynapseContent.stepTo(at);
       else window.EveSynapseContent.keepScroll(at);
+      // The shell lifted the settings window out of the old region.
+      var rules = document.getElementById("pi-rules");
+      if (rules && !host.contains(rules)) rules.remove();
       host.innerHTML = fresh.innerHTML;
       // The shell's widgets (tabs, the settings sheet, table cards)
       // arm on the fresh region the way they do after a swap; this
@@ -125,8 +128,11 @@
       });
     }
     form.addEventListener("input", follow);
+    // The settings window stands outside the form.
+    var rules = document.getElementById("pi-rules");
+    ["input", "change"].forEach(function (type) { rules.addEventListener(type, follow); });
     // The tax is asked for beside the costs too: one answer in both places.
-    document.querySelectorAll('#pi-wrap input[name="tax"]').forEach(function (tax, i, both) {
+    document.querySelectorAll('#pi-wrap input[name="tax"], #pi-rules input[name="tax"]').forEach(function (tax, i, both) {
       tax.addEventListener("input", function () {
         both.forEach(function (other) { if (other !== tax) other.value = tax.value; });
         follow();

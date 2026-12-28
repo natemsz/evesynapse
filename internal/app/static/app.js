@@ -322,7 +322,9 @@
     }
     var mapOpener = t.closest && t.closest("[data-open-system-map]");
     if (mapOpener) {
-      openSystemMap();
+      if (mapOpener.href && (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey)) return; // a new tab gets the system's page
+      ev.preventDefault();
+      openSystemMap(mapOpener.getAttribute("data-open-system-map"), mapOpener.getAttribute("data-name"));
       return;
     }
     if (t.classList.contains("modal-backdrop")) { EveSynapseModal.close(t); return; }
@@ -362,16 +364,36 @@
       host.textContent = "";
       var sys = JSON.parse(from.getAttribute("data-system-map"));
       if (small && sys.planets) sys.gates = null;
-      window.SystemMap(host, sys, null, small, small);
+      host.systemMap = window.SystemMap(host, sys, null, small, small);
     });
   }
-  function openSystemMap() {
+  // A system page holds its one map. On a page that lists systems the
+  // opener names the one to load, and the window shows them in turn.
+  function openSystemMap(id, name) {
     var host = document.querySelector("[data-system-map]");
     if (!host) return;
+    var other = !!id && host.getAttribute("data-system") !== id, map = Promise.resolve();
+    if (other) {
+      if (host.systemMap) host.systemMap.close();
+      host.systemMap = null;
+      host.setAttribute("data-system", id);
+      host.innerHTML = '<p class="l-sub" role="status">Loading the map…</p>';
+      document.getElementById("system-map-title").textContent = name + " map";
+      map = window.fetch("/map/solar.json?system=" + id, { credentials: "same-origin" }).then(function (r) {
+        if (!r.ok) throw new Error("no map");
+        return r.text();
+      });
+    }
     EveSynapseModal.open(document.getElementById("system-map-modal"));
-    if (host.querySelector(".sm")) return;
-    drawSystemMap(host).catch(function () {
-      host.firstElementChild.textContent = "Could not load the map. Close it and try again.";
+    if (!other && host.querySelector(".sm")) return;
+    map.then(function (sys) {
+      if (id && host.getAttribute("data-system") !== id) return; // another was opened since
+      if (sys) host.setAttribute("data-system-map", sys);
+      return drawSystemMap(host);
+    }).catch(function () {
+      if (id && host.getAttribute("data-system") !== id) return;
+      host.removeAttribute("data-system"); // the next press asks again
+      host.innerHTML = '<p class="l-sub" role="status">Could not load the map. Close it and try again.</p>';
     });
   }
   function initSystemStill(root) {
@@ -3691,6 +3713,7 @@
     { name: "My Structures", url: "/industry/structures/" },
     { name: "My Colonies", url: "/planets/" },
     { name: "PI Planner", url: "/industry/pi/" },
+    { name: "Planet Finder", url: "/industry/pi/find/" },
     { name: "Market", url: "/market/" },
     { name: "Contract Search", url: "/contracts/search/" },
     { name: "Abyssal Market", url: "/market/abyssal/" },
@@ -7386,6 +7409,45 @@
     a.setAttribute("href", to.pathname + to.search + to.hash);
     setTimeout(function () { a.setAttribute("href", bare); });
   }, true);
+
+  // --- Ranges --------------------------------------------------
+  // The "range" part: two thumbs on one track, and a number for each. A
+  // thumb stops at the other one. Letting go of one applies an
+  // auto-submit form, as typing a number and leaving it does.
+  function bootRanges(root) {
+    root.querySelectorAll("[data-l-range]").forEach(function (field) {
+      if (field.lRange) return;
+      field.lRange = true;
+      var thumbs = field.querySelectorAll('input[type="range"]'), numbers = field.querySelectorAll('input[type="number"]');
+      var min = Number(thumbs[0].min), max = Number(thumbs[0].max), digits = (thumbs[0].step.split(".")[1] || "").length;
+      function draw() {
+        thumbs.forEach(function (t, i) {
+          field.style.setProperty(i ? "--max" : "--min", (Number(t.value) - min) / (max - min) * 100 + "%");
+        });
+        thumbs[0].classList.toggle("is-front", Number(thumbs[0].value) > (min + max) / 2);
+      }
+      function put(i, value) {
+        var other = Number(thumbs[1 - i].value);
+        value = Math.min(max, Math.max(min, isNaN(value) ? (i ? max : min) : value));
+        value = i ? Math.max(value, other) : Math.min(value, other);
+        thumbs[i].value = value;
+        numbers[i].value = value.toFixed(digits);
+        draw();
+      }
+      function apply() {
+        var form = numbers[0].form;
+        if (form && form.hasAttribute("data-auto-submit") && !field.closest(".filter-fields.as-sheet")) form.requestSubmit();
+      }
+      [0, 1].forEach(function (i) {
+        thumbs[i].addEventListener("input", function () { put(i, Number(thumbs[i].value)); });
+        numbers[i].addEventListener("change", function () { put(i, numbers[i].value === "" ? NaN : Number(numbers[i].value)); apply(); });
+        thumbs[i].addEventListener("change", apply);
+      });
+      draw();
+    });
+  }
+  bootRanges(document);
+  window.EveSynapseContent.onReady(bootRanges);
 
   // Auto-submit GET filter forms when a select or checkbox changes so
   // switching Rank by, ISK floor, Hub-only, or Sale mode updates right away.

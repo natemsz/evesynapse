@@ -1443,6 +1443,95 @@ tbody tr[data-row-sel] { cursor: pointer; }
   .l-panes--bare > .l-pane > .l-split { margin-inline: var(--space-4); }
 }
 
+/* ---- Range ----
+   A lowest and a highest value on one track. What holds the track sets
+   --min and --max, the ends of the filled part (app.js, "Ranges"). */
+.l-range-field { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 0 var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.l-range-field > legend { float: left; margin-right: auto; padding: 0; }
+.l-range-field > input[type="number"] { width: 4.2rem; min-height: 1.75rem; padding-block: 0.1rem; font-size: var(--fs-sm); }
+.l-range-field > .l-range { grid-column: 1 / -1; }
+html:not(.js) .l-range-field > .l-range { display: none; }
+.l-range {
+  position: relative;
+  height: 1.5rem;
+  display: flex; align-items: center;
+  margin: 0 0.45rem;
+}
+.l-range-rail {
+  position: relative; width: 100%; height: 0.375rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--box-edge) 55%, var(--surface-well));
+  pointer-events: none;
+}
+.l-range-fill {
+  position: absolute; top: 0; bottom: 0;
+  left: var(--min); right: calc(100% - var(--max));
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--gold));
+}
+/* Two native range inputs lie over one rail. Only their thumbs take the
+   pointer, so what stands on the rail stays clickable. WebKit and Mozilla
+   rules stay in separate blocks so neither engine drops the declaration. */
+.l-range-thumb {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  margin: 0; padding: 0;
+  appearance: none; -webkit-appearance: none;
+  background: transparent;
+  border: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+.l-range-thumb.is-front { z-index: 5; }
+.l-range-thumb:focus { outline: none; }
+.l-range-thumb::-webkit-slider-runnable-track {
+  height: 0.375rem;
+  background: transparent;
+  border: 0;
+}
+.l-range-thumb::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 0.95rem; height: 0.95rem;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 2px solid var(--surface-well);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 80%, #fff), 0 1px 4px rgba(0, 0, 0, 0.7);
+  margin-top: -0.2875rem;
+  cursor: ew-resize;
+  pointer-events: auto;
+  transition: transform var(--t-quick) ease, background var(--t-quick) ease;
+}
+.l-range-thumb::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+  background: var(--text-bright);
+}
+.l-range-thumb:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.l-range-thumb::-moz-range-track {
+  height: 0.375rem;
+  background: transparent;
+  border: 0;
+}
+.l-range-thumb::-moz-range-thumb {
+  width: 0.95rem; height: 0.95rem;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 2px solid var(--surface-well);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 80%, #fff), 0 1px 4px rgba(0, 0, 0, 0.7);
+  cursor: ew-resize;
+  pointer-events: auto;
+  transition: transform var(--t-quick) ease, background var(--t-quick) ease;
+}
+.l-range-thumb::-moz-range-thumb:hover {
+  transform: scale(1.15);
+  background: var(--text-bright);
+}
+.l-range-thumb:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
 /* ---- Shared archetype primitives (filter bar, chips, data cards) ----
    Owned centrally so spacing, drawer triggers, chip rows, and phone
    cards stay consistent across every Filter + Results and List page. */
@@ -1460,6 +1549,7 @@ tbody tr[data-row-sel] { cursor: pointer; }
 :where(.l-filterbar, .l-filterbar > .filter-fields) > label > :is(input:not([type="checkbox"]), select) { width: 100%; }
 :where(.l-filterbar, .l-filterbar > .filter-fields) > label:has(> input[type="checkbox"]) { flex: none; flex-direction: row; align-items: center; min-height: var(--control-h); }
 .l-filterbar .region-pick { flex-basis: 10rem; }
+.l-filterbar .l-range-field { flex: 2 1 13rem; }
 .l-filterbar > .btn { margin-left: auto; }
 /* A search box alone keeps its width where there is room, and its button
    stays beside it. */

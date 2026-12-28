@@ -218,7 +218,7 @@ var sectionGroups = map[string][]navGroup{
 	"industry": {
 		{Label: "Production", Hrefs: []string{"/industry/", "/industry/jobs/", "/industry/mining/", "/planner/"}, SubExtra: []string{"/industry/structures/"}},
 		{Label: "Reactions", Hrefs: []string{"/industry/reactions/", "/industry/reactions/plan/"}, SubExtra: []string{"/industry/structures/"}},
-		{Label: "Planetary", Hrefs: []string{"/planets/", "/industry/pi/"}},
+		{Label: "Planetary", Hrefs: []string{"/planets/", "/industry/pi/", "/industry/pi/find/"}},
 		{Label: "Settings", Hrefs: []string{"/industry/structures/"}},
 	},
 	"market": {

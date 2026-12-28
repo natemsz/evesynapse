@@ -60,3 +60,13 @@ func (o Options) Label(value string) string {
 	}
 	return ""
 }
+
+// RangeField is a lowest and a highest value picked on one track (the
+// "range" template part). Lo and Hi are the ones in force, and the two
+// numbers are the form's fields.
+type RangeField struct {
+	Label            string
+	MinName, MaxName string
+	Min, Max, Step   string
+	Lo, Hi           string
+}

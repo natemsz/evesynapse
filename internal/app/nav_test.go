@@ -285,8 +285,8 @@ func TestSectionGroups(t *testing.T) {
 			t.Errorf("industry group tab %d = %+v, want %+v", i, itabs[i], want)
 		}
 	}
-	if len(isub) != 2 || isub[0].Href != "/planets/" || isub[1].Href != "/industry/pi/" || !isub[0].Active {
-		t.Errorf("industry sub-row = %+v, want My Colonies (active) and the PI Planner", isub)
+	if len(isub) != 3 || isub[0].Href != "/planets/" || isub[1].Href != "/industry/pi/" || isub[2].Href != "/industry/pi/find/" || !isub[0].Active {
+		t.Errorf("industry sub-row = %+v, want My Colonies (active), the PI Planner and the Planet Finder", isub)
 	}
 	_, prodSub := sectionTabsGrouped(navLinksFor("industry", "industry_jobs.html", 0, ""), "industry")
 	if len(prodSub) != 5 || prodSub[4].Href != "/industry/structures/" || prodSub[4].Active {
@@ -404,7 +404,7 @@ func TestNavGroupsMirror(t *testing.T) {
 		}{
 			{"Production", []string{"/industry/", "/industry/jobs/", "/industry/mining/", "/planner/"}},
 			{"Reactions", []string{"/industry/reactions/", "/industry/reactions/plan/"}},
-			{"Planetary", []string{"/planets/", "/industry/pi/"}},
+			{"Planetary", []string{"/planets/", "/industry/pi/", "/industry/pi/find/"}},
 			{"Settings", []string{"/industry/structures/"}},
 		}, 2, 0},
 		{"market", "market_tradeideas.html", []struct {

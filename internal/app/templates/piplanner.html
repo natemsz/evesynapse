@@ -9,7 +9,7 @@
 <div class="l-page pi" id="pi-wrap">
 <div class="l-head">
   {{with .Goal.Picker}}<div class="l-head-pick">{{template "charselectormulti" .}}</div>{{end}}
-  <div class="l-head-act"><a class="btn btn-quiet" href="/planets/">My Colonies</a></div>
+  <div class="l-head-act"><a class="btn btn-quiet" href="/industry/pi/find/">Find planets</a><a class="btn btn-quiet" href="/planets/">My Colonies</a></div>
 </div>
 
 {{template "pi-goal" .}}
@@ -193,19 +193,24 @@
       </div>
     </div>
     <label class="pi-check"><input type="checkbox" name="surplus" value="1"{{if .Form.SellSurplus}} checked{{end}}> Sell leftovers</label>
-    <details class="pi-rules">
-      <summary><span class="btn btn-quiet">Schedule, tax and yield</span> <small>{{template "pi-schedule" .}}</small></summary>
-      <div class="pi-fields">
-        <label class="pi-field"><span>Reset extractors</span><select name="reset">{{template "options" .ResetChoice}}</select></label>
-        <label class="pi-field"><span>Collect and deliver</span><select name="haul">{{template "options" .HaulChoice}}</select></label>
-        <label class="pi-field"><span>Customs tax, %</span><input type="number" name="tax" value="{{.Form.TaxPct}}" min="0" max="100" step="0.5" inputmode="decimal"></label>
-        <label class="pi-field"><span>Yield per head per hour</span><input type="number" name="peak" value="{{with .Form.Peak}}{{.}}{{end}}" min="50" step="50" inputmode="numeric" placeholder="Typical"></label>
-      </div>
-      <p class="l-sub">Shorter extractor programs yield more per hour. Leave the yield empty to plan with what extractors typically make in high, low or null security space, or enter the per-hour figure the game shows when you place heads. Extractors on your own colonies use what they measured.</p>
-    </details>
+    <div class="pi-rules"><small>{{template "pi-schedule" .}}</small> <a class="btn btn-quiet" href="#pi-rules" data-open-modal="pi-rules" aria-haspopup="dialog">Schedule, tax and yield</a></div>
     <div class="sheet-foot sheet-only"><button type="submit" class="btn">Plan colonies</button></div>
   </div>
   <p class="pi-says"><small>{{if .Picker}}Start from: <span data-says="mode">{{if .Form.Adapt}}My colonies{{else}}Empty planets{{end}}</span>. {{end}}Buy inputs: <span data-says="buy">{{if .Form.BuyMissing}}Only what I cannot make{{else if .Form.AllowBuy}}When cheaper{{else}}Never{{end}}</span>. {{template "pi-schedule" .}}</small></p>
+  {{/* The shell lifts the window out of this form, so its fields name it. */}}
+  <div class="modal-backdrop" id="pi-rules" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pi-rules-title">
+      <div class="modal-head"><h2 id="pi-rules-title">Schedule, tax and yield</h2><a class="modal-close" href="#pi-goal" data-close-modal autofocus aria-label="Close">×</a></div>
+      <div class="pi-fields">
+        <label class="pi-field"><span>Reset extractors</span><select name="reset" form="pi-goal">{{template "options" .ResetChoice}}</select></label>
+        <label class="pi-field"><span>Collect and deliver</span><select name="haul" form="pi-goal">{{template "options" .HaulChoice}}</select></label>
+        <label class="pi-field"><span>Customs tax, %</span><input type="number" name="tax" form="pi-goal" value="{{.Form.TaxPct}}" min="0" max="100" step="0.5" inputmode="decimal"></label>
+        <label class="pi-field"><span>Yield per head per hour</span><input type="number" name="peak" form="pi-goal" value="{{with .Form.Peak}}{{.}}{{end}}" min="50" step="50" inputmode="numeric" placeholder="Typical"></label>
+      </div>
+      <p class="l-sub">Shorter extractor programs yield more per hour. Leave the yield empty to plan with what extractors typically make in high, low or null security space, or enter the per-hour figure the game shows when you place heads. Extractors on your own colonies use what they measured.</p>
+      <div class="form-actions"><button type="button" class="btn" data-close-modal>Done</button></div>
+    </div>
+  </div>
   {{if $plan}}<p class="pi-changed" id="pi-changed"{{if not .Changed}} hidden{{end}}>The plan below was made with other settings. Press Plan colonies to use these.</p>{{end}}
 </form>
 {{end}}{{end}}

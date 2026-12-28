@@ -120,4 +120,3 @@
 @container page (max-width: 40rem) {
   .pl-map-pic { display: none; }
 }
-.modal.pl-map-modal { width: min(52rem, calc(100vw - 2rem)); max-width: none; }

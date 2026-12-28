@@ -51,6 +51,19 @@ var controlPieces = []Piece{
 		},
 	},
 	{
+		ID: "range", Name: "Range", Group: Controls,
+		Says: "A lowest and a highest value picked on one track, such as a security status, with a number for each. Without JavaScript the numbers stay.",
+		Owns: []string{"l-range", "l-range-field", "l-range-rail", "l-range-fill", "l-range-thumb"},
+		Narrow: []Form{
+			{"", "It takes the width it is given. The numbers stay over the track."},
+		},
+		Marks: []Mark{
+			{`{{template "range" .}}`, "draws it from a module.RangeField: its name, the names of the two fields, the ends, the step and the values in force"},
+			{"data-auto-submit", "on the form: letting go of a thumb applies it, except in the Filters sheet"},
+		},
+		Data: module.RangeField{Label: "Security", MinName: "ex_min", MaxName: "ex_max", Min: "-1.0", Max: "1.0", Step: "0.1", Lo: "-0.4", Hi: "0.5"},
+	},
+	{
 		ID: "group", Name: "Folding group", Group: Controls,
 		Says: "Rows that fold under a heading, in a pane of filters or a pop-up, so a long list opens as its few headings. It is a details element, so it works without JavaScript.",
 		Owns: []string{"l-group"},

@@ -672,7 +672,7 @@ off.
     flip/span fallbacks, never `position: fixed`) so it stays inside the
     page and narrow inspector panes.
   - **Per-module roll-band sliders** (`data-ab-roll-form`,
-    `data-ab-sliders`, `.cs-roll-card`, `.cs-roll-track`,
+    `data-ab-sliders`, `.cs-roll-card`, `.l-range`,
     `contracts.js`, `contracts.css`): unified single-track dual-thumb
     native `<input type="range">` sliders hydrated from the versioned
     roll catalog JSON (`#cs-roll-catalog`), grouped into clean module
@@ -2484,6 +2484,12 @@ With less room: each row's name goes over its chips. On a phone the rows are in 
 - `Many`: on a row: several values can be picked, each with a tick box, and Any is a link
 - `Lead`: on a value: drawn before its name, such as a system's security
 - `over 9 values`: the row scrolls in a box of its own; app.js keeps its place while people pick
+
+**Range** (`/dev/kit/range`). A lowest and a highest value picked on one track, such as a security status, with a number for each. Without JavaScript the numbers stay.
+With less room: it takes the width it is given. The numbers stay over the track.
+
+- `{{template "range" .}}`: draws it from a module.RangeField: its name, the names of the two fields, the ends, the step and the values in force
+- `data-auto-submit`: on the form: letting go of a thumb applies it, except in the Filters sheet
 
 **Folding group** (`/dev/kit/group`). Rows that fold under a heading, in a pane of filters or a pop-up, so a long list opens as its few headings. It is a details element, so it works without JavaScript.
 With less room: it keeps its shape; its rows wrap as they would on their own.

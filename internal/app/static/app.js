@@ -7387,6 +7387,45 @@
     setTimeout(function () { a.setAttribute("href", bare); });
   }, true);
 
+  // --- Ranges --------------------------------------------------
+  // The "range" part: two thumbs on one track, and a number for each. A
+  // thumb stops at the other one. Letting go of one applies an
+  // auto-submit form, as typing a number and leaving it does.
+  function bootRanges(root) {
+    root.querySelectorAll("[data-l-range]").forEach(function (field) {
+      if (field.lRange) return;
+      field.lRange = true;
+      var thumbs = field.querySelectorAll('input[type="range"]'), numbers = field.querySelectorAll('input[type="number"]');
+      var min = Number(thumbs[0].min), max = Number(thumbs[0].max), digits = (thumbs[0].step.split(".")[1] || "").length;
+      function draw() {
+        thumbs.forEach(function (t, i) {
+          field.style.setProperty(i ? "--max" : "--min", (Number(t.value) - min) / (max - min) * 100 + "%");
+        });
+        thumbs[0].classList.toggle("is-front", Number(thumbs[0].value) > (min + max) / 2);
+      }
+      function put(i, value) {
+        var other = Number(thumbs[1 - i].value);
+        value = Math.min(max, Math.max(min, isNaN(value) ? (i ? max : min) : value));
+        value = i ? Math.max(value, other) : Math.min(value, other);
+        thumbs[i].value = value;
+        numbers[i].value = value.toFixed(digits);
+        draw();
+      }
+      function apply() {
+        var form = numbers[0].form;
+        if (form && form.hasAttribute("data-auto-submit") && !field.closest(".filter-fields.as-sheet")) form.requestSubmit();
+      }
+      [0, 1].forEach(function (i) {
+        thumbs[i].addEventListener("input", function () { put(i, Number(thumbs[i].value)); });
+        numbers[i].addEventListener("change", function () { put(i, numbers[i].value === "" ? NaN : Number(numbers[i].value)); apply(); });
+        thumbs[i].addEventListener("change", apply);
+      });
+      draw();
+    });
+  }
+  bootRanges(document);
+  window.EveSynapseContent.onReady(bootRanges);
+
   // Auto-submit GET filter forms when a select or checkbox changes so
   // switching Rank by, ISK floor, Hub-only, or Sale mode updates right away.
   document.addEventListener("change", function (e) {

@@ -626,8 +626,8 @@
     var field = container.closest("[data-roll-field]");
     if (!field) return;
     var attrId = Number(field.getAttribute("data-roll-field"));
-    var minInput = container.querySelector(".cs-rollslider-min");
-    var maxInput = container.querySelector(".cs-rollslider-max");
+    var minInput = container.querySelector(".l-range-thumb-min");
+    var maxInput = container.querySelector(".l-range-thumb-max");
     var minNum = document.getElementById("cs-rollmin-" + attrId);
     var maxNum = document.getElementById("cs-rollmax-" + attrId);
     var minReadout = field.querySelector('[data-readout-for="cs-rollmin-' + attrId + '"]');
@@ -681,7 +681,7 @@
     var field = container.closest("[data-roll-field]");
     if (!field) return;
     var attrId = Number(field.getAttribute("data-roll-field"));
-    var minInput = container.querySelector(".cs-rollslider-min");
+    var minInput = container.querySelector(".l-range-thumb-min");
     var minNum = document.getElementById("cs-rollmin-" + attrId);
 
     container.querySelectorAll(".cs-roll-mark").forEach(function (mark) {

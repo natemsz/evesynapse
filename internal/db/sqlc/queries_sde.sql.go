@@ -2027,6 +2027,57 @@ func (q *Queries) ListMarketGroupParentIDs(ctx context.Context) ([]int64, error)
 	return items, nil
 }
 
+const listPIPlanetCounts = `-- name: ListPIPlanetCounts :many
+SELECT s.system_id, s.name, s.security, s.region_id, COALESCE(r.name, '') AS region_name,
+       c.type_id, count(*)::int AS planets
+FROM sde_celestials c
+JOIN sde_systems s ON s.system_id = c.system_id
+LEFT JOIN sde_regions r ON r.region_id = s.region_id
+WHERE c.type_id IN (11, 12, 13, 2014, 2015, 2016, 2017, 2063)
+GROUP BY s.system_id, s.name, s.security, s.region_id, r.name, c.type_id
+ORDER BY s.system_id
+`
+
+type ListPIPlanetCountsRow struct {
+	SystemID   int64   `json:"system_id"`
+	Name       string  `json:"name"`
+	Security   float64 `json:"security"`
+	RegionID   int64   `json:"region_id"`
+	RegionName string  `json:"region_name"`
+	TypeID     int64   `json:"type_id"`
+	Planets    int32   `json:"planets"`
+}
+
+// Every system's planets counted by type, for the planet finder. One row a
+// system and planet type.
+func (q *Queries) ListPIPlanetCounts(ctx context.Context) ([]ListPIPlanetCountsRow, error) {
+	rows, err := q.db.Query(ctx, listPIPlanetCounts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPIPlanetCountsRow
+	for rows.Next() {
+		var i ListPIPlanetCountsRow
+		if err := rows.Scan(
+			&i.SystemID,
+			&i.Name,
+			&i.Security,
+			&i.RegionID,
+			&i.RegionName,
+			&i.TypeID,
+			&i.Planets,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPIPlanetsByID = `-- name: ListPIPlanetsByID :many
 SELECT c.item_id, c.system_id, c.name, c.type_id, c.radius,
        COALESCE(s.name, '') AS system_name, COALESCE(s.security, 0)::float8 AS security

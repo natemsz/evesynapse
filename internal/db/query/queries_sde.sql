@@ -1151,6 +1151,18 @@ WHERE c.type_id IN (11, 12, 13, 2014, 2015, 2016, 2017, 2063)
 ORDER BY n.jumps, s.name, c.name
 LIMIT sqlc.arg(row_limit)::int;
 
+-- name: ListPIPlanetCounts :many
+-- Every system's planets counted by type, for the planet finder. One row a
+-- system and planet type.
+SELECT s.system_id, s.name, s.security, s.region_id, COALESCE(r.name, '') AS region_name,
+       c.type_id, count(*)::int AS planets
+FROM sde_celestials c
+JOIN sde_systems s ON s.system_id = c.system_id
+LEFT JOIN sde_regions r ON r.region_id = s.region_id
+WHERE c.type_id IN (11, 12, 13, 2014, 2015, 2016, 2017, 2063)
+GROUP BY s.system_id, s.name, s.security, s.region_id, r.name, c.type_id
+ORDER BY s.system_id;
+
 -- name: ListPIPlanetsByID :many
 -- Planet shape (type and radius) for known planet ids: owned colonies.
 SELECT c.item_id, c.system_id, c.name, c.type_id, c.radius,

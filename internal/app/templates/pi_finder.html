@@ -1,0 +1,74 @@
+{{define "title"}}Planet Finder{{end}}
+{{define "pagetitle"}}<h1><span class="gt">Planet Finder</span></h1>{{end}}
+{{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
+{{define "content"}}{{with .Finder}}{{$q := .Q}}
+<div class="l-page pi">
+<form method="get" action="/industry/pi/find/" class="l-panel l-focus l-filterbar pf-form" data-auto-submit>
+  <label class="pf-wide"><small>Near system</small>
+    <span class="searchwrap">
+      <input type="search" name="home" id="pf-home" value="{{$q.Home}}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="pf-home-suggest" aria-autocomplete="list" data-suggest="/industry/pi/systems" placeholder="Anywhere">
+      <ul class="suggest" id="pf-home-suggest" role="listbox" hidden></ul>
+    </span>
+  </label>
+  <label><small>Range</small><select name="jumps"{{if not $q.Home}} disabled{{end}}>{{template "options" .JumpChoice}}</select></label>
+  {{template "filter-toggle" "pf-filters"}}
+  <div class="filter-fields" id="pf-filters" data-narrow="sheet" data-sheet-title="Planet filters">
+    <label class="pf-wide"><small>To make</small>
+      <select name="product"><option value="">Anything</option>
+        {{range .Products}}<optgroup label="{{.Label}}">{{template "options" .Opts}}</optgroup>{{end}}
+      </select>
+    </label>
+    {{if $q.Product}}<label><small>Its planets</small><select name="apart">{{template "options" .ApartChoice}}</select></label>{{end}}
+    {{template "range" .Security}}
+    <label><input type="checkbox" name="wh" value="1"{{if $q.Wormholes}} checked{{end}}> <small>Wormhole systems</small></label>
+    {{template "sheet-apply" "Find planets"}}
+  </div>
+  <button class="btn" type="submit">Find</button>
+</form>
+
+{{if .Error}}<p class="err">{{.Error}}</p>{{else}}
+<div class="l-grid">
+<section class="s8 l-panel" id="pf-list">
+  <h2>{{if $q.Product}}Where to make {{$q.Product}}{{else}}Systems and their planets{{end}}</h2>
+  <p class="l-sub">{{battleNum .Count}} {{if eq .Count 1}}system{{else}}systems{{end}} {{.Where}}{{if $q.Home}}, the nearest first{{else}}, the ones with the most planets first{{end}}.</p>
+  {{if .Rows}}<div class="tw">
+  <table class="pf-table" data-narrow="cards">
+    <thead><tr><th data-col="title">System</th>{{if $q.Home}}<th class="num" data-col="figure">Jumps</th>{{end}}<th>Planets</th><th>{{if $q.Product}}Plan{{else}}Can make{{end}}</th></tr></thead>
+    <tbody>{{range .Rows}}
+      <tr>
+        <td>{{secBadge .SecText .SecTier}} {{systemLink .ID .Name}}{{mapJump .ID .Name}} <small>{{regionLink .RegionID .Region}}</small></td>
+        {{if $q.Home}}<td class="num">{{.Jumps}}</td>{{end}}
+        <td>{{template "pf-chips" .Planets}}{{range .With}}<div class="pf-with"><small>with</small> {{secBadge .SecText .SecTier}} {{systemLink .ID .Name}} <small>{{.Jumps}}</small> {{template "pf-chips" .Planets}}</div>{{end}}</td>
+        <td>{{if .PlanHref}}<a href="{{.PlanHref}}">Plan colonies</a>{{else}}<a href="{{.Alone}}">{{.Makes}} {{if eq .Makes 1}}product{{else}}products{{end}}</a>{{end}}</td>
+      </tr>{{end}}
+    </tbody>
+  </table>
+  </div>
+  {{template "pager" .Pager}}
+  {{else}}<p>{{if $q.Product}}No system here has the planets for it. Allow its planets to be further apart, or widen the range or the security.{{else}}No system fits these filters.{{end}}</p>{{end}}
+</section>
+
+<div class="s4 l-stack">
+{{if $q.Product}}
+<section class="l-panel">
+  <div class="l-panel-head"><h2>What it needs</h2><a class="btn btn-quiet small" href="{{.ClearHref}}">Any product</a></div>
+  <dl class="pf-needs">{{range .Needs}}<div><dt>{{.Raw}}</dt><dd>{{template "pf-chips" .Planets}}</dd></div>{{end}}</dl>
+  <p class="l-sub">One planet type for each. P4 products also need a Barren or Temperate planet for their factory.</p>
+</section>
+{{else}}
+<section class="l-panel">
+  <h2>What these planets can make</h2>
+  <p class="l-sub">{{if $q.Home}}From all the planets found {{.Where}} together. Pick one to see where.{{else}}Name a system to see what is possible around it, or pick a product to see where it can be made.{{end}}</p>
+  {{range $i, $t := .Tiers}}<details class="l-group"{{if or $q.Home (lt $i 2)}} open{{end}}>
+    <summary><h3>{{.Name}}</h3> <small>{{len .Products}} of {{.Of}}</small></summary>
+    {{if .Products}}<div class="fchips pf-products">{{range .Products}}<a class="fchip" href="{{.Href}}">{{.Label}}</a>{{end}}</div>{{else}}<p class="l-sub">None of them.</p>{{end}}
+  </details>{{end}}
+</section>
+{{end}}
+</div>
+</div>
+{{end}}
+</div>
+{{end}}{{end}}
+
+{{define "pf-chips"}}<span class="pf-chips">{{range .}}<span class="pf-chip{{if .Off}} off{{end}}"><i class="pi-dot pi-pt-{{.Key}}" aria-hidden="true"></i>{{.Type}}{{if .Count}} <b>{{.Count}}</b>{{end}}</span>{{end}}</span>{{end}}

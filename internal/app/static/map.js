@@ -1465,7 +1465,7 @@
       if (webgl === (ctx !== plain)) return;
       var size = [face.width, face.height];
       if (webgl) {
-        var under = root.createElement("canvas"), pen = window.MapGL && window.MapGL(under, function () { drawWith(false); }, schedule);
+        var under = root.createElement("canvas"), pen = window.MapGL && window.MapGL(under, function () { drawAllWith(false); }, schedule);
         if (webglPref) webglPref.checked = !!pen;
         if (!pen) {
           if (webglPref) {
@@ -1490,6 +1490,11 @@
       face.height = size[1];
       pathCache = {};
       if (fitted) schedule();
+    }
+    // The same for the solar system that is open over it.
+    function drawAllWith(webgl) {
+      drawWith(webgl);
+      if (solar.map) solar.map.drawWith(webgl);
     }
     function schedule() { if (!raf) raf = requestAnimationFrame(draw); }
 
@@ -4611,8 +4616,11 @@
       clearTimeout(hintTimer);
       hintTimer = setTimeout(function () { hintEl.hidden = true; }, 3200);
     }
+    // Set when the reader leaves the page. What was still under way, a
+    // timer or a file, must not write this map's address on the next one.
+    var gone = false;
     function syncURL() {
-      if (compact) return;
+      if (compact || gone) return;
       // Not before the first draw has read the URL (restore): the
       // layers can arrive first, and would wipe what it asked for.
       if (!fitted || !window.history || !history.replaceState) return;
@@ -7351,8 +7359,7 @@
       webglPref.checked = webglOn;
       webglPref.addEventListener("change", function () {
         try { localStorage.setItem(RENDERER_KEY, webglPref.checked ? "webgl" : "canvas"); } catch (e) { /* private mode */ }
-        drawWith(webglPref.checked);
-        if (solar.map) solar.map.drawWith(webglPref.checked);
+        drawAllWith(webglPref.checked);
       });
     }
     drawWith(webglOn);
@@ -7493,6 +7500,8 @@
     }
 
     function teardown() {
+      gone = true;
+      solar.want = -1;
       drawWith(false);
       clearTimeout(spin.timer);
       feedStop();

@@ -358,7 +358,7 @@
     var from = document.querySelector("[data-system-map]");
     // The still is a canvas; the other draws with WebGL (mapgl.js).
     return Promise.all((small ? ["data-map-script"] : ["data-map-gl", "data-map-script"]).map(function (a) { return loadScript(from.getAttribute(a)); })).then(function () {
-      if (host.querySelector(".sm")) return;
+      if (!host.isConnected || host.querySelector(".sm")) return; // left the page, or drawn already
       host.textContent = "";
       var sys = JSON.parse(from.getAttribute("data-system-map"));
       if (small && sys.planets) sys.gates = null;

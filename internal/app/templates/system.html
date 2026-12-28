@@ -174,7 +174,7 @@
       <h2 id="system-map-title">{{.Name}} map</h2>
       <button class="modal-close" type="button" data-close-modal aria-label="Close">×</button>
     </div>
-    <div data-system-map="{{.Map}}" data-map-script="/static/systemmap.js?v={{$.AssetVersion}}"><p class="pl-empty" role="status">Loading the map…</p></div>
+    <div data-system-map="{{.Map}}" data-map-gl="/static/mapgl.js?v={{$.AssetVersion}}" data-map-script="/static/systemmap.js?v={{$.AssetVersion}}"><p class="pl-empty" role="status">Loading the map…</p></div>
   </section>
 </div>
 {{end}}

@@ -97,23 +97,21 @@
   }
   // System names are rationed by zoom tier, f the multiple of
   // the fit zoom: at 0 the region names are the picture and no
-  // system is named; at 1 a few regions fill the view and only
-  // the prominent systems in view are named, capped so the tier
+  // system is named; at 1 a few regions fill the view and names keep
+  // apart (labelRoom), the prominent systems first, so the tier
   // stays readable however dense the cluster; at 2 a single
   // region or less fills the view and every system in view is
   // named. A pure function of the view's scale: the tier changes
   // with the same redraw that settles the picture, never mid-way
   // through a separate pass.
-  var LABEL_MID_CAP = 120;
   function labelTier(f) {
     return f <= 6 ? 0 : f <= 24 ? 1 : 2;
   }
-  // midTierLabels picks the middle tier's names: the candidates
-  // arrive in label precedence order (best first), so the cap
-  // simply keeps the front of the line.
-  function midTierLabels(cands, cap) {
-    return cands.length > cap ? cands.slice(0, cap) : cands;
-  }
+  // labelRoom is the clear space, in pixels, a system's name keeps on
+  // each side in the middle tier: wide where the tier starts, none where
+  // it ends. The zoom alone sets it, so the same names win wherever the
+  // view is dragged.
+  function labelRoom(f) { return Math.max(0, 26 * (1 - Math.log(f / 6) / Math.log(4))); }
   // boxesOverlap is the label collision rule: the box x, y, w, h
   // against a placed box [x, y, w, h]. Edges that merely touch
   // do not collide.
@@ -151,69 +149,91 @@
   // --- Sovereignty territory: field and outlines ---
   // territoryField: who holds each cell of a grid over bounds b
   // ([x0, y0, x1, y1], gw cells across). Every source (flat arrays:
-  // owner o, position x/y, spread s) casts a Gaussian of its own
-  // width; each cell keeps its strongest holder and the runner-up, so
-  // borders can be traced where the two are equal.
-  function territoryField(src, b, gw) {
+  // owner o, position x/y, strength w) pulls on the land around it,
+  // less by the square of the distance (counted in units) and not at
+  // all past reach. What an owner's sources pull adds up, so its
+  // systems hold the space between them as one body, a big holding
+  // reaches farther than a lone system, and close by a system still
+  // wins its own ground. Each cell keeps its strongest holder and how
+  // hard the runner-up pulls: the border runs where the two are equal.
+  var TERRITORY_CORE = 0.05;
+  function territoryField(src, b, gw, unit, reach) {
     var cell = (b[2] - b[0]) / gw, gh = Math.max(1, Math.ceil((b[3] - b[1]) / cell)), N = gw * gh;
-    var best = new Float32Array(N), second = new Float32Array(N);
-    var who = new Int32Array(N).fill(-1), who2 = new Int32Array(N).fill(-1);
-    var acc = new Float32Array(N), boxes = {};
-    // The Gaussian as a table: the inner loop runs tens of millions
-    // of times on a big map, and a table read beats Math.exp.
-    var lut = new Float32Array(1025);
-    for (var li = 0; li <= 1024; li++) lut[li] = Math.exp(-li / 128);
+    var best = new Float32Array(N), second = new Float32Array(N), acc = new Float32Array(N);
+    var who = new Int32Array(N).fill(-1);
+    var per = cell * cell / (unit * unit), end = 1 / (TERRITORY_CORE + reach * reach);
+    reach *= unit / cell;
     var byOwner = {};
     for (var n = 0; n < src.o.length; n++) (byOwner[src.o[n]] = byOwner[src.o[n]] || []).push(n);
     Object.keys(byOwner).forEach(function (ok) {
-      var o = +ok, list = byOwner[ok], x0 = gw, y0 = gh, x1 = -1, y1 = -1, x, y, q;
-      list.forEach(function (n) {
-        var sx = src.x[n], sy = src.y[n], s = src.s[n], lutK = 128 / (2 * s * s), reach = Math.ceil(2.4 * s / cell);
-        var cx = Math.floor((sx - b[0]) / cell), cy = Math.floor((sy - b[1]) / cell);
-        var ax = Math.max(0, cx - reach), bx = Math.min(gw - 1, cx + reach);
-        var ay = Math.max(0, cy - reach), by = Math.min(gh - 1, cy + reach);
-        if (ax > bx || ay > by) return;
-        if (ax < x0) x0 = ax; if (ay < y0) y0 = ay; if (bx > x1) x1 = bx; if (by > y1) y1 = by;
+      var x0 = gw, y0 = gh, x1 = -1, y1 = -1, x, y, q;
+      byOwner[ok].forEach(function (n) {
+        var cx = (src.x[n] - b[0]) / cell - 0.5, cy = (src.y[n] - b[1]) / cell - 0.5, w = src.w[n];
+        var ay = Math.max(0, Math.ceil(cy - reach)), by = Math.min(gh - 1, Math.floor(cy + reach));
+        if (ay < y0) y0 = ay; if (by > y1) y1 = by;
         for (y = ay; y <= by; y++) {
-          var dy = b[1] + (y + 0.5) * cell - sy, dy2 = dy * dy, row = y * gw;
-          for (x = ax; x <= bx; x++) {
-            var dx = b[0] + (x + 0.5) * cell - sx, l = ((dx * dx + dy2) * lutK) | 0;
-            acc[row + x] += lut[l > 1024 ? 1024 : l];
-          }
+          var dy2 = (y - cy) * (y - cy), half = Math.sqrt(reach * reach - dy2), row = y * gw;
+          var ax = Math.max(0, Math.ceil(cx - half)), bx = Math.min(gw - 1, Math.floor(cx + half));
+          if (ax < x0) x0 = ax; if (bx > x1) x1 = bx;
+          for (x = ax; x <= bx; x++) acc[row + x] += w * (1 / (TERRITORY_CORE + per * ((x - cx) * (x - cx) + dy2)) - end);
         }
       });
-      if (x1 < 0) return;
-      boxes[o] = [x0, y0, x1, y1];
       for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) {
         q = y * gw + x;
         var v = acc[q];
-        if (v > best[q]) { second[q] = best[q]; who2[q] = who[q]; best[q] = v; who[q] = o; }
-        else if (v > second[q]) { second[q] = v; who2[q] = o; }
+        if (v > best[q]) { second[q] = best[q]; best[q] = v; who[q] = +ok; }
+        else if (v > second[q]) second[q] = v;
         acc[q] = 0;
       }
     });
-    return { gw: gw, gh: gh, cell: cell, x0: b[0], y0: b[1], best: best, second: second, who: who, who2: who2, boxes: boxes };
+    return { gw: gw, gh: gh, cell: cell, x0: b[0], y0: b[1], best: best, second: second, who: who };
+  }
+  // territoryLead: how far holder o is ahead in cell q, below zero where
+  // it does not have it: as far behind as the one that leads is ahead, so
+  // both sides of a border put it in the same place.
+  function territoryLead(F, floor, q, o) {
+    if (q < 0) return -floor;
+    var lead = Math.min(F.best[q] - floor, F.best[q] - F.second[q]);
+    return F.who[q] === o ? lead : -Math.abs(lead);
+  }
+  // territoryPieces: the pieces the land falls into, numbered from 1:
+  // cells of one holder that touch, where it leads. Cells that touch at
+  // a corner join where the outline does.
+  function territoryPieces(F, floor) {
+    var gw = F.gw, N = F.who.length, piece = new Int32Array(N), last = 0;
+    for (var from = 0; from < N; from++) {
+      if (piece[from] || !(territoryLead(F, floor, from, F.who[from]) > 0)) continue;
+      var todo = [from], o = F.who[from];
+      piece[from] = ++last;
+      while (todo.length) {
+        var q = todo.pop(), x = q % gw;
+        for (var dy = -gw; dy <= gw; dy += gw) for (var dx = x ? -1 : 0; dx <= (x < gw - 1 ? 1 : 0); dx++) {
+          var t = q + dy + dx;
+          if (t < 0 || t >= N || piece[t] || !(territoryLead(F, floor, t, o) > 0)) continue;
+          if (dx && dy && !(territoryLead(F, floor, q, o) + territoryLead(F, floor, t, o) + territoryLead(F, floor, q + dx, o) + territoryLead(F, floor, q + dy, o) > 0)) continue;
+          piece[t] = last;
+          todo.push(t);
+        }
+      }
+    }
+    return piece;
   }
   // territoryOutlines: every holder's land as closed outlines in world
   // units, by holder. Traced (marching squares) where a holder's lead
   // over the runner-up, or its strength over floor, crosses zero, the
   // crossing placed between cell centres by the values, then rounded
-  // once (Chaikin): smooth at any zoom, with no grid steps. One pass
+  // twice (Chaikin): smooth at any zoom, with no grid steps. One pass
   // over the grid serves every holder; a square is looked at only for
-  // the holders of its corners, the only ones that can lead there.
+  // the holders of its corners, the only ones that can lead there. Where
+  // three or more borders come together they share one point (meet), which
+  // the rounding keeps, so no gap opens between them.
   function territoryOutlines(F, floor) {
-    var gw = F.gw, gh = F.gh, who = F.who, who2 = F.who2, best = F.best, second = F.second;
+    var gw = F.gw, gh = F.gh, who = F.who;
     // Edge ids: horizontal (x,y)-(x+1,y) is 2*((y+1)*W+(x+1)),
     // vertical (x,y)-(x,y+1) the same plus one; W spans the grid and
     // the ring of empty cells around it.
-    var W = gw + 2, st = {};
-    function g(q, o) {
-      if (q < 0) return -1;
-      var bv = best[q];
-      if (who[q] === o) return Math.min(bv - floor, bv - second[q]);
-      if (who2[q] === o) return -(bv - second[q]);
-      return -Math.max(bv, 0.05);
-    }
+    var W = gw + 2, st = {}, met = 0;
+    function g(q, o) { return territoryLead(F, floor, q, o); }
     function at(x, y) { return x >= 0 && y >= 0 && x < gw && y < gh ? y * gw + x : -1; }
     function edge(s, x, y, vert, ga, gb) {
       var id = 2 * ((y + 1) * W + (x + 1)) + (vert ? 1 : 0);
@@ -223,13 +243,38 @@
       }
       return id;
     }
-    function seg(s, a, b) {
+    // meet: the point where the borders in a square come together, the
+    // middle of where they enter it; none where a holder's land joins
+    // across a diagonal and parts the others.
+    function meet(x, y, qs) {
+      var lead = qs.map(function (q) { return territoryLead(F, floor, q, who[q]); });
+      if (Math.min.apply(null, lead) <= 0) return null;
+      var px = 0, py = 0, n = 0;
+      for (var e = 0; e < 4; e++) {
+        var f = (e + 1) % 4, t = lead[e] / (lead[e] + lead[f]);
+        if (who[qs[e]] === who[qs[f]]) continue;
+        px += [t, 1, 1 - t, 0][e];
+        py += [0, t, 1, 1 - t][e];
+        n++;
+      }
+      if ([0, 1].some(function (c) {
+        var o = who[qs[c]];
+        return o === who[qs[c + 2]] && qs.reduce(function (sum, q) { return sum + g(q, o); }, 0) > 0;
+      })) return null;
+      return [F.x0 + (x + px / n + 0.5) * F.cell, F.y0 + (y + py / n + 0.5) * F.cell, true];
+    }
+    function seg(s, a, b, by) {
+      if (by) {
+        s.pts[--met] = by;
+        seg(s, a, met);
+        a = met;
+      }
       s.segs.push(a, b);
       var n = s.segs.length / 2 - 1;
       (s.ends[a] = s.ends[a] || []).push(n);
       (s.ends[b] = s.ends[b] || []).push(n);
     }
-    function trace(o, x, y, qa, qb, qc, qd) {
+    function trace(o, x, y, qa, qb, qc, qd, by) {
       var a = g(qa, o), b = g(qb, o), c = g(qc, o), d = g(qd, o);
       var k = (a > 0 ? 8 : 0) | (b > 0 ? 4 : 0) | (c > 0 ? 2 : 0) | (d > 0 ? 1 : 0);
       if (k === 0 || k === 15) return;
@@ -241,14 +286,14 @@
       var B = k === 4 || k === 11 || k === 3 || k === 12 || k === 7 || k === 8 ? -1 : edge(s, x, y + 1, false, d, c);
       var L = k === 2 || k === 13 || k === 4 || k === 11 || k === 6 || k === 9 ? -1 : edge(s, x, y, true, a, d);
       switch (k) {
-        case 1: case 14: seg(s, L, B); break;
-        case 2: case 13: seg(s, B, R); break;
-        case 3: case 12: seg(s, L, R); break;
-        case 4: case 11: seg(s, T, R); break;
-        case 6: case 9: seg(s, T, B); break;
-        case 7: case 8: seg(s, L, T); break;
-        case 5: if (mid) { seg(s, L, T); seg(s, B, R); } else { seg(s, T, R); seg(s, L, B); } break;
-        case 10: if (mid) { seg(s, T, R); seg(s, L, B); } else { seg(s, L, T); seg(s, B, R); } break;
+        case 1: case 14: seg(s, L, B, by); break;
+        case 2: case 13: seg(s, B, R, by); break;
+        case 3: case 12: seg(s, L, R, by); break;
+        case 4: case 11: seg(s, T, R, by); break;
+        case 6: case 9: seg(s, T, B, by); break;
+        case 7: case 8: seg(s, L, T, by); break;
+        case 5: if (mid) { seg(s, L, T, by); seg(s, B, R, by); } else { seg(s, T, R, by); seg(s, L, B, by); } break;
+        case 10: if (mid) { seg(s, T, R, by); seg(s, L, B, by); } else { seg(s, L, T, by); seg(s, B, R, by); } break;
       }
     }
     for (var y = -1; y < gh; y++) {
@@ -256,10 +301,11 @@
         var qa = at(x, y), qb = at(x + 1, y), qc = at(x + 1, y + 1), qd = at(x, y + 1);
         var wa = qa < 0 ? -1 : who[qa], wb = qb < 0 ? -1 : who[qb], wc = qc < 0 ? -1 : who[qc], wd = qd < 0 ? -1 : who[qd];
         if (wa < 0 && wb < 0 && wc < 0 && wd < 0) continue;
-        if (wa >= 0) trace(wa, x, y, qa, qb, qc, qd);
-        if (wb >= 0 && wb !== wa) trace(wb, x, y, qa, qb, qc, qd);
-        if (wc >= 0 && wc !== wa && wc !== wb) trace(wc, x, y, qa, qb, qc, qd);
-        if (wd >= 0 && wd !== wa && wd !== wb && wd !== wc) trace(wd, x, y, qa, qb, qc, qd);
+        var by = wa >= 0 && wb >= 0 && wc >= 0 && wd >= 0 && (wa !== wb) + (wb !== wc) + (wc !== wd) + (wd !== wa) > 2 ? meet(x, y, [qa, qb, qc, qd]) : null;
+        if (wa >= 0) trace(wa, x, y, qa, qb, qc, qd, by);
+        if (wb >= 0 && wb !== wa) trace(wb, x, y, qa, qb, qc, qd, by);
+        if (wc >= 0 && wc !== wa && wc !== wb) trace(wc, x, y, qa, qb, qc, qd, by);
+        if (wd >= 0 && wd !== wa && wd !== wb && wd !== wc) trace(wd, x, y, qa, qb, qc, qd, by);
       }
     }
     // Chain each holder's segments into closed loops, then round them.
@@ -279,10 +325,15 @@
           cur = segs[2 * nx] === cur ? segs[2 * nx + 1] : segs[2 * nx];
         }
         if (loop.length < 3) continue;
-        var sm = [];
-        for (var i = 0; i < loop.length; i++) {
-          var p = s.pts[loop[i]], q = s.pts[loop[(i + 1) % loop.length]];
-          sm.push([0.75 * p[0] + 0.25 * q[0], 0.75 * p[1] + 0.25 * q[1]], [0.25 * p[0] + 0.75 * q[0], 0.25 * p[1] + 0.75 * q[1]]);
+        var sm = loop.map(function (id) { return s.pts[id]; });
+        for (var pass = 0; pass < 2; pass++) {
+          var rough = sm;
+          sm = [];
+          for (var i = 0; i < rough.length; i++) {
+            var p = rough[i], q = rough[(i + 1) % rough.length];
+            if (p[2]) sm.push(p);
+            sm.push([0.75 * p[0] + 0.25 * q[0], 0.75 * p[1] + 0.25 * q[1]], [0.25 * p[0] + 0.75 * q[0], 0.25 * p[1] + 0.75 * q[1]]);
+          }
         }
         loops.push(sm);
       }
@@ -1056,11 +1107,14 @@
   // Stub length past a region's edge system, in region-frame units.
   var STUB = 70;
 
-  function mount(el, P) {
+  function mount(el, P, ownURL) {
     var G = prepare(P), S = P.sys;
     var stage = el.querySelector(".map-stage");
     var canvas = el.querySelector(".map-canvas");
-    var ctx = canvas.getContext("2d");
+    // The map draws on this canvas, or with WebGL on one of its own under
+    // it (mapgl.js), whose pen takes the same calls. This one stays on top
+    // for the pointer and the keys either way (drawWith).
+    var plain = canvas.getContext("2d"), ctx = plain, face = canvas;
     var statusEl = el.querySelector(".map-status");
     var hintEl = el.querySelector(".map-hint");
     var card = el.querySelector(".map-card");
@@ -1199,9 +1253,9 @@
     // rgbOf normalizes any CSS color to [r, g, b] through the
     // canvas's own parser.
     function rgbOf(c) {
-      ctx.fillStyle = "#000";
-      ctx.fillStyle = c;
-      var v = ctx.fillStyle;
+      plain.fillStyle = "#000";
+      plain.fillStyle = c;
+      var v = plain.fillStyle;
       if (v.charAt(0) === "#") return [parseInt(v.substr(1, 2), 16), parseInt(v.substr(3, 2), 16), parseInt(v.substr(5, 2), 16)];
       var m = v.match(/[\d.]+/g) || [0, 0, 0];
       return [+m[0], +m[1], +m[2]];
@@ -1228,16 +1282,34 @@
       var bb = uBounds(region);
       return [bb[0] - STUB - 30, bb[1] - STUB - 30, bb[2] + STUB + 30, bb[3] + STUB + 30];
     }
-    function fitK() {
+    function fitOn(w, h) {
       var b = viewBounds();
       var bw = Math.max(b[2] - b[0], 1), bh = Math.max(b[3] - b[1], 1);
-      return Math.min(cw / bw, ch / bh) * 0.92;
+      return Math.min(w / bw, h / bh) * 0.92;
+    }
+    function fitK() { return fitOn(cw, ch); }
+    // closeness: the zoom what is named and how large it is drawn go by,
+    // counted on the stage a full HD page has. Up to that it is the
+    // multiple of the fit zoom; a larger stage, as in full screen, has
+    // room for more at the same multiple.
+    var PAGE_STAGE = [1600, 730];
+    function closeness() { return cam.k / fitOn(Math.min(cw, PAGE_STAGE[0]), Math.min(ch, PAGE_STAGE[1])); }
+    // framed: what the view was fitted to, as a function giving its centre
+    // and zoom, so another stage size can fit it again (resize). Null once
+    // the reader pans or zooms.
+    var framed = null;
+    function frame(view, dur) {
+      var v = view();
+      if (!v) return;
+      flyTo(v.x, v.y, v.k, dur);
+      framed = view;
     }
     function fit() {
       var b = viewBounds();
       cam.x = (b[0] + b[2]) / 2;
       cam.y = (b[1] + b[3]) / 2;
       cam.k = fitK();
+      framed = whole;
     }
     function minK() { return fitK() * (mode === "universe" ? 0.6 : 0.5); }
     function maxK() { return fitK() * (mode === "universe" ? 60 : 8); }
@@ -1257,9 +1329,9 @@
     // hop (log zoom) pulls the camera back midway, so a long flight
     // shows where it is going.
     function flyTo(x, y, k, dur, hop) {
-      wheelZ = null;
+      wheelZ = framed = null;
       k = clampK(k);
-      if (still || !cw) { anim = null; cam.x = x; cam.y = y; cam.k = k; schedule(); return; }
+      if (still || !cw) { anim = null; cam.x = x; cam.y = y; cam.k = k; syncURL(); schedule(); return; }
       anim = { kind: "fly", t0: performance.now(), dur: dur || 320, hop: hop || 0,
         x0: cam.x, y0: cam.y, l0: Math.log(cam.k), x1: x, y1: y, l1: Math.log(k) };
       schedule();
@@ -1276,6 +1348,7 @@
     // Scale about a screen point: the world point under it stays.
     function setZoomAt(px, py, k) {
       var before = toWorld(px, py);
+      framed = null;
       cam.k = clampK(k);
       var after = toWorld(px, py);
       cam.x += before[0] - after[0];
@@ -1337,21 +1410,21 @@
       // In 3D the web moves every frame: built fresh, never kept.
       var key = V3 ? "" : mode === "universe" ? (projOn ? "up" : "u") : "r" + region + (projOn ? "p" : "t");
       if (key && pathCache[key]) return pathCache[key];
-      var intra = new Path2D(), inter = new Path2D(), stubs = new Path2D();
+      var intra = newPath(), inter = newPath(), stubs = newPath();
       var web = null;
       var i, a, b;
       if (mode === "universe") {
         // The web, batched by line class (gateBatch): solid
         // in-region jumps, then the dashed border crossings,
         // each in its lower end's security color.
-        // In 3D with depth showing, one set per depth slice, a gate
-        // in the slice of its nearer end.
-        var DBw = V3 && D3 && !focus3() && !sel3() ? D3.band : null;
+        // In 3D with depth showing, one set per two depth slices, a
+        // gate in the slice of its nearer end.
+        var DBw = V3 && D3 && D3.on ? D3.band : null;
         web = [];
-        for (i = 0; i < (DBw ? 24 : 6); i++) web.push(new Path2D());
+        for (i = 0; i < (DBw ? 3 * SLICES3 : 6); i++) web.push(newPath());
         for (i = 0; i < P.gates.length; i += 2) {
           a = P.gates[i]; b = P.gates[i + 1];
-          var p = web[(DBw ? Math.min(DBw[a], DBw[b]) * 6 : 0) + gateBatch(S.s[a], S.s[b], S.r[a], S.r[b])];
+          var p = web[(DBw ? (Math.min(DBw[a], DBw[b]) >> 1) * 6 : 0) + gateBatch(S.s[a], S.s[b], S.r[a], S.r[b])];
           p.moveTo(wx(a), wy(a));
           p.lineTo(wx(b), wy(b));
         }
@@ -1384,6 +1457,45 @@
     function visible() { return mode === "universe" ? null : G.members[region]; }
 
     // --- Drawing ---
+    function newPath() { return ctx.newPath ? ctx.newPath() : new Path2D(); }
+    // drawWith switches between the canvas and WebGL. Where you are, what
+    // is picked and what shows are the map's, so they stay. WebGL that is
+    // missing, slow or lost leaves the canvas.
+    function drawWith(webgl) {
+      if (webgl === (ctx !== plain)) return;
+      var size = [face.width, face.height];
+      if (webgl) {
+        var under = root.createElement("canvas"), pen = window.MapGL && window.MapGL(under, function () { drawAllWith(false); }, schedule);
+        if (webglPref) webglPref.checked = !!pen;
+        if (!pen) {
+          if (webglPref) {
+            webglPref.disabled = true;
+            webglPref.closest("label").nextElementSibling.textContent = "Not available here: this browser has no fast graphics for it, so the map draws on a canvas.";
+          }
+          return;
+        }
+        under.className = "map-face";
+        canvas.before(under);
+        canvas.width = canvas.height = 1;
+        face = under;
+        ctx = pen;
+      } else {
+        if (webglPref) webglPref.checked = false;
+        ctx.close();
+        face.remove();
+        face = canvas;
+        ctx = plain;
+      }
+      face.width = size[0];
+      face.height = size[1];
+      pathCache = {};
+      if (fitted) schedule();
+    }
+    // The same for the solar system that is open over it.
+    function drawAllWith(webgl) {
+      drawWith(webgl);
+      if (solar.map) solar.map.drawWith(webgl);
+    }
     function schedule() { if (!raf) raf = requestAnimationFrame(draw); }
 
     function textWidth(s, size) {
@@ -1394,7 +1506,7 @@
     }
 
     function radius() {
-      var f = cam.k / fitK();
+      var f = closeness();
       if (mode === "universe") return Math.min(1.3 + (f - 1) * 0.35, 6);
       return Math.min(3.4 + (f - 1) * 1.2, 10);
     }
@@ -1416,11 +1528,12 @@
         }
       }
       var k = cam.k, ox = cw / 2 - cam.x * k, oy = ch / 2 - cam.y * k;
+      if (litStep(now || performance.now())) schedule();
       var i, t, F = focus3(), SF = sel3();
       // In 3D with no focus, depth decides how strongly each part
       // shows (depthBands3); a route or a selection decides instead.
       depthBands3(k);
-      var DB = F || SF ? null : D3;
+      var DB = D3 && D3.on ? D3 : null;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, cw, ch);
 
@@ -1432,16 +1545,19 @@
       // In the projection at the widest tier the gate web is
       // texture behind the region names, not the picture: drawn
       // at reduced alpha until the reader zooms into it.
-      if (mode === "universe" && projOn && labelTier(cam.k / fitK()) === 0) ctx.globalAlpha = 0.45;
+      if (mode === "universe" && projOn && labelTier(closeness()) === 0) ctx.globalAlpha = 0.45;
       // Around a jump route or a selection in 3D the web is the backdrop.
       if (F || SF) ctx.globalAlpha = 0.15;
+      // Who holds what is the picture on the Sovereignty layer in 3D.
+      if (V3 && layer === "sov") ctx.globalAlpha *= 0.55;
+      if (LIT) ctx.globalAlpha *= 1 - 0.6 * LIT.q;
       if (pp.web) {
         // Solid batches first, then the border crossings in the
         // same class colors, dashed at a constant screen size. In 3D
         // the web comes in depth slices, the far ones first and faint.
         var slices = pp.web.length / 6, webA = ctx.globalAlpha;
         for (var sl = slices - 1; sl >= 0; sl--) {
-          ctx.globalAlpha = webA * (slices > 1 ? DEPTH_GATE_ALPHA[sl] : 1);
+          ctx.globalAlpha = webA * (slices > 1 ? sliceFade(2 * sl + 1) : 1);
           for (i = 0; i < 3; i++) {
             ctx.strokeStyle = colors.gateLine[i];
             ctx.stroke(pp.web[sl * 6 + i]);
@@ -1511,13 +1627,37 @@
           drawLayer(k, ox, oy, r, list, n, pad);
         }
       };
+      // With a holder lit: its systems come up, the others step back.
+      var lit = function (list, n, rs, a) {
+        if (!LIT) { ctx.globalAlpha = a; systems(list, n, rs); return; }
+        var parts = [[], []];
+        for (var m = 0; m < n; m++) { var j = list ? list[m] : m; parts[LIT.inside[j]].push(j); }
+        ctx.globalAlpha = a * (1 - 0.8 * LIT.q);
+        systems(parts[0], parts[0].length, rs);
+        ctx.globalAlpha = a + (1 - a) * LIT.q;
+        systems(parts[1], parts[1].length, (rs || r) * (1 + 0.2 * LIT.q));
+      };
+      if (layer === "sov" && LY && sovView === "territory" && !V3 && !dataHeat()) {
+        var land = sovField();
+        ctx.globalAlpha = LIT ? 1 - 0.7 * LIT.q : 1;
+        drawTerritory(land, k, ox, oy);
+        if (LIT && land) litLand(land, k, ox, oy);
+        ctx.globalAlpha = 1;
+      }
+      // The zones as shaded ground in either 2D frame (3D shows the
+      // systems and rings); the true frame adds exact rings.
+      var zones = layer === "zones" && LY && !dataHeat(), Z = zones ? zoneData() : null;
+      if (Z && Z.cap >= 0) {
+        if (!V3) drawTerritory(zoneField(Z), k, ox, oy);
+        drawZoneRings(Z, k, ox, oy);
+      }
+      if (V3) reaches().forEach(function (o) { drawReach3(o, k, ox, oy); });
       if (F) {
         // A jump route in 3D, in three strengths: space barely there
         // (the layer still shows through), everywhere a stop reaches
         // dimmed, and at full strength the route's stops and the
         // systems inside the range bubble showing.
         var B = bubble3();
-        drawBubbleFill3(k, ox, oy);
         ctx.globalAlpha = 0.08;
         systems(null, G.n);
         ctx.globalAlpha = 0.35;
@@ -1533,19 +1673,20 @@
         ctx.globalAlpha = 1;
       } else if (DB) {
         // 3D: the far slices first, smaller and fainter.
-        for (var db = 3; db >= 0; db--) {
+        for (var db = BACK3; db >= 0; db--) {
           var dl = [];
           for (var dm = 0; dm < n; dm++) {
             var di = list ? list[dm] : dm;
             if (DB.band[di] === db) dl.push(di);
           }
-          ctx.globalAlpha = DEPTH_ALPHA[db];
-          systems(dl, dl.length, r * DEPTH_SIZE[db]);
+          lit(dl, dl.length, r * sliceSize(db), sliceFade(db));
         }
         ctx.globalAlpha = 1;
       } else {
-        systems(list, n);
+        lit(list, n, 0, 1);
+        ctx.globalAlpha = 1;
       }
+      if (zones) drawBridges(Z, k, ox, oy);
 
       // Ghost ends of the region's exits.
       if (mode !== "universe") {
@@ -1581,6 +1722,7 @@
       drawRouteEnds(k, ox, oy, r);
 
       drawLabels(k, ox, oy, r);
+      if (ctx.done) ctx.done();
     }
 
     // Labels never overlap: each claims cells of a coarse grid, and
@@ -1597,6 +1739,12 @@
     // that is showing (and lose it back the next frame): names stop
     // blinking in and out as the scale changes.
     var shownLabels = {};
+    // A name takes more room when new than once it shows, so after many
+    // new ones the rest find their places over the next few frames.
+    function settleNames(frames) {
+      if (frames && el.isConnected) requestAnimationFrame(function () { schedule(); settleNames(frames - 1); });
+    }
+    function namesAfresh() { shownLabels = {}; settleNames(4); }
     // sparse: until it is zoomed in, a compact map names only what is
     // newsworthy, and no constellation or system past the region's edge.
     function sparse() { return compact && cam.k <= fitK() * 2; }
@@ -1612,42 +1760,62 @@
     // names already showing hold their places and no new ones come in:
     // systems slide past each other as it turns, and in crowded space
     // names would otherwise win and lose their room frame to frame.
-    var LABEL_HOLD_PAD = -8, labelTurn = { yaw: NaN, pitch: NaN };
+    var LABEL_HOLD_PAD = -8, BEYOND = 200, labelTurn = { yaw: NaN, pitch: NaN };
     function drawLabels(k, ox, oy, r) {
       var nextShown = {}, queue = [];
       var turning = !!V3 && (v3.yaw !== labelTurn.yaw || v3.pitch !== labelTurn.pitch);
+      // Once the turn stops, names that came to overlap are sorted out.
+      if (turning) settleNames(1);
+      // The depth slices follow what is in view, so in 3D a name showing
+      // also stays when a pan puts its system in the unnamed last slice.
+      var stays = turning || !!V3 && D3.on && !D3.reach;
       labelTurn.yaw = V3 ? v3.yaw : NaN;
       labelTurn.pitch = V3 ? v3.pitch : NaN;
-      // Items in priority order; the passes do the rest.
-      function inPlaceFirst(items, key, fn) {
-        for (var i = 0; i < items.length; i++) fn(items[i]);
+      // Items in priority order; the passes do the rest. slice, when
+      // given, tells an item's slice of the depth in 3D: its name fades
+      // with it, and one at the very back goes unnamed. holds tells
+      // whether an item is the lit holder's (LIT).
+      function inPlaceFirst(items, key, fn, slice, holds) {
+        var base = ctx.globalAlpha, deep = slice && V3 && D3.on;
+        for (var i = 0; i < items.length; i++) {
+          var b = deep ? slice(items[i]) : 0;
+          var held = LIT && holds && holds(items[i]), a = deep ? 0.3 + 0.7 * sliceFade(b) : 1;
+          if (b === BACK3 && !held && !(stays && shownLabels[key(items[i])])) continue;
+          if (LIT && holds) a = held ? a + (1 - a) * LIT.q : a * (1 - 0.8 * LIT.q);
+          ctx.globalAlpha = base * a;
+          fn(items[i]);
+        }
+        ctx.globalAlpha = base;
       }
       // Placed names as exact boxes, bucketed by screen area so a
       // check looks only at its neighbours. Exact geometry (not grid
       // cells, whose edges a gliding name keeps crossing) means a pair
       // of names moving apart or together changes once, not back and
       // forth.
-      var BUCKET = 96, buckets = {};
-      function claim(x, y, w, h) {
-        if (x < -12 || y < -12 || x + w > cw + 12 || y + h > ch + 12) return false;
-        var bx0 = Math.floor(x / BUCKET), by0 = Math.floor(y / BUCKET), bx1 = Math.floor((x + w) / BUCKET), by1 = Math.floor((y + h) / BUCKET);
-        var a, b, list, n, o;
-        for (b = by0; b <= by1; b++) for (a = bx0; a <= bx1; a++) {
-          list = buckets[a + "," + b];
-          if (!list) continue;
-          for (n = 0; n < list.length; n++) {
-            o = list[n];
-            if (boxesOverlap(x, y, w, h, o)) return false;
-          }
+      var BUCKET = 96, buckets = new Map();
+      function within(x, y, w, h, by) { return x >= -by && y >= -by && x + w <= cw + by && y + h <= ch + by; }
+      function bucket(v) { return Math.floor(v / BUCKET); }
+      function free(x, y, w, h) {
+        for (var b = bucket(y), by = bucket(y + h), ax = bucket(x + w); b <= by; b++) for (var a = bucket(x); a <= ax; a++) {
+          var list = buckets.get(a * 1000 + b);
+          for (var n = list ? list.length : 0; n--;) if (boxesOverlap(x, y, w, h, list[n])) return false;
         }
-        var box = [x, y, w, h];
-        for (b = by0; b <= by1; b++) for (a = bx0; a <= bx1; a++) (buckets[a + "," + b] = buckets[a + "," + b] || []).push(box);
+        return true;
+      }
+      function claim(x, y, w, h, room) {
+        x -= room; y -= room; w += 2 * room; h += 2 * room;
+        if (!free(x, y, w, h)) return false;
+        for (var b = bucket(y), by = bucket(y + h), ax = bucket(x + w); b <= by; b++) for (var a = bucket(x); a <= ax; a++) {
+          var at = a * 1000 + b, list = buckets.get(at);
+          if (list) list.push([x, y, w, h]); else buckets.set(at, [[x, y, w, h]]);
+        }
         return true;
       }
       // label queues a name; placed, when given, is told its box.
       function label(text, x, y, size, color, weight, force, key, face, placed) {
         queue.push({ text: text, x: x, y: y, size: size, color: color, weight: weight, force: force, key: key, face: face,
-          placed: placed, alpha: ctx.globalAlpha, pass: force ? 0 : key && shownLabels[key] ? 1 : 2 });
+          placed: placed, alpha: ctx.globalAlpha, shown: !force && !!key && !!shownLabels[key], pass: force ? 0 : key && shownLabels[key] ? 1 : 2 });
+        return queue[queue.length - 1];
       }
       function place(q) {
         ctx.font = (q.weight || "500") + " " + q.size + "px " + (q.face || font);
@@ -1656,12 +1824,14 @@
         // Geometric hysteresis: a name already showing claims a box
         // a little inside its text, a newcomer one a little outside,
         // so two names at the edge of touching don't trade places.
-        if (turning && q.pass === 2) return;
-        var pad = q.pass === 1 ? (turning ? Math.max(LABEL_HOLD_PAD, 1 - Math.min(w, q.size) / 2) : -2) : 4;
-        if (!claim(lx - pad, ly - pad, w + 2 * pad, q.size + 2 * pad) && !q.force) return;
+        if (turning && q.pass > 1 && !q.shown) return;
+        var pad = q.shown ? (turning ? Math.max(LABEL_HOLD_PAD, 1 - Math.min(w, q.size) / 2) : -2) : 4;
+        var inside = within(lx - pad, ly - pad, w + 2 * pad, q.size + 2 * pad, 12);
+        if (!(inside || q.beyond) || !claim(lx - pad, ly - pad, w + 2 * pad, q.size + 2 * pad, turning ? 0 : q.room || 0)) { if (!q.force) return; }
+        else if (!inside) return true;
         if (q.key) nextShown[q.key] = 1;
         ctx.globalAlpha = q.alpha;
-        if (V3) labelSprite(q, w, lx, ly);
+        if (V3 && ctx === plain) labelSprite(q, w, lx, ly);
         else {
           ctx.lineWidth = 3;
           ctx.strokeStyle = colors.halo;
@@ -1670,8 +1840,9 @@
           ctx.fillText(q.text, lx, ly + q.size * 0.8);
         }
         if (q.placed) q.placed([lx, ly, w, q.size]);
+        return true;
       }
-      // In 3D a name is drawn as a picture of itself, made once and
+      // In 3D the canvas draws a name as a picture of itself, made once and
       // placed at its exact spot: canvas text snaps to whole pixels,
       // so while the view turns, names drawn as text stepped a pixel
       // at a time against their smoothly moving systems.
@@ -1697,24 +1868,42 @@
         }
         ctx.drawImage(sp.cv, lx - sp.m, ly - sp.m, sp.w, sp.h);
       }
-      function placeAll() {
-        for (var pass = 0; pass < 3; pass++) {
-          for (var n = 0; n < queue.length; n++) if (queue[n].pass === pass) place(queue[n]);
+      // The hovered system is named under its dot, else over it. With no
+      // room either way the tooltip has its name.
+      function placeHovered() {
+        if (hover < 0 || hover === sel || (mode !== "universe" && S.r[hover] !== region)) return;
+        var q = { text: S.n[hover], x: wx(hover) * k + ox, y: wy(hover) * k + oy + r + 4, size: 13, color: colors.label, weight: "700", alpha: 1, pass: 0 };
+        q.or = [q.y - 2 * (r + 4) - q.size];
+        if (!queue.some(function (o) { return o.force && o.text === q.text; })) placeOr(q);
+      }
+      // placeOr: a name with other heights to try (or) takes the first
+      // that is free.
+      function placeOr(q) { return place(q) || (q.or || []).some(function (y) { q.y = y; return place(q); }); }
+      // fresh, when given, places the new system names itself, last of the new.
+      function placeAll(fresh) {
+        for (var pass = 0; pass < 4; pass++) {
+          for (var n = 0; n < queue.length; n++) if (queue[n].pass === pass) placeOr(queue[n]);
+          if (!pass) placeHovered();
+          if (pass === 2 && fresh) fresh();
         }
         ctx.globalAlpha = 1;
         queue = [];
         shownLabels = nextShown;
       }
       ctx.textBaseline = "alphabetic";
+      ctx.smooth = !!V3;
       ctx.lineJoin = "round";
-      var i, s, f = cam.k / fitK();
+      var i, s, f = closeness();
 
-      // The selected and hovered systems, and the route's ends, are
-      // always named first.
-      [sel, hover, routeFrom, routeTo].concat(routeStops).forEach(function (s, at, all) {
+      // The selected system and the route's ends are always named first.
+      [sel, routeFrom, routeTo].concat(routeStops).forEach(function (s, at, all) {
         if (s < 0 || all.indexOf(s) !== at || (mode !== "universe" && S.r[s] !== region)) return;
-        label(S.n[s], wx(s) * k + ox, wy(s) * k + oy + r + 4, 13, colors.label, "700", true);
+        // The selected one with how far it is from the middle of a reach.
+        var away = s === sel ? reachAway(s) : "";
+        label(S.n[s] + (away && " · " + away), wx(s) * k + ox, wy(s) * k + oy + r + 4, 13, colors.label, "700", true);
       });
+
+      if (V3) reachLabels(k, ox, oy, label, queue);
 
       if (mode === "universe") {
         labelBoxes = [];
@@ -1723,7 +1912,9 @@
         // region names stay visible behind them -- smaller,
         // thinner, still there to click. Everywhere else region
         // names claim first.
-        var terrSov = layer === "sov" && sovView === "territory" && LY && !V3;
+        // So it is on the whole Sovereignty layer in 3D, where only the
+        // regions alliances hold are named until the view is closer.
+        var terrSov = layer === "sov" && LY && (V3 || sovView === "territory");
         if (terrSov) layerLabels(k, ox, oy, label, inPlaceFirst);
         var F3l = focus3();
         // A jump route in 3D names its stops before anything else.
@@ -1732,55 +1923,66 @@
             label(S.n[s], wx(s) * k + ox, wy(s) * k + oy + r + 4, 12, colors.route, "700", true, "j" + s);
           });
         }
-        ctx.globalAlpha = regionLabelAlpha(f) * (terrSov || F3l ? 0.5 : 1);
+        ctx.globalAlpha = regionLabelAlpha(f) * (terrSov && V3 && !F3l ? 0.75 : terrSov || F3l ? 0.5 : 1);
         var size = Math.min(12 + f * 0.8, 18) - (terrSov ? 3 : 0), regs = [];
         for (i = 0; i < P.regions.length; i++) {
-          if (turning && shownLabels["R" + i]) { regs.push(i); continue; }
-          if (!G.members[i].length) continue;
-          // In 3D with depth showing, the farthest regions go unnamed.
-          if (V3 && D3 && !F3l && !(S3 && sel >= 0) && depthBand3(V3.rd[i]) >= 3) continue;
-          regs.push(i);
+          if (terrSov && V3 && f < 2.5 && !allianceLand(i)) continue;
+          if (G.members[i].length || (turning && shownLabels["R" + i])) regs.push(i);
         }
         inPlaceFirst(regs, function (i) { return "R" + i; }, function (i) {
           var rg = P.regions[i];
-          label(rg.name.toUpperCase(), regLX(i) * k + ox, regLY(i) * k + oy - size / 2, size, colors.region, "600", false, "R" + i, fontDisplay,
+          var q = label(rg.name.toUpperCase(), regLX(i) * k + ox, regLY(i) * k + oy - size / 2, size, colors.region, "600", false, "R" + i, fontDisplay,
             function (box) { labelBoxes.push({ r: i, b: box }); });
-        });
+          // The holders' names have first call on the room in 3D too.
+          if (terrSov && V3) q.pass = 3;
+        }, function (i) { return bandOf(G.members[i], V3.rd[i]); }, function (i) { return litMost(G.members[i]); });
         ctx.globalAlpha = 1;
         if (!terrSov) layerLabels(k, ox, oy, label, inPlaceFirst);
         intelLabels(k, ox, oy, label, inPlaceFirst);
         dataLabels(k, ox, oy, label, inPlaceFirst);
         // System names by zoom tier (labelTier): none while the
-        // region names are the picture, the prominent few in view
+        // region names are the picture, those with room around them
         // once it opens up, every system in view once a single
         // region fills it. Candidates queue in precedence order,
         // so the collision placement below keeps the best names.
-        var ltier = labelTier(f);
-        if (ltier > 0) {
-          var vis = [];
-          for (var o = 0; o < G.n; o++) {
-            i = G.prio[o];
-            // While the view turns, a name showing stays (labelTurn).
-            if (turning && shownLabels["s" + i]) {
-              var hx = wx(i) * k + ox, hy = wy(i) * k + oy;
-              if (hx >= 0 && hy >= 0 && hx <= cw && hy <= ch) vis.push(i);
-              continue;
-            }
+        var ltier = labelTier(f), S3l = sel3(), room = labelRoom(f), kept = [], fresh = [];
+        var nameAll = function (list) {
+          inPlaceFirst(list, function (i) { return "s" + i; }, function (i) {
+            var q = label(S.n[i], wx(i) * k + ox, wy(i) * k + oy + r + 3, 11, colors.labelDim, null, false, "s" + i);
+            q.room = room;
+            q.beyond = true;
+          }, function (i) { return D3.band[i]; }, function (i) { return LIT.inside[i]; });
+        };
+        for (var o = 0; ltier && o < G.n; o++) {
+          i = G.prio[o];
+          // Those just out of view take their places too, unseen, so that a
+          // drag never brings in a lesser name first, to keep the place.
+          if (!within(wx(i) * k + ox, wy(i) * k + oy, 0, 0, BEYOND)) continue;
+          var was = shownLabels["s" + i];
+          if (!(was && stays)) {
             // Around a jump route in 3D only the stops, the systems that
             // could stand in for them and those inside a bubble are named.
             if (F3l && F3l.tier[i] < 2 && !(B3 && B3.inside[i])) continue;
             // Around a selection in 3D its jump reach is named; with
-            // neither, all but the farthest depth slice.
-            if (!F3l && V3 && (S3 && sel >= 0 ? S3.tier[i] < 2 : D3 && D3.band[i] >= 3)) continue;
-            var sx = wx(i) * k + ox, sy = wy(i) * k + oy;
-            if (sx >= 0 && sy >= 0 && sx <= cw && sy <= ch) vis.push(i);
+            // neither, all but the farthest depth slice; around a reach
+            // the near half (NEAR3).
+            if (!F3l && V3 && (S3l ? S3l.tier[i] < 2 : D3 && D3.band[i] > (D3.reach ? NEAR3 : BACK3 - 1))) continue;
           }
-          if (ltier === 1) vis = midTierLabels(vis, LABEL_MID_CAP);
-          inPlaceFirst(vis, function (i) { return "s" + i; }, function (i) {
-            label(S.n[i], wx(i) * k + ox, wy(i) * k + oy + r + 3, 11, colors.labelDim, null, false, "s" + i);
-          });
+          (was ? kept : fresh).push(i);
         }
-        placeAll();
+        nameAll(kept);
+        // Most of the new ones have no room for even the shortest name: that
+        // is told before anything is made of them.
+        var side = room + 10, tall = 2 * room + 19;
+        placeAll(!turning && function () {
+          fresh.forEach(function (i) {
+            if (!free(wx(i) * k + ox - side, wy(i) * k + oy + r - 1 - room, 2 * side, tall)) return;
+            var at = queue.length;
+            ctx.globalAlpha = 1; // place leaves the last name's
+            nameAll([i]);
+            if (queue.length > at) placeOr(queue[at]);
+          });
+        });
         return;
       }
 
@@ -1817,7 +2019,7 @@
     var layer = "security", LY = null;
     // The layer the URL asked for, read before anything rewrites the
     // URL, and kept in it until the layers payload arrives.
-    var startQuery = new URLSearchParams(compact ? "" : location.search);
+    var startQuery = new URLSearchParams(compact ? "" : ownURL.split("?")[1]);
     var wantLayer = startQuery.get("layer");
     var HEAT = { kills: 1, npc: 1, jumps: 1, threat: 1 };
     var heatOrder = {};
@@ -1901,9 +2103,9 @@
         keep = new Uint8Array(G.n);
         for (m = 0; m < list.length; m++) keep[list[m]] = 1;
       }
-      // Glows widen as the flat map zooms in; in 3D they keep their
-      // size on screen, since there the galaxy fills the view.
-      var grow = V3 ? 1 : mode === "universe" ? Math.min(1 + (cam.k / fitK() - 1) * 0.15, 3) : 0.9;
+      // Glows widen as the flat map zooms in; in 3D they go
+      // by their system's depth, since there the galaxy fills the view.
+      var grow = V3 ? r / radius() : mode === "universe" ? Math.min(1 + (closeness() - 1) * 0.15, 3) : 0.9;
       for (m = 0; m < order.length; m++) {
         i = order[m];
         if (keep && !keep[i]) continue;
@@ -1916,11 +2118,11 @@
         s = Math.round(t * HEAT_STEPS);
         if (t > 0 && t >= style.from) {
           var rr = r + (style.base + style.size * t) * grow;
-          if (!glow[s]) glow[s] = new Path2D();
+          if (!glow[s]) glow[s] = newPath();
           glow[s].moveTo(sx + rr, sy);
           glow[s].arc(sx, sy, rr, 0, Math.PI * 2);
         }
-        if (!dots[s]) dots[s] = new Path2D();
+        if (!dots[s]) dots[s] = newPath();
         dots[s].moveTo(sx + r + 0.6, sy);
         dots[s].arc(sx, sy, r + 0.6, 0, Math.PI * 2);
       }
@@ -2097,12 +2299,13 @@
         ctx.beginPath();
         ctx.moveTo(x1, y1);
         ctx.quadraticCurveTo(qx, qy, x2, y2);
-        ctx.globalAlpha = 0.55;
+        var fade = (fadeOf(a) + fadeOf(c)) / 2;
+        ctx.globalAlpha = 0.55 * fade;
         ctx.strokeStyle = colors.bridgeHalo;
         ctx.lineWidth = 4.5;
         ctx.stroke();
         ctx.strokeStyle = ctx.fillStyle = col;
-        ctx.globalAlpha = 0.95;
+        ctx.globalAlpha = 0.95 * fade;
         ctx.lineWidth = 2;
         ctx.stroke();
         ctx.beginPath();
@@ -2119,84 +2322,10 @@
       MINE.bridges.forEach(function (b) { seen[Math.min(b.from, b.to) + "-" + Math.max(b.from, b.to)] = 1; });
       return Object.keys(seen).length;
     }
-    // drawZoneSpheres: in 3D, each band's reach as a sphere round the
-    // capital (scale: screen px per light year). Outermost first, so
-    // the nearer bands sit on top. A faint glass fill, the outline,
-    // and the equator: its far half dashed and dim, its near half
-    // solid, so the tilt reads at a glance. Each sphere is named at
-    // its rim over a dark halo: at the top, or the first place round
-    // the rim that is on screen and clear of the other labels.
-    var SPHERE_LABEL_AT = [-90, -60, -120, -30, -150, 0, 180, 30, 150, 60, 120, 90];
-    function drawZoneSpheres(cx, cy, scale) {
-      var tilt = Math.max(0.08, Math.abs(Math.cos(V3.pitch))), placed = [];
-      // The panels over the map (route, card, legend) count as taken,
-      // so no label hides under one.
-      var at = canvas.getBoundingClientRect();
-      el.querySelectorAll(".map-route, .map-card, .map-layer-legend, .map-legend").forEach(function (o) {
-        if (o.hidden || !o.offsetParent) return;
-        var b = o.getBoundingClientRect();
-        if (b.width && b.height) placed.push([b.left - at.left, b.top - at.top, b.width, b.height]);
-      });
-      ctx.save();
-      ctx.font = "600 12px " + fontDisplay;
-      ctx.textAlign = "center";
-      ctx.lineJoin = "round";
-      for (var z = 3; z >= 0; z--) {
-        var bz = BRIDGE_ZONES[z], rr = bz.upTo * scale;
-        if (rr < 14) continue;
-        var col = colors.zones[z], c = rgbOf(col);
-        var g = ctx.createRadialGradient(cx, cy - rr * 0.3, rr * 0.1, cx, cy, rr);
-        g.addColorStop(0, "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.02)");
-        // The near bands carry the stronger glass, so the outer shells
-        // never tint the whole view.
-        g.addColorStop(1, "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + [0.1, 0.07, 0.045, 0.03][z] + ")");
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(cx, cy, rr, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = col;
-        ctx.setLineDash([]);
-        ctx.globalAlpha = 0.85;
-        ctx.lineWidth = 1.8;
-        ctx.stroke();
-        ctx.lineWidth = 1.3;
-        ctx.globalAlpha = 0.3;
-        ctx.setLineDash([5, 6]);
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, rr, rr * tilt, 0, Math.PI, Math.PI * 2);
-        ctx.stroke();
-        ctx.globalAlpha = 0.7;
-        ctx.setLineDash([]);
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, rr, rr * tilt, 0, 0, Math.PI);
-        ctx.stroke();
-        var text = "Zone " + bz.zone + " · " + bz.upTo + " LY · " + (bz.mult ? bz.mult + "x" : "free");
-        var tw = ctx.measureText(text).width, spot = null;
-        for (var a = 0; a < SPHERE_LABEL_AT.length && !spot; a++) {
-          var t = SPHERE_LABEL_AT[a] * Math.PI / 180, d = rr + 10;
-          var lx = cx + Math.cos(t) * (d + tw / 2 * Math.abs(Math.cos(t))), ly = cy + Math.sin(t) * d + 4;
-          var box = [lx - tw / 2 - 3, ly - 12, tw + 6, 16];
-          if (box[0] < 6 || box[1] < 6 || box[0] + box[2] > cw - 6 || box[1] + box[3] > ch - 6) continue;
-          if (placed.some(function (p) { return boxesOverlap(box[0], box[1], box[2], box[3], p); })) continue;
-          spot = [lx, ly];
-          placed.push(box);
-        }
-        if (!spot) continue;
-        ctx.globalAlpha = 1;
-        ctx.lineWidth = 3.5;
-        ctx.strokeStyle = colors.halo;
-        ctx.strokeText(text, spot[0], spot[1]);
-        ctx.fillStyle = col;
-        ctx.fillText(text, spot[0], spot[1]);
-      }
-      ctx.restore();
-    }
     function drawZoneRings(Z, k, ox, oy) {
       var u = frameLY();
-      if (!u || projOn) return;
+      if (!u || projOn || V3) return;
       var cx = wx(Z.cap) * k + ox, cy = wy(Z.cap) * k + oy;
-      if (v3.on && V3) { drawZoneSpheres(cx, cy, u * k); return; }
       ctx.save();
       ctx.setLineDash([4, 5]);
       ctx.lineWidth = 1.2;
@@ -2227,7 +2356,7 @@
     // true height, turned about the pivot.
     function project3() {
       var n = G.n, R = P.regions.length, u = frameLY(), m = smooth3(morph3()), q = smooth3(tilt3());
-      if (!V3) V3 = { x: new Float64Array(n), y: new Float64Array(n), d: new Float64Array(n), rx: new Float64Array(R), ry: new Float64Array(R), rd: new Float64Array(R), pitch: 0 };
+      if (!V3) V3 = { x: new Float64Array(n), y: new Float64Array(n), d: new Float64Array(n), rx: new Float64Array(R), ry: new Float64Array(R), rd: new Float64Array(R), pitch: 0, yaw: 0, rise: 0 };
       var yaw = v3.yaw * q, pitch = v3.pitch * q, o = [0, 0, 0], fp = v3.fromProj, i;
       var bx = function (j) { return fp ? G.px[j] + (S.x[j] - G.px[j]) * m : S.x[j]; };
       var by = function (j) { return fp ? G.py[j] + (S.y[j] - G.py[j]) * m : S.y[j]; };
@@ -2244,6 +2373,8 @@
       }
       for (i = 0; i < R; i++) if (cnt[i]) { V3.rx[i] /= cnt[i]; V3.ry[i] /= cnt[i]; V3.rd[i] /= cnt[i]; }
       V3.pitch = pitch;
+      V3.yaw = yaw;
+      V3.rise = Math.sin(pitch) * m; // how far up the screen a height goes
     }
     // step3 moves a switch along; true while more remains.
     function step3(now) {
@@ -2269,7 +2400,7 @@
         // Opened with a jump route: the view closes in on it. Opened
         // on the whole of New Eden: the turned galaxy, which has its
         // own shape, is framed and centered.
-        if (focus3()) fitRoute();
+        if (focus3() || (v3.wide && reach3())) fitRoute();
         else if (v3.wide) flyFit();
       } else finish2D();
       return false;
@@ -2346,7 +2477,9 @@
       if (layer === "zones") renderLegend();
       schedule();
     }
+    // A region's tactical view is 2D only.
     function toggle3D() {
+      if (mode !== "universe") return;
       if (!zoomTactical) try { window.localStorage.setItem(UNIVERSE_3D_KEY, v3.on ? "0" : "1"); } catch (e) { /* private mode */ }
       if (v3.on) exit3D(); else enter3D();
     }
@@ -2359,10 +2492,8 @@
     var GLIDE3_MS = 800;
     function glide3(p) {
       if (!V3 || p < 0) return;
-      v3.p = p;
-      var from = [V3.x[p] * cam.k + cw / 2 - cam.x * cam.k, V3.y[p] * cam.k + ch / 2 - cam.y * cam.k];
-      v3.hold = from.slice();
-      v3.glide = { from: from, t0: performance.now(), dur: still ? 1 : GLIDE3_MS };
+      hold3(p);
+      v3.glide = { from: v3.hold.slice(), t0: performance.now(), dur: still ? 1 : GLIDE3_MS };
       schedule();
     }
     function glideStep(now) {
@@ -2422,12 +2553,14 @@
       var p = TOUR.on && layer === "feed" && TOUR.cur ? TOUR.cur.s
         : sel >= 0 ? sel
         : focus3() ? routePath[routePath.length >> 1]
-        : cam.k <= fitK() * 1.5 ? middle3()
-        : nearestUniverse(cam.x, cam.y);
+        : !(framed && reach3()) && cam.k <= fitK() * 1.5 ? middle3()
+        : pivot3();
       if (p < 0) return;
       spin.on = true;
       spin.last = performance.now();
-      glide3(p);
+      // A framed view turns where it is; any other comes to the middle.
+      if (framed) hold3(p); else glide3(p);
+      schedule();
     }
     function spinStep(now) {
       if (!spin.on) return false;
@@ -2437,12 +2570,18 @@
       v3.yaw += dt / SPIN_TURN_MS * Math.PI * 2;
       return true;
     }
-    function repivot3() {
-      var p = nearestUniverse(cam.x, cam.y);
+    // pivot3: what the view turns about: the middle of the globe it is
+    // framed on, else the system nearest the middle of the stage.
+    function pivot3() {
+      var o = framed && reach3();
+      return o ? o.at : nearestUniverse(cam.x, cam.y);
+    }
+    function hold3(p) {
       if (p < 0 || !V3) return;
       v3.p = p;
       v3.hold = [(V3.x[p] - cam.x) * cam.k + cw / 2, (V3.y[p] - cam.y) * cam.k + ch / 2];
     }
+    function repivot3() { hold3(pivot3()); }
     function sync3D() {
       el.classList.toggle("map-3d", v3.on);
       el.querySelectorAll("[data-map-3d]").forEach(function (b) {
@@ -2453,21 +2592,25 @@
       if (layer === "sov" || layer === "zones") renderLegend();
     }
     // --- 3D legibility ---
-    // depthBands3 sorts the systems into four slices by how near they
+    // depthBands3 sorts the systems into SLICES3 slices by how near they
     // sit to the eye, read against the depths of the systems on
     // screen (their 10th to 90th percentile), so the slices divide
-    // what is in view at any zoom: 0 the nearest, 3 the farthest. A
+    // what is in view at any zoom: 0 the nearest, BACK3 the farthest. A
     // larger depth (orbit3's third value) is nearer: on a tilted view
     // the disc's near edge sits low on screen and raised systems rise.
-    // The far slices draw first, a little smaller and fainter, and
-    // the farthest goes unnamed. The effect grows in with the switch.
-    var DEPTH_ALPHA = [1, 0.88, 0.72, 0.56], DEPTH_GATE_ALPHA = [1, 0.8, 0.6, 0.42], DEPTH_SIZE = [1.08, 1, 0.94, 0.88];
-    var DEPTH_NEAR = [0.5, 0.3, 0.12];
+    // The far slices draw first, smaller and fainter, and the farthest
+    // goes unnamed. All that belongs to a system fades with it: its
+    // layer's color, glow and rings, its gates, its name, your data. What
+    // warns (intel, pings, watched hostiles) and the route stay strong.
+    // The effect grows in with the switch, and is off (D3.on) while a
+    // route or a selection decides what is strong.
+    var SLICES3 = 8, BACK3 = SLICES3 - 1, NEAR3 = 3;
     var D3 = null;
     function depthBands3(k) {
       if (!V3) { D3 = null; return null; }
       var n = G.n;
       if (!D3 || D3.band.length !== n) D3 = { band: new Uint8Array(n) };
+      D3.on = !focus3() && !sel3();
       var q = smooth3(tilt3()), i;
       var ox = cw / 2 - cam.x * k, oy = ch / 2 - cam.y * k, step = Math.max(1, Math.floor(n / 2000)), seen = [];
       for (i = 0; i < n; i += step) {
@@ -2477,19 +2620,76 @@
       seen.sort(function (a, b) { return a - b; });
       var lo = seen.length > 8 ? seen[Math.floor(seen.length * 0.1)] : 0;
       var hi = seen.length > 8 ? seen[Math.floor(seen.length * 0.9)] : 0;
+      var near = reach3();
+      if (near) {
+        lo = V3.d[near.at] - near.ly * frameLY();
+        hi = V3.d[near.at] + near.ly * frameLY();
+      }
       D3.lo = lo;
       D3.hi = hi;
       D3.q = q;
-      for (i = 0; i < n; i++) D3.band[i] = depthBand3(V3.d[i]);
+      D3.reach = near;
+      for (i = 0; i < n; i++) D3.band[i] = !near ? depthBand3(V3.d[i]) : near.inside[i] ? Math.min(BACK3 - 1, depthBand3(V3.d[i])) : BACK3;
+      // The selected system and where its gates lead stay in sight.
+      if (near && sel >= 0) [sel].concat(G.adj[sel]).forEach(function (i) { D3.band[i] = Math.min(NEAR3, D3.band[i]); });
       return D3;
     }
     // depthBand3: the slice for a depth, by D3's on-screen range.
     function depthBand3(d) {
       if (!(D3.hi > D3.lo)) return 0;
-      var t = 1 - (1 - Math.max(0, Math.min(1, (d - D3.lo) / (D3.hi - D3.lo)))) * D3.q, b = 0;
-      while (b < 3 && t < DEPTH_NEAR[b]) b++;
-      return b;
+      var far = (1 - Math.max(0, Math.min(1, (d - D3.lo) / (D3.hi - D3.lo)))) * D3.q;
+      return Math.min(BACK3, Math.floor(far * SLICES3));
     }
+    // bandOf: the slice for the name of what holds the systems in sys, at
+    // depth d. Around a reach it is named when a third of them are inside.
+    function bandOf(sys, d) {
+      if (!D3.reach) return depthBand3(d);
+      var inside = sys.filter(function (i) { return D3.reach.inside[i]; }).length;
+      return inside * 3 >= sys.length ? Math.min(BACK3 - 1, depthBand3(d)) : BACK3;
+    }
+    // sliceFade, sliceSize: how strong and how large a slice draws. The
+    // nearest two fifths keep full strength, and the farthest never drops
+    // so low that its regions are lost.
+    // Around a reach all inside it stays strong, and the back is what is
+    // outside.
+    function sliceFade(b) {
+      var near = Math.min(1, (1 - b / BACK3) / 0.6);
+      return !D3.reach ? 0.38 + 0.62 * near : b === BACK3 ? 1 - 0.8 * D3.q : 0.35 + 0.65 * near;
+    }
+    function sliceSize(b) { return 1 + (D3.reach && b < BACK3 ? 0.4 - 0.9 * b / BACK3 : 0.25 - 0.6 * b / BACK3) * D3.q; }
+    // fadeOf: how strong a system's own marks are, 1 on a flat map.
+    function fadeOf(i) { return V3 && D3.on ? sliceFade(D3.band[i]) : 1; }
+    // LIT: on the Sovereignty layer, all that one holder has, lit while
+    // the rest steps back: the holder of the system under the pointer,
+    // else of the selected one. q is how far it has come up.
+    var LIT = null, LIT_MS = 200;
+    function heldLike(i) {
+      if (i < 0 || (mode !== "universe" && S.r[i] !== region)) return null;
+      var land = sovView === "territory" && !V3, a = LY.sovA[i], f = LY.sovF[i];
+      if (a >= 0) return function (j) { return LY.sovA[j] === a; };
+      return f > 0 && !(land && (G.tier[i] > 0 || !sovNPC)) ? function (j) { return LY.sovA[j] < 0 && LY.sovF[j] === f; } : null;
+    }
+    function litStep(now) {
+      var on = layer === "sov" && LY && !dataHeat() && !focus3() && !reach3();
+      var at = !on ? -1 : heldLike(hover) ? hover : sel, like = on && heldLike(at), to = like ? 1 : 0;
+      if (!LIT && !to) return false;
+      if (!LIT) LIT = { q: 0, to: 0 };
+      if (like && !(LIT.inside && LIT.inside[at])) {
+        LIT.at = at;
+        LIT.a = LY.sovA[at];
+        LIT.inside = new Uint8Array(G.n);
+        var all = [];
+        for (var j = 0; j < G.n; j++) if (like(j)) { LIT.inside[j] = 1; if (mode === "universe" || S.r[j] === region) all.push(j); }
+        LIT.name = LIT.a < 0 ? null : { a: LIT.a, key: "A" + LIT.a, sys: thickest(all), n: all.length };
+      }
+      if (LIT.to !== to) { LIT.to = to; LIT.from = LIT.q; LIT.t0 = now; }
+      var t = still ? 1 : Math.min(1, (now - LIT.t0) / LIT_MS);
+      LIT.q = LIT.from + (to - LIT.from) * smooth3(t);
+      if (t >= 1 && !to) LIT = null;
+      return t < 1;
+    }
+    // litMost: whether a third or more of these systems are lit.
+    function litMost(sys) { return sys.filter(function (i) { return LIT.inside[i]; }).length * 3 >= sys.length; }
     // sel3: with no jump route, a selected system is the focus in 3D:
     // it and its gate neighbours at full strength; next what is near
     // by the way the route panel travels (within three gate jumps, or
@@ -2497,7 +2697,7 @@
     // its region after that; and the rest of space barely there.
     var S3 = null;
     function sel3() {
-      if (!V3 || sel < 0 || focus3()) return null;
+      if (!V3 || sel < 0 || focus3() || reach3() || LIT) return null;
       var R = travel === "jump" && JUMP ? jumpRangeNow() : 0, key = sel + "|" + travel + "|" + R;
       if (S3 && S3.key === key) return S3;
       var tier = new Uint8Array(G.n), lists = [[], [], [], []], i;
@@ -2564,77 +2764,198 @@
       centres.forEach(function (c) { jumpNeighbours(JUMP, c, R).forEach(function (j) { inside[j] = 1; }); });
       routePath.forEach(function (s) { inside[s] = inside[s] || 2; });
       for (var i = 0; i < G.n; i++) if (inside[i]) list.push(i);
-      B3 = { key: key, centres: centres, stopAt: stopAt, inside: inside, list: list };
+      B3 = { key: key, centres: centres, stopAt: stopAt, inside: inside, list: list,
+        reaches: centres.map(function (c) { return { at: c, ly: R, list: jumpNeighbours(JUMP, c, R) }; }) };
       return B3;
     }
-    // The bubbles' glass, drawn under the systems.
-    function drawBubbleFill3(k, ox, oy) {
-      var B = bubble3();
-      if (!B) return;
-      var rr = jumpRangeNow() * frameLY() * k, c = rgbOf(colors.route);
-      B.centres.forEach(function (s) {
-        var cx = wx(s) * k + ox, cy = wy(s) * k + oy;
-        var g = ctx.createRadialGradient(cx, cy, rr * 0.2, cx, cy, rr);
-        g.addColorStop(0, "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.05)");
-        g.addColorStop(0.85, "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.12)");
-        g.addColorStop(1, "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.2)");
-        ctx.fillStyle = g;
+    // reach3: what 3D is about while a reach shows without a jump route:
+    // the cost zones round a capital, or the first jump from a start.
+    // What is inside keeps its strength, the rest of space is barely
+    // there (depthBands3).
+    var R3 = null;
+    function reach3() {
+      if (!V3 || !JUMP || focus3()) return null;
+      var R = travel === "jump" && routeFrom >= 0 ? jumpRangeNow() : 0, Z = null, at = routeFrom, i;
+      if (!(R > 0)) {
+        Z = layer === "zones" && LY && !dataHeat() ? zoneData() : null;
+        if (!Z || Z.cap < 0) return null;
+        at = Z.cap;
+        R = BRIDGE_ZONES[3].upTo;
+      }
+      var key = (Z ? "zones|" : "jump|") + at + "|" + R;
+      if (R3 && R3.key === key) return R3;
+      R3 = { key: key, at: at, ly: R, zone: Z && Z.zone, list: [], inside: new Uint8Array(G.n) };
+      if (Z) { for (i = 0; i < G.n; i++) if (Z.zone[i] < 5) R3.list.push(i); }
+      else R3.list = jumpNeighbours(JUMP, at, R).concat(at);
+      R3.list.forEach(function (i) { R3.inside[i] = 1; });
+      return R3;
+    }
+    // reachAway: how far a system is from the middle of the reach showing.
+    function reachAway(i) {
+      var o = reach3(), ly = o && i !== o.at ? lyBetween(JUMP, o.at, i) : NaN;
+      return ly > 0 ? ly.toFixed(2) + " LY" : "";
+    }
+    // reaches: every reach showing in 3D: { at, ly, list, zone }, zone
+    // each system's cost zone when it is the zones.
+    function reaches() {
+      var B = bubble3(), one = reach3();
+      return B ? B.reaches : one ? [one] : [];
+    }
+    // The distances marked on a reach, nearest first, and their colors.
+    function reachSteps(o) {
+      return o.zone ? [0, 1, 2, 3].map(function (z) { return { ly: BRIDGE_ZONES[z].upTo, color: colors.zones[z] }; }) : [{ ly: o.ly, color: colors.route }];
+    }
+    // drawReach3: how far something reaches in 3D, drawn as the solar
+    // system map draws a D-Scan: a glass globe with its lines, the near
+    // half stronger. Its distances are rings on the level of its middle.
+    var REACH_STANDS = 40;
+    var GLOBE3 = [-60, -30, 30, 60, 0, 45, 90, 135];
+    function drawReach3(o, k, ox, oy) {
+      var u = frameLY() * k, big = o.ly * u, cx = wx(o.at) * k + ox, cy = wy(o.at) * k + oy;
+      var steps = reachSteps(o), rim = steps[steps.length - 1].color, c = rgbOf(rim), q = smooth3(tilt3());
+      function tint(a) { return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")"; }
+      ctx.save();
+      var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, big);
+      g.addColorStop(0, tint(0));
+      g.addColorStop(0.7, tint(0.025));
+      g.addColorStop(1, tint(0.13));
+      ctx.globalAlpha = q;
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, big, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.5 * q;
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = rim;
+      ctx.stroke();
+      // The globe's lines: four of latitude, then eight of longitude.
+      var halves = [newPath(), newPath()], p = [0, 0, 0];
+      GLOBE3.forEach(function (deg, n) {
+        var h = deg * Math.PI / 180, ch = Math.cos(h), sh = Math.sin(h), was = -1;
+        for (var s = 0; s <= 60; s++) {
+          var a = s * Math.PI / 30, ca = Math.cos(a), sa = Math.sin(a);
+          if (n < 4) orbit3(ch * ca, ch * sa, sh, V3.yaw, V3.pitch, p);
+          else orbit3(ca * ch, ca * sh, sa, V3.yaw, V3.pitch, p);
+          var x = cx + p[0] * big, y = cy + p[1] * big, half = p[2] < 0 ? 0 : 1;
+          if (was >= 0) halves[was].lineTo(x, y);
+          if (half !== was) halves[half].moveTo(x, y);
+          was = half;
+        }
+      });
+      ctx.lineWidth = 1;
+      [0.08, 0.24].forEach(function (a, n) { ctx.globalAlpha = a * q; ctx.stroke(halves[n]); });
+      // The rings, the far half fainter.
+      var tilt = Math.max(0.02, Math.cos(V3.pitch));
+      steps.forEach(function (st) {
+        ctx.strokeStyle = st.color;
+        ctx.lineWidth = 1.6;
+        [0.4, 0.9].forEach(function (a, near) {
+          ctx.globalAlpha = a * q;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, st.ly * u, st.ly * u * tilt, 0, near ? 0 : Math.PI, near ? Math.PI : Math.PI * 2);
+          ctx.stroke();
+        });
+      });
+      // Where the systems picked out are: out along that level, then up to
+      // them, or down by a dashed line. With few inside, every one stands
+      // on it; more would be a forest.
+      var picked = [sel, hover].filter(function (i, n, l) { return i >= 0 && i !== o.at && o.list.indexOf(i) >= 0 && l.indexOf(i) === n; });
+      function stand(i, out, a) {
+        var x = wx(i) * k + ox, y = wy(i) * k + oy, foot = y + (JUMP.y[i] - JUMP.y[o.at]) * V3.rise * u;
+        ctx.strokeStyle = ctx.fillStyle = steps[o.zone ? o.zone[i] - 1 : 0].color;
+        if (out) {
+          ctx.globalAlpha = 0.5 * a * q;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(x, foot);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = a * q;
         ctx.beginPath();
-        ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, foot);
+        if (foot < y) ctx.setLineDash([3, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(x, foot, out ? 2.5 : 1.4, 0, Math.PI * 2);
         ctx.fill();
+      }
+      ctx.lineWidth = 1;
+      if (o.list.length <= REACH_STANDS) o.list.forEach(function (i) { if (i !== o.at) stand(i, false, 0.36); });
+      ctx.lineWidth = 1.6;
+      picked.forEach(function (i) { stand(i, true, 0.9); });
+      ctx.restore();
+    }
+    // reachRoom: for each ring of a reach, the ways out from its middle,
+    // the emptiest first. A name put there turns with the map and stays
+    // clear of the systems.
+    function reachRoom(o) {
+      if (o.room) return o.room;
+      var u = frameLY();
+      return (o.room = reachSteps(o).map(function (st) {
+        var ways = [];
+        for (var n = 0; n < 24; n++) {
+          var a = n * Math.PI / 12, x = S.x[o.at] + Math.cos(a) * st.ly * u, y = S.y[o.at] + Math.sin(a) * st.ly * u, near = 0;
+          o.list.forEach(function (i) { near += 1 / (1 + (Math.pow(S.x[i] - x, 2) + Math.pow(S.y[i] - y, 2)) / (u * u)); });
+          ways.push({ x: Math.cos(a), y: Math.sin(a), near: near });
+        }
+        return ways.sort(function (a, b) { return a.near - b.near; });
+      }));
+    }
+    // reachLabels names the capital and each ring, where there is room on
+    // it, on screen and clear of the panels.
+    function reachLabels(k, ox, oy, label, queue) {
+      var all = reaches(), p = [0, 0, 0];
+      if (!all.length) return;
+      var at = canvas.getBoundingClientRect(), taken = [];
+      el.querySelectorAll(".map-route, .map-card, .map-layer-legend, .map-legend").forEach(function (o) {
+        if (o.hidden || !o.offsetParent) return;
+        var b = o.getBoundingClientRect();
+        if (b.width && b.height) taken.push([b.left - at.left, b.top - at.top, b.width, b.height]);
+      });
+      all.forEach(function (o) {
+        if (o.zone && o.at !== sel) label(S.n[o.at], wx(o.at) * k + ox, wy(o.at) * k + oy + radius() + 8, 13, colors.route, "700", true, "Z" + o.at);
+      });
+      queue.forEach(function (n) {
+        ctx.font = n.weight + " " + n.size + "px " + (n.face || font);
+        var w = textWidth(n.text, n.size);
+        taken.push([n.x - w / 2, n.y, w, n.size]);
+      });
+      ctx.font = "600 12px " + fontDisplay;
+      all.forEach(function (o) {
+        var u = frameLY() * k, cx = wx(o.at) * k + ox, cy = wy(o.at) * k + oy, room = reachRoom(o);
+        reachSteps(o).forEach(function (st, z) {
+          var text = (o.zone ? "Zone " + (z + 1) + " · " : "") + +st.ly.toFixed(2) + " LY", w = textWidth(text, 12) + 8;
+          room[z].some(function (way) {
+            orbit3(way.x, way.y, 0, V3.yaw, V3.pitch, p);
+            var x = cx + p[0] * st.ly * u, y = cy + p[1] * st.ly * u - 6, box = [x - w / 2, y - 4, w, 20];
+            if (box[0] < 2 || box[1] < 2 || box[0] + w > cw - 2 || box[1] + 20 > ch - 2) return false;
+            if (taken.some(function (b) { return boxesOverlap(box[0], box[1], w, 20, b); })) return false;
+            taken.push(box);
+            label(text, x, y, 12, st.color, "600", true, "Q" + o.at + "|" + z, fontDisplay);
+            return true;
+          });
+        });
       });
     }
 
-    // draw3DRange: the jump range as a sphere (its outline and, dashed,
-    // its equator) around the start and around the stop under the
-    // pointer or selected, and that stop's stand-ins ringed.
-    function draw3DRange(k, ox, oy, r, R) {
-      var u = frameLY(), rr = R * u * k, F = focus3(), B = bubble3();
-      var stopAt = B ? B.stopAt : -1;
-      var centres = B ? B.centres : [routeFrom];
-      ctx.save();
-      ctx.strokeStyle = colors.route;
-      // Every system a bubble reaches, ringed.
-      if (B) {
-        ctx.globalAlpha = 0.75;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        B.list.forEach(function (i) {
-          if (B.inside[i] !== 1) return;
-          var x = wx(i) * k + ox, y = wy(i) * k + oy;
-          ctx.moveTo(x + r + 2.5, y);
-          ctx.arc(x, y, r + 2.5, 0, Math.PI * 2);
-        });
-        ctx.stroke();
-      }
-      centres.forEach(function (c) {
-        var cx = wx(c) * k + ox, cy = wy(c) * k + oy;
-        ctx.globalAlpha = 0.9;
-        ctx.lineWidth = 2;
-        ctx.setLineDash([]);
-        ctx.beginPath();
-        ctx.arc(cx, cy, rr, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.globalAlpha = 0.6;
-        ctx.lineWidth = 1.4;
-        ctx.setLineDash([6, 5]);
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, rr, Math.max(1, rr * Math.cos(V3.pitch)), 0, 0, Math.PI * 2);
-        ctx.stroke();
+    // draw3DRange: the stand-ins for the stop under the pointer or
+    // selected, ringed.
+    function draw3DRange(k, ox, oy, r) {
+      var F = focus3(), B = bubble3(), stopAt = B ? B.stopAt : -1;
+      if (!F || stopAt < 1 || stopAt >= routePath.length - 1) return;
+      ctx.beginPath();
+      F.swaps[stopAt - 1].forEach(function (i) {
+        var x = wx(i) * k + ox, y = wy(i) * k + oy;
+        ctx.moveTo(x + r + 3, y);
+        ctx.arc(x, y, r + 3, 0, Math.PI * 2);
       });
-      if (F && stopAt > 0 && stopAt < routePath.length - 1) {
-        ctx.setLineDash([]);
-        ctx.globalAlpha = 0.9;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        F.swaps[stopAt - 1].forEach(function (i) {
-          var x = wx(i) * k + ox, y = wy(i) * k + oy;
-          ctx.moveTo(x + r + 3, y);
-          ctx.arc(x, y, r + 3, 0, Math.PI * 2);
-        });
-        ctx.stroke();
-      }
-      ctx.restore();
+      ctx.globalAlpha = 0.9;
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = colors.route;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
     }
 
     // --- Live kills ---
@@ -2751,7 +3072,7 @@
       for (m = KF.rows.length - 1; m >= 0; m--) {
         b = KF.rows[m];
         if (b.f !== KF.frame) continue;
-        var fade = 1 - 0.7 * Math.min(1, (now - b.t) / FEED_KEEP_MS);
+        var fade = (1 - 0.7 * Math.min(1, (now - b.t) / FEED_KEEP_MS)) * fadeOf(b.s);
         var col = b.k.big ? colors.feedBig : b.k.npc ? colors.feedNPC : colors.feed;
         ctx.globalAlpha = fade;
         ctx.beginPath();
@@ -3056,9 +3377,17 @@
       return at < 0 ? 0 : BATTLE_FLOOR + (1 - BATTLE_FLOOR) * LY.battles[at].size;
     }
 
+    // drawLayer draws a layer's marks for the systems in list (null: all),
+    // and only those: 3D calls it once for each slice of depth, or each
+    // strength around a selection or a jump route.
     function drawLayer(k, ox, oy, r, list, n, pad) {
-      var i, m, sx, sy;
+      var i, m, sx, sy, mine = null;
+      if (list) {
+        mine = new Uint8Array(G.n);
+        for (m = 0; m < n; m++) mine[list[m]] = 1;
+      }
       function on(i) {
+        if (mine && !mine[i]) return false;
         sx = wx(i) * k + ox; sy = wy(i) * k + oy;
         return !(sx < -pad || sy < -pad || sx > cw + pad || sy > ch + pad);
       }
@@ -3127,16 +3456,12 @@
       }
       if (layer === "zones") {
         var Z = zoneData();
-        if (!Z || Z.cap < 0) { batch(colors.dim, r * 0.8, function () { return true; }); drawBridges(null, k, ox, oy); return; }
-        // The bands as shaded ground in either 2D frame (3D shows
-        // the systems and rings); the true frame adds exact rings.
-        if (!V3) drawTerritory(zoneField(Z), k, ox, oy);
-        drawZoneRings(Z, k, ox, oy);
+        if (!Z || Z.cap < 0) { batch(colors.dim, r * 0.8, function () { return true; }); return; }
         // Every system in its zone's color; the alliance's own space
         // (where its bridges stand) full size, the rest faint.
         var za0 = ctx.globalAlpha;
         for (var zi = 5; zi >= 1; zi--) {
-          ctx.globalAlpha = za0 * 0.5;
+          ctx.globalAlpha = za0 * (V3 ? 1 : 0.5);
           batch(colors.zones[zi - 1], r * 0.8, function (i) { return Z.zone[i] === zi && LY.sovA[i] !== Z.a; });
           ctx.globalAlpha = za0;
           batch(colors.zones[zi - 1], r * 1.15, function (i) { return Z.zone[i] === zi && LY.sovA[i] === Z.a; });
@@ -3148,15 +3473,17 @@
           ctx.strokeStyle = colors.route;
           ctx.stroke();
         }
-        drawBridges(Z, k, ox, oy);
         return;
       }
       if (layer === "sov") {
-        // Territory is a flat field: 3D shows the systems instead.
+        // Territory is a flat field, drawn under the systems; 3D shows the
+        // systems alone.
         var land = sovView === "territory" && !V3;
-        if (land) drawTerritory(sovField(), k, ox, oy);
-        batch(colors.unheld, r * 0.8, function (i) { return LY.sovA[i] < 0 && (!LY.sovF[i] || (land && G.tier[i] > 0)); });
-        batch(colors.npc, r, function (i) { return LY.sovA[i] < 0 && LY.sovF[i] > 0 && !(land && G.tier[i] > 0); });
+        // On territory and in 3D empire space is quiet until it is lit,
+        // and so is every NPC faction's while their borders are off.
+        var npc = function (i) { return LY.sovF[i] > 0 && ((LIT && LIT.inside[i]) || !(((land || V3) && G.tier[i] > 0) || (land && !sovNPC))); };
+        batch(colors.unheld, r * 0.8, function (i) { return LY.sovA[i] < 0 && !npc(i); });
+        batch(colors.npc, r, function (i) { return LY.sovA[i] < 0 && npc(i); });
         for (var a = 0; a < LY.alliances.length; a++) {
           var mem = LY.allianceMembers[a];
           if (!mem.length) continue;
@@ -3185,8 +3512,10 @@
           ctx.strokeStyle = color;
           ctx.stroke();
         };
-        sovRing(colors.sovOpen, r * 1.15 + 3, 1.5, function (q) { return LY.sovVS[q] && LY.sovVS[q] <= nowS && LY.sovVE[q] > nowS; });
-        sovRing(colors.sovContest, r * 1.15 + 6, 2, function (q) { return !!LY.sovContest[q]; });
+        // Drawn closer in and thinner far out, where systems touch.
+        var off = Math.min(3, r);
+        sovRing(colors.sovOpen, r * 1.15 + off, off / 2, function (q) { return LY.sovVS[q] && LY.sovVS[q] <= nowS && LY.sovVE[q] > nowS; });
+        sovRing(colors.sovContest, r * 1.15 + 2 * off, off / 1.5, function (q) { return !!LY.sovContest[q]; });
         ctx.beginPath();
         for (var q2 = 0; q2 < G.n; q2++) {
           if (!(LY.sovSince[q2] > weekAgo) || (mode !== "universe" && S.r[q2] !== region) || !on(q2)) continue;
@@ -3231,21 +3560,21 @@
     }
 
     // --- Sovereignty as territory ---
-    // Each held nullsec system casts a soft influence for its holder
-    // (an alliance, or the NPC faction of NPC null), wider where
-    // systems sit far apart, so sparse space at the rim fills in. A
-    // gate joining two systems of one holder carries influence along
-    // it, and a long one a broad band, so a holding joined across
-    // empty space (Period Basis and Paragon Soul) reads as one shape.
+    // Each held system pulls on the space around it for its holder (an
+    // alliance, or the NPC faction of NPC null), and through its gates a
+    // little for the next two systems, as the influence maps at
+    // verite.space have it: the holder that pulls hardest has the land.
+    // Empire space pulls too and is left clear. The color is stronger
+    // where the hold is, and fades out into empty space.
     // The field is built once per view and NPC setting at a modest
     // grid (territoryField), and each holder's border traced from it
-    // as smooth outlines (territoryLoops). Every frame then only fills
+    // as smooth outlines (territoryOutlines). Every frame then only fills
     // and strokes those outlines: crisp at any zoom, nothing rebuilt
     // while zooming, and the other NPC setting built while idle so
     // the toggle is instant.
-    var sovGW = 720, sovSettleTimer = 0, sovIdleTimer = 0, zoneSettleTimer = 0;
+    var sovGW = 320, sovSettleTimer = 0, sovIdleTimer = 0, zoneSettleTimer = 0;
     try {
-      if ((navigator.hardwareConcurrency || 8) <= 2 || (navigator.deviceMemory || 8) <= 2) sovGW = 512;
+      if ((navigator.hardwareConcurrency || 8) <= 2 || (navigator.deviceMemory || 8) <= 2) sovGW = 240;
     } catch (e) { /* no hardware hints */ }
     function sovMoving() { return !!(anim || wheelZ || gesture); }
     function sovKey(npc) { return sovFieldKey(mode, region, npc, projOn); }
@@ -3269,6 +3598,56 @@
         sovBuild(!sovNPC);
       }, 600);
     }
+    // sovNames: the systems each alliance name stands for. On territory
+    // each piece of land wears its holder's name; without it, and in 3D,
+    // an alliance is named once, where its systems are thickest. Few
+    // systems go without a name, unless they are all it has.
+    // Where the name goes is worked out as it is drawn: in 3D the
+    // systems move. n is how many systems it stands for.
+    var SOV_NAMED = 40;
+    // allianceLand: whether alliances hold a third or more of a region.
+    function allianceLand(r) { return G.members[r].filter(function (i) { return LY.sovA[i] >= 0; }).length * 3 >= G.members[r].length; }
+    // thickest: of a list, the systems round the one with the most of
+    // the others close by.
+    function thickest(list) {
+      var reach = Math.pow(G.uniW * 0.05, 2), best = [];
+      list.forEach(function (i) {
+        var by = list.filter(function (j) { return Math.pow(S.x[i] - S.x[j], 2) + Math.pow(S.y[i] - S.y[j], 2) < reach; });
+        if (by.length > best.length) best = by;
+      });
+      return best;
+    }
+    function middle(list) {
+      var x = 0, y = 0;
+      list.forEach(function (i) { x += wx(i); y += wy(i); });
+      return [x / list.length, y / list.length];
+    }
+    function sovNames(land) {
+      var f = land ? sovFields[sovKey(sovNPC)] : null, key = f ? "" : "names:" + sovKey(false);
+      if (f ? f.names : sovFields[key]) return f ? f.names : sovFields[key];
+      var out = [], least = mode === "universe" ? 4 : 2;
+      LY.allianceMembers.forEach(function (mem, a) {
+        var at = {}, all = 0;
+        mem.forEach(function (i) {
+          if (mode !== "universe" && S.r[i] !== region) return;
+          var p = f ? f.pieceAt(wx(i), wy(i), a) : 0;
+          if (f && !p) return;
+          (at[p] = at[p] || { a: a, key: "A" + a + "." + p, sys: [] }).sys.push(i);
+          all++;
+        });
+        var mine = Object.keys(at).map(function (p) { return at[p]; }).sort(function (p, q) { return q.sys.length - p.sys.length; });
+        mine.forEach(function (h) { h.n = h.sys.length; if (!f) h.sys = thickest(h.sys); });
+        out = out.concat(mine.filter(function (h, n) { return h.n >= least || (!n && all >= least); }));
+      });
+      // Land that bends around its middle is named at the system nearest it.
+      if (f) out.forEach(function (h) {
+        var m = middle(h.sys), far = function (i) { return Math.hypot(wx(i) - m[0], wy(i) - m[1]); };
+        if ("A" + h.a + "." + f.pieceAt(m[0], m[1], h.a) !== h.key) h.at = [h.sys.reduce(function (p, q) { return far(q) < far(p) ? q : p; })];
+      });
+      out.sort(function (p, q) { return q.n - p.n || p.a - q.a; });
+      if (f) { f.names = out; settleNames(4); } else sovFields[key] = out;
+      return out;
+    }
     // zoneField: the Zones layer's bands as territory, zones 1 to 4
     // around the picked alliance's capital (zone 5 is everywhere
     // else), shaded with their edges drawn in whichever 2D frame is
@@ -3281,9 +3660,9 @@
       var n = list ? list.length : G.n, ownerOf = new Int32Array(G.n).fill(-1);
       for (var m = 0; m < n; m++) {
         var i = list ? list[m] : m;
-        if (Z.zone[i] >= 1 && Z.zone[i] <= 4 && !isNaN(Z.ly[i])) ownerOf[i] = Z.zone[i] - 1;
+        ownerOf[i] = Z.zone[i] >= 1 && !isNaN(Z.ly[i]) ? Math.min(Z.zone[i], 5) - 1 : 4;
       }
-      return fieldBuild(key, ownerOf, list, n, function (o) { return colors.zones[o]; });
+      return fieldBuild(key, ownerOf, list, n, function (o) { return o < 4 ? colors.zones[o] : ""; });
     }
     function zoneSettle() {
       clearTimeout(zoneSettleTimer);
@@ -3308,16 +3687,16 @@
       if (sovFields[key]) return sovFields[key];
       var list = mode === "universe" ? null : G.members[region];
       var n = list ? list.length : G.n, A = LY.alliances.length;
-      var ownerOf = new Int32Array(G.n).fill(-1), npcIdx = {}, i, m;
+      var ownerOf = new Int32Array(G.n).fill(-1), npcIdx = {}, none = A + 500, i, m;
       for (m = 0; m < n; m++) {
         i = list ? list[m] : m;
         if (LY.sovA[i] >= 0) ownerOf[i] = LY.sovA[i];
         else if (npc && LY.sovF[i] > 0 && G.tier[i] === 0) {
           if (npcIdx[LY.sovF[i]] === undefined) npcIdx[LY.sovF[i]] = A + Object.keys(npcIdx).length;
           ownerOf[i] = npcIdx[LY.sovF[i]];
-        }
+        } else if (LY.sovF[i] > 0 || G.tier[i] > 0) ownerOf[i] = none;
       }
-      return fieldBuild(key, ownerOf, list, n, function (o) { return o < A ? allianceColor(o) : colors.npc; });
+      return fieldBuild(key, ownerOf, list, n, function (o) { return o < A ? allianceColor(o) : o === none ? "" : colors.npc; }, function (o) { return o < A; });
     }
     // fieldBuild traces a territory field (territoryField) for the
     // systems' owners and stores it under key in sovFields: ownerOf
@@ -3325,58 +3704,52 @@
     // (null: all of New Eden) and n how many, colorOf an owner's color.
     // The Sovereignty layer's holders and the Zones layer's bands both
     // paint through it.
-    function fieldBuild(key, ownerOf, list, n, colorOf) {
-      var i, m, j;
-      var b = viewBounds(), bw = b[2] - b[0], bh = b[3] - b[1];
-      var sigma = 0.85 * Math.sqrt(bw * bh / Math.max(n, 1));
-      var src = { o: [], x: [], y: [], s: [] };
-      function add(o, x, y, s) { src.o.push(o); src.x.push(x); src.y.push(y); src.s.push(s); }
-      for (m = 0; m < n; m++) {
-        i = list ? list[m] : m;
-        var o = ownerOf[i];
+    function fieldBuild(key, ownerOf, list, n, colorOf, spread) {
+      var b = viewBounds(), unit = Math.sqrt((b[2] - b[0]) * (b[3] - b[1]) / Math.max(n, 1)), pull = {};
+      // New Eden's holdings reach far into empty space; in a region, and
+      // for the zones, land keeps close to its systems.
+      var broad = !!spread && mode === "universe", reach = broad ? 15 : 4, floor = broad ? 1.3 : 0.6;
+      function add(o, i, w) { if (!list || S.r[i] === region) { var at = o * G.n + i; pull[at] = (pull[at] || 0) + w; } }
+      for (var m = 0; m < n; m++) {
+        var i = list ? list[m] : m, o = ownerOf[i];
         if (o < 0) continue;
-        var xa = wx(i), ya = wy(i), near = Infinity;
-        for (var e = 0; e < G.adj[i].length; e++) {
-          j = G.adj[i][e];
-          if (list && S.r[j] !== region) continue;
-          var d = Math.hypot(wx(j) - xa, wy(j) - ya);
-          if (d < near) near = d;
-          if (j <= i || ownerOf[j] !== o) continue;
-          // Influence along a gate within one holding: points a
-          // sigma apart on a short gate; a long one carries a broad
-          // band, wider the longer the gap, that fills the empty
-          // space around it rather than drawing a thin corridor.
-          var xb = wx(j), yb = wy(j);
-          var s2 = d > 2.5 * sigma ? Math.min(3 * sigma, Math.max(sigma, 0.25 * d)) : sigma;
-          var steps = Math.min(40, Math.max(1, Math.ceil(d / (s2 * 0.6))));
-          for (var t = 1; t < steps; t++) add(o, xa + (xb - xa) * t / steps, ya + (yb - ya) * t / steps, s2);
-        }
-        // A system far from its neighbours reaches farther.
-        add(o, xa, ya, isFinite(near) ? Math.min(2.2 * sigma, Math.max(sigma, 0.8 * near)) : sigma);
+        add(o, i, 1);
+        if (broad && spread(o)) G.adj[i].forEach(function (j) {
+          add(o, j, 0.3);
+          G.adj[j].forEach(function (l) { if (l !== i) add(o, l, 0.09); });
+        });
       }
+      var src = { o: [], x: [], y: [], w: [] };
+      for (var at in pull) { var sys = at % G.n; src.o.push((at - sys) / G.n); src.x.push(wx(sys)); src.y.push(wy(sys)); src.w.push(pull[at]); }
       // The field runs past the view's edge, so territory at the
       // map's rim rounds off instead of being cut straight.
-      var padW = 3 * sigma;
-      b = [b[0] - padW, b[1] - padW, b[2] + padW, b[3] + padW];
-      var F = territoryField(src, b, mode === "universe" ? sovGW : Math.round(sovGW / 2));
-      var shapes = [], outlines = territoryOutlines(F, 0.3);
+      var pad = (broad ? 12 : 4) * unit;
+      b = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad];
+      var F = territoryField(src, b, sovGW, unit, reach);
+      var shapes = [], outlines = territoryOutlines(F, floor), pieces = territoryPieces(F, floor);
+      function pieceAt(x, y, o) { var q = Math.floor((y - F.y0) / F.cell) * F.gw + Math.floor((x - F.x0) / F.cell); return F.who[q] === o ? pieces[q] : 0; }
       var bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
       Object.keys(outlines).forEach(function (ok) {
-        var o = +ok, loops = outlines[ok];
-        var path = new Path2D();
+        var o = +ok, loops = outlines[ok], color = colorOf(o);
+        if (!color) return;
+        var path = new Path2D(), box = [Infinity, Infinity, -Infinity, -Infinity];
         loops.forEach(function (lp) {
           path.moveTo(lp[0][0], lp[0][1]);
           for (var q = 0; q < lp.length; q++) {
             if (q) path.lineTo(lp[q][0], lp[q][1]);
-            if (lp[q][0] < bx0) bx0 = lp[q][0]; if (lp[q][0] > bx1) bx1 = lp[q][0];
-            if (lp[q][1] < by0) by0 = lp[q][1]; if (lp[q][1] > by1) by1 = lp[q][1];
+            box = [Math.min(box[0], lp[q][0]), Math.min(box[1], lp[q][1]), Math.max(box[2], lp[q][0]), Math.max(box[3], lp[q][1])];
           }
           path.closePath();
         });
-        var c = rgbOf(colorOf(o));
-        shapes.push({ path: path, fill: "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.17)", line: "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.9)" });
+        var c = rgbOf(color);
+        bx0 = Math.min(bx0, box[0]); by0 = Math.min(by0, box[1]); bx1 = Math.max(bx1, box[2]); by1 = Math.max(by1, box[3]);
+        shapes.push({ o: o, box: box, path: path, fill: "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.42)", line: "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.9)" });
       });
-      sovFields[key] = { shapes: shapes, bounds: [bx0, by0, bx1, by1], fitK: fitK() };
+      // How strongly the land is held, as a picture that fades it.
+      var glow = root.createElement("canvas"), g = glow.getContext("2d"), px = g.createImageData(glow.width = F.gw, glow.height = F.gh);
+      for (var q = 0; q < F.best.length; q++) { var held = Math.min(1, F.best[q] / 4.2); px.data[4 * q + 3] = 255 * (0.12 + 0.88 * held * held * (3 - 2 * held)); }
+      g.putImageData(px, 0, 0);
+      sovFields[key] = { shapes: shapes, owner: ownerOf, bounds: [bx0, by0, bx1, by1], fitK: fitK(), glow: glow, pieceAt: pieceAt, at: [F.x0, F.y0, F.gw * F.cell, F.gh * F.cell] };
       return sovFields[key];
     }
 
@@ -3407,7 +3780,22 @@
         g.strokeStyle = sh.line;
         g.stroke(sh.path);
       });
+      g.globalCompositeOperation = "destination-in";
+      g.drawImage(f.glow, f.at[0], f.at[1], f.at[2], f.at[3]);
       return c;
+    }
+    // litLand: the lit holder's own land over the rest, a picture of its
+    // own painted once for each holder.
+    function litLand(f, k, ox, oy) {
+      var own = f.shapes.filter(function (sh) { return sh.o === f.owner[LIT.at]; })[0], P = LIT.land;
+      if (!own) return;
+      var b = own.box, w = b[2] - b[0], h = b[3] - b[1];
+      if (!P || P.own !== own) {
+        var s = Math.min(k * dpr, 1024 / Math.max(w, h));
+        P = LIT.land = { own: own, canvas: paintTerritory({ shapes: [own], glow: f.glow, at: f.at }, w * s, h * s, s, -b[0] * s, -b[1] * s, 1.6 / k) };
+      }
+      ctx.globalAlpha = LIT.q;
+      ctx.drawImage(P.canvas, b[0] * k + ox, b[1] * k + oy, w * k, h * k);
     }
     function drawTerritory(f, k, ox, oy) {
       if (!f) return;
@@ -3446,37 +3834,37 @@
     function layerLabels(k, ox, oy, label, inPlaceFirst) {
       if (!LY) return;
       if (layer === "sov") {
-        var holders = [];
-        for (var a = 0; a < LY.alliances.length; a++) {
-          var mem = LY.allianceMembers[a], cx = 0, cy = 0, c = 0;
-          for (var m = 0; m < mem.length; m++) {
-            var i = mem[m];
-            if (mode !== "universe" && S.r[i] !== region) continue;
-            cx += wx(i); cy += wy(i); c++;
-          }
-          if (c >= (mode === "universe" ? 4 : 2)) holders.push({ a: a, x: cx / c, y: cy / c, c: c });
-        }
-        holders.sort(function (p, q) { return q.c - p.c || p.a - q.a; });
-        inPlaceFirst(holders, function (h) { return "A" + h.a; }, function (h) {
-          var name = LY.alliances[h.a].name || "Alliance " + LY.alliances[h.a].id;
-          var terr = sovView === "territory";
-          label(name, h.x * k + ox, h.y * k + oy - 6, terr ? (mode === "universe" ? 14 : 15) : (mode === "universe" ? 11 : 12), allianceColor(h.a), "700", false, "A" + h.a, fontDisplay);
-        });
+        var land = sovView === "territory" && !V3, held = function (h) { return !!LIT && LIT.a === h.a; };
+        // In 3D the larger holders are named, more of them closer in.
+        var names = !V3 ? sovNames(land) : sovNames(false).filter(function (h) { return held(h) || h.n * closeness() >= SOV_NAMED; });
+        // A holder too small for a standing name has one while it is lit.
+        if (LIT && LIT.name && !names.some(held)) names = names.concat(LIT.name);
+        inPlaceFirst(names, function (h) { return h.key; }, function (h) {
+          var m = middle(h.at || h.sys), size = land ? 15 : mode === "universe" ? 11 : 12;
+          // On New Eden's land a name is as big as the holding.
+          if (land && mode === "universe") size = Math.max(11, Math.min(26, 10 + 0.8 * Math.sqrt(h.sys.length)) * Math.min(1, cw / 800));
+          var q = label(LY.alliances[h.a].name || "Alliance " + LY.alliances[h.a].id, m[0] * k + ox, m[1] * k + oy - (land ? size / 2 : 6), size, allianceColor(h.a), "700", false, h.key, fontDisplay);
+          // The lit holder's comes right after the system picked, near it
+          // where that name is in the way.
+          if (held(h) && LIT.to) { q.pass = 0; q.or = [-1, 1, -2, 2].map(function (n) { return q.y + n * (size + 9); }); }
+        }, function (h) {
+          return bandOf(h.sys, h.sys.reduce(function (sum, i) { return sum + V3.d[i]; }, 0) / h.sys.length);
+        }, held);
       } else if (layer === "threat") {
         // A camp is named -- who, and how many kills -- once the
         // view is close enough to read it; New Eden shows the rings.
-        if (mode === "universe" && cam.k / fitK() < 2.5) return;
+        if (mode === "universe" && closeness() < 2.5) return;
         inPlaceFirst(LY.camps, function (c) { return "C" + c.sys; }, function (c) {
           if (mode !== "universe" && S.r[c.sys] !== region) return;
           label("Camp · " + c.group + " · " + c.n + " kills", wx(c.sys) * k + ox, wy(c.sys) * k + oy + radius() + 12,
             12, colors.camp, "700", false, "C" + c.sys);
-        });
+        }, function (c) { return D3.band[c.sys]; });
       } else if (layer === "battles") {
         inPlaceFirst(LY.battles, function (b) { return "B" + b.s; }, function (b) {
           if (mode !== "universe" && S.r[b.s] !== region) return;
           label((mode === "universe" && b.s !== sel ? S.n[b.s] + " · " : "") + plural(b.pilots.toLocaleString(), "pilot"), wx(b.s) * k + ox, wy(b.s) * k + oy + radius() + 14,
             12, colors.label, "600", false, "B" + b.s);
-        });
+        }, function (b) { return D3.band[b.s]; });
       } else if (layer === "inc") {
         LY.incs.forEach(function (x) {
           var s = G.byID[x.staging];
@@ -3493,6 +3881,8 @@
       if (name !== "security" && dataHeat()) name = "security";
       if (!el.querySelector('[data-map-layer="' + name + '"]')) name = "security";
       layer = name;
+      // On territory the holders' names go first, not the ones already up.
+      if (name === "sov" && sovView === "territory" && !V3) namesAfresh();
       if (name === "zones") { zonesEnsure(); loadJump(); if (signedIn && !MINE) fetchMine(); }
       if (name === "feed") feedStart(); else { feedStop(); closeKill(); tourStop(); }
       showTip(-1);
@@ -3511,6 +3901,7 @@
       renderLegend();
       updateCard();
       if (!quiet) syncURL();
+      if (name === "zones" && cam.k <= fitK() * 1.5) frameReach();
       schedule();
     }
 
@@ -3914,7 +4305,10 @@
       }
       return rows;
     }
-    function tipRows(i) { return dataRows(i).concat(intelRows(i, 2), layer === "security" || dataHeat() ? [] : layerRows(i, layer, false)); }
+    function tipRows(i) {
+      var away = layer === "zones" ? "" : reachAway(i);
+      return (away ? [["From " + S.n[reach3().at], away]] : []).concat(dataRows(i), intelRows(i, 2), layer === "security" || dataHeat() ? [] : layerRows(i, layer, false));
+    }
     function liveRows(i) {
       var rows = [];
       rows = dataRows(i).concat(intelRows(i, 3));
@@ -3962,12 +4356,13 @@
       }
       placeTip(px, py);
     }
-    // Beside the cursor, flipped to stay inside the stage.
+    // Beside the cursor, flipped to stay inside the stage, and away from
+    // the middle of a reach in 3D: the line to it stays in sight.
     function placeTip(px, py) {
       var w = tipEl.offsetWidth, h = tipEl.offsetHeight, gap = 14;
-      var x = px + gap, y = py + gap;
-      if (x + w > cw - 6) x = px - gap - w;
-      if (y + h > ch - 6) y = py - gap - h;
+      var x = px + gap, y = py + gap, o = reach3();
+      if (x + w > cw - 6 || (o && px - gap - w > 6 && (wx(o.at) - cam.x) * cam.k + cw / 2 > px)) x = px - gap - w;
+      if (y + h > ch - 6 || (o && py - gap - h > 6 && (wy(o.at) - cam.y) * cam.k + ch / 2 > py)) y = py - gap - h;
       tipEl.style.transform = "translate(" + Math.max(6, x) + "px," + Math.max(6, y) + "px)";
     }
 
@@ -3981,7 +4376,7 @@
     // the systems, so they never take a system name's place.
     function drawConstellations(k, ox, oy) {
       if (sparse()) return;
-      var cr = projOn ? G.consP : G.consU, size = Math.min(13 + (cam.k / fitK() - 1) * 2, 20);
+      var cr = projOn ? G.consP : G.consU, size = Math.min(13 + (closeness() - 1) * 2, 20);
       ctx.font = "600 " + size + "px " + font;
       ctx.fillStyle = colors.cons;
       ctx.textAlign = "center";
@@ -4117,7 +4512,7 @@
         cardWaits = true;
         solarBox.textContent = "";
         solarBox.hidden = false;
-        solar.map = window.SystemMap(solarBox, got[0], leaveSolar, zoomTactical);
+        solar.map = window.SystemMap(solarBox, got[0], leaveSolar, zoomTactical, false, ctx !== plain);
         crumbs();
         hint("Inside " + S.n[i] + ". Zoom out to return to " + (mode === "universe" ? "New Eden" : P.regions[region].name) + ".");
         syncURL();
@@ -4132,6 +4527,7 @@
       solar.want = -1;
       if (solar.i < 0) return;
       solar.i = -1;
+      solar.map.close();
       solar.map = null;
       solarBox.hidden = true;
       solarBox.textContent = "";
@@ -4163,19 +4559,15 @@
       // A region's tactical view is its own 2D layout. New Eden in 3D
       // comes back after it, unless zooming keeps to 2D.
       if (v3.on) v3.back = !zoomTactical;
+      v3.pending = false;
       exit3D(true);
       stopMotion();
       mode = "region";
       region = ri;
       fit();
-      var tx = cam.x, ty = cam.y, tk = cam.k;
-      if (focus >= 0 && S.r[focus] === ri && !byZoom) {
-        tx = wx(focus);
-        ty = wy(focus);
-        tk = fitK() * 1.6;
-      }
       cam.k = fitK() * (byZoom ? 0.75 : 0.55);
-      flyTo(tx, ty, tk, byZoom ? 260 : 420);
+      if (focus >= 0 && S.r[focus] === ri && !byZoom) flyTo(wx(focus), wy(focus), fitK() * 1.6, 420);
+      else frame(whole, byZoom ? 260 : 420);
       crumbs();
       if (byZoom) hint("Tactical view of " + P.regions[ri].name + ". Zoom out to return to New Eden.");
       syncURL();
@@ -4224,8 +4616,12 @@
       clearTimeout(hintTimer);
       hintTimer = setTimeout(function () { hintEl.hidden = true; }, 3200);
     }
+    // ownURL is the address as this map left it, at first the one it was
+    // opened with. When it reads otherwise the reader is on the way to
+    // another page, whose address it is already, and what this map still
+    // had under way must not write over it.
     function syncURL() {
-      if (compact) return;
+      if (compact || location.pathname + location.search !== ownURL) return;
       // Not before the first draw has read the URL (restore): the
       // layers can arrive first, and would wipe what it asked for.
       if (!fitted || !window.history || !history.replaceState) return;
@@ -4258,6 +4654,7 @@
       }
       var url = location.pathname + (q.length ? "?" + q.join("&") : "") + location.hash;
       try { history.replaceState(history.state, "", url); } catch (e) { /* sandboxed */ }
+      ownURL = location.pathname + location.search;
     }
 
     function select(i, follow) {
@@ -4271,7 +4668,7 @@
       }
       // In 3D a selected system comes to the middle, so the view turns
       // about it and it can always be found again.
-      if (i >= 0 && v3.on && !v3.anim) glide3(i);
+      if (i >= 0 && v3.on && !v3.anim) { framed = null; glide3(i); }
       updateCard();
       syncURL();
       schedule();
@@ -4515,25 +4912,35 @@
       else f.w = Math.max(cw * 0.4, sr.left - cr.left);
       return f;
     }
-    function fitRoute() {
-      if (!routePath || routePath.length < 2 || !cw) return;
-      if (mode !== "universe" && routePath.some(function (i) { return S.r[i] !== region; })) leaveRegion();
+    // routeView: the centre and zoom that show the planned route, or without
+    // one the reach showing in 3D.
+    function routeView() {
+      var routed = routePath && routePath.length > 1, near = routed ? null : reach3(), stops = routed ? routePath : near ? [near.at] : [];
+      if (!stops.length || !cw) return null;
+      if (mode !== "universe" && stops.some(function (i) { return S.r[i] !== region; })) leaveRegion();
       var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      routePath.forEach(function (i) {
+      stops.forEach(function (i) {
         x0 = Math.min(x0, wx(i)); x1 = Math.max(x1, wx(i));
         y0 = Math.min(y0, wy(i)); y1 = Math.max(y1, wy(i));
       });
-      // In 3D the start's range bubble is part of the picture.
-      var rb = V3 && travel === "jump" && routeFrom >= 0 ? jumpRangeNow() * frameLY() : 0;
+      // In 3D the globe round the start, or the capital, is part of the picture.
+      var rb = near ? near.ly * frameLY() : V3 && travel === "jump" ? jumpRangeNow() * frameLY() : 0;
       if (rb > 0) {
-        x0 = Math.min(x0, wx(routeFrom) - rb); x1 = Math.max(x1, wx(routeFrom) + rb);
-        y0 = Math.min(y0, wy(routeFrom) - rb); y1 = Math.max(y1, wy(routeFrom) + rb);
+        x0 = Math.min(x0, wx(stops[0]) - rb); x1 = Math.max(x1, wx(stops[0]) + rb);
+        y0 = Math.min(y0, wy(stops[0]) - rb); y1 = Math.max(y1, wy(stops[0]) + rb);
       }
       var free = freeStage(routeEl), pad = 48;
+      // On a phone the legend takes the lower part: the globe goes above it.
+      var key = near && el.querySelector(".map-layer-legend"), kb = key && !key.hidden && key.getBoundingClientRect();
+      if (kb && kb.width > cw / 2) { free.h = Math.max(ch * 0.4, Math.min(free.h, kb.top - canvas.getBoundingClientRect().top)); pad = 16; }
       var k = routeFitScale(x1 - x0, y1 - y0, free.w, free.h, pad);
       k = clampK(Math.min(k, fitK() * (mode === "universe" ? 12 : 3)));
-      flyTo((x0 + x1) / 2 - (free.w - cw) / 2 / k, (y0 + y1) / 2 - (free.h - ch) / 2 / k, k, 420);
+      return { x: (x0 + x1) / 2 - (free.w - cw) / 2 / k, y: (y0 + y1) / 2 - (free.h - ch) / 2 / k, k: k };
     }
+    function fitRoute() { frame(routeView, 420); }
+    // frameReach brings the globe showing in 3D into view, unless a system
+    // or a route holds it.
+    function frameReach() { if (v3.on && !v3.anim && sel < 0 && !routePath && reach3()) fitRoute(); }
     function setRouteEnd(which, i) {
       if (i < 0) return;
       fitNext = true;
@@ -5209,7 +5616,7 @@
     // them apart.
     function drawAvoided(k, ox, oy, r) {
       if (!avoidOn || (routeFrom < 0 && routeTo < 0)) return;
-      var close = mode !== "universe" || cam.k / fitK() >= 2.5, one = new Path2D(), area = new Path2D();
+      var close = mode !== "universe" || closeness() >= 2.5, one = newPath(), area = newPath();
       for (var i = 0; i < G.n; i++) {
         if (!avoidOn[i] || (mode !== "universe" && S.r[i] !== region)) continue;
         var own = avoid.indexOf(S.id[i]) >= 0, path = own ? one : area, d = own ? r + 2 : r;
@@ -5523,7 +5930,7 @@
     // A report's count and age beside its system, once the view is
     // close enough to read it.
     function intelLabels(k, ox, oy, label, inPlaceFirst) {
-      if (!IN || !intelOn || (mode === "universe" && cam.k / fitK() < 2)) return;
+      if (!IN || !intelOn || (mode === "universe" && closeness() < 2)) return;
       var now = intelNow(), r = radius();
       inPlaceFirst(IN.systems, function (i) { return "N" + i; }, function (i) {
         if (mode !== "universe" && S.r[i] !== region) return;
@@ -5687,7 +6094,7 @@
       if (travel !== "jump" || !JUMP || routeFrom < 0) return;
       var R = jumpRangeNow();
       if (!(R > 0)) return;
-      if (V3) { draw3DRange(k, ox, oy, r, R); return; }
+      if (V3) { draw3DRange(k, ox, oy, r); return; }
       ctx.beginPath();
       jumpNeighbours(JUMP, routeFrom, R).forEach(function (i) {
         if (mode !== "universe" && S.r[i] !== region) return;
@@ -5729,8 +6136,10 @@
           if (mode !== "universe" && S.r[i] !== region) continue;
           var x = wx(i) * k + ox, y = wy(i) * k + oy;
           if (x < -30 || y < -30 || x > cw + 30 || y > ch + 30) continue;
+          ctx.globalAlpha = name === "watched" ? 1 : fadeOf(i);
           fn(i, x, y, map[key]);
         }
+        ctx.globalAlpha = 1;
       }
       // The current path, outlined and then drawn in its color.
       function stroke(color, w) {
@@ -5815,7 +6224,7 @@
     // Pilots are named where they are; a fleet's count shows up close.
     function dataLabels(k, ox, oy, label, inPlaceFirst) {
       if (!MINE) return;
-      var r = radius(), close = mode !== "universe" || cam.k / fitK() >= 2.5;
+      var r = radius(), close = mode !== "universe" || closeness() >= 2.5;
       if (dataOn.pilots) {
         var keys = Object.keys(MINE.pilots).map(Number);
         inPlaceFirst(keys, function (i) { return "D" + i; }, function (i) {
@@ -6225,6 +6634,7 @@
         canvas.classList.add("dragging");
         schedule();
       } else if (gesture.moved) {
+        framed = null;
         cam.x -= dx / cam.k;
         cam.y -= dy / cam.k;
         canvas.classList.add("dragging");
@@ -6321,10 +6731,9 @@
       return { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, k: fitK() };
     }
     function flyFit() {
-      var w = whole();
       closeSolar();
       v3.hold = null;
-      flyTo(w.x, w.y, w.k, 360);
+      frame(whole, 360);
     }
     // Zooming out past the zoom that shows everything eases the view
     // back to the middle of New Eden, so however far it was panned,
@@ -6519,12 +6928,12 @@
       shotBtn.classList.add("busy");
       draw();
       var out = root.createElement("canvas");
-      out.width = canvas.width;
-      out.height = canvas.height;
+      out.width = face.width;
+      out.height = face.height;
       var o = out.getContext("2d"), s = dpr;
       o.fillStyle = getComputedStyle(stage).backgroundColor || "#070504";
       o.fillRect(0, 0, out.width, out.height);
-      o.drawImage(canvas, 0, 0);
+      o.drawImage(face, 0, 0);
       var fonts = root.fonts && root.fonts.load ? root.fonts.load("600 12px \"Eve Sans Neue\"").catch(function () {}) : Promise.resolve();
       Promise.all([glyphImage().catch(function () { return null; }), wordmarkImage().catch(function () { return null; }), fonts]).then(function (got) {
         var logo = got[0], word = got[1], pad = 14 * s, h = 18 * s;
@@ -6762,6 +7171,7 @@
       var sv = t.closest("[data-map-sov]");
       if (sv) {
         sovView = sv.getAttribute("data-map-sov");
+        if (!V3) namesAfresh();
         try { localStorage.setItem(SOV_KEY, sovView); } catch (err) { /* private mode */ }
         renderLegend();
         syncURL();
@@ -6839,15 +7249,19 @@
     }
 
     // --- Size ---
+    var resizeSync = 0;
     function resize() {
       var b = stage.getBoundingClientRect();
       var w = Math.max(1, Math.round(b.width)), h = Math.max(1, Math.round(b.height));
       dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-      if (w === cw && h === ch && canvas.width === Math.round(w * dpr)) return;
-      var hadK = fitted ? cam.k / fitK() : 0;
+      if (w === cw && h === ch && face.width === Math.round(w * dpr)) return;
+      // The slow turn starts over, and a system held in place in 3D stays
+      // as far from the middle.
+      if (spin.on) spinWake();
+      if (v3.hold) { v3.hold[0] += (w - cw) / 2; v3.hold[1] += (h - ch) / 2; }
       cw = w; ch = h;
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
+      face.width = Math.round(w * dpr);
+      face.height = Math.round(h * dpr);
       if (!fitted) {
         fit();
         fitted = true;
@@ -6859,7 +7273,15 @@
         if (!compact && startQuery.get("3d") === "1" || last3D && mode === "universe") enter3D();
         else v3.back = last3D;
       }
-      else if (hadK) cam.k = fitK() * hadK;
+      else {
+        // What was framed is framed anew. Any other view keeps its scale,
+        // so a larger stage shows more around it.
+        var v = framed && framed();
+        if (v) { anim = null; cam.x = v.x; cam.y = v.y; cam.k = v.k; }
+        else cam.k = clampK(cam.k);
+        clearTimeout(resizeSync);
+        resizeSync = setTimeout(syncURL, 250);
+      }
       draw();
     }
 
@@ -6871,7 +7293,7 @@
       if (sys !== undefined) sel = sys;
       var inside = sys !== undefined && qs.get("inside") === "1";
       if (ri !== undefined) enterRegion(ri, sys !== undefined ? sys : -1);
-      else if (inside) { cam.x = wx(sys); cam.y = wy(sys); cam.k = maxK() * 0.44; }
+      else if (inside) { framed = null; cam.x = wx(sys); cam.y = wy(sys); cam.k = maxK() * 0.44; }
       else if (sys !== undefined) enterRegion(S.r[sys], sys);
       // A shared view: the exact centre and zoom it was copied at.
       // A shared route that will fly to fit itself (below) wins.
@@ -6879,7 +7301,7 @@
       // view under a region's name) would open on empty space: it is
       // ignored, and the region or system opens as it would without.
       var vw = parseView(qs.get("view"));
-      if (vw && viewFits(vw, viewBounds())) { stopMotion(); cam.x = vw.x; cam.y = vw.y; cam.k = clampK(fitK() * vw.f); }
+      if (vw && viewFits(vw, viewBounds())) { stopMotion(); framed = null; cam.x = vw.x; cam.y = vw.y; cam.k = clampK(fitK() * vw.f); }
       // A shared route: its ends, stops and preference.
       var rf = G.byID[+qs.get("from")], rt = G.byID[+qs.get("to")];
       if (ROUTE_MODES[qs.get("route")]) routeMode = qs.get("route");
@@ -6923,6 +7345,7 @@
         renderLegend();
         updateCard();
         syncURL();
+        frameReach();
         schedule();
         return;
       }
@@ -6930,6 +7353,18 @@
       // swatches, the others' "brightest from" line.
       if (e.target.hasAttribute && e.target.hasAttribute("data-map-gain")) renderLegend();
     });
+    // WebGL unless the reader chose the canvas (the View menu).
+    var RENDERER_KEY = "evesynapse-map-renderer", webglPref = el.querySelector("[data-map-webgl]"), webglOn = true;
+    try { webglOn = localStorage.getItem(RENDERER_KEY) !== "canvas"; } catch (e) { /* private mode */ }
+    if (webglPref) {
+      webglPref.disabled = !window.MapGL;
+      webglPref.checked = webglOn;
+      webglPref.addEventListener("change", function () {
+        try { localStorage.setItem(RENDERER_KEY, webglPref.checked ? "webgl" : "canvas"); } catch (e) { /* private mode */ }
+        drawAllWith(webglPref.checked);
+      });
+    }
+    drawWith(webglOn);
     if (zoomPref) {
       zoomPref.disabled = false;
       zoomPref.checked = zoomTactical;
@@ -7067,6 +7502,9 @@
     }
 
     function teardown() {
+      ownURL = null;
+      solar.want = -1;
+      drawWith(false);
       clearTimeout(spin.timer);
       feedStop();
       if (root.fonts && root.fonts.removeEventListener) root.fonts.removeEventListener("loadingdone", onFonts);
@@ -7121,9 +7559,10 @@
     el.setAttribute("data-map-bound", "1");
     var src = el.getAttribute("data-src");
     if (!src || !window.fetch || !window.Path2D || !window.ResizeObserver) return;
+    var url = location.pathname + location.search;
     loadPayload(src).then(function (P) {
       if (!el.isConnected) return;
-      mount(el, P);
+      mount(el, P, url);
     }).catch(function () {
       var st = el.querySelector(".map-status");
       if (st) st.textContent = "The map could not be loaded. Reload the page to try again.";
@@ -7146,7 +7585,7 @@
 
   // Exposed for the node tests only (jstest/map_test.js).
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { bridgeZone: bridgeZone, orbit3: orbit3, swapStops: swapStops, secRounded: secRounded, secTier: secTier, secText: secText, gateClass: gateClass, gateBatch: gateBatch, prepare: prepare, regionLabelAlpha: regionLabelAlpha, labelTier: labelTier, midTierLabels: midTierLabels, boxesOverlap: boxesOverlap, LABEL_MID_CAP: LABEL_MID_CAP, wheelZoomFactor: wheelZoomFactor, pickReach: pickReach, pickScore: pickScore, routeFitScale: routeFitScale, formatView: formatView, parseView: parseView, viewFits: viewFits, sovPalette: sovPalette, territoryField: territoryField, territoryLoops: territoryLoops,
+    module.exports = { bridgeZone: bridgeZone, orbit3: orbit3, swapStops: swapStops, secRounded: secRounded, secTier: secTier, secText: secText, gateClass: gateClass, gateBatch: gateBatch, prepare: prepare, regionLabelAlpha: regionLabelAlpha, labelTier: labelTier, boxesOverlap: boxesOverlap, wheelZoomFactor: wheelZoomFactor, pickReach: pickReach, pickScore: pickScore, routeFitScale: routeFitScale, formatView: formatView, parseView: parseView, viewFits: viewFits, sovPalette: sovPalette, territoryField: territoryField, territoryPieces: territoryPieces, territoryLoops: territoryLoops,
       frameX: frameX, frameY: frameY, sovFieldKey: sovFieldKey, resolveProj: resolveProj, PROJ_PREF_KEY: PROJ_PREF_KEY,
       joinLayers: joinLayers, heatT: heatT, allianceHue: allianceHue, threatLevel: threatLevel,
       routeCost: routeCost, planRoute: planRoute, planTrip: planTrip, pointsAt: pointsAt, tripCosts: tripCosts, bestOrder: bestOrder, avoidMask: avoidMask, avoidCost: avoidCost, routeSummary: routeSummary, joinIntel: joinIntel,

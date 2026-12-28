@@ -122,15 +122,6 @@ test("system names are rationed by zoom tier", () => {
   assert.strictEqual(map.labelTier(60), 2, "the deepest universe zoom");
 });
 
-test("the middle tier names the front of the precedence line, capped", () => {
-  const line = Array.from({ length: 300 }, (_, i) => i);
-  const picked = map.midTierLabels(line, map.LABEL_MID_CAP);
-  assert.strictEqual(picked.length, 120, "the cap is the tier's bound");
-  assert.deepStrictEqual(picked, line.slice(0, 120), "best first, order kept");
-  assert.deepStrictEqual(map.midTierLabels([5, 4], map.LABEL_MID_CAP), [5, 4],
-    "under the cap the line passes through");
-});
-
 test("label collision: greedy in precedence order, touching is not overlap", () => {
   assert.strictEqual(map.boxesOverlap(0, 0, 50, 10, [25, 5, 50, 10]), true, "crossing boxes collide");
   assert.strictEqual(map.boxesOverlap(0, 0, 50, 10, [10, 2, 10, 4]), true, "a box inside another collides");
@@ -463,28 +454,47 @@ test("mousewheel zooms, never pans", () => {
   assert.ok(map.wheelZoomFactor(-10, true) > map.wheelZoomFactor(-10, false), "pinch zooms faster");
 });
 
-test("territory outlines: round, split between holders, joined by a band", () => {
-  const src = (list) => ({ o: list.map((p) => p[0]), x: list.map((p) => p[1]), y: list.map((p) => p[2]), s: list.map((p) => p[3]) });
-  const B = [0, 0, 200, 100];
-  // One source: one closed outline, about 1.55 sigma from it (where
-  // the Gaussian falls to the 0.3 floor).
-  let F = map.territoryField(src([[0, 50, 50, 10]]), B, 400);
-  let loops = map.territoryLoops(F, 0, 0.3);
+test("territory: split between holders, one body where systems are near, each system on its own ground", () => {
+  const src = (list) => ({ o: list.map((p) => p[0]), x: list.map((p) => p[1]), y: list.map((p) => p[2]), w: list.map(() => 1) });
+  const B = [0, 0, 200, 100], field = (list, reach) => map.territoryField(src(list), B, 400, 10, reach);
+  // One system: one closed, round outline.
+  let F = field([[0, 50, 50]], 4);
+  let loops = map.territoryLoops(F, 0, 0.6);
   assert.strictEqual(loops.length, 1);
   const r = loops[0].map((p) => Math.hypot(p[0] - 50, p[1] - 50));
-  assert.ok(Math.min(...r) > 14 && Math.max(...r) < 17, "radius " + Math.min(...r) + ".." + Math.max(...r));
+  assert.ok(Math.max(...r) - Math.min(...r) < 1, "round: " + Math.min(...r) + ".." + Math.max(...r));
   // Two holders side by side: the border runs down the middle.
-  F = map.territoryField(src([[0, 80, 50, 15], [1, 120, 50, 15]]), B, 400);
-  const left = map.territoryLoops(F, 0, 0.3)[0], right = map.territoryLoops(F, 1, 0.3)[0];
+  F = field([[0, 80, 50], [1, 120, 50]], 15);
+  const left = map.territoryLoops(F, 0, 0.1)[0], right = map.territoryLoops(F, 1, 0.1)[0];
   const atMid = (lp) => lp.filter((p) => Math.abs(p[1] - 50) < 2).map((p) => p[0]);
   assert.ok(Math.abs(Math.max(...atMid(left)) - 100) < 1.5, "left holder ends at the middle");
   assert.ok(Math.abs(Math.min(...atMid(right)) - 100) < 1.5, "right holder starts at the middle");
-  // Two far clusters of one holder: apart alone, one shape with a band.
-  const far = [[0, 30, 50, 8], [0, 170, 50, 8]];
-  assert.strictEqual(map.territoryLoops(map.territoryField(src(far), B, 400), 0, 0.3).length, 2);
-  const band = far.slice();
-  for (let t = 1; t < 10; t++) band.push([0, 30 + 14 * t, 50, 24]);
-  assert.strictEqual(map.territoryLoops(map.territoryField(src(band), B, 400), 0, 0.3).length, 1);
+  // One holder's systems: apart when far, one body when near, and a
+  // lone system among them keeps the ground it stands on.
+  assert.strictEqual(map.territoryLoops(field([[0, 30, 50], [0, 170, 50]], 4), 0, 0.6).length, 2);
+  assert.strictEqual(map.territoryLoops(field([[0, 90, 50], [0, 110, 50]], 4), 0, 0.6).length, 1);
+  F = field([[1, 100, 50], [0, 90, 50], [0, 110, 50], [0, 100, 40], [0, 100, 60]], 15);
+  assert.strictEqual(F.who[Math.floor(50 / F.cell) * F.gw + Math.floor(100 / F.cell)], 1);
+  // Where three or four borders meet, no gap is left between them. (The
+  // rounding at the edge of this small field reaches in to 0.69.)
+  const inside = (loop, x, y) => loop.reduce((odd, [x1, y1], i) => {
+    const [x2, y2] = loop[(i + 1) % loop.length];
+    return (y1 > y) !== (y2 > y) && x < x1 + (y - y1) / (y2 - y1) * (x2 - x1) ? !odd : odd;
+  }, false);
+  for (const [holders, w] of [[[0, 0, 1, 2], [1, 1, 1, 1]], [[0, 1, 2, 0], [0.6, 1, 1, 0.6]], [[0, 1, 2, 3], [1, 0.7, 0.8, 0.9]], [[0, 1, 1, 0], [1, 1, 1, 1]]]) {
+    F = map.territoryField({ o: holders, x: [0.5, 1.5, 0.5, 1.5], y: [0.5, 0.5, 1.5, 1.5], w: w }, [0, 0, 2, 2], 2, 1, 4);
+    const loops = [0, 1, 2, 3].flatMap((o) => map.territoryLoops(F, o, 0.6));
+    for (let y = 0.7; y < 1.3; y += 0.0271) for (let x = 0.7; x < 1.3; x += 0.0271) {
+      assert(loops.some((loop) => inside(loop, x, y)), "gap at " + x + "," + y + " between " + holders);
+    }
+  }
+  // Two holders across a square's corners: as many pieces as outlines.
+  for (const [w0, w1] of [[1, 0.5], [0.5, 1], [0.5, 0.5]]) {
+    const at = [[0, 0.5, 0.5, w0], [1, 1.5, 0.5, w1], [1, 0.5, 1.5, w1], [0, 1.5, 1.5, w0]];
+    F = map.territoryField({ o: at.map((p) => p[0]), x: at.map((p) => p[1]), y: at.map((p) => p[2]), w: at.map((p) => p[3]) }, [0, 0, 2, 2], 2, 1, 4);
+    const pieces = map.territoryPieces(F, 0.6);
+    for (const o of [0, 1]) assert.strictEqual(new Set([...pieces].filter((p, q) => F.who[q] === o)).size, map.territoryLoops(F, o, 0.6).length, "holder " + o + " at " + w0 + " to " + w1);
+  }
 });
 
 test("system coordinates follow the projection setting", () => {

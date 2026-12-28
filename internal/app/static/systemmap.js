@@ -1,23 +1,27 @@
 // The map inside one system: its star, planets and stargates, and what a
 // D-Scan from any of them reaches. One drawing for both views: flat looks
 // straight down with distances shrunk toward the edge, 3D tilts the same
-// picture and brings it to true scale. SVG, so every celestial is a real,
-// focusable thing. SystemMap(host, sys, leave) draws sys (systemMapData in
+// picture and brings it to true scale. It draws with the universe map's pens
+// (mapgl.js): WebGL, with planets lit by their sun, or a canvas for a reader
+// who chose that or has no use for the other. Over it lies a focusable thing
+// for every celestial. SystemMap(host, sys, leave) draws sys (systemMapData in
 // intel_placepages.go) into host. With leave it is a zoom level of the
 // universe map: zooming out well past the whole system calls leave. It
 // opens flat or in 3D as the reader last had one, but with flat always flat,
-// and then what they switch to is for this visit only. It returns
-// zoomBy(factor), fit() and key(name) for that map's buttons and keys.
+// and then what they switch to is for this visit only. With small it is a
+// still picture of the planets. webgl says what to draw with; without it
+// that is the reader's saved choice. It returns zoomBy(factor), fit() and key(name)
+// for that map's buttons and keys, drawWith(webgl) and close().
 (() => {
-  const NS = 'http://www.w3.org/2000/svg', RANGE = 2147483647 / 149597870.7; // AU the scanner reaches
-  const TYPES = { 11: ['Temperate', '#7fcf97'], 12: ['Ice', '#b9dcee'], 13: ['Gas', '#b7a2ef'], 2014: ['Oceanic', '#63b9e4'], 2015: ['Lava', '#ee8156'], 2016: ['Barren', '#cbb08a'], 2017: ['Storm', '#8ea3c9'], 2063: ['Plasma', '#e87a9c'], 30889: ['Shattered', '#9aa5b1'] };
-  const STAR = { O: '#a9c0ff', B: '#b9ccff', A: '#dbe5ff', F: '#fff3dc', G: '#ffe6ad', K: '#ffc27d', M: '#ff9b6b' };
-  const el = (n, a = {}, t) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (t !== undefined) e.textContent = t; return e; };
-  const set = (e, a) => { for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const RANGE = 2147483647 / 149597870.7; // AU the scanner reaches
+  // A planet's name, its color far out, after the game's own art, and its place in the pen's list.
+  const TYPES = { 11: ['Temperate', '#6f9f8f', 0], 12: ['Ice', '#b5d6e2', 1], 13: ['Gas', '#c2ad86', 2], 2014: ['Oceanic', '#3f7fc4', 3], 2015: ['Lava', '#c4512a', 4], 2016: ['Barren', '#b98045', 5], 2017: ['Storm', '#74909f', 6], 2063: ['Plasma', '#2fb6e8', 7], 30889: ['Shattered', '#7d5750', 8] };
+  // A sun has the color its name says, "Sun G5 (Pink)", else that of its class.
+  const SUNS = { Blue: '#7fb0ff', White: '#e8f0ff', Yellow: '#ffd060', Gold: '#ffc860', Orange: '#ff9a3c', Red: '#ff5630', Pink: '#dc9cf0' }, CLASSES = { O: 'Blue', B: 'Blue', A: 'White', F: 'White', G: 'Yellow', K: 'Orange', M: 'Red' };
   const mk = (n, c, t) => { const e = document.createElement(n); if (c) e.className = c; if (t !== undefined) e.textContent = t; return e; };
-  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = (v, a, b) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const secShown = s => s > 0 && s < 0.05 ? 0.1 : Math.round(s * 10) / 10 + 0;
-  const secColor = s => `var(--sec-${Math.max(0, Math.round(secShown(s) * 10))})`;
+  const secColor = s => `--sec-${Math.max(0, Math.round(secShown(s) * 10))}`;
   const au = v => v < 0.1 ? '<0.1' : v < 10 ? v.toFixed(1) : Math.round(v).toString();
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   // The lines of a globe, each a circle a goes around: four of latitude and
@@ -37,58 +41,89 @@
   const last = () => { try { return localStorage.getItem(SAVED) === '1' ? '3d' : 'flat'; } catch { return 'flat'; } };
   let uid = 0;
 
-  window.SystemMap = function (host, sys, leave, flat) {
+  window.SystemMap = function (host, sys, leave, flat, small, webgl) {
     const id = 'sm' + ++uid, touch = matchMedia('(hover: none), (pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const cls = /^Sun (\w+)/.exec(sys.star || '')?.[1] || '', starColor = STAR[cls[0]] || STAR.G; // "Sun K5 (Orange Bright)"
+    const cls = /^Sun (\w+)/.exec(sys.star || '')?.[1] || '', sun = sys.star || ''; // "Sun K5 (Orange Bright)"
     // --- What there is to draw ---
     const [level, rise] = plane(sys.planets || []);
     const things = [
-      { key: 'star', kind: 'star', name: sys.name + ' star', p: [0, 0, 0], size: 6, color: starColor },
+      { key: 'star', kind: 'star', name: sys.name + ' star', p: [0, 0, 0], least: /giant|bright/i.test(sun) ? 10.5 : /small|dwarf/i.test(sun) ? 6.5 : 8, color: SUNS[/Blue|White|Yellow|Gold|Orange|Red|Pink/.exec(sun)?.[0] || CLASSES[cls[0]] || 'Yellow'] },
       ...(sys.planets || []).map((b, i) => ({ ...b, key: 'p' + i, kind: 'planet', p: level(b.at), short: b.name.startsWith(sys.name + ' ') ? b.name.slice(sys.name.length + 1) : b.name,
-        type: (TYPES[b.type] || TYPES[30889])[0], color: (TYPES[b.type] || TYPES[30889])[1], size: clamp(3 + Math.log10((b.radius || 1e6) / 1e6) * 4, 4, 11) })),
+        look: TYPES[b.type] || TYPES[30889], color: (TYPES[b.type] || TYPES[30889])[1], least: (small ? 1.6 : 1) * clamp(2.4 + Math.log10((b.radius || 1e6) / 1e6) * 3.2, 3.2, 8) })),
       ...(sys.gates || []).map((b, i) => ({ ...b, key: 'g' + i, kind: 'gate', p: level(b.at), name: `${b.name} gate`, short: b.name, color: secColor(b.security), size: 7 })),
     ];
     const by = new Map(things.map(t => [t.key, t])), bodies = things.filter(t => t.kind !== 'star');
     const from0 = bodies.map(t => Math.hypot(...t.p)), far = Math.max(...from0), near0 = Math.min(...from0), edge = 1.06 * Math.max(...bodies.map(t => Math.hypot(t.p[0], t.p[2]))), K = 0.6, squeeze = r => Math.asinh(r / K) / Math.asinh(far / K);
-    let W = 0, H = 0, fs = 0, tilt = 0, yaw = 0, pitch = Math.PI / 2, zoom = 1, moving = false, pinned = null, over = null, view = flat ? 'flat' : last(), raf = 0, down = null;
+    let W = 0, H = 0, fs = 0, tilt = 0, yaw = 0, pitch = Math.PI / 2, zoom = 1, moving = false, pinned = null, over = null, view = flat ? 'flat' : last(), raf = 0, down = null, start = 1; // start: how far 3D is zoomed when it opens
+    // How near a body's nearest neighbour is, on the flat map and in space: as
+    // the map is zoomed in, planets and the sun grow only into that room.
+    const bent = t => { const r = Math.hypot(...t.p) || 1e-9; return rise(t.p).map(v => v / r * squeeze(r)); };
+    for (const t of things) if (t.kind !== 'gate') { const rest = things.filter(o => o !== t && o.kind !== 'gate'); t.room = [Math.min(...rest.map(o => Math.hypot(bent(o)[0] - bent(t)[0], bent(o)[2] - bent(t)[2]))), Math.min(...rest.map(o => dist(o.p, t.p)))]; }
+    // Gates right at a planet stand around it, side by side.
+    const planets = things.filter(t => t.kind === 'planet');
+    for (const t of things) if (t.kind === 'gate') { const at = planets.find(o => dist(o.p, t.p) < 0.1); if (at) { t.home = at; t.nth = (at.gates = at.gates || []).push(t) - 1; } }
     let center = [0, 0, 0], shift = [0, 0]; // the place 3D turns around, and how far from the middle it is drawn
     const VIEW3D = { yaw: -0.5, pitch: 0.5 }, FLAT = { yaw: 0, pitch: Math.PI / 2, zoom: 1, center: [0, 0, 0], shift: [0, 0] };
 
-    // --- The parts of the drawing ---
-    const root = mk('div', 'sm'), plot = mk('div', 'sm-plot'), svg = el('svg', { role: 'group', 'aria-label': 'Map of ' + sys.name });
-    const defs = el('defs'), gGrid = el('g'), gOrbit = el('g'), gDrop = el('g'), gScan = el('g'), gMark = el('g'), gLabel = el('g', { class: 'sm-labels' });
-    const starFill = el('radialGradient', { id: id + 'star' }); starFill.append(el('stop', { offset: 0, 'stop-color': '#fff' }), el('stop', { offset: 0.16, 'stop-color': starColor }), el('stop', { offset: 0.3, 'stop-color': starColor, 'stop-opacity': 0.32 }), el('stop', { offset: 1, 'stop-color': starColor, 'stop-opacity': 0 }));
-    const ball = el('radialGradient', { id: id + 'ball' }); ball.append(el('stop', { offset: 0, 'stop-color': 'var(--accent)', 'stop-opacity': 0 }), el('stop', { offset: 0.7, 'stop-color': 'var(--accent)', 'stop-opacity': 0.025 }), el('stop', { offset: 1, 'stop-color': 'var(--accent)', 'stop-opacity': 0.13 }));
-    defs.append(starFill, ball); svg.append(defs, gGrid, gOrbit, gDrop, gScan, gMark, gLabel);
-    const rings = [0.2, 0.5, 1, 2, 5, 10, 20, 40, 80, 160].filter(r => r < edge).map(r => { const e = el('path', { class: 'sm-ring' }), t = el('text', { class: 'sm-au' }, r + ' AU'); gGrid.append(e, t); return { r, e, t }; });
-    const sphere = el('circle', { class: 'sm-ball', fill: `url(#${id}ball)` }), reach = el('path', { class: 'sm-reach' }), globe = ['is-far', 'is-near'].map(c => el('path', { class: 'sm-globe ' + c })); gScan.append(sphere, ...globe, reach);
-    for (const t of things) {
-      const g = t.g = el('g', { class: 'sm-mark is-' + t.kind, tabindex: 0, role: 'button', 'aria-label': t.name, 'data-key': t.key }); g.style.setProperty('--c', t.color);
-      if (t.kind === 'star') g.append(el('circle', { r: 26, fill: `url(#${id}star)` }));
-      if (t.kind === 'planet') {
-        t.fill = el('radialGradient', { id: id + t.key, r: 0.85 }); const c = t.color;
-        t.fill.append(el('stop', { offset: 0, 'stop-color': `color-mix(in srgb, #fff 45%, ${c})` }), el('stop', { offset: 0.38, 'stop-color': c }), el('stop', { offset: 1, 'stop-color': `color-mix(in srgb, #07090c 76%, ${c})` })); defs.append(t.fill);
-        g.append(el('circle', { class: 'sm-body', r: t.size, fill: `url(#${id + t.key})` }));
-        t.arcs = [0, 1, 2, 3].map(i => { const e = el('path', { class: 'sm-orbit', 'stroke-opacity': [0.09, 0.14, 0.24, 0.42][i] }); gOrbit.append(e); return e; });
-        if (t.stations) g.append(el('path', { class: 'sm-station', d: `M${t.size - 1} ${-t.size - 4}h6v6h-6z` }));
-      }
-      if (t.kind === 'gate') g.append(el('path', { class: 'sm-body', d: 'M0 -7L7 0L0 7L-7 0Z' }), el('circle', { class: 'sm-dot', r: 1.6 }));
-      g.append(el('circle', { class: 'sm-halo', r: t.size + 6 }));
-      if (t.kind !== 'star') { t.drop = el('path', { class: 'sm-drop' + (t.p[1] < 0 ? ' is-under' : '') }); t.foot = el('ellipse', { class: 'sm-foot', rx: 3.5 }); t.foot.style.setProperty('--c', t.color); gDrop.append(t.drop, t.foot); }
-      t.label = el('text', { class: 'sm-label is-' + t.kind }); gLabel.append(t.label); gMark.append(g);
-      // The name is written once; as the map moves only the distance after it changes.
-      t.sec = t.kind === 'gate' ? ' ' + secShown(t.security).toFixed(1) : ''; t.away = el('tspan', { class: 'sm-d' });
-      if (t.kind !== 'star') { const sec = el('tspan', { class: 'sm-s' }, t.sec); sec.style.fill = t.color; t.label.append(el('tspan', { class: 'sm-n' }, t.short), sec, t.away); }
+    // --- The parts of the map ---
+    const root = mk('div', 'sm'), plot = mk('div', 'sm-plot'), pad = mk('div', 'sm-pad'); pad.setAttribute('role', 'group'); pad.setAttribute('aria-label', 'Map of ' + sys.name);
+    if (!small) for (const t of things) {
+      const g = t.g = mk('div', 'sm-mark'); g.setAttribute('role', 'button'); g.setAttribute('aria-label', t.name); g.dataset.key = t.key; g.tabIndex = 0; pad.append(g);
     }
+    const rings = [0.2, 0.5, 1, 2, 5, 10, 20, 40, 80, 160].filter(r => r < edge);
     const strip = mk('div', 'sm-strip'), choice = mk('div', 'sm-choice'); strip.setAttribute('role', 'status'); choice.hidden = true;
-    const bar = mk('div', 'sm-bar'), seg = mk('div', 'l-seg'), fit = mk('button', 'btn btn-quiet small sm-reset', 'Reset view'); fit.type = 'button';
-    const modes = [['flat', 'Flat'], ['3d', '3D']].map(([k, t]) => { const b = mk('button', k === view ? 'on' : '', t); b.type = 'button'; b.setAttribute('aria-pressed', k === view); b.onclick = () => turn(k); seg.append(b); return [k, b]; });
-    const zooms = [['Zoom out', '\u2212', 1 / 1.5], ['Zoom in', '+', 1.5]].map(([l, t, f]) => { const b = mk('button', 'btn btn-quiet small sm-zoom', t); b.type = 'button'; b.setAttribute('aria-label', l); b.onclick = () => zoomBy(f); return b; });
-    const side = mk('button', 'btn btn-quiet small sm-side', 'Side view'); side.type = 'button';
+    const bar = mk('div', 'sm-bar'), seg = mk('div', 'l-seg'), fit = mk('button', 'btn btn-quiet sm-reset', 'Reset view'); fit.type = 'button';
+    const modes = [['flat', '2D'], ['3d', '3D']].map(([k, t]) => { const b = mk('button', k === view ? 'on' : '', t); b.type = 'button'; b.setAttribute('aria-pressed', k === view); b.onclick = () => turn(k); seg.append(b); return [k, b]; });
+    const zooms = [['Zoom out', '\u2212', 1 / 1.5], ['Zoom in', '+', 1.5]].map(([l, t, f]) => { const b = mk('button', 'btn btn-quiet sm-zoom', t); b.type = 'button'; b.setAttribute('aria-label', l); b.onclick = () => zoomBy(f); return b; });
+    const side = mk('button', 'btn btn-quiet sm-side', 'Side view'); side.type = 'button';
     side.onclick = () => { settle(); glide(whole(yaw, pitch ? 0 : VIEW3D.pitch)); };
-    const move = mk('button', 'btn btn-quiet small sm-move', 'Move'); move.type = 'button';
-    move.onclick = () => { moving = !moving; say(); redraw(); };
-    bar.append(fit, ...zooms, move, side, seg); plot.append(svg, choice); root.append(bar, plot, strip); root.tabIndex = -1; host.append(root); // a press on the map gives it the keys
+    const move = mk('button', 'btn btn-quiet sm-move', 'Move'); move.type = 'button';
+    move.onclick = () => { moving = !moving; press(); say(); redraw(); };
+    bar.append(fit, ...zooms, move, side, seg); plot.append(pad, choice); root.append(...(small ? [plot] : [bar, plot, strip])); root.tabIndex = -1; host.append(root); // a press on the map gives it the keys
+
+    const press = () => { move.hidden = side.hidden = view !== '3d'; move.setAttribute('aria-pressed', moving); for (const t of things) t.g?.setAttribute('aria-pressed', t === pinned); };
+
+    // --- The pen, and what it writes with ---
+    let pen, face, dpr = 1, ink = {}, words = new Map();
+    function drawWith(webgl) {
+      if (pen && webgl === !!pen.ball) return;
+      pen?.close?.(); face?.remove();
+      face = mk('canvas', 'sm-face'); pen = webgl && window.MapGL ? window.MapGL(face, () => drawWith(false), redraw, true) : null;
+      if (!pen) { face = mk('canvas', 'sm-face'); pen = face.getContext('2d'); }
+      pad.before(face); size();
+    }
+    function size() {
+      // A small one is drawn at the size it is shown.
+      dpr = Math.min(window.devicePixelRatio || 1, 2.5) * (small && W ? plot.getBoundingClientRect().width / W : 1);
+      face.width = Math.round(W * dpr); face.height = Math.round(H * dpr); redraw();
+    }
+    // The page's colors and type, again when the reader changes theme.
+    function look() {
+      const css = getComputedStyle(plot), tok = n => css.getPropertyValue(n).trim();
+      ink = { line: tok('--sm-line'), orbit: tok('--sm-orbit'), name: tok('--sm-name'), quiet: tok('--sm-quiet'), station: tok('--sm-station'), ground: tok('--sm-ground'), accent: tok('--accent'), body: css.fontFamily, num: tok('--font-num') };
+      fs = parseFloat(css.fontSize); words = new Map();
+      for (const t of things) { if (t.kind === 'gate') t.color = tok(secColor(t.security)); t.reach = null; }
+    }
+    // word paints a line of text once, as a picture with a dark edge, and
+    // gives it back: parts are its pieces, each a text, color, size and face.
+    function word(...parts) {
+      const key = parts.join('|'); let p = words.get(key);
+      if (p) return p;
+      if (words.size > 600) words = new Map();
+      const cv = mk('canvas'), g = cv.getContext('2d'), m = 3, font = ([, , size, num]) => `${size}px ${num ? ink.num : ink.body}`, wide = parts.map(q => { g.font = font(q); return g.measureText(q[0]).width; });
+      p = { cv, m, w: Math.ceil(wide.reduce((a, b) => a + b, 0)), h: Math.ceil(fs * 1.4) };
+      cv.width = Math.ceil((p.w + 2 * m) * dpr); cv.height = Math.ceil((p.h + 2 * m) * dpr);
+      g.scale(dpr, dpr); g.lineJoin = 'round'; g.textBaseline = 'middle'; g.lineWidth = 3.5; g.strokeStyle = ink.ground;
+      for (const edge of [true, false]) parts.reduce((x, q, i) => { g.font = font(q); g.fillStyle = q[1]; if (edge) g.strokeText(q[0], x, p.h / 2 + m); else g.fillText(q[0], x, p.h / 2 + m); return x + wide[i]; }, m);
+      words.set(key, p); return p;
+    }
+    // On whole pixels a name is sharp; while the map moves it glides.
+    function write(p, x, y, alpha = 1) {
+      const at = v => down?.moved || goal ? v : Math.round(v * dpr) / dpr;
+      pen.globalAlpha = alpha; pen.drawImage(p.cv, at(x - p.m), at(y - p.h / 2 - p.m), p.cv.width / dpr, p.cv.height / dpr);
+    }
+    const trace = pts => { pen.beginPath(); pts.forEach((q, i) => i ? pen.lineTo(q[0], q[1]) : pen.moveTo(q[0], q[1])); };
+    function line(pts, color, wide, alpha, dash = []) { if (alpha <= 0) return; trace(pts); pen.strokeStyle = color; pen.lineWidth = wide; pen.globalAlpha = alpha; pen.setLineDash(dash); pen.stroke(); }
 
     // --- Where a point lands: x to the left and z up, as the game has it. A
     // point is given level with the planets' plane, which is where y is 0. ---
@@ -100,58 +135,129 @@
       const x = -v[0], y = v[2], c = Math.cos(yaw), s = Math.sin(yaw), px = x * c - y * s, py = x * s + y * c;
       return [W / 2 + px + shift[0], H / 2 - (py * Math.sin(pitch) + v[1] * Math.cos(pitch)) + shift[1], -py * Math.cos(pitch) + v[1] * Math.sin(pitch)];
     }
-    const circle = r => Array.from({ length: 73 }, (_, i) => place([Math.cos(i / 36 * Math.PI) * r, 0, Math.sin(i / 36 * Math.PI) * r]));
-    const line = pts => 'M' + pts.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L');
+    // Points along a circle around the sun, enough of them to look round.
+    const arc = (r, from, turns, high = () => 0) => { const n = Math.ceil(clamp(6 * Math.sqrt(mix(span() * squeeze(r) * zoom, r * perAU(), tilt)), 48, 400) * turns); return Array.from({ length: n + 1 }, (_, i) => { const a = i / n * turns * Math.PI * 2; return place([Math.cos(from - a) * r, high(a), Math.sin(from - a) * r]); }); };
     const inReach = (a, t) => dist(a.p, t.p) <= RANGE;
 
+    // How large planets and the sun are drawn: small on the whole map, for the
+    // room between them, and larger the closer in, as far as there is room.
+    function grow() {
+      const k = 1 + 0.75 * Math.log2(Math.max(1, zoom / mix(1, start, tilt)));
+      for (const t of things) t.size = t.kind === 'gate' ? 7 : Math.max(t.least, Math.min(t.least * k, t.kind === 'star' ? 40 : 26, mix(t.room[0] * span() * zoom, t.room[1] * perAU(), tilt) * 0.42));
+    }
     function draw() {
       raf = 0; if (!W) return;
-      const from = over || pinned, focused = gMark.contains(document.activeElement) && document.activeElement;
+      const from = over || pinned, focused = pad.querySelector(':focus-visible'), still = !down?.moved && !goal;
+      grow();
       for (const t of things) t.q = place(t.p);
-      const star = things[0].q;
-      // On the flat map a gate that sits on its planet steps aside.
-      if (tilt < 1) for (const t of things) { if (t.kind !== 'gate') continue; for (let i = 0; i < 8; i++) { const hit = things.find(o => o !== t && (o.kind !== 'gate' || o.set) && Math.hypot(o.q[0] - t.q[0], o.q[1] - t.q[1]) < 19); if (!hit) break; const a = Math.atan2(t.q[1] - star[1], t.q[0] - star[0]) + i * 0.55, k = 1 - tilt; t.q = [mix(t.q[0], hit.q[0] + Math.cos(a) * 20, k), mix(t.q[1], hit.q[1] + Math.sin(a) * 20, k), t.q[2]]; if (k < 1) break; } t.set = true; }
-      things.forEach(t => { t.set = false; });
+      const star = things[0];
+      // On the flat map a gate that sits on something steps aside. In 3D only
+      // those right at a planet do, to stand around it.
+      for (const t of things) {
+        if (t.home && tilt) { const o = t.home, a = Math.atan2(o.q[1] - star.q[1], o.q[0] - star.q[0]) + (t.nth - (o.gates.length - 1) / 2) * 18 / (o.size + 12), l = o.size + 12; t.at3 = [o.q[0] + Math.cos(a) * l, o.q[1] + Math.sin(a) * l, o.q[2] + 1e-3]; } else t.at3 = t.q;
+        if (t.kind === 'gate' && tilt < 1) for (let i = 0; i < 8; i++) { const hit = things.find(o => o !== t && (o.kind !== 'gate' || o.set) && Math.hypot(o.q[0] - t.q[0], o.q[1] - t.q[1]) < o.size + 12); if (!hit) break; const a = Math.atan2(t.q[1] - star.q[1], t.q[0] - star.q[0]) + i * 0.55; t.q = [hit.q[0] + Math.cos(a) * (hit.size + 13), hit.q[1] + Math.sin(a) * (hit.size + 13), t.q[2]]; }
+        t.set = true;
+      }
+      for (const t of things) { t.set = false; if (t.kind === 'gate') t.q = t.q.map((v, i) => mix(v, t.at3[i], tilt)); }
+
+      pen.setTransform(dpr, 0, 0, dpr, 0, 0); pen.clearRect(0, 0, W, H); pen.globalAlpha = 1; pen.lineCap = 'butt';
+      sunlight(star);
       // How far out the plane of the planets is: solid from above, dashed from
       // below. The smaller rings come in as they get room.
-      gGrid.setAttribute('opacity', tilt); gOrbit.setAttribute('stroke-width', 1 + tilt * 0.3); gGrid.classList.toggle('is-under', pitch < 0); move.hidden = side.hidden = view !== '3d'; move.setAttribute('aria-pressed', moving); side.setAttribute('aria-pressed', !pitch);
-      for (const o of rings) { const pts = circle(o.r), q = pts[54], opacity = o.on = clamp(o.r * perAU() / 14 - 2, 0, 1); set(o.e, { d: line(pts), opacity }); set(o.t, { x: q[0], y: q[1] - 4, opacity }); }
+      const marks = [];
+      if (tilt) for (const r of rings) { const on = tilt * clamp(r * perAU() / 14 - 2, 0, 1); if (on) { line(arc(r, 0, 1), ink.line, 1, on * 0.08, pitch < 0 ? [3, 6] : []); marks.push([r, place([0, 0, -r]), on]); } }
       for (const t of bodies) {
-        if (t.arcs) { // the orbit, brightest behind its planet
-          const R = Math.hypot(t.p[0], t.p[2]), a0 = Math.atan2(t.p[2], t.p[0]), part = [[0, 1], [0, 0.42], [0, 0.22], [0, 0.09]];
-          t.arcs.forEach((e, i) => { const pts = [], n = i ? 26 : 90; for (let j = 0; j <= n; j++) { const a = a0 - (part[i][1] * j / n) * Math.PI * 2; pts.push(place([Math.cos(a) * R, t.p[1] * Math.cos(a - a0), Math.sin(a) * R])); } e.setAttribute('d', line(pts)); });
-          const dx = star[0] - t.q[0], dy = star[1] - t.q[1], l = Math.hypot(dx, dy) || 1; set(t.fill, { fx: 0.5 + dx / l * 0.32, fy: 0.5 + dy / l * 0.32 });
+        if (t.kind === 'planet') { // the orbit, brightest behind its planet
+          const R = Math.hypot(t.p[0], t.p[2]), a0 = Math.atan2(t.p[2], t.p[0]);
+          const pts = arc(R, a0, 1, a => t.p[1] * Math.cos(a)), wide = small ? 2 : 1 + tilt * 0.3;
+          line(pts, ink.orbit, wide, 0.1);
+          for (let i = 1; i <= 8; i++) line(pts.slice(0, Math.ceil(pts.length * 0.5 * (i / 8) ** 1.6) + 1), ink.orbit, wide, 0.075);
         }
-        const f = place([t.p[0], 0, t.p[2]]); set(t.drop, { d: line([t.q, f]), opacity: tilt }); set(t.foot, { cx: f[0], cy: f[1], ry: Math.max(1, 3.5 * Math.abs(Math.sin(pitch))), opacity: Math.hypot(f[0] - t.q[0], f[1] - t.q[1]) > t.size + 3 ? tilt : 0 });
+        if (!tilt || t.home) continue;
+        // How high it is over the plane, or under it.
+        const f = place([t.p[0], 0, t.p[2]]), l = Math.hypot(f[0] - t.q[0], f[1] - t.q[1]), h = Math.max(1, 3.5 * Math.abs(Math.sin(pitch)));
+        if (l < 1) continue;
+        line([t.q, f], ink.line, 1, tilt * 0.24, t.p[1] < 0 ? [3, 3] : []);
+        if (l > t.size + 3) { pen.lineCap = 'round'; line([[f[0] - 3.5 + h / 2, f[1]], [f[0] + 3.5 - h / 2, f[1]]], t.color, h, tilt * 0.75); pen.lineCap = 'butt'; }
       }
-      // What a D-Scan reaches: a ball in 3D, and the circle it cuts level
-      // with where it is made, which the flat map bends like everything else.
-      gScan.style.opacity = from ? 1 : 0;
-      if (from) { set(sphere, { cx: from.q[0], cy: from.q[1], r: RANGE * perAU(), opacity: tilt }); set(reach, { d: line(Array.from({ length: 120 }, (_, i) => { const a = i / 60 * Math.PI; return place([from.p[0] + Math.cos(a) * RANGE, from.p[1], from.p[2] + Math.sin(a) * RANGE]); })) + 'Z', 'fill-opacity': 0.13 * (1 - tilt) }); round(from); }
+      if (from) scan(from, marks);
       // Marks, the nearest last.
-      [...things].sort((a, b) => (a === from) - (b === from) || a.q[2] - b.q[2]).forEach((t, i) => { if (gMark.children[i] !== t.g && tilt) gMark.insertBefore(t.g, gMark.children[i] || null); t.g.setAttribute('transform', `translate(${t.q[0].toFixed(1)} ${t.q[1].toFixed(1)})`);
-        t.g.classList.toggle('is-from', t === from); t.g.classList.toggle('is-pinned', t === pinned); t.g.classList.toggle('is-out', !!from && t !== from && !inReach(from, t)); t.g.setAttribute('aria-pressed', t === pinned); });
-      if (from && gMark.lastChild !== from.g) gMark.append(from.g);
-      if (focused && document.activeElement !== focused) focused.focus({ preventScroll: true });
-      labels(from);
+      for (const t of [...things].sort((a, b) => (a === from) - (b === from) || a.q[2] - b.q[2])) mark(t, !!from && t !== from && !inReach(from, t));
+      for (const [t, dash] of [[from, from !== pinned], [focused && by.get(focused.dataset.key), false]]) if (t) { pen.beginPath(); pen.arc(t.q[0], t.q[1], t.size + 6, 0, Math.PI * 2); pen.strokeStyle = ink.accent; pen.lineWidth = 2; pen.globalAlpha = 1; pen.setLineDash(dash ? [3, 3] : []); pen.stroke(); }
+      if (!small) labels(from, marks);
+      pen.done?.();
+      if (still && !small) for (const t of things) t.g.style.transform = `translate(${Math.round(t.q[0])}px, ${Math.round(t.q[1])}px)`;
     }
-    // The lines around the ball, its far half fainter than its near one.
-    function round(from) {
-      const half = [[], []];
-      if (tilt) for (const ring of GLOBE) {
-        let run, was;
-        for (let i = 0; i <= 60; i++) { const v = ring(i / 30 * Math.PI), q = place(from.p.map((n, j) => n + v[j] * RANGE)), front = +(q[2] >= from.q[2]); run?.push(q); if (front !== was) half[was = front].push(run = [q]); }
+    // The light around the sun, under everything else.
+    function sunlight({ q: [x, y], size, color }) {
+      const far = size * 5.5; pen.fillStyle = color; pen.globalAlpha = 1;
+      if (pen.sun) { pen.sun(x, y, size, seedOf(things[0]), yaw, pitch, far); return; }
+      const g = pen.createRadialGradient(x, y, size * 0.8, x, y, far); [[0, 40], [0.25, 14], [1, 0]].forEach(([at, a]) => g.addColorStop(at, `color-mix(in srgb, ${color} ${a}%, transparent)`));
+      pen.fillStyle = g; pen.beginPath(); pen.arc(x, y, far, 0, Math.PI * 2); pen.fill();
+    }
+    const seedOf = t => Math.abs(Math.sin(t.name.length * 12.9 + t.p[0] * 78.2 + t.p[2] * 37.7)) % 1;
+    const disc = (x, y, r, fill, alpha) => { pen.beginPath(); pen.arc(x, y, r, 0, Math.PI * 2); pen.fillStyle = fill; pen.globalAlpha = alpha; pen.fill(); };
+    function mark(t, out) {
+      const [x, y] = t.q, r = t.size; if (x < -60 || y < -60 || x > W + 60 || y > H + 60) return;
+      if (t.kind === 'gate') {
+        pen.beginPath(); pen.moveTo(x, y - r); pen.lineTo(x + r, y); pen.lineTo(x, y + r); pen.lineTo(x - r, y); pen.closePath();
+        pen.globalAlpha = 1; pen.fillStyle = ink.ground; pen.fill(); pen.strokeStyle = t.color; pen.lineWidth = out ? 1.2 : 1.8; pen.globalAlpha = out ? 0.55 : 1; pen.setLineDash([]); pen.stroke(); disc(x, y, 1.6, t.color, out ? 0.3 : 1);
+        return;
       }
-      half.forEach((runs, i) => set(globe[i], { d: runs.map(line).join(''), opacity: tilt }));
+      // Out of reach it is there, faintly, and what is behind it is not.
+      const alpha = out ? 0.3 : 1; if (out) disc(x, y, r, ink.ground, 1);
+      pen.globalAlpha = alpha; pen.fillStyle = t.color;
+      if (t.kind === 'star') { if (pen.sun) pen.sun(x, y, r, seedOf(t), yaw, pitch); else { disc(x, y, r, t.color, alpha); disc(x, y, r * 0.6, `color-mix(in srgb, #fff 60%, ${t.color})`, alpha); } return; }
+      // Lit by the sun, and a little from the front: one on this side of the
+      // sun would be all shadow.
+      const unit = d => d.map(v => v / (Math.hypot(...d) || 1)), s = things[0].q, d = unit([s[0] - x, y - s[1], s[2] - t.q[2]]), light = unit([d[0], d[1], d[2] + 0.6]);
+      // The flat map shows them from the side too: from above, all bands are rings.
+      if (pen.ball) pen.ball(x, y, r, t.look[2], seedOf(t), light, yaw, mix(0.45, pitch, tilt));
+      else {
+        const g = pen.createRadialGradient(x + light[0] * r * 0.5, y - light[1] * r * 0.5, 0, x, y, r); g.addColorStop(0, `color-mix(in srgb, #fff 35%, ${t.look[1]})`); g.addColorStop(0.4, t.look[1]); g.addColorStop(1, `color-mix(in srgb, #07090c 70%, ${t.look[1]})`);
+        disc(x, y, r, g, alpha);
+      }
+      if (t.stations && Math.hypot(x - s[0], y - s[1]) > things[0].size + r + 6) { pen.globalAlpha = out ? 0.3 : 1; pen.fillStyle = ink.ground; pen.fillRect(x + r * 0.7 + 1, y - r * 0.7 - 7, 6, 6); pen.fillStyle = ink.station; pen.fillRect(x + r * 0.7 + 2, y - r * 0.7 - 6, 4, 4); }
     }
-    function labels(from) {
-      const boxes = things.map(t => [t.q[0] - t.size - 2, t.q[1] - t.size - 2, t.q[0] + t.size + 2, t.q[1] + t.size + 2]);
+    // What a D-Scan reaches: a ball in 3D, and the circle it cuts level with
+    // where it is made, which the flat map bends like everything else. Closer
+    // in than its edge there is nothing more to learn from it: what fills it
+    // goes, and the edge stays.
+    function scan(from, marks) {
+      const pts = Array.from({ length: 121 }, (_, i) => { const a = i / 60 * Math.PI; return place([from.p[0] + Math.cos(a) * RANGE, from.p[1], from.p[2] + Math.sin(a) * RANGE]); });
+      const [x, y] = from.q, R = RANGE * perAU(), xs = pts.map(q => q[0]), ys = pts.map(q => q[1]), l = Math.min(...xs), t = Math.min(...ys), w = Math.max(...xs) - l, h = Math.max(...ys) - t, full = 1 - smooth(Math.max(w, h) / 2 / Math.max(W, H), 0.5, 0.9);
+      if (tilt < 1 && full) { pen.globalAlpha = 0.13 * (1 - tilt) * full; pen.drawImage(from.reach ||= fill(pts, l, t, w, h), l, t, w, h); }
+      if (tilt) {
+        if (full) {
+          const g = pen.createRadialGradient(x, y, 0, x, y, R); [[0, 0], [0.7, 2.5], [1, 13]].forEach(([at, a]) => g.addColorStop(at, `color-mix(in srgb, ${ink.accent} ${a}%, transparent)`)); disc(x, y, R, g, tilt * full);
+          for (const ring of GLOBE) { // its far half fainter than its near one
+            let run = [], was;
+            const end = () => line(run, ink.accent, 1, tilt * full * (was ? 0.24 : 0.08));
+            for (let i = 0; i <= 60; i++) { const v = ring(i / 30 * Math.PI), q = place(from.p.map((n, j) => n + v[j] * RANGE)), front = q[2] >= from.q[2]; run.push(q); if (front !== was && was !== undefined) { end(); run = [q]; } was = front; }
+            end();
+          }
+        }
+        pen.beginPath(); pen.arc(x, y, R, 0, Math.PI * 2); pen.strokeStyle = ink.accent; pen.lineWidth = 1; pen.globalAlpha = tilt * 0.5; pen.setLineDash([]); pen.stroke();
+      }
+      line(pts, ink.accent, 1, mix(0.4, 0.4 * full, tilt), [3, 5]);
+      marks.push([RANGE.toFixed(2), pts[30], 1]);
+    }
+    // The flat map's reach, filled: a picture, made once for each celestial.
+    function fill(pts, l, t, w, h) {
+      const cv = mk('canvas'), g = cv.getContext('2d'); cv.width = cv.height = 512; g.fillStyle = ink.accent;
+      pts.forEach((q, i) => g[i ? 'lineTo' : 'moveTo']((q[0] - l) / w * 512, (q[1] - t) / h * 512)); g.fill(); return cv;
+    }
+    function labels(from, marks) {
+      const boxes = things.map(t => [t.q[0] - t.size - 2, t.q[1] - t.size - 2, t.q[0] + t.size + 2, t.q[1] + t.size + 2]), tiny = fs * 0.95;
       // From the side the plane is a line, which no name may sit on.
       const [px, py] = place([0, 0, 0]), pr = edge * perAU(); if (tilt && pr * Math.abs(Math.sin(pitch)) < 8) boxes.push([px - pr, py - 1, px + pr, py + 1]);
+      // The range's figure is always there; those of the rings take what room
+      // the names leave.
+      const figure = ([r, [x, y], on], color, alpha) => { const name = word([r + ' AU', color, fs * 0.82, true]), b = [x - name.w / 2 - 2, y - 15, x + name.w / 2 + 2, y - 1]; if (color === ink.accent || !boxes.some(c => b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1])) { boxes.push(b); write(name, x - name.w / 2, y - 8, on * alpha); } };
+      if (from) figure(marks.pop(), ink.accent, 1);
       const order = [...bodies].sort((a, b) => (b === from) - (a === from) || (a.kind === 'planet') - (b.kind === 'planet'));
       for (const t of order) {
-        t.label.classList.toggle('is-out', !!from && t !== from && !inReach(from, t));
-        const h = fs + 2, gap = t.size + (from ? 9 : 5), X = t.q[0], Y = t.q[1], out = X >= things[0].q[0] ? 1 : -1, low = Y >= things[0].q[1] ? 1 : -1;
+        const h = fs + 2, gap = t.size + (from ? 9 : 5), X = t.q[0], Y = t.q[1], out = X >= things[0].q[0] ? 1 : -1, low = Y >= things[0].q[1] ? 1 : -1, faint = from && t !== from && !inReach(from, t) ? 0.42 : 1;
         // In a drag it stays on its side while there is room, and one with no
         // room waits for the end: a turning map must not flicker.
         const drag = down?.moved, sides = t.side && (drag || t.side[2] === 1) ? [t.side] : [];
@@ -160,18 +266,16 @@
         t.side = null;
         // A crowded planet gives up the unit before its distance.
         for (const unit of from && t !== from ? t.kind === 'planet' ? [' AU', ''] : [' AU'] : [null]) {
-          const away = unit === null ? '' : ' ' + au(dist(from.p, t.p)) + unit, w = (t.short.length * 0.56 + t.sec.length * 0.5 + away.length * 0.46) * fs + 3;
+          const name = word(t.kind === 'planet' ? [t.short, ink.quiet, tiny] : [t.short, ink.name, fs], ...(t.kind === 'gate' ? [[' ' + secShown(t.security).toFixed(1), t.color, fs]] : []), ...(unit === null ? [] : [[' ' + au(dist(from.p, t.p)) + unit, ink.quiet, tiny, true]])), w = name.w;
           for (const side of sides) {
             const [sx, sy, m] = side, x = X + sx * gap * (sy ? 0.8 : m), y = Y + sy * (gap * m + (sx ? 0 : 4)), l = sx > 0 ? x : sx < 0 ? x - w : x - w / 2, b = [l, y - h / 2, l + w, y + h / 2];
             if (b[0] < 3 || b[2] > W - 3 || b[1] < 3 || b[3] > H - 3 || boxes.some((c, i) => things[i] !== t && b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1])) continue;
-            boxes.push(b); set(t.label, { x, y, 'text-anchor': sx > 0 ? 'start' : sx < 0 ? 'end' : 'middle' }); t.side = side; if (t.away.textContent !== away) t.away.textContent = away; break;
+            boxes.push(b); t.side = side; write(name, l, y, faint); break;
           }
           if (t.side) break;
         }
-        t.label.style.display = t.side ? '' : 'none';
       }
-      // The rings' figures take what room is left.
-      for (const { r, t, on } of rings) { const x = +t.getAttribute('x'), y = +t.getAttribute('y') - 4, w = (r + ' AU').length * 3.4 + 2, b = [x - w, y - 7, x + w, y + 7], free = on && !boxes.some(c => b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1]); t.style.display = free ? '' : 'none'; if (free) boxes.push(b); }
+      for (const m of marks) figure(m, ink.quiet, 0.65);
     }
     // 3D from an angle, at first the opening one: the planets' plane and every
     // gate in view, with room around them.
@@ -188,13 +292,13 @@
       const from = over || pinned; strip.classList.toggle('is-on', !!from); strip.replaceChildren();
       if (!from) { strip.append(mk('span', '', (touch ? 'Tap' : 'Click') + ' a celestial to view D-Scan range'), mk('small', '', touch ? `Drag to ${view === '3d' && !moving ? 'turn' : 'move'} the map, pinch to zoom` : view === '3d' ? `Drag to ${moving ? 'move' : 'turn'} the map, right-drag to ${moving ? 'turn' : 'move'} it, scroll to zoom` : 'Drag to move the map, scroll to zoom')); return; }
       const rest = bodies.filter(t => t !== from), seen = rest.filter(t => inReach(from, t)), out = rest.filter(t => !inReach(from, t));
-      const a = mk('span'), what = from.kind === 'planet' ? [from.type + ' planet', from.moons && plural(from.moons, 'moon'), from.belts && plural(from.belts, 'belt'), from.stations && plural(from.stations, 'station')].filter(Boolean).join(', ') : from.kind === 'gate' ? 'Security ' + secShown(from.security).toFixed(1) : (cls + ' star').trim();
+      const a = mk('span'), what = from.kind === 'planet' ? [from.look[0] + ' planet', from.moons && plural(from.moons, 'moon'), from.belts && plural(from.belts, 'belt'), from.stations && plural(from.stations, 'station')].filter(Boolean).join(', ') : from.kind === 'gate' ? 'Security ' + secShown(from.security).toFixed(1) : (cls + ' star').trim();
       const h = Math.abs(from.p[1]); a.append(mk('b', '', from.name), mk('i', '', h < 0.1 ? what : `${what}, ${au(h)} AU ${from.p[1] > 0 ? 'above' : 'below'} the planets`));
       const b = mk('span', 'sm-sum'); b.append(mk('b', '', `${seen.length} of ${rest.length}`), ' other planets and gates within 14.36 AU');
       // Whichever list is shorter tells more.
       strip.append(a, b, mk('small', '', !seen.length ? 'No planet or gate is in reach' : !out.length ? 'All of them are in reach' : seen.length < out.length ? 'In reach: ' + seen.map(t => t.short).join(', ') : 'Out of reach: ' + out.map(t => t.short).join(', ')));
     }
-    function pin(t) { pinned = pinned === t ? null : t; over = null; choice.hidden = true; say(); redraw(); }
+    function pin(t) { pinned = pinned === t ? null : t; over = null; choice.hidden = true; press(); say(); redraw(); }
     function hover(t) { if (over === t) return; over = t; say(); redraw(); }
 
     // --- Moving the view ---
@@ -217,7 +321,7 @@
     const home = () => view === '3d' ? { tilt: 1, ...whole() } : { tilt: 0, ...FLAT }, reset = ms => glide(home(), ms);
     function turn(k) {
       view = k; if (!flat) try { localStorage.setItem(SAVED, k === '3d' ? '1' : '0'); } catch { /* private mode */ }
-      modes.forEach(([m, b]) => { b.className = m === k ? 'on' : ''; b.setAttribute('aria-pressed', m === k); }); say(); reset(900);
+      modes.forEach(([m, b]) => { b.className = m === k ? 'on' : ''; b.setAttribute('aria-pressed', m === k); }); press(); say(); reset(900);
     }
     fit.onclick = () => reset();
     // The view zoomed by f with the point at x, y staying where it is. In
@@ -229,7 +333,8 @@
       const z = clamp(zoom * f, least, most), m = [x - W / 2, y - H / 2];
       return { zoom: z, shift: shift.map((v, i) => m[i] + (v - m[i]) * z / zoom) };
     }
-    function zoomBy(f) { settle(); const to = zoomed(f); if (to) glide(to, 260); }
+    // The buttons and keys zoom toward what is picked, or else the sun.
+    function zoomBy(f) { settle(); const [x, y] = (pinned || things[0]).q, to = x > 0 && x < W && y > 0 && y < H ? zoomed(f, x, y) : zoomed(f); if (to) glide(to, 260); }
     // The keys of the universe map, here too. True when it took the key.
     function key(k) {
       const way = { ArrowLeft: [1, 0], a: [1, 0], ArrowRight: [-1, 0], d: [-1, 0], ArrowUp: [0, 1], w: [0, 1], ArrowDown: [0, -1], s: [0, -1] }[k];
@@ -249,16 +354,16 @@
 
     // --- Pointer and keys: hover previews, a press pins, a drag turns ---
     const near = (x, y, d) => things.filter(t => Math.hypot(t.q[0] - x, t.q[1] - y) < Math.max(d, t.size + 4)).sort((a, b) => Math.hypot(a.q[0] - x, a.q[1] - y) - Math.hypot(b.q[0] - x, b.q[1] - y));
-    const at = e => { const r = svg.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const at = e => { const r = pad.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
     let dragged = false; const fingers = new Map();
-    svg.addEventListener('pointerdown', e => {
-      settle(); dragged = false; svg.setPointerCapture(e.pointerId); fingers.set(e.pointerId, at(e));
+    pad.addEventListener('pointerdown', e => {
+      settle(); dragged = false; pad.setPointerCapture(e.pointerId); fingers.set(e.pointerId, at(e));
       if (fingers.size === 1) down = { at: at(e), moved: false, turn: view === '3d' && (e.button > 0 || e.shiftKey) === moving };
       else if (down) down.moved = true;
     });
-    svg.addEventListener('pointermove', e => {
+    pad.addEventListener('pointermove', e => {
       const was = fingers.get(e.pointerId), now = at(e);
-      if (!was || !down) { if (e.pointerType === 'mouse') { const t = near(...now, 14)[0] || null; hover(t); svg.classList.toggle('is-over', !!t); } return; }
+      if (!was || !down) { if (e.pointerType === 'mouse') { const t = near(...now, 14)[0] || null; hover(t); pad.classList.toggle('is-over', !!t); } return; }
       if (!down.moved && Math.hypot(now[0] - down.at[0], now[1] - down.at[1]) <= 6) return;
       fingers.set(e.pointerId, now);
       if (!down.moved) { down.moved = true; hover(null); if (down.turn) pivot(); return; }
@@ -273,25 +378,33 @@
       redraw();
     });
     const lift = e => { fingers.delete(e.pointerId); dragged = !!down?.moved; if (!fingers.size) down = null; else if (down?.turn) pivot(); redraw(); };
-    svg.addEventListener('pointerup', lift); svg.addEventListener('pointercancel', lift);
-    svg.addEventListener('pointerleave', () => { if (!down) hover(null); });
-    svg.addEventListener('contextmenu', e => { if (view === '3d') e.preventDefault(); });
+    pad.addEventListener('pointerup', lift); pad.addEventListener('pointercancel', lift);
+    pad.addEventListener('pointerleave', () => { if (!down) hover(null); });
+    pad.addEventListener('contextmenu', e => { if (view === '3d') e.preventDefault(); });
     // On the click, not before it: a list opened sooner would take the same tap.
-    svg.addEventListener('click', e => {
-      if (dragged) { dragged = false; return; } const [x, y] = at(e), hits = near(x, y, e.pointerType === 'mouse' ? 14 : 24);
+    pad.addEventListener('click', e => {
+      if (dragged) { dragged = false; return; } const own = by.get(e.target.dataset.key); if (own) { pin(own); return; } // a screen reader's press
+      const [x, y] = at(e), hits = near(x, y, e.pointerType === 'mouse' ? 14 : 24);
       if (!hits.length) { choice.hidden = true; if (pinned) pin(pinned); return; }
       // A finger covers more than one: ask which.
       if (e.pointerType !== 'mouse' && hits.length > 1) { choice.replaceChildren(...hits.map(t => { const b = mk('button', '', t.name); b.type = 'button'; b.onclick = () => { if (pinned !== t) pin(t); else choice.hidden = true; }; return b; })); choice.hidden = false; choice.style.left = clamp(x - 90, 6, W - choice.offsetWidth - 6) + 'px'; choice.style.top = clamp(y + 16, 6, H - choice.offsetHeight - 6) + 'px'; return; }
       pin(hits[0]);
     });
-    svg.addEventListener('wheel', e => { e.preventDefault(); settle(); const to = zoomed(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.032 : e.ctrlKey ? 0.01 : 0.002)), ...at(e)); if (to) { ({ zoom, shift } = to); redraw(); } }, { passive: false });
-    svg.addEventListener('keydown', e => { const t = by.get(e.target.dataset?.key); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pin(t); } if (e.key === 'Escape' && pinned) { e.preventDefault(); pin(pinned); } });
-    new ResizeObserver(() => { const opening = !W; W = plot.clientWidth; H = plot.clientHeight; fs = parseFloat(getComputedStyle(gLabel).fontSize); set(svg, { viewBox: `0 0 ${W} ${H}`, width: W, height: H }); if (opening && W) take(home()); draw(); }).observe(plot);
+    pad.addEventListener('wheel', e => { e.preventDefault(); settle(); const to = zoomed(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.032 : e.ctrlKey ? 0.01 : 0.002)), ...at(e)); if (to) { ({ zoom, shift } = to); redraw(); } }, { passive: false });
+    pad.addEventListener('keydown', e => { const t = by.get(e.target.dataset?.key); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pin(t); } if (e.key === 'Escape' && pinned) { e.preventDefault(); pin(pinned); } });
+    pad.addEventListener('focusin', () => redraw()); pad.addEventListener('focusout', () => redraw());
+
+    // --- Its size, its colors, its end ---
+    const watch = new ResizeObserver(() => { const opening = !W; W = plot.clientWidth; H = plot.clientHeight; if (!W) return; look(); start = whole().zoom; if (opening) take(home()); size(); draw(); });
+    const theme = new MutationObserver(() => { look(); redraw(); });
+    function close() { watch.disconnect(); theme.disconnect(); document.removeEventListener('evesynapse:content-will-swap', close); pen.close?.(); }
+    if (webgl === undefined) try { webgl = !small && localStorage.getItem('evesynapse-map-renderer') !== 'canvas'; } catch { webgl = false; /* private mode */ }
+    drawWith(webgl); press(); watch.observe(plot); theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme', 'data-vision', 'class'] }); document.addEventListener('evesynapse:content-will-swap', close);
     say();
     // In a modal the keys work wherever its focus is.
     const modal = !leave && host.closest('.modal-backdrop');
-    const press = e => { if (!root.isConnected) modal.removeEventListener('keydown', press); else if (!e.altKey && !e.ctrlKey && !e.metaKey && key(e.key)) e.preventDefault(); };
-    if (modal) modal.addEventListener('keydown', press);
-    return { zoomBy, fit: () => reset(), key };
+    const typed = e => { if (!root.isConnected) modal.removeEventListener('keydown', typed); else if (!e.altKey && !e.ctrlKey && !e.metaKey && key(e.key)) e.preventDefault(); };
+    if (modal) modal.addEventListener('keydown', typed);
+    return { zoomBy, fit: () => reset(), key, drawWith, close };
   };
 })();

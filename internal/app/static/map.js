@@ -1857,13 +1857,15 @@
       function placeHovered() {
         if (hover < 0 || hover === sel || (mode !== "universe" && S.r[hover] !== region)) return;
         var q = { text: S.n[hover], x: wx(hover) * k + ox, y: wy(hover) * k + oy + r + 4, size: 13, color: colors.label, weight: "700", alpha: 1, pass: 0 };
-        if (queue.some(function (o) { return o.force && o.text === q.text; }) || place(q)) return;
-        q.y -= 2 * (r + 4) + q.size;
-        place(q);
+        q.or = [q.y - 2 * (r + 4) - q.size];
+        if (!queue.some(function (o) { return o.force && o.text === q.text; })) placeOr(q);
       }
+      // placeOr: a name with other heights to try (or) takes the first
+      // that is free.
+      function placeOr(q) { return place(q) || (q.or || []).some(function (y) { q.y = y; return place(q); }); }
       function placeAll() {
         for (var pass = 0; pass < 4; pass++) {
-          for (var n = 0; n < queue.length; n++) if (queue[n].pass === pass) place(queue[n]);
+          for (var n = 0; n < queue.length; n++) if (queue[n].pass === pass) placeOr(queue[n]);
           if (!pass) placeHovered();
         }
         ctx.globalAlpha = 1;
@@ -3805,7 +3807,10 @@
           var m = middle(h.at || h.sys), size = land ? 15 : mode === "universe" ? 11 : 12;
           // On New Eden's land a name is as big as the holding.
           if (land && mode === "universe") size = Math.max(11, Math.min(26, 10 + 0.8 * Math.sqrt(h.sys.length)) * Math.min(1, cw / 800));
-          label(LY.alliances[h.a].name || "Alliance " + LY.alliances[h.a].id, m[0] * k + ox, m[1] * k + oy - (land ? size / 2 : 6), size, allianceColor(h.a), "700", held(h) && LIT.to === 1, h.key, fontDisplay);
+          var q = label(LY.alliances[h.a].name || "Alliance " + LY.alliances[h.a].id, m[0] * k + ox, m[1] * k + oy - (land ? size / 2 : 6), size, allianceColor(h.a), "700", false, h.key, fontDisplay);
+          // The lit holder's comes right after the system picked, near it
+          // where that name is in the way.
+          if (held(h) && LIT.to) { q.pass = 0; q.or = [-1, 1, -2, 2].map(function (n) { return q.y + n * (size + 9); }); }
         }, function (h) {
           return bandOf(h.sys, h.sys.reduce(function (sum, i) { return sum + V3.d[i]; }, 0) / h.sys.length);
         }, held);

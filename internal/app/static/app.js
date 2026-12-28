@@ -322,7 +322,9 @@
     }
     var mapOpener = t.closest && t.closest("[data-open-system-map]");
     if (mapOpener) {
-      openSystemMap();
+      if (mapOpener.href && (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey)) return; // a new tab gets the system's page
+      ev.preventDefault();
+      openSystemMap(mapOpener.getAttribute("data-open-system-map"), mapOpener.getAttribute("data-name"));
       return;
     }
     if (t.classList.contains("modal-backdrop")) { EveSynapseModal.close(t); return; }
@@ -362,16 +364,36 @@
       host.textContent = "";
       var sys = JSON.parse(from.getAttribute("data-system-map"));
       if (small && sys.planets) sys.gates = null;
-      window.SystemMap(host, sys, null, small, small);
+      host.systemMap = window.SystemMap(host, sys, null, small, small);
     });
   }
-  function openSystemMap() {
+  // A system page holds its one map. On a page that lists systems the
+  // opener names the one to load, and the window shows them in turn.
+  function openSystemMap(id, name) {
     var host = document.querySelector("[data-system-map]");
     if (!host) return;
+    var other = !!id && host.getAttribute("data-system") !== id, map = Promise.resolve();
+    if (other) {
+      if (host.systemMap) host.systemMap.close();
+      host.systemMap = null;
+      host.setAttribute("data-system", id);
+      host.innerHTML = '<p class="l-sub" role="status">Loading the map…</p>';
+      document.getElementById("system-map-title").textContent = name + " map";
+      map = window.fetch("/map/solar.json?system=" + id, { credentials: "same-origin" }).then(function (r) {
+        if (!r.ok) throw new Error("no map");
+        return r.text();
+      });
+    }
     EveSynapseModal.open(document.getElementById("system-map-modal"));
-    if (host.querySelector(".sm")) return;
-    drawSystemMap(host).catch(function () {
-      host.firstElementChild.textContent = "Could not load the map. Close it and try again.";
+    if (!other && host.querySelector(".sm")) return;
+    map.then(function (sys) {
+      if (id && host.getAttribute("data-system") !== id) return; // another was opened since
+      if (sys) host.setAttribute("data-system-map", sys);
+      return drawSystemMap(host);
+    }).catch(function () {
+      if (id && host.getAttribute("data-system") !== id) return;
+      host.removeAttribute("data-system"); // the next press asks again
+      host.innerHTML = '<p class="l-sub" role="status">Could not load the map. Close it and try again.</p>';
     });
   }
   function initSystemStill(root) {

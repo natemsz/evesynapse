@@ -48,3 +48,6 @@
 .map-solar .sm-plot { flex: 1; height: auto; min-height: 0; border: 0; background: none; }
 .map-solar :is(.sm-reset, .sm-zoom) { display: none; }
 .map-solar .sm-strip { padding: var(--space-2) var(--space-3) 0; }
+
+/* The window that holds the map. */
+.modal.pl-map-modal { width: min(52rem, calc(100vw - 2rem)); max-width: none; }

@@ -36,9 +36,9 @@
     <thead><tr><th data-col="title">System</th>{{if $q.Home}}<th class="num" data-col="figure">Jumps</th>{{end}}<th>Planets</th><th>{{if $q.Product}}Plan{{else}}Can make{{end}}</th></tr></thead>
     <tbody>{{range .Rows}}
       <tr>
-        <td>{{secBadge .SecText .SecTier}} {{systemLink .ID .Name}}{{mapJump .ID .Name}} <small>{{regionLink .RegionID .Region}}</small></td>
+        <td>{{secBadge .SecText .SecTier}} {{systemLink .ID .Name}}{{template "pf-map" .}} <small>{{regionLink .RegionID .Region}}</small></td>
         {{if $q.Home}}<td class="num">{{.Jumps}}</td>{{end}}
-        <td>{{template "pf-chips" .Planets}}{{range .With}}<div class="pf-with"><small>with</small> {{secBadge .SecText .SecTier}} {{systemLink .ID .Name}} <small>{{.Jumps}}</small> {{template "pf-chips" .Planets}}</div>{{end}}</td>
+        <td>{{template "pf-chips" .Planets}}{{range .With}}<div class="pf-with"><small>with</small> {{secBadge .SecText .SecTier}} {{systemLink .ID .Name}}{{template "pf-map" .}} <small>{{.Jumps}}</small> {{template "pf-chips" .Planets}}</div>{{end}}</td>
         <td class="pf-go">{{if .PlanHref}}<a href="{{.PlanHref}}">Plan colonies</a>{{else}}<a href="{{.Alone}}">{{.Makes}} {{if eq .Makes 1}}product{{else}}products{{end}}</a>{{end}}</td>
       </tr>{{end}}
     </tbody>
@@ -69,6 +69,14 @@
 </div>
 {{end}}
 </div>
+<div class="modal-backdrop" id="system-map-modal" hidden>
+  <section class="modal pl-map-modal" role="dialog" aria-modal="true" aria-labelledby="system-map-title">
+    <div class="modal-head"><h2 id="system-map-title">System map</h2><button class="modal-close" type="button" data-close-modal aria-label="Close">×</button></div>
+    <div data-system-map data-map-gl="/static/mapgl.js?v={{$.AssetVersion}}" data-map-script="/static/systemmap.js?v={{$.AssetVersion}}"></div>
+  </section>
+</div>
 {{end}}{{end}}
 
+{{/* A system's own map, in the window. Its page has it without JavaScript. */}}
+{{define "pf-map"}}<a class="map-jump" href="/system/?system={{.ID}}" data-open-system-map="{{.ID}}" data-name="{{.Name}}" title="Map of {{.Name}}" aria-label="Map of {{.Name}}"><svg aria-hidden="true"><use href="#ico-map-mini"/></svg></a>{{end}}
 {{define "pf-chips"}}<span class="pf-chips">{{range .}}<span class="pf-chip{{if .Off}} off{{end}}"><i class="pi-dot pi-pt-{{.Key}}" aria-hidden="true"></i>{{.Type}}{{if .Count}} <b>{{.Count}}</b>{{end}}</span>{{end}}</span>{{end}}

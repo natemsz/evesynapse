@@ -81,7 +81,7 @@ var controlPieces = []Piece{
 		Says: "A few choices where one is always on, such as a view or a time window, joined in one box as tall as a field. Each is a link, so it works without JavaScript.",
 		Owns: []string{"l-seg", "l-seg--row"},
 		Narrow: []Form{
-			{"", "It moves under its label when the two do not fit side by side. With many choices it wraps, and each line fills its width."},
+			{"", "It moves under its label when the two do not fit side by side. On a phone, and in a tablet's console, it keeps to one line that people swipe; elsewhere many choices wrap."},
 		},
 		Marks: []Mark{
 			{`{{template "switch" (switchOf "Slot" .Links)}}`, "draws it from a list of module.NavLink, the active one lit. The words are its name for screen readers, and classes for it can follow the list"},

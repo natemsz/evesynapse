@@ -376,6 +376,12 @@ Where the other way shows another number of results, that number follows
 the address: `viewMode "List" $href 14` reads "List (14)". The
 Abyssal Market, My Jobs and the Sector Heatmap are the worked examples.
 
+### Names in a sentence (`names`)
+
+`{{template "names" .Warming}}` writes a list of characters into a
+sentence: up to three by name, more as "23 characters", which opens the
+names. It is a details element, so the sentence stands in a `div`.
+
 ### Expanders (More / Less)
 
 One mechanism for every summary/detail pair: the detail block
@@ -2500,7 +2506,7 @@ With less room: it keeps its shape; its rows wrap as they would on their own.
 - `.on`: on a chip: it is the one in force
 
 **Switch** (`/dev/kit/switch`). A few choices where one is always on, such as a view or a time window, joined in one box as tall as a field. Each is a link, so it works without JavaScript.
-With less room: it moves under its label when the two do not fit side by side. With many choices it wraps, and each line fills its width.
+With less room: it moves under its label when the two do not fit side by side. On a phone, and in a tablet's console, it keeps to one line that people swipe; elsewhere many choices wrap.
 
 - `{{template "switch" (switchOf "Slot" .Links)}}`: draws it from a list of module.NavLink, the active one lit. The words are its name for screen readers, and classes for it can follow the list
 - `Options.Links`: makes that list from a fixed list of choices (module.Options), given the one in force and what each choice's address is

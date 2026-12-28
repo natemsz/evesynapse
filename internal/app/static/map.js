@@ -1315,7 +1315,7 @@
     function flyTo(x, y, k, dur, hop) {
       wheelZ = null;
       k = clampK(k);
-      if (still || !cw) { anim = null; cam.x = x; cam.y = y; cam.k = k; schedule(); return; }
+      if (still || !cw) { anim = null; cam.x = x; cam.y = y; cam.k = k; syncURL(); schedule(); return; }
       anim = { kind: "fly", t0: performance.now(), dur: dur || 320, hop: hop || 0,
         x0: cam.x, y0: cam.y, l0: Math.log(cam.k), x1: x, y1: y, l1: Math.log(k) };
       schedule();
@@ -4755,6 +4755,7 @@
       else f.w = Math.max(cw * 0.4, sr.left - cr.left);
       return f;
     }
+    var framed = null;
     function fitRoute() {
       // Without a route, the reach showing in 3D.
       var routed = routePath && routePath.length > 1, near = routed ? null : reach3(), stops = routed ? routePath : near ? [near.at] : [];
@@ -4774,10 +4775,17 @@
       var free = freeStage(routeEl), pad = 48;
       // On a phone the legend takes the lower part: the globe goes above it.
       var key = near && el.querySelector(".map-layer-legend"), kb = key && !key.hidden && key.getBoundingClientRect();
-      if (kb && kb.width > cw / 2) { free.h = Math.min(free.h, kb.top - canvas.getBoundingClientRect().top); pad = 16; }
+      if (kb && kb.width > cw / 2) { free.h = Math.max(ch * 0.4, Math.min(free.h, kb.top - canvas.getBoundingClientRect().top)); pad = 16; }
       var k = routeFitScale(x1 - x0, y1 - y0, free.w, free.h, pad);
       k = clampK(Math.min(k, fitK() * (mode === "universe" ? 12 : 3)));
-      flyTo((x0 + x1) / 2 - (free.w - cw) / 2 / k, (y0 + y1) / 2 - (free.h - ch) / 2 / k, k, 420);
+      framed = { x: (x0 + x1) / 2 - (free.w - cw) / 2 / k, y: (y0 + y1) / 2 - (free.h - ch) / 2 / k, k: k };
+      flyTo(framed.x, framed.y, k, 420);
+    }
+    // isFramed: whether the view is still where fitRoute put it, or on
+    // its way there.
+    function isFramed() {
+      var to = anim && anim.kind === "fly" ? { x: anim.x1, y: anim.y1, k: Math.exp(anim.l1) } : cam;
+      return !!framed && !wheelZ && Math.abs(to.x - framed.x) + Math.abs(to.y - framed.y) < 0.01 && Math.abs(to.k / framed.k - 1) < 0.001;
     }
     // frameReach brings the globe showing in 3D into view, unless a system
     // or a route holds it.
@@ -7095,7 +7103,7 @@
       var w = Math.max(1, Math.round(b.width)), h = Math.max(1, Math.round(b.height));
       dpr = Math.min(window.devicePixelRatio || 1, 2.5);
       if (w === cw && h === ch && face.width === Math.round(w * dpr)) return;
-      var hadK = fitted ? cam.k / fitK() : 0;
+      var hadK = fitted ? cam.k / fitK() : 0, again = fitted && isFramed();
       cw = w; ch = h;
       face.width = Math.round(w * dpr);
       face.height = Math.round(h * dpr);
@@ -7111,6 +7119,8 @@
         else v3.back = last3D;
       }
       else if (hadK) cam.k = fitK() * hadK;
+      // A route or a globe that was framed is framed anew, at once.
+      if (again) { fitRoute(); if (anim) anim.t0 -= anim.dur; }
       draw();
     }
 

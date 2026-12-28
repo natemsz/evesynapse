@@ -22,8 +22,8 @@ func init() {
 		Default:     wSize{2, 2},
 		Forms: []homeWidgetForm{
 			{Name: "small", Sizes: "1x1", Says: "What you kept, its change on the window before, and a strip of the days."},
-			{Name: "wide", Sizes: "2x1 3x1", Says: "What you kept and the gross in beside the kept profit of each day."},
-			{Name: "tall", Sizes: "1x2 1x3", Says: "What you kept, the gross in and the top item over the kept profit of each day."},
+			{Name: "wide", Sizes: "2x1 3x1", Says: "What you kept and the total income beside the kept profit of each day."},
+			{Name: "tall", Sizes: "1x2 1x3", Says: "What you kept, the total income and the top item over the kept profit of each day."},
 			{Name: "medium", Sizes: "2x2 2x3", Says: "The figures, the kept profit of each day and the top three items."},
 			{Name: "large", Sizes: "3x2 3x3", Says: "Adds where the ISK went and the profit of each activity."},
 		},
@@ -128,12 +128,12 @@ func buildProfitPulseWidget(ctx context.Context, app *Application, in *widgetInp
 	}
 
 	v.WideLead = v.Lead
-	v.WideLead.Change, v.WideLead.Sub = "", "of "+v.Gross+" gross in"
+	v.WideLead.Change, v.WideLead.Sub = "", "of "+v.Gross+" total income"
 
 	if in.Draws("medium") || in.Draws("large") {
-		v.Tiles = append(v.Tiles, wTile{Label: "Gross in", Value: humanize.ISKCompact(gross), Unit: "ISK", Full: v.GrossFull})
+		v.Tiles = append(v.Tiles, wTile{Label: "Total income", Value: humanize.ISKCompact(gross), Unit: "ISK", Full: v.GrossFull})
 		if gross > 0 {
-			v.Tiles = append(v.Tiles, wTile{Label: "Kept of gross in", Value: strconv.FormatFloat(kept/gross*100, 'f', 0, 64) + "%", Full: "Kept " + signedISK(kept) + " of " + v.GrossFull})
+			v.Tiles = append(v.Tiles, wTile{Label: "Share kept", Value: strconv.FormatFloat(kept/gross*100, 'f', 0, 64) + "%", Full: "Kept " + signedISK(kept) + " of " + v.GrossFull})
 		}
 		if prevAny {
 			v.Tiles = append(v.Tiles, wTile{Label: "Kept, the " + v.Window + " before", Value: humanize.ISKCompactSigned(prevKept), Unit: "ISK", Full: signedISK(prevKept) + " ISK"})
@@ -234,7 +234,7 @@ func buildProfitPulseWidget(ctx context.Context, app *Application, in *widgetInp
 		}
 		v.Waterfall = buildWaterfall(&profitView{Days: days}, gross, industryCosts, kept, covCost, uncovRev)
 		if wf := v.Waterfall; wf != nil {
-			v.WfTable = wTable{Caption: wf.Title, Head: []string{"Step", "ISK"}, Rows: [][]string{{"Gross in", esi.FormatISK(gross)}}}
+			v.WfTable = wTable{Caption: wf.Title, Head: []string{"Step", "ISK"}, Rows: [][]string{{"Total income", esi.FormatISK(gross)}}}
 			for _, l := range wf.Legend {
 				v.WfTable.Rows = append(v.WfTable.Rows, []string{l.Label, l.Value})
 			}

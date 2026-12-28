@@ -456,7 +456,7 @@
       <td>{{signed .Traded}}</td>
       <td>{{if .Moving}}<strong>{{.MoveText}}</strong>{{else}}Calm{{end}}</td>
       <td>
-        <form method="post" action="/market/watch">
+        <form class="mkt-wl-set" method="post" action="/market/watch">
           <input type="hidden" name="action" value="update">
           <input type="hidden" name="type" value="{{.TypeID}}">
           <input type="hidden" name="region" value="{{.RegionID}}">
@@ -494,7 +494,7 @@
       <td>{{signed .Change30}}</td>
       <td>{{if .Moving}}<strong>{{.MoveText}}</strong>{{else}}Calm{{end}}</td>
       <td>
-        <form method="post" action="/market/watch">
+        <form class="mkt-wl-set" method="post" action="/market/watch">
           <input type="hidden" name="action" value="update-basket">
           <input type="hidden" name="basket" value="{{.BasketID}}">
           <input type="hidden" name="next" value="{{$next}}">

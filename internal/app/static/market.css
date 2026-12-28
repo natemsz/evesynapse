@@ -84,6 +84,9 @@
   white-space: nowrap;
 }
 .mkt-watch-threshold { width: 4.2rem; }
+/* A row's alert level: the number, its sign and its button stay together. */
+.mkt-wl-set { display: flex; align-items: center; gap: 0.3rem; }
+.mkt-wl-set input { width: 3.6rem; min-width: 0; }
 .mkt-watch.as-sheet .mkt-watch-short { display: none; }
 .mkt-watch.as-sheet .mkt-watch-inline {
   display: flex;

@@ -13,7 +13,7 @@
   <div class="l-head-act"><a class="btn btn-quiet" href="/industry/pi/find/">Find planets</a><a class="btn btn-quiet" href="/industry/pi/">PI Planner</a></div>
 </div>
 {{range .Notes}}<p class="notice"><small>{{.}}</small></p>{{end}}
-{{if .Warming}}<p><small>Still syncing colonies for {{range $i, $n := .Warming}}{{if $i}}, {{end}}{{$n}}{{end}}.{{if $.IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</small></p>{{end}}
+{{if .Warming}}<div class="l-sub">Still syncing colonies for {{template "names" .Warming}}.{{if $.IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</div>{{end}}
 
 {{if .Rows}}
 <div class="l-console pc" data-depth="{{.Depth}}" data-insp="ambient" data-land-top>

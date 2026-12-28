@@ -103,18 +103,14 @@
 .amx-table { margin: 0.9rem 0 0; background: var(--row-alt); border: 1px solid var(--box-edge); border-collapse: separate; border-spacing: 0; border-radius: var(--r-sm); overflow: clip; }
 .amx-table > tbody:last-child > tr:last-child > td { border-bottom: 0; }
 /* The figures take the width they need and no more, so none is cut
-   when the inspector column is open; the item and its loadout share
-   the rest, and the loadout chips wrap inside theirs. */
-.amx-table th:nth-child(1) { width: 50%; }
-.amx-table th:nth-child(2) { width: 50%; }
-.amx-table th:nth-child(n + 3) { width: 1%; white-space: nowrap; }
+   when the inspector column is open. The item takes the rest. */
+.amx-table th:nth-child(n + 2) { width: 1%; white-space: nowrap; }
 /* Beside an open inspector it stays a table: tighter columns, and the
    unit is left to the total above. */
 @container console (width < 80rem) {
   .amx-table:not(.is-narrow) :is(th, td) { padding-inline: 0.35rem; }
   .amx-table:not(.is-narrow) .amx-c-val small { display: none; }
 }
-.amx-table .lchips { flex-wrap: wrap; }
 .amx-table td { overflow: hidden; }
 .amx-table th.amx-r, .amx-table td.amx-c-num, .amx-table td.amx-c-val { text-align: right; }
 .amx-trow { cursor: pointer; }
@@ -134,36 +130,42 @@
 .amx-c-val small { margin-left: 0.25rem; color: var(--muted); font-size: var(--fs-2xs); letter-spacing: 0.07em; }
 .amx-val-note { display: block; color: var(--muted); font-size: var(--fs-2xs); font-weight: 400; letter-spacing: 0; white-space: normal; }
 
-.mships { display: none; }
+/* Assembled ships in the ship hangar: a tile each, sharing the whole width
+   however few there are. */
+.mships { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 0.6rem; margin-top: 0.9rem; }
+.mship { display: flex; align-items: center; gap: var(--space-3); min-width: 0; padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2); border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: var(--row-alt); color: var(--text); text-decoration: none; }
+.mship:hover { border-color: var(--accent); }
+.mship.on { border-color: var(--sel-edge); background: var(--sel-bg); }
+.mship > img { flex: none; border-radius: var(--r-xs); }
+.mship-id { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+.mship-id > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mship-n { color: var(--text-bright); font-weight: 600; }
+.mship-t { color: var(--muted); font-size: var(--fs-xs); }
+.mship-v { flex: none; color: var(--text-bright); font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .insp-titles { min-width: 0; }
 
-/* The narrow console (one pane at a time): assembled ships read as
-   a card grid above the table, containers as full-width rows, and
-   the table keeps Item, Qty and Value. */
+/* Beside the directory on a tablet, and on a phone, the table keeps Item,
+   Qty and Value. */
+@container console (width < 60rem) {
+  .amx-table :is(th, td):nth-child(3) { display: none; }
+}
+
+/* The narrow console (one pane at a time): containers read as
+   full-width rows. */
 @container console (width < 46rem) {
   /* The search takes its own row under the back link and the
      character picker. */
   .amx-tools { order: 1; flex: 1 1 100%; }
   .amx-scope { display: block; flex: 0 1 12rem; min-width: 12rem; margin-left: auto; }
-  .mships { display: block; margin-top: 0.9rem; }
-  .mships-h { margin: 0 0 0.5rem; font-size: var(--fs-md); }
-  /* As many cards across as fit: two on a phone, more as it widens. */
-  .mships-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr)); gap: 0.6rem; }
-  .mship { display: flex; flex-direction: column; gap: 0.12rem; padding: 0.6rem; background: var(--row-alt); border: 1px solid var(--box-edge); border-radius: var(--r-sm); color: var(--text); text-decoration: none; }
-  .mship img { border-radius: var(--r-xs); }
-  .mship-n { font-weight: 600; font-size: var(--fs-xs); }
-  .mship-t { color: var(--muted); font-size: var(--fs-sm); }
-  .mship-v { color: var(--text-bright); font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; }
   .cangrid { grid-template-columns: minmax(0, 1fr); max-height: 14rem; }
   .canstrip.open .cangrid { max-height: 60vh; }
   .canstrip.measuring .cangrid { max-height: 14rem; }
   .canstrip-tools { flex: 1 1 100%; }
-  .canstrip-toggle { min-height: var(--tap); padding: 0.5rem 0.9rem; }
-  .amx-table th:nth-child(2), .amx-table td.amx-c-load,
-  .amx-table th:nth-child(4), .amx-table td:nth-child(4) { display: none; }
-  .amx-table th:nth-child(1) { width: auto; }
-  .amx-table th:nth-child(3) { width: 5.25rem; }
-  .amx-table th:nth-child(5) { width: 5.5rem; }
+  .canstrip-tools { justify-content: space-between; }
+  /* The total keeps a row of its own over the saved filters. */
+  .assets-net { flex: 1 1 100%; order: -1; text-align: left; }
+  .amx-table th:nth-child(2) { width: 5.25rem; }
+  .amx-table th:nth-child(4) { width: 5.5rem; }
   .assets-net { text-align: left; margin-left: 0; }
   .amx-trow td { padding-top: 0.6rem; padding-bottom: 0.6rem; }
 }

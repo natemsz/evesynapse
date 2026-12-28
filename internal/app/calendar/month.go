@@ -50,6 +50,7 @@ type calMonth struct {
 	Month    string // "2026-10"
 	Prev     string
 	Next     string
+	Current  bool // the month today is in
 	Weekdays []string
 	Weeks    [][]calDay
 }
@@ -87,6 +88,7 @@ func buildCalMonth(month, now time.Time, entries []calEntry) *calMonth {
 		Month:    month.Format(calMonthLayout),
 		Prev:     month.AddDate(0, -1, 0).Format(calMonthLayout),
 		Next:     month.AddDate(0, 1, 0).Format(calMonthLayout),
+		Current:  month.Format(calMonthLayout) == now.UTC().Format(calMonthLayout),
 		Weekdays: []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"},
 	}
 	today := now.UTC().Format("2006-01-02")

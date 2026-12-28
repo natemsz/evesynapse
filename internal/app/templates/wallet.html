@@ -79,16 +79,16 @@
 <p><small>Still syncing.{{if $.IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</small></p>
 {{else}}
 <div class="wl-bar">
-{{template "switch" (switchOf "Period" .JournalRanges)}}
-{{template "switch" (switchOf "Show" .Chips)}}{{if .RefLabel}}<a class="fchip on wl-ref" href="{{.RefClear}}" aria-label="Stop showing only {{.RefLabel}}">{{.RefLabel}} &#10005;</a>{{end}}
-<a class="btn btn-quiet" href="{{.JournalCSV}}" download>{{template "csv-ico"}}<span>Export CSV</span></a>
-</div>
-{{if .JournalRows}}
-<div class="tbl-filter" data-table-filter data-filter-match="row" data-filter-col="1">
+{{if .JournalRows}}<div class="tbl-filter" data-table-filter data-filter-match="row" data-filter-col="1">
 <input type="search" data-filter-input placeholder="Search the journal" aria-label="Search the journal" autocomplete="off">
 <div class="tbl-filter-suggest" data-filter-suggest hidden></div>
 <p class="tbl-filter-none" data-filter-none hidden><small class="mt-reqs">No journal entries match.</small></p>
+</div>{{end}}
+{{template "switch" (switchOf "Period" .JournalRanges)}}
+<a class="btn btn-quiet wl-csv" href="{{.JournalCSV}}" download title="Export CSV">{{template "csv-ico"}}<span>Export CSV</span></a>
+<div class="wl-show">{{template "switch" (switchOf "Show" .Chips)}}{{if .RefLabel}}<a class="fchip on wl-ref" href="{{.RefClear}}" aria-label="Stop showing only {{.RefLabel}}">{{.RefLabel}} &#10005;</a>{{end}}</div>
 </div>
+{{if .JournalRows}}
 <div class="tw">
 <table data-narrow="cards">
   <thead><tr><th>Date</th><th>Type</th><th data-col="figure">Amount</th><th data-col="extra">Balance</th><th>Parties</th><th>Description</th></tr></thead>
@@ -114,13 +114,13 @@
 <p><small>Still syncing.{{if $.IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</small></p>
 {{else if .TxnRows}}
 <div class="wl-bar">
-<p class="wl-hint"><small>Pick a trade's date to see what it netted.</small></p>
-<a class="btn btn-quiet" href="{{.TxnsCSV}}" download>{{template "csv-ico"}}<span>Export CSV</span></a>
-</div>
 <div class="tbl-filter" data-table-filter data-filter-match="row" data-filter-col="1">
 <input type="search" data-filter-input placeholder="Search transactions" aria-label="Search transactions" autocomplete="off">
 <div class="tbl-filter-suggest" data-filter-suggest hidden></div>
 <p class="tbl-filter-none" data-filter-none hidden><small class="mt-reqs">No transactions match.</small></p>
+</div>
+<p class="wl-hint"><small>Pick a trade's date to see what it netted.</small></p>
+<a class="btn btn-quiet wl-csv" href="{{.TxnsCSV}}" download title="Export CSV">{{template "csv-ico"}}<span>Export CSV</span></a>
 </div>
 <div class="tw">
 <table data-narrow="cards">

@@ -88,37 +88,47 @@ type assetCanCard struct {
 
 // assetMatrixRow is one stack line of the matrix.
 type assetMatrixRow struct {
-	ItemID    int64
-	OwnerID   int64
-	OwnerName string // set when the scope spans characters
-	Name      string
-	TypeName  string // set when Name is the name its owner gave it
-	TypeID    int64
-	GroupName string
-	IconURL   string
-	Pip       string // the tech pip on the icon box (T2, FAC, CAP...), empty for none
-	PipClass  string
-	Assembled bool // an assembled ship: the row opens the inspector
-	ShipHref  string
-	ItemHref  string // a plain stack: the row selects it for the inspector's summary
-	Selected  bool
-	Where     string // search hits: the containment chain, outermost first
-	Place     string // search hits: the station or structure
-	Hangar    string // as assetCanCard.Hangar
-	Note      string // BPC
-	// Loadout chips, for ships holding anything.
-	HasLoadout      bool
-	Inside          int
-	High, Mid, Low  int
-	Sub, Rig, Cargo int
-	Quantity        string
-	VolumeText      string
-	ValueText       string // empty when no house price knows the stack
-	ValueNote       string // abyssal estimate age or "Rolls requested"
-	IsAbyssal       bool
+	ItemID     int64
+	OwnerID    int64
+	OwnerName  string // set when the scope spans characters
+	Name       string
+	TypeName   string // set when Name is the name its owner gave it
+	TypeID     int64
+	GroupName  string
+	IconURL    string
+	Pip        string // the tech pip on the icon box (T2, FAC, CAP...), empty for none
+	PipClass   string
+	Assembled  bool // an assembled ship: the row opens the inspector
+	ShipHref   string
+	ItemHref   string // a plain stack: the row selects it for the inspector's summary
+	Selected   bool
+	Where      string // search hits: the containment chain, outermost first
+	Place      string // search hits: the station or structure
+	Hangar     string // as assetCanCard.Hangar
+	Note       string // BPC
+	Modules    int    // fitted on a ship, subsystems and rigs included
+	Cargo      int    // stacks in a ship's holds
+	Quantity   string
+	VolumeText string
+	ValueText  string // empty when no house price knows the stack
+	ValueNote  string // abyssal estimate age or "Rolls requested"
+	IsAbyssal  bool
 	// Spark is the value's hover card: the unit price's stored
 	// 30-day line in The Forge, the house price region.
 	Spark template.HTML
+}
+
+// Holds says what a ship has aboard, "" for an empty one and for anything
+// that is not a ship. The inspector lists it.
+func (r assetMatrixRow) Holds() string {
+	var parts []string
+	if r.Modules > 0 {
+		parts = append(parts, module.CountOf(int64(r.Modules), "module"))
+	}
+	if r.Cargo > 0 {
+		parts = append(parts, module.CountOf(int64(r.Cargo), "stack")+" in cargo")
+	}
+	return strings.Join(parts, ", ")
 }
 
 // assetSlotRow is one grouped line of the inspector: a module type
@@ -402,7 +412,7 @@ func parseAssetPageState(frame assetFrame, q url.Values, characters []db.Charact
 	st.query = strings.TrimSpace(q.Get("q"))
 	st.buyBasis = strings.EqualFold(strings.TrimSpace(q.Get("basis")), "buy")
 	switch q.Get("sort") {
-	case "name", "volume", "stacks", "qty":
+	case "name", "volume", "qty":
 		st.sort = q.Get("sort")
 	}
 	st.dir = defaultAssetSortDir(st.sort)

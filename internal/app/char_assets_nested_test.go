@@ -131,10 +131,8 @@ func TestAssetsMatrixFilesShipsAndCans(t *testing.T) {
 		// No prices are seeded, so every stack says so instead of
 		// reading as worth zero.
 		"7 unpriced",
-		// The Loki's loadout chips: everything inside it, and its
-		// two cargo stacks (the ammunition and the container).
-		"⊞ 3 inside",
-		"+2 Cargo",
+		// What the Loki holds: the ammunition and the container.
+		"2 stacks in cargo",
 		// The top-level container is a card, and its Tritanium is
 		// a row in the matrix.
 		"1 stack · no price",
@@ -408,7 +406,7 @@ func TestShipsShowTheNamesTheirOwnersGaveThem(t *testing.T) {
 	_, body := getPage(t, app, cookie, "/assets/?character=90000001")
 	mustContain(t, "/assets/", body,
 		">Zoom Zoom</a> <small>Loki</small>",
-		"⊞ 3 inside")
+		"2 stacks in cargo")
 	// The unnamed container keeps its type name: it rides the
 	// ship's cargo, so it shows in the ship's inspector.
 	_, body = getPage(t, app, cookie, "/assets/?ship=100")

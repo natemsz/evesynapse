@@ -139,7 +139,7 @@ func TestProfitPulseWidgetSizes(t *testing.T) {
 		want   []string
 	}{
 		{`[{"id":"profitpulse","w":1,"h":1}]`, []string{"Kept as profit", "850.00\u00a0K", "w-barchart"}},
-		{`[{"id":"profitpulse"}]`, []string{"Gross in", "Best margins", "Tritanium", "w-barchart"}},
+		{`[{"id":"profitpulse"}]`, []string{"Total income", "Best margins", "Tritanium", "w-barchart"}},
 		{`[{"id":"profitpulse","w":3,"h":3}]`, []string{"Where the ISK went", "was kept as profit", "COGS", "Net earned", "By activity",
 			"pf-wf-values"}},
 	} {
@@ -174,7 +174,7 @@ func TestProfitPulseWidgetEmpty(t *testing.T) {
 		t.Fatalf("GET /: status %d", code)
 	}
 	mustContain(t, "/", body, `data-widget="profitpulse"`, "No profit yet")
-	if at := strings.Index(body, `class="card-body"`); at < 0 || strings.Contains(body[at:], "Gross in") {
+	if at := strings.Index(body, `class="card-body"`); at < 0 || strings.Contains(body[at:], "Total income") {
 		t.Errorf("empty widget shows figures, want the empty state only")
 	}
 }

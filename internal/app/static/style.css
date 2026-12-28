@@ -1151,6 +1151,14 @@ tr[hidden] { display: none !important; }
 .tbl-filter-opt:hover, .tbl-filter-opt.on { background: var(--sel-bg); }
 .tbl-filter-none { margin: 0.4rem 0 0; }
 
+/* A list of names in a sentence, folded to its number. */
+.names { display: inline; }
+.names > summary { display: inline; color: var(--gold); cursor: pointer; list-style: none; }
+.names > summary::-webkit-details-marker { display: none; }
+.names > summary:hover { text-decoration: underline; }
+.names > span { display: block; margin: 0.3rem 0; }
+.names:not([open])::details-content { display: none; }
+
 /* --- alerts --- */
 .err {
   background: color-mix(in srgb, var(--bad) 16%, var(--panel));
@@ -1663,7 +1671,7 @@ footer .hash-pop {
   border-radius: var(--r-xs);
   background: var(--glass);
 }
-:is(.lchip.sub, :is(.pl-tag, .ib-tag):is(.ok, .accent)) { border-color: color-mix(in srgb, currentColor 45%, transparent); }
+:is(.pl-tag, .ib-tag):is(.ok, .accent) { border-color: color-mix(in srgb, currentColor 45%, transparent); }
 :is(.pl-tag, .ib-tag).ok { background: color-mix(in srgb, var(--good) 14%, var(--panel)); }
 /* The box a badge stands in. It takes its line and its ground from the
    color of the word, so a kind sets its color and nothing else. */
@@ -4340,8 +4348,10 @@ tr.notify-unread td:first-child a { font-weight: 700; }
 
 /* --- calendar: the month grid, and the op pages --- Ops carry the
    ember edge; in-game events a quieter one. */
-.cal-head { display: flex; align-items: center; gap: 0.5rem; margin: 0.75rem 0 0.5rem; }
-.cal-title { min-width: 9rem; text-align: center; }
+.cal-head { display: flex; align-items: center; gap: 0.35rem; margin: 0 0 var(--space-3); }
+.cal-title { flex: 1 1 auto; margin: 0; }
+.cal-step { padding-inline: 0.5rem; border-color: transparent; }
+.cal-mini { display: none; }
 .cal-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 table.cal { table-layout: fixed; min-width: 44rem; margin-bottom: 0.5rem; }
 table.cal th { text-align: center; }
@@ -4383,6 +4393,17 @@ td.cal-day:hover .cal-add, .cal-add:focus-visible { opacity: 1; }
      event list): only today and the days carrying ops or events show, one row each, the weekday over the date on
      the left, the day's entries stacked on the right. The
      upcoming list under it is unchanged. */
+  .cal-mini { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-bottom: var(--space-3); padding-bottom: var(--space-2); border-bottom: 1px solid var(--hairline); text-align: center; }
+  .cal-mini-wd { color: var(--muted); font-size: var(--fs-2xs); }
+  .cal-mini-day { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: var(--tap); border-radius: var(--r-sm); color: var(--muted); font-family: var(--font-num); text-decoration: none; }
+  a.cal-mini-day { color: var(--text-bright); font-weight: 700; }
+  a.cal-mini-day:hover { background: var(--row-hover); }
+  .cal-mini-day.is-out { opacity: 0.35; }
+  .cal-mini-day.is-today { background: var(--sel-bg); box-shadow: inset 0 0 0 1px var(--sel-edge); color: var(--accent); }
+  .cal-mini-dots { display: flex; gap: 0.15rem; }
+  .cal-mini-dots > i { width: 0.3rem; height: 0.3rem; border-radius: 50%; background: var(--track); }
+  .cal-mini-dots > .cal-op { background: var(--accent); }
+  td.cal-day { scroll-margin-top: calc(var(--l-top, 4rem) + 1rem); }
   .cal-wrap { overflow: visible; }
   table.cal, table.cal > tbody, table.cal > tbody > tr { display: block; min-width: 0; }
   table.cal > thead { display: none; }
@@ -5338,9 +5359,7 @@ button.gn-title:hover .gn-more, button.gn-title:focus-visible .gn-more { color: 
 /* Loadout chips: the small counted badges on a fitted thing's
    row (stacks inside, fitted counts by family, cargo). The row
    stays on one line: the badges never wrap. */
-.lchips { display: flex; flex-wrap: nowrap; gap: 0.3rem; }
 .lchip { color: var(--muted-2); white-space: nowrap; }
-.lchip.cargo { color: var(--gold); }
 
 /* The inspector pane: a detail column for one selected thing,
    its slot sections grouped by family with a value per line, and
@@ -5396,7 +5415,6 @@ html[data-vision="blueyellow"] .pip-t2 { background: #6b5280; color: #f5ecff; }
 /* Loadout chip accents: the slot letter reads in the accent,
    and the subsystem pill reads violet. */
 .lchip i { font-style: normal; color: var(--accent); }
-.lchip.sub { color: #c99aff; }
 
 /* Inspector facts and foot: the summary panel's label/value
    lines and the snapshot reference at the pane's foot. */

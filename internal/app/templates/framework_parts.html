@@ -66,6 +66,9 @@
 {{define "view-mode"}}<p class="view-mode"><a class="btn btn-quiet" href="{{.Href}}" title="Show this as a {{.Glyph}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-{{.Glyph}}"/></svg>{{.Name}}{{with .Count}} <span class="cnt">{{.}}</span>{{end}}</a></p>{{end}}
 
 {{define "meter"}}<span class="l-meter" aria-hidden="true"><i class="{{geo "w" .}}"></i></span>{{end}}
+{{/* Names in a sentence: up to three are written out, more are a number that
+     opens them. It is a details element, so it stands in a div, not a p. */}}
+{{define "names"}}{{if gt (len .) 3}}<details class="names"><summary>{{len .}} characters</summary><span>{{range $i, $n := .}}{{if $i}}, {{end}}{{$n}}{{end}}</span></details>{{else}}{{range $i, $n := .}}{{if $i}}, {{end}}{{$n}}{{end}}{{end}}{{end}}
 
 {{/* The training still ahead, drawn to scale from now on, with its dates and
      what the colors mean: from a module.TrainingBar. */}}

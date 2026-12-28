@@ -125,3 +125,11 @@
   /* The open part covers the tree that these belong to. */
   .bpl-work:has(.plan-console[data-depth="2"]) :is(.plan-tools, .cmap-legend) { display: none; }
 }
+
+/* What the plan is worked out with is a line over it, and on a narrow page
+   a glyph beside the skill book that says it. */
+.cmap-act > .plan-factsglyph { display: none; }
+@container page (width < 46rem) {
+  .plan-facts-line { display: none; }
+  .cmap-act > .plan-factsglyph { display: inline-flex; }
+}

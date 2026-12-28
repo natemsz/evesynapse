@@ -1122,7 +1122,7 @@ func buildWaterfall(view *profitView, gross, ind, earned, covCost, uncovRev floa
 		val         float64 // signed: what the step adds or takes
 		top, bot    float64 // the levels the bar spans
 	}{
-		{"Gross in", "pf-wf-gross", "Gross in", gross, gross, 0},
+		{"Total income", "pf-wf-gross", "Total income", gross, gross, 0},
 		{"Cost of goods sold", "sem-recycled", "COGS", -covCost, levels[0], levels[1]},
 		{"Industry costs", "pf-wf-industry", "Industry costs", -ind, levels[1], levels[2]},
 		{"Fees, taxes and other outflows", "sem-lost", "Fees & other out", -fees, levels[2], levels[3]},
@@ -1133,9 +1133,9 @@ func buildWaterfall(view *profitView, gross, ind, earned, covCost, uncovRev floa
 	}
 	wf := &pfWaterfall{
 		Name:  "Where the ISK went",
-		Label: "ISK waterfall from gross in to net earned",
+		Label: "ISK waterfall from total income to net earned",
 		W:     w, H: h,
-		Title: fmt.Sprintf("Of %s ISK gross in, %s ISK was kept as profit", pfShortISK(gross), pfShortISK(earned)),
+		Title: fmt.Sprintf("Of %s ISK total income, %s ISK was kept as profit", pfShortISK(gross), pfShortISK(earned)),
 	}
 	wf.Sub = wf.Title + "."
 	wf.Info = "All the ISK that came in this span, taken apart: what went back out as the cost of what sold, what industry consumed, what fees and taxes took for good, and what stayed as profit. The steps are the By activity table's own figures, so they add up to Earned exactly."

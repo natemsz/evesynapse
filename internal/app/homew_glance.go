@@ -376,7 +376,7 @@ func glanceProfit(ctx context.Context, g *glanceBuild) glanceTile {
 	} else if kept < 0 {
 		t.Tone = "hot"
 	}
-	t.Sub = "Gross in " + humanize.ISKCompact(gross) + " ISK"
+	t.Sub = "Total income " + humanize.ISKCompact(gross) + " ISK"
 	return t
 }
 

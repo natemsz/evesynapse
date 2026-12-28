@@ -128,8 +128,8 @@
 
 /* What the plan is worked out with is a line over it, and on a narrow page
    a glyph beside the skill book that says it. */
-.plan-factsglyph { display: none; }
+.cmap-act > .plan-factsglyph { display: none; }
 @container page (width < 46rem) {
   .plan-facts-line { display: none; }
-  .plan-factsglyph { display: inline-flex; }
+  .cmap-act > .plan-factsglyph { display: inline-flex; }
 }

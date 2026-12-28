@@ -148,8 +148,16 @@
 .mship-v { flex: none; color: var(--text-bright); font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .insp-titles { min-width: 0; }
 
+/* Beside the directory on a tablet, and on a phone, the table keeps Item,
+   Qty and Value. */
+@container console (width < 60rem) {
+  .amx-table th:nth-child(2), .amx-table td.amx-c-load,
+  .amx-table th:nth-child(4), .amx-table td:nth-child(4) { display: none; }
+  .amx-table th:nth-child(1) { width: auto; }
+}
+
 /* The narrow console (one pane at a time): containers read as
-   full-width rows, and the table keeps Item, Qty and Value. */
+   full-width rows. */
 @container console (width < 46rem) {
   /* The search takes its own row under the back link and the
      character picker. */
@@ -162,9 +170,6 @@
   .canstrip-tools { justify-content: space-between; }
   /* The total keeps a row of its own over the saved filters. */
   .assets-net { flex: 1 1 100%; order: -1; text-align: left; }
-  .amx-table th:nth-child(2), .amx-table td.amx-c-load,
-  .amx-table th:nth-child(4), .amx-table td:nth-child(4) { display: none; }
-  .amx-table th:nth-child(1) { width: auto; }
   .amx-table th:nth-child(3) { width: 5.25rem; }
   .amx-table th:nth-child(5) { width: 5.5rem; }
   .assets-net { text-align: left; margin-left: 0; }

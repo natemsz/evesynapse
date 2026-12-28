@@ -1649,6 +1649,12 @@
     // that is showing (and lose it back the next frame): names stop
     // blinking in and out as the scale changes.
     var shownLabels = {};
+    // A name takes more room when new than once it shows, so after many
+    // new ones the rest find their places over the next few frames.
+    function settleNames(frames) {
+      if (frames && el.isConnected) requestAnimationFrame(function () { schedule(); settleNames(frames - 1); });
+    }
+    function namesAfresh() { shownLabels = {}; settleNames(4); }
     // sparse: until it is zoomed in, a compact map names only what is
     // newsworthy, and no constellation or system past the region's edge.
     function sparse() { return compact && cam.k <= fitK() * 2; }
@@ -3355,7 +3361,7 @@
         if ("A" + h.a + "." + f.pieceAt(m[0], m[1], h.a) !== h.key) h.at = [h.sys.reduce(function (p, q) { return far(q) < far(p) ? q : p; })];
       });
       out.sort(function (p, q) { return q.sys.length - p.sys.length || p.a - q.a; });
-      if (f) f.names = out; else sovFields[key] = out;
+      if (f) { f.names = out; settleNames(4); } else sovFields[key] = out;
       return out;
     }
     // zoneField: the Zones layer's bands as territory, zones 1 to 4
@@ -3570,7 +3576,7 @@
       if (!el.querySelector('[data-map-layer="' + name + '"]')) name = "security";
       layer = name;
       // On territory the holders' names go first, not the ones already up.
-      if (name === "sov" && sovView === "territory" && !V3) shownLabels = {};
+      if (name === "sov" && sovView === "territory" && !V3) namesAfresh();
       if (name === "zones") { zonesEnsure(); loadJump(); if (signedIn && !MINE) fetchMine(); }
       if (name === "feed") feedStart(); else { feedStop(); closeKill(); tourStop(); }
       showTip(-1);
@@ -6840,7 +6846,7 @@
       var sv = t.closest("[data-map-sov]");
       if (sv) {
         sovView = sv.getAttribute("data-map-sov");
-        if (!V3) shownLabels = {};
+        if (!V3) namesAfresh();
         try { localStorage.setItem(SOV_KEY, sovView); } catch (err) { /* private mode */ }
         renderLegend();
         syncURL();

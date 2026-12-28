@@ -3273,8 +3273,11 @@
         // Territory is a flat field: 3D shows the systems instead.
         var land = sovView === "territory" && !V3;
         if (land) drawTerritory(sovField(), k, ox, oy);
-        batch(colors.unheld, r * 0.8, function (i) { return LY.sovA[i] < 0 && (!LY.sovF[i] || (land && G.tier[i] > 0)); });
-        batch(colors.npc, r, function (i) { return LY.sovA[i] < 0 && LY.sovF[i] > 0 && !(land && G.tier[i] > 0); });
+        // On territory empire space is quiet, and so is every NPC
+        // faction's while their borders are off.
+        var npc = function (i) { return LY.sovF[i] > 0 && !(land && (G.tier[i] > 0 || !sovNPC)); };
+        batch(colors.unheld, r * 0.8, function (i) { return LY.sovA[i] < 0 && !npc(i); });
+        batch(colors.npc, r, function (i) { return LY.sovA[i] < 0 && npc(i); });
         for (var a = 0; a < LY.alliances.length; a++) {
           var mem = LY.allianceMembers[a];
           if (!mem.length) continue;

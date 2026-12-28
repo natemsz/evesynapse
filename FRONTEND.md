@@ -1529,7 +1529,9 @@ step aside on a phone carries `data-narrow="sheet"` (with an `id` and a
 the block renders inline and the trigger stays hidden. In the
 band, app.js turns the block into a bottom sheet in the top
 layer (an auto popover). It stays in place in the DOM, so a
-sheet of form fields still submits with its form. JS adds the
+sheet of form fields still submits with its form. In a list pane marked
+`data-narrow="above"` it becomes a sheet only once the pane is over its
+results: beside them it has the room. JS adds the
 sheet's head and close button. Anything inside marked
 `.sheet-only` shows only in sheet mode, and a `.sheet-foot`
 rides the sheet's bottom edge: put the submit there. Contract

@@ -1326,11 +1326,23 @@
     if (close) close.focus({ preventScroll: true });
   }
 
+  // A pane of filters that still stands beside its results has the room
+  // for them, so nothing in it folds into a sheet, nor a sheet around it.
+  // The console's own columns say whether it does (layout.css).
+  function besideResults(sheet) {
+    var filters = '.l-pane--dir[data-narrow="above"]', panes = sheet.closest(".l-panes");
+    if (!panes || !(sheet.closest(filters) || sheet.querySelector(filters))) return false;
+    if (sheetPanes && !panes.sheetWatched) { panes.sheetWatched = true; sheetPanes.observe(panes); }
+    return getComputedStyle(panes).gridTemplateColumns.split(" ").length > 1;
+  }
+  var sheetPanes = window.ResizeObserver ? new window.ResizeObserver(function (entries) {
+    if (sheetQuery && sheetQuery.matches) entries.forEach(function (e) { if (e.target.isConnected) layoutPhoneSheets(e.target); });
+  }) : null;
   function layoutPhoneSheets(root) {
-    var on = !!(sheetQuery && sheetQuery.matches);
+    var band = !!(sheetQuery && sheetQuery.matches);
     var sheets = (root || document).querySelectorAll('[data-narrow="sheet"]'), i, j;
     for (i = 0; i < sheets.length; i++) {
-      var sheet = sheets[i];
+      var sheet = sheets[i], on = band && !besideResults(sheet);
       var head = sheet.querySelector(":scope > .sheet-head");
       if (!head) {
         head = document.createElement("div");

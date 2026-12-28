@@ -1715,15 +1715,17 @@
     function drawLabels(k, ox, oy, r) {
       var nextShown = {}, queue = [];
       var turning = !!V3 && (v3.yaw !== labelTurn.yaw || v3.pitch !== labelTurn.pitch);
+      // Once the turn stops, names that came to overlap are sorted out.
+      if (turning) settleNames(1);
       labelTurn.yaw = V3 ? v3.yaw : NaN;
       labelTurn.pitch = V3 ? v3.pitch : NaN;
-      // Items in priority order; the passes do the rest. depth, when
-      // given, tells how near an item is in 3D: its name fades with it,
-      // and one at the very back goes unnamed.
-      function inPlaceFirst(items, key, fn, depth) {
-        var base = ctx.globalAlpha, deep = depth && V3 && D3.on;
+      // Items in priority order; the passes do the rest. slice, when
+      // given, tells an item's slice of the depth in 3D: its name fades
+      // with it, and one at the very back goes unnamed.
+      function inPlaceFirst(items, key, fn, slice) {
+        var base = ctx.globalAlpha, deep = slice && V3 && D3.on;
         for (var i = 0; i < items.length; i++) {
-          var b = deep ? depthBand3(depth(items[i])) : 0;
+          var b = deep ? slice(items[i]) : 0;
           if (b === BACK3 && !(turning && shownLabels[key(items[i])])) continue;
           if (deep) ctx.globalAlpha = base * (0.3 + 0.7 * sliceFade(b));
           fn(items[i]);
@@ -1824,7 +1826,7 @@
         label(S.n[s], wx(s) * k + ox, wy(s) * k + oy + r + 4, 13, colors.label, "700", true);
       });
 
-      if (V3) reachLabels(k, ox, oy, label);
+      if (V3) reachLabels(k, ox, oy, label, queue);
 
       if (mode === "universe") {
         labelBoxes = [];
@@ -1845,15 +1847,13 @@
         ctx.globalAlpha = regionLabelAlpha(f) * (terrSov || F3l ? 0.5 : 1);
         var size = Math.min(12 + f * 0.8, 18) - (terrSov ? 3 : 0), regs = [];
         for (i = 0; i < P.regions.length; i++) {
-          // Around a reach, the regions a third or more inside it.
-          if (V3 && D3.reach && !(D3.reach.regions[i] * 3 >= G.members[i].length)) continue;
           if (G.members[i].length || (turning && shownLabels["R" + i])) regs.push(i);
         }
         inPlaceFirst(regs, function (i) { return "R" + i; }, function (i) {
           var rg = P.regions[i];
           label(rg.name.toUpperCase(), regLX(i) * k + ox, regLY(i) * k + oy - size / 2, size, colors.region, "600", false, "R" + i, fontDisplay,
             function (box) { labelBoxes.push({ r: i, b: box }); });
-        }, function (i) { return V3.rd[i]; });
+        }, function (i) { return bandOf(G.members[i], V3.rd[i]); });
         ctx.globalAlpha = 1;
         if (!terrSov) layerLabels(k, ox, oy, label, inPlaceFirst);
         intelLabels(k, ox, oy, label, inPlaceFirst);
@@ -1863,7 +1863,7 @@
         // once it opens up, every system in view once a single
         // region fills it. Candidates queue in precedence order,
         // so the collision placement below keeps the best names.
-        var ltier = labelTier(f);
+        var ltier = labelTier(f), S3l = sel3();
         if (ltier > 0) {
           var vis = [];
           for (var o = 0; o < G.n; o++) {
@@ -1879,14 +1879,14 @@
             if (F3l && F3l.tier[i] < 2 && !(B3 && B3.inside[i])) continue;
             // Around a selection in 3D its jump reach is named; with
             // neither, all but the farthest depth slice.
-            if (!F3l && V3 && (S3 && sel >= 0 ? S3.tier[i] < 2 : D3 && D3.band[i] === BACK3)) continue;
+            if (!F3l && V3 && (S3l ? S3l.tier[i] < 2 : D3 && D3.band[i] === BACK3)) continue;
             var sx = wx(i) * k + ox, sy = wy(i) * k + oy;
             if (sx >= 0 && sy >= 0 && sx <= cw && sy <= ch) vis.push(i);
           }
           if (ltier === 1) vis = midTierLabels(vis, LABEL_MID_CAP);
           inPlaceFirst(vis, function (i) { return "s" + i; }, function (i) {
             label(S.n[i], wx(i) * k + ox, wy(i) * k + oy + r + 3, 11, colors.labelDim, null, false, "s" + i);
-          }, function (i) { return V3.d[i]; });
+          }, function (i) { return D3.band[i]; });
         }
         placeAll();
         return;
@@ -2306,7 +2306,7 @@
         // Opened with a jump route: the view closes in on it. Opened
         // on the whole of New Eden: the turned galaxy, which has its
         // own shape, is framed and centered.
-        if (focus3()) fitRoute();
+        if (focus3() || (v3.wide && reach3())) fitRoute();
         else if (v3.wide) flyFit();
       } else finish2D();
       return false;
@@ -2528,6 +2528,8 @@
       D3.q = q;
       D3.reach = near;
       for (i = 0; i < n; i++) D3.band[i] = !near ? depthBand3(V3.d[i]) : near.inside[i] ? Math.min(BACK3 - 1, depthBand3(V3.d[i])) : BACK3;
+      // The selected system and where its gates lead stay in sight.
+      if (near && sel >= 0) [sel].concat(G.adj[sel]).forEach(function (i) { D3.band[i] = Math.min(BACK3 - 1, D3.band[i]); });
       return D3;
     }
     // depthBand3: the slice for a depth, by D3's on-screen range.
@@ -2535,6 +2537,13 @@
       if (!(D3.hi > D3.lo)) return 0;
       var far = (1 - Math.max(0, Math.min(1, (d - D3.lo) / (D3.hi - D3.lo)))) * D3.q;
       return Math.min(BACK3, Math.floor(far * SLICES3));
+    }
+    // bandOf: the slice for the name of what holds the systems in sys, at
+    // depth d. Around a reach it is named when a third of them are inside.
+    function bandOf(sys, d) {
+      if (!D3.reach) return depthBand3(d);
+      var inside = sys.filter(function (i) { return D3.reach.inside[i]; }).length;
+      return inside * 3 >= sys.length ? Math.min(BACK3 - 1, depthBand3(d)) : BACK3;
     }
     // sliceFade, sliceSize: how strong and how large a slice draws. The
     // nearest two fifths keep full strength, and the farthest never drops
@@ -2642,10 +2651,10 @@
       }
       var key = (Z ? "zones|" : "jump|") + at + "|" + R;
       if (R3 && R3.key === key) return R3;
-      R3 = { key: key, at: at, ly: R, zone: Z && Z.zone, list: [], inside: new Uint8Array(G.n), regions: {} };
+      R3 = { key: key, at: at, ly: R, zone: Z && Z.zone, list: [], inside: new Uint8Array(G.n) };
       if (Z) { for (i = 0; i < G.n; i++) if (Z.zone[i] < 5) R3.list.push(i); }
       else R3.list = jumpNeighbours(JUMP, at, R).concat(at);
-      R3.list.forEach(function (i) { R3.inside[i] = 1; R3.regions[S.r[i]] = (R3.regions[S.r[i]] || 0) + 1; });
+      R3.list.forEach(function (i) { R3.inside[i] = 1; });
       return R3;
     }
     // reaches: every reach showing in 3D: { at, ly, list, zone }, zone
@@ -2668,6 +2677,8 @@
       var u = frameLY() * k, big = o.ly * u, cx = wx(o.at) * k + ox, cy = wy(o.at) * k + oy;
       var steps = reachSteps(o), rim = steps[steps.length - 1].color, c = rgbOf(rim), q = smooth3(tilt3());
       function tint(a) { return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")"; }
+      // Far out the lines would run together: they come up with the zoom.
+      var lines = Math.max(0.1, Math.min(0.36, u / 60));
       ctx.save();
       var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, big);
       g.addColorStop(0, tint(0));
@@ -2723,7 +2734,7 @@
         });
         ctx.strokeStyle = ctx.fillStyle = st.color;
         ctx.lineWidth = 1;
-        ctx.globalAlpha = 0.32 * q;
+        ctx.globalAlpha = lines * q;
         ctx.stroke(up);
         ctx.fill(feet);
         ctx.setLineDash([3, 3]);
@@ -2750,7 +2761,7 @@
     }
     // reachLabels names the capital and each ring, where there is room on
     // it, on screen and clear of the panels.
-    function reachLabels(k, ox, oy, label) {
+    function reachLabels(k, ox, oy, label, queue) {
       var all = reaches(), p = [0, 0, 0];
       if (!all.length) return;
       var at = canvas.getBoundingClientRect(), taken = [];
@@ -2760,16 +2771,24 @@
         if (b.width && b.height) taken.push([b.left - at.left, b.top - at.top, b.width, b.height]);
       });
       all.forEach(function (o) {
+        if (o.zone && o.at !== sel && o.at !== hover) label(S.n[o.at], wx(o.at) * k + ox, wy(o.at) * k + oy + radius() + 8, 13, colors.route, "700", true, "Z" + o.at);
+      });
+      queue.forEach(function (n) {
+        ctx.font = n.weight + " " + n.size + "px " + (n.face || font);
+        var w = textWidth(n.text, n.size);
+        taken.push([n.x - w / 2, n.y, w, n.size]);
+      });
+      ctx.font = "600 12px " + fontDisplay;
+      all.forEach(function (o) {
         var u = frameLY() * k, cx = wx(o.at) * k + ox, cy = wy(o.at) * k + oy, room = reachRoom(o);
-        if (o.zone) label(S.n[o.at], cx, cy + radius() + 8, 13, colors.route, "700", true, "Z" + o.at);
         reachSteps(o).forEach(function (st, z) {
-          var text = (o.zone ? "Zone " + (z + 1) + " · " : "") + +st.ly.toFixed(2) + " LY", w = textWidth(text, 12);
+          var text = (o.zone ? "Zone " + (z + 1) + " · " : "") + +st.ly.toFixed(2) + " LY", w = textWidth(text, 12) + 8;
           room[z].some(function (way) {
             orbit3(way.x, way.y, 0, V3.yaw, V3.pitch, p);
-            var x = cx + p[0] * st.ly * u, y = cy + p[1] * st.ly * u - 6;
-            if (x < w / 2 + 6 || y < 6 || x + w / 2 > cw - 6 || y > ch - 18) return false;
-            if (taken.some(function (b) { return boxesOverlap(x - w / 2, y, w, 14, b); })) return false;
-            taken.push([x - w / 2, y, w, 14]);
+            var x = cx + p[0] * st.ly * u, y = cy + p[1] * st.ly * u - 6, box = [x - w / 2, y - 4, w, 20];
+            if (box[0] < 2 || box[1] < 2 || box[0] + w > cw - 2 || box[1] + 20 > ch - 2) return false;
+            if (taken.some(function (b) { return boxesOverlap(box[0], box[1], w, 20, b); })) return false;
+            taken.push(box);
             label(text, x, y, 12, st.color, "600", true, "Q" + o.at + "|" + z, fontDisplay);
             return true;
           });
@@ -3650,7 +3669,7 @@
           if (land && mode === "universe") size = Math.max(11, Math.min(26, 10 + 0.8 * Math.sqrt(h.sys.length)) * Math.min(1, cw / 800));
           label(LY.alliances[h.a].name || "Alliance " + LY.alliances[h.a].id, m[0] * k + ox, m[1] * k + oy - (land ? size / 2 : 6), size, allianceColor(h.a), "700", false, h.key, fontDisplay);
         }, function (h) {
-          return h.sys.reduce(function (sum, i) { return sum + V3.d[i]; }, 0) / h.sys.length;
+          return bandOf(h.sys, h.sys.reduce(function (sum, i) { return sum + V3.d[i]; }, 0) / h.sys.length);
         });
       } else if (layer === "threat") {
         // A camp is named -- who, and how many kills -- once the
@@ -3660,13 +3679,13 @@
           if (mode !== "universe" && S.r[c.sys] !== region) return;
           label("Camp · " + c.group + " · " + c.n + " kills", wx(c.sys) * k + ox, wy(c.sys) * k + oy + radius() + 12,
             12, colors.camp, "700", false, "C" + c.sys);
-        }, function (c) { return V3.d[c.sys]; });
+        }, function (c) { return D3.band[c.sys]; });
       } else if (layer === "battles") {
         inPlaceFirst(LY.battles, function (b) { return "B" + b.s; }, function (b) {
           if (mode !== "universe" && S.r[b.s] !== region) return;
           label((mode === "universe" && b.s !== sel ? S.n[b.s] + " · " : "") + plural(b.pilots.toLocaleString(), "pilot"), wx(b.s) * k + ox, wy(b.s) * k + oy + radius() + 14,
             12, colors.label, "600", false, "B" + b.s);
-        }, function (b) { return V3.d[b.s]; });
+        }, function (b) { return D3.band[b.s]; });
       } else if (layer === "inc") {
         LY.incs.forEach(function (x) {
           var s = G.byID[x.staging];
@@ -3703,6 +3722,7 @@
       renderLegend();
       updateCard();
       if (!quiet) syncURL();
+      if (name === "zones" && cam.k <= fitK() * 1.5) frameReach();
       schedule();
     }
 
@@ -4708,24 +4728,32 @@
       return f;
     }
     function fitRoute() {
-      if (!routePath || routePath.length < 2 || !cw) return;
-      if (mode !== "universe" && routePath.some(function (i) { return S.r[i] !== region; })) leaveRegion();
+      // Without a route, the reach showing in 3D.
+      var routed = routePath && routePath.length > 1, near = routed ? null : reach3(), stops = routed ? routePath : near ? [near.at] : [];
+      if (!stops.length || !cw) return;
+      if (mode !== "universe" && stops.some(function (i) { return S.r[i] !== region; })) leaveRegion();
       var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      routePath.forEach(function (i) {
+      stops.forEach(function (i) {
         x0 = Math.min(x0, wx(i)); x1 = Math.max(x1, wx(i));
         y0 = Math.min(y0, wy(i)); y1 = Math.max(y1, wy(i));
       });
-      // In 3D the start's range bubble is part of the picture.
-      var rb = V3 && travel === "jump" && routeFrom >= 0 ? jumpRangeNow() * frameLY() : 0;
+      // In 3D the globe round the start, or the capital, is part of the picture.
+      var rb = near ? near.ly * frameLY() : V3 && travel === "jump" ? jumpRangeNow() * frameLY() : 0;
       if (rb > 0) {
-        x0 = Math.min(x0, wx(routeFrom) - rb); x1 = Math.max(x1, wx(routeFrom) + rb);
-        y0 = Math.min(y0, wy(routeFrom) - rb); y1 = Math.max(y1, wy(routeFrom) + rb);
+        x0 = Math.min(x0, wx(stops[0]) - rb); x1 = Math.max(x1, wx(stops[0]) + rb);
+        y0 = Math.min(y0, wy(stops[0]) - rb); y1 = Math.max(y1, wy(stops[0]) + rb);
       }
       var free = freeStage(routeEl), pad = 48;
+      // On a phone the legend takes the lower part: the globe goes above it.
+      var key = near && el.querySelector(".map-layer-legend"), kb = key && !key.hidden && key.getBoundingClientRect();
+      if (kb && kb.width > cw / 2) { free.h = Math.min(free.h, kb.top - canvas.getBoundingClientRect().top); pad = 16; }
       var k = routeFitScale(x1 - x0, y1 - y0, free.w, free.h, pad);
       k = clampK(Math.min(k, fitK() * (mode === "universe" ? 12 : 3)));
       flyTo((x0 + x1) / 2 - (free.w - cw) / 2 / k, (y0 + y1) / 2 - (free.h - ch) / 2 / k, k, 420);
     }
+    // frameReach brings the globe showing in 3D into view, unless a system
+    // or a route holds it.
+    function frameReach() { if (v3.on && !v3.anim && sel < 0 && !routePath && reach3()) fitRoute(); }
     function setRouteEnd(which, i) {
       if (i < 0) return;
       fitNext = true;
@@ -7118,6 +7146,7 @@
         renderLegend();
         updateCard();
         syncURL();
+        frameReach();
         schedule();
         return;
       }

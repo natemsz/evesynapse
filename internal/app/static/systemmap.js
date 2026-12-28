@@ -62,7 +62,7 @@
     defs.append(starFill, ball); svg.append(defs, gGrid, gOrbit, gDrop, gScan, gMark, gLabel);
     const spokes = el('path', { class: 'sm-ring' }); gGrid.append(spokes);
     const rings = [0.2, 0.5, 1, 2, 5, 10, 20, 40, 80, 160].filter(r => r < edge).map(r => { const e = el('path', { class: 'sm-ring' }), t = el('text', { class: 'sm-au' }, r + ' AU'); gGrid.append(e, t); return { r, e, t }; });
-    const sphere = el('circle', { class: 'sm-ball', fill: `url(#${id}ball)` }), reach = el('path', { class: 'sm-reach' }), globe = ['is-far', 'is-near'].map(c => el('path', { class: 'sm-globe ' + c })), scanAu = el('text', { class: 'sm-au is-scan' }, RANGE.toFixed(1) + ' AU'); gScan.append(sphere, ...globe, reach, scanAu);
+    const sphere = el('circle', { class: 'sm-ball', fill: `url(#${id}ball)` }), reach = el('path', { class: 'sm-reach' }), globe = ['is-far', 'is-near'].map(c => el('path', { class: 'sm-globe ' + c })), scanAu = el('text', { class: 'sm-au is-scan' }, RANGE.toFixed(2) + ' AU'); gScan.append(sphere, ...globe, reach, scanAu);
     for (const t of things) {
       const g = t.g = el('g', { class: 'sm-mark is-' + t.kind, tabindex: 0, role: 'button', 'aria-label': t.name, 'data-key': t.key }); g.style.setProperty('--c', t.color);
       if (t.kind === 'star') g.append(el('circle', { r: 26, fill: `url(#${id}star)` }));

@@ -191,11 +191,12 @@
     return { gw: gw, gh: gh, cell: cell, x0: b[0], y0: b[1], best: best, second: second, who: who };
   }
   // territoryLead: how far holder o is ahead in cell q, below zero where
-  // it does not have it. A holder that leads nowhere near counts as the
-  // runner-up, which keeps the gap where three meet small.
+  // it does not have it: as far behind as the one that leads is ahead, so
+  // both sides of a border put it in the same place.
   function territoryLead(F, floor, q, o) {
     if (q < 0) return -floor;
-    return F.who[q] === o ? Math.min(F.best[q] - floor, F.best[q] - F.second[q]) : Math.min(F.second[q] - floor, F.second[q] - F.best[q]);
+    var lead = Math.min(F.best[q] - floor, F.best[q] - F.second[q]);
+    return F.who[q] === o ? lead : -Math.abs(lead);
   }
   // territoryPieces: the pieces the land falls into, numbered from 1:
   // cells of one holder that touch, where its pull is over floor. Cells
@@ -2598,8 +2599,9 @@
       return Math.min(BACK3, Math.floor(far * SLICES3));
     }
     // sliceFade, sliceSize: how strong and how large a slice draws. The
-    // nearest two fifths keep full strength.
-    function sliceFade(b) { return 0.2 + 0.8 * Math.min(1, (1 - b / BACK3) / 0.6); }
+    // nearest two fifths keep full strength, and the farthest never drops
+    // so low that its regions are lost.
+    function sliceFade(b) { return 0.38 + 0.62 * Math.min(1, (1 - b / BACK3) / 0.6); }
     function sliceSize(b) { return 1 + (0.25 - 0.6 * b / BACK3) * D3.q; }
     // fadeOf: how strong a system's own marks are, 1 on a flat map.
     function fadeOf(i) { return V3 && D3.on ? sliceFade(D3.band[i]) : 1; }

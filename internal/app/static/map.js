@@ -151,68 +151,82 @@
   // --- Sovereignty territory: field and outlines ---
   // territoryField: who holds each cell of a grid over bounds b
   // ([x0, y0, x1, y1], gw cells across). Every source (flat arrays:
-  // owner o, position x/y, spread s) casts a Gaussian of its own
-  // width; each cell keeps its strongest holder and the runner-up, so
-  // borders can be traced where the two are equal.
-  function territoryField(src, b, gw) {
+  // owner o, position x/y, strength w) pulls on the land around it,
+  // less by the square of the distance (counted in units) and not at
+  // all past reach. What an owner's sources pull adds up, so its
+  // systems hold the space between them as one body, a big holding
+  // reaches farther than a lone system, and close by a system still
+  // wins its own ground. Each cell keeps its strongest holder and how
+  // hard the runner-up pulls: the border runs where the two are equal.
+  var TERRITORY_CORE = 0.05;
+  function territoryField(src, b, gw, unit, reach) {
     var cell = (b[2] - b[0]) / gw, gh = Math.max(1, Math.ceil((b[3] - b[1]) / cell)), N = gw * gh;
-    var best = new Float32Array(N), second = new Float32Array(N);
-    var who = new Int32Array(N).fill(-1), who2 = new Int32Array(N).fill(-1);
-    var acc = new Float32Array(N), boxes = {};
-    // The Gaussian as a table: the inner loop runs tens of millions
-    // of times on a big map, and a table read beats Math.exp.
-    var lut = new Float32Array(1025);
-    for (var li = 0; li <= 1024; li++) lut[li] = Math.exp(-li / 128);
+    var best = new Float32Array(N), second = new Float32Array(N), acc = new Float32Array(N);
+    var who = new Int32Array(N).fill(-1);
+    var per = cell * cell / (unit * unit), end = 1 / (TERRITORY_CORE + reach * reach);
+    reach *= unit / cell;
     var byOwner = {};
     for (var n = 0; n < src.o.length; n++) (byOwner[src.o[n]] = byOwner[src.o[n]] || []).push(n);
     Object.keys(byOwner).forEach(function (ok) {
-      var o = +ok, list = byOwner[ok], x0 = gw, y0 = gh, x1 = -1, y1 = -1, x, y, q;
-      list.forEach(function (n) {
-        var sx = src.x[n], sy = src.y[n], s = src.s[n], lutK = 128 / (2 * s * s), reach = Math.ceil(2.4 * s / cell);
-        var cx = Math.floor((sx - b[0]) / cell), cy = Math.floor((sy - b[1]) / cell);
-        var ax = Math.max(0, cx - reach), bx = Math.min(gw - 1, cx + reach);
-        var ay = Math.max(0, cy - reach), by = Math.min(gh - 1, cy + reach);
-        if (ax > bx || ay > by) return;
-        if (ax < x0) x0 = ax; if (ay < y0) y0 = ay; if (bx > x1) x1 = bx; if (by > y1) y1 = by;
+      var x0 = gw, y0 = gh, x1 = -1, y1 = -1, x, y, q;
+      byOwner[ok].forEach(function (n) {
+        var cx = (src.x[n] - b[0]) / cell - 0.5, cy = (src.y[n] - b[1]) / cell - 0.5, w = src.w[n];
+        var ay = Math.max(0, Math.ceil(cy - reach)), by = Math.min(gh - 1, Math.floor(cy + reach));
+        if (ay < y0) y0 = ay; if (by > y1) y1 = by;
         for (y = ay; y <= by; y++) {
-          var dy = b[1] + (y + 0.5) * cell - sy, dy2 = dy * dy, row = y * gw;
-          for (x = ax; x <= bx; x++) {
-            var dx = b[0] + (x + 0.5) * cell - sx, l = ((dx * dx + dy2) * lutK) | 0;
-            acc[row + x] += lut[l > 1024 ? 1024 : l];
-          }
+          var dy2 = (y - cy) * (y - cy), half = Math.sqrt(reach * reach - dy2), row = y * gw;
+          var ax = Math.max(0, Math.ceil(cx - half)), bx = Math.min(gw - 1, Math.floor(cx + half));
+          if (ax < x0) x0 = ax; if (bx > x1) x1 = bx;
+          for (x = ax; x <= bx; x++) acc[row + x] += w * (1 / (TERRITORY_CORE + per * ((x - cx) * (x - cx) + dy2)) - end);
         }
       });
-      if (x1 < 0) return;
-      boxes[o] = [x0, y0, x1, y1];
       for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) {
         q = y * gw + x;
         var v = acc[q];
-        if (v > best[q]) { second[q] = best[q]; who2[q] = who[q]; best[q] = v; who[q] = o; }
-        else if (v > second[q]) { second[q] = v; who2[q] = o; }
+        if (v > best[q]) { second[q] = best[q]; best[q] = v; who[q] = +ok; }
+        else if (v > second[q]) second[q] = v;
         acc[q] = 0;
       }
     });
-    return { gw: gw, gh: gh, cell: cell, x0: b[0], y0: b[1], best: best, second: second, who: who, who2: who2, boxes: boxes };
+    return { gw: gw, gh: gh, cell: cell, x0: b[0], y0: b[1], best: best, second: second, who: who };
+  }
+  // territoryPieces: the pieces the land falls into, numbered from 1:
+  // cells of one holder that touch, where its pull is over floor.
+  function territoryPieces(F, floor) {
+    var gw = F.gw, N = F.who.length, piece = new Int32Array(N), last = 0;
+    for (var from = 0; from < N; from++) {
+      if (piece[from] || F.best[from] < floor) continue;
+      var todo = [from];
+      piece[from] = ++last;
+      while (todo.length) {
+        var q = todo.pop(), x = q % gw;
+        [x ? q - 1 : -1, x < gw - 1 ? q + 1 : -1, q - gw, q + gw].forEach(function (t) {
+          if (t < 0 || t >= N || piece[t] || F.who[t] !== F.who[q] || F.best[t] < floor) return;
+          piece[t] = last;
+          todo.push(t);
+        });
+      }
+    }
+    return piece;
   }
   // territoryOutlines: every holder's land as closed outlines in world
   // units, by holder. Traced (marching squares) where a holder's lead
   // over the runner-up, or its strength over floor, crosses zero, the
   // crossing placed between cell centres by the values, then rounded
-  // once (Chaikin): smooth at any zoom, with no grid steps. One pass
+  // twice (Chaikin): smooth at any zoom, with no grid steps. One pass
   // over the grid serves every holder; a square is looked at only for
   // the holders of its corners, the only ones that can lead there.
   function territoryOutlines(F, floor) {
-    var gw = F.gw, gh = F.gh, who = F.who, who2 = F.who2, best = F.best, second = F.second;
+    var gw = F.gw, gh = F.gh, who = F.who, best = F.best, second = F.second;
     // Edge ids: horizontal (x,y)-(x+1,y) is 2*((y+1)*W+(x+1)),
     // vertical (x,y)-(x,y+1) the same plus one; W spans the grid and
     // the ring of empty cells around it.
     var W = gw + 2, st = {};
+    // A holder that leads nowhere at a corner counts as the runner-up
+    // there, so where three meet their borders do too, with no gap.
     function g(q, o) {
-      if (q < 0) return -1;
-      var bv = best[q];
-      if (who[q] === o) return Math.min(bv - floor, bv - second[q]);
-      if (who2[q] === o) return -(bv - second[q]);
-      return -Math.max(bv, 0.05);
+      if (q < 0) return -floor;
+      return who[q] === o ? Math.min(best[q] - floor, best[q] - second[q]) : Math.min(second[q] - floor, second[q] - best[q]);
     }
     function at(x, y) { return x >= 0 && y >= 0 && x < gw && y < gh ? y * gw + x : -1; }
     function edge(s, x, y, vert, ga, gb) {
@@ -279,10 +293,14 @@
           cur = segs[2 * nx] === cur ? segs[2 * nx + 1] : segs[2 * nx];
         }
         if (loop.length < 3) continue;
-        var sm = [];
-        for (var i = 0; i < loop.length; i++) {
-          var p = s.pts[loop[i]], q = s.pts[loop[(i + 1) % loop.length]];
-          sm.push([0.75 * p[0] + 0.25 * q[0], 0.75 * p[1] + 0.25 * q[1]], [0.25 * p[0] + 0.75 * q[0], 0.25 * p[1] + 0.75 * q[1]]);
+        var sm = loop.map(function (id) { return s.pts[id]; });
+        for (var pass = 0; pass < 2; pass++) {
+          var rough = sm;
+          sm = [];
+          for (var i = 0; i < rough.length; i++) {
+            var p = rough[i], q = rough[(i + 1) % rough.length];
+            sm.push([0.75 * p[0] + 0.25 * q[0], 0.75 * p[1] + 0.25 * q[1]], [0.25 * p[0] + 0.75 * q[0], 0.25 * p[1] + 0.75 * q[1]]);
+          }
         }
         loops.push(sm);
       }
@@ -3217,8 +3235,10 @@
           ctx.strokeStyle = color;
           ctx.stroke();
         };
-        sovRing(colors.sovOpen, r * 1.15 + 3, 1.5, function (q) { return LY.sovVS[q] && LY.sovVS[q] <= nowS && LY.sovVE[q] > nowS; });
-        sovRing(colors.sovContest, r * 1.15 + 6, 2, function (q) { return !!LY.sovContest[q]; });
+        // Drawn closer in and thinner far out, where systems touch.
+        var off = Math.min(3, r);
+        sovRing(colors.sovOpen, r * 1.15 + off, off / 2, function (q) { return LY.sovVS[q] && LY.sovVS[q] <= nowS && LY.sovVE[q] > nowS; });
+        sovRing(colors.sovContest, r * 1.15 + 2 * off, off / 1.5, function (q) { return !!LY.sovContest[q]; });
         ctx.beginPath();
         for (var q2 = 0; q2 < G.n; q2++) {
           if (!(LY.sovSince[q2] > weekAgo) || (mode !== "universe" && S.r[q2] !== region) || !on(q2)) continue;
@@ -3263,21 +3283,21 @@
     }
 
     // --- Sovereignty as territory ---
-    // Each held nullsec system casts a soft influence for its holder
-    // (an alliance, or the NPC faction of NPC null), wider where
-    // systems sit far apart, so sparse space at the rim fills in. A
-    // gate joining two systems of one holder carries influence along
-    // it, and a long one a broad band, so a holding joined across
-    // empty space (Period Basis and Paragon Soul) reads as one shape.
+    // Each held system pulls on the space around it for its holder (an
+    // alliance, or the NPC faction of NPC null), and through its gates a
+    // little for the next two systems, as the influence maps at
+    // verite.space have it: the holder that pulls hardest has the land.
+    // Empire space pulls too and is left clear. The color is stronger
+    // where the hold is, and fades out into empty space.
     // The field is built once per view and NPC setting at a modest
     // grid (territoryField), and each holder's border traced from it
-    // as smooth outlines (territoryLoops). Every frame then only fills
+    // as smooth outlines (territoryOutlines). Every frame then only fills
     // and strokes those outlines: crisp at any zoom, nothing rebuilt
     // while zooming, and the other NPC setting built while idle so
     // the toggle is instant.
-    var sovGW = 720, sovSettleTimer = 0, sovIdleTimer = 0, zoneSettleTimer = 0;
+    var sovGW = 320, sovSettleTimer = 0, sovIdleTimer = 0, zoneSettleTimer = 0;
     try {
-      if ((navigator.hardwareConcurrency || 8) <= 2 || (navigator.deviceMemory || 8) <= 2) sovGW = 512;
+      if ((navigator.hardwareConcurrency || 8) <= 2 || (navigator.deviceMemory || 8) <= 2) sovGW = 240;
     } catch (e) { /* no hardware hints */ }
     function sovMoving() { return !!(anim || wheelZ || gesture); }
     function sovKey(npc) { return sovFieldKey(mode, region, npc, projOn); }
@@ -3301,6 +3321,30 @@
         sovBuild(!sovNPC);
       }, 600);
     }
+    // sovNames: where alliance names go. On territory each piece of
+    // land wears its holder's name, at the middle of the systems it
+    // holds there; without it an alliance is named once. Few systems go
+    // without a name, unless they are all it has.
+    function sovNames() {
+      var f = sovView === "territory" ? sovFields[sovKey(sovNPC)] : null, key = f ? "" : "names:" + sovKey(false);
+      if (f ? f.names : sovFields[key]) return f ? f.names : sovFields[key];
+      var out = [], least = mode === "universe" ? 4 : 2;
+      LY.allianceMembers.forEach(function (mem, a) {
+        var at = {}, all = 0;
+        mem.forEach(function (i) {
+          if (mode !== "universe" && S.r[i] !== region) return;
+          var p = f ? f.pieceAt(wx(i), wy(i), a) : 0;
+          if (f && !p) return;
+          var h = at[p] = at[p] || { a: a, key: "A" + a + "." + p, x: 0, y: 0, c: 0 };
+          h.x += wx(i); h.y += wy(i); h.c++; all++;
+        });
+        var mine = Object.keys(at).map(function (p) { return at[p]; }).sort(function (p, q) { return q.c - p.c; });
+        mine.forEach(function (h, n) { h.x /= h.c; h.y /= h.c; if (h.c >= least || (!n && all >= least)) out.push(h); });
+      });
+      out.sort(function (p, q) { return q.c - p.c || p.a - q.a; });
+      if (f) f.names = out; else sovFields[key] = out;
+      return out;
+    }
     // zoneField: the Zones layer's bands as territory, zones 1 to 4
     // around the picked alliance's capital (zone 5 is everywhere
     // else), shaded with their edges drawn in whichever 2D frame is
@@ -3313,9 +3357,9 @@
       var n = list ? list.length : G.n, ownerOf = new Int32Array(G.n).fill(-1);
       for (var m = 0; m < n; m++) {
         var i = list ? list[m] : m;
-        if (Z.zone[i] >= 1 && Z.zone[i] <= 4 && !isNaN(Z.ly[i])) ownerOf[i] = Z.zone[i] - 1;
+        ownerOf[i] = Z.zone[i] >= 1 && !isNaN(Z.ly[i]) ? Math.min(Z.zone[i], 5) - 1 : 4;
       }
-      return fieldBuild(key, ownerOf, list, n, function (o) { return colors.zones[o]; });
+      return fieldBuild(key, ownerOf, list, n, function (o) { return o < 4 ? colors.zones[o] : ""; });
     }
     function zoneSettle() {
       clearTimeout(zoneSettleTimer);
@@ -3340,16 +3384,16 @@
       if (sovFields[key]) return sovFields[key];
       var list = mode === "universe" ? null : G.members[region];
       var n = list ? list.length : G.n, A = LY.alliances.length;
-      var ownerOf = new Int32Array(G.n).fill(-1), npcIdx = {}, i, m;
+      var ownerOf = new Int32Array(G.n).fill(-1), npcIdx = {}, none = A + 500, i, m;
       for (m = 0; m < n; m++) {
         i = list ? list[m] : m;
         if (LY.sovA[i] >= 0) ownerOf[i] = LY.sovA[i];
         else if (npc && LY.sovF[i] > 0 && G.tier[i] === 0) {
           if (npcIdx[LY.sovF[i]] === undefined) npcIdx[LY.sovF[i]] = A + Object.keys(npcIdx).length;
           ownerOf[i] = npcIdx[LY.sovF[i]];
-        }
+        } else if (LY.sovF[i] > 0 || G.tier[i] > 0) ownerOf[i] = none;
       }
-      return fieldBuild(key, ownerOf, list, n, function (o) { return o < A ? allianceColor(o) : colors.npc; });
+      return fieldBuild(key, ownerOf, list, n, function (o) { return o < A ? allianceColor(o) : o === none ? "" : colors.npc; }, function (o) { return o < A; });
     }
     // fieldBuild traces a territory field (territoryField) for the
     // systems' owners and stores it under key in sovFields: ownerOf
@@ -3357,44 +3401,34 @@
     // (null: all of New Eden) and n how many, colorOf an owner's color.
     // The Sovereignty layer's holders and the Zones layer's bands both
     // paint through it.
-    function fieldBuild(key, ownerOf, list, n, colorOf) {
-      var i, m, j;
-      var b = viewBounds(), bw = b[2] - b[0], bh = b[3] - b[1];
-      var sigma = 0.85 * Math.sqrt(bw * bh / Math.max(n, 1));
-      var src = { o: [], x: [], y: [], s: [] };
-      function add(o, x, y, s) { src.o.push(o); src.x.push(x); src.y.push(y); src.s.push(s); }
-      for (m = 0; m < n; m++) {
-        i = list ? list[m] : m;
-        var o = ownerOf[i];
+    function fieldBuild(key, ownerOf, list, n, colorOf, spread) {
+      var b = viewBounds(), unit = Math.sqrt((b[2] - b[0]) * (b[3] - b[1]) / Math.max(n, 1)), pull = {};
+      // New Eden's holdings reach far into empty space; in a region, and
+      // for the zones, land keeps close to its systems.
+      var broad = !!spread && mode === "universe", reach = broad ? 15 : 4, floor = broad ? 1.3 : 0.6;
+      function add(o, i, w) { if (!list || S.r[i] === region) { var at = o * G.n + i; pull[at] = (pull[at] || 0) + w; } }
+      for (var m = 0; m < n; m++) {
+        var i = list ? list[m] : m, o = ownerOf[i];
         if (o < 0) continue;
-        var xa = wx(i), ya = wy(i), near = Infinity;
-        for (var e = 0; e < G.adj[i].length; e++) {
-          j = G.adj[i][e];
-          if (list && S.r[j] !== region) continue;
-          var d = Math.hypot(wx(j) - xa, wy(j) - ya);
-          if (d < near) near = d;
-          if (j <= i || ownerOf[j] !== o) continue;
-          // Influence along a gate within one holding: points a
-          // sigma apart on a short gate; a long one carries a broad
-          // band, wider the longer the gap, that fills the empty
-          // space around it rather than drawing a thin corridor.
-          var xb = wx(j), yb = wy(j);
-          var s2 = d > 2.5 * sigma ? Math.min(3 * sigma, Math.max(sigma, 0.25 * d)) : sigma;
-          var steps = Math.min(40, Math.max(1, Math.ceil(d / (s2 * 0.6))));
-          for (var t = 1; t < steps; t++) add(o, xa + (xb - xa) * t / steps, ya + (yb - ya) * t / steps, s2);
-        }
-        // A system far from its neighbours reaches farther.
-        add(o, xa, ya, isFinite(near) ? Math.min(2.2 * sigma, Math.max(sigma, 0.8 * near)) : sigma);
+        add(o, i, 1);
+        if (broad && spread(o)) G.adj[i].forEach(function (j) {
+          add(o, j, 0.3);
+          G.adj[j].forEach(function (l) { if (l !== i) add(o, l, 0.09); });
+        });
       }
+      var src = { o: [], x: [], y: [], w: [] };
+      for (var at in pull) { var sys = at % G.n; src.o.push((at - sys) / G.n); src.x.push(wx(sys)); src.y.push(wy(sys)); src.w.push(pull[at]); }
       // The field runs past the view's edge, so territory at the
       // map's rim rounds off instead of being cut straight.
-      var padW = 3 * sigma;
-      b = [b[0] - padW, b[1] - padW, b[2] + padW, b[3] + padW];
-      var F = territoryField(src, b, mode === "universe" ? sovGW : Math.round(sovGW / 2));
-      var shapes = [], outlines = territoryOutlines(F, 0.3);
+      var pad = (broad ? 12 : 4) * unit;
+      b = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad];
+      var F = territoryField(src, b, sovGW, unit, reach);
+      var shapes = [], outlines = territoryOutlines(F, floor), pieces = territoryPieces(F, floor);
+      function pieceAt(x, y, o) { var q = Math.floor((y - F.y0) / F.cell) * F.gw + Math.floor((x - F.x0) / F.cell); return F.who[q] === o ? pieces[q] : 0; }
       var bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
       Object.keys(outlines).forEach(function (ok) {
-        var o = +ok, loops = outlines[ok];
+        var o = +ok, loops = outlines[ok], color = colorOf(o);
+        if (!color) return;
         var path = new Path2D();
         loops.forEach(function (lp) {
           path.moveTo(lp[0][0], lp[0][1]);
@@ -3405,10 +3439,14 @@
           }
           path.closePath();
         });
-        var c = rgbOf(colorOf(o));
-        shapes.push({ path: path, fill: "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.17)", line: "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.9)" });
+        var c = rgbOf(color);
+        shapes.push({ path: path, fill: "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.42)", line: "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.9)" });
       });
-      sovFields[key] = { shapes: shapes, bounds: [bx0, by0, bx1, by1], fitK: fitK() };
+      // How strongly the land is held, as a picture that fades it.
+      var glow = root.createElement("canvas"), g = glow.getContext("2d"), px = g.createImageData(glow.width = F.gw, glow.height = F.gh);
+      for (var q = 0; q < F.best.length; q++) { var held = Math.min(1, F.best[q] / 4.2); px.data[4 * q + 3] = 255 * (0.12 + 0.88 * held * held * (3 - 2 * held)); }
+      g.putImageData(px, 0, 0);
+      sovFields[key] = { shapes: shapes, bounds: [bx0, by0, bx1, by1], fitK: fitK(), glow: glow, pieceAt: pieceAt, at: [F.x0, F.y0, F.gw * F.cell, F.gh * F.cell] };
       return sovFields[key];
     }
 
@@ -3439,6 +3477,8 @@
         g.strokeStyle = sh.line;
         g.stroke(sh.path);
       });
+      g.globalCompositeOperation = "destination-in";
+      g.drawImage(f.glow, f.at[0], f.at[1], f.at[2], f.at[3]);
       return c;
     }
     function drawTerritory(f, k, ox, oy) {
@@ -3478,21 +3518,9 @@
     function layerLabels(k, ox, oy, label, inPlaceFirst) {
       if (!LY) return;
       if (layer === "sov") {
-        var holders = [];
-        for (var a = 0; a < LY.alliances.length; a++) {
-          var mem = LY.allianceMembers[a], cx = 0, cy = 0, c = 0;
-          for (var m = 0; m < mem.length; m++) {
-            var i = mem[m];
-            if (mode !== "universe" && S.r[i] !== region) continue;
-            cx += wx(i); cy += wy(i); c++;
-          }
-          if (c >= (mode === "universe" ? 4 : 2)) holders.push({ a: a, x: cx / c, y: cy / c, c: c });
-        }
-        holders.sort(function (p, q) { return q.c - p.c || p.a - q.a; });
-        inPlaceFirst(holders, function (h) { return "A" + h.a; }, function (h) {
-          var name = LY.alliances[h.a].name || "Alliance " + LY.alliances[h.a].id;
-          var terr = sovView === "territory";
-          label(name, h.x * k + ox, h.y * k + oy - 6, terr ? (mode === "universe" ? 14 : 15) : (mode === "universe" ? 11 : 12), allianceColor(h.a), "700", false, "A" + h.a, fontDisplay);
+        inPlaceFirst(sovNames(), function (h) { return h.key; }, function (h) {
+          var land = sovView === "territory", size = mode !== "universe" ? (land ? 15 : 12) : land ? Math.min(26, 10 + 0.8 * Math.sqrt(h.c)) : 11;
+          label(LY.alliances[h.a].name || "Alliance " + LY.alliances[h.a].id, h.x * k + ox, h.y * k + oy - size / 2, size, allianceColor(h.a), "700", false, h.key, fontDisplay);
         });
       } else if (layer === "threat") {
         // A camp is named -- who, and how many kills -- once the
@@ -3525,6 +3553,7 @@
       if (name !== "security" && dataHeat()) name = "security";
       if (!el.querySelector('[data-map-layer="' + name + '"]')) name = "security";
       layer = name;
+      shownLabels = {}; // the new layer's names go first, not the ones already up
       if (name === "zones") { zonesEnsure(); loadJump(); if (signedIn && !MINE) fetchMine(); }
       if (name === "feed") feedStart(); else { feedStop(); closeKill(); tourStop(); }
       showTip(-1);
@@ -6794,6 +6823,7 @@
       var sv = t.closest("[data-map-sov]");
       if (sv) {
         sovView = sv.getAttribute("data-map-sov");
+        shownLabels = {};
         try { localStorage.setItem(SOV_KEY, sovView); } catch (err) { /* private mode */ }
         renderLegend();
         syncURL();

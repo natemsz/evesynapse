@@ -463,28 +463,27 @@ test("mousewheel zooms, never pans", () => {
   assert.ok(map.wheelZoomFactor(-10, true) > map.wheelZoomFactor(-10, false), "pinch zooms faster");
 });
 
-test("territory outlines: round, split between holders, joined by a band", () => {
-  const src = (list) => ({ o: list.map((p) => p[0]), x: list.map((p) => p[1]), y: list.map((p) => p[2]), s: list.map((p) => p[3]) });
-  const B = [0, 0, 200, 100];
-  // One source: one closed outline, about 1.55 sigma from it (where
-  // the Gaussian falls to the 0.3 floor).
-  let F = map.territoryField(src([[0, 50, 50, 10]]), B, 400);
-  let loops = map.territoryLoops(F, 0, 0.3);
+test("territory: split between holders, one body where systems are near, each system on its own ground", () => {
+  const src = (list) => ({ o: list.map((p) => p[0]), x: list.map((p) => p[1]), y: list.map((p) => p[2]), w: list.map(() => 1) });
+  const B = [0, 0, 200, 100], field = (list, reach) => map.territoryField(src(list), B, 400, 10, reach);
+  // One system: one closed, round outline.
+  let F = field([[0, 50, 50]], 4);
+  let loops = map.territoryLoops(F, 0, 0.6);
   assert.strictEqual(loops.length, 1);
   const r = loops[0].map((p) => Math.hypot(p[0] - 50, p[1] - 50));
-  assert.ok(Math.min(...r) > 14 && Math.max(...r) < 17, "radius " + Math.min(...r) + ".." + Math.max(...r));
+  assert.ok(Math.max(...r) - Math.min(...r) < 1, "round: " + Math.min(...r) + ".." + Math.max(...r));
   // Two holders side by side: the border runs down the middle.
-  F = map.territoryField(src([[0, 80, 50, 15], [1, 120, 50, 15]]), B, 400);
-  const left = map.territoryLoops(F, 0, 0.3)[0], right = map.territoryLoops(F, 1, 0.3)[0];
+  F = field([[0, 80, 50], [1, 120, 50]], 15);
+  const left = map.territoryLoops(F, 0, 0.1)[0], right = map.territoryLoops(F, 1, 0.1)[0];
   const atMid = (lp) => lp.filter((p) => Math.abs(p[1] - 50) < 2).map((p) => p[0]);
   assert.ok(Math.abs(Math.max(...atMid(left)) - 100) < 1.5, "left holder ends at the middle");
   assert.ok(Math.abs(Math.min(...atMid(right)) - 100) < 1.5, "right holder starts at the middle");
-  // Two far clusters of one holder: apart alone, one shape with a band.
-  const far = [[0, 30, 50, 8], [0, 170, 50, 8]];
-  assert.strictEqual(map.territoryLoops(map.territoryField(src(far), B, 400), 0, 0.3).length, 2);
-  const band = far.slice();
-  for (let t = 1; t < 10; t++) band.push([0, 30 + 14 * t, 50, 24]);
-  assert.strictEqual(map.territoryLoops(map.territoryField(src(band), B, 400), 0, 0.3).length, 1);
+  // One holder's systems: apart when far, one body when near, and a
+  // lone system among them keeps the ground it stands on.
+  assert.strictEqual(map.territoryLoops(field([[0, 30, 50], [0, 170, 50]], 4), 0, 0.6).length, 2);
+  assert.strictEqual(map.territoryLoops(field([[0, 90, 50], [0, 110, 50]], 4), 0, 0.6).length, 1);
+  F = field([[1, 100, 50], [0, 90, 50], [0, 110, 50], [0, 100, 40], [0, 100, 60]], 15);
+  assert.strictEqual(F.who[Math.floor(50 / F.cell) * F.gw + Math.floor(100 / F.cell)], 1);
 });
 
 test("system coordinates follow the projection setting", () => {

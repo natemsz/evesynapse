@@ -1671,7 +1671,7 @@ footer .hash-pop {
   border-radius: var(--r-xs);
   background: var(--glass);
 }
-:is(.lchip.sub, :is(.pl-tag, .ib-tag):is(.ok, .accent)) { border-color: color-mix(in srgb, currentColor 45%, transparent); }
+:is(.pl-tag, .ib-tag):is(.ok, .accent) { border-color: color-mix(in srgb, currentColor 45%, transparent); }
 :is(.pl-tag, .ib-tag).ok { background: color-mix(in srgb, var(--good) 14%, var(--panel)); }
 /* The box a badge stands in. It takes its line and its ground from the
    color of the word, so a kind sets its color and nothing else. */
@@ -5359,9 +5359,7 @@ button.gn-title:hover .gn-more, button.gn-title:focus-visible .gn-more { color: 
 /* Loadout chips: the small counted badges on a fitted thing's
    row (stacks inside, fitted counts by family, cargo). The row
    stays on one line: the badges never wrap. */
-.lchips { display: flex; flex-wrap: nowrap; gap: 0.3rem; }
 .lchip { color: var(--muted-2); white-space: nowrap; }
-.lchip.cargo { color: var(--gold); }
 
 /* The inspector pane: a detail column for one selected thing,
    its slot sections grouped by family with a value per line, and
@@ -5417,7 +5415,6 @@ html[data-vision="blueyellow"] .pip-t2 { background: #6b5280; color: #f5ecff; }
 /* Loadout chip accents: the slot letter reads in the accent,
    and the subsystem pill reads violet. */
 .lchip i { font-style: normal; color: var(--accent); }
-.lchip.sub { color: #c99aff; }
 
 /* Inspector facts and foot: the summary panel's label/value
    lines and the snapshot reference at the pane's foot. */

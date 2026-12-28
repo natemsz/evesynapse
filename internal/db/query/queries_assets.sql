@@ -481,8 +481,6 @@ ORDER BY
     CASE WHEN sqlc.arg(sort_by)::text = 'qty' AND NOT sqlc.arg(sort_asc)::bool THEN quantity END DESC,
     CASE WHEN sqlc.arg(sort_by)::text = 'volume' AND sqlc.arg(sort_asc)::bool THEN volume END ASC,
     CASE WHEN sqlc.arg(sort_by)::text = 'volume' AND NOT sqlc.arg(sort_asc)::bool THEN volume END DESC,
-    CASE WHEN sqlc.arg(sort_by)::text = 'stacks' AND sqlc.arg(sort_asc)::bool THEN inside_stacks END ASC,
-    CASE WHEN sqlc.arg(sort_by)::text = 'stacks' AND NOT sqlc.arg(sort_asc)::bool THEN inside_stacks END DESC,
     name ASC,
     item_id ASC
 LIMIT sqlc.arg(row_limit)::int OFFSET sqlc.arg(row_offset)::int;
@@ -509,8 +507,6 @@ WITH ranked AS (
                    CASE WHEN sqlc.arg(sort_by)::text = 'qty' AND NOT sqlc.arg(sort_asc)::bool THEN quantity END DESC,
                    CASE WHEN sqlc.arg(sort_by)::text = 'volume' AND sqlc.arg(sort_asc)::bool THEN volume END ASC,
                    CASE WHEN sqlc.arg(sort_by)::text = 'volume' AND NOT sqlc.arg(sort_asc)::bool THEN volume END DESC,
-                   CASE WHEN sqlc.arg(sort_by)::text = 'stacks' AND sqlc.arg(sort_asc)::bool THEN inside_stacks END ASC,
-                   CASE WHEN sqlc.arg(sort_by)::text = 'stacks' AND NOT sqlc.arg(sort_asc)::bool THEN inside_stacks END DESC,
                    name ASC,
                    item_id ASC
            )::bigint AS rn

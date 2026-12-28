@@ -220,8 +220,6 @@ WITH ranked AS (
                    CASE WHEN $2::text = 'qty' AND NOT $4::bool THEN quantity END DESC,
                    CASE WHEN $2::text = 'volume' AND $4::bool THEN volume END ASC,
                    CASE WHEN $2::text = 'volume' AND NOT $4::bool THEN volume END DESC,
-                   CASE WHEN $2::text = 'stacks' AND $4::bool THEN inside_stacks END ASC,
-                   CASE WHEN $2::text = 'stacks' AND NOT $4::bool THEN inside_stacks END DESC,
                    name ASC,
                    item_id ASC
            )::bigint AS rn
@@ -609,8 +607,6 @@ ORDER BY
     CASE WHEN $6::text = 'qty' AND NOT $8::bool THEN quantity END DESC,
     CASE WHEN $6::text = 'volume' AND $8::bool THEN volume END ASC,
     CASE WHEN $6::text = 'volume' AND NOT $8::bool THEN volume END DESC,
-    CASE WHEN $6::text = 'stacks' AND $8::bool THEN inside_stacks END ASC,
-    CASE WHEN $6::text = 'stacks' AND NOT $8::bool THEN inside_stacks END DESC,
     name ASC,
     item_id ASC
 LIMIT $10::int OFFSET $9::int

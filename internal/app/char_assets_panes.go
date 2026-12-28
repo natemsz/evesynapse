@@ -215,8 +215,8 @@ func (c assetRowCand) in(tab string) bool {
 // direction (desc <-> asc); clicking any other column starts at its
 // natural default direction and resets to page 1.
 func buildAssetSortHrefs(st assetPageState) map[string]string {
-	out := make(map[string]string, 5)
-	for _, key := range []string{"value", "name", "volume", "stacks", "qty"} {
+	out := make(map[string]string, 4)
+	for _, key := range []string{"value", "name", "volume", "qty"} {
 		nextDir := defaultAssetSortDir(key)
 		if st.sort == key {
 			if st.dir == "asc" {
@@ -612,13 +612,6 @@ func sortAssetRows(rows []assetRowCand, by, dir string) {
 				}
 				return a.volume > b.volume
 			}
-		case "stacks":
-			if a.row.Inside != b.row.Inside {
-				if asc {
-					return a.row.Inside < b.row.Inside
-				}
-				return a.row.Inside > b.row.Inside
-			}
 		default: // value
 			if a.hasValue != b.hasValue {
 				return a.hasValue
@@ -780,20 +773,10 @@ func shipRowCand(cd *assetOwnerData, it esi.Asset, st assetPageState, lk assetLo
 		})
 	}
 	if kids := cd.ix.children[it.ItemID]; len(kids) > 0 {
-		cand.row.HasLoadout = true
-		cand.row.Inside = cd.ix.inside(it, 0)
 		for _, kid := range kids {
 			switch assetFlagFamily(kid.LocationFlag) {
-			case "sub":
-				cand.row.Sub += int(kid.Quantity)
-			case "high":
-				cand.row.High += int(kid.Quantity)
-			case "mid":
-				cand.row.Mid += int(kid.Quantity)
-			case "low":
-				cand.row.Low += int(kid.Quantity)
-			case "rig":
-				cand.row.Rig += int(kid.Quantity)
+			case "sub", "high", "mid", "low", "rig":
+				cand.row.Modules += int(kid.Quantity)
 			default:
 				cand.row.Cargo++
 			}
@@ -1645,13 +1628,7 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 			row.OwnerName = ownerByID[r.CharacterID].Name
 		}
 		if r.IsShip && r.InsideStacks > 0 {
-			row.HasLoadout = true
-			row.Inside = int(r.InsideStacks)
-			row.Sub = int(r.SubSlots)
-			row.High = int(r.HighSlots)
-			row.Mid = int(r.MidSlots)
-			row.Low = int(r.LowSlots)
-			row.Rig = int(r.RigSlots)
+			row.Modules = int(r.SubSlots + r.HighSlots + r.MidSlots + r.LowSlots + r.RigSlots)
 			row.Cargo = int(r.CargoStacks)
 		}
 		m.Rows = append(m.Rows, row)

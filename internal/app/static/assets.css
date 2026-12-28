@@ -103,20 +103,14 @@
 .amx-table { margin: 0.9rem 0 0; background: var(--row-alt); border: 1px solid var(--box-edge); border-collapse: separate; border-spacing: 0; border-radius: var(--r-sm); overflow: clip; }
 .amx-table > tbody:last-child > tr:last-child > td { border-bottom: 0; }
 /* The figures take the width they need and no more, so none is cut
-   when the inspector column is open. The loadout chips have room for
-   two lines, and the item takes the rest. Where nothing listed has a
-   loadout, its column is left out. */
-.amx-table th:nth-child(2) { width: 15rem; }
-.amx-table:not(:has(.lchips)) :is(th:nth-child(2), .amx-c-load) { display: none; }
-@container console (width >= 80rem) { .amx-table th:nth-child(2) { width: 24rem; } }
-.amx-table th:nth-child(n + 3) { width: 1%; white-space: nowrap; }
+   when the inspector column is open. The item takes the rest. */
+.amx-table th:nth-child(n + 2) { width: 1%; white-space: nowrap; }
 /* Beside an open inspector it stays a table: tighter columns, and the
    unit is left to the total above. */
 @container console (width < 80rem) {
   .amx-table:not(.is-narrow) :is(th, td) { padding-inline: 0.35rem; }
   .amx-table:not(.is-narrow) .amx-c-val small { display: none; }
 }
-.amx-table .lchips { flex-wrap: wrap; }
 .amx-table td { overflow: hidden; }
 .amx-table th.amx-r, .amx-table td.amx-c-num, .amx-table td.amx-c-val { text-align: right; }
 .amx-trow { cursor: pointer; }
@@ -153,8 +147,7 @@
 /* Beside the directory on a tablet, and on a phone, the table keeps Item,
    Qty and Value. */
 @container console (width < 60rem) {
-  .amx-table th:nth-child(2), .amx-table td.amx-c-load,
-  .amx-table th:nth-child(4), .amx-table td:nth-child(4) { display: none; }
+  .amx-table :is(th, td):nth-child(3) { display: none; }
 }
 
 /* The narrow console (one pane at a time): containers read as
@@ -171,8 +164,8 @@
   .canstrip-tools { justify-content: space-between; }
   /* The total keeps a row of its own over the saved filters. */
   .assets-net { flex: 1 1 100%; order: -1; text-align: left; }
-  .amx-table th:nth-child(3) { width: 5.25rem; }
-  .amx-table th:nth-child(5) { width: 5.5rem; }
+  .amx-table th:nth-child(2) { width: 5.25rem; }
+  .amx-table th:nth-child(4) { width: 5.5rem; }
   .assets-net { text-align: left; margin-left: 0; }
   .amx-trow td { padding-top: 0.6rem; padding-bottom: 0.6rem; }
 }

@@ -6,7 +6,7 @@
 <form method="get" action="/industry/pi/find/" class="l-panel l-focus l-filterbar pf-form" data-auto-submit>
   <label class="pf-wide"><small>Near system</small>
     <span class="searchwrap">
-      <input type="search" name="home" id="pf-home" value="{{$q.Home}}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="pf-home-suggest" aria-autocomplete="list" data-suggest="/industry/pi/systems" placeholder="Anywhere">
+      <input type="search" name="home" id="pf-home" value="{{$q.Home}}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="pf-home-suggest" aria-autocomplete="list" data-suggest="/industry/pi/systems" data-suggest-go="home" placeholder="Anywhere">
       <ul class="suggest" id="pf-home-suggest" role="listbox" hidden></ul>
     </span>
   </label>
@@ -30,7 +30,7 @@
 <div class="l-grid">
 <section class="s8 l-panel" id="pf-list">
   <h2>{{if $q.Product}}Where to make {{$q.Product}}{{else}}Systems and their planets{{end}}</h2>
-  <p class="l-sub">{{battleNum .Count}} {{if eq .Count 1}}system{{else}}systems{{end}} {{.Where}}{{if $q.Home}}, the nearest first{{else}}, the ones with the most planets first{{end}}.</p>
+  <span class="l-sub">{{battleNum .Count}} {{if eq .Count 1}}system{{else}}systems{{end}} {{.Where}}{{if $q.Home}}, the nearest first{{else}}, the ones with the most planets first{{end}}.</span>
   {{if .Rows}}<div class="tw">
   <table class="pf-table" data-narrow="cards">
     <thead><tr><th data-col="title">System</th>{{if $q.Home}}<th class="num" data-col="figure">Jumps</th>{{end}}<th>Planets</th><th>{{if $q.Product}}Plan{{else}}Can make{{end}}</th></tr></thead>
@@ -39,7 +39,7 @@
         <td>{{secBadge .SecText .SecTier}} {{systemLink .ID .Name}}{{mapJump .ID .Name}} <small>{{regionLink .RegionID .Region}}</small></td>
         {{if $q.Home}}<td class="num">{{.Jumps}}</td>{{end}}
         <td>{{template "pf-chips" .Planets}}{{range .With}}<div class="pf-with"><small>with</small> {{secBadge .SecText .SecTier}} {{systemLink .ID .Name}} <small>{{.Jumps}}</small> {{template "pf-chips" .Planets}}</div>{{end}}</td>
-        <td>{{if .PlanHref}}<a href="{{.PlanHref}}">Plan colonies</a>{{else}}<a href="{{.Alone}}">{{.Makes}} {{if eq .Makes 1}}product{{else}}products{{end}}</a>{{end}}</td>
+        <td class="pf-go">{{if .PlanHref}}<a href="{{.PlanHref}}">Plan colonies</a>{{else}}<a href="{{.Alone}}">{{.Makes}} {{if eq .Makes 1}}product{{else}}products{{end}}</a>{{end}}</td>
       </tr>{{end}}
     </tbody>
   </table>
@@ -53,12 +53,12 @@
 <section class="l-panel">
   <div class="l-panel-head"><h2>What it needs</h2><a class="btn btn-quiet small" href="{{.ClearHref}}">Any product</a></div>
   <dl class="pf-needs">{{range .Needs}}<div><dt>{{.Raw}}</dt><dd>{{template "pf-chips" .Planets}}</dd></div>{{end}}</dl>
-  <p class="l-sub">One planet type for each. P4 products also need a Barren or Temperate planet for their factory.</p>
+  <p class="l-sub">Any one of the planet types named does for each.{{if .HighTech}} The high-tech factory also needs a Barren or Temperate planet.{{end}}</p>
 </section>
 {{else}}
 <section class="l-panel">
   <h2>What these planets can make</h2>
-  <p class="l-sub">{{if $q.Home}}From all the planets found {{.Where}} together. Pick one to see where.{{else}}Name a system to see what is possible around it, or pick a product to see where it can be made.{{end}}</p>
+  <span class="l-sub">{{if $q.Home}}From all the planets found {{.Where}} together. Pick one to see where.{{else}}Name a system to see what is possible around it, or pick a product to see where it can be made.{{end}}</span>
   {{range $i, $t := .Tiers}}<details class="l-group"{{if or $q.Home (lt $i 2)}} open{{end}}>
     <summary><h3>{{.Name}}</h3> <small>{{len .Products}} of {{.Of}}</small></summary>
     {{if .Products}}<div class="fchips pf-products">{{range .Products}}<a class="fchip" href="{{.Href}}">{{.Label}}</a>{{end}}</div>{{else}}<p class="l-sub">None of them.</p>{{end}}

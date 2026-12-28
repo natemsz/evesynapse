@@ -20,7 +20,8 @@
 .pi-goal-main { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
 .pi-goal-main > .pi-field { flex: 1 1 8rem; }
 .pi-goal-main > .pi-f-wide { flex: 2 1 12rem; }
-.pi-goal .searchwrap { display: block; position: relative; width: 100%; }
+:is(.pi-goal, .pf-form) .searchwrap { display: block; position: relative; width: 100%; }
+#pi-rules .pi-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
 .pi-how { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3) var(--space-4); }
 .pi-how > label.pi-field { flex: 0 1 7.5rem; }
 .pi-rules { flex: 1 1 16rem; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2) var(--space-3); color: var(--muted); text-align: right; }
@@ -182,6 +183,10 @@ html[data-vision="blueyellow"] .pi { --pi-k-ecu: #33d6b4; --pi-k-basic: #7ce4f0;
 /* The planet finder: a system's planets as dots with their type and
    number. The ones a product has no use for step back. */
 .pf-form .pf-wide { flex: 2 1 13rem; }
+.pf-form .searchwrap input { width: 100%; }
+.pf-form .filter-toggle { flex: 1 1 100%; }
+.pf-go { white-space: nowrap; }
+.pf-table:not(.is-narrow) .pf-chips { min-width: 13rem; }
 .pf-chips { display: inline-flex; flex-wrap: wrap; gap: 0.15rem 0.7rem; }
 .pf-chip { display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
 .pf-chip b { font-family: var(--font-num); }

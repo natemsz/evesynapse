@@ -424,6 +424,7 @@ type finderView struct {
 	Rows        []finderRow
 	Pager       *module.PageNav
 	Needs       []finderNeed
+	HighTech    bool
 	Tiers       []finderTier
 	ClearHref   string
 }
@@ -476,6 +477,9 @@ func buildFinder(m *finderMap, q finderQuery) finderView {
 	}
 	if q.Home != "" {
 		i, ok := m.byName[strings.ToLower(q.Home)]
+		if id, err := strconv.ParseInt(q.Home, 10, 64); err == nil {
+			i, ok = m.byID[id] // a link may name the system by its id
+		}
 		if !ok {
 			v.Error = "No system with planets is called \"" + q.Home + "\"."
 			return v
@@ -527,9 +531,10 @@ func buildFinder(m *finderMap, q finderQuery) finderView {
 			}
 			v.Needs = append(v.Needs, need)
 		}
-		any := q
-		any.Product, any.Apart, any.Page = "", 0, 1
-		v.ClearHref = any.href()
+		v.HighTech = piplan.TierOf(q.Product) == piplan.TierP4
+		anything := q
+		anything.Product, anything.Apart, anything.Page = "", 0, 1
+		v.ClearHref = anything.href()
 		return v
 	}
 	for _, t := range finderTiers {

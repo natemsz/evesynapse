@@ -29,6 +29,7 @@
       {{if .RegionID}}<a class="btn btn-quiet small" href="/market/?region={{.RegionID}}">Regional market</a>{{end}}
       {{if .RegionID}}<a class="btn btn-quiet small" href="/contracts/search/?region={{.RegionID}}">Public contracts</a>{{end}}
       {{if moduleOn "planner"}}<a class="btn btn-quiet small" href="/planner/">Build Planner</a>{{end}}
+      {{if moduleOn "piplanner"}}<a class="btn btn-quiet small" href="/industry/pi/find/?home={{.SystemID}}&amp;jumps=0">Planets</a>{{end}}
     </div>
     {{if .Map}}
     <div class="l-cluster">

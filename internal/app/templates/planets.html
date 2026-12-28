@@ -10,7 +10,7 @@
 <div class="l-head">
   <div class="l-head-pick">{{template "charselectormulti" .Selector}}</div>
   {{if .Rows}}<p class="l-head-sum"><b>{{len .Rows}}</b> {{if eq (len .Rows) 1}}colony{{else}}colonies{{end}}{{if .Expired}} · <span class="bad">{{.Expired}} {{if eq .Expired 1}}extractor{{else}}extractors{{end}} stopped</span>{{end}}{{if .Ending}} · <span class="warn">{{.Ending}} ending within a day</span>{{end}}</p>{{end}}
-  <div class="l-head-act"><a class="btn btn-quiet" href="/industry/pi/">PI Planner</a></div>
+  <div class="l-head-act"><a class="btn btn-quiet" href="/industry/pi/find/">Find planets</a><a class="btn btn-quiet" href="/industry/pi/">PI Planner</a></div>
 </div>
 {{range .Notes}}<p class="notice"><small>{{.}}</small></p>{{end}}
 {{if .Warming}}<p><small>Still syncing colonies for {{range $i, $n := .Warming}}{{if $i}}, {{end}}{{$n}}{{end}}.{{if $.IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</small></p>{{end}}

@@ -1060,7 +1060,10 @@
     var G = prepare(P), S = P.sys;
     var stage = el.querySelector(".map-stage");
     var canvas = el.querySelector(".map-canvas");
-    var ctx = canvas.getContext("2d");
+    // The map draws on this canvas, or with WebGL on one of its own under
+    // it (mapgl.js), whose pen takes the same calls. This one stays on top
+    // for the pointer and the keys either way (drawWith).
+    var plain = canvas.getContext("2d"), ctx = plain, face = canvas;
     var statusEl = el.querySelector(".map-status");
     var hintEl = el.querySelector(".map-hint");
     var card = el.querySelector(".map-card");
@@ -1199,9 +1202,9 @@
     // rgbOf normalizes any CSS color to [r, g, b] through the
     // canvas's own parser.
     function rgbOf(c) {
-      ctx.fillStyle = "#000";
-      ctx.fillStyle = c;
-      var v = ctx.fillStyle;
+      plain.fillStyle = "#000";
+      plain.fillStyle = c;
+      var v = plain.fillStyle;
       if (v.charAt(0) === "#") return [parseInt(v.substr(1, 2), 16), parseInt(v.substr(3, 2), 16), parseInt(v.substr(5, 2), 16)];
       var m = v.match(/[\d.]+/g) || [0, 0, 0];
       return [+m[0], +m[1], +m[2]];
@@ -1337,7 +1340,7 @@
       // In 3D the web moves every frame: built fresh, never kept.
       var key = V3 ? "" : mode === "universe" ? (projOn ? "up" : "u") : "r" + region + (projOn ? "p" : "t");
       if (key && pathCache[key]) return pathCache[key];
-      var intra = new Path2D(), inter = new Path2D(), stubs = new Path2D();
+      var intra = newPath(), inter = newPath(), stubs = newPath();
       var web = null;
       var i, a, b;
       if (mode === "universe") {
@@ -1348,7 +1351,7 @@
         // in the slice of its nearer end.
         var DBw = V3 && D3 && !focus3() && !sel3() ? D3.band : null;
         web = [];
-        for (i = 0; i < (DBw ? 24 : 6); i++) web.push(new Path2D());
+        for (i = 0; i < (DBw ? 24 : 6); i++) web.push(newPath());
         for (i = 0; i < P.gates.length; i += 2) {
           a = P.gates[i]; b = P.gates[i + 1];
           var p = web[(DBw ? Math.min(DBw[a], DBw[b]) * 6 : 0) + gateBatch(S.s[a], S.s[b], S.r[a], S.r[b])];
@@ -1384,6 +1387,34 @@
     function visible() { return mode === "universe" ? null : G.members[region]; }
 
     // --- Drawing ---
+    function newPath() { return ctx.newPath ? ctx.newPath() : new Path2D(); }
+    // drawWith switches between the canvas and WebGL. Where you are, what
+    // is picked and what shows are the map's, so they stay. WebGL that is
+    // missing, slow or lost leaves the canvas.
+    function drawWith(webgl) {
+      if (webgl === (ctx !== plain)) return;
+      var size = [face.width, face.height];
+      if (webgl) {
+        var under = root.createElement("canvas"), pen = window.MapGL && window.MapGL(under, function () { drawWith(false); });
+        if (webglPref) webglPref.checked = !!pen;
+        if (!pen) return;
+        under.className = "map-face";
+        canvas.before(under);
+        canvas.width = canvas.height = 1;
+        face = under;
+        ctx = pen;
+      } else {
+        if (webglPref) webglPref.checked = false;
+        ctx.close();
+        face.remove();
+        face = canvas;
+        ctx = plain;
+      }
+      face.width = size[0];
+      face.height = size[1];
+      pathCache = {};
+      if (fitted) schedule();
+    }
     function schedule() { if (!raf) raf = requestAnimationFrame(draw); }
 
     function textWidth(s, size) {
@@ -1581,6 +1612,7 @@
       drawRouteEnds(k, ox, oy, r);
 
       drawLabels(k, ox, oy, r);
+      if (ctx.flush) ctx.flush();
     }
 
     // Labels never overlap: each claims cells of a coarse grid, and
@@ -1916,11 +1948,11 @@
         s = Math.round(t * HEAT_STEPS);
         if (t > 0 && t >= style.from) {
           var rr = r + (style.base + style.size * t) * grow;
-          if (!glow[s]) glow[s] = new Path2D();
+          if (!glow[s]) glow[s] = newPath();
           glow[s].moveTo(sx + rr, sy);
           glow[s].arc(sx, sy, rr, 0, Math.PI * 2);
         }
-        if (!dots[s]) dots[s] = new Path2D();
+        if (!dots[s]) dots[s] = newPath();
         dots[s].moveTo(sx + r + 0.6, sy);
         dots[s].arc(sx, sy, r + 0.6, 0, Math.PI * 2);
       }
@@ -5209,7 +5241,7 @@
     // them apart.
     function drawAvoided(k, ox, oy, r) {
       if (!avoidOn || (routeFrom < 0 && routeTo < 0)) return;
-      var close = mode !== "universe" || cam.k / fitK() >= 2.5, one = new Path2D(), area = new Path2D();
+      var close = mode !== "universe" || cam.k / fitK() >= 2.5, one = newPath(), area = newPath();
       for (var i = 0; i < G.n; i++) {
         if (!avoidOn[i] || (mode !== "universe" && S.r[i] !== region)) continue;
         var own = avoid.indexOf(S.id[i]) >= 0, path = own ? one : area, d = own ? r + 2 : r;
@@ -6519,12 +6551,12 @@
       shotBtn.classList.add("busy");
       draw();
       var out = root.createElement("canvas");
-      out.width = canvas.width;
-      out.height = canvas.height;
+      out.width = face.width;
+      out.height = face.height;
       var o = out.getContext("2d"), s = dpr;
       o.fillStyle = getComputedStyle(stage).backgroundColor || "#070504";
       o.fillRect(0, 0, out.width, out.height);
-      o.drawImage(canvas, 0, 0);
+      o.drawImage(face, 0, 0);
       var fonts = root.fonts && root.fonts.load ? root.fonts.load("600 12px \"Eve Sans Neue\"").catch(function () {}) : Promise.resolve();
       Promise.all([glyphImage().catch(function () { return null; }), wordmarkImage().catch(function () { return null; }), fonts]).then(function (got) {
         var logo = got[0], word = got[1], pad = 14 * s, h = 18 * s;
@@ -6843,11 +6875,11 @@
       var b = stage.getBoundingClientRect();
       var w = Math.max(1, Math.round(b.width)), h = Math.max(1, Math.round(b.height));
       dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-      if (w === cw && h === ch && canvas.width === Math.round(w * dpr)) return;
+      if (w === cw && h === ch && face.width === Math.round(w * dpr)) return;
       var hadK = fitted ? cam.k / fitK() : 0;
       cw = w; ch = h;
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
+      face.width = Math.round(w * dpr);
+      face.height = Math.round(h * dpr);
       if (!fitted) {
         fit();
         fitted = true;
@@ -6930,6 +6962,18 @@
       // swatches, the others' "brightest from" line.
       if (e.target.hasAttribute && e.target.hasAttribute("data-map-gain")) renderLegend();
     });
+    // WebGL unless the reader chose the canvas (the View menu).
+    var RENDERER_KEY = "evesynapse-map-renderer", webglPref = el.querySelector("[data-map-webgl]"), webglOn = true;
+    try { webglOn = localStorage.getItem(RENDERER_KEY) !== "canvas"; } catch (e) { /* private mode */ }
+    if (webglPref) {
+      webglPref.disabled = !window.MapGL;
+      webglPref.checked = webglOn;
+      webglPref.addEventListener("change", function () {
+        try { localStorage.setItem(RENDERER_KEY, webglPref.checked ? "webgl" : "canvas"); } catch (e) { /* private mode */ }
+        drawWith(webglPref.checked);
+      });
+    }
+    drawWith(webglOn);
     if (zoomPref) {
       zoomPref.disabled = false;
       zoomPref.checked = zoomTactical;
@@ -7067,6 +7111,7 @@
     }
 
     function teardown() {
+      drawWith(false);
       clearTimeout(spin.timer);
       feedStop();
       if (root.fonts && root.fonts.removeEventListener) root.fonts.removeEventListener("loadingdone", onFonts);

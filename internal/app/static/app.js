@@ -322,7 +322,7 @@
     }
     var mapOpener = t.closest && t.closest("[data-open-system-map]");
     if (mapOpener) {
-      openSystemMap(mapOpener);
+      openSystemMap();
       return;
     }
     if (t.classList.contains("modal-backdrop")) { EveSynapseModal.close(t); return; }
@@ -351,21 +351,39 @@
       document.head.appendChild(s);
     });
   }
-  // The map of a solar system on its page, drawn the first time it opens.
-  function openSystemMap(opener) {
-    var modal = document.getElementById("system-map-modal");
-    var host = modal && modal.querySelector("[data-system-map]");
-    if (!host) return;
-    EveSynapseModal.open(modal);
-    if (host.querySelector(".sm")) return;
-    loadScript(opener.getAttribute("data-map-script")).then(function () {
+  // The map of a solar system on its page: a small one beside the name, flat
+  // and of the planets only, and the one in the modal. Each is drawn the
+  // first time it shows.
+  function drawSystemMap(host, small) {
+    var from = document.querySelector("[data-system-map]");
+    return loadScript(from.getAttribute("data-map-script")).then(function () {
       if (host.querySelector(".sm")) return;
       host.textContent = "";
-      window.SystemMap(host, JSON.parse(host.getAttribute("data-system-map")));
-    }).catch(function () {
+      var sys = JSON.parse(from.getAttribute("data-system-map"));
+      if (small && sys.planets) sys.gates = null;
+      window.SystemMap(host, sys, null, small);
+    });
+  }
+  function openSystemMap() {
+    var host = document.querySelector("[data-system-map]");
+    if (!host) return;
+    EveSynapseModal.open(document.getElementById("system-map-modal"));
+    if (host.querySelector(".sm")) return;
+    drawSystemMap(host).catch(function () {
       host.firstElementChild.textContent = "Could not load the map. Close it and try again.";
     });
   }
+  function initSystemStill(root) {
+    var still = root.querySelector("[data-system-map-still]");
+    if (!still) return;
+    new IntersectionObserver(function (seen, watch) { // a phone has only the button
+      if (!seen[seen.length - 1].isIntersecting) return;
+      watch.disconnect();
+      drawSystemMap(still, true).catch(function () { still.parentElement.hidden = true; });
+    }).observe(still);
+  }
+  onContentReady(initSystemStill);
+  initSystemStill(document);
   function openShipSim(opener) {
     var modal = document.getElementById("ship-sim-modal");
     if (!modal) return;

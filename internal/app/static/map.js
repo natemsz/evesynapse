@@ -1267,10 +1267,21 @@
     function glideZoom(px, py, factor, dur) {
       wheelZ = null;
       var k = clampK((anim && anim.kind === "zoom" ? Math.exp(anim.l1) : cam.k) * factor);
-      if (still) { setZoomAt(px, py, k); recentre(factor > 1 ? 1 : -1); afterZoom(factor > 1 ? 1 : -1, px, py); schedule(); return; }
+      if (still) { landZoom(px, py, k, factor > 1 ? 1 : -1); return; }
       anim = { kind: "zoom", t0: performance.now(), dur: dur || 260, px: px, py: py,
         l0: Math.log(cam.k), l1: Math.log(k) };
       schedule();
+    }
+    // Without motion a zoom is there at once. The address waits for the
+    // last tick of the wheel: browsers refuse one that changes too often.
+    var landSync = 0;
+    function landZoom(px, py, k, dir) {
+      setZoomAt(px, py, k);
+      recentre(dir);
+      afterZoom(dir, px, py);
+      schedule();
+      clearTimeout(landSync);
+      landSync = setTimeout(syncURL, 250);
     }
     function stopMotion() { anim = null; wheelZ = null; }
     // Scale about a screen point: the world point under it stays.
@@ -1319,7 +1330,7 @@
       anim = null;
       var base = wheelZ ? wheelZ.k : cam.k;
       var k = clampK(base * factor);
-      if (still) { setZoomAt(px, py, k); recentre(factor > 1 ? 1 : -1); afterZoom(factor > 1 ? 1 : -1, px, py); schedule(); return; }
+      if (still) { landZoom(px, py, k, factor > 1 ? 1 : -1); return; }
       wheelZ = { k: k, px: px, py: py };
       schedule();
     }

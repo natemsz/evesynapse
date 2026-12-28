@@ -190,7 +190,7 @@ func (n *killNames) row(k db.Kill) killRow {
 		CorpID: k.VictimCorporationID, CorpName: n.corp(k.VictimCorporationID),
 		AllianceID: k.VictimAllianceID, AllianceName: n.alliance(k.VictimAllianceID),
 		SystemID: k.SystemID, SystemName: sys.Name, SecText: sec, SecTier: tier,
-		RegionID: k.RegionID, RegionName: n.region(k.RegionID),
+		RegionID: sys.RegionID, RegionName: n.region(sys.RegionID),
 		When: k.KillmailTime.UTC().Format("15:04"), Ago: ageText(time.Now(), k.KillmailTime),
 		Time: k.KillmailTime, Attackers: int(k.AttackerCount),
 		FinalID: k.FbCharacterID, FinalName: n.character(k.FbCharacterID),

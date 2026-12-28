@@ -2428,10 +2428,8 @@
     var GLIDE3_MS = 800;
     function glide3(p) {
       if (!V3 || p < 0) return;
-      v3.p = p;
-      var from = [V3.x[p] * cam.k + cw / 2 - cam.x * cam.k, V3.y[p] * cam.k + ch / 2 - cam.y * cam.k];
-      v3.hold = from.slice();
-      v3.glide = { from: from, t0: performance.now(), dur: still ? 1 : GLIDE3_MS };
+      hold3(p);
+      v3.glide = { from: v3.hold.slice(), t0: performance.now(), dur: still ? 1 : GLIDE3_MS };
       schedule();
     }
     function glideStep(now) {
@@ -2491,12 +2489,14 @@
       var p = TOUR.on && layer === "feed" && TOUR.cur ? TOUR.cur.s
         : sel >= 0 ? sel
         : focus3() ? routePath[routePath.length >> 1]
-        : cam.k <= fitK() * 1.5 ? middle3()
-        : nearestUniverse(cam.x, cam.y);
+        : !(framed && reach3()) && cam.k <= fitK() * 1.5 ? middle3()
+        : pivot3();
       if (p < 0) return;
       spin.on = true;
       spin.last = performance.now();
-      glide3(p);
+      // A framed view turns where it is; any other comes to the middle.
+      if (framed) hold3(p); else glide3(p);
+      schedule();
     }
     function spinStep(now) {
       if (!spin.on) return false;
@@ -2506,12 +2506,18 @@
       v3.yaw += dt / SPIN_TURN_MS * Math.PI * 2;
       return true;
     }
-    function repivot3() {
-      var p = nearestUniverse(cam.x, cam.y);
+    // pivot3: what the view turns about: the middle of the globe it is
+    // framed on, else the system nearest the middle of the stage.
+    function pivot3() {
+      var o = framed && reach3();
+      return o ? o.at : nearestUniverse(cam.x, cam.y);
+    }
+    function hold3(p) {
       if (p < 0 || !V3) return;
       v3.p = p;
       v3.hold = [(V3.x[p] - cam.x) * cam.k + cw / 2, (V3.y[p] - cam.y) * cam.k + ch / 2];
     }
+    function repivot3() { hold3(pivot3()); }
     function sync3D() {
       el.classList.toggle("map-3d", v3.on);
       el.querySelectorAll("[data-map-3d]").forEach(function (b) {

@@ -484,6 +484,18 @@ test("territory: split between holders, one body where systems are near, each sy
   assert.strictEqual(map.territoryLoops(field([[0, 90, 50], [0, 110, 50]], 4), 0, 0.6).length, 1);
   F = field([[1, 100, 50], [0, 90, 50], [0, 110, 50], [0, 100, 40], [0, 100, 60]], 15);
   assert.strictEqual(F.who[Math.floor(50 / F.cell) * F.gw + Math.floor(100 / F.cell)], 1);
+  // Where three or four borders meet, no gap is left between them.
+  const inside = (loop, x, y) => loop.reduce((odd, [x1, y1], i) => {
+    const [x2, y2] = loop[(i + 1) % loop.length];
+    return (y1 > y) !== (y2 > y) && x < x1 + (y - y1) / (y2 - y1) * (x2 - x1) ? !odd : odd;
+  }, false);
+  for (const [holders, w] of [[[0, 0, 1, 2], [1, 1, 1, 1]], [[0, 1, 2, 0], [0.6, 1, 1, 0.6]], [[0, 1, 2, 3], [1, 0.7, 0.8, 0.9]], [[0, 1, 1, 0], [1, 1, 1, 1]]]) {
+    F = map.territoryField({ o: holders, x: [0.5, 1.5, 0.5, 1.5], y: [0.5, 0.5, 1.5, 1.5], w: w }, [0, 0, 2, 2], 2, 1, 4);
+    const loops = [0, 1, 2, 3].flatMap((o) => map.territoryLoops(F, o, 0.6));
+    for (let y = 0.65; y < 1.35; y += 0.0271) for (let x = 0.65; x < 1.35; x += 0.0271) {
+      assert(loops.some((loop) => inside(loop, x, y)), "gap at " + x + "," + y + " between " + holders);
+    }
+  }
   // Two holders across a square's corners: as many pieces as outlines.
   for (const [w0, w1] of [[1, 0.5], [0.5, 1], [0.5, 0.5]]) {
     const at = [[0, 0.5, 0.5, w0], [1, 1.5, 0.5, w1], [1, 0.5, 1.5, w1], [0, 1.5, 1.5, w0]];

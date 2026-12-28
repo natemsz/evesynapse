@@ -225,13 +225,15 @@
   // crossing placed between cell centres by the values, then rounded
   // twice (Chaikin): smooth at any zoom, with no grid steps. One pass
   // over the grid serves every holder; a square is looked at only for
-  // the holders of its corners, the only ones that can lead there.
+  // the holders of its corners, the only ones that can lead there. Where
+  // three or more borders come together they share one point (meet), which
+  // the rounding keeps, so no gap opens between them.
   function territoryOutlines(F, floor) {
     var gw = F.gw, gh = F.gh, who = F.who;
     // Edge ids: horizontal (x,y)-(x+1,y) is 2*((y+1)*W+(x+1)),
     // vertical (x,y)-(x,y+1) the same plus one; W spans the grid and
     // the ring of empty cells around it.
-    var W = gw + 2, st = {};
+    var W = gw + 2, st = {}, met = 0;
     function g(q, o) { return territoryLead(F, floor, q, o); }
     function at(x, y) { return x >= 0 && y >= 0 && x < gw && y < gh ? y * gw + x : -1; }
     function edge(s, x, y, vert, ga, gb) {
@@ -242,13 +244,38 @@
       }
       return id;
     }
-    function seg(s, a, b) {
+    // meet: the point where the borders in a square come together, the
+    // middle of where they enter it; none where a holder's land joins
+    // across a diagonal and parts the others.
+    function meet(x, y, qs) {
+      var lead = qs.map(function (q) { return territoryLead(F, floor, q, who[q]); });
+      if (Math.min.apply(null, lead) <= 0) return null;
+      var px = 0, py = 0, n = 0;
+      for (var e = 0; e < 4; e++) {
+        var f = (e + 1) % 4, t = lead[e] / (lead[e] + lead[f]);
+        if (who[qs[e]] === who[qs[f]]) continue;
+        px += [t, 1, 1 - t, 0][e];
+        py += [0, t, 1, 1 - t][e];
+        n++;
+      }
+      if ([0, 1].some(function (c) {
+        var o = who[qs[c]];
+        return o === who[qs[c + 2]] && qs.reduce(function (sum, q) { return sum + g(q, o); }, 0) > 0;
+      })) return null;
+      return [F.x0 + (x + px / n + 0.5) * F.cell, F.y0 + (y + py / n + 0.5) * F.cell, true];
+    }
+    function seg(s, a, b, by) {
+      if (by) {
+        s.pts[--met] = by;
+        seg(s, a, met);
+        a = met;
+      }
       s.segs.push(a, b);
       var n = s.segs.length / 2 - 1;
       (s.ends[a] = s.ends[a] || []).push(n);
       (s.ends[b] = s.ends[b] || []).push(n);
     }
-    function trace(o, x, y, qa, qb, qc, qd) {
+    function trace(o, x, y, qa, qb, qc, qd, by) {
       var a = g(qa, o), b = g(qb, o), c = g(qc, o), d = g(qd, o);
       var k = (a > 0 ? 8 : 0) | (b > 0 ? 4 : 0) | (c > 0 ? 2 : 0) | (d > 0 ? 1 : 0);
       if (k === 0 || k === 15) return;
@@ -260,14 +287,14 @@
       var B = k === 4 || k === 11 || k === 3 || k === 12 || k === 7 || k === 8 ? -1 : edge(s, x, y + 1, false, d, c);
       var L = k === 2 || k === 13 || k === 4 || k === 11 || k === 6 || k === 9 ? -1 : edge(s, x, y, true, a, d);
       switch (k) {
-        case 1: case 14: seg(s, L, B); break;
-        case 2: case 13: seg(s, B, R); break;
-        case 3: case 12: seg(s, L, R); break;
-        case 4: case 11: seg(s, T, R); break;
-        case 6: case 9: seg(s, T, B); break;
-        case 7: case 8: seg(s, L, T); break;
-        case 5: if (mid) { seg(s, L, T); seg(s, B, R); } else { seg(s, T, R); seg(s, L, B); } break;
-        case 10: if (mid) { seg(s, T, R); seg(s, L, B); } else { seg(s, L, T); seg(s, B, R); } break;
+        case 1: case 14: seg(s, L, B, by); break;
+        case 2: case 13: seg(s, B, R, by); break;
+        case 3: case 12: seg(s, L, R, by); break;
+        case 4: case 11: seg(s, T, R, by); break;
+        case 6: case 9: seg(s, T, B, by); break;
+        case 7: case 8: seg(s, L, T, by); break;
+        case 5: if (mid) { seg(s, L, T, by); seg(s, B, R, by); } else { seg(s, T, R, by); seg(s, L, B, by); } break;
+        case 10: if (mid) { seg(s, T, R, by); seg(s, L, B, by); } else { seg(s, L, T, by); seg(s, B, R, by); } break;
       }
     }
     for (var y = -1; y < gh; y++) {
@@ -275,10 +302,11 @@
         var qa = at(x, y), qb = at(x + 1, y), qc = at(x + 1, y + 1), qd = at(x, y + 1);
         var wa = qa < 0 ? -1 : who[qa], wb = qb < 0 ? -1 : who[qb], wc = qc < 0 ? -1 : who[qc], wd = qd < 0 ? -1 : who[qd];
         if (wa < 0 && wb < 0 && wc < 0 && wd < 0) continue;
-        if (wa >= 0) trace(wa, x, y, qa, qb, qc, qd);
-        if (wb >= 0 && wb !== wa) trace(wb, x, y, qa, qb, qc, qd);
-        if (wc >= 0 && wc !== wa && wc !== wb) trace(wc, x, y, qa, qb, qc, qd);
-        if (wd >= 0 && wd !== wa && wd !== wb && wd !== wc) trace(wd, x, y, qa, qb, qc, qd);
+        var by = wa >= 0 && wb >= 0 && wc >= 0 && wd >= 0 && (wa !== wb) + (wb !== wc) + (wc !== wd) + (wd !== wa) > 2 ? meet(x, y, [qa, qb, qc, qd]) : null;
+        if (wa >= 0) trace(wa, x, y, qa, qb, qc, qd, by);
+        if (wb >= 0 && wb !== wa) trace(wb, x, y, qa, qb, qc, qd, by);
+        if (wc >= 0 && wc !== wa && wc !== wb) trace(wc, x, y, qa, qb, qc, qd, by);
+        if (wd >= 0 && wd !== wa && wd !== wb && wd !== wc) trace(wd, x, y, qa, qb, qc, qd, by);
       }
     }
     // Chain each holder's segments into closed loops, then round them.
@@ -304,6 +332,7 @@
           sm = [];
           for (var i = 0; i < rough.length; i++) {
             var p = rough[i], q = rough[(i + 1) % rough.length];
+            if (p[2]) sm.push(p);
             sm.push([0.75 * p[0] + 0.25 * q[0], 0.75 * p[1] + 0.25 * q[1]], [0.25 * p[0] + 0.75 * q[0], 0.25 * p[1] + 0.75 * q[1]]);
           }
         }

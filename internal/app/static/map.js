@@ -191,7 +191,8 @@
     return { gw: gw, gh: gh, cell: cell, x0: b[0], y0: b[1], best: best, second: second, who: who };
   }
   // territoryPieces: the pieces the land falls into, numbered from 1:
-  // cells of one holder that touch, where its pull is over floor.
+  // cells of one holder that touch, corners too, where its pull is over
+  // floor.
   function territoryPieces(F, floor) {
     var gw = F.gw, N = F.who.length, piece = new Int32Array(N), last = 0;
     for (var from = 0; from < N; from++) {
@@ -200,11 +201,12 @@
       piece[from] = ++last;
       while (todo.length) {
         var q = todo.pop(), x = q % gw;
-        [x ? q - 1 : -1, x < gw - 1 ? q + 1 : -1, q - gw, q + gw].forEach(function (t) {
-          if (t < 0 || t >= N || piece[t] || F.who[t] !== F.who[q] || F.best[t] < floor) return;
+        for (var dy = -gw; dy <= gw; dy += gw) for (var dx = x ? -1 : 0; dx <= (x < gw - 1 ? 1 : 0); dx++) {
+          var t = q + dy + dx;
+          if (t < 0 || t >= N || piece[t] || F.who[t] !== F.who[q] || F.best[t] < floor) continue;
           piece[t] = last;
           todo.push(t);
-        });
+        }
       }
     }
     return piece;
@@ -223,7 +225,7 @@
     // the ring of empty cells around it.
     var W = gw + 2, st = {};
     // A holder that leads nowhere at a corner counts as the runner-up
-    // there, so where three meet their borders do too, with no gap.
+    // there, which keeps the gap where three meet down to a speck.
     function g(q, o) {
       if (q < 0) return -floor;
       return who[q] === o ? Math.min(best[q] - floor, best[q] - second[q]) : Math.min(second[q] - floor, second[q] - best[q]);
@@ -3326,6 +3328,11 @@
     // an alliance is named once. Few systems go without a name, unless
     // they are all it has. Where the name goes is worked out as it is
     // drawn: in 3D the systems move.
+    function middle(list) {
+      var x = 0, y = 0;
+      list.forEach(function (i) { x += wx(i); y += wy(i); });
+      return [x / list.length, y / list.length];
+    }
     function sovNames(land) {
       var f = land ? sovFields[sovKey(sovNPC)] : null, key = f ? "" : "names:" + sovKey(false);
       if (f ? f.names : sovFields[key]) return f ? f.names : sovFields[key];
@@ -3341,6 +3348,11 @@
         });
         var mine = Object.keys(at).map(function (p) { return at[p]; }).sort(function (p, q) { return q.sys.length - p.sys.length; });
         out = out.concat(mine.filter(function (h, n) { return h.sys.length >= least || (!n && all >= least); }));
+      });
+      // Land that bends around its middle is named at the system nearest it.
+      if (f) out.forEach(function (h) {
+        var m = middle(h.sys), far = function (i) { return Math.hypot(wx(i) - m[0], wy(i) - m[1]); };
+        if ("A" + h.a + "." + f.pieceAt(m[0], m[1], h.a) !== h.key) h.at = [h.sys.reduce(function (p, q) { return far(q) < far(p) ? q : p; })];
       });
       out.sort(function (p, q) { return q.sys.length - p.sys.length || p.a - q.a; });
       if (f) f.names = out; else sovFields[key] = out;
@@ -3521,11 +3533,10 @@
       if (layer === "sov") {
         var terr = sovView === "territory", land = terr && !V3;
         inPlaceFirst(sovNames(land), function (h) { return h.key; }, function (h) {
-          var x = 0, y = 0, n = h.sys.length, size = mode === "universe" ? (terr ? 14 : 11) : terr ? 15 : 12;
-          h.sys.forEach(function (i) { x += wx(i); y += wy(i); });
+          var m = middle(h.at || h.sys), size = mode === "universe" ? (terr ? 14 : 11) : terr ? 15 : 12;
           // On New Eden's land a name is as big as the holding.
-          if (land && mode === "universe") size = Math.max(11, Math.min(26, 10 + 0.8 * Math.sqrt(n)) * Math.min(1, cw / 800));
-          label(LY.alliances[h.a].name || "Alliance " + LY.alliances[h.a].id, x / n * k + ox, y / n * k + oy - (land ? size / 2 : 6), size, allianceColor(h.a), "700", false, h.key, fontDisplay);
+          if (land && mode === "universe") size = Math.max(11, Math.min(26, 10 + 0.8 * Math.sqrt(h.sys.length)) * Math.min(1, cw / 800));
+          label(LY.alliances[h.a].name || "Alliance " + LY.alliances[h.a].id, m[0] * k + ox, m[1] * k + oy - (land ? size / 2 : 6), size, allianceColor(h.a), "700", false, h.key, fontDisplay);
         });
       } else if (layer === "threat") {
         // A camp is named -- who, and how many kills -- once the

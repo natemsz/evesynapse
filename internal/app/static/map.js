@@ -2307,7 +2307,7 @@
       v3.anim = { t0: performance.now(), dur: still ? 1 : v3.fromProj ? 750 : 500, from: v3.t, to: 1 };
       F3 = null;
       sync3D();
-      hint(still ? "3D: drag to turn the view, Shift drag to pan." : "3D: drag to turn the view, Shift drag to pan. Left alone, it turns slowly.");
+      hint("3D: drag to turn the view, Shift drag to pan." + (spins ? " Left alone, it turns slowly." : ""));
       spinWake();
       if (layer === "zones") renderLegend();
       schedule();
@@ -2405,15 +2405,18 @@
     // a hidden tab.
     var SPIN_IDLE_MS = 6000, SPIN_TURN_MS = 120000;
     var spin = { on: false, last: 0, timer: 0 };
+    // Not over the game either (Axon's Map window and its site panel),
+    // where a map nobody is touching must cost nothing.
+    var spins = !still && !window.__axonPanel && !el.hasAttribute("data-map-home");
     function spinWake() {
       if (spin.on) { spin.on = false; v3.hold = null; v3.glide = null; syncURL(); }
       clearTimeout(spin.timer);
       spin.timer = 0;
-      if (v3.on && !still) spin.timer = setTimeout(spinStart, SPIN_IDLE_MS);
+      if (v3.on && spins) spin.timer = setTimeout(spinStart, SPIN_IDLE_MS);
     }
     function spinStart() {
       spin.timer = 0;
-      if (!el.isConnected || !v3.on || still || !V3) return;
+      if (!el.isConnected || !v3.on || !spins || !V3) return;
       if (v3.anim || gesture || document.hidden || solar.i >= 0) { spinWake(); return; }
       // Following kills, the spin turns about the kill showing.
       var p = TOUR.on && layer === "feed" && TOUR.cur ? TOUR.cur.s

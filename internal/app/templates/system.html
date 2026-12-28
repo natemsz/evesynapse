@@ -13,6 +13,7 @@
 {{end}}
 
 <section class="l-panel l-focus l-subject">
+  {{if .Map}}<div class="l-pic pl-map-pic" data-open-system-map><div data-system-map-still inert></div></div>{{end}}
   <div class="l-subject-id">
     <h1 class="h-with-action"><span class="gt">{{.Name}}</span><a class="h-action" href="/map/?system={{.SystemID}}" title="Open {{.Name}} on the universe map"><svg aria-hidden="true"><use href="#ico-map-mini"/></svg>Universe map</a></h1>
     <div class="l-cluster">
@@ -31,7 +32,7 @@
     </div>
     {{if .Map}}
     <div class="l-cluster">
-      <button class="btn small" type="button" data-open-system-map data-map-script="/static/systemmap.js?v={{$.AssetVersion}}"><svg class="pl-map-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><circle cx="8" cy="8" r="1.7"/><circle cx="8" cy="8" r="6.1"/><circle cx="12.3" cy="3.7" r="1.5" fill="currentColor" stroke="none"/></svg><span>System map</span></button>
+      <button class="btn small" type="button" data-open-system-map><svg class="pl-map-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><circle cx="8" cy="8" r="1.7"/><circle cx="8" cy="8" r="6.1"/><circle cx="12.3" cy="3.7" r="1.5" fill="currentColor" stroke="none"/></svg><span>System map</span></button>
     </div>
     {{end}}
   </div>
@@ -173,7 +174,7 @@
       <h2 id="system-map-title">{{.Name}} map</h2>
       <button class="modal-close" type="button" data-close-modal aria-label="Close">×</button>
     </div>
-    <div data-system-map="{{.Map}}"><p class="pl-empty" role="status">Loading the map…</p></div>
+    <div data-system-map="{{.Map}}" data-map-script="/static/systemmap.js?v={{$.AssetVersion}}"><p class="pl-empty" role="status">Loading the map…</p></div>
   </section>
 </div>
 {{end}}

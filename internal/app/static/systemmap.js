@@ -71,12 +71,12 @@
     }
     const rings = [0.2, 0.5, 1, 2, 5, 10, 20, 40, 80, 160].filter(r => r < edge);
     const strip = mk('div', 'sm-strip'), choice = mk('div', 'sm-choice'); strip.setAttribute('role', 'status'); choice.hidden = true;
-    const bar = mk('div', 'sm-bar'), seg = mk('div', 'l-seg'), fit = mk('button', 'btn btn-quiet small sm-reset', 'Reset view'); fit.type = 'button';
-    const modes = [['flat', 'Flat'], ['3d', '3D']].map(([k, t]) => { const b = mk('button', k === view ? 'on' : '', t); b.type = 'button'; b.setAttribute('aria-pressed', k === view); b.onclick = () => turn(k); seg.append(b); return [k, b]; });
-    const zooms = [['Zoom out', '\u2212', 1 / 1.5], ['Zoom in', '+', 1.5]].map(([l, t, f]) => { const b = mk('button', 'btn btn-quiet small sm-zoom', t); b.type = 'button'; b.setAttribute('aria-label', l); b.onclick = () => zoomBy(f); return b; });
-    const side = mk('button', 'btn btn-quiet small sm-side', 'Side view'); side.type = 'button';
+    const bar = mk('div', 'sm-bar'), seg = mk('div', 'l-seg'), fit = mk('button', 'btn btn-quiet sm-reset', 'Reset view'); fit.type = 'button';
+    const modes = [['flat', '2D'], ['3d', '3D']].map(([k, t]) => { const b = mk('button', k === view ? 'on' : '', t); b.type = 'button'; b.setAttribute('aria-pressed', k === view); b.onclick = () => turn(k); seg.append(b); return [k, b]; });
+    const zooms = [['Zoom out', '\u2212', 1 / 1.5], ['Zoom in', '+', 1.5]].map(([l, t, f]) => { const b = mk('button', 'btn btn-quiet sm-zoom', t); b.type = 'button'; b.setAttribute('aria-label', l); b.onclick = () => zoomBy(f); return b; });
+    const side = mk('button', 'btn btn-quiet sm-side', 'Side view'); side.type = 'button';
     side.onclick = () => { settle(); glide(whole(yaw, pitch ? 0 : VIEW3D.pitch)); };
-    const move = mk('button', 'btn btn-quiet small sm-move', 'Move'); move.type = 'button';
+    const move = mk('button', 'btn btn-quiet sm-move', 'Move'); move.type = 'button';
     move.onclick = () => { moving = !moving; press(); say(); redraw(); };
     bar.append(fit, ...zooms, move, side, seg); plot.append(pad, choice); root.append(...(small ? [plot] : [bar, plot, strip])); root.tabIndex = -1; host.append(root); // a press on the map gives it the keys
 

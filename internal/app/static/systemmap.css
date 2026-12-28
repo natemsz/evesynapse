@@ -14,6 +14,7 @@
 .sm-mark { position: absolute; top: -1rem; left: -1rem; width: 2rem; height: 2rem; outline: none; pointer-events: none; }
 .sm-bar { position: absolute; z-index: 1; top: var(--space-2); right: var(--space-2); display: flex; align-items: center; gap: var(--space-2); }
 .sm-bar .l-seg button { padding: 0.35rem 0.8rem; }
+@media (hover: none), (pointer: coarse) { .sm-bar { --control-h: 2.5rem; } }
 :is(.sm-move, .sm-side)[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 /* What a scan from here shows. The map is round, so on a wide screen the
    words have a corner; on a phone they get a strip of fixed height. */

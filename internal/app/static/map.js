@@ -97,23 +97,21 @@
   }
   // System names are rationed by zoom tier, f the multiple of
   // the fit zoom: at 0 the region names are the picture and no
-  // system is named; at 1 a few regions fill the view and only
-  // the prominent systems in view are named, capped so the tier
+  // system is named; at 1 a few regions fill the view and names keep
+  // apart (labelRoom), the prominent systems first, so the tier
   // stays readable however dense the cluster; at 2 a single
   // region or less fills the view and every system in view is
   // named. A pure function of the view's scale: the tier changes
   // with the same redraw that settles the picture, never mid-way
   // through a separate pass.
-  var LABEL_MID_CAP = 120;
   function labelTier(f) {
     return f <= 6 ? 0 : f <= 24 ? 1 : 2;
   }
-  // midTierLabels picks the middle tier's names: the candidates
-  // arrive in label precedence order (best first), so the cap
-  // simply keeps the front of the line.
-  function midTierLabels(cands, cap) {
-    return cands.length > cap ? cands.slice(0, cap) : cands;
-  }
+  // labelRoom is the clear space, in pixels, a system's name keeps on
+  // each side in the middle tier: wide where the tier starts, none where
+  // it ends. The zoom alone sets it, so the same names win wherever the
+  // view is dragged.
+  function labelRoom(f) { return Math.max(0, 26 * (1 - Math.log(f / 6) / Math.log(4))); }
   // boxesOverlap is the label collision rule: the box x, y, w, h
   // against a placed box [x, y, w, h]. Edges that merely touch
   // do not collide.
@@ -1469,7 +1467,13 @@
       if (webgl) {
         var under = root.createElement("canvas"), pen = window.MapGL && window.MapGL(under, function () { drawWith(false); }, schedule);
         if (webglPref) webglPref.checked = !!pen;
-        if (!pen) return;
+        if (!pen) {
+          if (webglPref) {
+            webglPref.disabled = true;
+            webglPref.closest("label").nextElementSibling.textContent = "Not available here: this browser has no fast graphics for it, so the map draws on a canvas.";
+          }
+          return;
+        }
         under.className = "map-face";
         canvas.before(under);
         canvas.width = canvas.height = 1;
@@ -1751,12 +1755,15 @@
     // names already showing hold their places and no new ones come in:
     // systems slide past each other as it turns, and in crowded space
     // names would otherwise win and lose their room frame to frame.
-    var LABEL_HOLD_PAD = -8, labelTurn = { yaw: NaN, pitch: NaN };
+    var LABEL_HOLD_PAD = -8, BEYOND = 200, labelTurn = { yaw: NaN, pitch: NaN };
     function drawLabels(k, ox, oy, r) {
       var nextShown = {}, queue = [];
       var turning = !!V3 && (v3.yaw !== labelTurn.yaw || v3.pitch !== labelTurn.pitch);
       // Once the turn stops, names that came to overlap are sorted out.
       if (turning) settleNames(1);
+      // The depth slices follow what is in view, so in 3D a name showing
+      // also stays when a pan puts its system in the unnamed last slice.
+      var stays = turning || !!V3 && D3.on && !D3.reach;
       labelTurn.yaw = V3 ? v3.yaw : NaN;
       labelTurn.pitch = V3 ? v3.pitch : NaN;
       // Items in priority order; the passes do the rest. slice, when
@@ -1768,7 +1775,7 @@
         for (var i = 0; i < items.length; i++) {
           var b = deep ? slice(items[i]) : 0;
           var held = LIT && holds && holds(items[i]), a = deep ? 0.3 + 0.7 * sliceFade(b) : 1;
-          if (b === BACK3 && !held && !(turning && shownLabels[key(items[i])])) continue;
+          if (b === BACK3 && !held && !(stays && shownLabels[key(items[i])])) continue;
           if (LIT && holds) a = held ? a + (1 - a) * LIT.q : a * (1 - 0.8 * LIT.q);
           ctx.globalAlpha = base * a;
           fn(items[i]);
@@ -1780,21 +1787,23 @@
       // cells, whose edges a gliding name keeps crossing) means a pair
       // of names moving apart or together changes once, not back and
       // forth.
-      var BUCKET = 96, buckets = {};
-      function claim(x, y, w, h) {
-        if (x < -12 || y < -12 || x + w > cw + 12 || y + h > ch + 12) return false;
-        var bx0 = Math.floor(x / BUCKET), by0 = Math.floor(y / BUCKET), bx1 = Math.floor((x + w) / BUCKET), by1 = Math.floor((y + h) / BUCKET);
-        var a, b, list, n, o;
-        for (b = by0; b <= by1; b++) for (a = bx0; a <= bx1; a++) {
-          list = buckets[a + "," + b];
-          if (!list) continue;
-          for (n = 0; n < list.length; n++) {
-            o = list[n];
-            if (boxesOverlap(x, y, w, h, o)) return false;
-          }
+      var BUCKET = 96, buckets = new Map();
+      function within(x, y, w, h, by) { return x >= -by && y >= -by && x + w <= cw + by && y + h <= ch + by; }
+      function bucket(v) { return Math.floor(v / BUCKET); }
+      function free(x, y, w, h) {
+        for (var b = bucket(y), by = bucket(y + h), ax = bucket(x + w); b <= by; b++) for (var a = bucket(x); a <= ax; a++) {
+          var list = buckets.get(a * 1000 + b);
+          for (var n = list ? list.length : 0; n--;) if (boxesOverlap(x, y, w, h, list[n])) return false;
         }
-        var box = [x, y, w, h];
-        for (b = by0; b <= by1; b++) for (a = bx0; a <= bx1; a++) (buckets[a + "," + b] = buckets[a + "," + b] || []).push(box);
+        return true;
+      }
+      function claim(x, y, w, h, room) {
+        x -= room; y -= room; w += 2 * room; h += 2 * room;
+        if (!free(x, y, w, h)) return false;
+        for (var b = bucket(y), by = bucket(y + h), ax = bucket(x + w); b <= by; b++) for (var a = bucket(x); a <= ax; a++) {
+          var at = a * 1000 + b, list = buckets.get(at);
+          if (list) list.push([x, y, w, h]); else buckets.set(at, [[x, y, w, h]]);
+        }
         return true;
       }
       // label queues a name; placed, when given, is told its box.
@@ -1812,7 +1821,9 @@
         // so two names at the edge of touching don't trade places.
         if (turning && q.pass > 1 && !q.shown) return;
         var pad = q.shown ? (turning ? Math.max(LABEL_HOLD_PAD, 1 - Math.min(w, q.size) / 2) : -2) : 4;
-        if (!claim(lx - pad, ly - pad, w + 2 * pad, q.size + 2 * pad) && !q.force) return;
+        var inside = within(lx - pad, ly - pad, w + 2 * pad, q.size + 2 * pad, 12);
+        if (!(inside || q.beyond) || !claim(lx - pad, ly - pad, w + 2 * pad, q.size + 2 * pad, turning ? 0 : q.room || 0)) { if (!q.force) return; }
+        else if (!inside) return true;
         if (q.key) nextShown[q.key] = 1;
         ctx.globalAlpha = q.alpha;
         if (V3 && ctx === plain) labelSprite(q, w, lx, ly);
@@ -1863,10 +1874,12 @@
       // placeOr: a name with other heights to try (or) takes the first
       // that is free.
       function placeOr(q) { return place(q) || (q.or || []).some(function (y) { q.y = y; return place(q); }); }
-      function placeAll() {
+      // fresh, when given, places the new system names itself, last of the new.
+      function placeAll(fresh) {
         for (var pass = 0; pass < 4; pass++) {
           for (var n = 0; n < queue.length; n++) if (queue[n].pass === pass) placeOr(queue[n]);
           if (!pass) placeHovered();
+          if (pass === 2 && fresh) fresh();
         }
         ctx.globalAlpha = 1;
         queue = [];
@@ -1923,21 +1936,25 @@
         intelLabels(k, ox, oy, label, inPlaceFirst);
         dataLabels(k, ox, oy, label, inPlaceFirst);
         // System names by zoom tier (labelTier): none while the
-        // region names are the picture, the prominent few in view
+        // region names are the picture, those with room around them
         // once it opens up, every system in view once a single
         // region fills it. Candidates queue in precedence order,
         // so the collision placement below keeps the best names.
-        var ltier = labelTier(f), S3l = sel3();
-        if (ltier > 0) {
-          var vis = [];
-          for (var o = 0; o < G.n; o++) {
-            i = G.prio[o];
-            // While the view turns, a name showing stays (labelTurn).
-            if (turning && shownLabels["s" + i]) {
-              var hx = wx(i) * k + ox, hy = wy(i) * k + oy;
-              if (hx >= 0 && hy >= 0 && hx <= cw && hy <= ch) vis.push(i);
-              continue;
-            }
+        var ltier = labelTier(f), S3l = sel3(), room = labelRoom(f), kept = [], fresh = [];
+        var nameAll = function (list) {
+          inPlaceFirst(list, function (i) { return "s" + i; }, function (i) {
+            var q = label(S.n[i], wx(i) * k + ox, wy(i) * k + oy + r + 3, 11, colors.labelDim, null, false, "s" + i);
+            q.room = room;
+            q.beyond = true;
+          }, function (i) { return D3.band[i]; }, function (i) { return LIT.inside[i]; });
+        };
+        for (var o = 0; ltier && o < G.n; o++) {
+          i = G.prio[o];
+          // Those just out of view take their places too, unseen, so that a
+          // drag never brings in a lesser name first, to keep the place.
+          if (!within(wx(i) * k + ox, wy(i) * k + oy, 0, 0, BEYOND)) continue;
+          var was = shownLabels["s" + i];
+          if (!(was && stays)) {
             // Around a jump route in 3D only the stops, the systems that
             // could stand in for them and those inside a bubble are named.
             if (F3l && F3l.tier[i] < 2 && !(B3 && B3.inside[i])) continue;
@@ -1945,15 +1962,21 @@
             // neither, all but the farthest depth slice; around a reach
             // the near half (NEAR3).
             if (!F3l && V3 && (S3l ? S3l.tier[i] < 2 : D3 && D3.band[i] > (D3.reach ? NEAR3 : BACK3 - 1))) continue;
-            var sx = wx(i) * k + ox, sy = wy(i) * k + oy;
-            if (sx >= 0 && sy >= 0 && sx <= cw && sy <= ch) vis.push(i);
           }
-          if (ltier === 1) vis = midTierLabels(vis, LABEL_MID_CAP * Math.max(1, cw * ch / (PAGE_STAGE[0] * PAGE_STAGE[1])));
-          inPlaceFirst(vis, function (i) { return "s" + i; }, function (i) {
-            label(S.n[i], wx(i) * k + ox, wy(i) * k + oy + r + 3, 11, colors.labelDim, null, false, "s" + i);
-          }, function (i) { return D3.band[i]; }, function (i) { return LIT.inside[i]; });
+          (was ? kept : fresh).push(i);
         }
-        placeAll();
+        nameAll(kept);
+        // Most of the new ones have no room for even the shortest name: that
+        // is told before anything is made of them.
+        var side = room + 10, tall = 2 * room + 19;
+        placeAll(!turning && function () {
+          fresh.forEach(function (i) {
+            if (!free(wx(i) * k + ox - side, wy(i) * k + oy + r - 1 - room, 2 * side, tall)) return;
+            var at = queue.length;
+            nameAll([i]);
+            if (queue.length > at) placeOr(queue[at]);
+          });
+        });
         return;
       }
 
@@ -2448,7 +2471,9 @@
       if (layer === "zones") renderLegend();
       schedule();
     }
+    // A region's tactical view is 2D only.
     function toggle3D() {
+      if (mode !== "universe") return;
       if (!zoomTactical) try { window.localStorage.setItem(UNIVERSE_3D_KEY, v3.on ? "0" : "1"); } catch (e) { /* private mode */ }
       if (v3.on) exit3D(); else enter3D();
     }
@@ -4528,6 +4553,7 @@
       // A region's tactical view is its own 2D layout. New Eden in 3D
       // comes back after it, unless zooming keeps to 2D.
       if (v3.on) v3.back = !zoomTactical;
+      v3.pending = false;
       exit3D(true);
       stopMotion();
       mode = "region";
@@ -7546,7 +7572,7 @@
 
   // Exposed for the node tests only (jstest/map_test.js).
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { bridgeZone: bridgeZone, orbit3: orbit3, swapStops: swapStops, secRounded: secRounded, secTier: secTier, secText: secText, gateClass: gateClass, gateBatch: gateBatch, prepare: prepare, regionLabelAlpha: regionLabelAlpha, labelTier: labelTier, midTierLabels: midTierLabels, boxesOverlap: boxesOverlap, LABEL_MID_CAP: LABEL_MID_CAP, wheelZoomFactor: wheelZoomFactor, pickReach: pickReach, pickScore: pickScore, routeFitScale: routeFitScale, formatView: formatView, parseView: parseView, viewFits: viewFits, sovPalette: sovPalette, territoryField: territoryField, territoryPieces: territoryPieces, territoryLoops: territoryLoops,
+    module.exports = { bridgeZone: bridgeZone, orbit3: orbit3, swapStops: swapStops, secRounded: secRounded, secTier: secTier, secText: secText, gateClass: gateClass, gateBatch: gateBatch, prepare: prepare, regionLabelAlpha: regionLabelAlpha, labelTier: labelTier, boxesOverlap: boxesOverlap, wheelZoomFactor: wheelZoomFactor, pickReach: pickReach, pickScore: pickScore, routeFitScale: routeFitScale, formatView: formatView, parseView: parseView, viewFits: viewFits, sovPalette: sovPalette, territoryField: territoryField, territoryPieces: territoryPieces, territoryLoops: territoryLoops,
       frameX: frameX, frameY: frameY, sovFieldKey: sovFieldKey, resolveProj: resolveProj, PROJ_PREF_KEY: PROJ_PREF_KEY,
       joinLayers: joinLayers, heatT: heatT, allianceHue: allianceHue, threatLevel: threatLevel,
       routeCost: routeCost, planRoute: planRoute, planTrip: planTrip, pointsAt: pointsAt, tripCosts: tripCosts, bestOrder: bestOrder, avoidMask: avoidMask, avoidCost: avoidCost, routeSummary: routeSummary, joinIntel: joinIntel,

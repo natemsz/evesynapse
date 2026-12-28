@@ -122,15 +122,6 @@ test("system names are rationed by zoom tier", () => {
   assert.strictEqual(map.labelTier(60), 2, "the deepest universe zoom");
 });
 
-test("the middle tier names the front of the precedence line, capped", () => {
-  const line = Array.from({ length: 300 }, (_, i) => i);
-  const picked = map.midTierLabels(line, map.LABEL_MID_CAP);
-  assert.strictEqual(picked.length, 120, "the cap is the tier's bound");
-  assert.deepStrictEqual(picked, line.slice(0, 120), "best first, order kept");
-  assert.deepStrictEqual(map.midTierLabels([5, 4], map.LABEL_MID_CAP), [5, 4],
-    "under the cap the line passes through");
-});
-
 test("label collision: greedy in precedence order, touching is not overlap", () => {
   assert.strictEqual(map.boxesOverlap(0, 0, 50, 10, [25, 5, 50, 10]), true, "crossing boxes collide");
   assert.strictEqual(map.boxesOverlap(0, 0, 50, 10, [10, 2, 10, 4]), true, "a box inside another collides");

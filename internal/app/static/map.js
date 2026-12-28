@@ -3519,7 +3519,7 @@
       if (!LY) return;
       if (layer === "sov") {
         inPlaceFirst(sovNames(), function (h) { return h.key; }, function (h) {
-          var land = sovView === "territory", size = mode !== "universe" ? (land ? 15 : 12) : land ? Math.min(26, 10 + 0.8 * Math.sqrt(h.c)) : 11;
+          var land = sovView === "territory", size = mode !== "universe" ? (land ? 15 : 12) : land ? Math.max(11, Math.min(26, 10 + 0.8 * Math.sqrt(h.c)) * Math.min(1, cw / 800)) : 11;
           label(LY.alliances[h.a].name || "Alliance " + LY.alliances[h.a].id, h.x * k + ox, h.y * k + oy - size / 2, size, allianceColor(h.a), "700", false, h.key, fontDisplay);
         });
       } else if (layer === "threat") {

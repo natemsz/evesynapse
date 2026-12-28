@@ -117,9 +117,6 @@
 .pl-map-pic + .l-subject-id { --l-id-at: start; }
 .pl-map-pic > div { place-self: start; width: 250%; height: 250%; transform: scale(0.4); transform-origin: 0 0; }
 .pl-map-pic .sm-plot { height: calc(2.5 * var(--l-pic)); min-height: 0; border: 0; background: none; }
-.pl-map-pic svg { padding: 0; }
-.pl-map-pic .sm-orbit { stroke-width: 2; }
-.pl-map-pic :is(.sm-bar, .sm-strip, .sm-labels) { display: none; }
 @container page (max-width: 40rem) {
   .pl-map-pic { display: none; }
 }

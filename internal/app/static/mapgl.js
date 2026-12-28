@@ -12,10 +12,13 @@
  *
  * The pen knows the calls the map uses, no more. null when WebGL would
  * be slow or is missing: the map then keeps its canvas.
+ *
+ * With bodies, for the map of a solar system (systemmap.js), it also
+ * draws planets and suns, which a canvas cannot: ball and sun.
  */
 (() => {
   'use strict';
-  const DISC = 0, RING = 1, LINE = 2, PIC = 3, GLASS = 4, BOX = 5; // GLASS: a disc filled from a picture
+  const DISC = 0, RING = 1, LINE = 2, PIC = 3, GLASS = 4, BOX = 5, BALL = 6, SUN = 7; // GLASS: a disc filled from a picture
   const SOLID = 8, EDGE = 16; // a shape in two parts, see shape()
   const SIZE = 12, ATLAS = 2048, PAD = 2, TAU = Math.PI * 2, REST = 120; // ms a name keeps its size before it is painted at it
 
@@ -73,7 +76,7 @@
     }`;
   // cover is how much of a pixel something d from its middle and w wide
   // each way takes up, right for lines thinner than a pixel too.
-  const FRAGMENT = `#version 300 es
+  const FRAGMENT = bodies => `#version 300 es
     precision highp float;
     in vec2 at;
     flat in vec4 g, h, color;
@@ -86,6 +89,7 @@
       float p = mod(s, h.x + h.y);
       return p < h.x ? clamp(min(p, h.x - p) + .5, 0., 1.) : clamp(.5 - min(p - h.x, h.x + h.y - p), 0., 1.);
     }
+    ${bodies ? BODIES : ''}
     void main() {
       int k = kind & 7;
       float a;
@@ -102,12 +106,81 @@
       } else if (k == ${PIC}) {
         a = 1.;
         c = texture(sheet, mix(h.xy, h.zw, at)) * color.a;
+        ${bodies ? `} else if (k == ${BALL}) { c = ball(); a = 1.; } else if (k == ${SUN}) { c = sun(); a = 1.;` : ''}
       } else {
         a = clamp(g.z - length(at) + .5, 0., 1.);
         if (k == ${GLASS}) c = texture(sheet, mix(h.xy, h.zw, at / g.z * .5 + .5)) * color.a;
       }
       if (a <= 0. || (kind & ${SOLID}) > 0 && a < .999 || (kind & ${EDGE}) > 0 && a >= .999) discard;
       o = c * a;
+    }`;
+
+  // Planets in the colors and with the marks of the game's own art, lit by
+  // their sun, and the sun. The marks come in with size: a planet of a few
+  // pixels is its color (ink), light and shadow. For a ball how is the light
+  // (its angle on the screen and how far it comes from the front) and the
+  // view (yaw, pitch); the kind and a seed are in g.w.
+  const BODIES = `
+    const vec3 LOW[9] = vec3[9](vec3(.13,.29,.45), vec3(.50,.68,.76), vec3(.52,.45,.34), vec3(.05,.17,.38), vec3(.10,.06,.05), vec3(.42,.24,.09), vec3(.22,.31,.37), vec3(.02,.05,.08), vec3(.15,.12,.12));
+    const vec3 HIGH[9] = vec3[9](vec3(.36,.46,.22), vec3(.86,.94,.97), vec3(.86,.78,.62), vec3(.16,.42,.70), vec3(.30,.14,.09), vec3(.82,.56,.27), vec3(.58,.68,.73), vec3(.06,.16,.23), vec3(.36,.29,.27));
+    float grain(vec3 p) { p = fract(p * .3183099 + .1) * 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float noise(vec3 p) {
+      vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+      return mix(mix(mix(grain(i), grain(i + vec3(1,0,0)), f.x), mix(grain(i + vec3(0,1,0)), grain(i + vec3(1,1,0)), f.x), f.y),
+                 mix(mix(grain(i + vec3(0,0,1)), grain(i + vec3(1,0,1)), f.x), mix(grain(i + vec3(0,1,1)), grain(i + vec3(1,1,1)), f.x), f.y), f.z);
+    }
+    float cloud(vec3 p) { return noise(p) * .55 + noise(p * 2.1 + 3.) * .28 + noise(p * 4.3 + 7.) * .17; }
+    // From the screen to the body's own axes: the way back through place().
+    vec3 turned(vec3 v, float yaw, float pitch) {
+      float s = sin(pitch), c = cos(pitch), y = v.y * s - v.z * c;
+      return vec3(v.x * cos(yaw) + y * sin(yaw), v.y * c + v.z * s, y * cos(yaw) - v.x * sin(yaw));
+    }
+    float vein(float v, float w) { return 1. - smoothstep(0., w, abs(v - .5)); }
+    // The ground at p, and in a what shines by itself.
+    vec4 ground(int type, vec3 p, float seed) {
+      vec3 q = p + seed * 19.;
+      float a = cloud(q * 1.9), b = cloud(q * 3.6 + a * 2.), glow = 0.;
+      vec3 low = LOW[type], high = HIGH[type], c = mix(low, high, b);
+      if (type == 0) { // sea and land under clouds, with ice at the poles
+        c = mix(mix(low, high, smoothstep(.47, .53, a)), vec3(.9), max(smoothstep(.56, .74, b) * .75, smoothstep(.76, .88, abs(p.y))));
+      } else if (type == 1) c = mix(c, low * .7, vein(a, .03) * .8); // cracks
+      else if (type == 2) c = mix(low, high, .5 + .5 * sin(p.y * 12. + (a - .5) * 2.5)); // bands
+      else if (type == 3) c = mix(c, vec3(.85), smoothstep(.58, .8, b) * .6); // sea and thin cloud
+      else if (type == 4) { glow = vein(b, .07) * smoothstep(.36, .56, a); c = mix(c, vec3(1., .47, .10), glow); }
+      else if (type == 6) c = mix(low, high, cloud(vec3(q.x, q.y * 2.6, q.z) * 2. + a * 3.)) ; // winds
+      else if (type == 7) { glow = smoothstep(.50, .64, b); c = mix(c, vec3(.16, .78, 1.), glow); }
+      else if (type == 8) { glow = vein(b, .035); c = mix(c, vec3(.95, .22, .10), glow); }
+      return vec4(c, glow);
+    }
+    vec4 ball() {
+      int type = int(g.w);
+      float seed = fract(g.w), r = g.z, l = length(at);
+      if (type == 8) r *= 1. - .22 * smoothstep(.52, .62, noise(vec3(at / max(l, 1e-3) * 2.3, seed * 19.))); // its broken edge
+      vec3 light = vec3(vec2(cos(h.x), sin(h.x)) * sqrt(max(0., 1. - h.y * h.y)), h.y), mean = color.rgb / max(color.a, 1e-3);
+      vec2 e = vec2(at.x, -at.y) / g.z;
+      vec3 n = vec3(e, sqrt(max(0., 1. - dot(e, e))));
+      float fine = smoothstep(6., 18., g.z), day = smoothstep(-.3, .65, dot(n, light));
+      vec4 s = ground(type, turned(n, h.z, h.w), seed);
+      vec3 c = mix(mean, s.rgb, fine) * mix(mix(.34, .10, fine), 1.12, day) * (.7 + .3 * n.z);
+      c = mix(c, s.rgb, s.a * fine * .8);
+      float air = type == 4 || type >= 7 ? 0. : 1.;
+      c += vec3(.55, .75, 1.) * pow(1. - n.z, 3.) * day * mix(.15, .55, air * fine);
+      float body = clamp(r - l + .5, 0., 1.), haze = air * fine * (1. - body) * exp(-max(0., l - r) / (r * .045)) * .55 * smoothstep(-.1, .7, dot(normalize(vec3(e, .001)), light));
+      return vec4(c * body + vec3(.55, .75, 1.) * haze, body + haze * .6) * color.a;
+    }
+    // h.x is 1 for the disc and 0 for the light around it.
+    vec4 sun() {
+      float r = g.z, l = length(at), body = clamp(r - l + .5, 0., 1.);
+      vec3 tint = color.rgb / max(color.a, 1e-3);
+      if (h.x > 0.) {
+        vec2 e = vec2(at.x, -at.y) / r;
+        float z = sqrt(max(0., 1. - dot(e, e))), fine = smoothstep(8., 24., r), b = cloud(turned(vec3(e, z), h.y, h.z) * 6.);
+        vec3 c = mix(mix(tint, vec3(1), .25 + .5 * z * z), tint * (.55 + .9 * b) + .25 * smoothstep(.55, .75, b), fine * .8);
+        return vec4(min(mix(c, mix(tint, vec3(1), .7), pow(1. - z, 2.) * fine), 1.), 1) * body * color.a;
+      }
+      float out_ = max(0., l - r) / r, end = 1. - smoothstep(.55, 1., l / (r + m)), rays = .7 + .6 * noise(vec3(at / max(l, 1e-3) * 5., g.w * 19.));
+      float a = (exp(-out_ * 5.) * .6 + exp(-out_ * 1.1) * .22 * rays) * end;
+      return vec4(mix(tint, vec3(1), .35 * exp(-out_ * 6.)), 1) * a * color.a;
     }`;
 
   // A path keeps its circles, lines and boxes apart, as they are drawn apart.
@@ -141,7 +214,7 @@
 
   const STATE = { globalAlpha: 1, globalCompositeOperation: 'source-over', fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, lineCap: 'butt', lineJoin: 'miter', font: '10px sans-serif', textAlign: 'start', textBaseline: 'alphabetic', dash: [], k: 1, dx: 0, dy: 0 };
 
-  window.MapGL = (canvas, lost, again) => {
+  window.MapGL = (canvas, lost, again, bodies) => {
     const gl = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: true, powerPreference: 'default', failIfMajorPerformanceCaveat: true });
     if (!gl) return null;
     const free = () => gl.getExtension('WEBGL_lose_context')?.loseContext();
@@ -149,7 +222,7 @@
     const chip = gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
     if (/swiftshader|llvmpipe|softpipe|basic render/i.test(chip)) { free(); return null; }
     const program = gl.createProgram();
-    for (const [type, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(program, s); }
+    for (const [type, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT(bodies)]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(program, s); }
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { free(); return null; }
     gl.useProgram(program);
@@ -189,7 +262,7 @@
     // room: a free place on the sheet, w by h.
     function room(w, h) {
       if (cx + w > ATLAS) { cx = 0; cy += ch; ch = 0; }
-      if (cy + h > ATLAS) { flush(); placed = new Map(); newest = new Map(); round++; cx = cy = ch = 0; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, ATLAS, ATLAS); }
+      if (cy + h > ATLAS) { flush(); placed = new Map(); newest = new Map(); asked.clear(); round++; cx = cy = ch = 0; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, ATLAS, ATLAS); }
       const at = [cx, cy, w, h]; cx += w; ch = Math.max(ch, h); fresh.push(at);
       return at;
     }
@@ -323,6 +396,11 @@
         if (!p) { if (big.length > 2) gl.deleteTexture(big.shift().texture); big.push(p = { img, texture: texture() }); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); }
         gl.bindTexture(gl.TEXTURE_2D, p.texture); put(PIC, ...at, 0, 0, 1, 1, color, 0); flush(); gl.bindTexture(gl.TEXTURE_2D, sheetTexture);
       },
+      // A planet: its kind (0 to 8), a seed from 0 to 1, the way the light comes
+      // from and the view's turn; its color is fillStyle.
+      ball(x, y, r, kind, seed, [lx, ly, lz], yaw, pitch) { this.blend(); const { k, dx, dy } = this; put(BALL, x * k + dx, y * k + dy, r * k, kind + seed * 0.99, Math.atan2(ly, lx), lz, yaw, pitch, ink(this.fillStyle, this.globalAlpha), r * k * 0.2); },
+      // The disc of a sun, or with reach the light around it, that far out.
+      sun(x, y, r, seed, yaw, pitch, reach = 0) { this.blend(); const { k, dx, dy } = this; put(SUN, x * k + dx, y * k + dy, r * k, seed, reach ? 0 : 1, yaw, pitch, 0, ink(this.fillStyle, this.globalAlpha), reach * k); },
       done() { flush(); clearTimeout(timer); if (rough) timer = setTimeout(again, Math.max(0, last + REST + 1 - performance.now())); else asked.clear(); },
       // Gives the chip its memory back now, not when the page is cleaned up.
       close() { clearTimeout(timer); canvas.removeEventListener('webglcontextlost', lost); free(); },

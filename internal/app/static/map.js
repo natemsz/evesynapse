@@ -4496,6 +4496,7 @@
       solar.want = -1;
       if (solar.i < 0) return;
       solar.i = -1;
+      solar.map.close();
       solar.map = null;
       solarBox.hidden = true;
       solarBox.textContent = "";
@@ -7324,6 +7325,7 @@
       webglPref.addEventListener("change", function () {
         try { localStorage.setItem(RENDERER_KEY, webglPref.checked ? "webgl" : "canvas"); } catch (e) { /* private mode */ }
         drawWith(webglPref.checked);
+        if (solar.map) solar.map.drawWith(webglPref.checked);
       });
     }
     drawWith(webglOn);

@@ -3,41 +3,18 @@
 .sm { position: relative; container-type: inline-size; }
 .sm:focus { outline: none; }
 .sm-plot { position: relative; height: min(35rem, 100cqw, 100dvh - 15rem); min-height: 16rem; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--map-space); }
-.sm-plot svg { display: block; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
-.sm-plot svg.is-over { cursor: pointer !important; }
+/* What the drawing (systemmap.js) reads. */
+.sm-plot { --sm-line: #fff; --sm-orbit: #cfd8e6; --sm-name: #eef1f6; --sm-quiet: rgb(255 255 255 / 0.66); --sm-station: #aeb8c4; --sm-ground: var(--sch-ground, #070504); font: var(--fs-sm) var(--font-body); }
+.sm-face, .sm-pad { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sm-face { pointer-events: none; }
+.sm-pad { overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.sm-pad.is-over { cursor: pointer; }
+/* A celestial for the keyboard and for screen readers. The drawing shows it,
+   and its focus. */
+.sm-mark { position: absolute; top: -1rem; left: -1rem; width: 2rem; height: 2rem; outline: none; pointer-events: none; }
 .sm-bar { position: absolute; z-index: 1; top: var(--space-2); right: var(--space-2); display: flex; align-items: center; gap: var(--space-2); }
 .sm-bar .l-seg button { padding: 0.35rem 0.8rem; }
 :is(.sm-move, .sm-side)[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
-/* The plane the planets go around in, for the eye to hold on to in 3D. What
-   is dashed is seen from below it, or hangs under it. */
-.sm-ring { fill: none; stroke: #fff; stroke-opacity: 0.08; }
-.is-under > .sm-ring { stroke-dasharray: 3 6; }
-.sm-au { fill: #fff; fill-opacity: 0.42; font: var(--fs-2xs) var(--font-num); text-anchor: middle; }
-.sm-au.is-scan { fill: var(--accent); fill-opacity: 1; }
-.sm-orbit { fill: none; stroke: #cfd8e6; stroke-linecap: round; }
-.sm-drop { stroke: #fff; stroke-opacity: 0.24; }
-.sm-drop.is-under { stroke-dasharray: 3 3; }
-.sm-foot { fill: var(--c); fill-opacity: 0.75; }
-.sm-ball { stroke: var(--accent); stroke-opacity: 0.5; }
-.sm-globe { fill: none; stroke: var(--accent); stroke-opacity: 0.24; }
-.sm-globe.is-far { stroke-opacity: 0.08; }
-.sm-reach { fill: var(--accent); stroke: var(--accent); stroke-opacity: 0.4; stroke-dasharray: 3 5; }
-.sm-mark { outline: none; transition: opacity 0.15s; }
-.sm-mark.is-gate .sm-body { fill: var(--sch-ground, #070504); stroke: var(--c); stroke-width: 1.8; }
-.sm-dot { fill: var(--c); }
-.sm-station { fill: #e9edf2; stroke: var(--sch-ground, #070504); }
-.sm-halo { fill: none; stroke: none; }
-.sm-mark:focus-visible .sm-halo { stroke: var(--accent); stroke-width: 2; }
-.sm-mark.is-out .sm-body { fill: var(--sch-ground, #070504); stroke: var(--c); stroke-opacity: 0.55; stroke-width: 1.2; }
-.sm-mark.is-out :is(.sm-station, .sm-dot) { opacity: 0.3; }
-.sm-mark.is-from .sm-halo { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 3 3; }
-.sm-mark.is-pinned .sm-halo { stroke-dasharray: none; }
-.sm-labels { pointer-events: none; font-size: var(--fs-sm); }
-.sm-label { dominant-baseline: central; paint-order: stroke; stroke: var(--sch-ground, #070504); stroke-width: 3.5px; stroke-linejoin: round; font-family: var(--font-body); }
-.sm-n { fill: #eef1f6; }
-.is-planet > .sm-n { fill: #fff; fill-opacity: 0.66; font-size: var(--fs-rel-small); }
-.sm-d { fill: #fff; fill-opacity: 0.6; font-size: var(--fs-rel-small); font-family: var(--font-num); }
-.sm-label.is-out { opacity: 0.42; }
 /* What a scan from here shows. The map is round, so on a wide screen the
    words have a corner; on a phone they get a strip of fixed height. */
 .sm-strip { display: grid; align-content: start; gap: 0.15rem; min-height: 4rem; padding-top: var(--space-3); font-size: var(--fs-sm); line-height: 1.4; }
@@ -59,7 +36,7 @@
 @container (max-width: 34rem) {
   .sm-bar { position: static; flex-wrap: wrap; justify-content: flex-end; margin-bottom: var(--space-2); }
   .sm-reset { margin-right: auto; }
-  .sm-labels { font-size: var(--fs-xs); }
+  .sm-plot { font-size: var(--fs-xs); }
   .sm-strip { min-height: 8rem; }
 }
 /* As a level of the universe map it fills the stage, and the map's own

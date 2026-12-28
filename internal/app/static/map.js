@@ -1519,6 +1519,7 @@
         }
       }
       var k = cam.k, ox = cw / 2 - cam.x * k, oy = ch / 2 - cam.y * k;
+      if (litStep(now || performance.now())) schedule();
       var i, t, F = focus3(), SF = sel3();
       // In 3D with no focus, depth decides how strongly each part
       // shows (depthBands3); a route or a selection decides instead.
@@ -1538,6 +1539,9 @@
       if (mode === "universe" && projOn && labelTier(closeness()) === 0) ctx.globalAlpha = 0.45;
       // Around a jump route or a selection in 3D the web is the backdrop.
       if (F || SF) ctx.globalAlpha = 0.15;
+      // Who holds what is the picture on the Sovereignty layer in 3D.
+      if (V3 && layer === "sov") ctx.globalAlpha *= 0.55;
+      if (LIT) ctx.globalAlpha *= 1 - 0.6 * LIT.q;
       if (pp.web) {
         // Solid batches first, then the border crossings in the
         // same class colors, dashed at a constant screen size. In 3D
@@ -1614,6 +1618,23 @@
           drawLayer(k, ox, oy, r, list, n, pad);
         }
       };
+      // With a holder lit: its systems come up, the others step back.
+      var lit = function (list, n, rs, a) {
+        if (!LIT) { ctx.globalAlpha = a; systems(list, n, rs); return; }
+        var parts = [[], []];
+        for (var m = 0; m < n; m++) { var j = list ? list[m] : m; parts[LIT.inside[j]].push(j); }
+        ctx.globalAlpha = a * (1 - 0.8 * LIT.q);
+        systems(parts[0], parts[0].length, rs);
+        ctx.globalAlpha = a + (1 - a) * LIT.q;
+        systems(parts[1], parts[1].length, (rs || r) * (1 + 0.2 * LIT.q));
+      };
+      if (layer === "sov" && LY && sovView === "territory" && !V3 && !dataHeat()) {
+        var land = sovField();
+        ctx.globalAlpha = LIT ? 1 - 0.7 * LIT.q : 1;
+        drawTerritory(land, k, ox, oy);
+        if (LIT && land) litLand(land, k, ox, oy);
+        ctx.globalAlpha = 1;
+      }
       // The zones as shaded ground in either 2D frame (3D shows the
       // systems and rings); the true frame adds exact rings.
       var zones = layer === "zones" && LY && !dataHeat(), Z = zones ? zoneData() : null;
@@ -1649,12 +1670,12 @@
             var di = list ? list[dm] : dm;
             if (DB.band[di] === db) dl.push(di);
           }
-          ctx.globalAlpha = sliceFade(db);
-          systems(dl, dl.length, r * sliceSize(db));
+          lit(dl, dl.length, r * sliceSize(db), sliceFade(db));
         }
         ctx.globalAlpha = 1;
       } else {
-        systems(list, n);
+        lit(list, n, 0, 1);
+        ctx.globalAlpha = 1;
       }
       if (zones) drawBridges(Z, k, ox, oy);
 
@@ -1740,13 +1761,16 @@
       labelTurn.pitch = V3 ? v3.pitch : NaN;
       // Items in priority order; the passes do the rest. slice, when
       // given, tells an item's slice of the depth in 3D: its name fades
-      // with it, and one at the very back goes unnamed.
-      function inPlaceFirst(items, key, fn, slice) {
+      // with it, and one at the very back goes unnamed. holds tells
+      // whether an item is the lit holder's (LIT).
+      function inPlaceFirst(items, key, fn, slice, holds) {
         var base = ctx.globalAlpha, deep = slice && V3 && D3.on;
         for (var i = 0; i < items.length; i++) {
           var b = deep ? slice(items[i]) : 0;
-          if (b === BACK3 && !(turning && shownLabels[key(items[i])])) continue;
-          if (deep) ctx.globalAlpha = base * (0.3 + 0.7 * sliceFade(b));
+          var held = LIT && holds && holds(items[i]), a = deep ? 0.3 + 0.7 * sliceFade(b) : 1;
+          if (b === BACK3 && !held && !(turning && shownLabels[key(items[i])])) continue;
+          if (LIT && holds) a = held ? a + (1 - a) * LIT.q : a * (1 - 0.8 * LIT.q);
+          ctx.globalAlpha = base * a;
           fn(items[i]);
         }
         ctx.globalAlpha = base;
@@ -1776,7 +1800,8 @@
       // label queues a name; placed, when given, is told its box.
       function label(text, x, y, size, color, weight, force, key, face, placed) {
         queue.push({ text: text, x: x, y: y, size: size, color: color, weight: weight, force: force, key: key, face: face,
-          placed: placed, alpha: ctx.globalAlpha, pass: force ? 0 : key && shownLabels[key] ? 1 : 2 });
+          placed: placed, alpha: ctx.globalAlpha, shown: !force && !!key && !!shownLabels[key], pass: force ? 0 : key && shownLabels[key] ? 1 : 2 });
+        return queue[queue.length - 1];
       }
       function place(q) {
         ctx.font = (q.weight || "500") + " " + q.size + "px " + (q.face || font);
@@ -1785,8 +1810,8 @@
         // Geometric hysteresis: a name already showing claims a box
         // a little inside its text, a newcomer one a little outside,
         // so two names at the edge of touching don't trade places.
-        if (turning && q.pass === 2) return;
-        var pad = q.pass === 1 ? (turning ? Math.max(LABEL_HOLD_PAD, 1 - Math.min(w, q.size) / 2) : -2) : 4;
+        if (turning && q.pass > 1 && !q.shown) return;
+        var pad = q.shown ? (turning ? Math.max(LABEL_HOLD_PAD, 1 - Math.min(w, q.size) / 2) : -2) : 4;
         if (!claim(lx - pad, ly - pad, w + 2 * pad, q.size + 2 * pad) && !q.force) return;
         if (q.key) nextShown[q.key] = 1;
         ctx.globalAlpha = q.alpha;
@@ -1837,7 +1862,7 @@
         place(q);
       }
       function placeAll() {
-        for (var pass = 0; pass < 3; pass++) {
+        for (var pass = 0; pass < 4; pass++) {
           for (var n = 0; n < queue.length; n++) if (queue[n].pass === pass) place(queue[n]);
           if (!pass) placeHovered();
         }
@@ -1866,7 +1891,9 @@
         // region names stay visible behind them -- smaller,
         // thinner, still there to click. Everywhere else region
         // names claim first.
-        var terrSov = layer === "sov" && sovView === "territory" && LY && !V3;
+        // So it is on the whole Sovereignty layer in 3D, where only the
+        // regions alliances hold are named until the view is closer.
+        var terrSov = layer === "sov" && LY && (V3 || sovView === "territory");
         if (terrSov) layerLabels(k, ox, oy, label, inPlaceFirst);
         var F3l = focus3();
         // A jump route in 3D names its stops before anything else.
@@ -1875,16 +1902,19 @@
             label(S.n[s], wx(s) * k + ox, wy(s) * k + oy + r + 4, 12, colors.route, "700", true, "j" + s);
           });
         }
-        ctx.globalAlpha = regionLabelAlpha(f) * (terrSov || F3l ? 0.5 : 1);
+        ctx.globalAlpha = regionLabelAlpha(f) * (terrSov && V3 && !F3l ? 0.75 : terrSov || F3l ? 0.5 : 1);
         var size = Math.min(12 + f * 0.8, 18) - (terrSov ? 3 : 0), regs = [];
         for (i = 0; i < P.regions.length; i++) {
+          if (terrSov && V3 && f < 2.5 && !allianceLand(i)) continue;
           if (G.members[i].length || (turning && shownLabels["R" + i])) regs.push(i);
         }
         inPlaceFirst(regs, function (i) { return "R" + i; }, function (i) {
           var rg = P.regions[i];
-          label(rg.name.toUpperCase(), regLX(i) * k + ox, regLY(i) * k + oy - size / 2, size, colors.region, "600", false, "R" + i, fontDisplay,
+          var q = label(rg.name.toUpperCase(), regLX(i) * k + ox, regLY(i) * k + oy - size / 2, size, colors.region, "600", false, "R" + i, fontDisplay,
             function (box) { labelBoxes.push({ r: i, b: box }); });
-        }, function (i) { return bandOf(G.members[i], V3.rd[i]); });
+          // The holders' names have first call on the room in 3D too.
+          if (terrSov && V3) q.pass = 3;
+        }, function (i) { return bandOf(G.members[i], V3.rd[i]); }, function (i) { return litMost(G.members[i]); });
         ctx.globalAlpha = 1;
         if (!terrSov) layerLabels(k, ox, oy, label, inPlaceFirst);
         intelLabels(k, ox, oy, label, inPlaceFirst);
@@ -1918,7 +1948,7 @@
           if (ltier === 1) vis = midTierLabels(vis, LABEL_MID_CAP * Math.max(1, cw * ch / (PAGE_STAGE[0] * PAGE_STAGE[1])));
           inPlaceFirst(vis, function (i) { return "s" + i; }, function (i) {
             label(S.n[i], wx(i) * k + ox, wy(i) * k + oy + r + 3, 11, colors.labelDim, null, false, "s" + i);
-          }, function (i) { return D3.band[i]; });
+          }, function (i) { return D3.band[i]; }, function (i) { return LIT.inside[i]; });
         }
         placeAll();
         return;
@@ -2595,6 +2625,35 @@
     function sliceSize(b) { return 1 + (D3.reach && b < BACK3 ? 0.4 - 0.9 * b / BACK3 : 0.25 - 0.6 * b / BACK3) * D3.q; }
     // fadeOf: how strong a system's own marks are, 1 on a flat map.
     function fadeOf(i) { return V3 && D3.on ? sliceFade(D3.band[i]) : 1; }
+    // LIT: on the Sovereignty layer, all that one holder has, lit while
+    // the rest steps back: the holder of the system under the pointer,
+    // else of the selected one. q is how far it has come up.
+    var LIT = null, LIT_MS = 200;
+    function heldLike(i) {
+      if (i < 0 || (mode !== "universe" && S.r[i] !== region)) return null;
+      var land = sovView === "territory" && !V3, a = LY.sovA[i], f = LY.sovF[i];
+      if (a >= 0) return function (j) { return LY.sovA[j] === a; };
+      return f > 0 && !(land && (G.tier[i] > 0 || !sovNPC)) ? function (j) { return LY.sovA[j] < 0 && LY.sovF[j] === f; } : null;
+    }
+    function litStep(now) {
+      var on = layer === "sov" && LY && !dataHeat() && !focus3() && !reach3();
+      var at = !on ? -1 : heldLike(hover) ? hover : sel, like = on && heldLike(at), to = like ? 1 : 0;
+      if (!LIT && !to) return false;
+      if (!LIT) LIT = { q: 0, to: 0 };
+      if (like && !(LIT.inside && LIT.inside[at])) {
+        LIT.at = at;
+        LIT.a = LY.sovA[at];
+        LIT.inside = new Uint8Array(G.n);
+        for (var j = 0; j < G.n; j++) if (like(j)) LIT.inside[j] = 1;
+      }
+      if (LIT.to !== to) { LIT.to = to; LIT.from = LIT.q; LIT.t0 = now; }
+      var t = still ? 1 : Math.min(1, (now - LIT.t0) / LIT_MS);
+      LIT.q = LIT.from + (to - LIT.from) * smooth3(t);
+      if (t >= 1 && !to) LIT = null;
+      return t < 1;
+    }
+    // litMost: whether a third or more of these systems are lit.
+    function litMost(sys) { return sys.filter(function (i) { return LIT.inside[i]; }).length * 3 >= sys.length; }
     // sel3: with no jump route, a selected system is the focus in 3D:
     // it and its gate neighbours at full strength; next what is near
     // by the way the route panel travels (within three gate jumps, or
@@ -2602,7 +2661,7 @@
     // its region after that; and the rest of space barely there.
     var S3 = null;
     function sel3() {
-      if (!V3 || sel < 0 || focus3() || reach3()) return null;
+      if (!V3 || sel < 0 || focus3() || reach3() || LIT) return null;
       var R = travel === "jump" && JUMP ? jumpRangeNow() : 0, key = sel + "|" + travel + "|" + R;
       if (S3 && S3.key === key) return S3;
       var tier = new Uint8Array(G.n), lists = [[], [], [], []], i;
@@ -3381,12 +3440,12 @@
         return;
       }
       if (layer === "sov") {
-        // Territory is a flat field: 3D shows the systems instead.
+        // Territory is a flat field, drawn under the systems; 3D shows the
+        // systems alone.
         var land = sovView === "territory" && !V3;
-        if (land) drawTerritory(sovField(), k, ox, oy);
-        // On territory empire space is quiet, and so is every NPC
-        // faction's while their borders are off.
-        var npc = function (i) { return LY.sovF[i] > 0 && !(land && (G.tier[i] > 0 || !sovNPC)); };
+        // On territory and in 3D empire space is quiet until it is lit,
+        // and so is every NPC faction's while their borders are off.
+        var npc = function (i) { return LY.sovF[i] > 0 && ((LIT && LIT.inside[i]) || !(((land || V3) && G.tier[i] > 0) || (land && !sovNPC))); };
         batch(colors.unheld, r * 0.8, function (i) { return LY.sovA[i] < 0 && !npc(i); });
         batch(colors.npc, r, function (i) { return LY.sovA[i] < 0 && npc(i); });
         for (var a = 0; a < LY.alliances.length; a++) {
@@ -3505,9 +3564,23 @@
     }
     // sovNames: the systems each alliance name stands for. On territory
     // each piece of land wears its holder's name; without it, and in 3D,
-    // an alliance is named once. Few systems go without a name, unless
-    // they are all it has. Where the name goes is worked out as it is
-    // drawn: in 3D the systems move.
+    // an alliance is named once, where its systems are thickest. Few
+    // systems go without a name, unless they are all it has.
+    // Where the name goes is worked out as it is drawn: in 3D the
+    // systems move. n is how many systems it stands for.
+    var SOV_NAMED = 40;
+    // allianceLand: whether alliances hold a third or more of a region.
+    function allianceLand(r) { return G.members[r].filter(function (i) { return LY.sovA[i] >= 0; }).length * 3 >= G.members[r].length; }
+    // thickest: of a list, the systems round the one with the most of
+    // the others close by.
+    function thickest(list) {
+      var reach = Math.pow(G.uniW * 0.05, 2), best = [];
+      list.forEach(function (i) {
+        var by = list.filter(function (j) { return Math.pow(S.x[i] - S.x[j], 2) + Math.pow(S.y[i] - S.y[j], 2) < reach; });
+        if (by.length > best.length) best = by;
+      });
+      return best;
+    }
     function middle(list) {
       var x = 0, y = 0;
       list.forEach(function (i) { x += wx(i); y += wy(i); });
@@ -3527,14 +3600,15 @@
           all++;
         });
         var mine = Object.keys(at).map(function (p) { return at[p]; }).sort(function (p, q) { return q.sys.length - p.sys.length; });
-        out = out.concat(mine.filter(function (h, n) { return h.sys.length >= least || (!n && all >= least); }));
+        mine.forEach(function (h) { h.n = h.sys.length; if (!f) h.sys = thickest(h.sys); });
+        out = out.concat(mine.filter(function (h, n) { return h.n >= least || (!n && all >= least); }));
       });
       // Land that bends around its middle is named at the system nearest it.
       if (f) out.forEach(function (h) {
         var m = middle(h.sys), far = function (i) { return Math.hypot(wx(i) - m[0], wy(i) - m[1]); };
         if ("A" + h.a + "." + f.pieceAt(m[0], m[1], h.a) !== h.key) h.at = [h.sys.reduce(function (p, q) { return far(q) < far(p) ? q : p; })];
       });
-      out.sort(function (p, q) { return q.sys.length - p.sys.length || p.a - q.a; });
+      out.sort(function (p, q) { return q.n - p.n || p.a - q.a; });
       if (f) { f.names = out; settleNames(4); } else sovFields[key] = out;
       return out;
     }
@@ -3622,24 +3696,24 @@
       Object.keys(outlines).forEach(function (ok) {
         var o = +ok, loops = outlines[ok], color = colorOf(o);
         if (!color) return;
-        var path = new Path2D();
+        var path = new Path2D(), box = [Infinity, Infinity, -Infinity, -Infinity];
         loops.forEach(function (lp) {
           path.moveTo(lp[0][0], lp[0][1]);
           for (var q = 0; q < lp.length; q++) {
             if (q) path.lineTo(lp[q][0], lp[q][1]);
-            if (lp[q][0] < bx0) bx0 = lp[q][0]; if (lp[q][0] > bx1) bx1 = lp[q][0];
-            if (lp[q][1] < by0) by0 = lp[q][1]; if (lp[q][1] > by1) by1 = lp[q][1];
+            box = [Math.min(box[0], lp[q][0]), Math.min(box[1], lp[q][1]), Math.max(box[2], lp[q][0]), Math.max(box[3], lp[q][1])];
           }
           path.closePath();
         });
         var c = rgbOf(color);
-        shapes.push({ path: path, fill: "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.42)", line: "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.9)" });
+        bx0 = Math.min(bx0, box[0]); by0 = Math.min(by0, box[1]); bx1 = Math.max(bx1, box[2]); by1 = Math.max(by1, box[3]);
+        shapes.push({ o: o, box: box, path: path, fill: "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.42)", line: "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.9)" });
       });
       // How strongly the land is held, as a picture that fades it.
       var glow = root.createElement("canvas"), g = glow.getContext("2d"), px = g.createImageData(glow.width = F.gw, glow.height = F.gh);
       for (var q = 0; q < F.best.length; q++) { var held = Math.min(1, F.best[q] / 4.2); px.data[4 * q + 3] = 255 * (0.12 + 0.88 * held * held * (3 - 2 * held)); }
       g.putImageData(px, 0, 0);
-      sovFields[key] = { shapes: shapes, bounds: [bx0, by0, bx1, by1], fitK: fitK(), glow: glow, pieceAt: pieceAt, at: [F.x0, F.y0, F.gw * F.cell, F.gh * F.cell] };
+      sovFields[key] = { shapes: shapes, owner: ownerOf, bounds: [bx0, by0, bx1, by1], fitK: fitK(), glow: glow, pieceAt: pieceAt, at: [F.x0, F.y0, F.gw * F.cell, F.gh * F.cell] };
       return sovFields[key];
     }
 
@@ -3673,6 +3747,19 @@
       g.globalCompositeOperation = "destination-in";
       g.drawImage(f.glow, f.at[0], f.at[1], f.at[2], f.at[3]);
       return c;
+    }
+    // litLand: the lit holder's own land over the rest, a picture of its
+    // own painted once for each holder.
+    function litLand(f, k, ox, oy) {
+      var own = f.shapes.filter(function (sh) { return sh.o === f.owner[LIT.at]; })[0], P = LIT.land;
+      if (!own) return;
+      var b = own.box, w = b[2] - b[0], h = b[3] - b[1];
+      if (!P || P.own !== own) {
+        var s = Math.min(k * dpr, 1024 / Math.max(w, h));
+        P = LIT.land = { own: own, canvas: paintTerritory({ shapes: [own], glow: f.glow, at: f.at }, w * s, h * s, s, -b[0] * s, -b[1] * s, 1.6 / k) };
+      }
+      ctx.globalAlpha = LIT.q;
+      ctx.drawImage(P.canvas, b[0] * k + ox, b[1] * k + oy, w * k, h * k);
     }
     function drawTerritory(f, k, ox, oy) {
       if (!f) return;
@@ -3711,15 +3798,17 @@
     function layerLabels(k, ox, oy, label, inPlaceFirst) {
       if (!LY) return;
       if (layer === "sov") {
-        var terr = sovView === "territory", land = terr && !V3;
-        inPlaceFirst(sovNames(land), function (h) { return h.key; }, function (h) {
-          var m = middle(h.at || h.sys), size = mode === "universe" ? (terr ? 14 : 11) : terr ? 15 : 12;
+        var land = sovView === "territory" && !V3, held = function (h) { return !!LIT && LIT.a === h.a; };
+        // In 3D the larger holders are named, more of them closer in.
+        var names = !V3 ? sovNames(land) : sovNames(false).filter(function (h) { return held(h) || h.n * closeness() >= SOV_NAMED; });
+        inPlaceFirst(names, function (h) { return h.key; }, function (h) {
+          var m = middle(h.at || h.sys), size = land ? 15 : mode === "universe" ? 11 : 12;
           // On New Eden's land a name is as big as the holding.
           if (land && mode === "universe") size = Math.max(11, Math.min(26, 10 + 0.8 * Math.sqrt(h.sys.length)) * Math.min(1, cw / 800));
-          label(LY.alliances[h.a].name || "Alliance " + LY.alliances[h.a].id, m[0] * k + ox, m[1] * k + oy - (land ? size / 2 : 6), size, allianceColor(h.a), "700", false, h.key, fontDisplay);
+          label(LY.alliances[h.a].name || "Alliance " + LY.alliances[h.a].id, m[0] * k + ox, m[1] * k + oy - (land ? size / 2 : 6), size, allianceColor(h.a), "700", held(h) && LIT.to === 1, h.key, fontDisplay);
         }, function (h) {
           return bandOf(h.sys, h.sys.reduce(function (sum, i) { return sum + V3.d[i]; }, 0) / h.sys.length);
-        });
+        }, held);
       } else if (layer === "threat") {
         // A camp is named -- who, and how many kills -- once the
         // view is close enough to read it; New Eden shows the rings.

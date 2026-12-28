@@ -3321,12 +3321,13 @@
         sovBuild(!sovNPC);
       }, 600);
     }
-    // sovNames: where alliance names go. On territory each piece of
-    // land wears its holder's name, at the middle of the systems it
-    // holds there; without it an alliance is named once. Few systems go
-    // without a name, unless they are all it has.
-    function sovNames() {
-      var f = sovView === "territory" ? sovFields[sovKey(sovNPC)] : null, key = f ? "" : "names:" + sovKey(false);
+    // sovNames: the systems each alliance name stands for. On territory
+    // each piece of land wears its holder's name; without it, and in 3D,
+    // an alliance is named once. Few systems go without a name, unless
+    // they are all it has. Where the name goes is worked out as it is
+    // drawn: in 3D the systems move.
+    function sovNames(land) {
+      var f = land ? sovFields[sovKey(sovNPC)] : null, key = f ? "" : "names:" + sovKey(false);
       if (f ? f.names : sovFields[key]) return f ? f.names : sovFields[key];
       var out = [], least = mode === "universe" ? 4 : 2;
       LY.allianceMembers.forEach(function (mem, a) {
@@ -3335,13 +3336,13 @@
           if (mode !== "universe" && S.r[i] !== region) return;
           var p = f ? f.pieceAt(wx(i), wy(i), a) : 0;
           if (f && !p) return;
-          var h = at[p] = at[p] || { a: a, key: "A" + a + "." + p, x: 0, y: 0, c: 0 };
-          h.x += wx(i); h.y += wy(i); h.c++; all++;
+          (at[p] = at[p] || { a: a, key: "A" + a + "." + p, sys: [] }).sys.push(i);
+          all++;
         });
-        var mine = Object.keys(at).map(function (p) { return at[p]; }).sort(function (p, q) { return q.c - p.c; });
-        mine.forEach(function (h, n) { h.x /= h.c; h.y /= h.c; if (h.c >= least || (!n && all >= least)) out.push(h); });
+        var mine = Object.keys(at).map(function (p) { return at[p]; }).sort(function (p, q) { return q.sys.length - p.sys.length; });
+        out = out.concat(mine.filter(function (h, n) { return h.sys.length >= least || (!n && all >= least); }));
       });
-      out.sort(function (p, q) { return q.c - p.c || p.a - q.a; });
+      out.sort(function (p, q) { return q.sys.length - p.sys.length || p.a - q.a; });
       if (f) f.names = out; else sovFields[key] = out;
       return out;
     }
@@ -3518,9 +3519,13 @@
     function layerLabels(k, ox, oy, label, inPlaceFirst) {
       if (!LY) return;
       if (layer === "sov") {
-        inPlaceFirst(sovNames(), function (h) { return h.key; }, function (h) {
-          var land = sovView === "territory", size = mode !== "universe" ? (land ? 15 : 12) : land ? Math.max(11, Math.min(26, 10 + 0.8 * Math.sqrt(h.c)) * Math.min(1, cw / 800)) : 11;
-          label(LY.alliances[h.a].name || "Alliance " + LY.alliances[h.a].id, h.x * k + ox, h.y * k + oy - size / 2, size, allianceColor(h.a), "700", false, h.key, fontDisplay);
+        var terr = sovView === "territory", land = terr && !V3;
+        inPlaceFirst(sovNames(land), function (h) { return h.key; }, function (h) {
+          var x = 0, y = 0, n = h.sys.length, size = mode === "universe" ? (terr ? 14 : 11) : terr ? 15 : 12;
+          h.sys.forEach(function (i) { x += wx(i); y += wy(i); });
+          // On New Eden's land a name is as big as the holding.
+          if (land && mode === "universe") size = Math.max(11, Math.min(26, 10 + 0.8 * Math.sqrt(n)) * Math.min(1, cw / 800));
+          label(LY.alliances[h.a].name || "Alliance " + LY.alliances[h.a].id, x / n * k + ox, y / n * k + oy - (land ? size / 2 : 6), size, allianceColor(h.a), "700", false, h.key, fontDisplay);
         });
       } else if (layer === "threat") {
         // A camp is named -- who, and how many kills -- once the
@@ -3553,7 +3558,8 @@
       if (name !== "security" && dataHeat()) name = "security";
       if (!el.querySelector('[data-map-layer="' + name + '"]')) name = "security";
       layer = name;
-      shownLabels = {}; // the new layer's names go first, not the ones already up
+      // On territory the holders' names go first, not the ones already up.
+      if (name === "sov" && sovView === "territory" && !V3) shownLabels = {};
       if (name === "zones") { zonesEnsure(); loadJump(); if (signedIn && !MINE) fetchMine(); }
       if (name === "feed") feedStart(); else { feedStop(); closeKill(); tourStop(); }
       showTip(-1);
@@ -6823,7 +6829,7 @@
       var sv = t.closest("[data-map-sov]");
       if (sv) {
         sovView = sv.getAttribute("data-map-sov");
-        shownLabels = {};
+        if (!V3) shownLabels = {};
         try { localStorage.setItem(SOV_KEY, sovView); } catch (err) { /* private mode */ }
         renderLegend();
         syncURL();

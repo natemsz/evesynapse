@@ -149,6 +149,14 @@ func mapJump(systemID int64, name string) template.HTML {
 	return template.HTML(fmt.Sprintf(`<a class="map-jump" href="/map/?system=%d" title="%s" aria-label="%s"><svg aria-hidden="true"><use href="#ico-map-mini"/></svg></a>`, systemID, label, label))
 }
 
+// solarJump is mapJump for the system's own map: it opens in the page's
+// system map window (pi_finder.html), and leads to the system's page
+// without JavaScript.
+func solarJump(systemID int64, name string) template.HTML {
+	name = html.EscapeString(name)
+	return template.HTML(fmt.Sprintf(`<a class="map-jump" href="/system/?system=%d" data-open-system-map="%d" data-name="%s" title="Map of %s" aria-label="Map of %s"><svg aria-hidden="true"><use href="#ico-map-mini"/></svg></a>`, systemID, systemID, name, name, name))
+}
+
 // regionLink renders a region name as a link to the region page.
 // Plain text when either side is missing.
 func regionLink(regionID int64, name string) template.HTML {
@@ -288,6 +296,7 @@ func linkFuncMap() template.FuncMap {
 		"allianceLink":   allianceLink,
 		"systemLink":     systemLink,
 		"mapJump":        mapJump,
+		"solarJump":      solarJump,
 		"regionLink":     regionLink,
 		"secStatus":      secStatus,
 		"secBadge":       secBadge,

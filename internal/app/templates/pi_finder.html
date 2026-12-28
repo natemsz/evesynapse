@@ -36,9 +36,9 @@
     <thead><tr><th data-col="title">System</th>{{if $q.Home}}<th class="num" data-col="figure">Jumps</th>{{end}}<th>Planets</th><th>{{if $q.Product}}Plan{{else}}Can make{{end}}</th></tr></thead>
     <tbody>{{range .Rows}}
       <tr>
-        <td>{{secBadge .SecText .SecTier}} {{systemLink .ID .Name}}{{template "pf-map" .}} <small>{{regionLink .RegionID .Region}}</small></td>
+        <td>{{secBadge .SecText .SecTier}} {{systemLink .ID .Name}}{{solarJump .ID .Name}} <small>{{regionLink .RegionID .Region}}</small></td>
         {{if $q.Home}}<td class="num">{{.Jumps}}</td>{{end}}
-        <td>{{template "pf-chips" .Planets}}{{range .With}}<div class="pf-with"><small>with</small> {{secBadge .SecText .SecTier}} {{systemLink .ID .Name}}{{template "pf-map" .}} <small>{{.Jumps}}</small> {{template "pf-chips" .Planets}}</div>{{end}}</td>
+        <td>{{template "pf-chips" .Planets}}{{range .With}}<div class="pf-with"><small>with</small> {{secBadge .SecText .SecTier}} {{systemLink .ID .Name}}{{solarJump .ID .Name}} <small>{{.Jumps}}</small> {{template "pf-chips" .Planets}}</div>{{end}}</td>
         <td class="pf-go">{{if .PlanHref}}<a href="{{.PlanHref}}">Plan colonies</a>{{else}}<a href="{{.Alone}}">{{.Makes}} {{if eq .Makes 1}}product{{else}}products{{end}}</a>{{end}}</td>
       </tr>{{end}}
     </tbody>
@@ -77,6 +77,4 @@
 </div>
 {{end}}{{end}}
 
-{{/* A system's own map, in the window. Its page has it without JavaScript. */}}
-{{define "pf-map"}}<a class="map-jump" href="/system/?system={{.ID}}" data-open-system-map="{{.ID}}" data-name="{{.Name}}" title="Map of {{.Name}}" aria-label="Map of {{.Name}}"><svg aria-hidden="true"><use href="#ico-map-mini"/></svg></a>{{end}}
 {{define "pf-chips"}}<span class="pf-chips">{{range .}}<span class="pf-chip{{if .Off}} off{{end}}"><i class="pi-dot pi-pt-{{.Key}}" aria-hidden="true"></i>{{.Type}}{{if .Count}} <b>{{.Count}}</b>{{end}}</span>{{end}}</span>{{end}}

@@ -1234,6 +1234,7 @@ input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="d
   letter-spacing: normal;
 }
 textarea { padding-block: 0.5rem; font-size: var(--fs-sm); }
+input:placeholder-shown { text-overflow: ellipsis; }
 /* Regular controls: a page's head, the bar it opens with, a form to fill
    in and a pop-up. A pane, a table, a stacked or side filter bar and
    anything marked .controls-sm, such as a bar of six fields or more,

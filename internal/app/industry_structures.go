@@ -26,10 +26,10 @@ var industryHullChoices = []struct {
 	id    int64
 	label string
 }{
-	{industryfac.SotiyoTypeID, "Sotiyo (engineering complex, -1% mat, -30% time)"},
-	{industryfac.AzbelTypeID, "Azbel (engineering complex, -1% mat, -20% time)"},
-	{industryfac.RaitaruTypeID, "Raitaru (engineering complex, -1% mat, -15% time)"},
-	{reactionplan.TataraTypeID, "Tatara (refinery, -25% reaction time)"},
+	{industryfac.SotiyoTypeID, "Sotiyo (-1% mat, -30% time)"},
+	{industryfac.AzbelTypeID, "Azbel (-1% mat, -20% time)"},
+	{industryfac.RaitaruTypeID, "Raitaru (-1% mat, -15% time)"},
+	{reactionplan.TataraTypeID, "Tatara (refinery, -25% time)"},
 	{reactionplan.AthanorTypeID, "Athanor (refinery)"},
 }
 

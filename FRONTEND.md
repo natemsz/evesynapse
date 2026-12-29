@@ -1584,7 +1584,10 @@ and results share one spacing rhythm across desktop and phone. Mark
 desktop-only header shortcut switches `.l-filterbar-inline-only` so
 they yield cleanly to the drawer on phones. A row of chips (`.l-chips`)
 stays on one line that people swipe on phones; `data-narrow="wrap"` lets
-it wrap instead.
+it wrap instead. A list in the bar is never narrower than the choice it
+shows: the fields wrap to another row instead of cutting it. Keep the
+words of a choice short, and leave out `width: 100%` and `min-width: 0`
+on a page's own fields, which would cut them again.
 
 Labelled forms on phones (a `<label>` wrapping its caption and
 field) share rows two-up with the submit under them; the rule holds
@@ -2348,6 +2351,7 @@ With less room: it stays a column.
 **Cluster** (`/dev/kit/cluster`). A row of small things, such as buttons or labels.
 With less room: the row wraps onto more lines.
 
+- `.l-cluster--acts`: what you can do with the thing a page is about: every button in the one row, all .btn-quiet.small. On a phone they stand in two even columns, an odd last one across both
 - `.l-push`: on one of them: it moves to the far end
 - `--l-gap`: the gap
 

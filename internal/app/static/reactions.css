@@ -7,14 +7,15 @@
 /* Slots in the page head: one row of pilots, whatever the number. The
    ones that do not fit are in the list behind the button, which
    reactions.js hides when they all do. */
-.rx-slots { flex-basis: 42rem; display: flex; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; }
-.rx-chips { --rx-chip-h: 1.65rem; display: flex; flex-wrap: wrap; gap: var(--space-2); min-width: 0; height: var(--rx-chip-h); overflow: hidden; }
+.rx-slots { flex-basis: 42rem; display: flex; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; --rx-chip-h: 1.65rem; }
+.rx-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); min-width: 0; height: var(--rx-chip-h); overflow: hidden; }
 .rx-chip { display: inline-flex; gap: 0.4rem; align-items: center; max-width: 100%; height: var(--rx-chip-h); padding: 0 0.55rem; border: 1px solid var(--sch-hi, var(--gold)); border-radius: var(--r-sm); background: var(--surface-inset); }
 .rx-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-bright); }
 .rx-chip-free { color: var(--good); font-variant-numeric: tabular-nums; }
 .rx-chip.full { border-color: var(--hairline); }
 .rx-chip.full .rx-chip-free { color: var(--muted); }
 .rx-all, .rx-slot-sum { flex: none; }
+.rx-slots > .rx-all { min-height: var(--rx-chip-h); padding-block: 0; }
 .rx-slot-sum { color: var(--muted); font-variant-numeric: tabular-nums; }
 .rx-slot-sum b { color: var(--text-bright); }
 @container page (width < 34rem) {
@@ -46,14 +47,13 @@
 .rx-pilots .full > .rx-chip-free { color: var(--muted); }
 
 /* The labeled controls. */
-.rx-f { display: flex; flex-direction: column; gap: 0.25rem; flex: 0 1 auto; min-width: 0; }
-.rx-f > select, .rx-f > input { min-width: 0; max-width: 100%; }
+.rx-f { display: flex; flex-direction: column; gap: 0.25rem; flex: 0 1 auto; min-width: min-content; max-width: 100%; }
+.rx-f > input { min-width: 0; max-width: 100%; }
 .rx-f-fac { flex: 1 1 18rem; }
-.rx-bar .rx-f { flex: 1 1 8rem; }
+.rx-bar .rx-f { flex: 1 1 7.25rem; }
 .rx-bar .rx-f-fac { flex: 2 1 12rem; }
-.rx-f-fac > select { width: 100%; }
 .rx-f-haul > input { width: 10rem; }
-.rx-bar .rx-f > :is(input, select) { width: 100%; }
+.rx-bar .rx-f > input { width: 100%; }
 .rx-check { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--control-h); }
 
 /* Settings modal. */

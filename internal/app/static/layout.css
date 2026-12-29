@@ -420,6 +420,13 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 .l-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--l-gap, var(--space-2)); }
 .l-cluster > * { margin-block: 0; min-width: 0; }
 .l-cluster > .l-push { margin-left: auto; }
+/* What you can do with the thing a page is about: a row of quiet buttons,
+   and on a phone two even columns, an odd last one across both. */
+@container (max-width: 30rem) {
+  .l-cluster--acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .l-cluster--acts > .btn { width: 100%; justify-content: center; white-space: normal; text-align: center; }
+  .l-cluster--acts > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 
 /* Switcher: children side by side while each gets at least
    --l-min, all stacked once one would not. Never a 3+1 split. */
@@ -465,6 +472,9 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 .l-head-title { flex: 1 0 100%; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .l-head-sum { flex: 1 1 20rem; min-width: 0; margin: 0; color: var(--muted); }
 .l-head-sum b { color: var(--text); font-weight: 600; }
+/* Beside filters with their names above, the summary reads on the
+   line of what they hold. */
+.l-head:has(> .l-filterbar) { align-items: last baseline; }
 /* The page's character or scope picker, leading the head. */
 .l-head-pick { width: min(100%, 26rem); min-width: 0; }
 .l-head > .l-head-pick { flex: 0 1 26rem; width: auto; }
@@ -1383,7 +1393,11 @@ table.is-narrow.is-capped:has(> tbody > tr:nth-child(26 of :not([hidden]))) + .b
 }
 .cards-sort[hidden] { display: none; }
 .cards-sort > small { color: var(--muted); }
-.cards-sort > select { flex: 1 1 auto; min-width: 0; min-height: var(--tap); }
+/* As wide as its longest choice and as tall as the fields beside it;
+   on a phone it takes the row, and touch makes it finger tall. */
+.cards-sort > select { flex: 0 1 auto; width: auto; min-width: 0; min-height: var(--control-h); }
+@container (max-width: 30rem) { .cards-sort > select { flex-grow: 1; } }
+@media (pointer: coarse) { .cards-sort > select { min-height: var(--tap); } }
 .cards-sort > select:has(option:checked:not([value=""])) {
   background-color: var(--sel-bg);
   color: var(--text-bright);
@@ -1571,7 +1585,11 @@ html:not(.js) .l-range-field > .l-range { display: none; }
 :where(.l-filterbar, .l-filterbar > .filter-fields) > :is(label, :where(.region-pick)) {
   display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 10rem; min-width: 0;
 }
-:where(.l-filterbar, .l-filterbar > .filter-fields) > label > :is(input:not([type="checkbox"]), select) { width: 100%; }
+:where(.l-filterbar, .l-filterbar > .filter-fields) > label > input:not([type="checkbox"]) { width: 100%; }
+/* A list never gets narrower than the choice it shows: the fields wrap
+   to another row instead of cutting it. */
+:where(.l-filterbar, .l-filterbar > .filter-fields) > label:has(> select) { min-width: min-content; max-width: 100%; }
+:where(.l-filterbar, .l-filterbar > .filter-fields) > label > select { field-sizing: content; }
 :where(.l-filterbar, .l-filterbar > .filter-fields) > label:has(> input[type="checkbox"]) { flex: none; flex-direction: row; align-items: center; min-height: var(--control-h); }
 .l-filterbar .region-pick { flex-basis: 10rem; }
 .l-filterbar .l-range-field { flex: 2 1 13rem; }

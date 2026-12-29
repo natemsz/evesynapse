@@ -211,7 +211,7 @@ func (app *page) buildScannerView(ctx context.Context, q map[string][]string) *s
 		RankCol:       sortBy,
 		MinISK:        minISK,
 		MinISKParam:   minISKParam,
-		MinISKChoices: module.PickISKFloor(minISKParam),
+		MinISKChoices: module.PickISKFloor(minISKParam, regionID),
 		MinTrades:     minTrades,
 		MinVolume:     minVolume,
 		MinSpread:     strconv.FormatFloat(minSpread, 'f', -1, 64),

@@ -420,6 +420,13 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 .l-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--l-gap, var(--space-2)); }
 .l-cluster > * { margin-block: 0; min-width: 0; }
 .l-cluster > .l-push { margin-left: auto; }
+/* What you can do with the thing a page is about: a row of quiet buttons,
+   and on a phone two even columns, an odd last one across both. */
+@container (max-width: 30rem) {
+  .l-cluster--acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .l-cluster--acts > .btn { width: 100%; justify-content: center; white-space: normal; text-align: center; }
+  .l-cluster--acts > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 
 /* Switcher: children side by side while each gets at least
    --l-min, all stacked once one would not. Never a 3+1 split. */
@@ -465,9 +472,14 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 .l-head-title { flex: 1 0 100%; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .l-head-sum { flex: 1 1 20rem; min-width: 0; margin: 0; color: var(--muted); }
 .l-head-sum b { color: var(--text); font-weight: 600; }
+/* Beside filters with their names above, the summary reads on the
+   line of what they hold. */
+.l-head:has(> .l-filterbar) { align-items: last baseline; }
+/* The name of whom the page is about, where the picker does not say it. */
+.l-head:has(> .l-head-pick > *) .l-head-who, .l-head:has(> .l-head-pick > *) > .l-head-sum:not(:has(> :not(.l-head-who))) { display: none; }
 /* The page's character or scope picker, leading the head. */
 .l-head-pick { width: min(100%, 26rem); min-width: 0; }
-.l-head > .l-head-pick { flex: 0 1 26rem; width: auto; }
+.l-head > .l-head-pick { flex: 1 1 11rem; max-width: 26rem; width: auto; }
 /* The gap above is the only space between a page's blocks. */
 .page-body > .l-page > * { margin-block: 0; }
 .l-page > .l-head-pick { flex: 0 0 auto; width: min(100%, 26rem); }
@@ -621,7 +633,7 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
    panels' .l-tab-h headings step aside, since the tab names the panel.
    A tablist in a toolbar with other controls puts .tabs-on on the
    toolbar, and the panels that follow it read the same. */
-.l-seg { display: inline-flex; flex-wrap: wrap; width: fit-content; max-width: 100%; overflow: hidden; border: 1px solid var(--glass-edge); border-radius: var(--r-sm); background: linear-gradient(rgba(255, 255, 255, 0.09), transparent 55%) padding-box, linear-gradient(var(--row-alt) 0 0) padding-box; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(0, 0, 0, 0.45); }
+.l-seg { display: inline-flex; flex-wrap: wrap; width: fit-content; max-width: var(--seg-room, 100%); overflow: hidden; border: 1px solid var(--glass-edge); border-radius: var(--r-sm); background: linear-gradient(rgba(255, 255, 255, 0.09), transparent 55%) padding-box, linear-gradient(var(--row-alt) 0 0) padding-box; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(0, 0, 0, 0.45); }
 .l-seg[hidden] { display: none; }
 .l-seg--row { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; }
 /* On a phone, in the panes of a console no wider than a tablet, and
@@ -642,7 +654,7 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 @property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @supports (animation-timeline: scroll()) {
-  :is(.l-seg, .l-tabbar) {
+  :is(.l-seg, .l-tabbar, .l-chips, [data-narrow="swipe"]) {
     scrollbar-width: none;
     scroll-padding-inline: 2rem;
     mask:
@@ -656,6 +668,20 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 }
 @keyframes l-fade-start { to { --fade-start: 2rem; } }
 @keyframes l-fade-end { from { --fade-end: 2rem; } }
+/* Out of room, a switch is a select list that shows its pick (app.js
+   "Switches that run out of room"). .seg-fitting is on their row while the
+   script measures: the row takes all it can have, each switch what it wants. */
+.l-seg.is-folded { display: none; }
+.l-seg.is-snug > * { padding-inline: 0.5rem; letter-spacing: 0.03em; }
+.seg-pick { flex: none; width: auto; max-width: 100%; min-height: var(--control-h); field-sizing: content; text-overflow: ellipsis; }
+/* Its name, where data-label asks for it: beside the list, or above it. */
+.seg-field { display: inline-flex; align-items: center; gap: var(--space-2); flex: none; max-width: 100%; margin: 0; }
+.seg-field[data-label="above"] { flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+.seg-field > .seg-pick { flex: 0 1 auto; min-width: 0; }
+:where(.l-panel, .l-pane) > :is(.seg-field, .seg-pick) { margin-right: var(--space-4); }
+:has(> .seg-field[data-label="above"]) { align-items: flex-end; }
+.seg-fitting { flex: 1 0 100% !important; width: 100%; }
+.seg-fitting > .l-seg { flex: none !important; flex-wrap: nowrap; width: max-content; }
 .l-seg > * { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 0.4em; min-height: calc(var(--control-h) - 1px); margin: -1px 0 0 -1px; padding: 0 0.8rem; border: 0 solid var(--glass-edge); border-width: 1px 0 0 1px; border-radius: 0; background: none; color: var(--muted); letter-spacing: 0.06em; white-space: nowrap; text-decoration: none; cursor: pointer; }
 .l-seg > :where(a, button, label):hover { color: var(--text); background: var(--row-hover); text-decoration: none; }
 .l-seg > :is(.on, [aria-selected="true"], [aria-checked="true"], [aria-current], :has(> input:checked)) {
@@ -674,7 +700,7 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 div:has(> .l-seg + .l-seg) { column-gap: var(--space-4); }
 :where(.l-panel, .l-pane) > .l-seg:where(:has(+ .l-seg)) { display: flex; }
 /* Over what it switches, where the parent leaves no space of its own. */
-:is(.l-panel, .l-pane, .tabs-on:has(> [role="tabpanel"])) > .l-seg:not(:last-child) { margin-bottom: var(--space-3); }
+:is(.l-panel, .l-pane, .tabs-on:has(> [role="tabpanel"])) > :is(.l-seg, .l-tabbar, .seg-pick, .seg-field):not(:last-child) { margin-bottom: var(--space-3); }
 .tabs-on > [role="tabpanel"] > .l-tab-h, .tabs-on ~ [role="tabpanel"] > .l-tab-h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .tabs-on > [role="tabpanel"][hidden], .tabs-on ~ [role="tabpanel"][hidden] { display: none; }
 
@@ -1263,13 +1289,19 @@ td .btn { white-space: nowrap; }
   content: attr(data-label);
   display: block;
   margin-bottom: 0.1rem;
+  white-space: normal; /* the value may keep to one line, its name need not */
   color: var(--muted);
   font-size: var(--fs-2xs);
   font-weight: 500;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-#main-content table.is-narrow > :is(tbody, tfoot) > tr > td:is(:empty, [data-col="extra"], [data-blank]) { display: none; }
+#main-content table.is-narrow > :is(tbody, tfoot) > tr > td:is([data-col="extra"], :is(:empty, [data-blank]):not([data-blank="kept"])) { display: none; }
+/* A field this row lacks and another has keeps its place on the card. */
+#main-content table.is-narrow > :is(tbody, tfoot) > tr > td[data-blank="kept"]::after { content: "–"; color: var(--muted-2); }
+#main-content table:is([data-narrow="rows"], [data-narrow="strip"]).is-narrow > :is(tbody, tfoot) > tr > td[data-blank="kept"] { display: none; }
+/* A date, an age or an amount (app.js keepWhole) never breaks. */
+#main-content :is(.keep-whole.keep-whole, .countdown.countdown) { white-space: nowrap; overflow-wrap: normal; }
 /* A column the header marks [data-col="title"] heads the card; the first
    cell then reads as an ordinary figure. */
 #main-content table.is-narrow > :is(tbody, tfoot) > tr > td[data-col="title"] {
@@ -1370,7 +1402,11 @@ table.is-narrow.is-capped:has(> tbody > tr:nth-child(26 of :not([hidden]))) + .b
 }
 .cards-sort[hidden] { display: none; }
 .cards-sort > small { color: var(--muted); }
-.cards-sort > select { flex: 1 1 auto; min-width: 0; min-height: var(--tap); }
+/* As wide as its longest choice and as tall as the fields beside it;
+   on a phone it takes the row, and touch makes it finger tall. */
+.cards-sort > select { flex: 0 1 auto; width: auto; min-width: 0; min-height: var(--control-h); }
+@container (max-width: 30rem) { .cards-sort > select { flex-grow: 1; } }
+@media (pointer: coarse) { .cards-sort > select { min-height: var(--tap); } }
 .cards-sort > select:has(option:checked:not([value=""])) {
   background-color: var(--sel-bg);
   color: var(--text-bright);
@@ -1387,6 +1423,16 @@ tbody > tr > td:first-child { box-shadow: inset var(--row-edge-w, 0px) 0 0 var(-
 tbody > tr > td { --row-round: min(var(--row-edge-w, 0px) * 99, var(--r-xs)); }
 tbody > tr > td:first-child { border-start-start-radius: var(--row-round); border-end-start-radius: var(--row-round); }
 tbody > tr > td:last-child { border-start-end-radius: var(--row-round); border-end-end-radius: var(--row-round); }
+/* A row that belongs to the one above, like a charge under its gun, starts
+   further in, its edge and its color with it. */
+.l-row-in { --row-in: 1.6rem; }
+tbody > tr.l-row-in > td:first-child {
+  padding-left: calc(var(--row-in) + 0.6rem);
+  box-shadow: inset calc(var(--row-in) + var(--row-edge-w, 0px)) 0 0 var(--row-edge, transparent);
+  clip-path: inset(0 0 0 var(--row-in) round var(--row-round) 0 0 var(--row-round));
+}
+#main-content table.is-narrow > tbody > tr.l-row-in { margin-left: var(--row-in); }
+#main-content table.is-narrow > tbody > tr.l-row-in > td:first-child { padding-left: 0; clip-path: none; }
 /* The marks inherit, so a table nested in a marked row starts clean. */
 td table { --row-edge: transparent; --row-edge-w: 0px; }
 #main-content table.is-narrow > :is(tbody, tfoot) > tr > td:first-child { box-shadow: none; }
@@ -1558,7 +1604,11 @@ html:not(.js) .l-range-field > .l-range { display: none; }
 :where(.l-filterbar, .l-filterbar > .filter-fields) > :is(label, :where(.region-pick)) {
   display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 10rem; min-width: 0;
 }
-:where(.l-filterbar, .l-filterbar > .filter-fields) > label > :is(input:not([type="checkbox"]), select) { width: 100%; }
+:where(.l-filterbar, .l-filterbar > .filter-fields) > label > input:not([type="checkbox"]) { width: 100%; }
+/* A list never gets narrower than the choice it shows: the fields wrap
+   to another row instead of cutting it. */
+:where(.l-filterbar, .l-filterbar > .filter-fields) > label:has(> select) { min-width: min-content; max-width: 100%; }
+:where(.l-filterbar, .l-filterbar > .filter-fields) > label > select { field-sizing: content; }
 :where(.l-filterbar, .l-filterbar > .filter-fields) > label:has(> input[type="checkbox"]) { flex: none; flex-direction: row; align-items: center; min-height: var(--control-h); }
 .l-filterbar .region-pick { flex-basis: 10rem; }
 .l-filterbar .l-range-field { flex: 2 1 13rem; }
@@ -1793,7 +1843,5 @@ html:not(.js) .l-range-field > .l-range { display: none; }
   }
 }
 @container page (max-width: 46rem) {
-  .l-page .l-panel-head .l-seg { flex: 1 1 100%; }
-  .l-page .l-panel-head .l-seg > a { flex: 1 1 0; justify-content: center; padding-inline: 0.3rem; white-space: nowrap; }
   .l-panel-head > a:not(.btn) { display: inline-block; padding: 0.75rem 0 0.75rem 1rem; margin: -0.75rem 0; }
 }

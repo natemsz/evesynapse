@@ -65,14 +65,14 @@
       <thead class="visually-hidden"><tr><th data-col="title">Item</th><th class="num" data-col="figure">Value</th></tr></thead>
       {{range .Slots}}<tbody>
         <tr><th scope="rowgroup" colspan="2">{{.Label}}</th></tr>
-        {{range .Items}}<tr class="{{if .Dropped}}kp-dropped{{else}}kp-destroyed{{end}}{{if .Depth}} kp-in{{end}}">
+        {{range .Items}}<tr class="{{if .Dropped}}kp-dropped{{else}}kp-destroyed{{end}}{{if .Depth}} l-row-in{{end}}">
           <td><span class="kp-line"><img src="{{.Icon}}" alt="" width="28" height="28" loading="lazy"><span><a href="/items/type/{{.TypeID}}/">{{.Name}}</a>{{if .Copy}} <span class="l-dim">(copy)</span>{{end}}{{if gt .Qty 1}} <span class="l-dim">×{{.Qty}}</span>{{end}}<span class="visually-hidden">, {{if .Dropped}}dropped{{else}}destroyed{{end}}</span></span></span></td>
           <td class="num">{{.Value}}</td>
         </tr>{{end}}
       </tbody>{{end}}
     </table>
     {{else}}
-    <p class="prose">{{if .Detailed}}Nothing fitted or carried.{{else}}The full killmail is kept for two years. This one is older, so only its summary remains.{{end}}</p>
+    <p class="prose">{{if .Detailed}}Nothing fitted or carried.{{else}}{{if .Aged}}The full killmail is kept for two years. This one is older, so only its summary remains.{{else}}Only the summary of this killmail is available.{{end}}{{end}}</p>
     {{end}}
   </section>
 

@@ -269,6 +269,7 @@ func skillLevel(trained, next int, state string) template.HTML {
 // switchLinks is a row of links, the active one lit.
 type switchLinks struct {
 	Label, Class string
+	Named        string // where its name shows once it is a list: above, beside, or nowhere
 	Links        []module.NavLink
 }
 
@@ -349,6 +350,15 @@ func linkFuncMap() template.FuncMap {
 		// page's own classes, if any.
 		"switchOf": func(label string, links []module.NavLink, class ...string) switchLinks {
 			return switchLinks{Label: label, Links: links, Class: strings.Join(class, " ")}
+		},
+		// Shows a switch's name when it is out of room and turns into a
+		// list: "above" it or "beside" it.
+		"labeled": func(where string, s switchLinks) (switchLinks, error) {
+			if where != "above" && where != "beside" {
+				return s, fmt.Errorf("labeled: %q is neither above nor beside", where)
+			}
+			s.Named = where
+			return s, nil
 		},
 		// Not a link: a fleet report's party table with its column
 		// headings, for the one row template both tables share.

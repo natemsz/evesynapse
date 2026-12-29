@@ -680,10 +680,10 @@ var FitTipUI = (function () {
 // workbench wiring's timing and close rules.
 //
 // Any other element carrying data-tip-hover and the data-tip-*
-// fields (the Sector HMAP's tiles) gets the same tooltip on mouse
-// hover only, opened at the pointer: a tap still follows its link.
-// Its title stays the fallback without JS and is held back while
-// the tooltip shows, so the browser's own tip does not stack on it.
+// fields gets the same tooltip on mouse hover only, opened at the
+// pointer: a tap still follows its link. Its title stays the fallback
+// without JS and is held back while the tooltip shows, so the
+// browser's own tip does not stack on it.
 //
 // A module list row (.modrow) waits for the pointer to rest on it
 // for 500ms first, the rack rows' delay in the fitting editor, so
@@ -695,6 +695,7 @@ var FitTipUI = (function () {
   var closeTimer = null;
   var openTimer = null;
   var pendingEl = null;
+  var hoverTitleNode = null;
   function cancelOpen() {
     if (openTimer) clearTimeout(openTimer);
     openTimer = null;
@@ -707,6 +708,10 @@ var FitTipUI = (function () {
       hoverEl.setAttribute("title", hoverEl.getAttribute("data-tip-title"));
       hoverEl.removeAttribute("data-tip-title");
     }
+    if (hoverEl && hoverTitleNode) {
+      hoverEl.appendChild(hoverTitleNode);
+      hoverTitleNode = null;
+    }
     tipEl = null;
     hoverEl = null;
   }
@@ -715,9 +720,16 @@ var FitTipUI = (function () {
     tipEl = FitTipUI.build(el, { onClose: closeTip });
     if (!tipEl) return;
     hoverEl = el;
-    if (el.hasAttribute("data-tip-hover") && el.hasAttribute("title")) {
-      el.setAttribute("data-tip-title", el.getAttribute("title"));
-      el.removeAttribute("title");
+    if (el.hasAttribute("data-tip-hover")) {
+      if (el.hasAttribute("title")) {
+        el.setAttribute("data-tip-title", el.getAttribute("title"));
+        el.removeAttribute("title");
+      }
+      var svgTitle = el.querySelector && el.querySelector(":scope > title");
+      if (svgTitle) {
+        hoverTitleNode = svgTitle;
+        svgTitle.remove();
+      }
     }
     tipEl.style.visibility = "hidden";
     document.body.appendChild(tipEl);

@@ -85,3 +85,20 @@ func TestSearchFeedsPutPrefixMatchesFirst(t *testing.T) {
 	}
 	check("shared suggestions", got, []string{"Rifter", "Rifter Navy Issue", "Fleet Rifter"})
 }
+
+// TestExactFirst: the place named as typed leads the header search, then
+// anything else of that name, and the rest keep their order.
+func TestExactFirst(t *testing.T) {
+	hits := []searchHit{
+		{Kind: "item", Name: "Jita Protest"}, {Kind: "corporation", Name: "JITA"},
+		{Kind: "item", Name: "Crew Top Jita"}, {Kind: "system", Name: "Jita"},
+	}
+	exactFirst(hits, "jita")
+	var got []string
+	for _, h := range hits {
+		got = append(got, h.Name)
+	}
+	if want := []string{"Jita", "JITA", "Jita Protest", "Crew Top Jita"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

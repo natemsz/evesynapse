@@ -334,7 +334,7 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 		MinMargin:     strconv.FormatFloat(minMargin, 'f', -1, 64),
 		MinISK:        minISK,
 		MinISKParam:   minISKParam,
-		MinISKChoices: tradefinderISKChoices(module.PickISKFloor(minISKParam), destID),
+		MinISKChoices: tradefinderISKChoices(module.PickISKFloor(minISKParam, destID), destID),
 		MinVolume:     minVolume,
 		Lowball:       includeLowball,
 		Instant:       instant,

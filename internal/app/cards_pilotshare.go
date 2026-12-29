@@ -114,7 +114,7 @@ func (app *Application) pilotSheetJob(ctx context.Context, id int64, theme, visi
 		ShipsLabel: "FLIES MOST",
 		HoursLabel: "ACTIVE HOURS · EVE TIME",
 		Foot:       "evesynapse.app",
-		Note:       "Public killboard and record data",
+		Note:       "Last 365 days on record · Public killboard and record data",
 	}
 	if p.Corp.Name != "" {
 		line := p.Corp.Name
@@ -150,9 +150,13 @@ func (app *Application) pilotSheetJob(ctx context.Context, id int64, theme, visi
 	var shipIcons []string
 	prof, err := app.queries.GetPilotActivityProfile(ctx, id)
 	switch {
-	case err == nil && prof.Kills+prof.Losses > 0:
+	case err == nil && prof.GatheredAt.Valid && prof.Kills+prof.Losses > 0:
 		data += "|profile:" + prof.UpdatedAt.UTC().Format(time.RFC3339Nano)
-		st, stErr := app.pilotAllTimeStats(ctx, id, prof.Kills, prof.Losses)
+		endAt := now.UTC()
+		if prof.LastActiveAt.Valid {
+			endAt = prof.LastActiveAt.Time.UTC()
+		}
+		st, stErr := app.pilotYearStats(ctx, id, endAt, prof.Kills, prof.Losses)
 		if stErr != nil {
 			logging.Warnf("pilot sheet %d: stats: %v", id, stErr)
 		}
@@ -198,6 +202,33 @@ func (app *Application) pilotSheetJob(ctx context.Context, id int64, theme, visi
 		}
 	case err != nil && !errors.Is(err, pgx.ErrNoRows):
 		logging.Warnf("pilot sheet %d: profile: %v", id, err)
+	default:
+		if latest, lerr := app.queries.GetPilotLatestFeedTime(ctx, db.GetPilotLatestFeedTimeParams{
+			CharacterID: id, MinTime: time.Unix(0, 0).UTC(),
+		}); lerr == nil && !latest.IsZero() {
+			endAt := latest.UTC()
+			if st, serr := app.queries.GetKillEntityStatsRange(ctx, db.GetKillEntityStatsRangeParams{
+				Kind: "character", EntityID: id, Since: pilotActivityWindowStart(endAt), Until: endAt,
+			}); serr == nil && st.Kills+st.Losses > 0 {
+				data += "|daily:" + endAt.Format(time.RFC3339Nano)
+				s.Figures = []card.Stat{
+					{Label: "KILLS", Value: card.Figure(esi.FormatInt(st.Kills))},
+					{Label: "LOSSES", Value: card.Figure(esi.FormatInt(st.Losses))},
+				}
+				if st.IskKilled > 0 {
+					s.Figures = append(s.Figures, card.Stat{Label: "ISK DESTROYED", Value: card.Figure(humanize.ISKCompact(st.IskKilled))})
+				}
+				if total := st.IskKilled + st.IskLost; total > 0 {
+					s.Figures = append(s.Figures, card.Stat{Label: "ISK EFFICIENCY", Value: card.Figure(fmt.Sprintf("%.1f%%", st.IskKilled*100/total))})
+				}
+				if st.Solo > 0 {
+					s.Minor = append(s.Minor, card.Stat{Label: "SOLO KILLS", Value: card.Figure(esi.FormatInt(st.Solo))})
+				}
+				if st.IskLost > 0 {
+					s.Minor = append(s.Minor, card.Stat{Label: "ISK LOST", Value: card.Figure(humanize.ISKCompact(st.IskLost))})
+				}
+			}
+		}
 	}
 	if len(s.Figures) == 0 {
 		s.Figures = []card.Stat{{Label: "KILLS", Value: card.Figure("0")}, {Label: "LOSSES", Value: card.Figure("0")}}
@@ -232,7 +263,7 @@ func pilotSheetVersion(data, portrait string, icons []string, s card.Profile) st
 	for i, h := range s.Hours {
 		hours[i] = strconv.FormatFloat(h, 'f', 4, 64)
 	}
-	rows = append(rows, card.Stat{Label: strings.Join(hours, ",") + "|" + s.HoursNote})
+	rows = append(rows, card.Stat{Label: strings.Join(hours, ",") + "|" + s.HoursNote + "|" + s.Note})
 	stats := append(append(append([]card.Stat{}, s.Chips...), s.Figures...), s.Minor...)
 	stats = append(stats, rows...)
 	return cardVersion("sheet|"+data+"|"+strings.Join(icons, ","), portrait, card.Card{Kind: s.Kind, Title: s.Title, Theme: s.Theme, Stats: stats})

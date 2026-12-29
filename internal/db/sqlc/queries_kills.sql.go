@@ -320,6 +320,35 @@ func (q *Queries) GetKillEntityBiggest(ctx context.Context, arg GetKillEntityBig
 	return biggest_killmail_id, err
 }
 
+const getKillEntityBiggestRange = `-- name: GetKillEntityBiggestRange :one
+SELECT biggest_killmail_id FROM kill_entity_daily
+WHERE kind = $1::text AND entity_id = $2::bigint
+  AND day >= ($3::timestamptz AT TIME ZONE 'UTC')::date
+  AND day <= ($4::timestamptz AT TIME ZONE 'UTC')::date
+  AND biggest_killmail_id > 0
+ORDER BY biggest_value DESC
+LIMIT 1
+`
+
+type GetKillEntityBiggestRangeParams struct {
+	Kind     string    `json:"kind"`
+	EntityID int64     `json:"entity_id"`
+	Since    time.Time `json:"since"`
+	Until    time.Time `json:"until"`
+}
+
+func (q *Queries) GetKillEntityBiggestRange(ctx context.Context, arg GetKillEntityBiggestRangeParams) (int64, error) {
+	row := q.db.QueryRow(ctx, getKillEntityBiggestRange,
+		arg.Kind,
+		arg.EntityID,
+		arg.Since,
+		arg.Until,
+	)
+	var biggest_killmail_id int64
+	err := row.Scan(&biggest_killmail_id)
+	return biggest_killmail_id, err
+}
+
 const getKillEntityStats = `-- name: GetKillEntityStats :one
 SELECT COALESCE(SUM(kills), 0)::bigint AS kills, COALESCE(SUM(solo), 0)::bigint AS solo,
     COALESCE(SUM(losses), 0)::bigint AS losses,
@@ -347,6 +376,50 @@ type GetKillEntityStatsRow struct {
 func (q *Queries) GetKillEntityStats(ctx context.Context, arg GetKillEntityStatsParams) (GetKillEntityStatsRow, error) {
 	row := q.db.QueryRow(ctx, getKillEntityStats, arg.Kind, arg.EntityID, arg.Since)
 	var i GetKillEntityStatsRow
+	err := row.Scan(
+		&i.Kills,
+		&i.Solo,
+		&i.Losses,
+		&i.IskKilled,
+		&i.IskLost,
+	)
+	return i, err
+}
+
+const getKillEntityStatsRange = `-- name: GetKillEntityStatsRange :one
+SELECT COALESCE(SUM(kills), 0)::bigint AS kills, COALESCE(SUM(solo), 0)::bigint AS solo,
+    COALESCE(SUM(losses), 0)::bigint AS losses,
+    COALESCE(SUM(isk_killed), 0)::double precision AS isk_killed,
+    COALESCE(SUM(isk_lost), 0)::double precision AS isk_lost
+FROM kill_entity_daily
+WHERE kind = $1::text AND entity_id = $2::bigint
+  AND day >= ($3::timestamptz AT TIME ZONE 'UTC')::date
+  AND day <= ($4::timestamptz AT TIME ZONE 'UTC')::date
+`
+
+type GetKillEntityStatsRangeParams struct {
+	Kind     string    `json:"kind"`
+	EntityID int64     `json:"entity_id"`
+	Since    time.Time `json:"since"`
+	Until    time.Time `json:"until"`
+}
+
+type GetKillEntityStatsRangeRow struct {
+	Kills     int64   `json:"kills"`
+	Solo      int64   `json:"solo"`
+	Losses    int64   `json:"losses"`
+	IskKilled float64 `json:"isk_killed"`
+	IskLost   float64 `json:"isk_lost"`
+}
+
+func (q *Queries) GetKillEntityStatsRange(ctx context.Context, arg GetKillEntityStatsRangeParams) (GetKillEntityStatsRangeRow, error) {
+	row := q.db.QueryRow(ctx, getKillEntityStatsRange,
+		arg.Kind,
+		arg.EntityID,
+		arg.Since,
+		arg.Until,
+	)
+	var i GetKillEntityStatsRangeRow
 	err := row.Scan(
 		&i.Kills,
 		&i.Solo,
@@ -913,6 +986,57 @@ func (q *Queries) ListKillEntityShipsLost(ctx context.Context, arg ListKillEntit
 	return items, nil
 }
 
+const listKillEntityShipsLostRange = `-- name: ListKillEntityShipsLostRange :many
+SELECT ship_type_id, COALESCE(SUM(lost), 0)::bigint AS lost
+FROM kill_entity_daily_ships
+WHERE kind = $1::text AND entity_id = $2::bigint
+  AND day >= ($3::timestamptz AT TIME ZONE 'UTC')::date
+  AND day <= ($4::timestamptz AT TIME ZONE 'UTC')::date
+  AND lost > 0
+GROUP BY ship_type_id
+ORDER BY lost DESC, ship_type_id
+LIMIT $5::bigint
+`
+
+type ListKillEntityShipsLostRangeParams struct {
+	Kind     string    `json:"kind"`
+	EntityID int64     `json:"entity_id"`
+	Since    time.Time `json:"since"`
+	Until    time.Time `json:"until"`
+	MaxRows  int64     `json:"max_rows"`
+}
+
+type ListKillEntityShipsLostRangeRow struct {
+	ShipTypeID int64 `json:"ship_type_id"`
+	Lost       int64 `json:"lost"`
+}
+
+func (q *Queries) ListKillEntityShipsLostRange(ctx context.Context, arg ListKillEntityShipsLostRangeParams) ([]ListKillEntityShipsLostRangeRow, error) {
+	rows, err := q.db.Query(ctx, listKillEntityShipsLostRange,
+		arg.Kind,
+		arg.EntityID,
+		arg.Since,
+		arg.Until,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListKillEntityShipsLostRangeRow
+	for rows.Next() {
+		var i ListKillEntityShipsLostRangeRow
+		if err := rows.Scan(&i.ShipTypeID, &i.Lost); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listKillEntityTopShips = `-- name: ListKillEntityTopShips :many
 SELECT ship_type_id, COALESCE(SUM(flown), 0)::bigint AS flown, COALESCE(SUM(lost), 0)::bigint AS lost
 FROM kill_entity_daily_ships
@@ -961,6 +1085,57 @@ func (q *Queries) ListKillEntityTopShips(ctx context.Context, arg ListKillEntity
 	return items, nil
 }
 
+const listKillEntityTopShipsRange = `-- name: ListKillEntityTopShipsRange :many
+SELECT ship_type_id, COALESCE(SUM(flown), 0)::bigint AS flown, COALESCE(SUM(lost), 0)::bigint AS lost
+FROM kill_entity_daily_ships
+WHERE kind = $1::text AND entity_id = $2::bigint
+  AND day >= ($3::timestamptz AT TIME ZONE 'UTC')::date
+  AND day <= ($4::timestamptz AT TIME ZONE 'UTC')::date
+GROUP BY ship_type_id
+ORDER BY flown DESC, lost DESC, ship_type_id
+LIMIT $5::bigint
+`
+
+type ListKillEntityTopShipsRangeParams struct {
+	Kind     string    `json:"kind"`
+	EntityID int64     `json:"entity_id"`
+	Since    time.Time `json:"since"`
+	Until    time.Time `json:"until"`
+	MaxRows  int64     `json:"max_rows"`
+}
+
+type ListKillEntityTopShipsRangeRow struct {
+	ShipTypeID int64 `json:"ship_type_id"`
+	Flown      int64 `json:"flown"`
+	Lost       int64 `json:"lost"`
+}
+
+func (q *Queries) ListKillEntityTopShipsRange(ctx context.Context, arg ListKillEntityTopShipsRangeParams) ([]ListKillEntityTopShipsRangeRow, error) {
+	rows, err := q.db.Query(ctx, listKillEntityTopShipsRange,
+		arg.Kind,
+		arg.EntityID,
+		arg.Since,
+		arg.Until,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListKillEntityTopShipsRangeRow
+	for rows.Next() {
+		var i ListKillEntityTopShipsRangeRow
+		if err := rows.Scan(&i.ShipTypeID, &i.Flown, &i.Lost); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listKillEntityTopSystems = `-- name: ListKillEntityTopSystems :many
 SELECT system_id, COALESCE(SUM(events), 0)::bigint AS n
 FROM kill_entity_daily_systems
@@ -997,6 +1172,56 @@ func (q *Queries) ListKillEntityTopSystems(ctx context.Context, arg ListKillEnti
 	var items []ListKillEntityTopSystemsRow
 	for rows.Next() {
 		var i ListKillEntityTopSystemsRow
+		if err := rows.Scan(&i.SystemID, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listKillEntityTopSystemsRange = `-- name: ListKillEntityTopSystemsRange :many
+SELECT system_id, COALESCE(SUM(events), 0)::bigint AS n
+FROM kill_entity_daily_systems
+WHERE kind = $1::text AND entity_id = $2::bigint
+  AND day >= ($3::timestamptz AT TIME ZONE 'UTC')::date
+  AND day <= ($4::timestamptz AT TIME ZONE 'UTC')::date
+GROUP BY system_id
+ORDER BY n DESC, system_id
+LIMIT $5::bigint
+`
+
+type ListKillEntityTopSystemsRangeParams struct {
+	Kind     string    `json:"kind"`
+	EntityID int64     `json:"entity_id"`
+	Since    time.Time `json:"since"`
+	Until    time.Time `json:"until"`
+	MaxRows  int64     `json:"max_rows"`
+}
+
+type ListKillEntityTopSystemsRangeRow struct {
+	SystemID int64 `json:"system_id"`
+	N        int64 `json:"n"`
+}
+
+func (q *Queries) ListKillEntityTopSystemsRange(ctx context.Context, arg ListKillEntityTopSystemsRangeParams) ([]ListKillEntityTopSystemsRangeRow, error) {
+	rows, err := q.db.Query(ctx, listKillEntityTopSystemsRange,
+		arg.Kind,
+		arg.EntityID,
+		arg.Since,
+		arg.Until,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListKillEntityTopSystemsRangeRow
+	for rows.Next() {
+		var i ListKillEntityTopSystemsRangeRow
 		if err := rows.Scan(&i.SystemID, &i.N); err != nil {
 			return nil, err
 		}

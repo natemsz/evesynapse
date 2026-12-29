@@ -147,7 +147,7 @@
       <span class="ib-tag{{if $d.OnMarket}} ok{{end}}">{{if $d.OnMarket}}Traded on the market{{else}}Not traded on the market{{end}}</span>
       {{range $d.PhysTags}}<span class="ib-tag ib-tag-phys">{{.}}</span>{{end}}
     </div>
-    <div class="l-cluster">
+    <div class="l-cluster l-cluster--acts">
       {{if $d.OnMarket}}<a class="btn btn-quiet small" href="/market/?type={{$d.ID}}">Orders &amp; price history</a>{{end}}
       {{if $d.ContractSearchURL}}<a class="btn btn-quiet small" href="{{$d.ContractSearchURL}}">Find contracts for this item</a>{{end}}
       {{if $d.BuildPlanURL}}<a class="btn btn-quiet small" href="{{$d.BuildPlanURL}}">Plan manufacturing</a>{{else if $d.BlueprintID}}<a class="btn btn-quiet small" href="/planner/?product={{$d.ID}}">Plan manufacturing</a>{{end}}
@@ -158,15 +158,13 @@
       {{if $d.LPOffers}}<a class="btn btn-quiet small" href="{{$d.LPOffers.BrowseURL}}">View in LP Store</a>{{end}}
       {{with $d.Sheet}}{{if .WorkbenchURL}}<a class="btn btn-quiet small" href="{{.WorkbenchURL}}">Open in the workbench</a>{{end}}{{end}}
       <button type="button" class="btn btn-quiet small" data-copy data-copy-text="{{$d.GameLink}}" title="Paste it into EVE chat, a mail or your notes">Copy in-game link</button>
-    </div>
-    {{with $d.Holo}}
-    <div class="l-cluster ib-acts-sim">
-      <button class="btn small ib-sim-btn" type="button" data-open-ship-sim data-holo="{{.Data}}" data-holo-script="{{$d.HoloScript}}">
+      {{with $d.Holo}}
+      <button class="btn btn-quiet small ib-sim-btn" type="button" data-open-ship-sim data-holo="{{.Data}}" data-holo-script="{{$d.HoloScript}}">
         <svg class="ib-sim-ico" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.6 13.8 4.8v6.4L8 14.4 2.2 11.2V4.8Z"/><path d="M2.2 4.8 8 8l5.8-3.2M8 8v6.4"/></svg>
         3D Simulation
       </button>
+      {{end}}
     </div>
-    {{end}}
   </div>
 </section>
 

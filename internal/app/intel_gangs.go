@@ -845,7 +845,7 @@ func (app *Application) groupProfileLikely(ctx context.Context, comp *intelCompo
 		}
 		checked++
 		prof, err := app.queries.GetPilotActivityProfile(ctx, lp.ID)
-		if err != nil || prof.FinalBlows <= 0 {
+		if err != nil || !prof.GatheredAt.Valid || prof.FinalBlows <= 0 {
 			continue
 		}
 		rows, err := app.queries.ListPilotActivityShips(ctx, db.ListPilotActivityShipsParams{

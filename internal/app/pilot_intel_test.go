@@ -62,13 +62,13 @@ func TestPilotIntel(t *testing.T) {
 	// With a stored activity profile, the same section reads the
 	// profile's aggregates instead: the whole recorded record,
 	// usual hull and gang size included, labeled with that scope.
-	exec(`INSERT INTO pilot_activity_profiles (character_id, backfilled_at, updated_at, kills, losses, final_blows, gang_total, gang_samples, usual_ship_type_id, last_active_at)
-		VALUES ($1, $2, $3, 137, 42, 98, 480, 137, 22456, $3)`, hostile, now.Add(-24*time.Hour), now.Add(-2*time.Hour))
+	exec(`INSERT INTO pilot_activity_profiles (character_id, backfilled_at, updated_at, gathered_at, kills, losses, final_blows, gang_total, gang_samples, usual_ship_type_id, last_active_at)
+		VALUES ($1, $2, $3, $3, 137, 42, 98, 480, 137, 22456, $3)`, hostile, now.Add(-24*time.Hour), now.Add(-2*time.Hour))
 	exec(`INSERT INTO pilot_activity_ships (character_id, ship_type_id, flown, final_blows, lost) VALUES ($1, 22456, 41, 27, 12)`, hostile)
 	exec(`INSERT INTO pilot_activity_systems (character_id, system_id, events, last_at) VALUES ($1, 30002187, 88, $2)`, hostile, now.Add(-2*time.Hour))
 	exec(`INSERT INTO pilot_activity_hours (character_id, hour, events) VALUES ($1, 21, 5)`, hostile)
 	_, body = getPage(t, app, &http.Cookie{Name: "nobody", Value: "x"}, "/pilot/?character="+strconv.FormatInt(hostile, 10))
-	for _, want := range []string{"Every recorded kill and loss", `<span class="l-stat-label">Kills</span><span class="l-stat-value">137</span>`, `<span class="l-stat-label">Losses</span><span class="l-stat-value">42</span>`,
+	for _, want := range []string{"Last 365 days on record", `<span class="l-stat-label">Kills</span><span class="l-stat-value">137</span>`, `<span class="l-stat-label">Losses</span><span class="l-stat-value">42</span>`,
 		`<span class="l-stat-label">ISK destroyed</span><span class="l-stat-value">10.00 M</span>`,
 		`<span class="l-stat-label">Usual hull</span><span class="l-stat-value text">Sabre</span>`, `<span class="l-stat-label">Typical gang size</span><span class="l-stat-value">3.5</span>`,
 		`<span class="l-stat-label">Last active</span>`, "41 flown · 27 final blows · 12 lost"} {

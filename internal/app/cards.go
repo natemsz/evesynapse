@@ -44,6 +44,7 @@ import (
 
 	"evesynapse/internal/app/module"
 	"evesynapse/internal/card"
+	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
@@ -197,23 +198,45 @@ func (app *Application) pilotCardJob(ctx context.Context, id int64) (cardJob, bo
 	data := "record:" + rec.FetchedAt.Time.UTC().Format(time.RFC3339Nano)
 	prof, err := app.queries.GetPilotActivityProfile(ctx, id)
 	switch {
-	case err == nil:
+	case err == nil && prof.GatheredAt.Valid:
 		data += "|profile:" + prof.UpdatedAt.UTC().Format(time.RFC3339Nano)
 		if prof.Kills+prof.Losses > 0 {
-			st, err := app.pilotAllTimeStats(ctx, id, prof.Kills, prof.Losses)
+			endAt := time.Now().UTC()
+			if prof.LastActiveAt.Valid {
+				endAt = prof.LastActiveAt.Time.UTC()
+			}
+			st, err := app.pilotYearStats(ctx, id, endAt, prof.Kills, prof.Losses)
 			if err != nil {
 				logging.Warnf("pilot card %d: stats: %v", id, err)
 			}
 			c.Stats = []card.Stat{
-				{Label: "KILLS", Value: card.Figure(esi.FormatInt(st.Kills))},
-				{Label: "LOSSES", Value: card.Figure(esi.FormatInt(st.Losses))},
+				{Label: "KILLS (365D)", Value: card.Figure(esi.FormatInt(st.Kills))},
+				{Label: "LOSSES (365D)", Value: card.Figure(esi.FormatInt(st.Losses))},
 			}
 			if st.IskKilled > 0 {
-				c.Stats = append(c.Stats, card.Stat{Label: "ISK DESTROYED", Value: card.Figure(humanize.ISKCompact(st.IskKilled))})
+				c.Stats = append(c.Stats, card.Stat{Label: "ISK DESTROYED (365D)", Value: card.Figure(humanize.ISKCompact(st.IskKilled))})
 			}
 		}
-	case !errors.Is(err, pgx.ErrNoRows):
+	case err != nil && !errors.Is(err, pgx.ErrNoRows):
 		logging.Warnf("pilot card %d: profile: %v", id, err)
+	default:
+		if latest, lerr := app.queries.GetPilotLatestFeedTime(ctx, db.GetPilotLatestFeedTimeParams{
+			CharacterID: id, MinTime: time.Unix(0, 0).UTC(),
+		}); lerr == nil && !latest.IsZero() {
+			endAt := latest.UTC()
+			if st, serr := app.queries.GetKillEntityStatsRange(ctx, db.GetKillEntityStatsRangeParams{
+				Kind: "character", EntityID: id, Since: pilotActivityWindowStart(endAt), Until: endAt,
+			}); serr == nil && st.Kills+st.Losses > 0 {
+				data += "|daily:" + endAt.Format(time.RFC3339Nano)
+				c.Stats = []card.Stat{
+					{Label: "KILLS (365D)", Value: card.Figure(esi.FormatInt(st.Kills))},
+					{Label: "LOSSES (365D)", Value: card.Figure(esi.FormatInt(st.Losses))},
+				}
+				if st.IskKilled > 0 {
+					c.Stats = append(c.Stats, card.Stat{Label: "ISK DESTROYED (365D)", Value: card.Figure(humanize.ISKCompact(st.IskKilled))})
+				}
+			}
+		}
 	}
 	c.Stats = append(c.Stats, card.Stat{Label: "SEC STATUS", Value: card.Figure(fmt.Sprintf("%.2f", p.Profile.SecurityStatus))})
 	if born, err := time.Parse(time.RFC3339, p.Profile.Birthday); err == nil {

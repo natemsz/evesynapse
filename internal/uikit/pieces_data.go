@@ -63,7 +63,7 @@ var dataPieces = []Piece{
 	},
 	{
 		ID: "table", Name: "Table", Group: Data,
-		Owns: []string{"l-more"},
+		Owns: []string{"l-more", "l-row-in"},
 		Says: "Rows of data under a header row. It stays a table for as long as its columns fit, and people can sort it by any header.",
 		Narrow: []Form{
 			{"list", "Each row becomes a title with its facts under it, each with its label. A figure gets a line of its own."},
@@ -88,6 +88,7 @@ var dataPieces = []Piece{
 			{"data-sort", "on a cell: the plain value to sort by"},
 			{"data-nosort", "on the table: people cannot sort it"},
 			{"--row-edge", "on a row, with --row-edge-w: a colored edge"},
+			{".l-row-in", "on a row that belongs to the one above, like a charge under its gun: it starts further in"},
 		},
 	},
 	{

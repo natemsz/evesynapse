@@ -24,18 +24,16 @@
       {{if .Neighbors}}<span class="pl-tag">{{len .Neighbors}} {{if eq (len .Neighbors) 1}}stargate{{else}}stargates{{end}}</span>{{end}}
       {{if .MarketOrders}}<span class="pl-tag ok">{{.MarketOrders}} open orders</span>{{end}}
     </div>
-    <div class="l-cluster">
+    <div class="l-cluster l-cluster--acts">
       <a class="btn btn-quiet small" href="/intel/kills/?system={{.SystemID}}">Killboard</a>
       {{if .RegionID}}<a class="btn btn-quiet small" href="/market/?region={{.RegionID}}">Regional market</a>{{end}}
       {{if .RegionID}}<a class="btn btn-quiet small" href="/contracts/search/?region={{.RegionID}}">Public contracts</a>{{end}}
       {{if moduleOn "planner"}}<a class="btn btn-quiet small" href="/planner/">Build Planner</a>{{end}}
       {{if moduleOn "piplanner"}}<a class="btn btn-quiet small" href="/industry/pi/find/?home={{.SystemID}}&amp;jumps=0">Planets</a>{{end}}
+      {{if .Map}}
+      <button class="btn btn-quiet small" type="button" data-open-system-map><svg class="pl-map-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><circle cx="8" cy="8" r="1.7"/><circle cx="8" cy="8" r="6.1"/><circle cx="12.3" cy="3.7" r="1.5" fill="currentColor" stroke="none"/></svg><span>System map</span></button>
+      {{end}}
     </div>
-    {{if .Map}}
-    <div class="l-cluster">
-      <button class="btn small" type="button" data-open-system-map><svg class="pl-map-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><circle cx="8" cy="8" r="1.7"/><circle cx="8" cy="8" r="6.1"/><circle cx="12.3" cy="3.7" r="1.5" fill="currentColor" stroke="none"/></svg><span>System map</span></button>
-    </div>
-    {{end}}
   </div>
 </section>
 

@@ -43,11 +43,19 @@
       // The shell lifted the settings window out of the old region.
       var rules = document.getElementById("pi-rules");
       if (rules && !host.contains(rules)) rules.remove();
+      var reopenSheet = !!document.querySelector("#pi-goal-sheet.open");
+      if (reopenSheet && window.EveSynapseSheets && window.EveSynapseSheets.close) {
+        window.EveSynapseSheets.close(false, true);
+      }
       host.innerHTML = fresh.innerHTML;
       // The shell's widgets (tabs, the settings sheet, table cards)
       // arm on the fresh region the way they do after a swap; this
       // file's own boot listens for the same event.
       document.dispatchEvent(new CustomEvent("evesynapse:content-ready", { detail: { root: host } }));
+      if (reopenSheet && window.EveSynapseSheets && window.EveSynapseSheets.open) {
+        var nextSheet = document.getElementById("pi-goal-sheet");
+        if (nextSheet) window.EveSynapseSheets.open(nextSheet, document.querySelector('[data-sheet-open="pi-goal-sheet"]'));
+      }
       var again = view ? host.querySelector('[role="tab"][aria-controls="' + view + '"]') : null;
       if (again && again.getAttribute("aria-selected") !== "true") again.click();
       if (field && document.getElementById(field)) document.getElementById(field).focus();

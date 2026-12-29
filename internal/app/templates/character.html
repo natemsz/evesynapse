@@ -74,19 +74,16 @@
 
 {{with $ov.Training}}
 <section class="l-panel ov-training{{$root}}" aria-labelledby="ov-training">
-  <div class="l-panel-head"><h2 id="ov-training">Training</h2>{{if moduleOn "skillplans"}}<a href="/skills/plans?character={{$v.CharacterID}}">Skill Plans</a>{{end}}</div>
+  <div class="l-panel-head">
+    <h2 id="ov-training">Training</h2>
+    <div class="l-cluster">
+      {{if .Queue}}<a class="btn btn-quiet small" href="{{$ov.OnQueue}}" data-tab-open="queue">Skill Queue ({{len .Queue}})</a>{{end}}
+      {{if moduleOn "skillplans"}}<a class="btn btn-quiet small" href="/skills/plans?character={{$v.CharacterID}}">Skill Plans</a>{{end}}
+    </div>
+  </div>
   {{if .Name}}
   <p class="ov-now"><b>{{.Name}}</b>{{.Boxes}}{{if .Until}}<span>finishes <span class="countdown" data-finish="{{.Until}}">in {{.Left}}</span></span>{{with .SPHour}}<span class="l-dim">{{.}}</span>{{end}}<span class="ov-ends l-dim">{{.Ends}}</span>{{else}}<span>The queue is paused</span>{{end}}</p>
   {{with .Bar}}{{template "training-bar" .}}{{end}}
-  {{if gt (len .Queue) 1}}
-  <details class="ov-fold">
-    <summary>Whole queue ({{len .Queue}})</summary>
-    <table data-narrow="scroll">
-      <thead><tr><th>Skill</th><th class="num">Time</th><th class="num">Finishes</th></tr></thead>
-      <tbody>{{range .Queue}}<tr><td><a href="{{.Href}}">{{.Name}}</a></td><td class="num">{{or .Time "—"}}</td><td class="num">{{or .Finish "—"}}</td></tr>{{end}}</tbody>
-    </table>
-  </details>
-  {{end}}
   {{else}}<p class="l-dim">{{if $v.QueueKnown}}Nothing in training. The queue is empty.{{else}}The skill queue has not loaded yet.{{end}}</p>{{end}}
 </section>
 {{end}}
@@ -323,6 +320,27 @@
       <dl class="insp-facts">{{range $ov.Ages}}<div><dt>{{.Name}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl>
     </section>
   </div>
+</div>{{end}}
+
+{{with $ov.Tabs.Panel "queue"}}<div {{template "ui-tabpanel" .}}>
+  <section class="l-panel ov-queue">
+    <div class="l-panel-head">
+      <h2>Skill queue</h2>
+      {{with $ov.Training.Ends}}<span class="l-dim">{{.}}</span>{{end}}
+    </div>
+    {{with $ov.Training}}
+    {{if .Queue}}
+    <div class="chart-legend ov-qkey">
+      <span class="legend-item"><span class="legend-swatch ov-qdot now" aria-hidden="true"></span>In training</span>
+      <span class="legend-item"><span class="legend-swatch ov-qdot queued" aria-hidden="true"></span>Queued</span>
+    </div>
+    <table data-narrow="scroll">
+      <thead><tr><th>Skill</th><th class="num">Time</th><th class="num">Finishes</th></tr></thead>
+      <tbody>{{range .Queue}}<tr><td><span class="ov-qdot {{.Kind}}" aria-hidden="true"></span><a href="{{.Href}}">{{.Name}}</a></td><td class="num">{{or .Time "—"}}</td><td class="num">{{or .Finish "—"}}</td></tr>{{end}}</tbody>
+    </table>
+    {{else}}<p class="l-dim">{{if $v.QueueKnown}}Nothing in training. The queue is empty.{{else}}The skill queue has not loaded yet.{{end}}</p>{{end}}
+    {{end}}
+  </section>
 </div>{{end}}
 </div>
 

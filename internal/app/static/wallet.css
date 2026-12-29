@@ -53,7 +53,8 @@
   .wl-csv > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .wl-bar > .tbl-filter { order: -2; }
 }
-.wl-profit { margin-left: var(--space-2); font-size: var(--fs-xs); }
+.l-head-who + .wl-profit { margin-left: var(--space-1); }
+.wl-profit { font-size: var(--fs-xs); }
 .wl-trow.on > td { background: var(--sel-row); }
 
 .wl-side { padding: 0.05rem 0.4rem; border: 1px solid currentColor; border-radius: var(--r-xs); font-size: var(--fs-xs); text-transform: uppercase; }

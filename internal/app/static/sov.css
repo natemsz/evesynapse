@@ -15,9 +15,8 @@
 
 /* --- Page head: summary and pickers --- */
 .sov-filters { margin: 0; }
-.sov-pick { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.sov-pick select { max-inline-size: 14rem; }
-.sov-pick .charselector { margin: 0; width: 14rem; max-width: 100%; }
+.sov-filters .sov-pick { display: flex; flex: 0 1 auto; flex-direction: column; gap: var(--space-1); width: 14rem; max-width: 100%; }
+.sov-pick .charselector { margin: 0; width: 100%; }
 
 /* --- Layout: the main column and the standings --- */
 .sov-layout { --l-side: 20rem; --l-main-min: 60%; align-items: flex-start; }
@@ -54,6 +53,8 @@
 .sov-org { display: inline-flex; align-items: center; gap: 0.4rem; min-width: 0; }
 .sov-org img { flex: none; border-radius: 50%; }
 .sov-org span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-inline-size: 14rem; }
+/* A card field has half a phone: the name goes on to a second line. */
+.sov-t.is-narrow .sov-org span { white-space: normal; }
 
 /* --- Contest score: defender share as the fill, attackers as the
    track, a gap where they meet, each end labeled --- */
@@ -128,6 +129,7 @@
 .sov-fk-v { align-items: flex-end; font-family: var(--font-num); white-space: nowrap; }
 .sov-fk.is-new { background: var(--sel-bg); }
 @container page (max-width: 40rem) {
+  .sov-search { flex: 1 1 100%; }
   .sov-fk { grid-template-columns: 2rem minmax(0, 1fr) auto; row-gap: 0.2rem; }
   .sov-fk img { grid-row: 1 / span 2; }
   .sov-fk-main { grid-column: 2; grid-row: 1; }

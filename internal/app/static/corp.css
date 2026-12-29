@@ -121,6 +121,8 @@ form.co-card > label { flex: none !important; }
 .srp-shipcell img { flex: none; border-radius: 2px; background: var(--row-alt); }
 .srp-paybar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-4); margin: 0; }
 .srp-paybar-text { flex: 1 1 24rem; min-width: 0; }
+.srp-paybar-act { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2); }
+.srp-paybar-act .field { margin: 0; }
 .srp-paybar-text h3 { margin: 0 0 var(--space-1); }
 .srp-paybar-text .hint { margin: 0; }
 .srp-queue { display: flex; flex-direction: column; gap: var(--space-3); }
@@ -141,6 +143,8 @@ form.co-card > label { flex: none !important; }
 .srp-policy-modal { width: min(46rem, 100%); }
 @container page (max-width: 46rem) {
   .srp-review { grid-template-columns: minmax(0, 1fr); }
+  .srp-decide { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); align-items: end; }
+  .srp-decide .form-actions { grid-column: 1 / -1; }
 }
 
 /* A doctrine card shows its ships first, then its fits with their part. */

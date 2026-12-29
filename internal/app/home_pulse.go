@@ -162,13 +162,13 @@ func (ref pulseCorpRef) reader(wanted ...string) int64 {
 }
 
 // pulseCorpName resolves a corporation's display name from its
-// stored public record, falling back to the bare id.
+// stored public record, or from the names the site knows.
 func (app *Application) pulseCorpName(ctx context.Context, ref pulseCorpRef) string {
 	var corp esi.Corporation
 	if app.LoadSnapshot(ctx, ref.LinkChar, esi.SnapCorpInfo, &corp) && corp.Name != "" {
 		return corp.Name
 	}
-	return "Corporation #" + strconv.FormatInt(ref.CorpID, 10)
+	return app.newKillNames(ctx).corp(ref.CorpID)
 }
 
 // refreshPulseEvents diffs stored corp snapshots against the

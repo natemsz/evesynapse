@@ -296,7 +296,7 @@ func (v *Screen) Load(ctx context.Context, deps module.Deps, q url.Values, path 
 	}
 	minISK, floor := markethistory.ResolveMinISK(floor, a.Hub)
 	a.FloorIsk = float64(minISK)
-	v.MinISK = module.PickISKFloor(floor)
+	v.MinISK = module.PickISKFloor(floor, a.Hub)
 	maxVols := module.Options{
 		{Value: "", Label: "Any"},
 		{Value: "10", Label: "Up to 10%"},

@@ -308,6 +308,9 @@ func (c *Client) bot(ctx context.Context, method, path string, payload, out any)
 
 // botStatus is bot, also reporting which success status came back.
 func (c *Client) botStatus(ctx context.Context, method, path string, payload, out any) (int, error) {
+	if c == nil {
+		return 0, errors.New("discord: no bot is set up")
+	}
 	var body io.Reader
 	if payload != nil {
 		raw, err := json.Marshal(payload)

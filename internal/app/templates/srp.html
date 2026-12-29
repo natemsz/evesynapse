@@ -94,9 +94,9 @@
     <div class="srp-paybar-text"><h3>Pay in game</h3>
     <p class="hint">EVE has no way for a site to give ISK, so paying is done in game. The pay list is one EVE mail listing every open request: each pilot's name opens their information window, where ISK is given, and each ship opens its kill report.</p></div>
     {{if $corp.Mailers}}
-    <label class="field"><span class="field-label">Send it to</span>
+    <div class="srp-paybar-act"><label class="field"><span class="field-label">Send it to</span>
       <select name="character">{{range $corp.Mailers}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
-    <button type="submit">Mail me the pay list</button>
+    <button type="submit">Mail me the pay list</button></div>
     {{else}}
     <p class="hint warn-note">None of your characters has granted mail access, so the pay list cannot be sent.</p>
     {{end}}

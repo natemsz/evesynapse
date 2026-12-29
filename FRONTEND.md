@@ -306,7 +306,9 @@ Each tab is a link to `?tab=<key>` (the first has no parameter, and the
 page's own address may carry others), the server renders every panel and hides all but the chosen one, so the
 page works with JS off and a shared link opens on its tab. app.js
 switches panels in place with no reload and writes the tab's address
-into the location bar. A page with one tab renders no bar and plain
+into the location bar. An in-page link carrying `data-tab-open="<panel-id>"`
+(with the tab's `?tab=<key>` address as its `href` for no-JS) switches
+to that panel in place too. A page with one tab renders no bar and plain
 panels. Links that page a section inside a tab, or change its chart
 range, should name the tab or let the server infer it (the item
 page's `layoutTabs` does both). The bar is `.l-tabbar` (style.css):
@@ -352,10 +354,23 @@ chip too) and stays in the words' face, so both share a line.
   Market Trends and Abyssal Market are the worked examples.
 - **Radio buttons** drawn by a script: `role="radiogroup"` around
   `<button role="radio" aria-checked="true|false">` items (the map).
-- **Too many for one line:** it wraps, and the lines join up. Where the
-  height is short, like over the map or the fitting tool's module search,
-  `.l-seg--row` keeps one line that scrolls inside the box, and fades
-  out at an end that has more.
+- **Out of room:** the switches of a row stay on one line. When they no
+  longer fit, app.js first brings the choices closer together. Where that
+  is not enough it turns the widest into a select list that shows its
+  pick, then the next widest, until they do, and more room brings the
+  switch back. Switches with a name (`data-label`) fold together. The fit is measured, so write no breakpoint for it and
+  nothing in the page: put the switches that belong together in one flex
+  row. A list shows one choice, so where the pick alone does not say what
+  it picks, `data-label="above"` or `data-label="beside"` on the switch
+  (`switchOf "Split" .Links | labeled "beside"`) shows its name with the
+  list. Where something else is placed on its line, `--seg-room` says how
+  wide it may be (the periods over a price chart). A pick in the list
+  clicks the choice itself, so its link, tab or radio button works as
+  always. Without JavaScript, and where several can be on, the switch
+  swipes sideways on a narrow page. Where every choice has to stay in
+  sight, like over the map or the fitting tool's module search,
+  `.l-seg--row` keeps the switch, on one line that scrolls inside the box
+  and fades out at an end that has more.
 - **Its own color on a choice:** a dot before the words (a reaction
   family, a trade strategy). The fill stays the theme's.
 
@@ -1511,6 +1526,9 @@ on the markup:
   `--row-edge-w` (a width) on the `tr`, never a box-shadow of its
   own: the edge rides the first cell in a table and the card's side
   as cards, so it never lands beside a control.
+- A row that belongs to the one above, like a charge under its gun,
+  takes `.l-row-in`: it starts further in, its edge and its color with
+  it.
 
 KPI tiles (`.kpis` > `.kpi`) wrap as many across as fit, each at
 least `--kpi-min` wide (13rem); tiles on a
@@ -1549,6 +1567,15 @@ inside the group too. In a phone sheet, `data-auto-submit` waits
 for the submit button in `.sheet-foot.sheet-only`. Keep a submit
 outside for the primary fields and for use without JavaScript.
 
+When a phone sheet has sub-screens (such as PI Planner's main
+fields drilling into Settings), mark direct child panes with
+`data-sheet-page="<key>"` and `data-sheet-page-title="<Title>"`,
+with `"root"` as the opening pane, and trigger a drill-down with
+a `.sheet-drill.sheet-only` button carrying `data-sheet-go="<key>"`.
+app.js adds a breadcrumb back button in the sheet header and slides
+between panes on phones, while showing every pane inline off the
+phone band.
+
 For a removable filter chip, `module.FilterResetLink` builds a link
 from the page path, query, parameter name and visible label. It drops
 that filter, pagination, the selected row and export mode. Use the
@@ -1568,6 +1595,14 @@ A data or market ranking table uses `data-narrow="cards"`, with
 `data-col="title"` on the item header and `data-col="figure"` on the key
 figure's.
 
+On a card, a field one row lacks and another has keeps its place with a
+dash (`data-blank="kept"`, set by app.js); a column no row fills stays
+off. In a table, a stat's sub line, a small note (`.l-sub`) and a head's
+summary, app.js keeps a date, an age or an amount on one line
+(`.keep-whole`). A page does
+nothing for either. A row marked `data-narrow="swipe"` fades at the end
+that has more.
+
 Use `.l-filterbar` on a page's filter form so header, primary pickers
 (`.l-filterbar-pickers`), drawer trigger (`{{template "filter-toggle" "sheet-id"}}`),
 secondary `.filter-fields` sheet, active chips (`{{template "filter-chips" .ActiveFilters}}`),
@@ -1575,7 +1610,10 @@ and results share one spacing rhythm across desktop and phone. Mark
 desktop-only header shortcut switches `.l-filterbar-inline-only` so
 they yield cleanly to the drawer on phones. A row of chips (`.l-chips`)
 stays on one line that people swipe on phones; `data-narrow="wrap"` lets
-it wrap instead.
+it wrap instead. A list in the bar is never narrower than the choice it
+shows: the fields wrap to another row instead of cutting it. Keep the
+words of a choice short, and leave out `width: 100%` and `min-width: 0`
+on a page's own fields, which would cut them again.
 
 Labelled forms on phones (a `<label>` wrapping its caption and
 field) share rows two-up with the submit under them; the rule holds
@@ -1597,7 +1635,9 @@ each with its own query. Shared phone treatment goes there, in
 the band it belongs to. A page with substantial phone styles
 keeps them in its own sheet inside the same 45rem query.
 Sticky in-page bars offset from `--l-top` (or `--sticky-top` on a
-page without a sub-nav), never a literal header height. On short landscape screens the top bar scrolls
+page without a sub-nav), never a literal header height. A form's
+fields share a row on a phone; a list takes the width its choice needs,
+or a row of its own. On short landscape screens the top bar scrolls
 away, and the token follows it.
 
 ### Geometry through classes
@@ -2300,6 +2340,7 @@ With less room: the picker and the action share the first row, and the summary r
 - `.l-head-title`: a page about one named thing says its name here
 - `.l-head-pick`: holds the picker; it hides itself while it is empty
 - `.l-head-sum`: the one-line summary
+- `.l-head-who`: on the name of whom the page is about, in the sum: it is left out where the picker beside it already says it
 - `.l-head-act`: holds the main action and sits at the far end
 - `.l-subtab-note-fallback`: repeats a tab's note in the page on a phone, where the tab row has no room for it
 
@@ -2344,6 +2385,7 @@ With less room: it stays a column.
 **Cluster** (`/dev/kit/cluster`). A row of small things, such as buttons or labels.
 With less room: the row wraps onto more lines.
 
+- `.l-cluster--acts`: what you can do with the thing a page is about: every button in the one row, all .btn-quiet.small. On a phone they stand in two even columns, an odd last one across both
 - `.l-push`: on one of them: it moves to the far end
 - `--l-gap`: the gap
 
@@ -2431,6 +2473,7 @@ With less room: as many to a row as there is room for, down to one.
 - `data-sort`: on a cell: the plain value to sort by
 - `data-nosort`: on the table: people cannot sort it
 - `--row-edge`: on a row, with --row-edge-w: a colored edge
+- `.l-row-in`: on a row that belongs to the one above, like a charge under its gun: it starts further in
 
 **Words and figures** (`/dev/kit/words`). The small parts a block is written with: a picture, a label, a figure and the line under it.
 With less room: labels and figures stay on one line, and the line under them wraps.
@@ -2522,9 +2565,10 @@ With less room: it keeps its shape; its rows wrap as they would on their own.
 - `.on`: on a chip: it is the one in force
 
 **Switch** (`/dev/kit/switch`). A few choices where one is always on, such as a view or a time window, joined in one box as tall as a field. Each is a link, so it works without JavaScript.
-With less room: it moves under its label when the two do not fit side by side. On a phone, and in a tablet's console, it keeps to one line that people swipe; elsewhere many choices wrap.
+With less room: the switches of a row stay on one line: when they do not fit, the widest turns into a select list that shows its pick, then the next widest. Without JavaScript it swipes sideways on a narrow page.
 
 - `{{template "switch" (switchOf "Slot" .Links)}}`: draws it from a list of module.NavLink, the active one lit. The words are its name for screen readers, and classes for it can follow the list
+- `{{template "switch" (switchOf "Slot" .Links | labeled "above")}}`: shows the name once the switch is a list: above it, or "beside" it. In markup, data-label on the switch
 - `Options.Links`: makes that list from a fixed list of choices (module.Options), given the one in force and what each choice's address is
 - `Count`: on a link: a figure after its words, quieter and in the same face
 - `.l-seg--row`: on the switch: it keeps to one line, which scrolls inside the box

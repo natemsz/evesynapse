@@ -88,6 +88,7 @@ type pageData struct {
 	OpForm       *opFormView
 	FleetHistory *fleetHistoryView
 	FleetHidden  *fleetHiddenView
+	Message      *messageView // a page that is only a message (core_message.go)
 	// FleetPermissions: who else runs an owner's fleets and doctrines.
 	FleetPermissions *fleetPermissionsView
 	// FleetReport is a fleet's Report tab; FleetLeaders the leaderboards.

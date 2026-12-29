@@ -3394,7 +3394,11 @@ func FitBuildStats(res *fit.Result) *FitStatsView {
 	} else {
 		st.CapState = "Runs out in " + FitSeconds(res.CapacitorDepletionSecs)
 		st.CapChipLabel = "Cap lasts"
-		st.CapChip = FitSeconds(res.CapacitorDepletionSecs)
+		if res.CapacitorDepletionSecs <= 0 {
+			st.CapChip = ">1hr"
+		} else {
+			st.CapChip = FitSeconds(res.CapacitorDepletionSecs)
+		}
 	}
 
 	st.TurretDPS = FitFmt1(res.TurretDPS)
@@ -3540,7 +3544,7 @@ func FitBuildStats(res *fit.Result) *FitStatsView {
 		EHP: FitEHPText(res.HullEHP.Omni)})
 	st.EHPOmni = FitEHPText(res.EHP.Omni)
 	st.EHPTile = st.EHPOmni
-	if v := res.EHP.Omni; v >= 1e8 && !math.IsInf(v, 0) {
+	if v := res.EHP.Omni; v >= 1e6 && !math.IsInf(v, 0) {
 		st.EHPTile = FitFmt1(v/1e6) + "M"
 	}
 

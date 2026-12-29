@@ -45,6 +45,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	// goccyjson decodes the killmail payloads at ingest and in
@@ -360,8 +361,30 @@ func killfeedSleep(ctx context.Context, d time.Duration) {
 	}
 }
 
+// parseRetryAfter parses an HTTP Retry-After header, either as delta
+// seconds or an HTTP-date relative to now.
+func parseRetryAfter(raw string, now time.Time) time.Duration {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0
+	}
+	if secs, err := strconv.Atoi(raw); err == nil {
+		if secs > 0 {
+			return time.Duration(secs) * time.Second
+		}
+		return 0
+	}
+	if when, err := http.ParseTime(raw); err == nil {
+		if d := when.Sub(now); d > 0 {
+			return d
+		}
+	}
+	return 0
+}
+
 // killfeedGet reads one file of the stream. A missing file and a refusal
-// come back as errKillfeedMissing and a killfeedRefusal.
+// come back as errKillfeedMissing and a killfeedRefusal. Refusal status
+// and Retry-After are preserved even if reading the diagnostic body fails.
 func killfeedGet(ctx context.Context, client *http.Client, url string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -373,21 +396,22 @@ func killfeedGet(ctx context.Context, client *http.Client, url string) ([]byte, 
 		return nil, err
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
-	if err != nil {
-		return nil, err
-	}
 	switch resp.StatusCode {
 	case http.StatusOK:
+		body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+		if err != nil {
+			return nil, err
+		}
 		return body, nil
 	case http.StatusNotFound:
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 		return nil, errKillfeedMissing
 	case http.StatusForbidden, http.StatusTooManyRequests:
-		secs, _ := strconv.Atoi(resp.Header.Get("Retry-After"))
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 		return nil, &killfeedRefusal{
 			status:     resp.StatusCode,
 			reason:     string(body[:min(len(body), 300)]),
-			retryAfter: time.Duration(secs) * time.Second,
+			retryAfter: parseRetryAfter(resp.Header.Get("Retry-After"), time.Now()),
 		}
 	}
 	return nil, fmt.Errorf("the stream answered %d for %s", resp.StatusCode, url)
@@ -408,8 +432,10 @@ func killfeedLatest(ctx context.Context, client *http.Client, base string) (int6
 }
 
 // killfeedNext finds the first file kept after a missing one. The stream
-// drops its oldest files first, so halving the way to the latest finds
-// it in a few requests however long the gap. It is errKillfeedMissing
+// drops its oldest files first (forming a contiguous expired prefix), so
+// halving the way to the latest finds the oldest retained file in a few
+// requests however long the gap; this assumes any interior 404 behind
+// latest is permanent rather than transient. It returns errKillfeedMissing
 // when the missing file is only not written yet.
 func killfeedNext(ctx context.Context, client *http.Client, base string, missing int64) (int64, error) {
 	kept, err := killfeedLatest(ctx, client, base)

@@ -136,6 +136,52 @@ func TestKillfeedStopsWhenRefused(t *testing.T) {
 	if wait := pace.wait(err); wait != time.Hour {
 		t.Errorf("Retry-After of an hour waits %s", wait)
 	}
+
+	// HTTP-date Retry-After parses relative to now, and past/invalid dates yield 0.
+	baseNow := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	if got := parseRetryAfter(baseNow.Add(time.Hour).Format(http.TimeFormat), baseNow); got != time.Hour {
+		t.Errorf("HTTP-date Retry-After = %s, want 1h", got)
+	}
+	if got := parseRetryAfter(baseNow.Add(-time.Minute).Format(http.TimeFormat), baseNow); got != 0 {
+		t.Errorf("past HTTP-date Retry-After = %s, want 0", got)
+	}
+	if got := parseRetryAfter("not-a-date", baseNow); got != 0 {
+		t.Errorf("invalid Retry-After = %s, want 0", got)
+	}
+
+	// HTTP-date Retry-After over HTTP waits roughly the requested interval.
+	dateSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Retry-After", time.Now().UTC().Add(time.Hour).Format(http.TimeFormat))
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer dateSrv.Close()
+	_, dateErr := killfeedGet(context.Background(), dateSrv.Client(), dateSrv.URL)
+	pace = killfeedPace{}
+	if wait := pace.wait(dateErr); wait < 59*time.Minute || wait > 61*time.Minute {
+		t.Errorf("HTTP-date 429 waits %s, want ~1h", wait)
+	}
+
+	// A truncated 429 body still preserves the refusal and Retry-After instead of falling back to a 10s retry.
+	truncSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hj, ok := w.(http.Hijacker)
+		if !ok {
+			t.Fatal("response writer does not support hijacking")
+		}
+		conn, buf, err := hj.Hijack()
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = buf.WriteString("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 900\r\nContent-Length: 500\r\n\r\npartial")
+		_ = buf.Flush()
+		_ = conn.Close()
+	}))
+	defer truncSrv.Close()
+	_, truncErr := killfeedGet(context.Background(), truncSrv.Client(), truncSrv.URL)
+	pace = killfeedPace{}
+	if wait := pace.wait(truncErr); wait != 15*time.Minute {
+		t.Errorf("truncated 429 body waits %s, want 15m (err=%v)", wait, truncErr)
+	}
+
 	pace = killfeedPace{}
 	for _, step := range []struct {
 		err  error

@@ -25,11 +25,9 @@
   <div class="l-pane-bar"><h2 class="l-pane-title">Pilots <small>30 days</small></h2></div>
   <div class="dirlist">
     {{if .Multi}}<a class="diritem{{if .AllOn}} on{{end}}" href="{{.AllHref}}" data-l-step="in"><span class="dir-top"><span class="dir-name">All pilots</span></span></a>{{end}}
-    {{range .Pilots}}<a class="diritem{{if .On}} on{{end}}" href="{{.Href}}" data-l-step="in">
-      <span class="dir-top"><img class="mn-portrait" src="{{.Image}}" alt="" width="24" height="24" loading="lazy"><span class="dir-name">{{.Name}}</span><span class="dir-val">{{.Volume}}</span></span>
-      <span class="dir-sub">{{.Value}} ISK · {{.Systems}} {{if eq .Systems 1}}system{{else}}systems{{end}}</span>
-      {{template "meter" .SharePct}}
-    </a>{{end}}
+    {{range .Pilots}}{{if or .On (not .Idle)}}{{template "mining-pilot" .}}{{end}}{{end}}
+    {{if .Idle}}<details class="l-group mn-idle"><summary>{{.Idle}} {{if eq .Idle 1}}pilot{{else}}pilots{{end}} with nothing mined</summary>
+    {{range .Pilots}}{{if and .Idle (not .On)}}{{template "mining-pilot" .}}{{end}}{{end}}</details>{{end}}
   </div>
   <p class="dir-foot">{{.PriceNote}}</p>
 </nav>
@@ -91,3 +89,9 @@
 <p>No character to show yet. Link a character first.</p>
 {{end}}
 {{end}}
+
+{{define "mining-pilot"}}<a class="diritem{{if .On}} on{{end}}" href="{{.Href}}" data-l-step="in">
+      <span class="dir-top"><img class="mn-portrait" src="{{.Image}}" alt="" width="24" height="24" loading="lazy"><span class="dir-name">{{.Name}}</span><span class="dir-val">{{.Volume}}</span></span>
+      <span class="dir-sub">{{.Value}} ISK · {{.Systems}} {{if eq .Systems 1}}system{{else}}systems{{end}}</span>
+      {{template "meter" .SharePct}}
+    </a>{{end}}

@@ -698,6 +698,7 @@ type killPageView struct {
 	Slots       []killSlotGroup
 	Attackers   []killAttackerRow
 	Detailed    bool   // the full killmail is still held (two years)
+	Aged        bool   // older than those two years
 	Fit         string // the lost fitting as EFT text, "" without the full killmail
 	ViewerChars map[int64]bool
 	GameLink    string // the kill report's in-game link
@@ -849,6 +850,7 @@ func (app *Application) killPageFor(ctx context.Context, names *killNames, k db.
 			v.ShipLinkHref = "/items/type/" + module.IDString(k.ShipTypeID) + "/"
 		}
 	}
+	v.Aged = time.Since(k.KillmailTime) > killDetailRetention
 	if payload, err := app.queries.GetKillDetail(ctx, k.KillmailID); err == nil {
 		if km, ok := decodeKillDetail(payload); ok {
 			v.Detailed = true

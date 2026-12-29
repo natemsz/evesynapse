@@ -188,8 +188,7 @@
 .ib-lpreq-sep { color: var(--muted); }
 
 /* --- Ship 3D Simulation button & modal ---------------------------- */
-.ib-acts-sim { --l-gap: var(--space-2); margin-top: 0.1rem; }
-.ib-sim-btn { gap: 0.4rem; font-weight: 500; }
+.ib-sim-btn { gap: 0.4rem; }
 .ib-sim-ico { flex: none; opacity: 0.92; }
 
 .modal.ib-sim-modal {

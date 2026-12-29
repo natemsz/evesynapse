@@ -436,7 +436,7 @@ func TestKillboardScopedStats(t *testing.T) {
 				t.Errorf("%s board: strip lacks %q", tc.name, want)
 			}
 		}
-		if strings.Contains(body, "Last hour") || strings.Contains(body, "Destroyed today") {
+		if strings.Contains(body, "Last hour") || strings.Contains(body, "Destroyed, last day") {
 			t.Errorf("%s board: the global strip leaked in", tc.name)
 		}
 		if !strings.Contains(body, `href="/intel/kill/800003/"`) {
@@ -463,7 +463,7 @@ func TestKillboardScopedStats(t *testing.T) {
 		`aria-label="The last day across New Eden"`,
 		`<span class="l-stat-label">Last hour</span><span class="l-stat-value">1</span>`,
 		`<span class="l-stat-label">Last day</span><span class="l-stat-value">4</span>`,
-		`<span class="l-stat-label">Destroyed today</span><span class="l-stat-value">1.06 B</span>`,
+		`<span class="l-stat-label">Destroyed, last day</span><span class="l-stat-value">1.06 B</span>`,
 		`<span class="l-stat-value">999.00 M</span>`,
 		`<h2>Top killers</h2>`, `<h2>Hottest systems</h2>`,
 	} {

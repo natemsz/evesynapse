@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"evesynapse/internal/humanize"
+	"evesynapse/internal/markethistory"
 )
 
 // ISKFloors are the choices of how much ISK an item must trade a day to
@@ -21,10 +22,16 @@ var ISKFloors = Options{
 	{Value: "1000000000", Label: "1B ISK"},
 }
 
-// PickISKFloor is ISKFloors with floor selected. One that is not on the
-// list joins it, so the form still says what the page is filtered by.
-func PickISKFloor(floor string) Options {
+// PickISKFloor is ISKFloors with floor selected, its hub default named by
+// what it comes to in regionID. One that is not on the list joins it, so
+// the form still says what the page is filtered by.
+func PickISKFloor(floor string, regionID int64) Options {
 	out := ISKFloors.Pick(floor)
+	for i := range out {
+		if out[i].Value == "auto" {
+			out[i].Label = "Hub default (" + strconv.FormatInt(markethistory.DefaultMinISK(regionID)/1_000_000, 10) + "M ISK)"
+		}
+	}
 	if n, err := strconv.ParseFloat(floor, 64); err == nil && !out.Has(floor) {
 		out = append(out, Option{Value: floor, Label: humanize.ISKCompact(n) + " ISK", Selected: true})
 	}

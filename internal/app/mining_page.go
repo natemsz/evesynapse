@@ -31,6 +31,7 @@ type miningPilot struct {
 	Value    string // "486M"
 	Systems  int
 	SharePct string // volume against the busiest pilot, 0 to 100
+	Idle     bool   // nothing mined
 	Href     string
 	On       bool
 	Image    string
@@ -67,6 +68,7 @@ type miningView struct {
 	Warming   []string
 	Tiles     []figureTile
 	Pilots    []miningPilot
+	Idle      int // pilots not picked who mined nothing, folded under the rest
 	AllHref   string
 	AllOn     bool
 	DirHref   string
@@ -221,7 +223,7 @@ func (app *Application) buildMiningView(ctx context.Context, r *http.Request, ch
 		t := per[ch.CharacterID]
 		p := miningPilot{ID: ch.CharacterID, Name: ch.Name, Image: portraitURL(ch.CharacterID, 64), On: mq.pilot == ch.CharacterID,
 			Href: mq.href(map[string]string{"pilot": strconv.FormatInt(ch.CharacterID, 10), "entry": ""})}
-		p.Volume, p.Value, p.SharePct = "0 m³", "0", "0"
+		p.Volume, p.Value, p.SharePct, p.Idle = "0 m³", "0", "0", t == nil
 		if t != nil {
 			p.Volume = humanize.ISKCompact(t.vol) + " m³"
 			p.Value = humanize.ISKCompact(t.val)
@@ -229,6 +231,9 @@ func (app *Application) buildMiningView(ctx context.Context, r *http.Request, ch
 			if maxVol > 0 {
 				p.SharePct = strconv.Itoa(int(t.vol / maxVol * 100))
 			}
+		}
+		if t == nil && !p.On {
+			view.Idle++
 		}
 		view.Pilots = append(view.Pilots, p)
 	}

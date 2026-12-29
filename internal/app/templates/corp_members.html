@@ -59,7 +59,7 @@
     <tbody>
     {{range .Rows}}
       <tr class="cm-row" data-search="{{.Name}} {{.Ship}} {{.Location}} {{.Groups}}">
-        <td>{{if and $.CorpMembers.CanGroup .Linked}}<label class="check-row"><input type="checkbox" name="character" value="{{.ID}}"> <span>{{charLink $.ViewerChars .ID .Name}}</span></label>{{else}}{{charLink $.ViewerChars .ID .Name}}{{end}}</td>
+        <td>{{if and $.CorpMembers.CanGroup .Linked}}<label class="check-row"><input type="checkbox" name="character" value="{{.ID}}"> <span>{{charLink $.ViewerChars .ID .Name}}</span></label>{{else if $.CorpMembers.CanGroup}}<span class="check-row check-row--none">{{charLink $.ViewerChars .ID .Name}}</span>{{else}}{{charLink $.ViewerChars .ID .Name}}{{end}}</td>
         {{if $.CorpMembers.CanGroup}}<td>{{if .Linked}}{{.Groups}}{{else}}<small class="co-dim">not on EveSynapse</small>{{end}}</td>{{end}}
         <td>{{.Joined}}</td><td>{{.LastSeen}}</td><td>{{itemLink .ShipTypeID .Ship}}</td><td>{{.Location}}</td>
       </tr>

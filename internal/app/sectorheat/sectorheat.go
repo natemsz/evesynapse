@@ -112,7 +112,7 @@ type Tile struct {
 	Value       string // the colored figure: "+3.4%" or "+2.8 sigma"
 	Heat        string // the color class: hm-up-3, hm-dn-1, hm-flat, hm-none
 	Shock       bool   // a move of 2.5 sigma or more, or sell supply down by half
-	ShockText   string // why, for the badge, hover title and inspector
+	ShockText   string // why, for the badge and inspector
 	ShockBadge  string // the badge's short text
 	Mark        string
 	MarkShort   string
@@ -173,41 +173,6 @@ type Map struct {
 func (m Map) TallMap() Map {
 	m.Sectors, m.Tall = m.Tall, nil
 	return m
-}
-
-// TipLines is the tile's hover card rows for the shared item tooltip
-// (fittip.js, data-tip-lines): "label|value|class" rows joined by ";",
-// the class good or bad on a move up or down. Empty figures drop out.
-func (t Tile) TipLines() string {
-	var rows []string
-	add := func(label, value, d string) {
-		if value == "" {
-			return
-		}
-		cls := ""
-		switch d {
-		case "up":
-			cls = "good"
-		case "down":
-			cls = "bad"
-		}
-		rows = append(rows, label+"|"+value+"|"+cls)
-	}
-	add("Estimated value", t.Mark+" ISK", "")
-	if t.BestSell != "" {
-		add("Best Sell", t.BestSell+" ISK", "")
-	}
-	if t.BestBuy != "" {
-		add("Best Buy", t.BestBuy+" ISK", "")
-	}
-	add("1D", t.Chg1d, t.Dir1d)
-	add("7D", t.Chg7d, t.Dir7d)
-	add("30D", t.Chg30d, t.Dir30d)
-	add("vs VWAP (30d)", t.VsVWAP, t.DirVWAP)
-	add("Volatility (30d)", t.Volatility, "")
-	add("Sigma (1d)", t.Sigma, t.DirSigma)
-	add("ISK traded (7d)", t.ISKTraded+" ISK", "")
-	return strings.Join(rows, ";")
 }
 
 // Label is a sector key's label ("Other" for none).

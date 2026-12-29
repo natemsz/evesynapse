@@ -1315,6 +1315,70 @@
     head.addEventListener("pointercancel", endDrag);
   }
 
+  function sheetPages(sheet) {
+    return sheet ? sheet.querySelectorAll(":scope > [data-sheet-page]") : [];
+  }
+
+  function sheetPage(sheet, key) {
+    if (!sheet) return null;
+    var pages = sheetPages(sheet), i;
+    if (!key) return pages[0] || null;
+    for (i = 0; i < pages.length; i++) {
+      if (pages[i].getAttribute("data-sheet-page") === key) return pages[i];
+    }
+    return null;
+  }
+
+  function sheetPathTo(sheet, targetKey) {
+    var pages = sheetPages(sheet), path = [targetKey], cur = targetKey, guard = 0;
+    while (guard++ < pages.length) {
+      var trigger = sheet.querySelector('[data-sheet-go="' + cur + '"]');
+      var parent = trigger && trigger.closest ? trigger.closest("[data-sheet-page]") : null;
+      var pKey = parent && parent.getAttribute("data-sheet-page");
+      if (!pKey || path.indexOf(pKey) >= 0) break;
+      path.unshift(pKey);
+      cur = pKey;
+    }
+    return path;
+  }
+
+  function showSheetPage(sheet, key, dir, focusTarget) {
+    var pages = sheetPages(sheet);
+    if (!pages.length) return false;
+    var next = sheetPage(sheet, key);
+    if (!next) return false;
+    for (var i = 0; i < pages.length; i++) {
+      var p = pages[i];
+      p.classList.remove("sheet-pane-in-fwd", "sheet-pane-in-back");
+      p.hidden = p !== next;
+    }
+    sheet.scrollTop = 0;
+    if (dir) {
+      void next.offsetWidth;
+      next.classList.add(dir === "back" ? "sheet-pane-in-back" : "sheet-pane-in-fwd");
+    }
+    var head = sheet.querySelector(":scope > .sheet-head");
+    var titleEl = head && head.querySelector("h2");
+    var backBtn = head && head.querySelector(".sheet-back");
+    var pageTitle = next.getAttribute("data-sheet-page-title") || sheet.getAttribute("data-sheet-title") || "";
+    if (titleEl) titleEl.textContent = pageTitle;
+    var stack = sheet._pageStack || [next.getAttribute("data-sheet-page")];
+    if (backBtn) {
+      if (stack.length > 1) {
+        var prev = sheetPage(sheet, stack[stack.length - 2]);
+        var prevLabel = (prev && prev.getAttribute("data-sheet-page-title")) || sheet.getAttribute("data-sheet-title") || "Back";
+        var labelSpan = backBtn.querySelector("span");
+        if (labelSpan) labelSpan.textContent = prevLabel;
+        backBtn.setAttribute("aria-label", "Back to " + prevLabel);
+        backBtn.hidden = false;
+      } else {
+        backBtn.hidden = true;
+      }
+    }
+    if (focusTarget && focusTarget.focus) focusTarget.focus({ preventScroll: true });
+    return true;
+  }
+
   function openPhoneSheet(sheet, opener) {
     if (!sheet.classList.contains("as-sheet")) return;
     if (openSheet && openSheet !== sheet) closePhoneSheet(false, true);
@@ -1329,6 +1393,13 @@
     }
     openSheet = sheet;
     sheetOpener = opener || null;
+    var pages = sheetPages(sheet);
+    if (pages.length) {
+      var root = sheetPage(sheet, "root") || pages[0];
+      var rootKey = root.getAttribute("data-sheet-page");
+      sheet._pageStack = [rootKey];
+      showSheetPage(sheet, rootKey, "", null);
+    }
     sheet.removeAttribute("data-closing");
     sheet.classList.remove("sheet-dragging");
     sheet.style.transform = "";
@@ -1361,18 +1432,42 @@
     if (sheetQuery && sheetQuery.matches) entries.forEach(function (e) { if (e.target.isConnected) layoutPhoneSheets(e.target); });
   }) : null;
   function layoutPhoneSheets(root) {
+    if (openSheet && !openSheet.isConnected) {
+      openSheet = null;
+      sheetOpener = null;
+      document.documentElement.classList.remove("sheet-lock", "sheet-fallback");
+    }
     var band = !!(sheetQuery && sheetQuery.matches);
     var sheets = (root || document).querySelectorAll('[data-narrow="sheet"]'), i, j;
     for (i = 0; i < sheets.length; i++) {
       var sheet = sheets[i], on = band && !besideResults(sheet);
+      var pages = sheetPages(sheet);
       var head = sheet.querySelector(":scope > .sheet-head");
       if (!head) {
         head = document.createElement("div");
         head.className = "sheet-head";
+        if (pages.length) head.classList.add("sheet-head--drill");
         var grab = document.createElement("span");
         grab.className = "sheet-grab";
         grab.setAttribute("aria-hidden", "true");
         head.appendChild(grab);
+        if (pages.length) {
+          var back = document.createElement("button");
+          back.type = "button";
+          back.className = "sheet-back";
+          back.setAttribute("data-sheet-back", "");
+          back.hidden = true;
+          var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          svg.setAttribute("class", "sheet-back-icon");
+          svg.setAttribute("aria-hidden", "true");
+          var use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+          use.setAttribute("href", "#ico-chevron");
+          svg.appendChild(use);
+          var lbl = document.createElement("span");
+          back.appendChild(svg);
+          back.appendChild(lbl);
+          head.appendChild(back);
+        }
         var h = document.createElement("h2");
         h.textContent = sheet.getAttribute("data-sheet-title") || "";
         var x = document.createElement("button");
@@ -1386,6 +1481,29 @@
         sheet.insertBefore(head, sheet.firstChild);
       }
       bindSheetSwipe(sheet, head);
+      // Hand off an open modal page cleanly across band changes so no
+      // desktop modal stays open inside a phone sheet (or vice versa).
+      var activeModalPage = null, activeModalFocus = null;
+      if (on && pages.length) {
+        for (j = 0; j < pages.length; j++) {
+          if (pages[j].classList.contains("modal-backdrop") && EveSynapseModal.isOpen(pages[j])) {
+            activeModalPage = pages[j];
+            if (pages[j].contains(document.activeElement)) activeModalFocus = document.activeElement;
+            EveSynapseModal.close(pages[j]);
+            break;
+          }
+        }
+      }
+      var activeSheetModalPage = null, activeSheetFocus = null;
+      if (!on && openSheet === sheet && pages.length) {
+        for (j = 0; j < pages.length; j++) {
+          if (pages[j].classList.contains("modal-backdrop") && !pages[j].hidden) {
+            activeSheetModalPage = pages[j];
+            if (pages[j].contains(document.activeElement)) activeSheetFocus = document.activeElement;
+            break;
+          }
+        }
+      }
       sheet.classList.toggle("as-sheet", on);
       // A block that is a popover of its own stays one off the phone
       // band, opened by the same button.
@@ -1403,6 +1521,14 @@
         if (!sheet._ownPopover) sheet.removeAttribute("role");
         sheet.removeAttribute("aria-modal");
         if (openSheet === sheet) closePhoneSheet(false, true);
+        for (j = 0; j < pages.length; j++) {
+          if (pages[j].classList.contains("modal-backdrop")) {
+            if (!EveSynapseModal.isOpen(pages[j])) pages[j].hidden = true;
+          } else {
+            pages[j].hidden = false;
+          }
+          pages[j].classList.remove("sheet-pane-in-fwd", "sheet-pane-in-back");
+        }
       }
       var t = sheetTriggers(sheet);
       for (j = 0; j < t.length; j++) {
@@ -1410,16 +1536,48 @@
         t[j].setAttribute("aria-controls", sheet.id);
         t[j].setAttribute("aria-expanded", openSheet === sheet ? "true" : "false");
       }
+      if (activeModalPage) {
+        var modalKey = activeModalPage.getAttribute("data-sheet-page");
+        openPhoneSheet(sheet, t[0]);
+        sheet._pageStack = sheetPathTo(sheet, modalKey);
+        showSheetPage(sheet, modalKey, "", activeModalFocus || sheet.querySelector(".sheet-back"));
+      } else if (activeSheetModalPage) {
+        EveSynapseModal.open(activeSheetModalPage, { focus: !activeSheetFocus });
+        if (activeSheetFocus && activeSheetFocus.focus) activeSheetFocus.focus({ preventScroll: true });
+      }
       syncSheetBadge(sheet);
     }
   }
 
   document.addEventListener("pointerdown", function (ev) {
-    if (!openSheet || openSheet.contains(ev.target)) return;
+    if (!openSheet || modalStack.length || openSheet.contains(ev.target)) return;
     if (ev.target && ev.target.closest && ev.target.closest("[data-sheet-open]")) return;
     closePhoneSheet(false, false);
   });
   document.addEventListener("click", function (ev) {
+    var drill = ev.target && ev.target.closest ? ev.target.closest("[data-sheet-go], [data-sheet-back]") : null;
+    if (drill && openSheet && openSheet.contains(drill)) {
+      ev.preventDefault();
+      if (drill.hasAttribute("data-sheet-back")) {
+        if (openSheet._pageStack && openSheet._pageStack.length > 1) {
+          var popped = openSheet._pageStack.pop();
+          var prevKey = openSheet._pageStack[openSheet._pageStack.length - 1];
+          showSheetPage(openSheet, prevKey, "back", null);
+          var prevPane = sheetPage(openSheet, prevKey);
+          var refocus = (prevPane && prevPane.querySelector('[data-sheet-go="' + popped + '"]')) || openSheet.querySelector(".sheet-close");
+          if (refocus && refocus.focus) refocus.focus({ preventScroll: true });
+        }
+        return;
+      }
+      var nextKey = drill.getAttribute("data-sheet-go");
+      if (!nextKey || !sheetPage(openSheet, nextKey)) return;
+      if (!openSheet._pageStack) openSheet._pageStack = [];
+      if (openSheet._pageStack[openSheet._pageStack.length - 1] !== nextKey) {
+        openSheet._pageStack.push(nextKey);
+      }
+      showSheetPage(openSheet, nextKey, "fwd", openSheet.querySelector(".sheet-back"));
+      return;
+    }
     var el = ev.target && ev.target.closest ? ev.target.closest("[data-sheet-open], [data-sheet-close]") : null;
     if (!el) return;
     if (el.hasAttribute("data-sheet-close")) { closePhoneSheet(true, false); return; }
@@ -1430,19 +1588,27 @@
     openPhoneSheet(sheet, el);
   });
   document.addEventListener("keydown", function (ev) {
-    if (ev.key === "Escape" && openSheet) closePhoneSheet(true, false);
+    if (ev.key === "Escape" && openSheet && !modalStack.length) closePhoneSheet(true, false);
   });
   document.addEventListener("evesynapse:content-will-swap", function () { closePhoneSheet(false, true); });
   // Reveal a closed group before the browser focuses an invalid field.
   document.addEventListener("invalid", function (ev) {
-    var sheet = ev.target.closest(".filter-fields.as-sheet:not(.open)");
-    if (sheet) openPhoneSheet(sheet, sheetTriggers(sheet)[0]);
+    var sheet = ev.target.closest('[data-narrow="sheet"].as-sheet');
+    if (!sheet) return;
+    if (!sheet.classList.contains("open")) openPhoneSheet(sheet, sheetTriggers(sheet)[0]);
+    var pane = ev.target.closest("[data-sheet-page]");
+    if (pane && pane.hidden) {
+      var key = pane.getAttribute("data-sheet-page");
+      if (!sheet._pageStack) sheet._pageStack = [];
+      if (sheet._pageStack[sheet._pageStack.length - 1] !== key) sheet._pageStack.push(key);
+      showSheetPage(sheet, key, "fwd", null);
+    }
   }, true);
   onContentReady(layoutPhoneSheets);
   layoutPhoneSheets(document);
   // A widget that builds a sheet after the page painted (the
   // character picker) lays it out through here.
-  window.EveSynapseSheets = { layout: layoutPhoneSheets };
+  window.EveSynapseSheets = { layout: layoutPhoneSheets, open: openPhoneSheet, close: closePhoneSheet };
   if (sheetQuery && sheetQuery.addEventListener) {
     sheetQuery.addEventListener("change", function () { layoutPhoneSheets(document); });
   }
@@ -1626,6 +1792,17 @@
     hit.select(hit.tab, false, false);
     var el = document.getElementById(id);
     if (el && el.scrollIntoView) el.scrollIntoView();
+  });
+  document.addEventListener("click", function (ev) {
+    if (ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
+    var link = ev.target && ev.target.closest ? ev.target.closest("a[data-tab-open]") : null;
+    if (!link) return;
+    var hit = tabForTarget(link.getAttribute("data-tab-open"));
+    if (!hit) return;
+    ev.preventDefault();
+    hit.select(hit.tab, false, true);
+    var bar = hit.tab.closest("[data-tabs]");
+    if (bar && bar.scrollIntoView) bar.scrollIntoView({ block: "nearest" });
   });
   // An address that names a fold (details) opens it, on arrival and later.
   function openNamedFold() {
@@ -3699,6 +3876,12 @@
   var openBtn = document.getElementById("quickjump-open");
   if (!overlay || !input || !list || !window.fetch) return;
 
+  // The button names the keys of the reader's own keyboard.
+  if (openBtn && /Mac|iPhone|iPad/.test(navigator.platform || "")) {
+    openBtn.title = "Quick jump (⌘K)";
+    openBtn.querySelector("kbd").textContent = "⌘K";
+  }
+
   // The palette's page group: every destination the sidebar
   // offers, in sidebar order. A test pins this list against
   // base.html's nav, so a new page joins both or neither.
@@ -3905,8 +4088,7 @@
       if (adminOnlyPages[quickJumpPages[i].url] && !isAdmin) continue;
       if (!q || quickJumpPages[i].name.toLowerCase().indexOf(q) !== -1) {
         out.push({
-          kind: "page", name: quickJumpPages[i].name,
-          url: quickJumpPages[i].url, label: quickJumpPages[i].url
+          kind: "page", name: quickJumpPages[i].name, url: quickJumpPages[i].url
         });
       }
     }
@@ -4375,6 +4557,173 @@
   });
   document.addEventListener('evesynapse:content-will-swap', function () { closeList(false); });
 
+  // --- Switches that run out of room --------------------------
+  // The switches of a row stay on one line. When they no longer fit
+  // it, the widest becomes a select list (above) that shows its pick,
+  // then the next widest, until they do. The fit is measured, never a
+  // breakpoint, and more room brings the switch back. The switch stays
+  // the control: a pick in the list clicks the choice it stands for,
+  // so links, tabs, radio buttons and their scripts know nothing of
+  // it. A switch where several can be on, one of glyphs alone, and one
+  // that scrolls by design (.l-seg--row) stay as they are. Without
+  // JavaScript a switch that is too long swipes.
+  // data-label on the switch puts its name "above" or "beside" the list.
+  var foldedSwitches = new WeakMap(); // switch -> its select
+  function switchItems(seg) {
+    return Array.prototype.filter.call(seg.children, function (c) { return !c.hidden; });
+  }
+  function switchItemOn(item) {
+    var input = item.querySelector('input');
+    return input ? input.checked : item.matches('.on, [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [aria-current]');
+  }
+  function switchItemLabel(item) {
+    var copy = item.cloneNode(true), n = copy.querySelector('.cnt');
+    if (n) n.textContent = '(' + n.textContent.trim() + ')';
+    return copy.textContent.replace(/\s+/g, ' ').trim();
+  }
+  function foldable(seg) {
+    if (seg.hidden || seg.matches('.l-seg--row') || seg.querySelector('input[type="checkbox"]')) return false;
+    var items = switchItems(seg);
+    return items.length > 1 && items.every(switchItemLabel) && items.filter(switchItemOn).length < 2;
+  }
+  function foldSwitch(seg) {
+    var sel = foldedSwitches.get(seg);
+    if (!sel) {
+      sel = document.createElement('select');
+      sel.className = 'seg-pick';
+      ['aria-label', 'aria-labelledby'].forEach(function (a) {
+        if (seg.hasAttribute(a)) sel.setAttribute(a, seg.getAttribute(a));
+      });
+      sel.addEventListener('input', function (e) { e.stopPropagation(); });
+      sel.addEventListener('change', function (e) {
+        e.stopPropagation(); // a form around it hears the choice itself
+        var item = switchItems(seg)[sel.selectedIndex];
+        if (item) item.click();
+      });
+      if (seg.dataset.label) {
+        var box = document.createElement('label'), name = document.createElement('span');
+        box.className = 'seg-field';
+        box.dataset.label = seg.dataset.label;
+        name.className = 'seg-label';
+        name.textContent = switchName(seg);
+        box.append(name, sel);
+      }
+      var sync = function () { fillSwitchPick(seg, sel); };
+      seg.addEventListener('change', sync);
+      new MutationObserver(sync).observe(seg, { subtree: true, childList: true, characterData: true, attributes: true,
+        attributeFilter: ['class', 'hidden', 'disabled', 'aria-selected', 'aria-checked', 'aria-pressed', 'aria-current'] });
+      foldedSwitches.set(seg, sel);
+    }
+    fillSwitchPick(seg, sel);
+    seg.classList.add('is-folded');
+    seg.insertAdjacentElement('afterend', switchPickBox(sel));
+  }
+  // The select, or the label around it where the switch asks for one.
+  function switchPickBox(sel) {
+    return sel.closest('.seg-field') || sel;
+  }
+  function switchName(seg) {
+    var by = document.getElementById(seg.getAttribute('aria-labelledby') || '');
+    return (by ? by.textContent : seg.getAttribute('aria-label') || '').trim();
+  }
+  function fillSwitchPick(seg, sel) {
+    var items = switchItems(seg);
+    sel.length = items.length;
+    items.forEach(function (item, i) {
+      var label = switchItemLabel(item);
+      if (sel.options[i].text !== label) sel.options[i].text = label;
+      sel.options[i].disabled = !!item.disabled;
+      sel.options[i].selected = switchItemOn(item);
+    });
+    if (!items.some(switchItemOn)) sel.selectedIndex = -1;
+  }
+  function unfoldSwitch(seg) {
+    var sel = foldedSwitches.get(seg);
+    seg.classList.remove('is-folded', 'is-snug');
+    if (sel) switchPickBox(sel).remove();
+  }
+  // fitSwitches settles the switches that share a parent. In a flex row
+  // they share the line with the row's buttons; words and search boxes
+  // there may take a line of their own.
+  function fitSwitches(row) {
+    var segs = Array.prototype.filter.call(row.children, function (c) { return c.matches('.l-seg') && foldable(c); });
+    if (!segs.length || !row.isConnected) return;
+    var held = document.activeElement, focused = null;
+    segs.forEach(function (seg) {
+      if (held && (foldedSwitches.get(seg) === held || seg.contains(held))) focused = seg;
+      unfoldSwitch(seg);
+    });
+    row.classList.add('seg-fitting');
+    var style = getComputedStyle(row), shares = style.display.indexOf('flex') >= 0 && style.flexDirection.indexOf('row') === 0;
+    var room = row.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    var gap = parseFloat(style.columnGap) || 0;
+    var fixed = !shares ? [] : Array.prototype.filter.call(row.children, function (c) {
+      return c.matches('.btn, .fchip, .viz-gear, .view-mode') && c.offsetWidth;
+    });
+    function wide(el) { return el.getBoundingClientRect().width; }
+    function sum(els) { return els.reduce(function (n, el) { return n + wide(el) + gap; }, -gap); }
+    function folded(seg) { return seg.classList.contains('is-folded'); }
+    function cut(seg) { return !folded(seg) && seg.scrollWidth > seg.clientWidth + 1; }
+    function over() {
+      return shares && sum(fixed.concat(segs.map(function (seg) {
+        return folded(seg) ? switchPickBox(foldedSwitches.get(seg)) : seg;
+      }))) > room + 1;
+    }
+    function snug(on) { segs.forEach(function (seg) { seg.classList.toggle('is-snug', on); }); }
+    if (row.clientWidth > 0 && (over() || segs.some(cut))) {
+      // Closer choices first; lists where that is not enough.
+      snug(true);
+      if (over() || segs.some(cut)) {
+        snug(false);
+        segs.filter(cut).forEach(foldSwitch);
+        var left = segs.slice().sort(function (a, b) { return a.scrollWidth - b.scrollWidth; });
+        while (left.length && over()) {
+          var next = left.pop();
+          if (!folded(next)) foldSwitch(next);
+        }
+        // Named ones read as a set, so they fold as one.
+        var named = segs.filter(function (seg) { return seg.dataset.label; });
+        if (named.some(folded)) named.forEach(function (seg) { if (!folded(seg)) foldSwitch(seg); });
+      }
+    }
+    row.classList.remove('seg-fitting');
+    // Focus follows a switch into its list and back out. In a switch
+    // that stays a switch it has not moved.
+    if (focused && !(focused.contains(held) && !focused.classList.contains('is-folded'))) {
+      var back = focused.classList.contains('is-folded') ? foldedSwitches.get(focused) : switchItems(focused).filter(switchItemOn)[0];
+      if (back) back.focus({ preventScroll: true });
+    }
+  }
+  var switchWidths = new WeakMap(), switchRows = new WeakMap();
+  var switchRoom = typeof ResizeObserver !== 'function' ? null : new ResizeObserver(function (entries) {
+    var due = new Set();
+    entries.forEach(function (e) {
+      var w = Math.round(e.contentRect.width);
+      if (switchWidths.get(e.target) === w) return;
+      switchWidths.set(e.target, w);
+      switchRows.get(e.target).forEach(function (row) { due.add(row); });
+    });
+    due.forEach(fitSwitches);
+  });
+  function settleSwitches(root) {
+    var rows = new Set();
+    Array.prototype.forEach.call(root.querySelectorAll('.l-seg'), function (seg) { if (seg.parentElement) rows.add(seg.parentElement); });
+    rows.forEach(function (row) {
+      fitSwitches(row);
+      // A row as wide as what it holds does not grow with the page, so
+      // what it stands in is watched, not the row.
+      var box = row.parentElement;
+      if (!switchRoom || !box) return;
+      if (!switchRows.has(box)) switchRows.set(box, new Set());
+      switchRows.get(box).add(row);
+      switchRoom.observe(box);
+    });
+  }
+  window.EveSynapseContent.onReady(settleSwitches);
+  settleSwitches(document);
+  // The words are as wide as their face, which can come in later.
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { settleSwitches(document); });
+
   // --- CSV export links ---------------------------------------
   // Market/planner pages carry an "Export CSV" link whose href is
   // the current URL plus format=csv, set here. The address bar
@@ -4683,6 +5032,28 @@
     return any;
   }
 
+  // A date, an age or an amount reads as one word: split over two
+  // lines, "2021-" and "08-23" are two other numbers.
+  // A date with more after it may break there, not inside itself.
+  var wholeValue = /^(?:\d{4}-\d{2}-\d{2}|(?:\d+ ?[dhms] ?){1,3}(?:ago)?|\d+ (?:second|minute|hour|day|month|year)s? ago|[+-]?\d[\d.,]* ?(?:[kKMBT]|ISK|[kMBT] ISK|%)?)$/;
+  var valueInText = /\d{4}-\d{2}-\d{2}|\d[\d.,]* (?:[kMBT] )?ISK|\d+[dhm] \d+[hms](?: ago)?|\d+ (?:second|minute|hour|day|month|year)s? ago/;
+  function keepWhole(cell) {
+    var text = cell.textContent.trim();
+    if (!/\d/.test(text)) return;
+    if (wholeValue.test(text)) { cell.classList.add("keep-whole"); return; }
+    Array.prototype.forEach.call(cell.childNodes, function (node) {
+      if (node.nodeType === 1) { keepWhole(node); return; }
+      var part;
+      while (node && node.nodeType === 3 && (part = valueInText.exec(node.data))) {
+        var value = node.splitText(part.index), whole = document.createElement("span");
+        node = value.splitText(part[0].length);
+        whole.className = "keep-whole";
+        value.replaceWith(whole);
+        whole.appendChild(value);
+      }
+    });
+  }
+
   function labelCardCells(table) {
     var head = table.tHead && table.tHead.rows.length ? table.tHead.rows[table.tHead.rows.length - 1] : null;
     if (!head) return false;
@@ -4696,6 +5067,7 @@
     // A footer (a Total row) becomes a card like the body rows.
     var groups = Array.prototype.slice.call(table.tBodies);
     if (table.tFoot) groups.push(table.tFoot);
+    var filled = {}, blanks = [];
     for (r = 0; r < groups.length; r++) {
       var rows = groups[r].rows;
       for (i = 0; i < rows.length; i++) {
@@ -4711,9 +5083,14 @@
           if (ctl && col !== "title" && col !== "extra") col = "controls";
           if (col) cell.setAttribute("data-col", col);
           else if (cell.getAttribute("data-col") === "controls") cell.removeAttribute("data-col");
-          // A cell with nothing in it (a row without the column's
-          // control) is no figure: it stays off the card entirely.
-          cell.toggleAttribute("data-blank", !ctl && !cell.textContent.trim() && !cell.querySelector("img, svg, [role='img'], input, select, button"));
+          var blank = !ctl && !cell.textContent.trim() && !cell.querySelector("img, svg, [role='img'], input, select, button");
+          if (!blank) {
+            cell.removeAttribute("data-blank");
+            filled[idx] = true;
+            keepWhole(cell);
+          } else {
+            blanks.push([cell, idx, c > 0 && cell.colSpan === 1 && !col]);
+          }
           var named = ctl || col === "title" || col === "figure";
           var label = cell.colSpan === 1 && !named ? labels[idx] : "";
           if (label && cell.getAttribute("data-label") !== label) cell.setAttribute("data-label", label);
@@ -4722,6 +5099,12 @@
         }
       }
     }
+    // A field one row has and another lacks keeps its place, so the
+    // fields after it stand where they stand on every card. A column
+    // no row fills stays off the cards.
+    blanks.forEach(function (b) {
+      b[0].setAttribute("data-blank", b[2] && filled[b[1]] ? "kept" : "");
+    });
     return true;
   }
 
@@ -4791,7 +5174,12 @@
     for (i = 0; i < tables.length; i++) {
       var t = tables[i];
       if (changedBoxes && !changedBoxes.has(t.parentNode)) continue;
-      if (!t.closest("#main-content") || !t.tHead || t.getAttribute("data-narrow") === "scroll") continue;
+      if (!t.closest("#main-content") || !t.tHead) continue;
+      if (!t.keptWhole) {
+        t.keptWhole = true;
+        Array.prototype.forEach.call(t.querySelectorAll("tbody td"), keepWhole);
+      }
+      if (t.getAttribute("data-narrow") === "scroll") continue;
       watchTableBox(t);
       t.classList.remove("is-narrow");
       measure.push({ table: t });
@@ -4860,6 +5248,12 @@
   }
   window.EveSynapseContent.onReady(capLists);
   capLists(document);
+
+  function keepNotesWhole(root) {
+    Array.prototype.forEach.call(root.querySelectorAll("#main-content :is(.l-stat-sub, .l-head-sum, .l-sub)"), keepWhole);
+  }
+  window.EveSynapseContent.onReady(keepNotesWhole);
+  keepNotesWhole(document);
 
   // One observer for every table's box: a width change schedules
   // one re-layout on the next frame. Boxes swapped out with their
@@ -5164,6 +5558,33 @@
     document.body.appendChild(el);
     placed.push({ el: el, place: place });
   }
+  // A panel longer than the window under it scrolls inside itself.
+  function cap(el) {
+    el.style.maxHeight = Math.max(120, window.innerHeight - parseFloat(el.style.top) - 8) + "px";
+  }
+  // The panel stands at the end of the page, so Tab is led where it
+  // would have gone: from the toggle into the panel, and from the
+  // panel's ends back to the toggle, closing it on the way out.
+  function leadTab(details, ev) {
+    var panel = details.flyoutPanel, summary = details.querySelector("summary");
+    if (ev.key !== "Tab" || !details.open || !panel || !summary) return;
+    var stops = Array.prototype.filter.call(panel.querySelectorAll("a[href], button:not([disabled]), input:not([type=hidden]), select"), function (el) {
+      return el.offsetWidth > 0;
+    });
+    if (!stops.length) return;
+    var at = document.activeElement;
+    if (at === summary && !ev.shiftKey) {
+      ev.preventDefault();
+      stops[0].focus();
+    } else if (at === stops[0] && ev.shiftKey) {
+      ev.preventDefault();
+      summary.focus();
+    } else if (at === stops[stops.length - 1] && !ev.shiftKey) {
+      // The browser goes on from the toggle to what follows it.
+      summary.focus();
+      summary.click();
+    }
+  }
   function unplace(el) {
     for (var i = placed.length - 1; i >= 0; i--) {
       if (placed[i].el === el) placed.splice(i, 1);
@@ -5191,6 +5612,7 @@
         panel.style.right = Math.max(8, window.innerWidth - r.right) + "px";
         panel.style.width = "";
       }
+      cap(panel);
     }
     function sync() {
       var fresh = details.querySelector(panelSelector);
@@ -5208,6 +5630,7 @@
     new MutationObserver(sync).observe(details, {
       childList: true, attributes: true, attributeFilter: ["open", "class"],
     });
+    document.addEventListener("keydown", function (ev) { leadTab(details, ev); });
     sync();
   }
 
@@ -5250,10 +5673,12 @@
     if (!suggest || suggest.hidden) return;
     var wrap = search.closest ? search.closest(".searchwrap") : null;
     var r = (wrap || search).getBoundingClientRect();
+    var phone = window.matchMedia && window.matchMedia("(max-width: 45rem)").matches;
     suggest.style.top = (r.bottom + 4) + "px";
-    suggest.style.left = r.left + "px";
-    suggest.style.right = "auto";
-    suggest.style.width = r.width + "px";
+    suggest.style.left = phone ? "0.5rem" : r.left + "px";
+    suggest.style.right = phone ? "0.5rem" : "auto";
+    suggest.style.width = phone ? "auto" : r.width + "px";
+    cap(suggest);
   }
 })();
 

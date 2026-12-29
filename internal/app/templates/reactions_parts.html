@@ -55,13 +55,13 @@
     {{$lv := .Level}}{{$set := .LevelSet}}{{range .Levels}}<option value="{{.}}"{{if and $set (eq . $lv)}} selected{{end}}>Level {{.}}</option>{{end}}
   </select>
 </label>
-<label class="rx-f rx-f-haul"><small>Hauling cost (ISK per m³)</small>
+<label class="rx-f rx-f-haul"><small>Hauling (ISK/m³)</small>
   <input type="number" name="haul" min="0" step="any" value="{{.HaulText}}" placeholder="0" title="Jump freighter rate or your own fuel cost per m³ moved (inputs plus output).">
 </label>
 {{end}}
 
 {{define "rx-facsum"}}
-<p class="rx-facsum"><span>{{.FacSummary}}</span>{{if .Facility.SCINote}} <small>SCI: {{.Facility.SCINote}}</small>{{end}}</p>
+<p class="rx-facsum"><span>{{.FacSummary}}</span>{{if .Facility.SCINote}} <small>· SCI: {{.Facility.SCINote}}</small>{{end}}</p>
 {{if .Facility.Warn}}<p class="warn-note">{{.Facility.Warn}}.</p>{{end}}
 {{if .Facility.Note}}<p class="notice"><small>{{.Facility.Note}}{{if .Facility.SaveHref}} <a href="{{.Facility.SaveHref}}">Save it with rigs</a>{{end}}</small></p>{{end}}
 {{end}}
@@ -99,7 +99,7 @@
       {{$lv := $c.Level}}{{$set := $c.LevelSet}}{{range $c.Levels}}<option value="{{.}}"{{if and $set (eq . $lv)}} selected{{end}}>Level {{.}}</option>{{end}}
     </select>
   </label>
-  <label class="rx-setcell"><span>Hauling cost (ISK per m³)</span>
+  <label class="rx-setcell"><span>Hauling (ISK/m³)</span>
     <input type="number" name="haul" form="rx-plan-form" min="0" step="any" value="{{$c.HaulText}}" placeholder="0">
     <small class="field-hint">Jump freighter rate or your own fuel cost, multiplied by m³ moved (inputs plus output).</small>
   </label>

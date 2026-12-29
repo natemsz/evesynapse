@@ -240,7 +240,7 @@
     }
   }
   function hoistModals(root) {
-    hoistNodes(root.querySelectorAll(".modal-backdrop"));
+    hoistNodes(root.querySelectorAll(".modal-backdrop:not([data-sheet-page])"));
     hoistNodes(root.querySelectorAll("dialog.share-modal"));
   }
   function dropNodes(stale) {

@@ -1,0 +1,10 @@
+{{define "title"}}{{.Message.Title}}{{end}}
+{{define "pagetitle"}}<h1><span class="gt">{{.Message.Title}}</span></h1>{{end}}
+{{define "content"}}
+<div class="l-page">
+<section class="l-panel">
+  <p class="prose">{{.Message.Text}}</p>
+  <a class="btn btn-quiet" href="/">Go to Home</a>
+</section>
+</div>
+{{end}}

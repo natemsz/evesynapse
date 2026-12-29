@@ -58,7 +58,6 @@
 .kp-dropped > td { background: color-mix(in srgb, var(--kb-drop) 7%, transparent); }
 .kp-dropped:hover > td { background: color-mix(in srgb, var(--kb-drop) 15%, transparent); }
 .kp-line, .kp-a { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.6rem; }
-.kp-in .kp-line { margin-left: 1.6rem; }
 .kp-line img, .kp-a img { display: block; border-radius: var(--r-xs); }
 .kp-atk { --l-meter: 100%; --l-meter-gap: 0.3rem; }
 .kp-atk td:first-child { min-width: 13rem; }

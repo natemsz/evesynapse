@@ -437,7 +437,7 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 	view.Picker = module.RegionPicker{Picks: app.RegionPicks(ctx, marketHubRegionIDs(), view.RegionID, module.RegionQueryHref("/market/trends/", q, "region"))}
 	view.Sorts = moversSortChoices.Pick(view.Sort)
 	view.Signals = allowedSignals.Pick(view.Signal)
-	view.MinISKChoices = module.PickISKFloor(view.MinISKParam)
+	view.MinISKChoices = module.PickISKFloor(view.MinISKParam, view.RegionID)
 
 	addFilter := func(key, label string) {
 		view.ActiveFilters = append(view.ActiveFilters, module.FilterResetLink("/market/trends/", q, key, label))

@@ -135,7 +135,7 @@
   {{else}}
   <div class="l-stat"><span class="l-stat-label">Last hour</span><span class="l-stat-value">{{.Stats.KillsHour}}</span><span class="l-stat-sub">kills</span></div>
   <div class="l-stat"><span class="l-stat-label">Last day</span><span class="l-stat-value">{{.Stats.KillsDay}}</span><span class="l-stat-sub">kills</span></div>
-  <div class="l-stat"><span class="l-stat-label">Destroyed today</span><span class="l-stat-value">{{if .Stats.ISKDay}}{{.Stats.ISKDay}}{{else}}0{{end}}</span><span class="l-stat-sub">ISK in the last day</span></div>
+  <div class="l-stat"><span class="l-stat-label">Destroyed, last day</span><span class="l-stat-value">{{if .Stats.ISKDay}}{{.Stats.ISKDay}}{{else}}0{{end}}</span><span class="l-stat-sub">ISK</span></div>
   {{end}}
   {{with .Stats.Biggest}}<a class="l-stat kb-big" href="/intel/kill/{{.ID}}/">
     <span class="l-stat-label">Biggest kill</span>

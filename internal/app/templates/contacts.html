@@ -8,7 +8,7 @@
 <div class="l-page">
 <div class="l-head">
   <div class="l-head-pick">{{template "charselector" .ContactsChars}}</div>
-  {{if .Contacts}}<p class="l-head-sum"><b>{{.Contacts.CharacterName}}</b></p>{{end}}
+  {{if .Contacts}}<p class="l-head-sum"><b class="l-head-who">{{.Contacts.CharacterName}}</b></p>{{end}}
 </div>
 
 {{if .Contacts}}
@@ -23,8 +23,8 @@
   <svg class="ct-bar-svg" viewBox="0 0 1000 14" preserveAspectRatio="none" aria-hidden="true">{{range .}}<rect class="ct-seg ct-{{.Tier}}" x="{{.X}}" y="0" width="{{.W}}" height="14"><title>{{.Label}}: {{.Count}}</title></rect>{{end}}</svg>
   <figcaption class="ct-legend">{{range .}}<span><i class="ct-dot ct-{{.Tier}}"></i>{{.Label}} {{.Count}}</span>{{end}}</figcaption>
 </figure>{{end}}
-{{template "switch" (switchOf "Standing" .Contacts.Tabs)}}
-{{if gt (len .Contacts.Kinds) 2}}{{template "switch" (switchOf "Kind" .Contacts.Kinds)}}{{end}}
+{{template "switch" (switchOf "Standing" .Contacts.Tabs | labeled "beside")}}
+{{if gt (len .Contacts.Kinds) 2}}{{template "switch" (switchOf "Kind" .Contacts.Kinds | labeled "beside")}}{{end}}
 {{if .Contacts.Rows}}
 <div class="tw">
 <table class="ct-table" data-narrow="cards">

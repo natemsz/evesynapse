@@ -268,6 +268,7 @@ function makeEnv(opts) {
   // body, and main's innerHTML reads as the live tree would, the
   // modal's markup is in it exactly while the modal is in main.
   let modalEl = null;
+  let envSheetModal = null;
   let bodyEl = null;
   if (opts.modal) {
     modalEl = {
@@ -292,6 +293,17 @@ function makeEnv(opts) {
         return el;
       }
     };
+    const sheetModalEl = {
+      attrs: { "data-sheet-page": "rules" },
+      parentNode: mainEl,
+      setAttribute: function (k, v) { this.attrs[k] = v; },
+      removeAttribute: function (k) { delete this.attrs[k]; }
+    };
+    const isHoistable = function (el, sel) {
+      if (sel === ".modal-backdrop") return true;
+      if (sel === ".modal-backdrop:not([data-sheet-page])") return !("data-sheet-page" in el.attrs);
+      return false;
+    };
     let storedMain = "HOME" + MODAL_HTML;
     modalEl.parentNode = mainEl;
     Object.defineProperty(mainEl, "innerHTML", {
@@ -304,22 +316,28 @@ function makeEnv(opts) {
       }
     });
     mainEl.querySelectorAll = function (sel) {
-      if (sel === ".modal-backdrop") return modalEl.parentNode === mainEl ? [modalEl] : [];
-      return [];
+      return [modalEl, sheetModalEl].filter(function (el) {
+        return el.parentNode === mainEl && isHoistable(el, sel);
+      });
     };
     const docQueryAll = mainDoc.querySelectorAll;
     mainDoc.querySelectorAll = function (sel) {
-      if (sel === ".modal-backdrop") return modalEl.parentNode ? [modalEl] : [];
+      if (sel === ".modal-backdrop" || sel === ".modal-backdrop:not([data-sheet-page])") {
+        return [modalEl, sheetModalEl].filter(function (el) {
+          return el.parentNode && isHoistable(el, sel);
+        });
+      }
       if (sel === "body > .modal-backdrop[data-hoisted]") {
         return modalEl.parentNode === bodyEl && modalEl.attrs["data-hoisted"] ? [modalEl] : [];
       }
       return docQueryAll.call(mainDoc, sel);
     };
     mainDoc.body = bodyEl;
+    envSheetModal = sheetModalEl;
   }
   return {
     listeners: listeners, mainEl: mainEl, mainDoc: mainDoc, drawer: drawer,
-    modalEl: modalEl, bodyEl: bodyEl,
+    modalEl: modalEl, sheetModalEl: envSheetModal, bodyEl: bodyEl,
     win: win, pushes: pushes, scrolls: scrolls,
     events: events, headEl: headEl, created: created,
     firePopstate: function (state) {
@@ -495,8 +513,10 @@ test("back to a cached page restores without fetching or pushing", async functio
 test("the first page's modals survive a swap away and back", async function () {
   const env = makeEnv({ modal: true, pages: { "/intel/kills/": KB_HTML } });
   loadSwap(env);
-  // The boot hoists the start page's modal out of main to the body.
+  // The boot hoists the start page's plain modal out of main to the body,
+  // while leaving a data-sheet-page modal in place inside main.
   assert.equal(env.modalEl.parentNode, env.bodyEl);
+  assert.equal(env.sheetModalEl.parentNode, env.mainEl);
   clickOn(env, "/intel/kills/");
   await waitFor(function () { return env.mainEl.innerHTML.includes("KILLS"); }, "swap paint");
   // Away on the killboard the modal is gone with its page.

@@ -378,10 +378,26 @@ func capHits(hits []searchHit, n int) []searchHit {
 	return hits
 }
 
+// exactFirst moves the hits named just as typed to the front, places
+// before the rest: "jita" is the system before a corporation of that
+// name, and both before a shirt with Jita on it.
+func exactFirst(hits []searchHit, q string) {
+	rank := func(h searchHit) int {
+		switch {
+		case !strings.EqualFold(h.Name, q):
+			return 2
+		case h.Kind == "system" || h.Kind == "region":
+			return 0
+		}
+		return 1
+	}
+	slices.SortStableFunc(hits, func(a, b searchHit) int { return cmp.Compare(rank(a), rank(b)) })
+}
+
 // handleTopbarSearch serves GET /search.json?q=: the signed-in
 // user's characters first (they're the highest-intent match),
-// then items, systems, regions, corporations, alliances, and
-// warmed pilot records. It also backs the Ctrl+K quick-jump
+// then what is named exactly as typed, then items, systems, regions,
+// corporations, alliances, and warmed pilot records. It also backs the Ctrl+K quick-jump
 // palette, which renders the same hits grouped by kind. Every hit
 // notes the page a pick would open as a typing guess, so whichever
 // result the user jumps to is already warming.
@@ -405,6 +421,7 @@ func (app *Application) handleTopbarSearch(w http.ResponseWriter, r *http.Reques
 	hits = append(hits, set.Corporations...)
 	hits = append(hits, set.Alliances...)
 	hits = append(hits, set.Pilots...)
+	exactFirst(hits[len(set.Characters):], q)
 	if userID > 0 { // anonymous typing warms nothing ahead of a visit
 		app.setTypingGuesses(ctx, app.typingBox(ctx, "topbar"), set.guesses, time.Now().UTC())
 	}

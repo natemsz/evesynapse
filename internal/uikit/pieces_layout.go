@@ -17,11 +17,12 @@ var layoutPieces = []Piece{
 	{
 		ID: "cluster", Name: "Cluster", Group: Layout,
 		Says: "A row of small things, such as buttons or labels.",
-		Owns: []string{"l-cluster", "l-push"},
+		Owns: []string{"l-cluster", "l-cluster--acts", "l-push"},
 		Narrow: []Form{
 			{"", "The row wraps onto more lines."},
 		},
 		Marks: []Mark{
+			{".l-cluster--acts", "what you can do with the thing a page is about: every button in the one row, all .btn-quiet.small. On a phone they stand in two even columns, an odd last one across both"},
 			{".l-push", "on one of them: it moves to the far end"},
 			{"--l-gap", "the gap"},
 		},

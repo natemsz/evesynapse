@@ -101,7 +101,6 @@
 .sc-big b { color: var(--text-bright); font-family: var(--font-num); font-size: var(--fs-2xl); font-variant-numeric: tabular-nums; }
 
 #main-content .mk-table.is-narrow[data-rank] > tbody > tr > td:is(.mk-col-profit, .mk-col-margin, .mk-col-spread) {
-  padding-block: var(--space-1);
   font-size: var(--fs-md);
   font-weight: var(--fw-num);
   color: var(--text-bright);

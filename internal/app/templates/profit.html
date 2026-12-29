@@ -67,9 +67,9 @@
   <div class="viz-head">
     {{if .Legend}}<div class="chart-legend">{{range .Legend}}<span class="legend-item"><span class="legend-swatch pf-sw {{.Class}}" aria-hidden="true"></span>{{.Label}}{{if .Value}} <small class="mt-reqs">{{.Value}}</small>{{end}}</span>{{end}}</div>{{else}}<span></span>{{end}}
     <div class="pf-hero-modes">
-      {{template "switch" (switchOf "Split" $.Profit.SplitLinks)}}
-      {{if not .Daily}}{{template "switch" (switchOf "Scale" $.Profit.ScaleLinks)}}{{end}}
-      {{template "switch" (switchOf "Trend" $.Profit.TrendLinks)}}
+      {{template "switch" (switchOf "Split" $.Profit.SplitLinks | labeled "beside")}}
+      {{if not .Daily}}{{template "switch" (switchOf "Scale" $.Profit.ScaleLinks | labeled "beside")}}{{end}}
+      {{template "switch" (switchOf "Trend" $.Profit.TrendLinks | labeled "beside")}}
     </div>
   </div>
   <div class="pchart pf-plot" data-chart-scrub="true">

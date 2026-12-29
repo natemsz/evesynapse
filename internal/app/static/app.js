@@ -4385,6 +4385,7 @@
   // it. A switch where several can be on, one of glyphs alone, and one
   // that scrolls by design (.l-seg--row) stay as they are. Without
   // JavaScript a switch that is too long swipes.
+  // data-label on the switch puts its name "above" or "beside" the list.
   var foldedSwitches = new WeakMap(); // switch -> its select
   function switchItems(seg) {
     return Array.prototype.filter.call(seg.children, function (c) { return !c.hidden; });
@@ -4417,6 +4418,14 @@
         var item = switchItems(seg)[sel.selectedIndex];
         if (item) item.click();
       });
+      if (seg.dataset.label) {
+        var box = document.createElement('label'), name = document.createElement('span');
+        box.className = 'seg-field';
+        box.dataset.label = seg.dataset.label;
+        name.className = 'seg-label';
+        name.textContent = switchName(seg);
+        box.append(name, sel);
+      }
       var sync = function () { fillSwitchPick(seg, sel); };
       seg.addEventListener('change', sync);
       new MutationObserver(sync).observe(seg, { subtree: true, childList: true, characterData: true, attributes: true,
@@ -4425,7 +4434,15 @@
     }
     fillSwitchPick(seg, sel);
     seg.classList.add('is-folded');
-    seg.insertAdjacentElement('afterend', sel);
+    seg.insertAdjacentElement('afterend', switchPickBox(sel));
+  }
+  // The select, or the label around it where the switch asks for one.
+  function switchPickBox(sel) {
+    return sel.closest('.seg-field') || sel;
+  }
+  function switchName(seg) {
+    var by = document.getElementById(seg.getAttribute('aria-labelledby') || '');
+    return (by ? by.textContent : seg.getAttribute('aria-label') || '').trim();
   }
   function fillSwitchPick(seg, sel) {
     var items = switchItems(seg);
@@ -4441,7 +4458,7 @@
   function unfoldSwitch(seg) {
     var sel = foldedSwitches.get(seg);
     seg.classList.remove('is-folded');
-    if (sel) sel.remove();
+    if (sel) switchPickBox(sel).remove();
   }
   // fitSwitches settles the switches that share a parent. In a flex row
   // they share the line with the row's buttons; words and search boxes
@@ -4470,7 +4487,7 @@
       });
       left = left.filter(function (seg) { return !seg.classList.contains('is-folded'); });
       while (shares && left.length && sum(fixed.concat(segs.map(function (seg) {
-        return seg.classList.contains('is-folded') ? foldedSwitches.get(seg) : seg;
+        return seg.classList.contains('is-folded') ? switchPickBox(foldedSwitches.get(seg)) : seg;
       }))) > room + 1) foldSwitch(left.pop());
     }
     row.classList.remove('seg-fitting');

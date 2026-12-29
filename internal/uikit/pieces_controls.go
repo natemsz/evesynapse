@@ -94,10 +94,11 @@ var controlPieces = []Piece{
 		Says: "A few choices where one is always on, such as a view or a time window, joined in one box as tall as a field. Each is a link, so it works without JavaScript.",
 		Owns: []string{"l-seg", "l-seg--row"},
 		Narrow: []Form{
-			{"", "It moves under its label when the two do not fit side by side. On a phone, and in a tablet's console, it keeps to one line that people swipe; elsewhere many choices wrap."},
+			{"", "The switches of a row stay on one line: when they do not fit, the widest turns into a select list that shows its pick, then the next widest. Without JavaScript it swipes sideways on a narrow page."},
 		},
 		Marks: []Mark{
 			{`{{template "switch" (switchOf "Slot" .Links)}}`, "draws it from a list of module.NavLink, the active one lit. The words are its name for screen readers, and classes for it can follow the list"},
+			{`{{template "switch" (switchOf "Slot" .Links | labeled "above")}}`, "shows the name once the switch is a list: above it, or \"beside\" it. In markup, data-label on the switch"},
 			{"Options.Links", "makes that list from a fixed list of choices (module.Options), given the one in force and what each choice's address is"},
 			{"Count", "on a link: a figure after its words, quieter and in the same face"},
 			{".l-seg--row", "on the switch: it keeps to one line, which scrolls inside the box"},

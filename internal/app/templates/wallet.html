@@ -86,7 +86,7 @@
 </div>{{end}}
 {{template "switch" (switchOf "Period" .JournalRanges)}}
 <a class="btn btn-quiet wl-csv" href="{{.JournalCSV}}" download title="Export CSV">{{template "csv-ico"}}<span>Export CSV</span></a>
-<div class="wl-show">{{template "switch" (switchOf "Show" .Chips)}}{{if .RefLabel}}<a class="fchip on wl-ref" href="{{.RefClear}}" aria-label="Stop showing only {{.RefLabel}}">{{.RefLabel}} &#10005;</a>{{end}}</div>
+<div class="wl-show">{{template "switch" (switchOf "Show" .Chips | labeled "beside")}}{{if .RefLabel}}<a class="fchip on wl-ref" href="{{.RefClear}}" aria-label="Stop showing only {{.RefLabel}}">{{.RefLabel}} &#10005;</a>{{end}}</div>
 </div>
 {{if .JournalRows}}
 <div class="tw">

@@ -240,7 +240,7 @@
     <div class="l-stack s7 mkt-left-stack">
       <div class="l-panel mkt-history-panel">
         {{if and $item.Pack $item.Pack.Chart}}
-        <div class="l-seg" role="tablist" aria-label="History charts" data-tabs hidden>
+        <div class="l-seg" role="tablist" aria-label="Chart" data-label="beside" data-tabs hidden>
           <button type="button" role="tab" aria-controls="mkt-tab-price">Trade history (region)</button>
           <button type="button" role="tab" aria-controls="mkt-tab-book">Top of book ({{if $item.HubScope}}{{$item.HubScope}}{{else}}hub{{end}}, {{$item.Pack.Chart.Days}}d)</button>
         </div>

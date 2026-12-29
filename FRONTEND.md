@@ -357,13 +357,17 @@ chip too) and stays in the words' face, so both share a line.
   pick, then the next widest, until they do, and more room brings the
   switch back. The fit is measured, so write no breakpoint for it and
   nothing in the page: put the switches that belong together in one flex
-  row. Where something else is placed on its line, `--seg-room` says how
-  wide it may be (the periods over a price chart). A pick in the list clicks the choice itself, so its link, tab or
-  radio button works as always. Without JavaScript, and where several can
-  be on, the switch swipes sideways on a narrow page. Where every choice
-  has to stay in sight, like over the map or the fitting tool's module
-  search, `.l-seg--row` keeps the switch, on one line that scrolls inside
-  the box and fades out at an end that has more.
+  row. A list shows one choice, so where the pick alone does not say what
+  it picks, `data-label="above"` or `data-label="beside"` on the switch
+  (`switchOf "Split" .Links | labeled "beside"`) shows its name with the
+  list. Where something else is placed on its line, `--seg-room` says how
+  wide it may be (the periods over a price chart). A pick in the list
+  clicks the choice itself, so its link, tab or radio button works as
+  always. Without JavaScript, and where several can be on, the switch
+  swipes sideways on a narrow page. Where every choice has to stay in
+  sight, like over the map or the fitting tool's module search,
+  `.l-seg--row` keeps the switch, on one line that scrolls inside the box
+  and fades out at an end that has more.
 - **Its own color on a choice:** a dot before the words (a reaction
   family, a trade strategy). The fill stays the theme's.
 
@@ -2522,9 +2526,10 @@ With less room: it keeps its shape; its rows wrap as they would on their own.
 - `.on`: on a chip: it is the one in force
 
 **Switch** (`/dev/kit/switch`). A few choices where one is always on, such as a view or a time window, joined in one box as tall as a field. Each is a link, so it works without JavaScript.
-With less room: it moves under its label when the two do not fit side by side. On a phone, and in a tablet's console, it keeps to one line that people swipe; elsewhere many choices wrap.
+With less room: the switches of a row stay on one line: when they do not fit, the widest turns into a select list that shows its pick, then the next widest. Without JavaScript it swipes sideways on a narrow page.
 
 - `{{template "switch" (switchOf "Slot" .Links)}}`: draws it from a list of module.NavLink, the active one lit. The words are its name for screen readers, and classes for it can follow the list
+- `{{template "switch" (switchOf "Slot" .Links | labeled "above")}}`: shows the name once the switch is a list: above it, or "beside" it. In markup, data-label on the switch
 - `Options.Links`: makes that list from a fixed list of choices (module.Options), given the one in force and what each choice's address is
 - `Count`: on a link: a figure after its words, quieter and in the same face
 - `.l-seg--row`: on the switch: it keeps to one line, which scrolls inside the box

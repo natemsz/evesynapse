@@ -11,7 +11,7 @@
 .pi-field { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
 .pi-field :is(select, input:not([type="radio"])) { width: 100%; min-width: 0; }
 .pi-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--space-2) var(--space-3); margin: var(--space-3) 0; }
-.pi-check { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--control-h); }
+.pi-check { display: inline-flex; align-self: flex-end; align-items: center; gap: 0.4rem; min-height: var(--control-h); }
 
 /* The goal form: what to make, how much and where on the first row, how
    to go about it on the second. The second is a phone's Settings sheet. */

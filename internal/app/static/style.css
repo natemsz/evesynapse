@@ -2636,6 +2636,11 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
   stroke-linejoin: round;
 }
 .volume-axis { fill: var(--text); text-anchor: end; }
+/* The labels at the two ends of an axis stand inside the plot, under
+   the top line and over the bottom one: clear of the edge, of the dates
+   and of the axis of the plot next to it. */
+.pchart svg > text:is(:nth-child(1 of .price-axis), :nth-child(1 of .volume-axis), :nth-child(1 of .orders-axis)) { transform: translateY(0.7em); }
+.pchart svg > text:is(:nth-last-child(1 of .price-axis), :nth-last-child(1 of .volume-axis), :nth-last-child(1 of .orders-axis)) { transform: translateY(-0.5em); }
 .chart-date-tick { fill: var(--muted-2); }
 .pchart .chart-line { stroke: var(--ser-line); }
 .pchart .chart-line-stacked { stroke: var(--ser-total); }
@@ -3869,7 +3874,6 @@ tbody tr.order-beaten td { background: color-mix(in srgb, var(--bad) 10%, transp
 .quickjump-btn:hover, .quickjump-btn:focus-visible {
   border-color: var(--accent);
   color: var(--text-bright);
-  outline: none;
 }
 .quickjump-btn kbd {
   font: inherit;
@@ -4554,6 +4558,9 @@ table.stat-table td { vertical-align: top; }
 html:not(.js) .tw.notify-settings-wrap { overflow-x: auto; }
 .tw table.notify-settings { width: 100%; }
 table.notify-settings td { vertical-align: middle; white-space: normal; }
+/* The count reads whole: cut short, "25 of 25" is another number. */
+table.notify-settings:not(.is-narrow) .checkselector { min-width: 14rem; }
+table.notify-settings:not(.is-narrow) td:last-child { white-space: nowrap; }
 table.notify-settings.is-narrow .notify-minutes,
 table.notify-settings.is-narrow .notify-extra { display: block; margin-top: 0.35rem; white-space: normal; }
 table.notify-settings.is-narrow .notify-extra small { display: block; margin-top: 0.3rem; }
@@ -4698,6 +4705,8 @@ table.notify-settings.is-narrow td:has(> .checkselector) { grid-column: 1 / -1; 
 .add-row .charselector { flex: 1 1 12rem; max-width: none; margin: 0; }
 .add-row .check-row { flex: 1 1 16rem; margin: 0; }
 td .check-row { margin: 0; }
+/* A row that cannot be picked starts where the others do. */
+.check-row--none::before { content: ""; flex: none; width: 13px; }
 /* A part in a fleet (DPS, Logistics...) has one color everywhere:
    the fleet pages, doctrines and loadouts (roleClass in templates). */
 .fl-r-dps { --fl-r: #3987e5; }
@@ -5533,6 +5542,8 @@ body > .flyout {
   position: fixed;
   z-index: 80;
   margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 html.js body > .notify-menu.flyout,
 html.js body > .switcher-menu.flyout {

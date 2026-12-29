@@ -3699,6 +3699,12 @@
   var openBtn = document.getElementById("quickjump-open");
   if (!overlay || !input || !list || !window.fetch) return;
 
+  // The button names the keys of the reader's own keyboard.
+  if (openBtn && /Mac|iPhone|iPad/.test(navigator.platform || "")) {
+    openBtn.title = "Quick jump (⌘K)";
+    openBtn.querySelector("kbd").textContent = "⌘K";
+  }
+
   // The palette's page group: every destination the sidebar
   // offers, in sidebar order. A test pins this list against
   // base.html's nav, so a new page joins both or neither.
@@ -3905,8 +3911,7 @@
       if (adminOnlyPages[quickJumpPages[i].url] && !isAdmin) continue;
       if (!q || quickJumpPages[i].name.toLowerCase().indexOf(q) !== -1) {
         out.push({
-          kind: "page", name: quickJumpPages[i].name,
-          url: quickJumpPages[i].url, label: quickJumpPages[i].url
+          kind: "page", name: quickJumpPages[i].name, url: quickJumpPages[i].url
         });
       }
     }
@@ -4834,6 +4839,28 @@
     return any;
   }
 
+  // A date, an age or an amount reads as one word: split over two
+  // lines, "2021-" and "08-23" are two other numbers.
+  // A date with more after it may break there, not inside itself.
+  var wholeValue = /^(?:\d{4}-\d{2}-\d{2}|(?:\d+ ?[dhms] ?){1,3}(?:ago)?|\d+ (?:second|minute|hour|day|month|year)s? ago|[+-]?\d[\d.,]* ?(?:[kKMBT]|ISK|[kMBT] ISK|%)?)$/;
+  var valueInText = /\d{4}-\d{2}-\d{2}|\d[\d.,]* (?:[kMBT] )?ISK|\d+[dhm] \d+[hms](?: ago)?|\d+ (?:second|minute|hour|day|month|year)s? ago/;
+  function keepWhole(cell) {
+    var text = cell.textContent.trim();
+    if (!/\d/.test(text)) return;
+    if (wholeValue.test(text)) { cell.classList.add("keep-whole"); return; }
+    Array.prototype.forEach.call(cell.childNodes, function (node) {
+      if (node.nodeType === 1) { keepWhole(node); return; }
+      var part;
+      while (node && node.nodeType === 3 && (part = valueInText.exec(node.data))) {
+        var value = node.splitText(part.index), whole = document.createElement("span");
+        node = value.splitText(part[0].length);
+        whole.className = "keep-whole";
+        value.replaceWith(whole);
+        whole.appendChild(value);
+      }
+    });
+  }
+
   function labelCardCells(table) {
     var head = table.tHead && table.tHead.rows.length ? table.tHead.rows[table.tHead.rows.length - 1] : null;
     if (!head) return false;
@@ -4847,6 +4874,7 @@
     // A footer (a Total row) becomes a card like the body rows.
     var groups = Array.prototype.slice.call(table.tBodies);
     if (table.tFoot) groups.push(table.tFoot);
+    var filled = {}, blanks = [];
     for (r = 0; r < groups.length; r++) {
       var rows = groups[r].rows;
       for (i = 0; i < rows.length; i++) {
@@ -4862,9 +4890,14 @@
           if (ctl && col !== "title" && col !== "extra") col = "controls";
           if (col) cell.setAttribute("data-col", col);
           else if (cell.getAttribute("data-col") === "controls") cell.removeAttribute("data-col");
-          // A cell with nothing in it (a row without the column's
-          // control) is no figure: it stays off the card entirely.
-          cell.toggleAttribute("data-blank", !ctl && !cell.textContent.trim() && !cell.querySelector("img, svg, [role='img'], input, select, button"));
+          var blank = !ctl && !cell.textContent.trim() && !cell.querySelector("img, svg, [role='img'], input, select, button");
+          if (!blank) {
+            cell.removeAttribute("data-blank");
+            filled[idx] = true;
+            keepWhole(cell);
+          } else {
+            blanks.push([cell, idx, c > 0 && cell.colSpan === 1 && !col]);
+          }
           var named = ctl || col === "title" || col === "figure";
           var label = cell.colSpan === 1 && !named ? labels[idx] : "";
           if (label && cell.getAttribute("data-label") !== label) cell.setAttribute("data-label", label);
@@ -4873,6 +4906,12 @@
         }
       }
     }
+    // A field one row has and another lacks keeps its place, so the
+    // fields after it stand where they stand on every card. A column
+    // no row fills stays off the cards.
+    blanks.forEach(function (b) {
+      b[0].setAttribute("data-blank", b[2] && filled[b[1]] ? "kept" : "");
+    });
     return true;
   }
 
@@ -4942,7 +4981,12 @@
     for (i = 0; i < tables.length; i++) {
       var t = tables[i];
       if (changedBoxes && !changedBoxes.has(t.parentNode)) continue;
-      if (!t.closest("#main-content") || !t.tHead || t.getAttribute("data-narrow") === "scroll") continue;
+      if (!t.closest("#main-content") || !t.tHead) continue;
+      if (!t.keptWhole) {
+        t.keptWhole = true;
+        Array.prototype.forEach.call(t.querySelectorAll("tbody td"), keepWhole);
+      }
+      if (t.getAttribute("data-narrow") === "scroll") continue;
       watchTableBox(t);
       t.classList.remove("is-narrow");
       measure.push({ table: t });
@@ -5011,6 +5055,12 @@
   }
   window.EveSynapseContent.onReady(capLists);
   capLists(document);
+
+  function keepNotesWhole(root) {
+    Array.prototype.forEach.call(root.querySelectorAll("#main-content :is(.l-stat-sub, .l-head-sum, .l-sub)"), keepWhole);
+  }
+  window.EveSynapseContent.onReady(keepNotesWhole);
+  keepNotesWhole(document);
 
   // One observer for every table's box: a width change schedules
   // one re-layout on the next frame. Boxes swapped out with their
@@ -5315,6 +5365,33 @@
     document.body.appendChild(el);
     placed.push({ el: el, place: place });
   }
+  // A panel longer than the window under it scrolls inside itself.
+  function cap(el) {
+    el.style.maxHeight = Math.max(120, window.innerHeight - parseFloat(el.style.top) - 8) + "px";
+  }
+  // The panel stands at the end of the page, so Tab is led where it
+  // would have gone: from the toggle into the panel, and from the
+  // panel's ends back to the toggle, closing it on the way out.
+  function leadTab(details, ev) {
+    var panel = details.flyoutPanel, summary = details.querySelector("summary");
+    if (ev.key !== "Tab" || !details.open || !panel || !summary) return;
+    var stops = Array.prototype.filter.call(panel.querySelectorAll("a[href], button:not([disabled]), input:not([type=hidden]), select"), function (el) {
+      return el.offsetWidth > 0;
+    });
+    if (!stops.length) return;
+    var at = document.activeElement;
+    if (at === summary && !ev.shiftKey) {
+      ev.preventDefault();
+      stops[0].focus();
+    } else if (at === stops[0] && ev.shiftKey) {
+      ev.preventDefault();
+      summary.focus();
+    } else if (at === stops[stops.length - 1] && !ev.shiftKey) {
+      // The browser goes on from the toggle to what follows it.
+      summary.focus();
+      summary.click();
+    }
+  }
   function unplace(el) {
     for (var i = placed.length - 1; i >= 0; i--) {
       if (placed[i].el === el) placed.splice(i, 1);
@@ -5342,6 +5419,7 @@
         panel.style.right = Math.max(8, window.innerWidth - r.right) + "px";
         panel.style.width = "";
       }
+      cap(panel);
     }
     function sync() {
       var fresh = details.querySelector(panelSelector);
@@ -5359,6 +5437,7 @@
     new MutationObserver(sync).observe(details, {
       childList: true, attributes: true, attributeFilter: ["open", "class"],
     });
+    document.addEventListener("keydown", function (ev) { leadTab(details, ev); });
     sync();
   }
 
@@ -5401,10 +5480,12 @@
     if (!suggest || suggest.hidden) return;
     var wrap = search.closest ? search.closest(".searchwrap") : null;
     var r = (wrap || search).getBoundingClientRect();
+    var phone = window.matchMedia && window.matchMedia("(max-width: 45rem)").matches;
     suggest.style.top = (r.bottom + 4) + "px";
-    suggest.style.left = r.left + "px";
-    suggest.style.right = "auto";
-    suggest.style.width = r.width + "px";
+    suggest.style.left = phone ? "0.5rem" : r.left + "px";
+    suggest.style.right = phone ? "0.5rem" : "auto";
+    suggest.style.width = phone ? "auto" : r.width + "px";
+    cap(suggest);
   }
 })();
 

@@ -31,8 +31,6 @@
     </label>
     <div class="lp-field region-pick"><span class="field-label">Sell in</span>{{template "regionselector" .Picker}}</div>
     <input type="hidden" name="region" value="{{.RegionID}}">
-    {{template "filter-toggle" "lp-filters"}}
-    <div class="filter-fields" id="lp-filters" data-narrow="sheet" data-sheet-title="Offer filters" data-sheet-count="{{len .Chips}}">
       <label class="lp-field"><span>Sell by</span>
         <select name="side">
           <option value="sell"{{if not .Instant}} selected{{end}}>Listing a sell order</option>
@@ -58,8 +56,6 @@
           <input type="number" name="maxlp" min="0" step="1" value="{{if .MaxLP}}{{.MaxLP}}{{end}}">
         </label>
       </div>
-      {{template "sheet-apply" "Show offers"}}
-    </div>
     <button class="btn" type="submit">Show offers</button>
   </form>
   </details>

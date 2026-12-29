@@ -1577,6 +1577,14 @@ A data or market ranking table uses `data-narrow="cards"`, with
 `data-col="title"` on the item header and `data-col="figure"` on the key
 figure's.
 
+On a card, a field one row lacks and another has keeps its place with a
+dash (`data-blank="kept"`, set by app.js); a column no row fills stays
+off. In a table, a stat's sub line, a small note (`.l-sub`) and a head's
+summary, app.js keeps a date, an age or an amount on one line
+(`.keep-whole`). A page does
+nothing for either. A row marked `data-narrow="swipe"` fades at the end
+that has more.
+
 Use `.l-filterbar` on a page's filter form so header, primary pickers
 (`.l-filterbar-pickers`), drawer trigger (`{{template "filter-toggle" "sheet-id"}}`),
 secondary `.filter-fields` sheet, active chips (`{{template "filter-chips" .ActiveFilters}}`),
@@ -1609,7 +1617,9 @@ each with its own query. Shared phone treatment goes there, in
 the band it belongs to. A page with substantial phone styles
 keeps them in its own sheet inside the same 45rem query.
 Sticky in-page bars offset from `--l-top` (or `--sticky-top` on a
-page without a sub-nav), never a literal header height. On short landscape screens the top bar scrolls
+page without a sub-nav), never a literal header height. A form's
+fields share a row on a phone; a list takes the width its choice needs,
+or a row of its own. On short landscape screens the top bar scrolls
 away, and the token follows it.
 
 ### Geometry through classes
@@ -2307,6 +2317,7 @@ With less room: the picker and the action share the first row, and the summary r
 - `.l-head-title`: a page about one named thing says its name here
 - `.l-head-pick`: holds the picker; it hides itself while it is empty
 - `.l-head-sum`: the one-line summary
+- `.l-head-who`: on the name of whom the page is about, in the sum: it is left out where the picker beside it already says it
 - `.l-head-act`: holds the main action and sits at the far end
 - `.l-subtab-note-fallback`: repeats a tab's note in the page on a phone, where the tab row has no room for it
 

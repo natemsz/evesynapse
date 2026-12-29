@@ -18,10 +18,12 @@
    lays them out) and stand one to a line in the desktop column. */
 .lp-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3) var(--space-2); }
 .lp-field { display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 8.5rem; min-width: 0; }
+/* A list is as wide as its choice, and takes a row of its own when that does not fit. */
+.lp-field:has(> select) { flex-basis: auto; max-width: 100%; }
 .lp-field--wide, .lp-pair, .lp-form > .btn { flex: 1 1 100%; }
-.lp-field :is(input, select) { width: 100%; min-width: 0; }
+.lp-field input { width: 100%; min-width: 0; }
+.lp-field > select { field-sizing: content; }
 .lp-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); align-items: end; }
-.lp-form > .btn.filter-toggle { flex: 0 0 auto; width: auto; }
 .lp-form > .btn { width: 100%; }
 
 .lp-h { margin: var(--space-4) 0 var(--space-2); }

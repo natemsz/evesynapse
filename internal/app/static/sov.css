@@ -53,6 +53,8 @@
 .sov-org { display: inline-flex; align-items: center; gap: 0.4rem; min-width: 0; }
 .sov-org img { flex: none; border-radius: 50%; }
 .sov-org span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-inline-size: 14rem; }
+/* A card field has half a phone: the name goes on to a second line. */
+.sov-t.is-narrow .sov-org span { white-space: normal; }
 
 /* --- Contest score: defender share as the fill, attackers as the
    track, a gap where they meet, each end labeled --- */

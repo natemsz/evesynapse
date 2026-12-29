@@ -16,7 +16,7 @@ var pagePieces = []Piece{
 	{
 		ID: "page-head", Name: "Page head", Group: Page,
 		Says: "The first lines of a page: the pilot or scope picker, one line that sums the page up, and the main action.",
-		Owns: []string{"l-head", "l-head-title", "l-head-pick", "l-head-sum", "l-head-act", "l-subtab-note-fallback"},
+		Owns: []string{"l-head", "l-head-title", "l-head-pick", "l-head-sum", "l-head-who", "l-head-act", "l-subtab-note-fallback"},
 		Narrow: []Form{
 			{"", "The picker and the action share the first row, and the summary runs under them. Without a picker, the summary and the action share the row."},
 		},
@@ -24,6 +24,7 @@ var pagePieces = []Piece{
 			{".l-head-title", "a page about one named thing says its name here"},
 			{".l-head-pick", "holds the picker; it hides itself while it is empty"},
 			{".l-head-sum", "the one-line summary"},
+			{".l-head-who", "on the name of whom the page is about, in the sum: it is left out where the picker beside it already says it"},
 			{".l-head-act", "holds the main action and sits at the far end"},
 			{".l-subtab-note-fallback", "repeats a tab's note in the page on a phone, where the tab row has no room for it"},
 		},

@@ -475,6 +475,8 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 /* Beside filters with their names above, the summary reads on the
    line of what they hold. */
 .l-head:has(> .l-filterbar) { align-items: last baseline; }
+/* The name of whom the page is about, where the picker does not say it. */
+.l-head:has(> .l-head-pick > *) .l-head-who, .l-head:has(> .l-head-pick > *) > .l-head-sum:not(:has(> :not(.l-head-who))) { display: none; }
 /* The page's character or scope picker, leading the head. */
 .l-head-pick { width: min(100%, 26rem); min-width: 0; }
 .l-head > .l-head-pick { flex: 0 1 26rem; width: auto; }
@@ -652,7 +654,7 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 @property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @supports (animation-timeline: scroll()) {
-  :is(.l-seg, .l-tabbar) {
+  :is(.l-seg, .l-tabbar, .l-chips, [data-narrow="swipe"]) {
     scrollbar-width: none;
     scroll-padding-inline: 2rem;
     mask:
@@ -1292,7 +1294,12 @@ td .btn { white-space: nowrap; }
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-#main-content table.is-narrow > :is(tbody, tfoot) > tr > td:is(:empty, [data-col="extra"], [data-blank]) { display: none; }
+#main-content table.is-narrow > :is(tbody, tfoot) > tr > td:is([data-col="extra"], :is(:empty, [data-blank]):not([data-blank="kept"])) { display: none; }
+/* A field this row lacks and another has keeps its place on the card. */
+#main-content table.is-narrow > :is(tbody, tfoot) > tr > td[data-blank="kept"]::after { content: "–"; color: var(--muted-2); }
+#main-content table:is([data-narrow="rows"], [data-narrow="strip"]).is-narrow > :is(tbody, tfoot) > tr > td[data-blank="kept"] { display: none; }
+/* A date, an age or an amount (app.js keepWhole) never breaks. */
+#main-content :is(.keep-whole.keep-whole, .countdown.countdown) { white-space: nowrap; overflow-wrap: normal; }
 /* A column the header marks [data-col="title"] heads the card; the first
    cell then reads as an ordinary figure. */
 #main-content table.is-narrow > :is(tbody, tfoot) > tr > td[data-col="title"] {

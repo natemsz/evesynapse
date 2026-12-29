@@ -518,13 +518,11 @@ func (b *charSnaps) decode(kind, payload string) {
 
 // corpName resolves the character's corporation display name:
 // profile's corporation id named by the character's own warmed
-// corp_info snapshot, else the id fallback.
+// corp_info snapshot. Until its name is known there is nothing to say:
+// a bare id tells the reader nothing.
 func (b *charSnaps) corpName() string {
-	if b.profile != nil && b.profile.CorporationID > 0 {
-		if b.corpInfo != nil && b.corpInfo.Name != "" {
-			return b.corpInfo.Name
-		}
-		return fmt.Sprintf("Corporation #%d", b.profile.CorporationID)
+	if b.profile != nil && b.profile.CorporationID > 0 && b.corpInfo != nil {
+		return b.corpInfo.Name
 	}
 	return ""
 }

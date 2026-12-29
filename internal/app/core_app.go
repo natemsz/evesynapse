@@ -897,6 +897,7 @@ func (app *Application) Handler(hooks ...RouteHook) http.Handler {
 	r.Use(markPrefetch)
 	r.Use(app.sessions.LoadAndSave)
 	r.Use(withReqUserChars)
+	r.Use(app.recoverPage)
 	r.Use(app.slideSession)
 	r.Use(app.holdPendingFactor)
 	r.Use(app.gatePublicTools)
@@ -908,6 +909,9 @@ func (app *Application) Handler(hooks ...RouteHook) http.Handler {
 	// runs. Inert for every other session.
 	r.Use(app.demoWriteGate)
 
+	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
+		app.renderMessage(w, r, http.StatusNotFound, messageNotFound)
+	})
 	app.mountHomeAndSiteRoutes(r)
 	app.mountAuthRoutes(r, anonPages, authStart)
 
@@ -1024,7 +1028,7 @@ func (app *Application) adminAmong(characters []db.Character) bool {
 func (app *Application) requireAdmin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !app.isAdmin(r.Context()) {
-			http.Error(w, "Forbidden", http.StatusForbidden)
+			app.renderMessage(w, r, http.StatusForbidden, messageForbidden)
 			return
 		}
 		next.ServeHTTP(w, r)

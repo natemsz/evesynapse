@@ -311,7 +311,8 @@
 .plan-searchrow { display: flex; align-items: center; gap: var(--space-2); }
 .plan-searchwrap { flex: 1 1 auto; width: auto; min-width: 0; }
 .plan-matches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 0.2rem var(--space-4); margin: 0; padding: 0; list-style: none; }
-.plan-matches a { display: block; padding: 0.3rem 0; }
+.plan-matches li > a { display: block; padding: 0.3rem 0; }
+.plan-matches .itm { padding: 0.3rem 0; }
 .plan-facts { color: var(--muted); font-variant-numeric: tabular-nums; }
 .plan-facts > p { margin: 0; }
 .plan-facts small { color: inherit; }

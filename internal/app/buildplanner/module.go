@@ -32,6 +32,7 @@ var Module = module.Module{
 	},
 	Sitemap:    []module.SitemapEntry{{Path: "/planner/", ChangeFreq: "monthly", Priority: "0.8"}},
 	Activities: []string{"industry"},
+	WorkerJobs: []module.WorkerJob{{Name: "top builds", After: module.AfterMarket, Start: keepTopBuilds}},
 	Nav: []module.NavSection{{
 		Section: "industry",
 		Entries: []module.NavEntry{

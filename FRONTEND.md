@@ -1663,8 +1663,12 @@ for click-path highlighting.
 Both planners open the same way, from a `chainmap.Finder`:
 `{{template "planner-find" .}}` is the search for what to plan, with a
 button to the page to pick from instead and the matches for a typed name;
-`{{template "planner-blank" .}}` shows the figures and views empty until
-something is picked. Under it the card with the plan's name carries the
+`{{template "planner-blank" .}}` offers items to start from until
+something is picked: `Finder.Offer` takes `chainmap.PickList`s and shows
+the ones with something on them, today the account's pinned blueprints or
+formulas (`chainmap.Pinned`) and the most profitable ones
+(`chainmap.Top`). The page never ranks: the module's worker job stores
+the ranking once a day (`chainmap.KeepTop`, table `industry_top`). Under it the card with the plan's name carries the
 buttons (`.plan-headrow`, `.cmap-act`).
 
 Both planners draw the same card: the item's icon and name, its

@@ -1075,6 +1075,16 @@ type IndustryRecipeValue struct {
 	FallbackBuy      bool      `json:"fallback_buy"`
 }
 
+type IndustrySlotDay struct {
+	BlueprintTypeID int64     `json:"blueprint_type_id"`
+	IsReaction      bool      `json:"is_reaction"`
+	TypeID          int64     `json:"type_id"`
+	Sells           float64   `json:"sells"`
+	Costs           float64   `json:"costs"`
+	BlueprintSold   bool      `json:"blueprint_sold"`
+	ComputedAt      time.Time `json:"computed_at"`
+}
+
 type IntelChannel struct {
 	ID          int64     `json:"id"`
 	OwnerUserID int64     `json:"owner_user_id"`

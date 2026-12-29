@@ -58,13 +58,17 @@
 {{end}}
 {{end}}
 
-{{/* A planner with nothing planned: its figures and views, empty. */}}
+{{/* A planner with nothing planned: what to do, and items to start
+     from. */}}
 {{define "planner-blank"}}
-<div class="l-tiles l-tiles--money">{{range .Tiles}}<div class="l-stat"><span class="l-stat-label">{{.}}</span><span class="l-stat-value">—</span></div>{{end}}</div>
+<p class="prose">{{.Blank}} <a href="{{.Browse.Href}}">{{.Browse.Label}}</a> page.</p>
+{{range .Picks}}
 <section class="l-panel l-stack">
-  <div class="l-tabbar" role="tablist" aria-label="Plan views">{{range $i, $tab := .Tabs}}<button type="button" role="tab" aria-selected="{{eq $i 0}}">{{$tab}}</button>{{end}}</div>
-  <p class="prose">Nothing planned yet. {{.Blank}} <a href="{{.Browse.Href}}">{{.Browse.Label}}</a> page.</p>
+  <h2>{{.Title}}</h2>
+  {{with .Note}}<p class="muted"><small>{{.}}</small></p>{{end}}
+  <ul class="plan-matches">{{range .Rows}}<li>{{template "ui-item" .}}</li>{{end}}</ul>
 </section>
+{{end}}
 {{end}}
 
 {{/* The profit pop-up (chainmap.Breakdown), and the same figures at the

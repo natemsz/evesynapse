@@ -125,6 +125,63 @@ func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 		v.UsesClear = p.href(screenerPath, map[string]string{"cat": p.q.Get("cat"), "minisk": p.q.Get("minisk"), "sort": p.q.Get("sort")})
 	}
 
+	allRows := p.screenRows(ctx)
+	var sparkKeys []module.SparkKey
+	for _, row := range allRows {
+		if cat != "" && row.CatKey != string(cat) {
+			continue
+		}
+		if uses != 0 && !slices.Contains(row.uses, uses) {
+			continue
+		}
+		if minISK > 0 && row.iskTraded7d < float64(minISK) {
+			v.Hidden++
+			continue
+		}
+		if !row.Priced {
+			v.Unpriced++
+		} else if !row.Sellable {
+			v.Thin++
+		}
+		row.Href = p.href(plannerPath, map[string]string{"target": itoa(row.TypeID)})
+		v.Rows = append(v.Rows, row)
+		if row.Trend != "" {
+			sparkKeys = append(sparkKeys, module.SparkKey{RegionID: p.RegionID, TypeID: row.TypeID})
+		}
+	}
+	if len(sparkKeys) > 0 {
+		sparks := p.deps.PriceSparks(ctx, sparkKeys)
+		for i := range v.Rows {
+			if card := sparks[module.SparkKey{RegionID: p.RegionID, TypeID: v.Rows[i].TypeID}]; card != "" {
+				v.Rows[i].SparkCard = card
+			}
+		}
+	}
+	key := func(r screenRow) float64 {
+		switch sortKey {
+		case "chain":
+			return r.ChainSlotDaySort
+		case "margin":
+			return r.MarginSort
+		case "profit":
+			return r.Profit
+		case "demand":
+			return r.DemandSort
+		}
+		return r.SlotDaySort
+	}
+	sort.SliceStable(v.Rows, func(i, j int) bool {
+		if ti, tj := v.Rows[i].tier(), v.Rows[j].tier(); ti != tj {
+			return ti < tj
+		}
+		return key(v.Rows[i]) > key(v.Rows[j])
+	})
+	return v
+}
+
+// screenRows prices every formula at the page's settings, kept a short
+// while for the next reader with the same ones.
+func (p *pageCtx) screenRows(ctx context.Context) []screenRow {
 	fac := p.Facility.Fac
 	ck := screenCacheKey{
 		deps: p.deps, regionID: p.RegionID,
@@ -132,7 +189,7 @@ func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 		inBasis: p.InBasis, outBasis: p.OutBasis, level: p.Level, haul: p.Haul,
 		broker: p.broker, salesTax: p.salesTax,
 	}
-	allRows := cachedScreenRows(ck, func() []screenRow {
+	return cachedScreenRows(ck, func() []screenRow {
 		outputs := map[int64]bool{}
 		for _, f := range p.g.formulas {
 			outputs[f.ProductTypeID] = true
@@ -221,69 +278,18 @@ func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 		}
 		return built
 	})
+}
 
-	var sparkKeys []module.SparkKey
-	for _, row := range allRows {
-		if cat != "" && row.CatKey != string(cat) {
-			continue
-		}
-		if uses != 0 && !slices.Contains(row.uses, uses) {
-			continue
-		}
-		if minISK > 0 && row.iskTraded7d < float64(minISK) {
-			v.Hidden++
-			continue
-		}
-		if !row.Priced {
-			v.Unpriced++
-		} else if !row.Sellable {
-			v.Thin++
-		}
-		row.Href = p.href(plannerPath, map[string]string{"target": itoa(row.TypeID)})
-		v.Rows = append(v.Rows, row)
-		if row.Trend != "" {
-			sparkKeys = append(sparkKeys, module.SparkKey{RegionID: p.RegionID, TypeID: row.TypeID})
-		}
+// tier ranks priced rows whose slot-day sells within a week first, then
+// priced rows on thinner markets, then the rest.
+func (r screenRow) tier() int {
+	switch {
+	case r.Priced && r.Sellable:
+		return 0
+	case r.Priced:
+		return 1
 	}
-	if len(sparkKeys) > 0 {
-		sparks := p.deps.PriceSparks(ctx, sparkKeys)
-		for i := range v.Rows {
-			if card := sparks[module.SparkKey{RegionID: p.RegionID, TypeID: v.Rows[i].TypeID}]; card != "" {
-				v.Rows[i].SparkCard = card
-			}
-		}
-	}
-	key := func(r screenRow) float64 {
-		switch sortKey {
-		case "chain":
-			return r.ChainSlotDaySort
-		case "margin":
-			return r.MarginSort
-		case "profit":
-			return r.Profit
-		case "demand":
-			return r.DemandSort
-		}
-		return r.SlotDaySort
-	}
-	// Priced rows whose slot-day sells within a week rank first, then
-	// priced rows on thinner markets, then the rest.
-	tier := func(r screenRow) int {
-		switch {
-		case r.Priced && r.Sellable:
-			return 0
-		case r.Priced:
-			return 1
-		}
-		return 2
-	}
-	sort.SliceStable(v.Rows, func(i, j int) bool {
-		if ti, tj := tier(v.Rows[i]), tier(v.Rows[j]); ti != tj {
-			return ti < tj
-		}
-		return key(v.Rows[i]) > key(v.Rows[j])
-	})
-	return v
+	return 2
 }
 
 // trendKey is the value read label's color class.

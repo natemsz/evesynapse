@@ -2156,7 +2156,7 @@ span.fit-ftr-ab { cursor: default; }
   margin: 0.5rem 0 0.6rem;
 }
 .fit-gl {
-  position: relative; isolation: isolate;
+  position: relative; isolation: isolate; container-type: inline-size;
   min-width: 0; display: flex; flex-direction: column; gap: 0.1rem;
   padding: 0.45rem 0.5rem 0.48rem;
   border: 1px solid var(--hairline);
@@ -2188,17 +2188,18 @@ span.fit-ftr-ab { cursor: default; }
   opacity: 0.55;
 }
 .fit-gl-k {
-  display: flex; align-items: center; gap: 0.3rem; min-width: 0;
+  display: flex; align-items: center; gap: 0.25rem; min-width: 0;
   font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-2xs);
-  letter-spacing: 0.06em; text-transform: uppercase; color: var(--text);
+  letter-spacing: 0.04em; text-transform: uppercase; color: var(--text);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.fit-gl-btn > .fit-gl-k { margin-right: 1rem; }
 .fit-gl-k abbr { text-decoration: none; }
 .fit-gl-k .fit-g { flex: none; }
 .fit-gl > b {
   font-size: var(--fs-xl); font-weight: var(--fw-num); line-height: 1.15;
   color: var(--text-bright); font-variant-numeric: tabular-nums;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  overflow-wrap: break-word; text-wrap: balance;
 }
 .fit-gl > small { font-size: var(--fs-xs); color: var(--muted-2); overflow-wrap: anywhere; }
 .fit-gl > small > .fit-g { margin-right: 0.3rem; }
@@ -2212,31 +2213,27 @@ span.fit-ftr-ab { cursor: default; }
 }
 .fit-gl-stat > .fit-g { width: 0.8rem; height: 0.8rem; opacity: 0.82; }
 .fit-gl.fit-over > b { color: var(--bad); }
-/* The DPS tile's damage types, a glyph each in the bottom right
-   corner: out of flow, so the tile never grows or wraps for them. */
+/* The DPS tile's damage types sit in flow under the volley sub-line
+   so neither the DPS label nor the volley text ever collides or clips,
+   even with four damage types on a narrow tile. */
 .fit-gl-mix {
-  position: absolute; right: 0.35rem; bottom: 0.35rem; z-index: 1;
-  display: flex; gap: 0.1rem; pointer-events: none;
+  display: flex; gap: 0.15rem; margin-top: 0.12rem; pointer-events: none;
 }
 .fit-gl-mix .fit-g { display: block; width: 0.75rem; height: 0.75rem; }
-.fit-gl:has(> .fit-gl-mix) > small:last-of-type {
-  padding-right: 1rem;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+/* Step the headline figure down as each tile narrows so large values
+   read comfortably without overflowing, then move to two tiles a row. */
+@container (max-width: 9rem) {
+  .fit-gl > b { font-size: var(--fs-lg); }
 }
-.fit-gl:has(> .fit-gl-mix > :nth-child(2)) > small:last-of-type { padding-right: 1.85rem; }
-.fit-gl:has(> .fit-gl-mix > :nth-child(3)) > small:last-of-type { padding-right: 2.7rem; }
-.fit-gl:has(> .fit-gl-mix > :nth-child(4)) > small:last-of-type { padding-right: 3.55rem; }
-/* A narrow column steps the figures down a size, then to two
-   tiles a row. */
+@container (max-width: 8.5rem) {
+  .fit-gl-k { font-size: var(--fs-2xs); letter-spacing: 0.02em; gap: 0.2rem; white-space: normal; line-height: 1.15; }
+  .fit-gl-btn > .fit-gl-k { margin-right: 0.85rem; }
+}
+@container (max-width: 7.5rem) {
+  .fit-gl > b { font-size: var(--fs-md); }
+}
 @container fitstats (max-width: 24rem) {
   .fit-gl > b { font-size: var(--fs-lg); }
-  /* Too narrow for the damage types beside the volley: they move up
-     beside the short DPS label, left of the chart mark. */
-  .fit-gl-mix { bottom: auto; top: 0.45rem; right: 1.45rem; }
-  .fit-gl:has(> .fit-gl-mix) > small:last-of-type,
-  .fit-gl:has(> .fit-gl-mix > :nth-child(2)) > small:last-of-type,
-  .fit-gl:has(> .fit-gl-mix > :nth-child(3)) > small:last-of-type,
-  .fit-gl:has(> .fit-gl-mix > :nth-child(4)) > small:last-of-type { padding-right: 0; }
 }
 @container fitstats (max-width: 21rem) {
   .fit-gl > b { font-size: var(--fs-md); }
@@ -2248,7 +2245,7 @@ span.fit-ftr-ab { cursor: default; }
    the damage-over-time chart. */
 /* A tile that opens a chart says so: a small chart mark in its top
    right corner, in its kind's color, brighter on hover. */
-.fit-gl-btn { position: relative; font: inherit; text-align: left; color: inherit; cursor: pointer; padding-right: 1.4rem; }
+.fit-gl-btn { position: relative; font: inherit; text-align: left; color: inherit; cursor: pointer; }
 .fit-gl-btn::after {
   content: ""; position: absolute; top: 0.4rem; right: 0.4rem; z-index: 1; width: 0.8rem; height: 0.8rem;
   background: var(--k, var(--accent)); opacity: 0.55;

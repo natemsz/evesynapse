@@ -3332,10 +3332,16 @@ if (typeof module !== "undefined" && module.exports) {
   // .fit-collapsible rules in fit.css): the open state lives
   // here, the panel node never moves, and applyFitView re-syncs
   // the freshly rendered button after every swap.
-  var phoneMQ = window.matchMedia ? window.matchMedia("(max-width: 45rem)") : null;
+  var phoneMQ = window.matchMedia ? window.matchMedia("(max-width: 59.99rem)") : null;
   var fitView = "radial";
   var searchOpen = false;
-  function phoneOn() { return !!(phoneMQ && phoneMQ.matches); }
+  function phoneOn() {
+    var tabs = editor.querySelector(".fit-mtabs");
+    if (tabs && typeof window.getComputedStyle === "function") {
+      return window.getComputedStyle(tabs).display !== "none";
+    }
+    return !!(phoneMQ && phoneMQ.matches);
+  }
   function searchButton() {
     return editor.querySelector("[data-fit-search-btn]");
   }
@@ -3434,6 +3440,16 @@ if (typeof module !== "undefined" && module.exports) {
   if (phoneMQ && phoneMQ.addEventListener) {
     phoneMQ.addEventListener("change", applyFitView);
   }
+  if (typeof ResizeObserver === "function") {
+    var lastTabbed = phoneOn();
+    new ResizeObserver(function () {
+      var now = phoneOn();
+      if (now !== lastTabbed) {
+        lastTabbed = now;
+        applyFitView();
+      }
+    }).observe(editor);
+  }
   // The search panel's own close button (page markup, never
   // re-rendered): close and hand focus back to the tab bar's
   // search button.
@@ -3480,7 +3496,7 @@ if (typeof module !== "undefined" && module.exports) {
   function openHeadSheet() {
     var sheet = document.getElementById("fit-headsheet");
     var body = sheet && sheet.querySelector("[data-fit-headsheet-body]");
-    if (!body || !window.EveSynapseModal || !window.matchMedia("(max-width: 45rem)").matches) return false;
+    if (!body || !window.EveSynapseModal || !window.matchMedia("(max-width: 34rem)").matches) return false;
     var moved = [];
     headEl.querySelectorAll(".fit-head-sec").forEach(function (el) {
       var mark = document.createComment("fit-head-sec");

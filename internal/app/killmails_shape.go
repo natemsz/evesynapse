@@ -542,15 +542,11 @@ type kmTileRecord struct {
 // killmailTileRecord reads the killmail pages' tile figures
 // for the viewing entity at the tile scope. All time, a
 // character's counts come from their stored activity profile
-// when one backs them (the profile's figures cover their
-// whole recorded history) and solo and ISK from the all-time
-// stored aggregates, the division the pilot page and the
-// killboard headline use.
-// Without a profile the stored read carries every figure. The
-// last 30 days read the stats directly for counts and ISK
-// alike: the profile keeps no windowed counts. A nil record
-// means the entity has no stored record to read at all, and
-// the tiles fall back to the listed window's figures.
+// killmailTileRecord reads the entity's stored stats for the tile
+// scope (all time or last 30 days) from one consistent source
+// (kill_entity_daily). A nil record means the entity has no stored
+// record to read at all, and the tiles fall back to the listed
+// window's figures.
 func (app *Application) killmailTileRecord(ctx context.Context, viewer killmailViewer, last30 bool, now time.Time) *kmTileRecord {
 	since := time.Unix(0, 0).UTC()
 	if last30 {
@@ -560,13 +556,6 @@ func (app *Application) killmailTileRecord(ctx context.Context, viewer killmailV
 	if err != nil {
 		logging.Warnf("killmails: tile stats: %v", err)
 		return nil
-	}
-	if !last30 && viewer.characterID > 0 {
-		if prof, perr := app.queries.GetPilotActivityProfile(ctx, viewer.characterID); perr == nil && prof.Kills+prof.Losses > 0 {
-			rec.kills, rec.losses = prof.Kills, prof.Losses
-		} else if perr != nil && !errors.Is(perr, pgx.ErrNoRows) {
-			logging.Warnf("killmails: tile profile %d: %v", viewer.characterID, perr)
-		}
 	}
 	if rec.kills+rec.losses > 0 {
 		return rec
@@ -578,11 +567,6 @@ func (app *Application) killmailTileRecord(ctx context.Context, viewer killmailV
 	}
 	// A quiet 30 days is a figure, not a missing record: the
 	// fallback turns on the entity having no record at all.
-	if viewer.characterID > 0 {
-		if prof, perr := app.queries.GetPilotActivityProfile(ctx, viewer.characterID); perr == nil && prof.Kills+prof.Losses > 0 {
-			return &kmTileRecord{}
-		}
-	}
 	all, err := app.killmailStatsAt(ctx, viewer, time.Unix(0, 0).UTC())
 	if err != nil {
 		logging.Warnf("killmails: tile stats: %v", err)

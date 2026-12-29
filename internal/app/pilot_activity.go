@@ -535,21 +535,11 @@ func (app *Application) applyPilotPart(ctx context.Context, characterID int64, p
 	return true, nil
 }
 
-// maintainPilotActivity folds a kill from the live stream into the
-// profile of every pilot on it who has one: the victim and every
-// attacker, final blow or not. One lookup per kill finds them, so a
-// big gang costs writes only for the profiled pilots in it. The fold
-// is not backfill: it fetches nothing and only folds a kill the
-// stream already ingested into profiles that already exist, so the
-// backfill switch does not gate it. Kills the stream once left out
-// are folded by the mend (pilot_activity_mend.go).
-func (app *Application) maintainPilotActivity(ctx context.Context, raw json.RawMessage) {
-	var km killmailFull
-	if err := goccyjson.Unmarshal(raw, &km); err != nil {
-		return
-	}
+// buildPilotActivityKillParams builds the batched AddPilotActivityKill
+// parameters for every player character participating in a non-NPC kill.
+func buildPilotActivityKillParams(km killmailFull) (db.AddPilotActivityKillParams, bool) {
 	if km.KillmailID <= 0 || km.KillmailTime.IsZero() || !killHasPlayerAttacker(km) {
-		return
+		return db.AddPilotActivityKillParams{}, false
 	}
 	idx := make(map[int64]int, len(km.Attackers)+1)
 	var ids, shipsFlown, shipsLost []int64
@@ -587,9 +577,9 @@ func (app *Application) maintainPilotActivity(ctx context.Context, raw json.RawM
 		}
 	}
 	if len(ids) == 0 {
-		return
+		return db.AddPilotActivityKillParams{}, false
 	}
-	if _, err := app.queries.AddPilotActivityKill(ctx, db.AddPilotActivityKillParams{
+	return db.AddPilotActivityKillParams{
 		KillmailID:   km.KillmailID,
 		KillmailTime: km.KillmailTime.UTC(),
 		SystemID:     km.SolarSystemID,
@@ -600,7 +590,31 @@ func (app *Application) maintainPilotActivity(ctx context.Context, raw json.RawM
 		FinalBlows:   finalBlows,
 		Victims:      victims,
 		ShipsLost:    shipsLost,
-	}); err != nil {
+	}, true
+}
+
+// recordPilotActivityTx records a public non-NPC kill for every profiled
+// pilot on it inside the kill's own ingest transaction, so every ingest
+// path (stream, backfill, corp history, imports, private-to-public
+// promotions, and replays) durably queues recounts without double counting.
+func recordPilotActivityTx(ctx context.Context, q *db.Queries, km killmailFull) error {
+	params, ok := buildPilotActivityKillParams(km)
+	if !ok {
+		return nil
+	}
+	_, err := q.AddPilotActivityKill(ctx, params)
+	return err
+}
+
+// maintainPilotActivity folds a kill into the profile of every pilot
+// on it who has one. Called directly in tests; ingestKill records the
+// same rows inside its transaction.
+func (app *Application) maintainPilotActivity(ctx context.Context, raw json.RawMessage) {
+	var km killmailFull
+	if err := goccyjson.Unmarshal(raw, &km); err != nil {
+		return
+	}
+	if err := recordPilotActivityTx(ctx, app.queries, km); err != nil {
 		logging.Warnf("pilot activity: store stream kill %d: %v", km.KillmailID, err)
 	}
 }

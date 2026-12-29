@@ -178,9 +178,9 @@ func pctOf(n, top int64) int {
 }
 
 // pilotYearStats reads a pilot's rolling 365-day ISK and solo totals
-// from the stored daily aggregates over [endDay - 365d .. endDay] UTC,
-// pairing them with the gathered profile's kill and loss counts over
-// the same UTC-day window.
+// from the stored daily aggregates over [endDay - 364d .. endDay] UTC
+// (365 inclusive UTC dates), pairing them with the gathered profile's
+// kill and loss counts over the same UTC-day window.
 func (app *Application) pilotYearStats(ctx context.Context, id int64, endAt time.Time, kills, losses int64) (db.GetKillEntityStatsRangeRow, error) {
 	if endAt.IsZero() {
 		endAt = time.Now().UTC()
@@ -242,6 +242,16 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 		endAt = act.LastActiveAt
 	} else if !recentLatest.IsZero() {
 		endAt = recentLatest
+	} else {
+		minTime := time.Unix(0, 0).UTC()
+		if !historyRead {
+			minTime = everyKillSince
+		}
+		if latest, err := app.queries.GetPilotLatestFeedTime(ctx, db.GetPilotLatestFeedTimeParams{
+			CharacterID: id, MinTime: minTime,
+		}); err == nil && !latest.IsZero() {
+			endAt = latest.UTC()
+		}
 	}
 	since := pilotActivityWindowStart(endAt)
 

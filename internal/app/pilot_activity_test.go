@@ -355,4 +355,91 @@ func TestPilotActivityAggregates(t *testing.T) {
 	if got := pilotActivityWindowStart(leapEnd); !got.Equal(time.Date(2024, 3, 1, 0, 0, 0, 0, time.UTC)) {
 		t.Fatalf("pilotActivityWindowStart(2025-02-28) = %s, want 2024-03-01", got)
 	}
+
+	// Lifetime killmail tiles use one lifetime source and never mix
+	// rolling 365-day profile counts with lifetime solo counts.
+	const tilePilot = int64(92000016)
+	now := time.Now().UTC()
+	exec(`INSERT INTO pilot_activity_profiles (character_id, updated_at, gathered_at, kills, losses, recount)
+		VALUES (92000016, now(), now(), 10, 2, false)`)
+	exec(`INSERT INTO kill_entity_daily (day, kind, entity_id, kills, losses, solo) VALUES
+		($1::date, 'character', 92000016, 490, 18, 30),
+		($2::date, 'character', 92000016, 10, 2, 1)`,
+		now.AddDate(-2, 0, 0).Format("2006-01-02"), now.AddDate(0, 0, -2).Format("2006-01-02"))
+	allRec := app.killmailTileRecord(ctx, killmailViewer{characterID: tilePilot}, false, now)
+	if allRec == nil || allRec.kills != 500 || allRec.losses != 20 || allRec.solo != 31 {
+		t.Fatalf("lifetime tile record = %+v, want 500/20/31", allRec)
+	}
+	r30 := app.killmailTileRecord(ctx, killmailViewer{characterID: tilePilot}, true, now)
+	if r30 == nil || r30.kills != 10 || r30.losses != 2 || r30.solo != 1 {
+		t.Fatalf("30d tile record = %+v, want 10/2/1", r30)
+	}
+	const plainTilePilot = int64(92000017)
+	exec(`INSERT INTO kill_entity_daily (day, kind, entity_id, kills, losses, solo) VALUES
+		($1::date, 'character', 92000017, 7, 1, 2)`, now.AddDate(0, 0, -5).Format("2006-01-02"))
+	plainRec := app.killmailTileRecord(ctx, killmailViewer{characterID: plainTilePilot}, false, now)
+	if plainRec == nil || plainRec.kills != 7 || plainRec.losses != 1 || plainRec.solo != 2 {
+		t.Fatalf("unprofiled tile record = %+v, want 7/1/2", plainRec)
+	}
+
+	// Dormant/retired attacker-only pilot whose kill_attackers rows aged
+	// past two-year retention keeps their most recent active year via
+	// permanent kill_involvement.
+	const dormantPilot = int64(92000018)
+	if err := q.ClaimPilotActivityProfile(ctx, db.ClaimPilotActivityProfileParams{CharacterID: dormantPilot, UpdatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	exec(`INSERT INTO kills (killmail_id, killmail_time, system_id, victim_character_id, ship_type_id, attacker_count, source, public, npc, ingested_at)
+		VALUES (501, '2022-05-10T14:00:00Z', 30000142, 92000080, 587, 3, 'zkill', true, false, now())`)
+	exec(`INSERT INTO kill_involvement (killmail_id, character_id, corporation_id, alliance_id)
+		VALUES (501, 92000018, 98000001, 99000001)`)
+	app.mendPilotActivity(ctx)
+	dp, err := q.GetPilotActivityProfile(ctx, dormantPilot)
+	if err != nil || !dp.GatheredAt.Valid || dp.Kills != 1 || !dp.LastActiveAt.Valid {
+		t.Fatalf("dormant pruned-attacker profile = %+v, %v; want 1 kill and last_active_at set", dp, err)
+	}
+	dRecent, err := q.ListPilotRecentKills(ctx, db.ListPilotRecentKillsParams{CharacterID: dormantPilot, MaxRows: 5})
+	if err != nil || len(dRecent) != 1 || dRecent[0].KillmailID != 501 {
+		t.Fatalf("dormant recent kills = %+v, %v; want kill 501", dRecent, err)
+	}
+
+	// Transactional ingestKill feeds already-gathered profiles across
+	// coattackers, duplicate replays, and private-to-public promotions
+	// without double counting.
+	const livePilot = int64(92000019)
+	if err := q.ClaimPilotActivityProfile(ctx, db.ClaimPilotActivityProfileParams{CharacterID: livePilot, UpdatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.recountPilotActivity(ctx, livePilot, true); err != nil {
+		t.Fatal(err)
+	}
+	pubRaw := json.RawMessage(`{"killmail_id":601,"killmail_time":"2026-11-01T12:00:00Z","solar_system_id":30000142,
+		"victim":{"character_id":92000090,"ship_type_id":587},
+		"attackers":[{"character_id":92000091,"ship_type_id":587,"final_blow":true},{"character_id":92000019,"ship_type_id":626,"final_blow":false}]}`)
+	zkb := &killZKB{Hash: "h601"}
+	if _, err := app.ingestKill(ctx, pubRaw, "h601", zkb, "zkill", true, false); err != nil {
+		t.Fatalf("ingest public coattacker kill: %v", err)
+	}
+	// Duplicate replay must not double count.
+	if _, err := app.ingestKill(ctx, pubRaw, "h601", zkb, "zkill", true, false); err != nil {
+		t.Fatalf("replay public kill: %v", err)
+	}
+	// Private kill first (not counted), then promoted to public (counted).
+	privRaw := json.RawMessage(`{"killmail_id":602,"killmail_time":"2026-11-02T12:00:00Z","solar_system_id":30000142,
+		"victim":{"character_id":92000092,"ship_type_id":587},
+		"attackers":[{"character_id":92000019,"ship_type_id":626,"final_blow":true}]}`)
+	if _, err := app.ingestKill(ctx, privRaw, "h602", &killZKB{Hash: "h602"}, "esi", false, false); err != nil {
+		t.Fatalf("ingest private kill: %v", err)
+	}
+	app.mendPilotActivity(ctx)
+	if lp, err := q.GetPilotActivityProfile(ctx, livePilot); err != nil || lp.Kills != 1 {
+		t.Fatalf("after public + private kill: kills = %d (err %v), want 1", lp.Kills, err)
+	}
+	if _, err := app.ingestKill(ctx, privRaw, "h602", &killZKB{Hash: "h602"}, "zkill", true, false); err != nil {
+		t.Fatalf("promote private kill to public: %v", err)
+	}
+	app.mendPilotActivity(ctx)
+	if lp, err := q.GetPilotActivityProfile(ctx, livePilot); err != nil || lp.Kills != 2 {
+		t.Fatalf("after promotion to public: kills = %d (err %v), want 2", lp.Kills, err)
+	}
 }

@@ -33,11 +33,30 @@ WITH pilot_kills AS (
      JOIN kills k ON k.killmail_id = a.killmail_id
      WHERE a.character_id = sqlc.arg(character_id) AND a.character_id > 0 AND k.victim_character_id <> sqlc.arg(character_id) AND k.public AND NOT k.npc
      ORDER BY a.character_id, a.killmail_id DESC LIMIT sqlc.arg(max_rows)::int)
+    UNION ALL
+    (SELECT k.killmail_id, k.killmail_time, k.system_id, k.ship_type_id, k.victim_character_id,
+            COALESCE(k.value_ours, k.value_zkill, 0)::float8 AS value,
+            false AS lost,
+            0::bigint AS flew
+     FROM kill_involvement i
+     JOIN kills k ON k.killmail_id = i.killmail_id
+     WHERE i.character_id = sqlc.arg(character_id) AND i.character_id > 0 AND k.victim_character_id <> sqlc.arg(character_id) AND k.public AND NOT k.npc
+       AND NOT EXISTS (SELECT 1 FROM kill_attackers a WHERE a.killmail_id = i.killmail_id AND a.character_id = sqlc.arg(character_id))
+     ORDER BY i.character_id, i.killmail_id DESC LIMIT sqlc.arg(max_rows)::int)
 )
 SELECT killmail_id, killmail_time, system_id, ship_type_id, victim_character_id, value, lost, flew
 FROM pilot_kills
-ORDER BY killmail_time DESC
+ORDER BY killmail_time DESC, killmail_id DESC
 LIMIT sqlc.arg(max_rows)::int;
+
+-- Latest public non-NPC kill time recorded for a pilot in kill_entity_feed
+-- at or after min_time (instant probe on kill_entity_feed_page_idx).
+-- name: GetPilotLatestFeedTime :one
+SELECT killmail_time FROM kill_entity_feed
+WHERE kind = 'character' AND entity_id = sqlc.arg(character_id)::bigint
+  AND killmail_time >= sqlc.arg(min_time)::timestamptz
+ORDER BY killmail_time DESC, killmail_id DESC
+LIMIT 1;
 -- Who the pilot flies with: the pilots on the same kills, most first. Only
 -- the pilot's newest max_kills kills in the window count, so a pilot with
 -- thousands of fleet kills costs no more than any other. Each companion's
@@ -162,13 +181,14 @@ WHERE character_id IN (SELECT character_id FROM part);
 -- name: ListPilotsToRecount :many
 SELECT character_id, gathered_at, companions_at FROM pilot_activity_profiles
 WHERE recount
-ORDER BY last_active_at DESC NULLS LAST, character_id
+ORDER BY updated_at ASC NULLS FIRST, character_id
 LIMIT sqlc.arg(max_rows)::bigint;
 
 -- A pilot's part in every stored public non-NPC kill of their last 365
 -- UTC calendar days on record (inclusive of the boundary UTC day, matching
 -- kill_entity_daily). Finds the latest kill via indexed LIMIT 1 probes
--- first so heavy fleet pilots never scan multi-year history.
+-- across victims, attackers, and permanent kill_involvement (so dormant
+-- pilots whose two-year kill_attackers rows were pruned keep their year).
 -- name: GatherPilotActivityKills :exec
 WITH latest AS (
     SELECT MAX(killmail_time) AS t FROM (
@@ -179,6 +199,10 @@ WITH latest AS (
         (SELECT k.killmail_time FROM kill_attackers a JOIN kills k ON k.killmail_id = a.killmail_id
          WHERE a.character_id = sqlc.arg(character_id)::bigint AND a.character_id > 0 AND k.public AND NOT k.npc
          ORDER BY a.character_id, a.killmail_id DESC LIMIT 1)
+        UNION ALL
+        (SELECT k.killmail_time FROM kill_involvement i JOIN kills k ON k.killmail_id = i.killmail_id
+         WHERE i.character_id = sqlc.arg(character_id)::bigint AND i.character_id > 0 AND k.public AND NOT k.npc
+         ORDER BY i.character_id, i.killmail_id DESC LIMIT 1)
     ) u
 ), cutoff AS (
     SELECT (date_trunc('day', t AT TIME ZONE 'UTC') - INTERVAL '364 days') AT TIME ZONE 'UTC' AS since
@@ -191,11 +215,18 @@ WITH latest AS (
     SELECT k.killmail_id FROM kill_attackers a JOIN kills k ON k.killmail_id = a.killmail_id, cutoff c
     WHERE a.character_id = sqlc.arg(character_id)::bigint AND a.character_id > 0
       AND k.public AND NOT k.npc AND k.killmail_time >= c.since
+    UNION
+    SELECT k.killmail_id FROM kill_involvement i JOIN kills k ON k.killmail_id = i.killmail_id, cutoff c
+    WHERE i.character_id = sqlc.arg(character_id)::bigint AND i.character_id > 0
+      AND k.public AND NOT k.npc AND k.killmail_time >= c.since
 )
 INSERT INTO pilot_activity_kills (character_id, killmail_id, killmail_time, system_id,
     attacker, ship_flown, final_blow, gang, victim, ship_lost)
 SELECT sqlc.arg(character_id)::bigint, k.killmail_id, k.killmail_time, k.system_id,
-    a.killmail_id IS NOT NULL, COALESCE(a.ship_type_id, 0), COALESCE(a.final_blow, false), k.attacker_count,
+    (a.killmail_id IS NOT NULL) OR (k.victim_character_id <> sqlc.arg(character_id)::bigint AND EXISTS (
+        SELECT 1 FROM kill_involvement i WHERE i.killmail_id = k.killmail_id AND i.character_id = sqlc.arg(character_id)::bigint
+    )),
+    COALESCE(a.ship_type_id, 0), COALESCE(a.final_blow, false), k.attacker_count,
     k.victim_character_id = sqlc.arg(character_id)::bigint,
     CASE WHEN k.victim_character_id = sqlc.arg(character_id)::bigint THEN k.ship_type_id ELSE 0 END
 FROM ids

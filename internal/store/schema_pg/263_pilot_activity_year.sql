@@ -34,6 +34,9 @@ ALTER TABLE pilot_activity_profiles
   ADD COLUMN gathered_at timestamptz,
   ADD COLUMN companions_at timestamptz,
   ADD COLUMN recount boolean DEFAULT true NOT NULL;
-CREATE INDEX pilot_activity_profiles_recount_idx ON pilot_activity_profiles (last_active_at DESC NULLS LAST) WHERE recount;
+CREATE INDEX pilot_activity_profiles_recount_idx ON pilot_activity_profiles (updated_at ASC NULLS FIRST, character_id) WHERE recount;
+-- Permanent attacker lookup so dormant pilots whose kill_attackers rows
+-- aged past two-year retention keep their most recent active year.
+CREATE INDEX IF NOT EXISTS kill_involvement_char_idx ON kill_involvement (character_id, killmail_id DESC) WHERE character_id > 0;
 
 DROP TABLE pilot_activity_applied;

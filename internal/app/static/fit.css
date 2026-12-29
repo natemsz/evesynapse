@@ -16,20 +16,28 @@
 
 /* The fit head's Tags and sharing toggle, phones only: it folds
    every .fit-head-sec control (tags, description, the public switch
-   and the share buttons) behind it. fit.js arms it by classing the editor;
-   with no ship picked nothing folds. Wider, nothing folds at all. */
-@container page (max-width: 45rem) {
-#fit-editor.fit-armed .fit-head-toggle {
-  display: inline-flex; align-items: center; justify-content: center;
-  min-height: 2.5rem; padding: 0.45rem 0.6rem;
-  background: none; border: 1px solid var(--box-edge); border-radius: var(--r-sm);
-  color: var(--muted); cursor: pointer;
-  font-family: var(--font-display); font-weight: var(--fw-display);
-  text-transform: uppercase; letter-spacing: 0.05em; font-size: var(--fs-xs);
-}
+   and the share buttons) behind it once the top buttons would wrap.
+   fit.js arms it by classing the editor; with no ship picked nothing
+   folds. Wider than 34rem, nothing folds at all. */
+@container page (max-width: 34rem) {
+  #fit-editor.fit-armed .fit-head-toggle {
+    display: inline-flex; align-items: center; justify-content: center;
+    flex: 1 1 100%;
+    min-height: 2.5rem; padding: 0.45rem 0.6rem;
+    background: none; border: 1px solid var(--box-edge); border-radius: var(--r-sm);
+    color: var(--muted); cursor: pointer;
+    font-family: var(--font-display); font-weight: var(--fw-display);
+    text-transform: uppercase; letter-spacing: 0.05em; font-size: var(--fs-xs);
+  }
+  #fit-editor.fit-armed:not(.fit-noship) .fit-head:not(.fit-open) .fit-head-sec { display: none; }
+  #fit-editor .fit-head { row-gap: 0.5rem; }
+  #fit-editor .fit-head .fit-namefield { flex: 1 1 100%; }
 }
 
-@container page (max-width: 45rem) {
+/* Below the 60rem three-column workbench break, switch straight to
+   the tabbed layout (Slot Racks, Resists & Cap, Radial, Browse)
+   instead of stacking radial, module tree, and stats vertically. */
+@container page (max-width: 59.99rem) {
   /* fit.js hides the sections outside the current view with
      this class; it only ever applies at phone widths. */
   .fit-wb .fv-off { display: none !important; }
@@ -124,18 +132,6 @@
     font-size: var(--fs-3xl); line-height: 1; padding: 0.2rem 0.5rem;
     min-width: 2.5rem; min-height: 2.5rem;
   }
-
-  /* --- fit head: an app toolbar, details folded ---
-     Ship search and Save stay on the bar; the secondary
-     controls (pilot, clone, fit name, the public flag, Save to
-     EVE) fold behind the Fit details toggle. fit.js arms the
-     fold by classing the editor; unarmed (no JS) everything
-     shows. The toggle's own treatment is the shared rule above
-     this block; here it stretches across the utility row. */
-  #fit-editor.fit-armed .fit-head-toggle { flex: 1 1 100%; }
-  #fit-editor.fit-armed:not(.fit-noship) .fit-head:not(.fit-open) .fit-head-sec { display: none; }
-  #fit-editor .fit-head { row-gap: 0.5rem; }
-  #fit-editor .fit-head .fit-namefield { flex: 1 1 100%; }
 
   /* --- slot racks: the fitted lines as cards --- */
   .fit-slots .fit-group, .fit-bays .fit-group { margin-bottom: 1rem; }

@@ -395,7 +395,7 @@ function bootEditor(matches45) {
   const fetches = [];
   const mqListeners = [];
   const mq = {
-    media: "(max-width: 45rem)",
+    media: "(max-width: 59.99rem)",
     matches: matches45,
     addEventListener(type, fn) { if (type === "change") mqListeners.push(fn); },
     removeEventListener() {},
@@ -406,7 +406,7 @@ function bootEditor(matches45) {
   global.addEventListener = function () {};
   global.removeEventListener = function () {};
   global.matchMedia = function (q) {
-    if (q === "(max-width: 45rem)") return mq;
+    if (q === "(max-width: 59.99rem)") return mq;
     return { media: q, matches: false, addEventListener() {}, removeEventListener() {} };
   };
   global.fetch = function (url, opts) {

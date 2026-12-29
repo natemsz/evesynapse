@@ -74,10 +74,6 @@ import (
 )
 
 const (
-	// pilotActivityWindow is the rolling window a pilot's activity
-	// stats cover: the 365 days ending at their own latest kill or
-	// loss on record.
-	pilotActivityWindow = 365 * 24 * time.Hour
 	// The backfill queue's depth: readings offer pilots faster
 	// than one worker at the API's pace can ever take them, and a
 	// dropped offer costs nothing (the next reading repeats it).

@@ -176,22 +176,19 @@ func pctOf(n, top int64) int {
 	return max(3, int(n*100/top))
 }
 
-// pilotAllTimeStats is everything a pilot ever did, from the stored
-// totals. kills and losses are what their activity profile counted; until
-// the archive's figures are loaded either count can reach further back, and
-// the higher one stands.
-// pilotYearStats reads a pilot's rolling 365-day totals from the
-// stored daily aggregates, ending at endAt (their own latest kill or
-// loss on record). kills and losses are what their activity profile
-// counted over the same year; the higher figure stands if the daily
-// table lags behind.
-func (app *Application) pilotYearStats(ctx context.Context, id int64, endAt time.Time, kills, losses int64) (db.GetKillEntityStatsRow, error) {
+// pilotYearStats reads a pilot's rolling 365-day ISK and solo totals
+// from the stored daily aggregates over [endDay - 365d .. endDay] UTC,
+// pairing them with the gathered profile's kill and loss counts over
+// the same UTC-day window.
+func (app *Application) pilotYearStats(ctx context.Context, id int64, endAt time.Time, kills, losses int64) (db.GetKillEntityStatsRangeRow, error) {
 	if endAt.IsZero() {
 		endAt = time.Now().UTC()
 	}
-	since := endAt.Add(-pilotActivityWindow)
-	st, err := app.queries.GetKillEntityStats(ctx, db.GetKillEntityStatsParams{Kind: "character", EntityID: id, Since: since})
-	st.Kills, st.Losses = max(st.Kills, kills), max(st.Losses, losses)
+	since := pilotActivityWindowStart(endAt)
+	st, err := app.queries.GetKillEntityStatsRange(ctx, db.GetKillEntityStatsRangeParams{
+		Kind: "character", EntityID: id, Since: since, Until: endAt,
+	})
+	st.Kills, st.Losses = kills, losses
 	return st, err
 }
 
@@ -245,10 +242,12 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 	} else if !recentLatest.IsZero() {
 		endAt = recentLatest
 	}
-	since := endAt.Add(-pilotActivityWindow)
+	since := pilotActivityWindowStart(endAt)
 
 	if !profileBacked {
-		if st, err := app.queries.GetKillEntityStats(ctx, db.GetKillEntityStatsParams{Kind: "character", EntityID: id, Since: since}); err == nil {
+		if st, err := app.queries.GetKillEntityStatsRange(ctx, db.GetKillEntityStatsRangeParams{
+			Kind: "character", EntityID: id, Since: since, Until: endAt,
+		}); err == nil {
 			v.Kills, v.Solo, v.Losses = st.Kills, st.Solo, st.Losses
 			v.setISK(st.IskKilled, st.IskLost)
 			v.Lately = killsAndLosses(st.Kills, st.Losses)
@@ -281,7 +280,9 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 		} else {
 			logging.Warnf("pilot intel %d: companions: %v", id, err)
 		}
-	} else if rows, err := app.queries.ListPilotCompanions(ctx, db.ListPilotCompanionsParams{CharacterID: id, Since: since, MaxKills: pilotCompanionKills}); err == nil {
+	} else if rows, err := app.queries.ListPilotCompanions(ctx, db.ListPilotCompanionsParams{
+		CharacterID: id, Since: since, Until: endAt, MaxKills: pilotCompanionKills,
+	}); err == nil {
 		for _, r := range rows {
 			v.Companions = append(v.Companions, pilotCompanion{ID: r.CharacterID, Name: names.character(r.CharacterID), N: r.N,
 				CorpID: r.CorporationID, CorpName: names.corp(r.CorporationID), AllianceID: r.AllianceID, AllianceName: names.alliance(r.AllianceID)})

@@ -85,7 +85,7 @@ func TestSummaryCards(t *testing.T) {
 
 	// The activity record adds the stat row, and moving its
 	// updated_at redraws the card.
-	exec(`INSERT INTO pilot_activity_profiles (character_id, backfilled_at, updated_at, kills, losses) VALUES ($1, $2, $2, 2431, 318)`, pilot, now)
+	exec(`INSERT INTO pilot_activity_profiles (character_id, backfilled_at, updated_at, gathered_at, kills, losses) VALUES ($1, $2, $2, $2, 2431, 318)`, pilot, now)
 	if job, _ := app.pilotCardJob(ctx, pilot); len(job.card.Stats) < 3 || job.card.Stats[0].Value[0].Text != "2,431" ||
 		job.card.Stats[len(job.card.Stats)-1].Label != "SEC STATUS" {
 		t.Fatalf("pilot with activity: stats %+v, want kills 2,431 first and SEC STATUS last", job.card.Stats)

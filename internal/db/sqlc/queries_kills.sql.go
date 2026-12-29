@@ -357,6 +357,50 @@ func (q *Queries) GetKillEntityStats(ctx context.Context, arg GetKillEntityStats
 	return i, err
 }
 
+const getKillEntityStatsRange = `-- name: GetKillEntityStatsRange :one
+SELECT COALESCE(SUM(kills), 0)::bigint AS kills, COALESCE(SUM(solo), 0)::bigint AS solo,
+    COALESCE(SUM(losses), 0)::bigint AS losses,
+    COALESCE(SUM(isk_killed), 0)::double precision AS isk_killed,
+    COALESCE(SUM(isk_lost), 0)::double precision AS isk_lost
+FROM kill_entity_daily
+WHERE kind = $1::text AND entity_id = $2::bigint
+  AND day >= ($3::timestamptz AT TIME ZONE 'UTC')::date
+  AND day <= ($4::timestamptz AT TIME ZONE 'UTC')::date
+`
+
+type GetKillEntityStatsRangeParams struct {
+	Kind     string    `json:"kind"`
+	EntityID int64     `json:"entity_id"`
+	Since    time.Time `json:"since"`
+	Until    time.Time `json:"until"`
+}
+
+type GetKillEntityStatsRangeRow struct {
+	Kills     int64   `json:"kills"`
+	Solo      int64   `json:"solo"`
+	Losses    int64   `json:"losses"`
+	IskKilled float64 `json:"isk_killed"`
+	IskLost   float64 `json:"isk_lost"`
+}
+
+func (q *Queries) GetKillEntityStatsRange(ctx context.Context, arg GetKillEntityStatsRangeParams) (GetKillEntityStatsRangeRow, error) {
+	row := q.db.QueryRow(ctx, getKillEntityStatsRange,
+		arg.Kind,
+		arg.EntityID,
+		arg.Since,
+		arg.Until,
+	)
+	var i GetKillEntityStatsRangeRow
+	err := row.Scan(
+		&i.Kills,
+		&i.Solo,
+		&i.Losses,
+		&i.IskKilled,
+		&i.IskLost,
+	)
+	return i, err
+}
+
 const getKillForUpdate = `-- name: GetKillForUpdate :one
 SELECT killmail_id, hash, killmail_time, system_id, region_id, location_id, victim_character_id, victim_corporation_id, victim_alliance_id, victim_faction_id, ship_type_id, damage_taken, attacker_count, fb_character_id, fb_corporation_id, fb_alliance_id, fb_ship_type_id, npc, solo, awox, points, value_zkill, value_ours, value_dropped_ours, value_coverage, priced_at, source, public, ingested_at FROM kills WHERE killmail_id = $1 FOR UPDATE
 `

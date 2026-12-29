@@ -150,7 +150,7 @@ func (app *Application) pilotSheetJob(ctx context.Context, id int64, theme, visi
 	var shipIcons []string
 	prof, err := app.queries.GetPilotActivityProfile(ctx, id)
 	switch {
-	case err == nil && prof.Kills+prof.Losses > 0:
+	case err == nil && prof.GatheredAt.Valid && prof.Kills+prof.Losses > 0:
 		data += "|profile:" + prof.UpdatedAt.UTC().Format(time.RFC3339Nano)
 		endAt := now.UTC()
 		if prof.LastActiveAt.Valid {

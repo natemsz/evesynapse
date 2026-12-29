@@ -243,4 +243,89 @@ func TestPilotActivityAggregates(t *testing.T) {
 	if prof, err := q.GetPilotActivityProfile(ctx, pilot); err != nil || prof.Kills != 2 || prof.Losses != 1 {
 		t.Fatalf("rolling 365d window kept kill older than 365d before latest: %+v, %v; want 2 kills, 1 loss", prof, err)
 	}
+
+	// Pre-migration ungathered profile (gathered_at NULL) is never served
+	// under the rolling 365-day label until gathered.
+	const ungathered = int64(92000011)
+	exec(`INSERT INTO pilot_activity_profiles (character_id, updated_at, kills, losses, recount, gathered_at)
+		VALUES (92000011, now(), 500, 100, true, NULL)`)
+	if v := app.loadPilotActivity(ctx, ungathered, app.newKillNames(ctx), time.Now().UTC()); v != nil {
+		t.Fatalf("loadPilotActivity returned ungathered pre-migration profile: %+v", v)
+	}
+
+	// NPC-only losses are excluded by maintainPilotActivity and cannot
+	// advance the rolling year or evict prior PvP activity.
+	npcRaw := json.RawMessage(`{"killmail_id":201,"killmail_time":"2028-01-01T12:00:00Z","solar_system_id":30000142,
+		"victim":{"character_id":91000001,"ship_type_id":587},
+		"attackers":[{"character_id":0,"corporation_id":1000127,"ship_type_id":17703,"final_blow":true}]}`)
+	app.maintainPilotActivity(ctx, npcRaw)
+	app.mendPilotActivity(ctx)
+	if prof, err := q.GetPilotActivityProfile(ctx, pilot); err != nil || prof.Kills != 2 || prof.Losses != 1 {
+		t.Fatalf("NPC loss altered PvP activity profile: %+v, %v; want 2 kills, 1 loss", prof, err)
+	}
+
+	// Companion corp and alliance come from the same latest shared kill,
+	// not independent MAX(corp_id) and MAX(alliance_id).
+	const attrPilot = int64(92000012)
+	const attrBuddy = int64(92000013)
+	if err := q.ClaimPilotActivityProfile(ctx, db.ClaimPilotActivityProfileParams{CharacterID: attrPilot, UpdatedAt: time.Now().UTC()}); err != nil {
+		t.Fatal(err)
+	}
+	exec(`INSERT INTO kills (killmail_id, killmail_time, system_id, victim_character_id, ship_type_id, attacker_count, source, public, npc, ingested_at) VALUES
+		(301, '2026-10-01T12:00:00Z', 30000142, 92000050, 587, 2, 'zkill', true, false, now()),
+		(302, '2026-10-15T12:00:00Z', 30000142, 92000051, 587, 2, 'zkill', true, false, now())`)
+	exec(`INSERT INTO kill_attackers (killmail_id, seq, character_id, corporation_id, alliance_id, ship_type_id, final_blow) VALUES
+		(301, 0, 92000012, 98000001, 99000001, 587, true),
+		(301, 1, 92000013, 98000090, 99000010, 587, false),
+		(302, 0, 92000012, 98000001, 99000001, 587, true),
+		(302, 1, 92000013, 98000020, 99000080, 587, false)`)
+	if err := app.recountPilotActivity(ctx, attrPilot, true); err != nil {
+		t.Fatalf("recount attrPilot: %v", err)
+	}
+	ac, err := q.ListPilotActivityCompanions(ctx, attrPilot)
+	if err != nil || len(ac) != 1 || ac[0].CompanionID != attrBuddy || ac[0].CorporationID != 98000020 || ac[0].AllianceID != 99000080 {
+		t.Fatalf("stored companion attribution = %+v, %v; want corp 98000020, alliance 99000080", ac, err)
+	}
+	end := time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC)
+	fc, err := q.ListPilotCompanions(ctx, db.ListPilotCompanionsParams{
+		CharacterID: attrPilot, Since: pilotActivityWindowStart(end), Until: end, MaxKills: 500,
+	})
+	if err != nil || len(fc) != 1 || fc[0].CorporationID != 98000020 || fc[0].AllianceID != 99000080 {
+		t.Fatalf("fallback companion attribution = %+v, %v; want corp 98000020, alliance 99000080", fc, err)
+	}
+
+	// UTC boundary day alignment: a kill at 08:00Z on (endDay - 365) is
+	// kept by both GatherPilotActivityKills/DropPilotActivityKillsPastYear
+	// and GetKillEntityStatsRange, while a kill after endDay is excluded.
+	const boundPilot = int64(92000014)
+	if err := q.ClaimPilotActivityProfile(ctx, db.ClaimPilotActivityProfileParams{CharacterID: boundPilot, UpdatedAt: time.Now().UTC()}); err != nil {
+		t.Fatal(err)
+	}
+	exec(`INSERT INTO kills (killmail_id, killmail_time, system_id, victim_character_id, ship_type_id, attacker_count, source, public, npc, ingested_at) VALUES
+		(401, '2025-10-14T23:59:00Z', 30000142, 92000060, 587, 1, 'zkill', true, false, now()),
+		(402, '2025-10-15T08:00:00Z', 30000142, 92000061, 587, 1, 'zkill', true, false, now()),
+		(403, '2026-10-15T12:00:00Z', 30000142, 92000062, 587, 1, 'zkill', true, false, now())`)
+	exec(`INSERT INTO kill_attackers (killmail_id, seq, character_id, ship_type_id, final_blow) VALUES
+		(401, 0, 92000014, 587, true),
+		(402, 0, 92000014, 587, true),
+		(403, 0, 92000014, 587, true)`)
+	if err := app.recountPilotActivity(ctx, boundPilot, true); err != nil {
+		t.Fatalf("recount boundPilot: %v", err)
+	}
+	bp, err := q.GetPilotActivityProfile(ctx, boundPilot)
+	if err != nil || bp.Kills != 2 {
+		t.Fatalf("UTC boundary day gather: kills = %d (err %v), want 2 (2025-10-15 08:00Z + 2026-10-15 12:00Z)", bp.Kills, err)
+	}
+	exec(`INSERT INTO kill_entity_daily (day, kind, entity_id, kills, isk_killed) VALUES
+		('2025-10-14', 'character', 92000014, 1, 100),
+		('2025-10-15', 'character', 92000014, 1, 200),
+		('2026-10-15', 'character', 92000014, 1, 300),
+		('2026-10-20', 'character', 92000014, 5, 9999)`)
+	bEnd := time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC)
+	bst, err := q.GetKillEntityStatsRange(ctx, db.GetKillEntityStatsRangeParams{
+		Kind: "character", EntityID: boundPilot, Since: pilotActivityWindowStart(bEnd), Until: bEnd,
+	})
+	if err != nil || bst.Kills != 2 || bst.IskKilled != 500 {
+		t.Fatalf("GetKillEntityStatsRange = %+v, %v; want 2 kills, 500 ISK (bounded by endDay)", bst, err)
+	}
 }

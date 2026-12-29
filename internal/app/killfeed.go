@@ -375,9 +375,9 @@ func (app *Application) ingestKillPackage(ctx context.Context, body []byte) erro
 	}
 	z := pkg.ZKB
 	_, err := app.ingestKill(ctx, pkg.ESI, pkg.Hash, &z, "zkill", true, false)
-	if err == nil {
-		// A stored kill also feeds the activity profiles of the
-		// pilots it headlines (pilot_activity.go).
+	if err == nil && !z.NPC {
+		// A stored non-NPC kill also feeds the activity profiles of
+		// the pilots it headlines (pilot_activity.go).
 		app.maintainPilotActivity(ctx, pkg.ESI)
 	}
 	return err

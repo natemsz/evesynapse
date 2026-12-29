@@ -267,7 +267,7 @@ func (app *Application) backfillPilot(ctx context.Context, client *http.Client, 
 					logging.Warnf("pilot activity: ingest history kill %d for pilot %d: %v", e.KillmailID, id, err)
 				}
 			}
-			if !restoring {
+			if !restoring && !e.ZKB.NPC {
 				if _, err := app.addPilotKill(ctx, id, e.killmailFull); err != nil {
 					logging.Warnf("pilot activity: store kill %d for pilot %d: %v", e.KillmailID, id, err)
 				}
@@ -277,8 +277,8 @@ func (app *Application) backfillPilot(ctx context.Context, client *http.Client, 
 			break
 		}
 	}
-	if !restoring {
-		if err := app.recountPilotActivity(ctx, id, false); err != nil {
+	if !restoring || !prof.GatheredAt.Valid {
+		if err := app.recountPilotActivity(ctx, id, !prof.GatheredAt.Valid); err != nil {
 			logging.Warnf("pilot activity: recount pilot %d: %v", id, err)
 			return
 		}
@@ -412,15 +412,34 @@ func pilotPartOf(characterID int64, km killmailFull) (pilotKillPart, bool) {
 	return p, p.Victim || p.Attacker
 }
 
-// applyPilotPart folds one pilot's part in one kill into the
-// pilot's profile. It reports whether the kill was newly folded in.
-// The (kill, pilot) marker is written in the same transaction, so no
-// writer counts a kill twice. requireProfile limits the fold to a
-// pilot who already has a profile.
+// pilotActivityWindowStart returns the UTC midnight 365 calendar days
+// before endAt's UTC date, matching the SQL boundary used by
+// GatherPilotActivityKills, DropPilotActivityKillsPastYear, and
+// GetKillEntityStatsRange.
+func pilotActivityWindowStart(endAt time.Time) time.Time {
+	u := endAt.UTC()
+	return time.Date(u.Year(), u.Month(), u.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -365)
+}
+
+// killHasPlayerAttacker reports whether at least one attacker on km is
+// a player character (excluding NPC-only losses so stream, backfill, and
+// gather apply the same eligibility rule).
+func killHasPlayerAttacker(km killmailFull) bool {
+	for _, a := range km.Attackers {
+		if a.CharacterID > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // addPilotKill stores one pilot's part in one killmail in
 // pilot_activity_kills and marks their profile for recount. It
 // reports whether the kill was newly stored.
 func (app *Application) addPilotKill(ctx context.Context, characterID int64, km killmailFull) (bool, error) {
+	if !killHasPlayerAttacker(km) {
+		return false, nil
+	}
 	part, ok := pilotPartOf(characterID, km)
 	if !ok {
 		return false, nil
@@ -529,7 +548,7 @@ func (app *Application) maintainPilotActivity(ctx context.Context, raw json.RawM
 	if err := goccyjson.Unmarshal(raw, &km); err != nil {
 		return
 	}
-	if km.KillmailID <= 0 || km.KillmailTime.IsZero() {
+	if km.KillmailID <= 0 || km.KillmailTime.IsZero() || !killHasPlayerAttacker(km) {
 		return
 	}
 	idx := make(map[int64]int, len(km.Attackers)+1)
@@ -654,6 +673,12 @@ func (app *Application) loadPilotActivity(ctx context.Context, id int64, names *
 		if !errors.Is(err, pgx.ErrNoRows) {
 			logging.Warnf("pilot activity %d: read profile: %v", id, err)
 		}
+		return nil
+	}
+	// Profiles not yet gathered onto the rolling 365-day window still
+	// hold pre-migration counters; fall back to daily totals until the
+	// recount pass finishes gathering them.
+	if !prof.GatheredAt.Valid {
 		return nil
 	}
 	v := &pilotActivityView{

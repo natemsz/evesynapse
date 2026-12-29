@@ -402,6 +402,16 @@ FROM kill_entity_daily
 WHERE kind = sqlc.arg(kind)::text AND entity_id = sqlc.arg(entity_id)::bigint
   AND day >= (sqlc.arg(since)::timestamptz)::date;
 
+-- name: GetKillEntityStatsRange :one
+SELECT COALESCE(SUM(kills), 0)::bigint AS kills, COALESCE(SUM(solo), 0)::bigint AS solo,
+    COALESCE(SUM(losses), 0)::bigint AS losses,
+    COALESCE(SUM(isk_killed), 0)::double precision AS isk_killed,
+    COALESCE(SUM(isk_lost), 0)::double precision AS isk_lost
+FROM kill_entity_daily
+WHERE kind = sqlc.arg(kind)::text AND entity_id = sqlc.arg(entity_id)::bigint
+  AND day >= (sqlc.arg(since)::timestamptz AT TIME ZONE 'UTC')::date
+  AND day <= (sqlc.arg(until)::timestamptz AT TIME ZONE 'UTC')::date;
+
 -- Whether a type is a ship someone flies to fight: not a capsule, shuttle or
 -- corvette.
 -- name: IsFightingShip :one

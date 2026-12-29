@@ -615,7 +615,7 @@ func (app *Application) killboardScopedHeadline(ctx context.Context, names *kill
 			if endAt.IsZero() {
 				endAt = now
 			}
-			yearSince := endAt.Add(-pilotActivityWindow)
+			yearSince := pilotActivityWindowStart(endAt)
 			s, err := app.pilotYearStats(ctx, id, endAt, act.Kills, act.Losses)
 			if err != nil {
 				logging.Warnf("killboard scoped %s %d: stats: %v", kind, id, err)

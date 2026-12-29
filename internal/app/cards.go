@@ -197,7 +197,7 @@ func (app *Application) pilotCardJob(ctx context.Context, id int64) (cardJob, bo
 	data := "record:" + rec.FetchedAt.Time.UTC().Format(time.RFC3339Nano)
 	prof, err := app.queries.GetPilotActivityProfile(ctx, id)
 	switch {
-	case err == nil:
+	case err == nil && prof.GatheredAt.Valid:
 		data += "|profile:" + prof.UpdatedAt.UTC().Format(time.RFC3339Nano)
 		if prof.Kills+prof.Losses > 0 {
 			endAt := time.Now().UTC()

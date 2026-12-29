@@ -352,10 +352,18 @@ chip too) and stays in the words' face, so both share a line.
   Market Trends and Abyssal Market are the worked examples.
 - **Radio buttons** drawn by a script: `role="radiogroup"` around
   `<button role="radio" aria-checked="true|false">` items (the map).
-- **Too many for one line:** it wraps, and the lines join up. Where the
-  height is short, like over the map or the fitting tool's module search,
-  `.l-seg--row` keeps one line that scrolls inside the box, and fades
-  out at an end that has more.
+- **Out of room:** the switches of a row stay on one line. When they no
+  longer fit, app.js turns the widest into a select list that shows its
+  pick, then the next widest, until they do, and more room brings the
+  switch back. The fit is measured, so write no breakpoint for it and
+  nothing in the page: put the switches that belong together in one flex
+  row. Where something else is placed on its line, `--seg-room` says how
+  wide it may be (the periods over a price chart). A pick in the list clicks the choice itself, so its link, tab or
+  radio button works as always. Without JavaScript, and where several can
+  be on, the switch swipes sideways on a narrow page. Where every choice
+  has to stay in sight, like over the map or the fitting tool's module
+  search, `.l-seg--row` keeps the switch, on one line that scrolls inside
+  the box and fades out at an end that has more.
 - **Its own color on a choice:** a dot before the words (a reaction
   family, a trade strategy). The fill stays the theme's.
 

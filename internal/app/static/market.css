@@ -673,6 +673,7 @@ td.mt-reqs { max-width: 12rem; }
 :is(.mkt-history-panel, .ib-history) { container: history / inline-size; position: relative; }
 @container history (min-width: 40rem) {
   .history-body > .viz-head { position: absolute; top: var(--space-4); right: var(--space-4); margin: 0; }
+  .mkt-history-panel > [data-tabs] { --seg-room: calc(100% - 19rem); }
   :is(.mkt-history-panel:not(.tabs-on) > section, .ib-history) > h3:has(+ .history-body) { min-height: var(--control-h); padding-right: 17rem; }
 }
 .viz-gear { display: inline-grid; place-items: center; width: var(--control-h); height: var(--control-h); flex: none; border-radius: var(--r-sm); border: 1px solid var(--box-edge); background: transparent; color: var(--muted); cursor: pointer; }
@@ -787,7 +788,7 @@ td.mt-reqs { max-width: 12rem; }
 .pf-hero svg { height: 208px; }
 @container page (width < 40rem) { .pf-hero svg { height: 168px; } }
 .pf-hero .viz-head { flex-wrap: wrap; row-gap: 0.35rem; }
-.pf-hero-modes { display: flex; gap: 0.4rem; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+.pf-hero-modes { display: flex; gap: var(--space-2) var(--space-4); flex-wrap: wrap; }
 .pf-hero-area { fill: color-mix(in srgb, var(--accent) 34%, transparent); stroke: none; }
 .pf-area-a { stroke: none; fill-opacity: 0.55; }
 .pf-hero-edge { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }

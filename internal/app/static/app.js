@@ -4375,6 +4375,140 @@
   });
   document.addEventListener('evesynapse:content-will-swap', function () { closeList(false); });
 
+  // --- Switches that run out of room --------------------------
+  // The switches of a row stay on one line. When they no longer fit
+  // it, the widest becomes a select list (above) that shows its pick,
+  // then the next widest, until they do. The fit is measured, never a
+  // breakpoint, and more room brings the switch back. The switch stays
+  // the control: a pick in the list clicks the choice it stands for,
+  // so links, tabs, radio buttons and their scripts know nothing of
+  // it. A switch where several can be on, one of glyphs alone, and one
+  // that scrolls by design (.l-seg--row) stay as they are. Without
+  // JavaScript a switch that is too long swipes.
+  var foldedSwitches = new WeakMap(); // switch -> its select
+  function switchItems(seg) {
+    return Array.prototype.filter.call(seg.children, function (c) { return !c.hidden; });
+  }
+  function switchItemOn(item) {
+    var input = item.querySelector('input');
+    return input ? input.checked : item.matches('.on, [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [aria-current]');
+  }
+  function switchItemLabel(item) {
+    var copy = item.cloneNode(true), n = copy.querySelector('.cnt');
+    if (n) n.textContent = '(' + n.textContent.trim() + ')';
+    return copy.textContent.replace(/\s+/g, ' ').trim();
+  }
+  function foldable(seg) {
+    if (seg.hidden || seg.matches('.l-seg--row') || seg.querySelector('input[type="checkbox"]')) return false;
+    var items = switchItems(seg);
+    return items.length > 1 && items.every(switchItemLabel) && items.filter(switchItemOn).length < 2;
+  }
+  function foldSwitch(seg) {
+    var sel = foldedSwitches.get(seg);
+    if (!sel) {
+      sel = document.createElement('select');
+      sel.className = 'seg-pick';
+      ['aria-label', 'aria-labelledby'].forEach(function (a) {
+        if (seg.hasAttribute(a)) sel.setAttribute(a, seg.getAttribute(a));
+      });
+      sel.addEventListener('input', function (e) { e.stopPropagation(); });
+      sel.addEventListener('change', function (e) {
+        e.stopPropagation(); // a form around it hears the choice itself
+        var item = switchItems(seg)[sel.selectedIndex];
+        if (item) item.click();
+      });
+      var sync = function () { fillSwitchPick(seg, sel); };
+      seg.addEventListener('change', sync);
+      new MutationObserver(sync).observe(seg, { subtree: true, childList: true, characterData: true, attributes: true,
+        attributeFilter: ['class', 'hidden', 'disabled', 'aria-selected', 'aria-checked', 'aria-pressed', 'aria-current'] });
+      foldedSwitches.set(seg, sel);
+    }
+    fillSwitchPick(seg, sel);
+    seg.classList.add('is-folded');
+    seg.insertAdjacentElement('afterend', sel);
+  }
+  function fillSwitchPick(seg, sel) {
+    var items = switchItems(seg);
+    sel.length = items.length;
+    items.forEach(function (item, i) {
+      var label = switchItemLabel(item);
+      if (sel.options[i].text !== label) sel.options[i].text = label;
+      sel.options[i].disabled = !!item.disabled;
+      sel.options[i].selected = switchItemOn(item);
+    });
+    if (!items.some(switchItemOn)) sel.selectedIndex = -1;
+  }
+  function unfoldSwitch(seg) {
+    var sel = foldedSwitches.get(seg);
+    seg.classList.remove('is-folded');
+    if (sel) sel.remove();
+  }
+  // fitSwitches settles the switches that share a parent. In a flex row
+  // they share the line with the row's buttons; words and search boxes
+  // there may take a line of their own.
+  function fitSwitches(row) {
+    var segs = Array.prototype.filter.call(row.children, function (c) { return c.matches('.l-seg') && foldable(c); });
+    if (!segs.length || !row.isConnected) return;
+    var held = document.activeElement, focused = null;
+    segs.forEach(function (seg) {
+      if (held && foldedSwitches.get(seg) === held) focused = seg;
+      unfoldSwitch(seg);
+    });
+    row.classList.add('seg-fitting');
+    var style = getComputedStyle(row), shares = style.display.indexOf('flex') >= 0 && style.flexDirection.indexOf('row') === 0;
+    var room = row.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    var gap = parseFloat(style.columnGap) || 0;
+    var fixed = !shares ? [] : Array.prototype.filter.call(row.children, function (c) {
+      return c.matches('.btn, .fchip, .viz-gear, .view-mode') && c.offsetWidth;
+    });
+    function wide(el) { return el.getBoundingClientRect().width; }
+    function sum(els) { return els.reduce(function (n, el) { return n + wide(el) + gap; }, -gap); }
+    if (row.clientWidth > 0) {
+      var left = segs.slice().sort(function (a, b) { return a.scrollWidth - b.scrollWidth; });
+      left.forEach(function (seg) {
+        if (seg.scrollWidth > seg.clientWidth + 1) foldSwitch(seg);
+      });
+      left = left.filter(function (seg) { return !seg.classList.contains('is-folded'); });
+      while (shares && left.length && sum(fixed.concat(segs.map(function (seg) {
+        return seg.classList.contains('is-folded') ? foldedSwitches.get(seg) : seg;
+      }))) > room + 1) foldSwitch(left.pop());
+    }
+    row.classList.remove('seg-fitting');
+    if (focused) {
+      var back = focused.classList.contains('is-folded') ? foldedSwitches.get(focused) : switchItems(focused).filter(switchItemOn)[0];
+      if (back) back.focus({ preventScroll: true });
+    }
+  }
+  var switchWidths = new WeakMap(), switchRows = new WeakMap();
+  var switchRoom = typeof ResizeObserver !== 'function' ? null : new ResizeObserver(function (entries) {
+    var due = new Set();
+    entries.forEach(function (e) {
+      var w = Math.round(e.contentRect.width);
+      if (switchWidths.get(e.target) === w) return;
+      switchWidths.set(e.target, w);
+      switchRows.get(e.target).forEach(function (row) { due.add(row); });
+    });
+    due.forEach(fitSwitches);
+  });
+  function settleSwitches(root) {
+    var rows = new Set();
+    Array.prototype.forEach.call(root.querySelectorAll('.l-seg'), function (seg) { if (seg.parentElement) rows.add(seg.parentElement); });
+    rows.forEach(function (row) {
+      fitSwitches(row);
+      // A row as wide as what it holds does not grow with the page, so
+      // what it stands in is watched, not the row.
+      var box = row.parentElement;
+      if (!switchRoom || !box) return;
+      if (!switchRows.has(box)) switchRows.set(box, new Set());
+      switchRows.get(box).add(row);
+      switchRoom.observe(box);
+    });
+  }
+  window.EveSynapseContent.onReady(settleSwitches);
+  settleSwitches(document);
+  // The words are as wide as their face, which can come in later.
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { settleSwitches(document); });
+
   // --- CSV export links ---------------------------------------
   // Market/planner pages carry an "Export CSV" link whose href is
   // the current URL plus format=csv, set here. The address bar

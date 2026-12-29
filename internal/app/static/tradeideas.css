@@ -243,16 +243,6 @@ html[data-vision="blueyellow"] .ti-a6 { --ti-accent: #e8e0f0; }
    every strategy shows under its own heading. */
 .ti-tabs { margin: 0 0 0.6rem; }
 .ti-panel[hidden] { display: none; }
-/* All six strategies share the width in even rows: six, three and
-   three, or two to a row, never one left alone on a row of its own. */
-html.js .ti-tabs[data-tabs]:has(> :nth-child(6):last-child) { display: grid; grid-template-columns: repeat(6, auto); width: 100%; }
-@container (width < 88rem) {
-  html.js .ti-tabs[data-tabs]:has(> :nth-child(6):last-child) { grid-template-columns: repeat(3, 1fr); }
-}
-@container (width < 48rem) {
-  html.js .ti-tabs[data-tabs]:has(> :nth-child(6):last-child) { grid-template-columns: repeat(2, 1fr); }
-  .ti-tabs > * { white-space: normal; }
-}
 html.js .ti-tabs[data-tabs]:not([data-tabs-ready]) { display: inline-flex; }
 html.js :has(> [data-tabs]:not([data-tabs-ready])) .ti-h { display: none; }
 .ti-h { margin: 0.6rem 0 0.25rem; }

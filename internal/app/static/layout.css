@@ -621,7 +621,7 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
    panels' .l-tab-h headings step aside, since the tab names the panel.
    A tablist in a toolbar with other controls puts .tabs-on on the
    toolbar, and the panels that follow it read the same. */
-.l-seg { display: inline-flex; flex-wrap: wrap; width: fit-content; max-width: 100%; overflow: hidden; border: 1px solid var(--glass-edge); border-radius: var(--r-sm); background: linear-gradient(rgba(255, 255, 255, 0.09), transparent 55%) padding-box, linear-gradient(var(--row-alt) 0 0) padding-box; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(0, 0, 0, 0.45); }
+.l-seg { display: inline-flex; flex-wrap: wrap; width: fit-content; max-width: var(--seg-room, 100%); overflow: hidden; border: 1px solid var(--glass-edge); border-radius: var(--r-sm); background: linear-gradient(rgba(255, 255, 255, 0.09), transparent 55%) padding-box, linear-gradient(var(--row-alt) 0 0) padding-box; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(0, 0, 0, 0.45); }
 .l-seg[hidden] { display: none; }
 .l-seg--row { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; }
 /* On a phone, in the panes of a console no wider than a tablet, and
@@ -656,6 +656,13 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 }
 @keyframes l-fade-start { to { --fade-start: 2rem; } }
 @keyframes l-fade-end { from { --fade-end: 2rem; } }
+/* Out of room, a switch is a select list that shows its pick (app.js
+   "Switches that run out of room"). .seg-fitting is on their row while the
+   script measures: the row takes all it can have, each switch what it wants. */
+.l-seg.is-folded { display: none; }
+.seg-pick { flex: none; width: auto; max-width: 100%; min-height: var(--control-h); field-sizing: content; text-overflow: ellipsis; }
+.seg-fitting { flex: 1 0 100% !important; width: 100%; }
+.seg-fitting > .l-seg { flex: none !important; flex-wrap: nowrap; width: max-content; }
 .l-seg > * { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 0.4em; min-height: calc(var(--control-h) - 1px); margin: -1px 0 0 -1px; padding: 0 0.8rem; border: 0 solid var(--glass-edge); border-width: 1px 0 0 1px; border-radius: 0; background: none; color: var(--muted); letter-spacing: 0.06em; white-space: nowrap; text-decoration: none; cursor: pointer; }
 .l-seg > :where(a, button, label):hover { color: var(--text); background: var(--row-hover); text-decoration: none; }
 .l-seg > :is(.on, [aria-selected="true"], [aria-checked="true"], [aria-current], :has(> input:checked)) {
@@ -674,7 +681,7 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 div:has(> .l-seg + .l-seg) { column-gap: var(--space-4); }
 :where(.l-panel, .l-pane) > .l-seg:where(:has(+ .l-seg)) { display: flex; }
 /* Over what it switches, where the parent leaves no space of its own. */
-:is(.l-panel, .l-pane, .tabs-on:has(> [role="tabpanel"])) > .l-seg:not(:last-child) { margin-bottom: var(--space-3); }
+:is(.l-panel, .l-pane, .tabs-on:has(> [role="tabpanel"])) > :is(.l-seg, .seg-pick):not(:last-child) { margin-bottom: var(--space-3); }
 .tabs-on > [role="tabpanel"] > .l-tab-h, .tabs-on ~ [role="tabpanel"] > .l-tab-h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .tabs-on > [role="tabpanel"][hidden], .tabs-on ~ [role="tabpanel"][hidden] { display: none; }
 
@@ -1793,7 +1800,5 @@ html:not(.js) .l-range-field > .l-range { display: none; }
   }
 }
 @container page (max-width: 46rem) {
-  .l-page .l-panel-head .l-seg { flex: 1 1 100%; }
-  .l-page .l-panel-head .l-seg > a { flex: 1 1 0; justify-content: center; padding-inline: 0.3rem; white-space: nowrap; }
   .l-panel-head > a:not(.btn) { display: inline-block; padding: 0.75rem 0 0.75rem 1rem; margin: -0.75rem 0; }
 }

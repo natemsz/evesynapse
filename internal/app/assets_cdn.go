@@ -53,7 +53,7 @@ func SetDevAssetsBase(base string) {
 // fetch it again.
 const (
 	galleryHost    = "https://cdn.evesynapse.app"
-	galleryVersion = "1"
+	galleryVersion = "2"
 )
 
 // galleryURL is the address of one gallery file: {{gallery "x.webp"}}.

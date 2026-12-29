@@ -80,6 +80,11 @@ const (
 	// sequence.json, and how long the stream must have been quiet
 	// before it is asked for at all.
 	killfeedLatestWait = 5 * time.Minute
+	// killfeedSmallGap is the largest gap walked sequentially so a
+	// sparse missing sequence never skips an available file between
+	// two 404s. Larger gaps verify expiration at missing+1 before
+	// binary searching for the oldest retained file.
+	killfeedSmallGap = 20
 	// killfeedCursorBatch coalesces the cursor write: one
 	// SetKillfeedState per batch of sequences instead of one
 	// per kill at stream pace. Ingest is idempotent, so
@@ -250,7 +255,9 @@ func (app *Application) runKillfeed(ctx context.Context) {
 	var latestAsked, lastKill time.Time
 	for ctx.Err() == nil {
 		if time.Since(report) >= 10*time.Minute {
-			app.saveKillfeedCursor(ctx, seq)
+			if pace.refusals == 0 && pace.failures == 0 {
+				app.saveKillfeedCursor(ctx, seq)
+			}
 			logging.Infof("killfeed: %d kills ingested, %d sequence gaps skipped in the last 10 minutes", ingested, skipped)
 			ingested, skipped, report = 0, 0, time.Now()
 		}
@@ -299,7 +306,9 @@ func (app *Application) runKillfeed(ctx context.Context) {
 				continue
 			}
 		}
-		app.saveKillfeedCursor(ctx, seq)
+		if errors.Is(err, errKillfeedMissing) {
+			app.saveKillfeedCursor(ctx, seq)
+		}
 		pace.pause(ctx, err, 0)
 	}
 }
@@ -431,13 +440,17 @@ func killfeedLatest(ctx context.Context, client *http.Client, base string) (int6
 	return v.Sequence, nil
 }
 
-// killfeedNext finds the first file kept after a missing one. The stream
-// drops its oldest files first (forming a contiguous expired prefix), so
-// halving the way to the latest finds the oldest retained file in a few
-// requests however long the gap; this assumes any interior 404 behind
-// latest is permanent rather than transient. It returns errKillfeedMissing
-// when the missing file is only not written yet.
+// killfeedNext finds the first file kept after a missing one. Small
+// gaps (up to killfeedSmallGap) are walked sequentially so a sparse
+// interior 404 never skips an available file. Larger gaps first verify
+// missing+1 is also gone (evidence of an expired prefix rather than a
+// single hole) before halving the way to the latest. It returns
+// errKillfeedMissing when the missing file is only not written yet.
 func killfeedNext(ctx context.Context, client *http.Client, base string, missing int64) (int64, error) {
+	return killfeedNextWithWait(ctx, client, base, missing, killfeedRetryWait)
+}
+
+func killfeedNextWithWait(ctx context.Context, client *http.Client, base string, missing int64, stepWait time.Duration) (int64, error) {
 	kept, err := killfeedLatest(ctx, client, base)
 	if err != nil {
 		return 0, err
@@ -445,8 +458,41 @@ func killfeedNext(ctx context.Context, client *http.Client, base string, missing
 	if kept <= missing {
 		return 0, errKillfeedMissing
 	}
+	if kept-missing <= killfeedSmallGap {
+		for s := missing + 1; s <= kept; s++ {
+			if ctx.Err() != nil {
+				return 0, ctx.Err()
+			}
+			_, err := killfeedGet(ctx, client, base+strconv.FormatInt(s, 10)+".json")
+			switch {
+			case err == nil:
+				return s, nil
+			case errors.Is(err, errKillfeedMissing):
+				if s < kept {
+					killfeedSleep(ctx, stepWait)
+				}
+			default:
+				return 0, err
+			}
+		}
+		return 0, errKillfeedMissing
+	}
+	// Large gap: verify missing+1 is also missing before assuming a
+	// contiguous expired prefix and binary searching.
+	if ctx.Err() != nil {
+		return 0, ctx.Err()
+	}
+	if _, err := killfeedGet(ctx, client, base+strconv.FormatInt(missing+1, 10)+".json"); err == nil {
+		return missing + 1, nil
+	} else if !errors.Is(err, errKillfeedMissing) {
+		return 0, err
+	}
+	missing++
 	for kept-missing > 1 {
-		killfeedSleep(ctx, killfeedRetryWait)
+		killfeedSleep(ctx, stepWait)
+		if ctx.Err() != nil {
+			return 0, ctx.Err()
+		}
 		mid := missing + (kept-missing)/2
 		_, err := killfeedGet(ctx, client, base+strconv.FormatInt(mid, 10)+".json")
 		switch {

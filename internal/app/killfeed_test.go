@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -70,7 +71,7 @@ func TestKillfeedFollowsStream(t *testing.T) {
 	}
 	done := make(chan struct{})
 	go func() { app.runKillfeed(ctx); close(done) }()
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(30 * time.Second)
 	for {
 		st, err := q.GetKillfeedState(context.Background())
 		if err == nil && st.Sequence == 1005 {
@@ -101,6 +102,58 @@ func TestKillfeedFollowsStream(t *testing.T) {
 	defer mu.Unlock()
 	if asked["/1003.json"] != 1 {
 		t.Errorf("the expired sequence should be asked once and skipped, asked %d", asked["/1003.json"])
+	}
+	if asked["/sequence.json"] != 1 {
+		t.Errorf("the latest sequence should be asked once after a start, asked %d", asked["/sequence.json"])
+	}
+}
+
+// TestKillfeedStopsWhenRefused: a refusal ends every request to the
+// stream, and the wait grows, or is what the answer asks for.
+func TestKillfeedStopsWhenRefused(t *testing.T) {
+	var asked atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked.Add(1)
+		w.Header().Set("Retry-After", "3600")
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer srv.Close()
+
+	app, _, q := buildCorpTestApp(t, nil)
+	app.cfg.killfeedBaseURL = srv.URL + "/"
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if err := q.SetKillfeedState(ctx, db.SetKillfeedStateParams{Sequence: 1002, UpdatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	app.runKillfeed(ctx)
+	if n := asked.Load(); n != 1 {
+		t.Errorf("asked %d times, want once", n)
+	}
+
+	_, err := killfeedGet(context.Background(), srv.Client(), srv.URL)
+	var pace killfeedPace
+	if wait := pace.wait(err); wait != time.Hour {
+		t.Errorf("Retry-After of an hour waits %s", wait)
+	}
+	pace = killfeedPace{}
+	for _, step := range []struct {
+		err  error
+		want time.Duration
+	}{
+		{errKillfeedMissing, 10 * time.Second},
+		{errKillfeedMissing, 20 * time.Second},
+		{errKillfeedMissing, 40 * time.Second},
+		{errKillfeedMissing, time.Minute},
+		{&killfeedRefusal{}, 5 * time.Minute},
+		{&killfeedRefusal{}, 10 * time.Minute},
+		{&killfeedRefusal{}, 20 * time.Minute},
+		{&killfeedRefusal{}, 30 * time.Minute},
+		{&killfeedRefusal{}, 30 * time.Minute},
+	} {
+		if wait := pace.wait(step.err); wait != step.want {
+			t.Errorf("after %v waits %s, want %s", step.err, wait, step.want)
+		}
 	}
 }
 

@@ -8,11 +8,15 @@ package app
 // increasing, the latest at <base>/sequence.json, each file holding
 // the full ESI killmail and zKillboard's metadata. One goroutine
 // follows it (runKillfeed): a file found is ingested and the next is
-// asked for after 100 ms; a file not there yet waits six seconds, as
-// the stream asks; a 403 or 429 backs off a minute. The cursor is
-// stored, so a restart resumes where it stopped; files last a day,
-// so a gap longer than that (or a file that expired) is skipped
-// rather than waited on. KILLFEED=off turns the stream off.
+// asked for after 100 ms; a file not there yet is asked for again
+// after ten seconds, then less and less often, up to a minute apart.
+// The stream blocks an address that asks for sequence.json often, so
+// that is asked once after a start and then only when nothing new has
+// come for five minutes. A 403 or 429 stops every request for as long
+// as the answer says, or for five minutes and up to half an hour.
+// The cursor is stored, so a restart resumes where it stopped; files
+// last a day, so after a longer gap it goes on from the oldest one kept.
+// KILLFEED=off turns the stream off.
 //
 // Our characters' killmails arrive through ESI already
 // (killmail_details); the maintenance pass merges any the board has
@@ -62,17 +66,24 @@ import (
 )
 
 const (
-	killfeedStepWait    = 100 * time.Millisecond
-	killfeedIdleWait    = 6 * time.Second
-	killfeedBlockedWait = time.Minute
+	killfeedStepWait = 100 * time.Millisecond
+	// A file that did not land is asked for again after the retry
+	// wait, doubled each time in a row up to its limit. The stream
+	// asks for six seconds at least.
+	killfeedRetryWait    = 10 * time.Second
+	killfeedRetryWaitMax = time.Minute
+	// A refusal stops every request, longer each time in a row.
+	killfeedBlockedWait    = 5 * time.Minute
+	killfeedBlockedWaitMax = 30 * time.Minute
+	// killfeedLatestWait is the least time between two requests for
+	// sequence.json, and how long the stream must have been quiet
+	// before it is asked for at all.
+	killfeedLatestWait = 5 * time.Minute
 	// killfeedCursorBatch coalesces the cursor write: one
 	// SetKillfeedState per batch of sequences instead of one
 	// per kill at stream pace. Ingest is idempotent, so
 	// replaying an unsaved tail after a crash is safe.
 	killfeedCursorBatch = 25
-	// killfeedJumpGap: a cursor this far behind the stream's latest
-	// is past the files' day-long retention; it jumps to the latest.
-	killfeedJumpGap = 20000
 
 	killDetailRetention = 2 * 365 * 24 * time.Hour
 	// killPruneBatch is how many kills one retention delete covers.
@@ -234,84 +245,104 @@ func (app *Application) runKillfeed(ctx context.Context) {
 	}
 	ingested, skipped := 0, 0
 	report := time.Now()
-	lastLatestCheck := time.Time{}
+	var pace killfeedPace
+	var latestAsked, lastKill time.Time
 	for ctx.Err() == nil {
+		if time.Since(report) >= 10*time.Minute {
+			app.saveKillfeedCursor(ctx, seq)
+			logging.Infof("killfeed: %d kills ingested, %d sequence gaps skipped in the last 10 minutes", ingested, skipped)
+			ingested, skipped, report = 0, 0, time.Now()
+		}
 		if seq == 0 {
 			latest, err := killfeedLatest(ctx, client, base)
 			if err != nil {
-				logging.Warnf("killfeed: latest sequence: %v", err)
-				killfeedSleep(ctx, killfeedIdleWait)
+				pace.pause(ctx, err, killfeedLatestWait)
 				continue
 			}
-			seq = latest
+			seq, latestAsked = latest, time.Now()
 			logging.Infof("killfeed: following the stream from sequence %d", seq)
 		}
-		status, body, err := killfeedGet(ctx, client, base+strconv.FormatInt(seq, 10)+".json")
-		switch {
-		case err != nil:
-			if ctx.Err() == nil {
-				logging.Warnf("killfeed: %v", err)
-			}
-			killfeedSleep(ctx, killfeedIdleWait)
-		case status == http.StatusOK:
+		body, err := killfeedGet(ctx, client, base+strconv.FormatInt(seq, 10)+".json")
+		if err == nil {
+			// The cursor does not advance past a kill that did not
+			// land: advancing here would skip it silently and
+			// permanently. The same sequence is retried after a
+			// wait; ingest is idempotent, and a package that can
+			// never land blocks loudly here instead of leaving a
+			// silent hole.
 			if err := app.ingestKillPackage(ctx, body); err != nil {
-				// The cursor does not advance past a kill
-				// that did not land: advancing here would
-				// skip it silently and permanently. The same
-				// sequence is retried after the idle wait;
-				// ingest is idempotent, and a package that
-				// can never land blocks loudly here instead
-				// of leaving a silent hole.
 				logging.Errorf("killfeed: sequence %d: %v (will retry)", seq, err)
-				killfeedSleep(ctx, killfeedIdleWait)
+				pace.pause(ctx, err, 0)
 				continue
 			}
+			pace, lastKill = killfeedPace{}, time.Now()
 			ingested++
 			seq++
 			if seq%killfeedCursorBatch == 0 {
 				app.saveKillfeedCursor(ctx, seq)
 			}
 			killfeedSleep(ctx, killfeedStepWait)
-		case status == http.StatusNotFound:
-			// Not written yet, or expired: the latest says
-			// which, but asking on every 404 doubles the
-			// idle request rate forever; the latest only
-			// matters when a gap may have expired, so it is
-			// re-asked at most every half minute.
-			if time.Since(lastLatestCheck) < 30*time.Second {
-				app.saveKillfeedCursor(ctx, seq)
-				killfeedSleep(ctx, killfeedIdleWait)
-				continue
-			}
-			lastLatestCheck = time.Now()
-			latest, lerr := killfeedLatest(ctx, client, base)
-			switch {
-			case lerr == nil && latest-seq > killfeedJumpGap:
-				logging.Warnf("killfeed: %d files behind, past the stream's retention; jumping to %d", latest-seq, latest)
-				skipped += int(latest - seq)
-				seq = latest
-				app.saveKillfeedCursor(ctx, seq)
-			case lerr == nil && latest > seq:
-				skipped++
-				seq++
+			continue
+		}
+		quiet := time.Since(lastKill) >= killfeedLatestWait && time.Since(latestAsked) >= killfeedLatestWait
+		if errors.Is(err, errKillfeedMissing) && (latestAsked.IsZero() || quiet) {
+			// Not written yet, or expired: the latest says which.
+			latestAsked = time.Now()
+			var next int64
+			if next, err = killfeedNext(ctx, client, base, seq); err == nil {
+				logging.Warnf("killfeed: %d files are gone from the stream; going on from %d", next-seq, next)
+				skipped += int(next - seq)
+				seq = next
 				app.saveKillfeedCursor(ctx, seq)
 				killfeedSleep(ctx, killfeedStepWait)
-			default:
-				killfeedSleep(ctx, killfeedIdleWait)
+				continue
 			}
-		case status == http.StatusForbidden || status == http.StatusTooManyRequests:
-			logging.Warnf("killfeed: stream answered %d; backing off", status)
-			killfeedSleep(ctx, killfeedBlockedWait)
-		default:
-			logging.Warnf("killfeed: stream answered %d for sequence %d", status, seq)
-			killfeedSleep(ctx, killfeedIdleWait)
 		}
-		if time.Since(report) >= 10*time.Minute {
-			app.saveKillfeedCursor(ctx, seq)
-			logging.Infof("killfeed: %d kills ingested, %d sequence gaps skipped in the last 10 minutes", ingested, skipped)
-			ingested, skipped, report = 0, 0, time.Now()
-		}
+		app.saveKillfeedCursor(ctx, seq)
+		pace.pause(ctx, err, 0)
 	}
+}
+
+// killfeedPace is how long the stream is left alone after a request
+// that brought no kill. A kill that lands starts it over.
+type killfeedPace struct {
+	failures int
+	refusals int
+}
+
+func (p *killfeedPace) wait(err error) time.Duration {
+	if refused, ok := errors.AsType[*killfeedRefusal](err); ok {
+		p.refusals++
+		return max(refused.retryAfter, min(killfeedBlockedWait<<min(p.refusals-1, 8), killfeedBlockedWaitMax))
+	}
+	p.failures++
+	p.refusals = 0
+	return min(killfeedRetryWait<<min(p.failures-1, 8), killfeedRetryWaitMax)
+}
+
+// pause sleeps for the wait err calls for, at least atLeast. A file not
+// written yet is the usual end of the stream, so only the rest is logged.
+func (p *killfeedPace) pause(ctx context.Context, err error, atLeast time.Duration) {
+	wait := max(p.wait(err), atLeast)
+	if !errors.Is(err, errKillfeedMissing) && ctx.Err() == nil {
+		logging.Warnf("killfeed: %v; asking again in %s", err, wait)
+	}
+	killfeedSleep(ctx, wait)
+}
+
+// errKillfeedMissing is the stream's 404: the file is not written yet,
+// or no longer kept.
+var errKillfeedMissing = errors.New("no such file on the stream")
+
+// killfeedRefusal is a 403 or 429: the stream has blocked this address.
+type killfeedRefusal struct {
+	status     int
+	reason     string
+	retryAfter time.Duration
+}
+
+func (e *killfeedRefusal) Error() string {
+	return fmt.Sprintf("the stream refused with %d: %s", e.status, e.reason)
 }
 
 func (app *Application) saveKillfeedCursor(ctx context.Context, seq int64) {
@@ -329,39 +360,79 @@ func killfeedSleep(ctx context.Context, d time.Duration) {
 	}
 }
 
-func killfeedGet(ctx context.Context, client *http.Client, url string) (int, []byte, error) {
+// killfeedGet reads one file of the stream. A missing file and a refusal
+// come back as errKillfeedMissing and a killfeedRefusal.
+func killfeedGet(ctx context.Context, client *http.Client, url string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return 0, nil, err
+		return nil, err
 	}
 	req.Header.Set("User-Agent", killfeedUserAgent)
 	resp, err := client.Do(req)
 	if err != nil {
-		return 0, nil, err
+		return nil, err
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if err != nil {
-		return 0, nil, err
+		return nil, err
 	}
-	return resp.StatusCode, body, nil
+	switch resp.StatusCode {
+	case http.StatusOK:
+		return body, nil
+	case http.StatusNotFound:
+		return nil, errKillfeedMissing
+	case http.StatusForbidden, http.StatusTooManyRequests:
+		secs, _ := strconv.Atoi(resp.Header.Get("Retry-After"))
+		return nil, &killfeedRefusal{
+			status:     resp.StatusCode,
+			reason:     string(body[:min(len(body), 300)]),
+			retryAfter: time.Duration(secs) * time.Second,
+		}
+	}
+	return nil, fmt.Errorf("the stream answered %d for %s", resp.StatusCode, url)
 }
 
 func killfeedLatest(ctx context.Context, client *http.Client, base string) (int64, error) {
-	status, body, err := killfeedGet(ctx, client, base+"sequence.json")
+	body, err := killfeedGet(ctx, client, base+"sequence.json")
 	if err != nil {
 		return 0, err
-	}
-	if status != http.StatusOK {
-		return 0, fmt.Errorf("sequence.json answered %d", status)
 	}
 	var v struct {
 		Sequence int64 `json:"sequence"`
 	}
 	if err := json.Unmarshal(body, &v); err != nil || v.Sequence <= 0 {
-		return 0, fmt.Errorf("sequence.json unreadable")
+		return 0, errors.New("sequence.json unreadable")
 	}
 	return v.Sequence, nil
+}
+
+// killfeedNext finds the first file kept after a missing one. The stream
+// drops its oldest files first, so halving the way to the latest finds
+// it in a few requests however long the gap. It is errKillfeedMissing
+// when the missing file is only not written yet.
+func killfeedNext(ctx context.Context, client *http.Client, base string, missing int64) (int64, error) {
+	kept, err := killfeedLatest(ctx, client, base)
+	if err != nil {
+		return 0, err
+	}
+	if kept <= missing {
+		return 0, errKillfeedMissing
+	}
+	for kept-missing > 1 {
+		killfeedSleep(ctx, killfeedRetryWait)
+		mid := missing + (kept-missing)/2
+		_, err := killfeedGet(ctx, client, base+strconv.FormatInt(mid, 10)+".json")
+		switch {
+		case err == nil:
+			kept = mid
+		case errors.Is(err, errKillfeedMissing):
+			missing = mid
+		default:
+			return 0, err
+		}
+	}
+	return kept, nil
 }
 
 // ingestKillPackage stores one stream file's kill, public.

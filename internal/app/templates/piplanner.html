@@ -9,6 +9,7 @@
 <div class="l-page pi" id="pi-wrap">
 <div class="l-head">
   {{with .Goal.Picker}}<div class="l-head-pick">{{template "charselectormulti" .}}</div>{{end}}
+  <div class="l-head-act"><button type="button" class="btn btn-quiet filter-toggle" data-sheet-open="pi-goal-sheet" hidden>Plan &amp; settings</button></div>
 </div>
 
 {{template "pi-goal" .}}
@@ -147,8 +148,9 @@
 
 {{/* What to plan: the product, how much, where and by whom, then how. */}}
 {{define "pi-goal"}}{{$plan := .Plan}}{{$targets := .Targets}}{{$target := .Target}}{{with .Goal}}
-<form method="post" action="/industry/pi/solve" id="pi-goal" class="l-panel pi-goal" aria-label="Plan colonies">
-  <div class="pi-goal-main">
+<form method="post" action="/industry/pi/solve" id="pi-goal" class="l-panel l-focus pi-goal" aria-label="Plan colonies">
+  <div class="pi-goal-sheet" id="pi-goal-sheet" data-narrow="sheet" data-sheet-title="Plan colonies">
+  <div class="pi-goal-main" data-sheet-page="root" data-sheet-page-title="Plan colonies">
     <label class="pi-field pi-f-wide"><span>Make</span>
       <select name="product" id="pi-goal-product">
         {{range $targets}}<option value="{{.}}"{{if eq . $target}} selected{{end}}>{{.}}</option>{{end}}
@@ -165,10 +167,13 @@
     <label class="pi-field"><span>Reach</span>
       <select name="jumps" id="pi-jumps">{{template "options" .JumpChoice}}</select>
     </label>
-    <button type="button" class="btn btn-quiet" data-sheet-open="pi-how" hidden>Settings</button>
     <button type="submit" class="btn pi-goal-go">Plan colonies</button>
+    <button type="button" class="sheet-drill sheet-only" data-sheet-go="settings">
+      <span class="sheet-drill-text"><span class="sheet-drill-label">Settings</span><small>{{if .Picker}}<span data-says="mode">{{if .Form.Adapt}}My colonies{{else}}Empty planets{{end}}</span> · {{end}}Buy inputs: <span data-says="buy">{{if .Form.BuyMissing}}Only what I cannot make{{else if .Form.AllowBuy}}When cheaper{{else}}Never{{end}}</span> · <span data-says="tax">{{.Form.TaxPct}}</span>% tax</small></span>
+      <svg class="sheet-drill-chev" aria-hidden="true"><use href="#ico-chevron"/></svg>
+    </button>
   </div>
-  <div class="pi-how" id="pi-how" data-narrow="sheet" data-sheet-title="Settings">
+  <div class="pi-how" id="pi-how" data-sheet-page="settings" data-sheet-page-title="Settings">
     {{if .Picker}}
     <input type="hidden" name="source" value="mine">
     <input type="hidden" name="scope" value="{{.Scope}}">
@@ -193,11 +198,12 @@
     </div>
     <label class="pi-check"><input type="checkbox" name="surplus" value="1"{{if .Form.SellSurplus}} checked{{end}}> Sell leftovers</label>
     <div class="pi-rules"><span class="info-tip" tabindex="0">Applied Settings <span class="info-tip-dot" aria-hidden="true">i</span><span class="info-tip-pop">{{template "pi-schedule" .}}</span></span> <a class="btn btn-quiet" href="#pi-rules" data-open-modal="pi-rules" aria-haspopup="dialog">Schedule, tax and yield</a></div>
-    <div class="sheet-foot sheet-only"><button type="submit" class="btn">Plan colonies</button></div>
+    <button type="button" class="sheet-drill sheet-only" data-sheet-go="rules">
+      <span class="sheet-drill-text"><span class="sheet-drill-label">Schedule, tax and yield</span><small>{{template "pi-schedule" .}}</small></span>
+      <svg class="sheet-drill-chev" aria-hidden="true"><use href="#ico-chevron"/></svg>
+    </button>
   </div>
-  <p class="pi-says"><small>{{if .Picker}}Start from: <span data-says="mode">{{if .Form.Adapt}}My colonies{{else}}Empty planets{{end}}</span>. {{end}}Buy inputs: <span data-says="buy">{{if .Form.BuyMissing}}Only what I cannot make{{else if .Form.AllowBuy}}When cheaper{{else}}Never{{end}}</span>. {{template "pi-schedule" .}}</small></p>
-  {{/* The shell lifts the window out of this form, so its fields name it. */}}
-  <div class="modal-backdrop" id="pi-rules" hidden>
+  <div class="modal-backdrop" id="pi-rules" data-sheet-page="rules" data-sheet-page-title="Schedule, tax and yield" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pi-rules-title">
       <div class="modal-head"><h2 id="pi-rules-title">Schedule, tax and yield</h2><a class="modal-close" href="#pi-goal" data-close-modal autofocus aria-label="Close">×</a></div>
       <div class="pi-fields">
@@ -210,6 +216,9 @@
       <div class="form-actions"><button type="button" class="btn" data-close-modal>Done</button></div>
     </div>
   </div>
+  <div class="sheet-foot sheet-only"><button type="submit" class="btn">Plan colonies</button></div>
+  </div>
+  <p class="pi-says"><small>{{if .Picker}}Start from: <span data-says="mode">{{if .Form.Adapt}}My colonies{{else}}Empty planets{{end}}</span>. {{end}}Buy inputs: <span data-says="buy">{{if .Form.BuyMissing}}Only what I cannot make{{else if .Form.AllowBuy}}When cheaper{{else}}Never{{end}}</span>. {{template "pi-schedule" .}}</small></p>
   {{if $plan}}<p class="pi-changed" id="pi-changed"{{if not .Changed}} hidden{{end}}>The plan below was made with other settings. Press Plan colonies to use these.</p>{{end}}
 </form>
 {{end}}{{end}}

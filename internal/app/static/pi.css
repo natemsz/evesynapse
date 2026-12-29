@@ -14,9 +14,15 @@
 .pi-check { display: inline-flex; align-self: flex-end; align-items: center; gap: 0.4rem; min-height: var(--control-h); }
 
 /* The goal form: what to make, how much and where on the first row, how
-   to go about it on the second. The second is a phone's Settings sheet. */
+   to go about it on the second. On a phone both sit in one bottom sheet
+   opened beside the character picker, and its Settings row drills into
+   the second page. */
+.pi > .l-head:has(> .l-head-act:only-child > [hidden]:only-child) { display: none; }
 .pi-goal { display: flex; flex-direction: column; gap: var(--space-3); }
 .pi-goal > p { margin: 0; }
+.pi-goal-sheet:not(.as-sheet) { display: contents; }
+.pi-goal:has(> .pi-goal-sheet.as-sheet) { display: contents; }
+.pi-goal:has(> .pi-goal-sheet.as-sheet) > .pi-says { display: none; }
 .pi-goal-main { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
 .pi-goal-main > .pi-field { flex: 1 1 8rem; }
 .pi-goal-main > .pi-f-wide { flex: 2 1 12rem; }
@@ -28,8 +34,11 @@
 .pi-rules > .info-tip { align-items: center; gap: var(--space-2); margin: 0; }
 .pi-rules .info-tip-pop > span { display: block; }
 .pi-rules > .btn { flex: none; }
-.pi-how.as-sheet > :is(.pi-field, .pi-check, .pi-rules) { margin: var(--space-3) 0 0; }
-.pi-how.as-sheet > .pi-rules { flex-direction: row-reverse; }
+.pi-goal-sheet.as-sheet .pi-goal-main { flex-direction: column; align-items: stretch; gap: var(--space-3); }
+.pi-goal-sheet.as-sheet .pi-goal-main > .pi-goal-go { display: none; }
+.pi-goal-sheet.as-sheet .pi-how { flex-direction: column; align-items: stretch; gap: var(--space-3); }
+.pi-goal-sheet.as-sheet .pi-how > .pi-check { align-self: flex-start; }
+.pi-goal-sheet.as-sheet .pi-how > .pi-rules { display: none; }
 .pi-says { display: none; color: var(--muted); }
 .pi-changed { color: var(--warn); }
 @container page (width < 46rem) {

@@ -1564,6 +1564,15 @@ inside the group too. In a phone sheet, `data-auto-submit` waits
 for the submit button in `.sheet-foot.sheet-only`. Keep a submit
 outside for the primary fields and for use without JavaScript.
 
+When a phone sheet has sub-screens (such as PI Planner's main
+fields drilling into Settings), mark direct child panes with
+`data-sheet-page="<key>"` and `data-sheet-page-title="<Title>"`,
+with `"root"` as the opening pane, and trigger a drill-down with
+a `.sheet-drill.sheet-only` button carrying `data-sheet-go="<key>"`.
+app.js adds a breadcrumb back button in the sheet header and slides
+between panes on phones, while showing every pane inline off the
+phone band.
+
 For a removable filter chip, `module.FilterResetLink` builds a link
 from the page path, query, parameter name and visible label. It drops
 that filter, pagination, the selected row and export mode. Use the

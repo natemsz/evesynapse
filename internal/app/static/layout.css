@@ -479,7 +479,7 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 .l-head:has(> .l-head-pick > *) .l-head-who, .l-head:has(> .l-head-pick > *) > .l-head-sum:not(:has(> :not(.l-head-who))) { display: none; }
 /* The page's character or scope picker, leading the head. */
 .l-head-pick { width: min(100%, 26rem); min-width: 0; }
-.l-head > .l-head-pick { flex: 0 1 26rem; width: auto; }
+.l-head > .l-head-pick { flex: 1 1 11rem; max-width: 26rem; width: auto; }
 /* The gap above is the only space between a page's blocks. */
 .page-body > .l-page > * { margin-block: 0; }
 .l-page > .l-head-pick { flex: 0 0 auto; width: min(100%, 26rem); }
@@ -700,7 +700,7 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 div:has(> .l-seg + .l-seg) { column-gap: var(--space-4); }
 :where(.l-panel, .l-pane) > .l-seg:where(:has(+ .l-seg)) { display: flex; }
 /* Over what it switches, where the parent leaves no space of its own. */
-:is(.l-panel, .l-pane, .tabs-on:has(> [role="tabpanel"])) > :is(.l-seg, .seg-pick, .seg-field):not(:last-child) { margin-bottom: var(--space-3); }
+:is(.l-panel, .l-pane, .tabs-on:has(> [role="tabpanel"])) > :is(.l-seg, .l-tabbar, .seg-pick, .seg-field):not(:last-child) { margin-bottom: var(--space-3); }
 .tabs-on > [role="tabpanel"] > .l-tab-h, .tabs-on ~ [role="tabpanel"] > .l-tab-h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .tabs-on > [role="tabpanel"][hidden], .tabs-on ~ [role="tabpanel"][hidden] { display: none; }
 

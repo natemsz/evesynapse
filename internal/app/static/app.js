@@ -1322,10 +1322,11 @@
   function sheetPage(sheet, key) {
     if (!sheet) return null;
     var pages = sheetPages(sheet), i;
+    if (!key) return pages[0] || null;
     for (i = 0; i < pages.length; i++) {
       if (pages[i].getAttribute("data-sheet-page") === key) return pages[i];
     }
-    return pages[0] || null;
+    return null;
   }
 
   function showSheetPage(sheet, key, dir, focusTarget) {

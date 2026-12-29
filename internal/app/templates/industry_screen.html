@@ -1,0 +1,99 @@
+{{define "industry-screen"}}
+{{$a := .A}}
+<form method="get" action="{{.Path}}" class="l-panel l-focus l-filterbar l-filterbar--stack controls-sm rx-screen rx-bar">
+  {{if .Scope}}<input type="hidden" name="scope" value="{{.Scope}}">{{end}}
+  <details>
+    <summary>{{.Summary}} · <span class="gt">Change</span></summary>
+    <div class="l-cluster">
+      {{if $a.Reactions}}
+      <label class="rx-f"><small>Reactions skill</small>
+        <select name="rx">
+          <option value="">From your pilots</option>
+          {{range .Levels}}<option value="{{.}}"{{if and $.LevelSet (eq . $.Level)}} selected{{end}}>Level {{.}}</option>{{end}}
+        </select>
+      </label>
+      <label class="rx-f"><small>Hauling (ISK per m³)</small><input type="number" name="haul" min="0" max="999999" step="any" value="{{$a.Haul}}"></label>
+      {{else}}
+      <label class="rx-f"><small>Blueprints</small>
+        <select name="owned"><option value="0">All</option><option value="1"{{if $a.Owned}} selected{{end}}{{if not $a.Account}} disabled{{end}}>Owned{{if not $a.Account}} (sign in){{end}}</option></select>
+      </label>
+      <label class="rx-f"><small>ME (All only)</small><input type="number" name="me" min="0" max="10" value="{{$a.Me}}"></label>
+      <label class="rx-f"><small>TE (All only)</small><input type="number" name="te" min="0" max="20" value="{{$a.Te}}"></label>
+      {{end}}
+      <label class="rx-f rx-f-fac"><small>Structure</small><select name="fac">{{template "options" .Facilities}}</select></label>
+      <label class="rx-f"><small>Buy materials</small><select name="in"><option value="ask">Instant buy</option><option value="bid"{{if $a.BuyOrder}} selected{{end}}>Buy order</option></select></label>
+      <label class="rx-f"><small>Sell output</small><select name="out"><option value="ask">Sell order</option><option value="bid"{{if eq $a.Sale "bid"}} selected{{end}}>Instant sale</option><option value="mark"{{if eq $a.Sale "mark"}} selected{{end}}>Estimated value</option></select></label>
+    </div>
+    <p class="field-hint">These settings apply when you choose Custom structure.</p>
+    <div class="l-cluster">
+      <label class="rx-f"><small>Hull</small><select name="hull">{{template "options" .Hulls}}</select></label>
+      <label class="rx-f"><small>Security</small><select name="band">{{template "options" .Bands}}</select></label>
+      <label class="rx-f"><small>Material rig</small><select name="merig">{{template "options" .MERigs}}</select></label>
+      <label class="rx-f"><small>Time rig</small><select name="terig">{{template "options" .TERigs}}</select></label>
+      <label class="rx-f"><small>System cost index %</small><input type="number" min="0" max="100" step="any" name="sci" value="{{.SCI}}"></label>
+      <label class="rx-f"><small>Facility tax %</small><input type="number" min="0" max="100" step="any" name="tax" value="{{.Tax}}"></label>
+    </div>
+  </details>
+  {{with .Warning}}<p class="notice">{{.}}</p>{{end}}
+  {{template "filter-toggle" "screen-filters"}}
+  <div class="filter-fields" id="screen-filters" data-narrow="sheet" data-sheet-title="Product filters">
+    <label class="rx-f rx-f-fac"><small>Product</small><input type="search" name="q" value="{{$a.Term}}" placeholder="Search by name"></label>
+    <label class="rx-f"><small>Market</small><select name="region">{{range .Regions}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+    {{if $a.Reactions}}<label class="rx-f"><small>Family</small><select name="cat">{{template "options" .Categories}}</select></label>{{end}}
+    <label class="rx-f rx-f-fac"><small>Daily ISK traded (7d)</small><select name="minisk">{{template "options" .MinISK}}</select></label>
+    <label class="rx-f rx-f-fac"><small>Rank by</small><select name="sort">{{template "options" .Sorts}}</select></label>
+    {{template "sheet-apply" "Apply"}}
+  </div>
+  <div class="l-cluster">
+    <button class="btn" type="submit">Apply</button>
+    <a href="{{.Path}}">Reset</a>
+  </div>
+  {{if .UsesName}}<input type="hidden" name="uses" value="{{$a.Uses}}"><p>Uses {{.UsesName}} · <a href="{{.Clear}}">Clear material</a></p>{{end}}
+</form>
+<section id="screen-results" class="l-panel rx-screen" aria-label="Ranked products">
+  <div class="rx-screen-head">
+    <strong>{{.Region}}{{if .Rows}} · {{.Matches}} results · {{.Stamp}}{{end}}</strong>
+    <small class="field-hint">{{.Fees}}</small>
+  </div>
+  {{if .Rows}}
+  <div class="tw">
+  <table class="rx-table wrap-heads" data-narrow="cards">
+    <thead><tr>
+      <th data-col="title">Product</th>
+      <th class="num" data-col="extra">Inputs / run</th>
+      <th class="num" data-col="extra">Job fee / run</th>
+      <th class="num" data-col="extra">Output / run</th>
+      <th class="num">Profit / run</th>
+      <th class="num">Net margin</th>
+      <th class="num" data-col="figure">ISK / slot / day</th>
+      {{if $a.Reactions}}<th class="num">Chain ISK / slot / day</th>{{end}}
+      <th class="num">Daily ISK traded (7d)</th>
+      <th class="mid" data-col="extra">Signal</th>
+      <th><span class="visually-hidden">Plan</span></th>
+    </tr></thead>
+    <tbody>
+    {{range .Rows}}
+      <tr data-row-sel data-sel="{{.Href}}">
+        <td>{{template "ui-item" (((itemRef .RTypeID .RName).ItemPage).WithSub .Sub)}}</td>
+        <td class="num">{{or .Input "-"}}</td>
+        <td class="num">{{or .Install "-"}}</td>
+        <td class="num">{{or .Output "-"}}</td>
+        <td class="num">{{or .Profit "-"}}</td>
+        <td class="num">{{or .Margin "-"}}</td>
+        <td class="num rx-strong{{if .RKnown}}{{if gt .RPerDay 0.0}} pos{{else}} neg{{end}}{{end}}">{{or .Day "Unpriced"}}</td>
+        {{if $a.Reactions}}<td class="num">{{or .Chain "-"}}</td>{{end}}
+        <td class="num">{{.Demand}}<small class="rx-sub{{if not .RLiquid}} rx-thin{{end}}">{{if not .RLiquid}}Thin · {{end}}{{or .Share "No volume"}}</small></td>
+        <td class="mid">{{if .RSignal}}{{if .Spark}}<span class="spark-hover" tabindex="0"><span class="badge rx-tone-{{.Tone}}">{{.RSignal}}</span><span class="spark-pop">{{.Spark}}</span></span>{{else}}<span class="badge rx-tone-{{.Tone}}">{{.RSignal}}</span>{{end}}{{else}}-{{end}}</td>
+        <td><a class="rx-plan" href="{{.Href}}">Plan</a></td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{else if .Failed}}<p class="notice">Could not load market figures. Try again shortly.</p>
+  {{else if $a.Owned}}<p>No matching owned blueprints with research on file. Check your blueprint sync or change the filters.</p>
+  {{else}}<p>No results for this market and these filters. <a href="{{.Path}}">Reset filters</a></p>{{end}}
+  {{template "pager" .Pager}}
+  <p class="field-hint rx-foot">Estimates use one busy slot for 24 hours and buy all inputs. {{if $a.Reactions}}Chain figures include the slots needed to make intermediate reactions. {{else}}Times use Industry and Advanced Industry. {{end}}The planner checks exact batches and rounding with its own settings. Thin markets rank lower when a day of output exceeds a week of demand based on 14 days of volume. Missing prices or job values rank last.</p>
+</section>
+{{end}}

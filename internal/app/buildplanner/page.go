@@ -328,7 +328,7 @@ func (app *planner) page(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if view.Plan == nil {
-		find.Offer(app.picks(ctx)...)
+		find.Offer(app.picks(ctx, q)...)
 	}
 
 	if q.Get("format") == "csv" && view.Plan != nil {

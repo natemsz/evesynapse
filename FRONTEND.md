@@ -2631,6 +2631,10 @@ to it:
   bodies are `w-<id>-<form>` templates in templates/widgets; its
   data comes from stored sources.
 
+## Industry screeners
+
+The Blueprint and Reaction screeners share `industry-screen`. A native Change disclosure keeps research, facility and price assumptions in the same GET form as the filters. The account comes from the session. Owned ignores the shared ME and TE fields. The market worker prices recipes per hub. SQL applies the reader factors and returns 40 ranked results, with sparklines loaded for the visible products. The same query supplies profitable planner picks.
+
 ## Server → JS contracts
 
 - Data reaches JS as `data-*` attributes for small facts and as a

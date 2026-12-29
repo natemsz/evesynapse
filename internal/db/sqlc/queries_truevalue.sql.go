@@ -11,22 +11,6 @@ import (
 	"time"
 )
 
-const deleteIndustrySlotDaysBefore = `-- name: DeleteIndustrySlotDaysBefore :exec
-DELETE FROM industry_slot_days
-WHERE is_reaction = $1 AND computed_at < $2
-`
-
-type DeleteIndustrySlotDaysBeforeParams struct {
-	IsReaction bool      `json:"is_reaction"`
-	ComputedAt time.Time `json:"computed_at"`
-}
-
-// Drops what the latest pass left out.
-func (q *Queries) DeleteIndustrySlotDaysBefore(ctx context.Context, arg DeleteIndustrySlotDaysBeforeParams) error {
-	_, err := q.db.Exec(ctx, deleteIndustrySlotDaysBefore, arg.IsReaction, arg.ComputedAt)
-	return err
-}
-
 const deleteTVContractObservation = `-- name: DeleteTVContractObservation :exec
 DELETE FROM true_value_contract_observations
 WHERE contract_id = $1
@@ -61,19 +45,6 @@ func (q *Queries) GetTrueValue(ctx context.Context, typeID int64) (TrueValue, er
 		&i.EstEvidenceAt,
 	)
 	return i, err
-}
-
-const industrySlotDaysAt = `-- name: IndustrySlotDaysAt :one
-SELECT COALESCE(MAX(computed_at), 'epoch')::timestamptz AS computed_at
-FROM industry_slot_days WHERE is_reaction = $1
-`
-
-// When the builds or the reactions were last worked out, the epoch for never.
-func (q *Queries) IndustrySlotDaysAt(ctx context.Context, isReaction bool) (time.Time, error) {
-	row := q.db.QueryRow(ctx, industrySlotDaysAt, isReaction)
-	var computed_at time.Time
-	err := row.Scan(&computed_at)
-	return computed_at, err
 }
 
 const ingestTVBlueprintObservationsBackfill = `-- name: IngestTVBlueprintObservationsBackfill :execrows
@@ -902,62 +873,6 @@ func (q *Queries) ListTVShipClassifications(ctx context.Context, dollar_1 []int6
 	return items, nil
 }
 
-const listTopSlotDays = `-- name: ListTopSlotDays :many
-SELECT d.type_id, t.name,
-    ((d.sells * (1 - $1::float8) - d.costs) / $2::float8)::float8 AS per_day
-FROM industry_slot_days d
-JOIN sde_types t ON t.type_id = d.type_id
-WHERE d.is_reaction = $3
-  AND d.sells * (1 - $1::float8) > d.costs
-  AND CASE WHEN $4::bigint = 0 THEN d.blueprint_sold
-      ELSE d.blueprint_type_id IN (SELECT bb.blueprint_type FROM blueprint_buildable bb WHERE bb.user_id = $4::bigint) END
-ORDER BY per_day DESC, t.name
-LIMIT $5
-`
-
-type ListTopSlotDaysParams struct {
-	Fees       float64 `json:"fees"`
-	TimeFactor float64 `json:"time_factor"`
-	IsReaction bool    `json:"is_reaction"`
-	OwnerID    int64   `json:"owner_id"`
-	MaxRows    int32   `json:"max_rows"`
-}
-
-type ListTopSlotDaysRow struct {
-	TypeID int64   `json:"type_id"`
-	Name   string  `json:"name"`
-	PerDay float64 `json:"per_day"`
-}
-
-// What earns the most for one job slot in a day after the reader's fees
-// and with their job times: among the blueprints the account owns, or with
-// owner_id 0 among those somebody sells.
-func (q *Queries) ListTopSlotDays(ctx context.Context, arg ListTopSlotDaysParams) ([]ListTopSlotDaysRow, error) {
-	rows, err := q.db.Query(ctx, listTopSlotDays,
-		arg.Fees,
-		arg.TimeFactor,
-		arg.IsReaction,
-		arg.OwnerID,
-		arg.MaxRows,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListTopSlotDaysRow
-	for rows.Next() {
-		var i ListTopSlotDaysRow
-		if err := rows.Scan(&i.TypeID, &i.Name, &i.PerDay); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listTrueValueCorpusContracts = `-- name: ListTrueValueCorpusContracts :many
 WITH typed AS MATERIALIZED (
     SELECT DISTINCT x.contract_id
@@ -1420,77 +1335,6 @@ func (q *Queries) SnapshotTrueValuesDaily(ctx context.Context, day time.Time) (i
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const storeBuildSlotDays = `-- name: StoreBuildSlotDays :exec
-INSERT INTO industry_slot_days (blueprint_type_id, is_reaction, type_id, sells, costs, blueprint_sold, computed_at)
-SELECT b.blueprint_type_id, FALSE, b.product_type_id,
-    m.sell * b.product_quantity * 86400 / b.manufacturing_time_seconds,
-    tv.build_cost * b.product_quantity * 86400 / b.manufacturing_time_seconds,
-    EXISTS (
-        SELECT 1 FROM market_item_prices bp
-        WHERE bp.type_id = b.blueprint_type_id AND bp.raw_best_sell > 0
-    ),
-    $1::timestamptz
-FROM true_values tv
-JOIN sde_blueprints b ON b.product_type_id = tv.type_id AND NOT b.is_reaction AND b.manufacturing_time_seconds > 0
-JOIN market_item_prices m ON m.type_id = tv.type_id AND m.region_id = $2::bigint
-WHERE tv.build_cost > 0
-  AND m.sell > tv.build_cost
-  AND m.source = 'region_microstructure'
-  AND m.confidence = 'high'
-  AND m.daily_volume_14d >= b.product_quantity * 86400.0 / b.manufacturing_time_seconds
-ON CONFLICT (blueprint_type_id) DO UPDATE SET
-    is_reaction    = excluded.is_reaction,
-    type_id        = excluded.type_id,
-    sells          = excluded.sells,
-    costs          = excluded.costs,
-    blueprint_sold = excluded.blueprint_sold,
-    computed_at    = excluded.computed_at
-`
-
-type StoreBuildSlotDaysParams struct {
-	ComputedAt time.Time `json:"computed_at"`
-	RegionID   int64     `json:"region_id"`
-}
-
-// Every blueprint whose product has a trusted price and a market that
-// takes a day's output. The cost is the stored one: materials and job fees.
-func (q *Queries) StoreBuildSlotDays(ctx context.Context, arg StoreBuildSlotDaysParams) error {
-	_, err := q.db.Exec(ctx, storeBuildSlotDays, arg.ComputedAt, arg.RegionID)
-	return err
-}
-
-const storeReactionSlotDays = `-- name: StoreReactionSlotDays :exec
-INSERT INTO industry_slot_days (blueprint_type_id, is_reaction, type_id, sells, costs, blueprint_sold, computed_at)
-SELECT b.blueprint_type_id, TRUE, r.type_id, r.sells, r.costs, TRUE, $1::timestamptz
-FROM (SELECT unnest($2::bigint[]) AS type_id, unnest($3::float8[]) AS sells,
-             unnest($4::float8[]) AS costs) r
-JOIN sde_blueprints b ON b.product_type_id = r.type_id AND b.is_reaction
-ON CONFLICT (blueprint_type_id) DO UPDATE SET
-    is_reaction    = excluded.is_reaction,
-    type_id        = excluded.type_id,
-    sells          = excluded.sells,
-    costs          = excluded.costs,
-    blueprint_sold = excluded.blueprint_sold,
-    computed_at    = excluded.computed_at
-`
-
-type StoreReactionSlotDaysParams struct {
-	ComputedAt time.Time `json:"computed_at"`
-	TypeIds    []int64   `json:"type_ids"`
-	Sells      []float64 `json:"sells"`
-	Costs      []float64 `json:"costs"`
-}
-
-func (q *Queries) StoreReactionSlotDays(ctx context.Context, arg StoreReactionSlotDaysParams) error {
-	_, err := q.db.Exec(ctx, storeReactionSlotDays,
-		arg.ComputedAt,
-		arg.TypeIds,
-		arg.Sells,
-		arg.Costs,
-	)
-	return err
 }
 
 const touchTVContractObservation = `-- name: TouchTVContractObservation :exec

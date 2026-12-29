@@ -1,0 +1,8 @@
+{{define "title"}}Blueprint Screener{{end}}
+{{define "pagetitle"}}<h1><span class="gt">Blueprint Screener</span></h1>{{end}}
+{{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
+{{define "content"}}
+<div class="l-page rx">
+  {{template "industry-screen" .Screener}}
+</div>
+{{end}}

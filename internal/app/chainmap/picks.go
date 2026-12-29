@@ -2,7 +2,7 @@ package chainmap
 
 import (
 	"context"
-	"time"
+	"fmt"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/humanize"
@@ -54,48 +54,21 @@ func Pinned(ctx context.Context, queries *db.Queries, userID int64, reactions bo
 	return list
 }
 
-// slotDaysEvery is how often the worker works out what a slot earns.
-const slotDaysEvery = 24 * time.Hour
-
-// KeepSlotDays has store write what one job slot sells and spends in a
-// day on every build or every reaction, once a day. The worker runs it;
-// with nothing priced yet it tries again next cycle.
-func KeepSlotDays(ctx context.Context, queries *db.Queries, reactions bool, store func(now time.Time) error) {
-	last, err := queries.IndustrySlotDaysAt(ctx, reactions)
-	now := time.Now().UTC()
-	if err == nil && now.Sub(last) < slotDaysEvery {
-		return
-	}
-	if err == nil {
-		err = store(now)
-	}
-	if err == nil {
-		err = queries.DeleteIndustrySlotDaysBefore(ctx, db.DeleteIndustrySlotDaysBeforeParams{IsReaction: reactions, ComputedAt: now})
-	}
+// Top uses the same ranking as the screener, excluding losses and thin markets.
+func Top(ctx context.Context, q *db.Queries, a db.ScreenIndustryParams, title, note string, href func(db.ScreenIndustryRow) string) *PickList {
+	list := &PickList{Title: title, Note: note}
+	a.Picks = true
+	a.MaxRows = MaxPicks
+	rows, err := q.ScreenIndustry(ctx, a)
 	if err != nil {
-		logging.Errorf("planner: what a job slot earns in a day: %v", err)
+		logging.Errorf("planner picks: %v", err)
 	}
-}
-
-// Reader is whose figures a list shows: what their sales tax and broker
-// fee take of a sale, as a fraction, and what their skills multiply a
-// job's time by.
-type Reader struct {
-	Fees, TimeFactor float64
-}
-
-// Top fills list with the builds or reactions that earn the reader the
-// most, from the worker's figures: among the blueprints of the account
-// ownerID, or with 0 among those somebody sells.
-func (r Reader) Top(ctx context.Context, queries *db.Queries, reactions bool, ownerID int64, list *PickList, href func(typeID int64) string) *PickList {
-	rows, err := queries.ListTopSlotDays(ctx, db.ListTopSlotDaysParams{
-		Fees: r.Fees, TimeFactor: r.TimeFactor, IsReaction: reactions, OwnerID: ownerID, MaxRows: MaxPicks,
-	})
-	if err != nil {
-		logging.Errorf("planner: what earns the most: %v", err)
-	}
-	for _, row := range rows {
-		list.Add(row.TypeID, row.Name, href(row.TypeID), humanize.ISKCompact(row.PerDay)+" ISK / day")
+	for _, r := range rows {
+		sub := humanize.ISKCompact(r.RPerDay) + " / slot / day"
+		if a.Owned {
+			sub += fmt.Sprintf(" · ME %d / TE %d", r.RActualMe, r.RActualTe)
+		}
+		list.Add(r.RTypeID, r.RName, href(r), sub)
 	}
 	return list
 }

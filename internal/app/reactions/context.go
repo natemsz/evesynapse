@@ -106,7 +106,10 @@ type pageCtx struct {
 
 // newPageCtx resolves everything the three pages share.
 func newPageCtx(ctx context.Context, deps module.Deps, q url.Values, path string) *pageCtx {
-	p := &pageCtx{deps: deps, g: loadGraph(ctx, deps), q: q, userID: deps.UserID(ctx), Path: path, Scope: q.Get("scope"), Levels: []int{5, 4, 3, 2, 1, 0}}
+	p := &pageCtx{deps: deps, q: q, userID: deps.UserID(ctx), Path: path, Scope: q.Get("scope"), Levels: []int{5, 4, 3, 2, 1, 0}}
+	if path != screenerPath {
+		p.g = loadGraph(ctx, deps)
+	}
 	if p.userID > 0 {
 		if pref, err := deps.DB().GetUserReactionPrefs(ctx, p.userID); err == nil {
 			p.prefs, p.hasPrefs = pref, true
@@ -125,7 +128,7 @@ func newPageCtx(ctx context.Context, deps module.Deps, q url.Values, path string
 	}
 	if wantRegion > 0 {
 		for _, r := range deps.MarketRegions() {
-			if r.ID == wantRegion {
+			if _, ok := deps.MarketHubStation(r.ID); r.ID == wantRegion && (path != screenerPath || ok) {
 				p.RegionID = wantRegion
 			}
 		}

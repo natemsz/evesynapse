@@ -2,9 +2,11 @@ package buildplanner
 
 import (
 	"context"
+	"evesynapse/internal/app/industryfac"
 	"fmt"
+	"net/http"
 	"net/url"
-	"time"
+	"strconv"
 
 	"evesynapse/internal/app/chainmap"
 	"evesynapse/internal/app/module"
@@ -12,35 +14,43 @@ import (
 	"evesynapse/internal/esi"
 )
 
-// keepBuildSlotDays works out what a slot earns on every blueprint, once
-// a day.
-func keepBuildSlotDays(ctx context.Context, deps module.Deps) {
-	chainmap.KeepSlotDays(ctx, deps.DB(), false, func(now time.Time) error {
-		return deps.DB().StoreBuildSlotDays(ctx, db.StoreBuildSlotDaysParams{RegionID: plannerForgeRegionID, ComputedAt: now})
-	})
+const screenPath = "/planner/screener/"
+
+func handleScreen(deps module.Deps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
+		q := r.URL.Query()
+		app := newPlanner(deps)
+		v := app.screen(ctx, q, true)
+		v.Load(ctx, deps, q, screenPath, buildLink(v.A.Hub))
+		data := &PageData{ShellData: deps.PageShell(ctx), Screener: v}
+		deps.Render(ctx, w, http.StatusOK, "blueprint_screener.html", data)
+	}
 }
 
-// picks is what an empty planner offers: the account's pinned blueprints,
-// and its own that earn the most, or with none the ones for sale that do.
+func buildLink(hub int64) func(db.ScreenIndustryRow) string {
+	return func(r db.ScreenIndustryRow) string {
+		return fmt.Sprintf("%s&market=%d&me_%d=%d&te_%d=%d", planHref(r.RTypeID), hub, r.RBp, r.RActualMe, r.RBp, r.RActualTe)
+	}
+}
+
 func (app *planner) picks(ctx context.Context, q url.Values) []*chainmap.PickList {
-	userID := app.deps.UserID(ctx)
-	reader := app.reader(ctx, q)
-	note := "What one job slot earns in a day in The Forge, after your sales tax and broker fee and with your industry skills. Materials and job fees are for a rigged null security Sotiyo. Worked out once a day."
+	v := app.screen(ctx, url.Values{"region": {q.Get("market")}}, false)
+	a := v.A
+	link := buildLink(a.Hub)
 	top := &chainmap.PickList{}
-	if userID != 0 {
-		top = reader.Top(ctx, app.queries, false, userID, &chainmap.PickList{Title: "Your most profitable blueprints", Note: note}, planHref)
-	} else {
-		note = "What one job slot earns in a day in The Forge, after sales tax and broker fee, with every skill at V. Materials and job fees are for a rigged null security Sotiyo. Worked out once a day."
+	if a.Account > 0 {
+		a.Owned = true
+		top = chainmap.Top(ctx, app.queries, a, "Your most profitable blueprints", v.Region+" · Actual ME/TE · No structure bonuses · ISK after fees", link)
 	}
 	if len(top.Rows) == 0 {
-		top = reader.Top(ctx, app.queries, false, 0, &chainmap.PickList{Title: "Most profitable to build", Note: note}, planHref)
+		a.Owned = false
+		top = chainmap.Top(ctx, app.queries, a, "Most profitable to build", v.Region+" · "+v.Summary+" · ISK after fees", link)
 	}
-	return []*chainmap.PickList{chainmap.Pinned(ctx, app.queries, userID, false, planHref), top}
+	return []*chainmap.PickList{chainmap.Pinned(ctx, app.queries, a.Account, false, func(id int64) string { return fmt.Sprintf("%s&market=%d", planHref(id), a.Hub) }), top}
 }
 
-// reader is the acting pilot's fees and industry skills, every skill at V
-// for a reader who is not signed in.
-func (app *planner) reader(ctx context.Context, q url.Values) chainmap.Reader {
+func (app *planner) screen(ctx context.Context, q url.Values, showOptions bool) *chainmap.Screen {
 	pilot, data := &allVPilot, plannerScopeData{}
 	if app.deps.UserID(ctx) != 0 {
 		pilot = &db.Character{CharacterID: app.deps.SessionCharacterID(ctx)}
@@ -54,12 +64,27 @@ func (app *planner) reader(ctx context.Context, q url.Values) chainmap.Reader {
 		}
 	}
 	factor, _ := planTimeFactor("", app.planTimeSkills(ctx), data, pilot)
-	r := chainmap.Reader{TimeFactor: factor}
-	if station, ok := app.deps.MarketHubStation(plannerForgeRegionID); ok {
-		broker, salesTax, _ := app.deps.TradePricer(ctx, q, "/planner/").Rates(ctx, station)
-		r.Fees = broker + salesTax
+
+	b := chainmap.Basis{Region: plannerForgeRegionID, Time: factor, Skills: "All skills at V", In: q.Get("in"), Out: q.Get("out")}
+	if app.deps.UserID(ctx) > 0 {
+		b.Skills = "Your industry skills"
+		if !data.hasSkills(pilot) {
+			b.Skills = "Full job times (skills unavailable)"
+		}
 	}
-	return r
+	if id, err := strconv.ParseInt(q.Get("region"), 10, 64); err == nil {
+		if _, ok := app.deps.MarketHubStation(id); ok {
+			b.Region = id
+		}
+	}
+	if station, ok := app.deps.MarketHubStation(b.Region); ok {
+		b.Broker, b.SalesTax, b.Estimated = app.deps.TradePricer(ctx, q, screenPath).Rates(ctx, station)
+	}
+	var options []industryfac.Option
+	if showOptions {
+		options = industryfac.Complexes(ctx, app.deps, app.deps.UserID(ctx), nil)
+	}
+	return chainmap.Settings(ctx, app.deps, q, b, options)
 }
 
 // planHref plans a build of the item.

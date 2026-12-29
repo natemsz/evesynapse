@@ -8,7 +8,6 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/pricing"
-	"evesynapse/internal/reactionplan"
 )
 
 // Prices change at most every five minutes (the sweeps), so the
@@ -85,11 +84,6 @@ func reactionAdjusted(ctx context.Context, deps module.Deps, g *graph) map[int64
 	return out
 }
 
-// Screener rows depend only on facility, market region, price basis,
-// skill level, hauling rate and fee rates, so cache the computed base
-// rows for one minute per app instance.
-const screenerTTL = time.Minute
-
 type demandEntry struct {
 	at   time.Time
 	rows map[int64]db.ListReactionDemandRow
@@ -126,59 +120,4 @@ func reactionDemand(ctx context.Context, deps module.Deps, regionID int64, g *gr
 	demandCache[key] = demandEntry{at: time.Now(), rows: out}
 	demandMu.Unlock()
 	return out
-}
-
-type screenCacheKey struct {
-	deps     module.Deps
-	regionID int64
-	hull     int64
-	band     reactionplan.Band
-	meRig    reactionplan.RigTier
-	teRig    reactionplan.RigTier
-	sci      float64
-	tax      float64
-	inBasis  string
-	outBasis string
-	level    int
-	haul     float64
-	broker   float64
-	salesTax float64
-}
-
-type screenCacheEntry struct {
-	at   time.Time
-	rows []screenRow
-}
-
-var (
-	screenMu    sync.Mutex
-	screenCache = map[screenCacheKey]screenCacheEntry{}
-)
-
-func cachedScreenRows(key screenCacheKey, build func() []screenRow) []screenRow {
-	screenMu.Lock()
-	if e, ok := screenCache[key]; ok && time.Since(e.at) < screenerTTL {
-		screenMu.Unlock()
-		out := make([]screenRow, len(e.rows))
-		copy(out, e.rows)
-		return out
-	}
-	screenMu.Unlock()
-
-	rows := build()
-	cp := make([]screenRow, len(rows))
-	copy(cp, rows)
-
-	screenMu.Lock()
-	if len(screenCache) > 64 {
-		cutoff := time.Now().Add(-screenerTTL)
-		for k, v := range screenCache {
-			if v.at.Before(cutoff) {
-				delete(screenCache, k)
-			}
-		}
-	}
-	screenCache[key] = screenCacheEntry{at: time.Now(), rows: cp}
-	screenMu.Unlock()
-	return rows
 }

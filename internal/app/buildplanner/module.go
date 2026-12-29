@@ -12,6 +12,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"evesynapse/internal/app/chainmap"
 	"evesynapse/internal/app/module"
 	"evesynapse/internal/buildplan"
 	db "evesynapse/internal/db/sqlc"
@@ -30,22 +31,25 @@ var Module = module.Module{
 		{Scope: "esi-assets.read_assets.v1", Unlocks: "Your stockpile is netted against what the build needs."},
 		{Scope: "esi-skills.read_skills.v1", Unlocks: "Build times use your trained industry skills, and a pilot can be judged on the skills the chain needs."},
 	},
-	Sitemap:    []module.SitemapEntry{{Path: "/planner/", ChangeFreq: "monthly", Priority: "0.8"}},
+	Sitemap:    []module.SitemapEntry{{Path: screenPath, ChangeFreq: "daily", Priority: "0.8"}, {Path: "/planner/", ChangeFreq: "monthly", Priority: "0.8"}},
 	Activities: []string{"industry"},
-	WorkerJobs: []module.WorkerJob{{Name: "top builds", After: module.AfterMarket, Start: keepTopBuilds}},
+
 	Nav: []module.NavSection{{
 		Section: "industry",
 		Entries: []module.NavEntry{
-			{Href: "/planner/", Label: "Build Planner", Pages: []string{"planner.html"}, After: "/industry/mining/"},
+			{Href: screenPath, Label: "Blueprint Screener", Pages: []string{"blueprint_screener.html"}, After: "/industry/mining/"},
+			{Href: "/planner/", Label: "Build Planner", Pages: []string{"planner.html"}, After: screenPath},
 		},
 	}},
 	Routes: func(r chi.Router, deps module.Deps) {
 		r.Route("/planner", func(r chi.Router) {
+			r.With(deps.AnonPages()).Get("/screener/", handleScreen(deps))
 			r.With(deps.AnonSim()).Get("/", handlePlanner(deps))
 			r.With(deps.AnonPages()).Get("/suggest", handlePlannerSuggest(deps))
 		})
 	},
 	Pages: []module.Page{
+		{Template: "blueprint_screener.html", Section: "industry"},
 		{Template: "planner.html", Section: "industry"},
 	},
 }
@@ -53,7 +57,8 @@ var Module = module.Module{
 // PageData is the view model passed to planner.html.
 type PageData struct {
 	module.ShellData
-	Planner *plannerView
+	Planner  *plannerView
+	Screener *chainmap.Screen
 }
 
 // Shell returns the embedded ShellData pointer for render.

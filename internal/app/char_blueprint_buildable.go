@@ -50,9 +50,9 @@ type buildCheck struct {
 
 // blueprintVerdict is one owned blueprint's two verdicts.
 type blueprintVerdict struct {
-	CharacterID, ItemID, TypeID int64
-	TotalMats                   int64
-	Own, Any                    buildCheck
+	CharacterID, ItemID, TypeID, ME, TE int64
+	TotalMats                           int64
+	Own, Any                            buildCheck
 }
 
 // checkBuild judges one blueprint (at its ME) against one set of
@@ -94,7 +94,7 @@ func foldBlueprintBuildable(owned map[int64]esi.Blueprints, pilots map[int64]bui
 			if len(inputs) == 0 {
 				continue
 			}
-			v := blueprintVerdict{CharacterID: charID, ItemID: bp.ItemID, TypeID: bp.TypeID, TotalMats: int64(len(inputs))}
+			v := blueprintVerdict{CharacterID: charID, ItemID: bp.ItemID, TypeID: bp.TypeID, ME: bp.MaterialEfficiency, TE: bp.TimeEfficiency, TotalMats: int64(len(inputs))}
 			p := pilots[charID]
 			v.Own = checkBuild(bp.MaterialEfficiency, inputs, reqs[bp.TypeID], p.trained, p.stock, skillName)
 			v.Any = checkBuild(bp.MaterialEfficiency, inputs, reqs[bp.TypeID], p.trained, pooled, skillName)
@@ -341,6 +341,8 @@ func (app *Application) refreshBlueprintBuildable(ctx context.Context, ch db.Cha
 			params.CharacterIds[i] = v.CharacterID
 			params.ItemIds[i] = v.ItemID
 			params.BlueprintTypes[i] = v.TypeID
+			params.MeLevels = append(params.MeLevels, v.ME)
+			params.TeLevels = append(params.TeLevels, v.TE)
 			params.TotalMaterials[i] = v.TotalMats
 			params.HasSkills[i] = v.Own.Skills
 			params.HasMaterials[i] = v.Own.Mats

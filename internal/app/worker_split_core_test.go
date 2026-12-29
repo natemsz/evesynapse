@@ -609,10 +609,10 @@ func TestBlueprintBuildableConcurrentAndBatchNoOp(t *testing.T) {
 	time.Sleep(20 * time.Millisecond)
 	r0 := rows[0]
 	if err := f.q.UpsertBlueprintBuildableBatch(ctx, db.UpsertBlueprintBuildableBatchParams{
-		UserID:            f.userID,
-		CharacterIds:      []int64{95000001},
-		ItemIds:           []int64{itemIDs[0]},
-		BlueprintTypes:    []int64{588},
+		UserID:         f.userID,
+		CharacterIds:   []int64{95000001},
+		ItemIds:        []int64{itemIDs[0]},
+		BlueprintTypes: []int64{588}, MeLevels: []int64{10}, TeLevels: []int64{20},
 		TotalMaterials:    []int64{r0.TotalMaterials},
 		HasSkills:         []bool{r0.HasSkills},
 		HasMaterials:      []bool{r0.HasMaterials},

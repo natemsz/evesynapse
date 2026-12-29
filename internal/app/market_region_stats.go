@@ -779,6 +779,9 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 			return res, err
 		}
 		app.noteRegionVerified(regionID, now)
+		if marketHubRegion(regionID) {
+			app.refreshIndustryScreen(ctx, regionID)
+		}
 		res.sweptAt = now
 		app.recordMarketFetch(ctx, regionSweepKind(regionID), module.FetchStateOK, "")
 		return res, nil
@@ -1284,6 +1287,9 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 		return res, err
 	}
 	app.noteRegionVerified(regionID, now)
+	if marketHubRegion(regionID) {
+		app.refreshIndustryScreen(ctx, regionID)
+	}
 	res.sweptAt = now
 	if heatWritten {
 		app.publishHeatSweep(regionID, now)

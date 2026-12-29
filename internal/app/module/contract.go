@@ -655,11 +655,12 @@ type FetchGate interface {
 
 // What a fetch is of: the kinds a gate is asked about.
 const (
-	FetchKindHistory     = "market_history"
-	FetchKindTypeName    = "type_name"
-	FetchKindCorporation = "corporation_record"
-	FetchKindAlliance    = "alliance_record"
-	FetchKindStructure   = "structure_name"
+	FetchKindHistory        = "market_history"
+	FetchKindTypeName       = "type_name"
+	FetchKindCorporation    = "corporation_record"
+	FetchKindAlliance       = "alliance_record"
+	FetchKindStructure      = "structure_name"
+	FetchKindGlobalSnapshot = "global_snapshot"
 )
 
 // MarketKey is one (region, type) pair to warm.

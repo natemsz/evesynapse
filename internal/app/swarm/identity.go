@@ -216,8 +216,9 @@ const MaxSwarmPayloadBytes = 256 * 1024
 // table one entry at a time.
 func SignSwarmEntry(id *SwarmIdentity, instanceID, kind, key, payload string, fetchedAt time.Time) (SwarmSignedEntry, error) {
 	entry := SwarmSignedEntry{Kind: kind, Key: key, Payload: payload, FetchedAt: fetchedAt.UTC().Unix(), Signer: instanceID}
-	if len(payload) > MaxSwarmPayloadBytes {
-		return SwarmSignedEntry{}, fmt.Errorf("swarm: sign %s %s: payload %d bytes exceeds %d", kind, key, len(payload), MaxSwarmPayloadBytes)
+	limit := MaxSwarmPayloadBytesForKind(kind)
+	if len(payload) > limit {
+		return SwarmSignedEntry{}, fmt.Errorf("swarm: sign %s %s: payload %d bytes exceeds %d", kind, key, len(payload), limit)
 	}
 	doc, err := json.Marshal(SwarmEnvelope{V: 1, Kind: kind, Key: key, Payload: payload, FetchedAt: entry.FetchedAt, Signer: instanceID})
 	if err != nil {
@@ -235,7 +236,7 @@ func VerifySwarmEntry(entry SwarmSignedEntry, publicKey string) bool {
 	if entry.Kind == "" || entry.Key == "" || entry.Signer == "" {
 		return false
 	}
-	if len(entry.Payload) > MaxSwarmPayloadBytes {
+	if len(entry.Payload) > MaxSwarmPayloadBytesForKind(entry.Kind) {
 		return false
 	}
 	pub, err := base64.StdEncoding.DecodeString(publicKey)

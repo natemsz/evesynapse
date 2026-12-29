@@ -1538,13 +1538,16 @@ type costIndexSystem struct {
 // empty table simply leaves fees unknown. Reports whether it
 // stored, and whether ESI's error limit stopped it.
 func (app *Application) refreshCostIndices(ctx context.Context) (stored bool, limited bool) {
-	now := time.Now()
+	now := time.Now().UTC()
 	if stamp, err := app.queries.GetIndustryCostIndicesStamp(ctx); err == nil {
 		if t, ok := stamp.Stamp.(time.Time); ok && stamp.RowCount > 0 && now.Before(t.Add(industryCostIndexFresh)) {
 			return false, false // still inside the cadence window
 		}
 	} else {
 		logging.Errorf("worker: cost indices stamp: %v", err)
+	}
+	if app.deferFetch(ctx, module.FetchKindGlobalSnapshot, "industry_systems", now) {
+		return false, false
 	}
 
 	body, header, err := app.esi.FetchRaw(ctx, "", "/industry/systems/")
@@ -1601,6 +1604,13 @@ func (app *Application) refreshCostIndices(ctx context.Context) (stored bool, li
 			cachedUntil = t
 		}
 	}
+	_ = app.queries.UpsertGlobalSnapshot(ctx, db.UpsertGlobalSnapshotParams{
+		Kind:        "industry_systems",
+		Payload:     string(body),
+		FetchedAt:   now,
+		CachedUntil: cachedUntil.UTC(),
+		Etag:        header.Get("ETag"),
+	})
 	logging.Infof("worker: cost indices stored (%d rows, fresh until %s)",
 		storedRows, cachedUntil.UTC().Format(time.RFC3339))
 	return true, false

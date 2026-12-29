@@ -60,7 +60,7 @@ const (
 // SwarmWarmKinds are the kinds a dedicated node can warm for others:
 // every shared kind. A structure name needs a character with docking
 // access, so a node only covers it when its operator says so.
-var SwarmWarmKinds = []string{SwarmKindCorporation, SwarmKindAlliance, SwarmKindTypeName, SwarmKindHistory, SwarmKindStructure, SwarmKindContract}
+var SwarmWarmKinds = []string{SwarmKindCorporation, SwarmKindAlliance, SwarmKindTypeName, SwarmKindHistory, SwarmKindStructure, SwarmKindContract, SwarmKindGlobalSnapshot}
 
 // ParseSwarmWarm reads SHARED_CACHE_WARM: "all", or a comma list of
 // shared kinds. Anything else is dropped with a warning.

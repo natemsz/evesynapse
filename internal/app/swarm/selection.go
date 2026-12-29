@@ -10,7 +10,7 @@ func (app *Mod) pullKinds(id string, now time.Time) map[string]bool {
 	c, ok := app.SwarmCover.ByPeer[id]
 	if ok && now.Sub(c.At) < 2*SwarmCoverRefresh {
 		if c.ServesStructures {
-			return map[string]bool{SwarmKindTypeName: true, SwarmKindHistory: true, SwarmKindCorporation: true, SwarmKindAlliance: true, SwarmKindContract: true, SwarmKindStructure: true}
+			return map[string]bool{SwarmKindTypeName: true, SwarmKindHistory: true, SwarmKindCorporation: true, SwarmKindAlliance: true, SwarmKindContract: true, SwarmKindStructure: true, SwarmKindGlobalSnapshot: true}
 		}
 		return c.Kinds
 	}
@@ -36,7 +36,7 @@ func selectPullKeys(all []SwarmPullKey, kinds map[string]bool, round uint64, fre
 		seen[k] = true
 		queues[k.Kind] = append(queues[k.Kind], k)
 	}
-	order := []string{SwarmKindTypeName, SwarmKindContract, SwarmKindCorporation, SwarmKindAlliance, SwarmKindStructure, SwarmKindHistory}
+	order := []string{SwarmKindGlobalSnapshot, SwarmKindTypeName, SwarmKindContract, SwarmKindCorporation, SwarmKindAlliance, SwarmKindStructure, SwarmKindHistory}
 	out := make([]SwarmPullKey, 0, MaxSwarmDemandKeys)
 	take := func(kind string, n int) {
 		q := queues[kind]

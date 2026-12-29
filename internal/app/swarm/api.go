@@ -482,14 +482,10 @@ func (c *SwarmClient) Call(ctx context.Context, method, url string, body, into a
 		}
 		raw = buf.Bytes()
 	}
-	return c.do(ctx, method, url, raw, nil, into)
+	return c.doLimit(ctx, method, url, raw, nil, MaxSwarmBodyBytes, into)
 }
 
-// do sends one already-marshaled body (nil for none) with the
-// bearer header and any extra headers the caller computed over
-// those exact bytes, a pull signature must cover the bytes that
-// go on the wire, so the marshaling happens once, in the caller.
-func (c *SwarmClient) do(ctx context.Context, method, url string, raw []byte, extra map[string]string, into any) error {
+func (c *SwarmClient) doLimit(ctx context.Context, method, url string, raw []byte, extra map[string]string, maxRespBytes int64, into any) error {
 	if !ValidSwarmBaseURL(url) {
 		return fmt.Errorf("swarm: refusing to dial %q (https, or http on loopback, only)", url)
 	}
@@ -517,7 +513,7 @@ func (c *SwarmClient) do(ctx context.Context, method, url string, raw []byte, ex
 	if resp.StatusCode != http.StatusOK {
 		return &SwarmStatusError{Method: method, URL: url, Status: resp.StatusCode}
 	}
-	if err := DecodeSwarmStrict(io.LimitReader(resp.Body, MaxSwarmBodyBytes), into); err != nil {
+	if err := DecodeSwarmStrict(io.LimitReader(resp.Body, maxRespBytes), into); err != nil {
 		return fmt.Errorf("swarm: %s %s: %w", method, url, err)
 	}
 	return nil
@@ -566,7 +562,14 @@ func (c *SwarmClient) pullBatch(ctx context.Context, baseURL string, keys []Swar
 		Fresh   []string           `json:"fresh_history"`
 		Entries []SwarmSignedEntry `json:"entries"`
 	}
-	if err := c.do(ctx, http.MethodPost, strings.TrimSuffix(baseURL, "/")+"/swarm/pull", raw, headers, &body); err != nil {
+	maxResp := int64(MaxSwarmBodyBytes)
+	for _, k := range keys {
+		if k.Kind == SwarmKindGlobalSnapshot {
+			maxResp = MaxSwarmPullResponseBytes
+			break
+		}
+	}
+	if err := c.doLimit(ctx, http.MethodPost, strings.TrimSuffix(baseURL, "/")+"/swarm/pull", raw, headers, maxResp, &body); err != nil {
 		return nil, err
 	}
 	if fresh != nil && len(body.Fresh) <= len(keys) {

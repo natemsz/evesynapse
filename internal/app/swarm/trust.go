@@ -834,6 +834,7 @@ func (app *Mod) swarmCandidates(ctx context.Context) []SwarmPullKey {
 		}
 	}
 
+	keys = append(keys, app.swarmGlobalSnapshotCandidates(ctx, now)...)
 	return keys
 }
 
@@ -1332,6 +1333,8 @@ func (app *Mod) SwarmVerifyAgainstESI(ctx context.Context, allowance module.Budg
 		verdict, stop = app.SwarmVerifyStructure(ctx, allowance, characters, key, payload)
 	case SwarmKindContract:
 		verdict, stop = app.SwarmVerifyContract(ctx, allowance, key, payload)
+	case SwarmKindGlobalSnapshot:
+		verdict, stop = app.SwarmVerifyGlobalSnapshot(ctx, allowance, key, payload)
 	default:
 		return SwarmCheckFail, "", false
 	}

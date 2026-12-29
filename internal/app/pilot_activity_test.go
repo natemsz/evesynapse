@@ -294,16 +294,17 @@ func TestPilotActivityAggregates(t *testing.T) {
 		t.Fatalf("fallback companion attribution = %+v, %v; want corp 98000020, alliance 99000080", fc, err)
 	}
 
-	// UTC boundary day alignment: a kill at 08:00Z on (endDay - 365) is
-	// kept by both GatherPilotActivityKills/DropPilotActivityKillsPastYear
-	// and GetKillEntityStatsRange, while a kill after endDay is excluded.
+	// UTC 365-day inclusive boundary alignment (endDay - 364 .. endDay):
+	// for an Oct 15 2026 endpoint, Oct 15 2025 is excluded (day 366),
+	// Oct 16 2025 08:00Z is included (day 365), and rows after endDay
+	// are excluded by the upper bound.
 	const boundPilot = int64(92000014)
 	if err := q.ClaimPilotActivityProfile(ctx, db.ClaimPilotActivityProfileParams{CharacterID: boundPilot, UpdatedAt: time.Now().UTC()}); err != nil {
 		t.Fatal(err)
 	}
 	exec(`INSERT INTO kills (killmail_id, killmail_time, system_id, victim_character_id, ship_type_id, attacker_count, source, public, npc, ingested_at) VALUES
-		(401, '2025-10-14T23:59:00Z', 30000142, 92000060, 587, 1, 'zkill', true, false, now()),
-		(402, '2025-10-15T08:00:00Z', 30000142, 92000061, 587, 1, 'zkill', true, false, now()),
+		(401, '2025-10-15T23:59:00Z', 30000142, 92000060, 587, 1, 'zkill', true, false, now()),
+		(402, '2025-10-16T08:00:00Z', 30000142, 92000061, 587, 1, 'zkill', true, false, now()),
 		(403, '2026-10-15T12:00:00Z', 30000142, 92000062, 587, 1, 'zkill', true, false, now())`)
 	exec(`INSERT INTO kill_attackers (killmail_id, seq, character_id, ship_type_id, final_blow) VALUES
 		(401, 0, 92000014, 587, true),
@@ -314,11 +315,11 @@ func TestPilotActivityAggregates(t *testing.T) {
 	}
 	bp, err := q.GetPilotActivityProfile(ctx, boundPilot)
 	if err != nil || bp.Kills != 2 {
-		t.Fatalf("UTC boundary day gather: kills = %d (err %v), want 2 (2025-10-15 08:00Z + 2026-10-15 12:00Z)", bp.Kills, err)
+		t.Fatalf("UTC 365-day gather: kills = %d (err %v), want 2 (2025-10-16 08:00Z + 2026-10-15 12:00Z)", bp.Kills, err)
 	}
 	exec(`INSERT INTO kill_entity_daily (day, kind, entity_id, kills, isk_killed) VALUES
-		('2025-10-14', 'character', 92000014, 1, 100),
-		('2025-10-15', 'character', 92000014, 1, 200),
+		('2025-10-15', 'character', 92000014, 1, 100),
+		('2025-10-16', 'character', 92000014, 1, 200),
 		('2026-10-15', 'character', 92000014, 1, 300),
 		('2026-10-20', 'character', 92000014, 5, 9999)`)
 	bEnd := time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC)
@@ -326,6 +327,32 @@ func TestPilotActivityAggregates(t *testing.T) {
 		Kind: "character", EntityID: boundPilot, Since: pilotActivityWindowStart(bEnd), Until: bEnd,
 	})
 	if err != nil || bst.Kills != 2 || bst.IskKilled != 500 {
-		t.Fatalf("GetKillEntityStatsRange = %+v, %v; want 2 kills, 500 ISK (bounded by endDay)", bst, err)
+		t.Fatalf("GetKillEntityStatsRange = %+v, %v; want 2 kills, 500 ISK (Oct 16 2025..Oct 15 2026)", bst, err)
+	}
+
+	// Leap-day window: for a 2025-02-28 endpoint, 2024-02-29 is day 366
+	// (excluded) and 2024-03-01 is day 365 (included).
+	const leapPilot = int64(92000015)
+	if err := q.ClaimPilotActivityProfile(ctx, db.ClaimPilotActivityProfileParams{CharacterID: leapPilot, UpdatedAt: time.Now().UTC()}); err != nil {
+		t.Fatal(err)
+	}
+	exec(`INSERT INTO kills (killmail_id, killmail_time, system_id, victim_character_id, ship_type_id, attacker_count, source, public, npc, ingested_at) VALUES
+		(411, '2024-02-29T23:59:00Z', 30000142, 92000070, 587, 1, 'zkill', true, false, now()),
+		(412, '2024-03-01T00:01:00Z', 30000142, 92000071, 587, 1, 'zkill', true, false, now()),
+		(413, '2025-02-28T12:00:00Z', 30000142, 92000072, 587, 1, 'zkill', true, false, now())`)
+	exec(`INSERT INTO kill_attackers (killmail_id, seq, character_id, ship_type_id, final_blow) VALUES
+		(411, 0, 92000015, 587, true),
+		(412, 0, 92000015, 587, true),
+		(413, 0, 92000015, 587, true)`)
+	if err := app.recountPilotActivity(ctx, leapPilot, true); err != nil {
+		t.Fatalf("recount leapPilot: %v", err)
+	}
+	lp, err := q.GetPilotActivityProfile(ctx, leapPilot)
+	if err != nil || lp.Kills != 2 {
+		t.Fatalf("leap-day gather: kills = %d (err %v), want 2 (2024-03-01 + 2025-02-28)", lp.Kills, err)
+	}
+	leapEnd := time.Date(2025, 2, 28, 12, 0, 0, 0, time.UTC)
+	if got := pilotActivityWindowStart(leapEnd); !got.Equal(time.Date(2024, 3, 1, 0, 0, 0, 0, time.UTC)) {
+		t.Fatalf("pilotActivityWindowStart(2025-02-28) = %s, want 2024-03-01", got)
 	}
 }

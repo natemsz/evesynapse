@@ -446,11 +446,30 @@ WHERE kind = sqlc.arg(kind)::text AND entity_id = sqlc.arg(entity_id)::bigint
 ORDER BY biggest_value DESC
 LIMIT 1;
 
+-- name: GetKillEntityBiggestRange :one
+SELECT biggest_killmail_id FROM kill_entity_daily
+WHERE kind = sqlc.arg(kind)::text AND entity_id = sqlc.arg(entity_id)::bigint
+  AND day >= (sqlc.arg(since)::timestamptz AT TIME ZONE 'UTC')::date
+  AND day <= (sqlc.arg(until)::timestamptz AT TIME ZONE 'UTC')::date
+  AND biggest_killmail_id > 0
+ORDER BY biggest_value DESC
+LIMIT 1;
+
 -- name: ListKillEntityTopShips :many
 SELECT ship_type_id, COALESCE(SUM(flown), 0)::bigint AS flown, COALESCE(SUM(lost), 0)::bigint AS lost
 FROM kill_entity_daily_ships
 WHERE kind = sqlc.arg(kind)::text AND entity_id = sqlc.arg(entity_id)::bigint
   AND day >= (sqlc.arg(since)::timestamptz)::date
+GROUP BY ship_type_id
+ORDER BY flown DESC, lost DESC, ship_type_id
+LIMIT sqlc.arg(max_rows)::bigint;
+
+-- name: ListKillEntityTopShipsRange :many
+SELECT ship_type_id, COALESCE(SUM(flown), 0)::bigint AS flown, COALESCE(SUM(lost), 0)::bigint AS lost
+FROM kill_entity_daily_ships
+WHERE kind = sqlc.arg(kind)::text AND entity_id = sqlc.arg(entity_id)::bigint
+  AND day >= (sqlc.arg(since)::timestamptz AT TIME ZONE 'UTC')::date
+  AND day <= (sqlc.arg(until)::timestamptz AT TIME ZONE 'UTC')::date
 GROUP BY ship_type_id
 ORDER BY flown DESC, lost DESC, ship_type_id
 LIMIT sqlc.arg(max_rows)::bigint;
@@ -464,11 +483,32 @@ GROUP BY ship_type_id
 ORDER BY lost DESC, ship_type_id
 LIMIT sqlc.arg(max_rows)::bigint;
 
+-- name: ListKillEntityShipsLostRange :many
+SELECT ship_type_id, COALESCE(SUM(lost), 0)::bigint AS lost
+FROM kill_entity_daily_ships
+WHERE kind = sqlc.arg(kind)::text AND entity_id = sqlc.arg(entity_id)::bigint
+  AND day >= (sqlc.arg(since)::timestamptz AT TIME ZONE 'UTC')::date
+  AND day <= (sqlc.arg(until)::timestamptz AT TIME ZONE 'UTC')::date
+  AND lost > 0
+GROUP BY ship_type_id
+ORDER BY lost DESC, ship_type_id
+LIMIT sqlc.arg(max_rows)::bigint;
+
 -- name: ListKillEntityTopSystems :many
 SELECT system_id, COALESCE(SUM(events), 0)::bigint AS n
 FROM kill_entity_daily_systems
 WHERE kind = sqlc.arg(kind)::text AND entity_id = sqlc.arg(entity_id)::bigint
   AND day >= (sqlc.arg(since)::timestamptz)::date
+GROUP BY system_id
+ORDER BY n DESC, system_id
+LIMIT sqlc.arg(max_rows)::bigint;
+
+-- name: ListKillEntityTopSystemsRange :many
+SELECT system_id, COALESCE(SUM(events), 0)::bigint AS n
+FROM kill_entity_daily_systems
+WHERE kind = sqlc.arg(kind)::text AND entity_id = sqlc.arg(entity_id)::bigint
+  AND day >= (sqlc.arg(since)::timestamptz AT TIME ZONE 'UTC')::date
+  AND day <= (sqlc.arg(until)::timestamptz AT TIME ZONE 'UTC')::date
 GROUP BY system_id
 ORDER BY n DESC, system_id
 LIMIT sqlc.arg(max_rows)::bigint;

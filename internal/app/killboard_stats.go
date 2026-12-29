@@ -321,9 +321,18 @@ func (app *Application) refreshKillboardHeadline(ctx context.Context) {
 }
 
 // killEntityBiggest reads an entity's most valuable kill in a
-// window from the stored daily aggregates.
-func (app *Application) killEntityBiggest(ctx context.Context, names *killNames, kind string, id int64, since time.Time) *killRow {
-	big, err := app.queries.GetKillEntityBiggest(ctx, db.GetKillEntityBiggestParams{Kind: kind, EntityID: id, Since: since})
+// window from the stored daily aggregates. When until is non-zero,
+// both ends of the UTC date range are bounded.
+func (app *Application) killEntityBiggest(ctx context.Context, names *killNames, kind string, id int64, since, until time.Time) *killRow {
+	var (
+		big int64
+		err error
+	)
+	if !until.IsZero() {
+		big, err = app.queries.GetKillEntityBiggestRange(ctx, db.GetKillEntityBiggestRangeParams{Kind: kind, EntityID: id, Since: since, Until: until})
+	} else {
+		big, err = app.queries.GetKillEntityBiggest(ctx, db.GetKillEntityBiggestParams{Kind: kind, EntityID: id, Since: since})
+	}
 	if err != nil || big <= 0 {
 		return nil
 	}
@@ -335,9 +344,32 @@ func (app *Application) killEntityBiggest(ctx context.Context, names *killNames,
 }
 
 // killEntityTop reads an entity's top ships flown, ships lost and
-// systems from the stored daily aggregates.
-func (app *Application) killEntityTop(ctx context.Context, names *killNames, kind string, id int64, since time.Time) killboardTop {
+// systems from the stored daily aggregates. When until is non-zero,
+// both ends of the UTC date range are bounded.
+func (app *Application) killEntityTop(ctx context.Context, names *killNames, kind string, id int64, since, until time.Time) killboardTop {
 	var top killboardTop
+	if !until.IsZero() {
+		if rows, err := app.queries.ListKillEntityTopShipsRange(ctx, db.ListKillEntityTopShipsRangeParams{Kind: kind, EntityID: id, Since: since, Until: until, MaxRows: 8}); err == nil {
+			for _, r := range rows {
+				if r.Flown > 0 {
+					top.TopShips = append(top.TopShips, killTopRow{ID: r.ShipTypeID, Name: names.typeName(r.ShipTypeID), Count: r.Flown})
+				}
+			}
+		}
+		if rows, err := app.queries.ListKillEntityShipsLostRange(ctx, db.ListKillEntityShipsLostRangeParams{Kind: kind, EntityID: id, Since: since, Until: until, MaxRows: 8}); err == nil {
+			for _, r := range rows {
+				top.Ships = append(top.Ships, killTopRow{ID: r.ShipTypeID, Name: names.typeName(r.ShipTypeID), Count: r.Lost})
+			}
+		}
+		if rows, err := app.queries.ListKillEntityTopSystemsRange(ctx, db.ListKillEntityTopSystemsRangeParams{Kind: kind, EntityID: id, Since: since, Until: until, MaxRows: 8}); err == nil {
+			for _, r := range rows {
+				s := names.system(r.SystemID)
+				sec, tier := secRound(s.Security)
+				top.Systems = append(top.Systems, killTopRow{ID: r.SystemID, Name: s.Name, Count: r.N, Note: sec, Tier: tier})
+			}
+		}
+		return top
+	}
 	if rows, err := app.queries.ListKillEntityTopShips(ctx, db.ListKillEntityTopShipsParams{Kind: kind, EntityID: id, Since: since, MaxRows: 8}); err == nil {
 		for _, r := range rows {
 			if r.Flown > 0 {

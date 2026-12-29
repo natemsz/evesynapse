@@ -44,9 +44,10 @@ const (
 	pilotReportsWindow = 7 * 24 * time.Hour
 	watchSeenWindow    = 48 * time.Hour
 	maxWatchPerChannel = 500
-	// "Flies with" counts a pilot's newest kills only, and pilot.html
-	// says how many.
-	pilotCompanionKills = 200
+	// "Flies with" counts a pilot's newest 500 kills in their rolling
+	// 365-day window (matching CountPilotCompanions), and pilot.html
+	// and look.html disclose the 500-kill cap beside the heading.
+	pilotCompanionKills = 500
 )
 
 type pilotCount struct {
@@ -255,14 +256,14 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 			v.Uncounted = true
 			logging.Warnf("pilot intel %d: stats: %v", id, err)
 		}
-		if rows, err := app.queries.ListKillEntityTopShips(ctx, db.ListKillEntityTopShipsParams{Kind: "character", EntityID: id, Since: since, MaxRows: 8}); err == nil && len(rows) > 0 {
+		if rows, err := app.queries.ListKillEntityTopShipsRange(ctx, db.ListKillEntityTopShipsRangeParams{Kind: "character", EntityID: id, Since: since, Until: endAt, MaxRows: 8}); err == nil && len(rows) > 0 {
 			for _, r := range rows {
 				if r.Flown > 0 {
 					v.Ships = append(v.Ships, pilotCount{ID: r.ShipTypeID, Name: names.typeName(r.ShipTypeID), N: r.Flown, Pct: pctOf(r.Flown, rows[0].Flown)})
 				}
 			}
 		}
-		if rows, err := app.queries.ListKillEntityTopSystems(ctx, db.ListKillEntityTopSystemsParams{Kind: "character", EntityID: id, Since: since, MaxRows: 8}); err == nil && len(rows) > 0 {
+		if rows, err := app.queries.ListKillEntityTopSystemsRange(ctx, db.ListKillEntityTopSystemsRangeParams{Kind: "character", EntityID: id, Since: since, Until: endAt, MaxRows: 8}); err == nil && len(rows) > 0 {
 			for _, r := range rows {
 				sys := names.system(r.SystemID)
 				c := pilotCount{ID: r.SystemID, Name: sys.Name, N: r.N, Pct: pctOf(r.N, rows[0].N)}

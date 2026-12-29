@@ -624,8 +624,8 @@ func (app *Application) killboardScopedHeadline(ctx context.Context, names *kill
 			if s.IskKilled > 0 {
 				st.ISKDestroyed = humanize.ISKCompact(s.IskKilled)
 			}
-			st.Biggest = app.killEntityBiggest(ctx, names, kind, id, yearSince)
-			return st, app.killEntityTop(ctx, names, kind, id, yearSince)
+			st.Biggest = app.killEntityBiggest(ctx, names, kind, id, yearSince, endAt)
+			return st, app.killEntityTop(ctx, names, kind, id, yearSince, endAt)
 		}
 	}
 	if s, err := app.queries.GetKillEntityStats(ctx, db.GetKillEntityStatsParams{Kind: kind, EntityID: id, Since: since}); err == nil {
@@ -643,8 +643,8 @@ func (app *Application) killboardScopedHeadline(ctx context.Context, names *kill
 	} else if s.Complete {
 		st.EverKills, st.EverLosses, st.EverISK = esi.FormatInt(s.Kills), esi.FormatInt(s.Losses), humanize.ISKCompact(s.IskKilled)
 	}
-	st.Biggest = app.killEntityBiggest(ctx, names, kind, id, since)
-	return st, app.killEntityTop(ctx, names, kind, id, since)
+	st.Biggest = app.killEntityBiggest(ctx, names, kind, id, since, time.Time{})
+	return st, app.killEntityTop(ctx, names, kind, id, since, time.Time{})
 }
 
 // --- One kill ---

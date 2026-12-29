@@ -50,7 +50,7 @@ WITH mine AS (
     WHERE a.character_id = sqlc.arg(character_id) AND a.character_id > 0 AND k.public AND NOT k.npc
       AND k.killmail_time >= sqlc.arg(since)::timestamptz
       AND k.killmail_time <= sqlc.arg(until)::timestamptz
-    ORDER BY a.killmail_id DESC
+    ORDER BY k.killmail_time DESC, a.killmail_id DESC
     LIMIT sqlc.arg(max_kills)::int
 ), top AS (
     SELECT o.character_id, COUNT(DISTINCT o.killmail_id)::bigint AS n
@@ -181,7 +181,7 @@ WITH latest AS (
          ORDER BY a.character_id, a.killmail_id DESC LIMIT 1)
     ) u
 ), cutoff AS (
-    SELECT (date_trunc('day', t AT TIME ZONE 'UTC') - INTERVAL '365 days') AT TIME ZONE 'UTC' AS since
+    SELECT (date_trunc('day', t AT TIME ZONE 'UTC') - INTERVAL '364 days') AT TIME ZONE 'UTC' AS since
     FROM latest WHERE t IS NOT NULL
 ), ids AS (
     SELECT k.killmail_id FROM kills k, cutoff c
@@ -214,7 +214,7 @@ SELECT character_id FROM pilot_activity_profiles WHERE character_id = sqlc.arg(c
 -- name: DropPilotActivityKillsPastYear :exec
 DELETE FROM pilot_activity_kills d
 WHERE d.character_id = sqlc.arg(character_id) AND d.killmail_time < (
-    SELECT (date_trunc('day', MAX(l.killmail_time) AT TIME ZONE 'UTC') - INTERVAL '365 days') AT TIME ZONE 'UTC'
+    SELECT (date_trunc('day', MAX(l.killmail_time) AT TIME ZONE 'UTC') - INTERVAL '364 days') AT TIME ZONE 'UTC'
     FROM pilot_activity_kills l WHERE l.character_id = sqlc.arg(character_id)
 );
 

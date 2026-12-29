@@ -256,7 +256,7 @@ func (q *Queries) CountPilotCompanions(ctx context.Context, arg CountPilotCompan
 const dropPilotActivityKillsPastYear = `-- name: DropPilotActivityKillsPastYear :exec
 DELETE FROM pilot_activity_kills d
 WHERE d.character_id = $1 AND d.killmail_time < (
-    SELECT (date_trunc('day', MAX(l.killmail_time) AT TIME ZONE 'UTC') - INTERVAL '365 days') AT TIME ZONE 'UTC'
+    SELECT (date_trunc('day', MAX(l.killmail_time) AT TIME ZONE 'UTC') - INTERVAL '364 days') AT TIME ZONE 'UTC'
     FROM pilot_activity_kills l WHERE l.character_id = $1
 )
 `
@@ -278,7 +278,7 @@ WITH latest AS (
          ORDER BY a.character_id, a.killmail_id DESC LIMIT 1)
     ) u
 ), cutoff AS (
-    SELECT (date_trunc('day', t AT TIME ZONE 'UTC') - INTERVAL '365 days') AT TIME ZONE 'UTC' AS since
+    SELECT (date_trunc('day', t AT TIME ZONE 'UTC') - INTERVAL '364 days') AT TIME ZONE 'UTC' AS since
     FROM latest WHERE t IS NOT NULL
 ), ids AS (
     SELECT k.killmail_id FROM kills k, cutoff c
@@ -561,7 +561,7 @@ WITH mine AS (
     WHERE a.character_id = $1 AND a.character_id > 0 AND k.public AND NOT k.npc
       AND k.killmail_time >= $2::timestamptz
       AND k.killmail_time <= $3::timestamptz
-    ORDER BY a.killmail_id DESC
+    ORDER BY k.killmail_time DESC, a.killmail_id DESC
     LIMIT $4::int
 ), top AS (
     SELECT o.character_id, COUNT(DISTINCT o.killmail_id)::bigint AS n

@@ -412,13 +412,13 @@ func pilotPartOf(characterID int64, km killmailFull) (pilotKillPart, bool) {
 	return p, p.Victim || p.Attacker
 }
 
-// pilotActivityWindowStart returns the UTC midnight 365 calendar days
-// before endAt's UTC date, matching the SQL boundary used by
-// GatherPilotActivityKills, DropPilotActivityKillsPastYear, and
-// GetKillEntityStatsRange.
+// pilotActivityWindowStart returns the UTC midnight 364 calendar days
+// before endAt's UTC date so the inclusive range [start .. endDay] covers
+// exactly 365 UTC calendar dates, matching GatherPilotActivityKills,
+// DropPilotActivityKillsPastYear, and GetKillEntityStatsRange.
 func pilotActivityWindowStart(endAt time.Time) time.Time {
 	u := endAt.UTC()
-	return time.Date(u.Year(), u.Month(), u.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -365)
+	return time.Date(u.Year(), u.Month(), u.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -364)
 }
 
 // killHasPlayerAttacker reports whether at least one attacker on km is

@@ -180,44 +180,43 @@ func pctOf(n, top int64) int {
 // totals. kills and losses are what their activity profile counted; until
 // the archive's figures are loaded either count can reach further back, and
 // the higher one stands.
-func (app *Application) pilotAllTimeStats(ctx context.Context, id, kills, losses int64) (db.GetKillEntityAllTimeRow, error) {
-	st, err := app.queries.GetKillEntityAllTime(ctx, db.GetKillEntityAllTimeParams{Kind: "character", EntityID: id})
+// pilotYearStats reads a pilot's rolling 365-day totals from the
+// stored daily aggregates, ending at endAt (their own latest kill or
+// loss on record). kills and losses are what their activity profile
+// counted over the same year; the higher figure stands if the daily
+// table lags behind.
+func (app *Application) pilotYearStats(ctx context.Context, id int64, endAt time.Time, kills, losses int64) (db.GetKillEntityStatsRow, error) {
+	if endAt.IsZero() {
+		endAt = time.Now().UTC()
+	}
+	since := endAt.Add(-pilotActivityWindow)
+	st, err := app.queries.GetKillEntityStats(ctx, db.GetKillEntityStatsParams{Kind: "character", EntityID: id, Since: since})
 	st.Kills, st.Losses = max(st.Kills, kills), max(st.Losses, losses)
 	return st, err
 }
 
 func (app *Application) loadPilotIntel(ctx context.Context, id int64, name string) *pilotIntelView {
 	v := &pilotIntelView{CharacterID: id, Name: name}
-	now := time.Now()
-	since := now.Add(-pilotIntelWindow)
+	now := time.Now().UTC()
 	names := app.newKillNames(ctx)
 	if v.Name == "" {
 		v.Name = names.character(id)
 	}
-	// The stored profile first: when it backs the page, its
-	// aggregates replace the 90-day ones below, so computing
-	// those only to throw them away is waste on every view of
-	// a profiled pilot.
+	// Stored activity profile first: when it backs the page, its
+	// rolling 365-day aggregates take the place of the unprofiled
+	// daily queries below.
 	act := app.loadPilotActivity(ctx, id, names, now)
 	profileBacked := act != nil && act.Any
-	if !profileBacked {
-		if st, err := app.queries.GetKillEntityStats(ctx, db.GetKillEntityStatsParams{Kind: "character", EntityID: id, Since: since}); err == nil {
-			v.Kills, v.Solo, v.Losses = st.Kills, st.Solo, st.Losses
-			v.setISK(st.IskKilled, st.IskLost)
-			v.Lately = killsAndLosses(st.Kills, st.Losses)
-		} else {
-			v.Uncounted = true
-			logging.Warnf("pilot intel %d: stats: %v", id, err)
-		}
-		if st, err := app.pilotAllTimeStats(ctx, id, 0, 0); err == nil && st.Complete && st.Kills+st.Losses > 0 {
-			v.Ever = killsAndLosses(st.Kills, st.Losses)
-		}
-	}
+
 	historyRead := app.pilotHistoryRead(ctx, id)
+	var recentLatest time.Time
 	if rows, err := app.queries.ListPilotRecentKills(ctx, db.ListPilotRecentKillsParams{CharacterID: id, MaxRows: 10}); err == nil {
 		for _, r := range rows {
 			if !historyRead && r.KillmailTime.Before(everyKillSince) {
 				break
+			}
+			if recentLatest.IsZero() {
+				recentLatest = r.KillmailTime.UTC()
 			}
 			sys := names.system(r.SystemID)
 			k := pilotKill{KillmailID: r.KillmailID, Lost: r.Lost, SystemID: r.SystemID, ShipTypeID: r.ShipTypeID, Ship: names.typeName(r.ShipTypeID),
@@ -236,7 +235,27 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 			v.LastSeen = &last
 		}
 	}
+
+	// The rolling 365-day window ends at the pilot's own latest kill or
+	// loss on record, not today, so a pilot who took a break keeps their
+	// most recent active year.
+	endAt := now
+	if profileBacked && !act.LastActiveAt.IsZero() {
+		endAt = act.LastActiveAt
+	} else if !recentLatest.IsZero() {
+		endAt = recentLatest
+	}
+	since := endAt.Add(-pilotActivityWindow)
+
 	if !profileBacked {
+		if st, err := app.queries.GetKillEntityStats(ctx, db.GetKillEntityStatsParams{Kind: "character", EntityID: id, Since: since}); err == nil {
+			v.Kills, v.Solo, v.Losses = st.Kills, st.Solo, st.Losses
+			v.setISK(st.IskKilled, st.IskLost)
+			v.Lately = killsAndLosses(st.Kills, st.Losses)
+		} else {
+			v.Uncounted = true
+			logging.Warnf("pilot intel %d: stats: %v", id, err)
+		}
 		if rows, err := app.queries.ListKillEntityTopShips(ctx, db.ListKillEntityTopShipsParams{Kind: "character", EntityID: id, Since: since, MaxRows: 8}); err == nil && len(rows) > 0 {
 			for _, r := range rows {
 				if r.Flown > 0 {
@@ -253,18 +272,23 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 			}
 		}
 	}
-	if rows, err := app.queries.ListPilotCompanions(ctx, db.ListPilotCompanionsParams{CharacterID: id, Since: since, MaxKills: pilotCompanionKills}); err == nil {
+	if profileBacked && act.HasCompanions {
+		if rows, err := app.queries.ListPilotActivityCompanions(ctx, id); err == nil {
+			for _, r := range rows {
+				v.Companions = append(v.Companions, pilotCompanion{ID: r.CompanionID, Name: names.character(r.CompanionID), N: r.Kills,
+					CorpID: r.CorporationID, CorpName: names.corp(r.CorporationID), AllianceID: r.AllianceID, AllianceName: names.alliance(r.AllianceID)})
+			}
+		} else {
+			logging.Warnf("pilot intel %d: companions: %v", id, err)
+		}
+	} else if rows, err := app.queries.ListPilotCompanions(ctx, db.ListPilotCompanionsParams{CharacterID: id, Since: since, MaxKills: pilotCompanionKills}); err == nil {
 		for _, r := range rows {
 			v.Companions = append(v.Companions, pilotCompanion{ID: r.CharacterID, Name: names.character(r.CharacterID), N: r.N,
 				CorpID: r.CorporationID, CorpName: names.corp(r.CorporationID), AllianceID: r.AllianceID, AllianceName: names.alliance(r.AllianceID)})
 		}
 	}
-	// The stored profile, when the pilot has one with a record: its
-	// aggregates are kept current at ingest and take the place of the
-	// 90-day read above, and the counts are the pilot's whole record.
-	// The latest kills and the companions stay board reads either way.
 	if profileBacked {
-		st, err := app.pilotAllTimeStats(ctx, id, act.Kills, act.Losses)
+		st, err := app.pilotYearStats(ctx, id, endAt, act.Kills, act.Losses)
 		if err != nil {
 			logging.Warnf("pilot intel %d: stats: %v", id, err)
 		}

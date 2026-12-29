@@ -200,7 +200,11 @@ func (app *Application) pilotCardJob(ctx context.Context, id int64) (cardJob, bo
 	case err == nil:
 		data += "|profile:" + prof.UpdatedAt.UTC().Format(time.RFC3339Nano)
 		if prof.Kills+prof.Losses > 0 {
-			st, err := app.pilotAllTimeStats(ctx, id, prof.Kills, prof.Losses)
+			endAt := time.Now().UTC()
+			if prof.LastActiveAt.Valid {
+				endAt = prof.LastActiveAt.Time.UTC()
+			}
+			st, err := app.pilotYearStats(ctx, id, endAt, prof.Kills, prof.Losses)
 			if err != nil {
 				logging.Warnf("pilot card %d: stats: %v", id, err)
 			}

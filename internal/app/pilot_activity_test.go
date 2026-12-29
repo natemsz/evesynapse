@@ -197,6 +197,7 @@ func TestPilotActivityAggregates(t *testing.T) {
 		t.Fatal(err)
 	}
 	app.maintainPilotActivity(ctx, raw)
+	app.mendPilotActivity(ctx)
 	if gp, err := q.GetPilotActivityProfile(ctx, gangMember); err != nil || gp.Kills != 1 || gp.GangTotal != 5 {
 		t.Fatalf("gang member after the stream fold: %+v, %v; want 1 kill in a gang of 5", gp, err)
 	}
@@ -223,5 +224,23 @@ func TestPilotActivityAggregates(t *testing.T) {
 	}
 	if gp, err := q.GetPilotActivityProfile(ctx, gangMember); err != nil || gp.Kills != 1 {
 		t.Fatalf("gang member after the mend: %+v, %v; want the stream's kill counted once", gp, err)
+	}
+
+	// Stored companions and the rolling 365-day window ending at the
+	// pilot's own latest kill: a kill 368 days earlier is dropped when
+	// recounted, while kills within 365 days of their latest kill stay.
+	comps, err := q.ListPilotActivityCompanions(ctx, missed)
+	if err != nil || len(comps) != 4 {
+		t.Fatalf("stored companions for mended pilot: %+v, %v; want 4 co-attackers", comps, err)
+	}
+	oldKill := pilotKillPart{
+		KillmailID: 99, Time: time.Date(2025, 10, 19, 12, 0, 0, 0, time.UTC),
+		SystemID: 30000142, Attacker: true, AttackerShip: 587, FinalBlow: true, Gang: 2,
+	}
+	if _, err := app.applyPilotPart(ctx, pilot, oldKill, false); err != nil {
+		t.Fatal(err)
+	}
+	if prof, err := q.GetPilotActivityProfile(ctx, pilot); err != nil || prof.Kills != 2 || prof.Losses != 1 {
+		t.Fatalf("rolling 365d window kept kill older than 365d before latest: %+v, %v; want 2 kills, 1 loss", prof, err)
 	}
 }

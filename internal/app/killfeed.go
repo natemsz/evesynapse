@@ -689,9 +689,8 @@ func (app *Application) killboardMaintenance(ctx context.Context) {
 	// restart does not make it due (killPruneDue).
 	if app.killPruneDue(ctx, time.Now()) {
 		before := time.Now().UTC().Add(-killDetailRetention)
-		d, a, l, err1 := app.pruneKillDetail(ctx, before)
-		_, err2 := app.queries.PrunePilotActivityApplied(ctx, before)
-		if err := errors.Join(err1, err2); err != nil {
+		d, a, l, err := app.pruneKillDetail(ctx, before)
+		if err != nil {
 			logging.Errorf("killboard: prune: %v", err)
 		} else if d+a+l > 0 {
 			logging.Infof("killboard: pruned %d killmails, %d attacker rows and %d priced lines past two years", d, a, l)

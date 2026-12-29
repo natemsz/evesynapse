@@ -609,9 +609,14 @@ func (app *Application) killboardScopedHeadline(ctx context.Context, names *kill
 	st := killboardStats{Scoped: true, ScopeNote: "last 90 days"}
 	if kind == "character" {
 		if act := app.loadPilotActivity(ctx, id, names, now); act != nil && act.Any {
-			st.ScopeNote = "every recorded kill and loss"
+			st.ScopeNote = "last 365 days on record"
 			st.ScopeUpdatedAgo = act.UpdatedAgo
-			s, err := app.pilotAllTimeStats(ctx, id, act.Kills, act.Losses)
+			endAt := act.LastActiveAt
+			if endAt.IsZero() {
+				endAt = now
+			}
+			yearSince := endAt.Add(-pilotActivityWindow)
+			s, err := app.pilotYearStats(ctx, id, endAt, act.Kills, act.Losses)
 			if err != nil {
 				logging.Warnf("killboard scoped %s %d: stats: %v", kind, id, err)
 			}
@@ -619,8 +624,8 @@ func (app *Application) killboardScopedHeadline(ctx context.Context, names *kill
 			if s.IskKilled > 0 {
 				st.ISKDestroyed = humanize.ISKCompact(s.IskKilled)
 			}
-			st.Biggest = app.killEntityBiggest(ctx, names, kind, id, time.Unix(0, 0).UTC())
-			return st, app.killEntityTop(ctx, names, kind, id, time.Unix(0, 0).UTC())
+			st.Biggest = app.killEntityBiggest(ctx, names, kind, id, yearSince)
+			return st, app.killEntityTop(ctx, names, kind, id, yearSince)
 		}
 	}
 	if s, err := app.queries.GetKillEntityStats(ctx, db.GetKillEntityStatsParams{Kind: kind, EntityID: id, Since: since}); err == nil {

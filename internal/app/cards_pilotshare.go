@@ -152,7 +152,11 @@ func (app *Application) pilotSheetJob(ctx context.Context, id int64, theme, visi
 	switch {
 	case err == nil && prof.Kills+prof.Losses > 0:
 		data += "|profile:" + prof.UpdatedAt.UTC().Format(time.RFC3339Nano)
-		st, stErr := app.pilotAllTimeStats(ctx, id, prof.Kills, prof.Losses)
+		endAt := now.UTC()
+		if prof.LastActiveAt.Valid {
+			endAt = prof.LastActiveAt.Time.UTC()
+		}
+		st, stErr := app.pilotYearStats(ctx, id, endAt, prof.Kills, prof.Losses)
 		if stErr != nil {
 			logging.Warnf("pilot sheet %d: stats: %v", id, stErr)
 		}

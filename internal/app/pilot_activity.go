@@ -74,6 +74,10 @@ import (
 )
 
 const (
+	// pilotActivityWindow is the rolling window a pilot's activity
+	// stats cover: the 365 days ending at their own latest kill or
+	// loss on record.
+	pilotActivityWindow = 365 * 24 * time.Hour
 	// The backfill queue's depth: readings offer pilots faster
 	// than one worker at the API's pace can ever take them, and a
 	// dropped offer costs nothing (the next reading repeats it).
@@ -264,13 +268,19 @@ func (app *Application) backfillPilot(ctx context.Context, client *http.Client, 
 				}
 			}
 			if !restoring {
-				if _, err := app.applyPilotKill(ctx, id, e.killmailFull, false); err != nil {
-					logging.Warnf("pilot activity: fold kill %d for pilot %d: %v", e.KillmailID, id, err)
+				if _, err := app.addPilotKill(ctx, id, e.killmailFull); err != nil {
+					logging.Warnf("pilot activity: store kill %d for pilot %d: %v", e.KillmailID, id, err)
 				}
 			}
 		}
 		if len(entries) < pilotBackfillPageSize {
 			break
+		}
+	}
+	if !restoring {
+		if err := app.recountPilotActivity(ctx, id, false); err != nil {
+			logging.Warnf("pilot activity: recount pilot %d: %v", id, err)
+			return
 		}
 	}
 	if err := app.queries.MarkPilotActivityBackfilled(ctx, db.MarkPilotActivityBackfilledParams{
@@ -407,89 +417,100 @@ func pilotPartOf(characterID int64, km killmailFull) (pilotKillPart, bool) {
 // The (kill, pilot) marker is written in the same transaction, so no
 // writer counts a kill twice. requireProfile limits the fold to a
 // pilot who already has a profile.
-func (app *Application) applyPilotPart(ctx context.Context, characterID int64, p pilotKillPart, requireProfile bool) (bool, error) {
+// addPilotKill stores one pilot's part in one killmail in
+// pilot_activity_kills and marks their profile for recount. It
+// reports whether the kill was newly stored.
+func (app *Application) addPilotKill(ctx context.Context, characterID int64, km killmailFull) (bool, error) {
+	part, ok := pilotPartOf(characterID, km)
+	if !ok {
+		return false, nil
+	}
+	return app.addPilotPart(ctx, characterID, part)
+}
+
+// addPilotPart stores one pilot's part in one kill in
+// pilot_activity_kills (only if the pilot has a profile and the
+// kill is not already stored) and flags the profile for recount.
+func (app *Application) addPilotPart(ctx context.Context, characterID int64, p pilotKillPart) (bool, error) {
 	if characterID <= 0 || p.KillmailID <= 0 || p.Time.IsZero() || (!p.Victim && !p.Attacker) {
 		return false, nil
 	}
-	if requireProfile {
-		// Most pilots have no profile: check before opening
-		// the transaction, so the common case costs one
-		// indexed lookup instead of a tx that rolls back.
-		if _, err := app.queries.GetPilotActivityProfile(ctx, characterID); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return false, nil
-			}
-			return false, err
+	n, err := app.queries.AddPilotActivityKill(ctx, db.AddPilotActivityKillParams{
+		KillmailID:   p.KillmailID,
+		KillmailTime: p.Time.UTC(),
+		SystemID:     p.SystemID,
+		Gang:         int64(p.Gang),
+		CharacterIds: []int64{characterID},
+		Attackers:    []bool{p.Attacker},
+		ShipsFlown:   []int64{p.AttackerShip},
+		FinalBlows:   []bool{p.FinalBlow},
+		Victims:      []bool{p.Victim},
+		ShipsLost:    []int64{p.VictimShip},
+	})
+	return n > 0, err
+}
+
+// recountPilotActivity trims a pilot's stored activity kills to the
+// 365 days ending at their own latest kill or loss on record and
+// rebuilds their ships, systems, hours, profile summary and
+// companions in one transaction. When gather is true, stored public
+// non-NPC kills from the killboard are gathered first.
+func (app *Application) recountPilotActivity(ctx context.Context, characterID int64, gather bool) error {
+	if gather {
+		if err := app.queries.GatherPilotActivityKills(ctx, characterID); err != nil {
+			return err
 		}
 	}
 	tx, err := app.pool.Begin(ctx)
 	if err != nil {
-		return false, err
+		return err
 	}
 	defer tx.Rollback(ctx)
 	q := db.New(tx)
-	if _, err := q.MarkPilotKillApplied(ctx, db.MarkPilotKillAppliedParams{
-		KillmailID: p.KillmailID, CharacterID: characterID, KillmailTime: p.Time,
-	}); err != nil {
+	if _, err := q.LockPilotActivityProfile(ctx, characterID); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return false, nil // already folded in
+			return nil
 		}
-		return false, err
+		return err
 	}
-	pp := db.ApplyPilotActivityKillParams{
-		CharacterID: characterID, AppliedAt: time.Now().UTC(),
-		KillmailTime: sql.NullTime{Time: p.Time, Valid: true},
+	if err := q.DropPilotActivityKillsPastYear(ctx, characterID); err != nil {
+		return err
 	}
-	if p.Attacker {
-		pp.Kills = 1
-		pp.GangTotal = int64(p.Gang)
-		pp.GangSamples = 1
+	if err := q.ClearPilotActivityCounts(ctx, characterID); err != nil {
+		return err
 	}
-	if p.Victim {
-		pp.Losses = 1
+	if err := q.CountPilotActivityShips(ctx, characterID); err != nil {
+		return err
 	}
-	if p.FinalBlow {
-		pp.FinalBlows = 1
+	if err := q.CountPilotActivitySystems(ctx, characterID); err != nil {
+		return err
 	}
-	if err := q.ApplyPilotActivityKill(ctx, pp); err != nil {
-		return false, err
+	if err := q.CountPilotActivityHours(ctx, characterID); err != nil {
+		return err
 	}
-	if p.Victim && p.VictimShip > 0 {
-		if err := q.ApplyPilotActivityShip(ctx, db.ApplyPilotActivityShipParams{
-			CharacterID: characterID, ShipTypeID: p.VictimShip, Lost: 1,
-		}); err != nil {
-			return false, err
-		}
-	}
-	if p.Attacker && p.AttackerShip > 0 {
-		sp := db.ApplyPilotActivityShipParams{CharacterID: characterID, ShipTypeID: p.AttackerShip, Flown: 1}
-		if p.FinalBlow {
-			sp.FinalBlows = 1
-		}
-		if err := q.ApplyPilotActivityShip(ctx, sp); err != nil {
-			return false, err
-		}
-	}
-	if p.SystemID > 0 {
-		if err := q.ApplyPilotActivitySystem(ctx, db.ApplyPilotActivitySystemParams{
-			CharacterID: characterID, SystemID: p.SystemID, KillmailTime: p.Time,
-		}); err != nil {
-			return false, err
-		}
-	}
-	if err := q.ApplyPilotActivityHour(ctx, db.ApplyPilotActivityHourParams{
-		CharacterID: characterID, Hour: int16(p.Time.Hour()),
+	now := time.Now().UTC()
+	if err := q.CountPilotActivityProfile(ctx, db.CountPilotActivityProfileParams{
+		CharacterID: characterID, CountedAt: now,
 	}); err != nil {
+		return err
+	}
+	if err := q.ClearPilotCompanions(ctx, characterID); err != nil {
+		return err
+	}
+	if err := q.CountPilotCompanions(ctx, db.CountPilotCompanionsParams{
+		CharacterID: characterID, CountedAt: now,
+	}); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func (app *Application) applyPilotPart(ctx context.Context, characterID int64, p pilotKillPart, _ bool) (bool, error) {
+	added, err := app.addPilotPart(ctx, characterID, p)
+	if err != nil || !added {
 		return false, err
 	}
-	// The usual ship is derived from the ship rows: only
-	// re-sort it when this kill actually moved one.
-	if (p.Victim && p.VictimShip > 0) || (p.Attacker && p.AttackerShip > 0) {
-		if err := q.RefreshPilotUsualShip(ctx, characterID); err != nil {
-			return false, err
-		}
-	}
-	if err := tx.Commit(ctx); err != nil {
+	if err := app.recountPilotActivity(ctx, characterID, false); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -508,30 +529,60 @@ func (app *Application) maintainPilotActivity(ctx context.Context, raw json.RawM
 	if err := goccyjson.Unmarshal(raw, &km); err != nil {
 		return
 	}
-	ids := make([]int64, 0, len(km.Attackers)+1)
-	seen := map[int64]bool{}
-	add := func(id int64) {
-		if id > 0 && !seen[id] {
-			seen[id] = true
-			ids = append(ids, id)
-		}
+	if km.KillmailID <= 0 || km.KillmailTime.IsZero() {
+		return
 	}
-	add(km.Victim.CharacterID)
+	idx := make(map[int64]int, len(km.Attackers)+1)
+	var ids, shipsFlown, shipsLost []int64
+	var attackers, finalBlows, victims []bool
+	ensure := func(id int64) int {
+		if i, ok := idx[id]; ok {
+			return i
+		}
+		i := len(ids)
+		idx[id] = i
+		ids = append(ids, id)
+		attackers = append(attackers, false)
+		shipsFlown = append(shipsFlown, 0)
+		finalBlows = append(finalBlows, false)
+		victims = append(victims, false)
+		shipsLost = append(shipsLost, 0)
+		return i
+	}
+	if km.Victim.CharacterID > 0 {
+		i := ensure(km.Victim.CharacterID)
+		victims[i] = true
+		shipsLost[i] = km.Victim.ShipTypeID
+	}
 	for _, a := range km.Attackers {
-		add(a.CharacterID)
+		if a.CharacterID <= 0 {
+			continue
+		}
+		i := ensure(a.CharacterID)
+		if !attackers[i] || a.FinalBlow {
+			attackers[i] = true
+			shipsFlown[i] = a.ShipTypeID
+			if a.FinalBlow {
+				finalBlows[i] = true
+			}
+		}
 	}
 	if len(ids) == 0 {
 		return
 	}
-	profiled, err := app.queries.ListProfiledPilots(ctx, ids)
-	if err != nil {
-		logging.Warnf("pilot activity: profiled pilots on kill %d: %v", km.KillmailID, err)
-		return
-	}
-	for _, id := range profiled {
-		if _, err := app.applyPilotKill(ctx, id, km, false); err != nil {
-			logging.Warnf("pilot activity: fold stream kill %d for pilot %d: %v", km.KillmailID, id, err)
-		}
+	if _, err := app.queries.AddPilotActivityKill(ctx, db.AddPilotActivityKillParams{
+		KillmailID:   km.KillmailID,
+		KillmailTime: km.KillmailTime.UTC(),
+		SystemID:     km.SolarSystemID,
+		Gang:         int64(len(km.Attackers)),
+		CharacterIds: ids,
+		Attackers:    attackers,
+		ShipsFlown:   shipsFlown,
+		FinalBlows:   finalBlows,
+		Victims:      victims,
+		ShipsLost:    shipsLost,
+	}); err != nil {
+		logging.Warnf("pilot activity: store stream kill %d: %v", km.KillmailID, err)
 	}
 }
 
@@ -562,17 +613,19 @@ type pilotActivityShip struct {
 // kill and loss, which take over the activity section's numbers
 // when the pilot has a profile with a record.
 type pilotActivityView struct {
-	Any        bool
-	Kills      int64
-	Losses     int64
-	UsualShip  string
-	Gang       string
-	LastActive string
-	UpdatedAgo string
-	Ships      []pilotActivityShip
-	Systems    []pilotCount
-	Hours      []module.DayHour
-	Peak       string
+	Any           bool
+	Kills         int64
+	Losses        int64
+	UsualShip     string
+	Gang          string
+	LastActive    string
+	LastActiveAt  time.Time
+	HasCompanions bool
+	UpdatedAgo    string
+	Ships         []pilotActivityShip
+	Systems       []pilotCount
+	Hours         []module.DayHour
+	Peak          string
 }
 
 // pilotHours is when in the day a pilot's recorded kills and losses were.
@@ -603,7 +656,12 @@ func (app *Application) loadPilotActivity(ctx context.Context, id int64, names *
 		}
 		return nil
 	}
-	v := &pilotActivityView{Kills: prof.Kills, Losses: prof.Losses, UpdatedAgo: ageText(now, prof.UpdatedAt)}
+	v := &pilotActivityView{
+		Kills:         prof.Kills,
+		Losses:        prof.Losses,
+		HasCompanions: prof.CompanionsAt.Valid,
+		UpdatedAgo:    ageText(now, prof.UpdatedAt),
+	}
 	v.Any = prof.Kills+prof.Losses > 0
 	if !v.Any {
 		return v
@@ -620,6 +678,7 @@ func (app *Application) loadPilotActivity(ctx context.Context, id int64, names *
 		}
 	}
 	if prof.LastActiveAt.Valid {
+		v.LastActiveAt = prof.LastActiveAt.Time.UTC()
 		v.LastActive = ageText(now, prof.LastActiveAt.Time)
 	}
 	if rows, err := app.queries.ListPilotActivityShips(ctx, db.ListPilotActivityShipsParams{CharacterID: id, MaxRows: 8}); err == nil && len(rows) > 0 {

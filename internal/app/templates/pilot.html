@@ -13,7 +13,7 @@
 {{if and .Pilot .Pilot.OwnerPreview}}<p class="pilot-preview-note">Your public profile, as other pilots see it. Only your public record is shown here.</p>{{end}}
 {{$id := 0}}{{with .Pilot}}{{$id = .CharacterID}}{{end}}{{with .PilotIntel}}{{if not $id}}{{$id = .CharacterID}}{{end}}{{end}}
 {{if $id}}<div class="l-head">
-  {{with .PilotIntel}}<p class="l-head-sum">{{if .ProfileBacked}}Every recorded kill and loss{{if .UpdatedAgo}}, updated {{.UpdatedAgo}}{{end}}{{else}}{{with .Lately}}Last 90 days: {{.}}{{else}}Public kills, last 90 days{{end}}{{with .Ever}}. All time: {{.}}{{end}}{{end}}</p>{{end}}
+  {{with .PilotIntel}}<p class="l-head-sum">{{if .ProfileBacked}}Last 365 days on record{{if .UpdatedAgo}}, updated {{.UpdatedAgo}}{{end}}{{else}}{{with .Lately}}Last 365 days on record: {{.}}{{else}}Public kills, last 365 days on record{{end}}{{end}}</p>{{end}}
   <div class="l-head-act"><a class="btn" href="/intel/kills/?character={{$id}}">Killboard</a></div>
 </div>{{end}}
 {{if .Pilot}}
@@ -68,7 +68,7 @@
     {{template "hours" .Hours}}
   </div>{{end}}
   {{if .Companions}}<div class="l-panel pi-panel">
-    <h3>Flies with <small class="muted">latest 200 kills</small></h3>
+    <h3>Flies with <small class="muted">last 365 days on record</small></h3>
     <ul class="pi-mates">{{range .Companions}}<li><a href="/pilot/?character={{.ID}}"><img src="{{portrait .ID 32}}" alt="" width="24" height="24" loading="lazy"> {{.Name}}</a> <small class="muted">{{if .AllianceName}}{{.AllianceName}}{{else}}{{.CorpName}}{{end}} · {{.N}}</small></li>{{end}}</ul>
   </div>{{end}}
   {{if .Recent}}<div class="l-panel pi-panel">
@@ -76,7 +76,7 @@
     <ul class="pi-kills">{{range .Recent}}<li class="{{if .Lost}}lost{{end}}"><a href="/intel/kill/{{.KillmailID}}/"><img src="https://images.evetech.net/types/{{.ShipTypeID}}/icon?size=32" alt="" width="24" height="24" loading="lazy"> {{if .Lost}}Lost a {{.Ship}}{{else}}Killed a {{.Ship}}{{end}}</a> <small class="muted">{{secBadge .SecText .SecTier}} {{systemLink .SystemID .System}}{{mapJump .SystemID .System}} {{.Ago}}{{if .Value}} · {{.Value}}{{end}}</small></li>{{end}}</ul>
   </div>{{end}}
   {{else}}
-  <div class="l-panel"><p class="muted">{{if .Uncounted}}The kills and losses did not load. Try again in a minute.{{else}}No public kills or losses on our killboard in the last 90 days.{{end}}</p></div>
+  <div class="l-panel"><p class="muted">{{if .Uncounted}}The kills and losses did not load. Try again in a minute.{{else}}No public kills or losses on our killboard.{{end}}</p></div>
   {{end}}
 
   {{if .SignedIn}}

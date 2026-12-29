@@ -484,10 +484,10 @@ func TestKillboardScopedStats(t *testing.T) {
 		VALUES ($1, $2, $3, 137, 42, 98, 480, 137, 22456, $3)`, pilot, now.Add(-24*time.Hour), now)
 	profiled := get("/intel/kills/?character=9201")
 	for _, want := range []string{
-		`aria-label="Pilot #9201: every recorded kill and loss`,
-		`<span class="l-stat-label">Kills</span><span class="l-stat-value">137</span><span class="l-stat-sub">1 solo · every recorded kill and loss</span>`,
-		`<span class="l-stat-label">Losses</span><span class="l-stat-value">42</span><span class="l-stat-sub">every recorded kill and loss</span>`,
-		`<span class="l-stat-label">ISK destroyed</span><span class="l-stat-value">40.00 M</span><span class="l-stat-sub">every recorded kill and loss</span>`,
+		`aria-label="Pilot #9201: last 365 days on record`,
+		`<span class="l-stat-label">Kills</span><span class="l-stat-value">137</span><span class="l-stat-sub">1 solo · last 365 days on record</span>`,
+		`<span class="l-stat-label">Losses</span><span class="l-stat-value">42</span><span class="l-stat-sub">last 365 days on record</span>`,
+		`<span class="l-stat-label">ISK destroyed</span><span class="l-stat-value">40.00 M</span><span class="l-stat-sub">last 365 days on record</span>`,
 		`<span class="l-stat-value">30.00 M</span>`,
 		`href="/intel/kill/800003/"`,
 	} {

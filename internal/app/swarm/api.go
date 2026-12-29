@@ -372,8 +372,21 @@ func (app *Mod) HandleSwarmPull(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	entries := []SwarmSignedEntry{}
+	responseLimit := MaxSwarmBodyBytes
 	for _, k := range req.Keys {
+		if k.Kind == SwarmKindGlobalSnapshot {
+			responseLimit = MaxSwarmPullResponseBytes
+			break
+		}
+	}
+	remaining := responseLimit - len(`{"entries":[]}`) - 1
+	entries := []json.RawMessage{}
+	seen := make(map[SwarmPullKey]bool, len(req.Keys))
+	for _, k := range req.Keys {
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
 		if !ValidSwarmKind(k.Kind) || k.Key == "" || len(k.Key) > 128 {
 			continue
 		}
@@ -384,11 +397,19 @@ func (app *Mod) HandleSwarmPull(w http.ResponseWriter, r *http.Request) {
 			app.SwarmNoteDemand(ctx, r.Header.Get("X-Swarm-Instance"), k.Kind, k.Key)
 			continue
 		}
+		if len(payload) > remaining {
+			continue
+		}
 		entry, err := SignSwarmEntry(app.SwarmID, app.SwarmID.ID, k.Kind, k.Key, payload, fetchedAt)
 		if err != nil {
 			continue
 		}
-		entries = append(entries, entry)
+		encoded, err := json.Marshal(entry)
+		if err != nil || len(encoded)+1 > remaining {
+			continue
+		}
+		remaining -= len(encoded) + 1
+		entries = append(entries, encoded)
 	}
 	// Counted here, once per request actually served, never
 	// per key, and a refused pull counts nowhere.

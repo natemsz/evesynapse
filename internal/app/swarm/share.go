@@ -527,7 +527,7 @@ func (app *Mod) StageSwarmEntry(ctx context.Context, entry SwarmSignedEntry, fro
 		}
 	}
 	if entry.Kind == SwarmKindGlobalSnapshot {
-		badFuture, expired := checkSwarmGlobalSnapshotTiming(entry.Payload, fetchedAt, now)
+		badFuture, expired := checkSwarmGlobalSnapshotTiming(entry.Key, entry.Payload, fetchedAt, now)
 		if badFuture {
 			app.CountSwarmShapeReject(ctx, entry.Signer)
 			return fmt.Errorf("swarm: stage %s %s: cached_until outside allowed window", entry.Kind, entry.Key)

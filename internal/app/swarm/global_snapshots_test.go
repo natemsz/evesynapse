@@ -25,7 +25,7 @@ func TestGlobalSnapshotPayloadValidationAndSigning(t *testing.T) {
 	if err := CheckSwarmPayload(SwarmKindGlobalSnapshot, "industry_systems", good); err != nil {
 		t.Fatalf("valid payload rejected: %v", err)
 	}
-	if badFuture, expired := checkSwarmGlobalSnapshotTiming(good, now, now); badFuture || expired {
+	if badFuture, expired := checkSwarmGlobalSnapshotTiming("industry_systems", good, now, now); badFuture || expired {
 		t.Fatalf("valid timing rejected: badFuture=%v expired=%v", badFuture, expired)
 	}
 
@@ -46,18 +46,52 @@ func TestGlobalSnapshotPayloadValidationAndSigning(t *testing.T) {
 	if err := CheckSwarmPayload(SwarmKindGlobalSnapshot, "wars", badObj); err == nil {
 		t.Fatal("non-array payload must fail")
 	}
-	// Far-future cached_until (>48h) must flag badFuture.
+	// Beyond per-key maxTTL must flag badFuture (incursions max is 15m; wars max is 90m).
 	farFuture := mustJSON(t, SwarmGlobalSnapshotPayload{
 		Key:         "wars",
-		CachedUntil: now.Add(72 * time.Hour).Unix(),
+		CachedUntil: now.Add(2 * time.Hour).Unix(),
 		Payload:     json.RawMessage(`[1,2]`),
 	})
-	if badFuture, _ := checkSwarmGlobalSnapshotTiming(farFuture, now, now); !badFuture {
-		t.Fatal("cached_until > 48h must be rejected as badFuture")
+	if badFuture, _ := checkSwarmGlobalSnapshotTiming("wars", farFuture, now, now); !badFuture {
+		t.Fatal("wars cached_until > 90m must be rejected as badFuture")
+	}
+	incFar := mustJSON(t, SwarmGlobalSnapshotPayload{
+		Key:         "incursions",
+		CachedUntil: now.Add(30 * time.Minute).Unix(),
+		Payload:     json.RawMessage(`[]`),
+	})
+	if badFuture, _ := checkSwarmGlobalSnapshotTiming("incursions", incFar, now, now); !badFuture {
+		t.Fatal("incursions cached_until > 15m must be rejected as badFuture")
 	}
 	// Already-expired cached_until must flag expired.
-	if _, expired := checkSwarmGlobalSnapshotTiming(good, now, until.Add(time.Second)); !expired {
+	if _, expired := checkSwarmGlobalSnapshotTiming("industry_systems", good, now, until.Add(time.Second)); !expired {
 		t.Fatal("expired snapshot must be rejected")
+	}
+
+	// Duplicate/negative IDs and invalid industry activities must fail staging.
+	dupWars := mustJSON(t, SwarmGlobalSnapshotPayload{
+		Key:         "wars",
+		CachedUntil: until.Unix(),
+		Payload:     json.RawMessage(`[1001,1001]`),
+	})
+	if err := CheckSwarmPayload(SwarmKindGlobalSnapshot, "wars", dupWars); err == nil {
+		t.Fatal("duplicate war IDs must fail")
+	}
+	negWars := mustJSON(t, SwarmGlobalSnapshotPayload{
+		Key:         "wars",
+		CachedUntil: until.Unix(),
+		Payload:     json.RawMessage(`[-5]`),
+	})
+	if err := CheckSwarmPayload(SwarmKindGlobalSnapshot, "wars", negWars); err == nil {
+		t.Fatal("negative war IDs must fail")
+	}
+	badAct := mustJSON(t, SwarmGlobalSnapshotPayload{
+		Key:         "industry_systems",
+		CachedUntil: until.Unix(),
+		Payload:     json.RawMessage(`[{"solar_system_id":30000142,"cost_indices":[{"activity":"bogus","cost_index":0.05}]}]`),
+	})
+	if err := CheckSwarmPayload(SwarmKindGlobalSnapshot, "industry_systems", badAct); err == nil {
+		t.Fatal("unknown industry activity must fail")
 	}
 
 	// Large global snapshot (>256 KiB, <4 MiB) signs and verifies cleanly,
@@ -155,6 +189,38 @@ func TestSelectPullKeysIncludesGlobalSnapshots(t *testing.T) {
 	gotNoSnap := selectPullKeys(all, map[string]bool{SwarmKindHistory: true}, 0, nil)
 	if len(gotNoSnap) != 1 || gotNoSnap[0].Kind != SwarmKindHistory {
 		t.Fatalf("expected only history key, got %v", gotNoSnap)
+	}
+}
+
+func TestGlobalSnapshotValueComparison(t *testing.T) {
+	// Matching industry cost indices pass; fabricated cost index fails.
+	liveInd := []byte(`[{"solar_system_id":30000142,"cost_indices":[{"activity":"manufacturing","cost_index":0.05}]}]`)
+	fakeInd := []byte(`[{"solar_system_id":30000142,"cost_indices":[{"activity":"manufacturing","cost_index":0.95}]}]`)
+	if got := compareGlobalSnapshotValues("industry_systems", liveInd, liveInd); got != SwarmCheckPass {
+		t.Fatalf("matching industry_systems got %v, want Pass", got)
+	}
+	if got := compareGlobalSnapshotValues("industry_systems", fakeInd, liveInd); got != SwarmCheckFail {
+		t.Fatalf("fabricated industry_systems got %v, want Fail", got)
+	}
+
+	// Matching sov map passes; fabricated alliance owner fails.
+	liveSov := []byte(`[{"system_id":30000142,"alliance_id":99000001,"corporation_id":98000001,"faction_id":0}]`)
+	fakeSov := []byte(`[{"system_id":30000142,"alliance_id":99009999,"corporation_id":98000001,"faction_id":0}]`)
+	if got := compareGlobalSnapshotValues("sov_map", liveSov, liveSov); got != SwarmCheckPass {
+		t.Fatalf("matching sov_map got %v, want Pass", got)
+	}
+	if got := compareGlobalSnapshotValues("sov_map", fakeSov, liveSov); got != SwarmCheckFail {
+		t.Fatalf("fabricated sov_map got %v, want Fail", got)
+	}
+
+	// Hourly jumps: exact match passes; rolled tick defers instead of awarding good check.
+	liveJumps := []byte(`[{"system_id":30000142,"ship_jumps":100}]`)
+	rolledJumps := []byte(`[{"system_id":30000142,"ship_jumps":120}]`)
+	if got := compareGlobalSnapshotValues("system_jumps", liveJumps, liveJumps); got != SwarmCheckPass {
+		t.Fatalf("exact system_jumps got %v, want Pass", got)
+	}
+	if got := compareGlobalSnapshotValues("system_jumps", rolledJumps, liveJumps); got != SwarmCheckDefer {
+		t.Fatalf("rolled system_jumps got %v, want Defer", got)
 	}
 }
 

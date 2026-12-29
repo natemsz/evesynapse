@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -32,7 +33,6 @@ const SwarmKindGlobalSnapshot = "global_snapshot"
 const (
 	MaxSwarmGlobalPayloadBytes = 4 << 20
 	MaxSwarmPullResponseBytes  = 4 << 20
-	MaxSwarmGlobalSnapshotTTL  = 48 * time.Hour
 
 	globalSnapshotIndustrySystems  = "industry_systems"
 	globalSnapshotPublicStructures = "public_structures"
@@ -73,30 +73,41 @@ var GlobalSnapshotKeys = []string{
 	globalSnapshotPublicStructures,
 }
 
-var globalSnapshotESIPaths = map[string]string{
-	globalSnapshotIndustrySystems:  "/industry/systems/",
-	esi.GlobalSystemJumps:          "/universe/system_jumps/",
-	esi.GlobalSystemKills:          "/universe/system_kills/",
-	esi.GlobalSovCampaigns:         "/sovereignty/campaigns/",
-	esi.GlobalSovMap:               "/sovereignty/systems/",
-	esi.GlobalIncursions:           "/incursions/",
-	esi.GlobalFWSystems:            "/fw/systems/",
-	esi.GlobalFWStats:              "/fw/stats/",
-	esi.GlobalWars:                 "/wars/",
-	globalSnapshotPublicStructures: "/universe/structures/",
+type globalSnapshotMeta struct {
+	path   string
+	maxTTL time.Duration
+}
+
+var globalSnapshotRegistry = map[string]globalSnapshotMeta{
+	globalSnapshotIndustrySystems:  {path: "/industry/systems/", maxTTL: 90 * time.Minute},
+	esi.GlobalSystemJumps:          {path: "/universe/system_jumps/", maxTTL: 90 * time.Minute},
+	esi.GlobalSystemKills:          {path: "/universe/system_kills/", maxTTL: 90 * time.Minute},
+	esi.GlobalSovCampaigns:         {path: "/sovereignty/campaigns/", maxTTL: 15 * time.Minute},
+	esi.GlobalSovMap:               {path: "/sovereignty/systems/", maxTTL: 90 * time.Minute},
+	esi.GlobalIncursions:           {path: "/incursions/", maxTTL: 15 * time.Minute},
+	esi.GlobalFWSystems:            {path: "/fw/systems/", maxTTL: 45 * time.Minute},
+	esi.GlobalFWStats:              {path: "/fw/stats/", maxTTL: 25 * time.Hour},
+	esi.GlobalWars:                 {path: "/wars/", maxTTL: 90 * time.Minute},
+	globalSnapshotPublicStructures: {path: "/universe/structures/", maxTTL: 45 * time.Minute},
 }
 
 // ValidGlobalSnapshotKey reports whether key is one of the allowed
 // global public ESI snapshots.
 func ValidGlobalSnapshotKey(key string) bool {
-	_, ok := globalSnapshotESIPaths[key]
+	_, ok := globalSnapshotRegistry[key]
 	return ok
 }
 
 // GlobalSnapshotESIPath returns the public ESI path for key, or ""
 // if key is not a supported global snapshot.
 func GlobalSnapshotESIPath(key string) string {
-	return globalSnapshotESIPaths[key]
+	return globalSnapshotRegistry[key].path
+}
+
+// GlobalSnapshotMaxTTL returns the maximum allowed cached_until
+// window past fetched_at for key.
+func GlobalSnapshotMaxTTL(key string) time.Duration {
+	return globalSnapshotRegistry[key].maxTTL
 }
 
 type swarmCostIndexSystem struct {
@@ -107,13 +118,22 @@ type swarmCostIndexSystem struct {
 	} `json:"cost_indices"`
 }
 
+var validIndustryActivities = map[string]bool{
+	"manufacturing":                   true,
+	"researching_time_efficiency":     true,
+	"researching_material_efficiency": true,
+	"copying":                         true,
+	"invention":                       true,
+	"reaction":                        true,
+}
+
 func validJSONArrayBytes(raw []byte) bool {
 	trimmed := bytes.TrimSpace(raw)
 	return len(trimmed) >= 2 && trimmed[0] == '[' && trimmed[len(trimmed)-1] == ']' && json.Valid(trimmed)
 }
 
 // CheckSwarmGlobalSnapshotPayload validates the wire shape and
-// key-specific JSON structure of one global_snapshot payload.
+// key-specific row schema of one global_snapshot payload.
 func CheckSwarmGlobalSnapshotPayload(key, payload string) error {
 	if !ValidGlobalSnapshotKey(key) {
 		return fmt.Errorf("swarm: stage %s %s: unsupported snapshot key", SwarmKindGlobalSnapshot, key)
@@ -134,34 +154,149 @@ func CheckSwarmGlobalSnapshotPayload(key, payload string) error {
 	if !validJSONArrayBytes(body.Payload) {
 		return fmt.Errorf("swarm: stage %s %s: body is not a JSON array", SwarmKindGlobalSnapshot, key)
 	}
+	return validateGlobalSnapshotRows(key, body.Payload)
+}
+
+func validateGlobalSnapshotRows(key string, raw []byte) error {
 	switch key {
 	case globalSnapshotIndustrySystems:
 		var systems []swarmCostIndexSystem
-		if err := json.Unmarshal(body.Payload, &systems); err != nil || len(systems) == 0 {
+		if err := json.Unmarshal(raw, &systems); err != nil || len(systems) == 0 {
 			return fmt.Errorf("swarm: stage %s %s: malformed industry systems payload", SwarmKindGlobalSnapshot, key)
+		}
+		seenSys := make(map[int64]bool, len(systems))
+		for _, sys := range systems {
+			if sys.SolarSystemID <= 0 || seenSys[sys.SolarSystemID] || len(sys.CostIndices) == 0 {
+				return fmt.Errorf("swarm: stage %s %s: malformed system %d", SwarmKindGlobalSnapshot, key, sys.SolarSystemID)
+			}
+			seenSys[sys.SolarSystemID] = true
+			seenAct := make(map[string]bool, len(sys.CostIndices))
+			for _, ci := range sys.CostIndices {
+				if !validIndustryActivities[ci.Activity] || seenAct[ci.Activity] || math.IsNaN(ci.CostIndex) || math.IsInf(ci.CostIndex, 0) || ci.CostIndex < 0 || ci.CostIndex > 10 {
+					return fmt.Errorf("swarm: stage %s %s: malformed activity %q in system %d", SwarmKindGlobalSnapshot, key, ci.Activity, sys.SolarSystemID)
+				}
+				seenAct[ci.Activity] = true
+			}
+		}
+	case esi.GlobalSystemJumps:
+		var rows esi.SystemJumps
+		if err := json.Unmarshal(raw, &rows); err != nil {
+			return fmt.Errorf("swarm: stage %s %s: malformed system jumps", SwarmKindGlobalSnapshot, key)
+		}
+		seen := make(map[int64]bool, len(rows))
+		for _, r := range rows {
+			if r.SystemID <= 0 || r.ShipJumps < 0 || seen[r.SystemID] {
+				return fmt.Errorf("swarm: stage %s %s: malformed jump row %d", SwarmKindGlobalSnapshot, key, r.SystemID)
+			}
+			seen[r.SystemID] = true
+		}
+	case esi.GlobalSystemKills:
+		var rows esi.SystemKills
+		if err := json.Unmarshal(raw, &rows); err != nil {
+			return fmt.Errorf("swarm: stage %s %s: malformed system kills", SwarmKindGlobalSnapshot, key)
+		}
+		seen := make(map[int64]bool, len(rows))
+		for _, r := range rows {
+			if r.SystemID <= 0 || r.ShipKills < 0 || r.PodKills < 0 || r.NPCKills < 0 || seen[r.SystemID] {
+				return fmt.Errorf("swarm: stage %s %s: malformed kill row %d", SwarmKindGlobalSnapshot, key, r.SystemID)
+			}
+			seen[r.SystemID] = true
+		}
+	case esi.GlobalSovCampaigns:
+		var rows esi.SovCampaigns
+		if err := json.Unmarshal(raw, &rows); err != nil {
+			return fmt.Errorf("swarm: stage %s %s: malformed sov campaigns", SwarmKindGlobalSnapshot, key)
+		}
+		seen := make(map[int64]bool, len(rows))
+		for _, r := range rows {
+			if r.CampaignID <= 0 || r.SystemID <= 0 || seen[r.CampaignID] {
+				return fmt.Errorf("swarm: stage %s %s: malformed sov campaign %d", SwarmKindGlobalSnapshot, key, r.CampaignID)
+			}
+			seen[r.CampaignID] = true
+		}
+	case esi.GlobalSovMap:
+		var rows esi.SovMap
+		if err := json.Unmarshal(raw, &rows); err != nil || len(rows) == 0 {
+			return fmt.Errorf("swarm: stage %s %s: malformed sov map", SwarmKindGlobalSnapshot, key)
+		}
+		seen := make(map[int64]bool, len(rows))
+		for _, r := range rows {
+			if r.SystemID <= 0 || seen[r.SystemID] {
+				return fmt.Errorf("swarm: stage %s %s: malformed sov system %d", SwarmKindGlobalSnapshot, key, r.SystemID)
+			}
+			seen[r.SystemID] = true
+		}
+	case esi.GlobalIncursions:
+		var rows esi.Incursions
+		if err := json.Unmarshal(raw, &rows); err != nil {
+			return fmt.Errorf("swarm: stage %s %s: malformed incursions", SwarmKindGlobalSnapshot, key)
+		}
+		seen := make(map[int64]bool, len(rows))
+		for _, r := range rows {
+			if r.ConstellationID <= 0 || r.StagingSystemID <= 0 || seen[r.ConstellationID] {
+				return fmt.Errorf("swarm: stage %s %s: malformed incursion %d", SwarmKindGlobalSnapshot, key, r.ConstellationID)
+			}
+			seen[r.ConstellationID] = true
+		}
+	case esi.GlobalFWSystems:
+		var rows esi.FWSystems
+		if err := json.Unmarshal(raw, &rows); err != nil || len(rows) == 0 {
+			return fmt.Errorf("swarm: stage %s %s: malformed fw systems", SwarmKindGlobalSnapshot, key)
+		}
+		seen := make(map[int64]bool, len(rows))
+		for _, r := range rows {
+			if r.SolarSystemID <= 0 || r.OwnerFactionID <= 0 || r.OccupierFactionID <= 0 || seen[r.SolarSystemID] {
+				return fmt.Errorf("swarm: stage %s %s: malformed fw system %d", SwarmKindGlobalSnapshot, key, r.SolarSystemID)
+			}
+			seen[r.SolarSystemID] = true
+		}
+	case esi.GlobalFWStats:
+		var rows esi.FWStats
+		if err := json.Unmarshal(raw, &rows); err != nil || len(rows) == 0 {
+			return fmt.Errorf("swarm: stage %s %s: malformed fw stats", SwarmKindGlobalSnapshot, key)
+		}
+		seen := make(map[int64]bool, len(rows))
+		for _, r := range rows {
+			if r.FactionID <= 0 || r.Pilots < 0 || r.SystemsControlled < 0 || seen[r.FactionID] {
+				return fmt.Errorf("swarm: stage %s %s: malformed fw stat %d", SwarmKindGlobalSnapshot, key, r.FactionID)
+			}
+			seen[r.FactionID] = true
 		}
 	case globalSnapshotPublicStructures, esi.GlobalWars:
 		var ids []int64
-		if err := json.Unmarshal(body.Payload, &ids); err != nil {
-			return fmt.Errorf("swarm: stage %s %s: malformed id list payload", SwarmKindGlobalSnapshot, key)
+		if err := json.Unmarshal(raw, &ids); err != nil {
+			return fmt.Errorf("swarm: stage %s %s: malformed id list", SwarmKindGlobalSnapshot, key)
 		}
 		if key == globalSnapshotPublicStructures && len(ids) == 0 {
-			return fmt.Errorf("swarm: stage %s %s: empty public structures payload", SwarmKindGlobalSnapshot, key)
+			return fmt.Errorf("swarm: stage %s %s: empty public structures", SwarmKindGlobalSnapshot, key)
 		}
+		seen := make(map[int64]bool, len(ids))
+		for _, id := range ids {
+			if id <= 0 || seen[id] {
+				return fmt.Errorf("swarm: stage %s %s: malformed or duplicate id %d", SwarmKindGlobalSnapshot, key, id)
+			}
+			seen[id] = true
+		}
+	default:
+		return fmt.Errorf("swarm: stage %s %s: unsupported snapshot key", SwarmKindGlobalSnapshot, key)
 	}
 	return nil
 }
 
 // checkSwarmGlobalSnapshotTiming validates cached_until against
-// fetchedAt and now so peers cannot pin a snapshot far in the
-// future or supply an already-expired snapshot.
-func checkSwarmGlobalSnapshotTiming(payload string, fetchedAt, now time.Time) (badFuture bool, expired bool) {
+// fetchedAt, the endpoint's maxTTL, and now so peers cannot pin a
+// snapshot beyond its real ESI window or supply an expired copy.
+func checkSwarmGlobalSnapshotTiming(key, payload string, fetchedAt, now time.Time) (badFuture bool, expired bool) {
+	maxTTL := GlobalSnapshotMaxTTL(key)
+	if maxTTL <= 0 {
+		return true, false
+	}
 	var body SwarmGlobalSnapshotPayload
 	if err := json.Unmarshal([]byte(payload), &body); err != nil {
 		return true, false
 	}
 	until := time.Unix(body.CachedUntil, 0).UTC()
-	if !until.After(fetchedAt) || until.Sub(fetchedAt) > MaxSwarmGlobalSnapshotTTL {
+	if !until.After(fetchedAt) || until.Sub(fetchedAt) > maxTTL {
 		return true, false
 	}
 	if !until.After(now) {
@@ -208,8 +343,8 @@ func (app *Mod) swarmGlobalSnapshotCandidates(ctx context.Context, now time.Time
 		due := false
 		switch key {
 		case globalSnapshotIndustrySystems:
-			if snap, err := app.Queries.GetGlobalSnapshot(ctx, key); err == nil && now.Before(snap.CachedUntil) {
-				due = false
+			if snap, err := app.Queries.GetGlobalSnapshot(ctx, key); err == nil {
+				due = !now.Before(snap.CachedUntil)
 			} else if stamp, err := app.Queries.GetIndustryCostIndicesStamp(ctx); err == nil {
 				if t, ok := stamp.Stamp.(time.Time); ok && stamp.RowCount > 0 && now.Before(t.Add(industryCostIndexFreshWindow)) {
 					due = false
@@ -220,8 +355,8 @@ func (app *Mod) swarmGlobalSnapshotCandidates(ctx context.Context, now time.Time
 				due = true
 			}
 		case globalSnapshotPublicStructures:
-			if snap, err := app.Queries.GetGlobalSnapshot(ctx, key); err == nil && now.Before(snap.CachedUntil) {
-				due = false
+			if snap, err := app.Queries.GetGlobalSnapshot(ctx, key); err == nil {
+				due = !now.Before(snap.CachedUntil)
 			} else if st, err := app.Queries.GetMarketFetchState(ctx, pubStructuresMarketKind); err == nil && st.State == module.FetchStateOK && now.Before(st.AttemptedAt.Add(publicStructuresFreshWindow)) {
 				due = false
 			} else {
@@ -285,6 +420,11 @@ func (app *Mod) applySwarmGlobalSnapshot(ctx context.Context, key, payload strin
 				}
 			}
 		}
+		// Stamp rows with the entry's signed fetch time rather than
+		// apply time so freshness reflects the true ESI source age.
+		if _, err := tx.Exec(ctx, `UPDATE industry_cost_indices SET fetched_at = $1`, stamp); err != nil {
+			return false, fmt.Errorf("swarm: apply %s %s: stamp cost indices: %w", SwarmKindGlobalSnapshot, key, err)
+		}
 		if err := qtx.UpsertGlobalSnapshot(ctx, db.UpsertGlobalSnapshotParams{
 			Kind:        key,
 			Payload:     string(bytes.TrimSpace(body.Payload)),
@@ -338,6 +478,7 @@ func (app *Mod) applySwarmGlobalSnapshot(ctx context.Context, key, payload strin
 			return false, fmt.Errorf("swarm: apply %s %s: %w", SwarmKindGlobalSnapshot, key, err)
 		}
 	}
+	app.SwarmClearDefer(SwarmKindGlobalSnapshot, key)
 	app.AddSwarmCounter(ctx, SwarmCounterAppliedRecords, 1)
 	return true, nil
 }
@@ -374,14 +515,15 @@ func (app *Mod) rollBackSwarmGlobalSnapshot(ctx context.Context, row db.SwarmApp
 	if row.Key == globalSnapshotPublicStructures {
 		app.Deps.RecordMarketFetchAt(ctx, pubStructuresMarketKind, module.FetchStateOK, SwarmFetchDetail, expired)
 	}
+	app.SwarmClearDefer(SwarmKindGlobalSnapshot, row.Key)
 	return true, nil
 }
 
 // SwarmVerifyGlobalSnapshot checks one staged global snapshot
-// against a fresh ESI fetch. Because global snapshots shift across
-// hourly ticks, verification checks structural validity and live
-// consistency (an empty peer snapshot against a non-empty ESI
-// answer fails; invalid JSON fails; clean fetches pass).
+// against a fresh ESI fetch by comparing decoded values per key.
+// A structural pass never earns a good check: values must match
+// live ESI (or sit within the stated tick-roll tolerance for
+// slow-moving datasets, or defer if an hourly activity tick rolled).
 func (app *Mod) SwarmVerifyGlobalSnapshot(ctx context.Context, allowance module.Budget, key, payload string) (SwarmCheckVerdict, bool) {
 	path := GlobalSnapshotESIPath(key)
 	if path == "" {
@@ -404,42 +546,284 @@ func (app *Mod) SwarmVerifyGlobalSnapshot(ctx context.Context, allowance module.
 	if !validJSONArrayBytes(live) {
 		return SwarmCheckDefer, false
 	}
-	var liveItems []json.RawMessage
-	var stagedItems []json.RawMessage
-	if err := json.Unmarshal(live, &liveItems); err != nil {
-		return SwarmCheckDefer, false
-	}
-	if err := json.Unmarshal(staged.Payload, &stagedItems); err != nil {
-		return SwarmCheckFail, false
-	}
-	if len(liveItems) > 0 && len(stagedItems) == 0 {
-		return SwarmCheckFail, false
-	}
+	return compareGlobalSnapshotValues(key, staged.Payload, live), false
+}
+
+func compareGlobalSnapshotValues(key string, stagedRaw, liveRaw []byte) SwarmCheckVerdict {
 	switch key {
 	case globalSnapshotIndustrySystems:
-		var liveSys, stagedSys []swarmCostIndexSystem
-		if json.Unmarshal(live, &liveSys) != nil {
-			return SwarmCheckDefer, false
+		var staged, live []swarmCostIndexSystem
+		if json.Unmarshal(liveRaw, &live) != nil {
+			return SwarmCheckDefer
 		}
-		if json.Unmarshal(staged.Payload, &stagedSys) != nil {
-			return SwarmCheckFail, false
+		if json.Unmarshal(stagedRaw, &staged) != nil || len(staged) == 0 {
+			return SwarmCheckFail
 		}
-		// Every staged system ID must be positive and live ESI's
-		// system count should be within a reasonable band.
-		if len(liveSys) > 0 && (len(stagedSys)*2 < len(liveSys) || len(stagedSys) > len(liveSys)*2) {
-			return SwarmCheckFail, false
+		if len(live) == 0 {
+			return SwarmCheckDefer
 		}
-	case globalSnapshotPublicStructures:
-		var liveIDs, stagedIDs []int64
-		if json.Unmarshal(live, &liveIDs) != nil {
-			return SwarmCheckDefer, false
+		liveMap := make(map[int64]map[string]float64, len(live))
+		for _, s := range live {
+			acts := make(map[string]float64, len(s.CostIndices))
+			for _, ci := range s.CostIndices {
+				acts[ci.Activity] = ci.CostIndex
+			}
+			liveMap[s.SolarSystemID] = acts
 		}
-		if json.Unmarshal(staged.Payload, &stagedIDs) != nil {
-			return SwarmCheckFail, false
+		if len(staged)*100 < len(live)*99 || len(staged)*99 > len(live)*100 {
+			return SwarmCheckFail
 		}
-		if len(liveIDs) > 0 && (len(stagedIDs)*2 < len(liveIDs) || len(stagedIDs) > len(liveIDs)*2) {
-			return SwarmCheckFail, false
+		for _, s := range staged {
+			liveActs, ok := liveMap[s.SolarSystemID]
+			if !ok || len(s.CostIndices) != len(liveActs) {
+				return SwarmCheckFail
+			}
+			for _, ci := range s.CostIndices {
+				lv, ok := liveActs[ci.Activity]
+				if !ok || math.Abs(ci.CostIndex-lv) > 0.02 {
+					return SwarmCheckFail
+				}
+			}
+		}
+		return SwarmCheckPass
+
+	case esi.GlobalSystemJumps:
+		var staged, live esi.SystemJumps
+		if json.Unmarshal(liveRaw, &live) != nil {
+			return SwarmCheckDefer
+		}
+		if json.Unmarshal(stagedRaw, &staged) != nil {
+			return SwarmCheckFail
+		}
+		if len(live) > 0 && len(staged) == 0 {
+			return SwarmCheckFail
+		}
+		liveMap := make(map[int64]int64, len(live))
+		for _, r := range live {
+			liveMap[r.SystemID] = r.ShipJumps
+		}
+		if len(staged) == len(liveMap) {
+			exact := true
+			for _, r := range staged {
+				if v, ok := liveMap[r.SystemID]; !ok || v != r.ShipJumps {
+					exact = false
+					break
+				}
+			}
+			if exact {
+				return SwarmCheckPass
+			}
+		}
+		// Hourly jump counts reset each hour: never award a good check
+		// across a rolled tick, and fail if staged systems are bogus.
+		hits := 0
+		for _, r := range staged {
+			if _, ok := liveMap[r.SystemID]; ok {
+				hits++
+			}
+		}
+		if len(staged) > 0 && hits*10 < len(staged)*8 {
+			return SwarmCheckFail
+		}
+		return SwarmCheckDefer
+
+	case esi.GlobalSystemKills:
+		var staged, live esi.SystemKills
+		if json.Unmarshal(liveRaw, &live) != nil {
+			return SwarmCheckDefer
+		}
+		if json.Unmarshal(stagedRaw, &staged) != nil {
+			return SwarmCheckFail
+		}
+		if len(live) > 0 && len(staged) == 0 {
+			return SwarmCheckFail
+		}
+		type killRow struct{ ship, pod, npc int64 }
+		liveMap := make(map[int64]killRow, len(live))
+		for _, r := range live {
+			liveMap[r.SystemID] = killRow{r.ShipKills, r.PodKills, r.NPCKills}
+		}
+		if len(staged) == len(liveMap) {
+			exact := true
+			for _, r := range staged {
+				if v, ok := liveMap[r.SystemID]; !ok || v != (killRow{r.ShipKills, r.PodKills, r.NPCKills}) {
+					exact = false
+					break
+				}
+			}
+			if exact {
+				return SwarmCheckPass
+			}
+		}
+		hits := 0
+		for _, r := range staged {
+			if _, ok := liveMap[r.SystemID]; ok {
+				hits++
+			}
+		}
+		if len(staged) > 0 && hits*10 < len(staged)*8 {
+			return SwarmCheckFail
+		}
+		return SwarmCheckDefer
+
+	case esi.GlobalSovMap:
+		var staged, live esi.SovMap
+		if json.Unmarshal(liveRaw, &live) != nil {
+			return SwarmCheckDefer
+		}
+		if json.Unmarshal(stagedRaw, &staged) != nil || len(staged) == 0 {
+			return SwarmCheckFail
+		}
+		type sovOwner struct{ alliance, corp, faction int64 }
+		liveMap := make(map[int64]sovOwner, len(live))
+		for _, r := range live {
+			liveMap[r.SystemID] = sovOwner{r.AllianceID, r.CorporationID, r.FactionID}
+		}
+		if len(staged)*100 < len(live)*98 || len(staged)*98 > len(live)*100 {
+			return SwarmCheckFail
+		}
+		matched := 0
+		for _, r := range staged {
+			if v, ok := liveMap[r.SystemID]; ok && v == (sovOwner{r.AllianceID, r.CorporationID, r.FactionID}) {
+				matched++
+			}
+		}
+		if matched*100 < len(staged)*98 {
+			return SwarmCheckFail
+		}
+		return SwarmCheckPass
+
+	case esi.GlobalFWSystems:
+		var staged, live esi.FWSystems
+		if json.Unmarshal(liveRaw, &live) != nil {
+			return SwarmCheckDefer
+		}
+		if json.Unmarshal(stagedRaw, &staged) != nil || len(staged) == 0 {
+			return SwarmCheckFail
+		}
+		type fwOwner struct{ owner, occupier int64 }
+		liveMap := make(map[int64]fwOwner, len(live))
+		for _, r := range live {
+			liveMap[r.SolarSystemID] = fwOwner{r.OwnerFactionID, r.OccupierFactionID}
+		}
+		if len(staged) != len(liveMap) {
+			return SwarmCheckFail
+		}
+		matched := 0
+		for _, r := range staged {
+			if v, ok := liveMap[r.SolarSystemID]; ok && v == (fwOwner{r.OwnerFactionID, r.OccupierFactionID}) {
+				matched++
+			}
+		}
+		if matched*100 < len(staged)*98 {
+			return SwarmCheckFail
+		}
+		return SwarmCheckPass
+
+	case esi.GlobalFWStats:
+		var staged, live esi.FWStats
+		if json.Unmarshal(liveRaw, &live) != nil {
+			return SwarmCheckDefer
+		}
+		if json.Unmarshal(stagedRaw, &staged) != nil || len(staged) == 0 {
+			return SwarmCheckFail
+		}
+		liveMap := make(map[int64]esi.FWStat, len(live))
+		for _, r := range live {
+			liveMap[r.FactionID] = r
+		}
+		if len(staged) != len(liveMap) {
+			return SwarmCheckFail
+		}
+		for _, r := range staged {
+			lv, ok := liveMap[r.FactionID]
+			if !ok {
+				return SwarmCheckFail
+			}
+			diff := r.SystemsControlled - lv.SystemsControlled
+			if diff < 0 {
+				diff = -diff
+			}
+			if diff > 3 {
+				return SwarmCheckFail
+			}
+		}
+		return SwarmCheckPass
+
+	case esi.GlobalSovCampaigns:
+		var staged, live esi.SovCampaigns
+		if json.Unmarshal(liveRaw, &live) != nil {
+			return SwarmCheckDefer
+		}
+		if json.Unmarshal(stagedRaw, &staged) != nil {
+			return SwarmCheckFail
+		}
+		stagedIDs := make([]int64, len(staged))
+		for i, r := range staged {
+			stagedIDs[i] = r.CampaignID
+		}
+		liveIDs := make([]int64, len(live))
+		for i, r := range live {
+			liveIDs[i] = r.CampaignID
+		}
+		return compareIDSetOverlap(stagedIDs, liveIDs, 90)
+
+	case esi.GlobalIncursions:
+		var staged, live esi.Incursions
+		if json.Unmarshal(liveRaw, &live) != nil {
+			return SwarmCheckDefer
+		}
+		if json.Unmarshal(stagedRaw, &staged) != nil {
+			return SwarmCheckFail
+		}
+		stagedIDs := make([]int64, len(staged))
+		for i, r := range staged {
+			stagedIDs[i] = r.ConstellationID
+		}
+		liveIDs := make([]int64, len(live))
+		for i, r := range live {
+			liveIDs[i] = r.ConstellationID
+		}
+		return compareIDSetOverlap(stagedIDs, liveIDs, 90)
+
+	case globalSnapshotPublicStructures, esi.GlobalWars:
+		var staged, live []int64
+		if json.Unmarshal(liveRaw, &live) != nil {
+			return SwarmCheckDefer
+		}
+		if json.Unmarshal(stagedRaw, &staged) != nil {
+			return SwarmCheckFail
+		}
+		return compareIDSetOverlap(staged, live, 95)
+
+	default:
+		return SwarmCheckFail
+	}
+}
+
+// compareIDSetOverlap checks Jaccard overlap percentage between
+// staged and live ID sets. Identical empty sets pass; an empty
+// staged set against a non-empty live set fails.
+func compareIDSetOverlap(staged, live []int64, minPct int) SwarmCheckVerdict {
+	if len(staged) == 0 && len(live) == 0 {
+		return SwarmCheckPass
+	}
+	if len(staged) == 0 || len(live) == 0 {
+		return SwarmCheckFail
+	}
+	liveSet := make(map[int64]bool, len(live))
+	for _, id := range live {
+		liveSet[id] = true
+	}
+	inter := 0
+	for _, id := range staged {
+		if liveSet[id] {
+			inter++
 		}
 	}
-	return SwarmCheckPass, false
+	union := len(staged) + len(liveSet) - inter
+	if union == 0 || inter*100 < union*minPct {
+		return SwarmCheckFail
+	}
+	return SwarmCheckPass
 }

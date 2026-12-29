@@ -1539,7 +1539,11 @@ type costIndexSystem struct {
 // stored, and whether ESI's error limit stopped it.
 func (app *Application) refreshCostIndices(ctx context.Context) (stored bool, limited bool) {
 	now := time.Now().UTC()
-	if stamp, err := app.queries.GetIndustryCostIndicesStamp(ctx); err == nil {
+	if snap, err := app.queries.GetGlobalSnapshot(ctx, "industry_systems"); err == nil {
+		if now.Before(snap.CachedUntil) {
+			return false, false // still inside the snapshot cache window
+		}
+	} else if stamp, err := app.queries.GetIndustryCostIndicesStamp(ctx); err == nil {
 		if t, ok := stamp.Stamp.(time.Time); ok && stamp.RowCount > 0 && now.Before(t.Add(industryCostIndexFresh)) {
 			return false, false // still inside the cadence window
 		}

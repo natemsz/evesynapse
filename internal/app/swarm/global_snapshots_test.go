@@ -203,14 +203,50 @@ func TestGlobalSnapshotValueComparison(t *testing.T) {
 		t.Fatalf("fabricated industry_systems got %v, want Fail", got)
 	}
 
-	// Matching sov map passes; fabricated alliance owner fails.
-	liveSov := []byte(`[{"system_id":30000142,"alliance_id":99000001,"corporation_id":98000001,"faction_id":0}]`)
-	fakeSov := []byte(`[{"system_id":30000142,"alliance_id":99009999,"corporation_id":98000001,"faction_id":0}]`)
+	// Matching sov map (wrapped ESI object shape) passes; fabricated alliance owner fails;
+	// shifted ADM defers instead of passing.
+	liveSov := []byte(`{"solar_systems":[{"solar_system_id":30000142,"claim":{"alliance":{"alliance_id":99000001,"corporation_id":98000001,"development":{"activity_defense_multiplier":3.5}}}}]}`)
+	fakeSov := []byte(`{"solar_systems":[{"solar_system_id":30000142,"claim":{"alliance":{"alliance_id":99009999,"corporation_id":98000001,"development":{"activity_defense_multiplier":3.5}}}}]}`)
+	shiftedSov := []byte(`{"solar_systems":[{"solar_system_id":30000142,"claim":{"alliance":{"alliance_id":99000001,"corporation_id":98000001,"development":{"activity_defense_multiplier":4.0}}}}]}`)
+	if err := CheckSwarmPayload(SwarmKindGlobalSnapshot, "sov_map", mustJSON(t, SwarmGlobalSnapshotPayload{
+		Key: "sov_map", CachedUntil: time.Now().UTC().Add(30 * time.Minute).Unix(), Payload: json.RawMessage(liveSov),
+	})); err != nil {
+		t.Fatalf("wrapped sov_map rejected at staging: %v", err)
+	}
 	if got := compareGlobalSnapshotValues("sov_map", liveSov, liveSov); got != SwarmCheckPass {
 		t.Fatalf("matching sov_map got %v, want Pass", got)
 	}
 	if got := compareGlobalSnapshotValues("sov_map", fakeSov, liveSov); got != SwarmCheckFail {
 		t.Fatalf("fabricated sov_map got %v, want Fail", got)
+	}
+	if got := compareGlobalSnapshotValues("sov_map", shiftedSov, liveSov); got != SwarmCheckDefer {
+		t.Fatalf("shifted sov_map ADM got %v, want Defer", got)
+	}
+
+	// Fabricated scores/influence/vp/pilots must never pass (defer on same IDs, fail on bogus IDs).
+	liveCamp := []byte(`[{"campaign_id":1,"solar_system_id":30000142,"defender_score":0.6,"attackers_score":0.4}]`)
+	shiftedCamp := []byte(`[{"campaign_id":1,"solar_system_id":30000142,"defender_score":0.9,"attackers_score":0.1}]`)
+	if got := compareGlobalSnapshotValues("sov_campaigns", liveCamp, liveCamp); got != SwarmCheckPass {
+		t.Fatalf("exact sov_campaigns got %v, want Pass", got)
+	}
+	if got := compareGlobalSnapshotValues("sov_campaigns", shiftedCamp, liveCamp); got != SwarmCheckDefer {
+		t.Fatalf("shifted sov_campaigns score got %v, want Defer", got)
+	}
+	liveFW := []byte(`[{"solar_system_id":30000142,"owner_faction_id":500001,"occupier_faction_id":500001,"contested":"contested","victory_points":100,"victory_points_threshold":3000}]`)
+	shiftedFW := []byte(`[{"solar_system_id":30000142,"owner_faction_id":500001,"occupier_faction_id":500001,"contested":"contested","victory_points":500,"victory_points_threshold":3000}]`)
+	if got := compareGlobalSnapshotValues("fw_systems", liveFW, liveFW); got != SwarmCheckPass {
+		t.Fatalf("exact fw_systems got %v, want Pass", got)
+	}
+	if got := compareGlobalSnapshotValues("fw_systems", shiftedFW, liveFW); got != SwarmCheckDefer {
+		t.Fatalf("shifted fw_systems vp got %v, want Defer", got)
+	}
+	liveStats := []byte(`[{"faction_id":500001,"pilots":1000,"systems_controlled":30,"kills":{"yesterday":10,"last_week":50,"total":100},"victory_points":{"yesterday":1,"last_week":5,"total":10}}]`)
+	shiftedStats := []byte(`[{"faction_id":500001,"pilots":9999,"systems_controlled":30,"kills":{"yesterday":10,"last_week":50,"total":100},"victory_points":{"yesterday":1,"last_week":5,"total":10}}]`)
+	if got := compareGlobalSnapshotValues("fw_stats", liveStats, liveStats); got != SwarmCheckPass {
+		t.Fatalf("exact fw_stats got %v, want Pass", got)
+	}
+	if got := compareGlobalSnapshotValues("fw_stats", shiftedStats, liveStats); got != SwarmCheckDefer {
+		t.Fatalf("shifted fw_stats pilots got %v, want Defer", got)
 	}
 
 	// Hourly jumps: exact match passes; rolled tick defers instead of awarding good check.

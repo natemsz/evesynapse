@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -132,6 +133,27 @@ func validJSONArrayBytes(raw []byte) bool {
 	return len(trimmed) >= 2 && trimmed[0] == '[' && trimmed[len(trimmed)-1] == ']' && json.Valid(trimmed)
 }
 
+// validGlobalSnapshotBody reports whether raw has the expected
+// top-level JSON shape for key: sov_map (/sovereignty/systems/) is
+// an object {"solar_systems":[...]} (or array in legacy fixtures),
+// and the other nine public endpoints return JSON arrays.
+func validGlobalSnapshotBody(key string, raw []byte) bool {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) < 2 || !json.Valid(trimmed) {
+		return false
+	}
+	if key == esi.GlobalSovMap {
+		if trimmed[0] == '{' && trimmed[len(trimmed)-1] == '}' {
+			var wrapped struct {
+				SolarSystems json.RawMessage `json:"solar_systems"`
+			}
+			return json.Unmarshal(trimmed, &wrapped) == nil && validJSONArrayBytes(wrapped.SolarSystems)
+		}
+		return validJSONArrayBytes(trimmed)
+	}
+	return validJSONArrayBytes(trimmed)
+}
+
 // CheckSwarmGlobalSnapshotPayload validates the wire shape and
 // key-specific row schema of one global_snapshot payload.
 func CheckSwarmGlobalSnapshotPayload(key, payload string) error {
@@ -151,8 +173,8 @@ func CheckSwarmGlobalSnapshotPayload(key, payload string) error {
 	if body.CachedUntil <= 0 {
 		return fmt.Errorf("swarm: stage %s %s: missing cached_until", SwarmKindGlobalSnapshot, key)
 	}
-	if !validJSONArrayBytes(body.Payload) {
-		return fmt.Errorf("swarm: stage %s %s: body is not a JSON array", SwarmKindGlobalSnapshot, key)
+	if !validGlobalSnapshotBody(key, body.Payload) {
+		return fmt.Errorf("swarm: stage %s %s: body has invalid JSON shape", SwarmKindGlobalSnapshot, key)
 	}
 	return validateGlobalSnapshotRows(key, body.Payload)
 }
@@ -321,7 +343,7 @@ func (app *Mod) ServeSwarmGlobalSnapshot(ctx context.Context, key string) (strin
 	if app.SwarmSupplied(ctx, SwarmKindGlobalSnapshot, key, sql.NullTime{Time: snap.FetchedAt, Valid: true}) {
 		return "", time.Time{}, false
 	}
-	if !validJSONArrayBytes([]byte(snap.Payload)) {
+	if !validGlobalSnapshotBody(key, []byte(snap.Payload)) {
 		return "", time.Time{}, false
 	}
 	raw, err := json.Marshal(SwarmGlobalSnapshotPayload{
@@ -543,7 +565,7 @@ func (app *Mod) SwarmVerifyGlobalSnapshot(ctx context.Context, allowance module.
 		}
 		return SwarmCheckDefer, false
 	}
-	if !validJSONArrayBytes(live) {
+	if !validGlobalSnapshotBody(key, live) {
 		return SwarmCheckDefer, false
 	}
 	return compareGlobalSnapshotValues(key, staged.Payload, live), false
@@ -570,9 +592,10 @@ func compareGlobalSnapshotValues(key string, stagedRaw, liveRaw []byte) SwarmChe
 			}
 			liveMap[s.SolarSystemID] = acts
 		}
-		if len(staged)*100 < len(live)*99 || len(staged)*99 > len(live)*100 {
+		if len(staged) != len(liveMap) {
 			return SwarmCheckFail
 		}
+		exact := true
 		for _, s := range staged {
 			liveActs, ok := liveMap[s.SolarSystemID]
 			if !ok || len(s.CostIndices) != len(liveActs) {
@@ -580,12 +603,22 @@ func compareGlobalSnapshotValues(key string, stagedRaw, liveRaw []byte) SwarmChe
 			}
 			for _, ci := range s.CostIndices {
 				lv, ok := liveActs[ci.Activity]
-				if !ok || math.Abs(ci.CostIndex-lv) > 0.02 {
+				if !ok {
 					return SwarmCheckFail
+				}
+				diff := math.Abs(ci.CostIndex - lv)
+				if diff > 0.02 {
+					return SwarmCheckFail
+				}
+				if diff > 1e-9 {
+					exact = false
 				}
 			}
 		}
-		return SwarmCheckPass
+		if exact {
+			return SwarmCheckPass
+		}
+		return SwarmCheckDefer
 
 	case esi.GlobalSystemJumps:
 		var staged, live esi.SystemJumps
@@ -614,8 +647,6 @@ func compareGlobalSnapshotValues(key string, stagedRaw, liveRaw []byte) SwarmChe
 				return SwarmCheckPass
 			}
 		}
-		// Hourly jump counts reset each hour: never award a good check
-		// across a rolled tick, and fail if staged systems are bogus.
 		hits := 0
 		for _, r := range staged {
 			if _, ok := liveMap[r.SystemID]; ok {
@@ -674,24 +705,39 @@ func compareGlobalSnapshotValues(key string, stagedRaw, liveRaw []byte) SwarmChe
 		if json.Unmarshal(stagedRaw, &staged) != nil || len(staged) == 0 {
 			return SwarmCheckFail
 		}
-		type sovOwner struct{ alliance, corp, faction int64 }
-		liveMap := make(map[int64]sovOwner, len(live))
+		liveMap := make(map[int64]esi.SovSystem, len(live))
 		for _, r := range live {
-			liveMap[r.SystemID] = sovOwner{r.AllianceID, r.CorporationID, r.FactionID}
+			liveMap[r.SystemID] = r
 		}
-		if len(staged)*100 < len(live)*98 || len(staged)*98 > len(live)*100 {
+		if len(staged) != len(liveMap) {
 			return SwarmCheckFail
 		}
-		matched := 0
+		exact := true
+		ownerMismatches := 0
 		for _, r := range staged {
-			if v, ok := liveMap[r.SystemID]; ok && v == (sovOwner{r.AllianceID, r.CorporationID, r.FactionID}) {
-				matched++
+			lv, ok := liveMap[r.SystemID]
+			if !ok {
+				return SwarmCheckFail
+			}
+			if r.AllianceID != lv.AllianceID || r.CorporationID != lv.CorporationID || r.FactionID != lv.FactionID {
+				ownerMismatches++
+				exact = false
+				continue
+			}
+			if r.HubID != lv.HubID || r.Capital != lv.Capital ||
+				r.MilitaryLevel != lv.MilitaryLevel || r.IndustrialLevel != lv.IndustrialLevel || r.StrategicLevel != lv.StrategicLevel ||
+				math.Abs(r.ADM-lv.ADM) > 1e-6 ||
+				!r.ClaimedSince.Equal(lv.ClaimedSince) || !r.VulnStart.Equal(lv.VulnStart) || !r.VulnEnd.Equal(lv.VulnEnd) {
+				exact = false
 			}
 		}
-		if matched*100 < len(staged)*98 {
+		if exact {
+			return SwarmCheckPass
+		}
+		if ownerMismatches > 0 && (len(staged) <= 10 || ownerMismatches*100 > len(staged)) {
 			return SwarmCheckFail
 		}
-		return SwarmCheckPass
+		return SwarmCheckDefer
 
 	case esi.GlobalFWSystems:
 		var staged, live esi.FWSystems
@@ -701,24 +747,36 @@ func compareGlobalSnapshotValues(key string, stagedRaw, liveRaw []byte) SwarmChe
 		if json.Unmarshal(stagedRaw, &staged) != nil || len(staged) == 0 {
 			return SwarmCheckFail
 		}
-		type fwOwner struct{ owner, occupier int64 }
-		liveMap := make(map[int64]fwOwner, len(live))
+		liveMap := make(map[int64]esi.FWSystem, len(live))
 		for _, r := range live {
-			liveMap[r.SolarSystemID] = fwOwner{r.OwnerFactionID, r.OccupierFactionID}
+			liveMap[r.SolarSystemID] = r
 		}
 		if len(staged) != len(liveMap) {
 			return SwarmCheckFail
 		}
-		matched := 0
+		exact := true
+		ownerMismatches := 0
 		for _, r := range staged {
-			if v, ok := liveMap[r.SolarSystemID]; ok && v == (fwOwner{r.OwnerFactionID, r.OccupierFactionID}) {
-				matched++
+			lv, ok := liveMap[r.SolarSystemID]
+			if !ok {
+				return SwarmCheckFail
+			}
+			if r.OwnerFactionID != lv.OwnerFactionID || r.OccupierFactionID != lv.OccupierFactionID {
+				ownerMismatches++
+				exact = false
+				continue
+			}
+			if r != lv {
+				exact = false
 			}
 		}
-		if matched*100 < len(staged)*98 {
+		if exact {
+			return SwarmCheckPass
+		}
+		if ownerMismatches > 0 && (len(staged) <= 10 || ownerMismatches*100 > len(staged)*2) {
 			return SwarmCheckFail
 		}
-		return SwarmCheckPass
+		return SwarmCheckDefer
 
 	case esi.GlobalFWStats:
 		var staged, live esi.FWStats
@@ -735,20 +793,20 @@ func compareGlobalSnapshotValues(key string, stagedRaw, liveRaw []byte) SwarmChe
 		if len(staged) != len(liveMap) {
 			return SwarmCheckFail
 		}
+		exact := true
 		for _, r := range staged {
 			lv, ok := liveMap[r.FactionID]
 			if !ok {
 				return SwarmCheckFail
 			}
-			diff := r.SystemsControlled - lv.SystemsControlled
-			if diff < 0 {
-				diff = -diff
-			}
-			if diff > 3 {
-				return SwarmCheckFail
+			if r != lv {
+				exact = false
 			}
 		}
-		return SwarmCheckPass
+		if exact {
+			return SwarmCheckPass
+		}
+		return SwarmCheckDefer
 
 	case esi.GlobalSovCampaigns:
 		var staged, live esi.SovCampaigns
@@ -758,6 +816,26 @@ func compareGlobalSnapshotValues(key string, stagedRaw, liveRaw []byte) SwarmChe
 		if json.Unmarshal(stagedRaw, &staged) != nil {
 			return SwarmCheckFail
 		}
+		liveMap := make(map[int64]esi.SovCampaign, len(live))
+		for _, r := range live {
+			liveMap[r.CampaignID] = r
+		}
+		if len(staged) == len(liveMap) {
+			exact := true
+			for _, r := range staged {
+				lv, ok := liveMap[r.CampaignID]
+				if !ok || r.SystemID != lv.SystemID || r.ConstellationID != lv.ConstellationID ||
+					r.StructureID != lv.StructureID || r.EventType != lv.EventType || r.DefenderID != lv.DefenderID ||
+					math.Abs(r.DefenderScore-lv.DefenderScore) > 1e-6 || math.Abs(r.AttackersScore-lv.AttackersScore) > 1e-6 ||
+					!r.StartTime.Equal(lv.StartTime) {
+					exact = false
+					break
+				}
+			}
+			if exact {
+				return SwarmCheckPass
+			}
+		}
 		stagedIDs := make([]int64, len(staged))
 		for i, r := range staged {
 			stagedIDs[i] = r.CampaignID
@@ -766,7 +844,10 @@ func compareGlobalSnapshotValues(key string, stagedRaw, liveRaw []byte) SwarmChe
 		for i, r := range live {
 			liveIDs[i] = r.CampaignID
 		}
-		return compareIDSetOverlap(stagedIDs, liveIDs, 90)
+		if idSetOverlapAtLeast(stagedIDs, liveIDs, 90) {
+			return SwarmCheckDefer
+		}
+		return SwarmCheckFail
 
 	case esi.GlobalIncursions:
 		var staged, live esi.Incursions
@@ -776,6 +857,25 @@ func compareGlobalSnapshotValues(key string, stagedRaw, liveRaw []byte) SwarmChe
 		if json.Unmarshal(stagedRaw, &staged) != nil {
 			return SwarmCheckFail
 		}
+		liveMap := make(map[int64]esi.Incursion, len(live))
+		for _, r := range live {
+			liveMap[r.ConstellationID] = r
+		}
+		if len(staged) == len(liveMap) {
+			exact := true
+			for _, r := range staged {
+				lv, ok := liveMap[r.ConstellationID]
+				if !ok || r.FactionID != lv.FactionID || r.HasBoss != lv.HasBoss ||
+					r.StagingSystemID != lv.StagingSystemID || r.State != lv.State || r.Type != lv.Type ||
+					math.Abs(r.Influence-lv.Influence) > 1e-6 || !sameSortedInt64s(r.InfestedSystems, lv.InfestedSystems) {
+					exact = false
+					break
+				}
+			}
+			if exact {
+				return SwarmCheckPass
+			}
+		}
 		stagedIDs := make([]int64, len(staged))
 		for i, r := range staged {
 			stagedIDs[i] = r.ConstellationID
@@ -784,7 +884,10 @@ func compareGlobalSnapshotValues(key string, stagedRaw, liveRaw []byte) SwarmChe
 		for i, r := range live {
 			liveIDs[i] = r.ConstellationID
 		}
-		return compareIDSetOverlap(stagedIDs, liveIDs, 90)
+		if idSetOverlapAtLeast(stagedIDs, liveIDs, 90) {
+			return SwarmCheckDefer
+		}
+		return SwarmCheckFail
 
 	case globalSnapshotPublicStructures, esi.GlobalWars:
 		var staged, live []int64
@@ -794,22 +897,36 @@ func compareGlobalSnapshotValues(key string, stagedRaw, liveRaw []byte) SwarmChe
 		if json.Unmarshal(stagedRaw, &staged) != nil {
 			return SwarmCheckFail
 		}
-		return compareIDSetOverlap(staged, live, 95)
+		if sameSortedInt64s(staged, live) {
+			return SwarmCheckPass
+		}
+		if idSetOverlapAtLeast(staged, live, 95) {
+			return SwarmCheckDefer
+		}
+		return SwarmCheckFail
 
 	default:
 		return SwarmCheckFail
 	}
 }
 
-// compareIDSetOverlap checks Jaccard overlap percentage between
-// staged and live ID sets. Identical empty sets pass; an empty
-// staged set against a non-empty live set fails.
-func compareIDSetOverlap(staged, live []int64, minPct int) SwarmCheckVerdict {
+func sameSortedInt64s(a, b []int64) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	sa := append([]int64(nil), a...)
+	sb := append([]int64(nil), b...)
+	slices.Sort(sa)
+	slices.Sort(sb)
+	return slices.Equal(sa, sb)
+}
+
+func idSetOverlapAtLeast(staged, live []int64, minPct int) bool {
 	if len(staged) == 0 && len(live) == 0 {
-		return SwarmCheckPass
+		return true
 	}
 	if len(staged) == 0 || len(live) == 0 {
-		return SwarmCheckFail
+		return false
 	}
 	liveSet := make(map[int64]bool, len(live))
 	for _, id := range live {
@@ -822,8 +939,5 @@ func compareIDSetOverlap(staged, live []int64, minPct int) SwarmCheckVerdict {
 		}
 	}
 	union := len(staged) + len(liveSet) - inter
-	if union == 0 || inter*100 < union*minPct {
-		return SwarmCheckFail
-	}
-	return SwarmCheckPass
+	return union > 0 && inter*100 >= union*minPct
 }

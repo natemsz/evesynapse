@@ -109,11 +109,9 @@ DELETE FROM kills WHERE killmail_id = ANY(sqlc.arg(killmail_ids)::bigint[]);
 -- name: DeleteDemoBattleKillInvolvement :exec
 DELETE FROM kill_involvement WHERE killmail_id = ANY(sqlc.arg(killmail_ids)::bigint[]);
 
--- The demo cast's pilot activity profiles, folded by the seed
--- from its planted fights. The fold's applied markers would
--- otherwise hold the first seed's aggregates while the fights
--- are replanted with fresh times, so a reseed clears the fold
--- for the cast and folds it again.
+-- The demo cast's pilot activity, counted by the seed from its
+-- planted fights. A reseed replants them with fresh times, so it
+-- clears the cast's activity and counts it again.
 -- name: DeleteDemoPilotActivityProfiles :exec
 DELETE FROM pilot_activity_profiles WHERE character_id = ANY(sqlc.arg(character_ids)::bigint[]);
 
@@ -126,8 +124,11 @@ DELETE FROM pilot_activity_systems WHERE character_id = ANY(sqlc.arg(character_i
 -- name: DeleteDemoPilotActivityHours :exec
 DELETE FROM pilot_activity_hours WHERE character_id = ANY(sqlc.arg(character_ids)::bigint[]);
 
--- name: DeleteDemoPilotActivityApplied :exec
-DELETE FROM pilot_activity_applied WHERE character_id = ANY(sqlc.arg(character_ids)::bigint[]);
+-- name: DeleteDemoPilotActivityKills :exec
+DELETE FROM pilot_activity_kills WHERE character_id = ANY(sqlc.arg(character_ids)::bigint[]);
+
+-- name: DeleteDemoPilotActivityCompanions :exec
+DELETE FROM pilot_activity_companions WHERE character_id = ANY(sqlc.arg(character_ids)::bigint[]);
 
 -- ---------------------------------------------------------------------
 -- The demo's fleet group (demo_fleets.go).

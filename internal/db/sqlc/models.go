@@ -2509,16 +2509,31 @@ type PiPlan struct {
 	Solution  json.RawMessage `json:"solution"`
 }
 
-type PilotActivityApplied struct {
-	KillmailID   int64     `json:"killmail_id"`
-	CharacterID  int64     `json:"character_id"`
-	KillmailTime time.Time `json:"killmail_time"`
+type PilotActivityCompanion struct {
+	CharacterID   int64 `json:"character_id"`
+	CompanionID   int64 `json:"companion_id"`
+	CorporationID int64 `json:"corporation_id"`
+	AllianceID    int64 `json:"alliance_id"`
+	Kills         int64 `json:"kills"`
 }
 
 type PilotActivityHour struct {
 	CharacterID int64 `json:"character_id"`
 	Hour        int16 `json:"hour"`
 	Events      int64 `json:"events"`
+}
+
+type PilotActivityKill struct {
+	CharacterID  int64     `json:"character_id"`
+	KillmailID   int64     `json:"killmail_id"`
+	KillmailTime time.Time `json:"killmail_time"`
+	SystemID     int64     `json:"system_id"`
+	Attacker     bool      `json:"attacker"`
+	ShipFlown    int64     `json:"ship_flown"`
+	FinalBlow    bool      `json:"final_blow"`
+	Gang         int64     `json:"gang"`
+	Victim       bool      `json:"victim"`
+	ShipLost     int64     `json:"ship_lost"`
 }
 
 type PilotActivityProfile struct {
@@ -2532,9 +2547,9 @@ type PilotActivityProfile struct {
 	GangSamples     int64        `json:"gang_samples"`
 	UsualShipTypeID int64        `json:"usual_ship_type_id"`
 	LastActiveAt    sql.NullTime `json:"last_active_at"`
-	MendCursorTime  sql.NullTime `json:"mend_cursor_time"`
-	MendCursorID    int64        `json:"mend_cursor_id"`
-	MendedAt        sql.NullTime `json:"mended_at"`
+	GatheredAt      sql.NullTime `json:"gathered_at"`
+	CompanionsAt    sql.NullTime `json:"companions_at"`
+	Recount         bool         `json:"recount"`
 }
 
 type PilotActivityShip struct {

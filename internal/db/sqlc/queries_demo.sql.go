@@ -248,12 +248,12 @@ func (q *Queries) DeleteDemoOrgGroups(ctx context.Context, ownerID int64) error 
 	return err
 }
 
-const deleteDemoPilotActivityApplied = `-- name: DeleteDemoPilotActivityApplied :exec
-DELETE FROM pilot_activity_applied WHERE character_id = ANY($1::bigint[])
+const deleteDemoPilotActivityCompanions = `-- name: DeleteDemoPilotActivityCompanions :exec
+DELETE FROM pilot_activity_companions WHERE character_id = ANY($1::bigint[])
 `
 
-func (q *Queries) DeleteDemoPilotActivityApplied(ctx context.Context, characterIds []int64) error {
-	_, err := q.db.Exec(ctx, deleteDemoPilotActivityApplied, characterIds)
+func (q *Queries) DeleteDemoPilotActivityCompanions(ctx context.Context, characterIds []int64) error {
+	_, err := q.db.Exec(ctx, deleteDemoPilotActivityCompanions, characterIds)
 	return err
 }
 
@@ -266,15 +266,22 @@ func (q *Queries) DeleteDemoPilotActivityHours(ctx context.Context, characterIds
 	return err
 }
 
+const deleteDemoPilotActivityKills = `-- name: DeleteDemoPilotActivityKills :exec
+DELETE FROM pilot_activity_kills WHERE character_id = ANY($1::bigint[])
+`
+
+func (q *Queries) DeleteDemoPilotActivityKills(ctx context.Context, characterIds []int64) error {
+	_, err := q.db.Exec(ctx, deleteDemoPilotActivityKills, characterIds)
+	return err
+}
+
 const deleteDemoPilotActivityProfiles = `-- name: DeleteDemoPilotActivityProfiles :exec
 DELETE FROM pilot_activity_profiles WHERE character_id = ANY($1::bigint[])
 `
 
-// The demo cast's pilot activity profiles, folded by the seed
-// from its planted fights. The fold's applied markers would
-// otherwise hold the first seed's aggregates while the fights
-// are replanted with fresh times, so a reseed clears the fold
-// for the cast and folds it again.
+// The demo cast's pilot activity, counted by the seed from its
+// planted fights. A reseed replants them with fresh times, so it
+// clears the cast's activity and counts it again.
 func (q *Queries) DeleteDemoPilotActivityProfiles(ctx context.Context, characterIds []int64) error {
 	_, err := q.db.Exec(ctx, deleteDemoPilotActivityProfiles, characterIds)
 	return err

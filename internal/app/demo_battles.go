@@ -170,7 +170,8 @@ func (s *demoSeed) writePilotActivityProfiles(ctx context.Context) error {
 		func() error { return q.DeleteDemoPilotActivityShips(ctx, cast) },
 		func() error { return q.DeleteDemoPilotActivitySystems(ctx, cast) },
 		func() error { return q.DeleteDemoPilotActivityHours(ctx, cast) },
-		func() error { return q.DeleteDemoPilotActivityApplied(ctx, cast) },
+		func() error { return q.DeleteDemoPilotActivityKills(ctx, cast) },
+		func() error { return q.DeleteDemoPilotActivityCompanions(ctx, cast) },
 	} {
 		if err := clear(); err != nil {
 			return fmt.Errorf("demo seed: clear pilot activity for the fold: %w", err)
@@ -211,8 +212,8 @@ func (s *demoSeed) writePilotActivityProfiles(ctx context.Context) error {
 			if err := claim(id); err != nil {
 				return err
 			}
-			if _, err := s.app.applyPilotKill(ctx, id, full, false); err != nil {
-				return fmt.Errorf("demo seed: fold killmail %d for pilot %d: %w", r.KillmailID, id, err)
+			if _, err := s.app.addPilotKill(ctx, id, full); err != nil {
+				return fmt.Errorf("demo seed: store killmail %d for pilot %d: %w", r.KillmailID, id, err)
 			}
 		}
 	}
@@ -234,12 +235,15 @@ func (s *demoSeed) writePilotActivityProfiles(ctx context.Context) error {
 				SystemID: []int64{s.tamaSystemID, s.kedamaSystemID, s.tamaSystemID, s.sujaSystemID}[n%4],
 				Attacker: true, AttackerShip: h.Ship, FinalBlow: n%3 == 0, Gang: 4 + int(n%4),
 			}
-			if _, err := s.app.applyPilotPart(ctx, h.ID, part, false); err != nil {
-				return fmt.Errorf("demo seed: fold a kill of hostile %d: %w", h.ID, err)
+			if _, err := s.app.addPilotPart(ctx, h.ID, part); err != nil {
+				return fmt.Errorf("demo seed: store a kill of hostile %d: %w", h.ID, err)
 			}
 		}
 	}
 	for id := range folded {
+		if err := s.app.recountPilotActivity(ctx, id, false); err != nil {
+			return fmt.Errorf("demo seed: recount activity profile %d: %w", id, err)
+		}
 		if err := q.MarkPilotActivityBackfilled(ctx, db.MarkPilotActivityBackfilledParams{
 			CharacterID: id, BackfilledAt: sql.NullTime{Time: s.now, Valid: true},
 		}); err != nil {

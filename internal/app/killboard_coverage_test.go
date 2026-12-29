@@ -313,8 +313,8 @@ func TestPilotBackfillRestoresPrePermanenceProfile(t *testing.T) {
 		t.Fatalf("stamp stale profile: %v", err)
 	}
 	if _, err := conn.ExecContext(ctx,
-		`DELETE FROM pilot_activity_applied WHERE character_id = $1`, stalePilot); err != nil {
-		t.Fatalf("prune fold markers: %v", err)
+		`DELETE FROM pilot_activity_kills WHERE character_id = $1`, stalePilot); err != nil {
+		t.Fatalf("prune activity kills: %v", err)
 	}
 	stamp(freshPilot, cutoff.Add(time.Hour))
 

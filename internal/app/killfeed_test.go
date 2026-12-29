@@ -651,14 +651,14 @@ func TestKillboardScopedStats(t *testing.T) {
 	// destroyed come from the all-time stored aggregates (the
 	// 10M solo kill and the 30M kill
 	// seeded above), and the biggest kill stays the 30M one.
-	exec(`INSERT INTO pilot_activity_profiles (character_id, backfilled_at, updated_at, kills, losses, final_blows, gang_total, gang_samples, usual_ship_type_id, last_active_at)
-		VALUES ($1, $2, $3, 137, 42, 98, 480, 137, 22456, $3)`, pilot, now.Add(-24*time.Hour), now)
+	exec(`INSERT INTO pilot_activity_profiles (character_id, backfilled_at, updated_at, gathered_at, kills, losses, final_blows, gang_total, gang_samples, usual_ship_type_id, last_active_at)
+		VALUES ($1, $2, $3, $3, 137, 42, 98, 480, 137, 22456, $3)`, pilot, now.Add(-24*time.Hour), now)
 	profiled := get("/intel/kills/?character=9201")
 	for _, want := range []string{
-		`aria-label="Pilot #9201: every recorded kill and loss`,
-		`<span class="l-stat-label">Kills</span><span class="l-stat-value">137</span><span class="l-stat-sub">1 solo · every recorded kill and loss</span>`,
-		`<span class="l-stat-label">Losses</span><span class="l-stat-value">42</span><span class="l-stat-sub">every recorded kill and loss</span>`,
-		`<span class="l-stat-label">ISK destroyed</span><span class="l-stat-value">40.00 M</span><span class="l-stat-sub">every recorded kill and loss</span>`,
+		`aria-label="Pilot #9201: last 365 days on record`,
+		`<span class="l-stat-label">Kills</span><span class="l-stat-value">137</span><span class="l-stat-sub">1 solo · last 365 days on record</span>`,
+		`<span class="l-stat-label">Losses</span><span class="l-stat-value">42</span><span class="l-stat-sub">last 365 days on record</span>`,
+		`<span class="l-stat-label">ISK destroyed</span><span class="l-stat-value">40.00 M</span><span class="l-stat-sub">last 365 days on record</span>`,
 		`<span class="l-stat-value">30.00 M</span>`,
 		`href="/intel/kill/800003/"`,
 	} {

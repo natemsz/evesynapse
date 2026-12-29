@@ -518,11 +518,6 @@ func (app *Application) ingestKillPackage(ctx context.Context, body []byte) erro
 	}
 	z := pkg.ZKB
 	_, err := app.ingestKill(ctx, pkg.ESI, pkg.Hash, &z, "zkill", true, false)
-	if err == nil {
-		// A stored kill also feeds the activity profiles of the
-		// pilots it headlines (pilot_activity.go).
-		app.maintainPilotActivity(ctx, pkg.ESI)
-	}
 	return err
 }
 
@@ -660,6 +655,11 @@ func (app *Application) ingestKill(ctx context.Context, raw json.RawMessage, has
 			KillmailID: km.KillmailID, Payload: compressKillDetail(raw), StoredAt: time.Now().UTC(),
 		}); err != nil {
 			return false, fmt.Errorf("store detail %d: %w", km.KillmailID, err)
+		}
+	}
+	if public && !p.Npc {
+		if err := recordPilotActivityTx(ctx, q, km); err != nil {
+			return false, fmt.Errorf("record pilot activity %d: %w", km.KillmailID, err)
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -832,9 +832,8 @@ func (app *Application) killboardMaintenance(ctx context.Context) {
 	// restart does not make it due (killPruneDue).
 	if app.killPruneDue(ctx, time.Now()) {
 		before := time.Now().UTC().Add(-killDetailRetention)
-		d, a, l, err1 := app.pruneKillDetail(ctx, before)
-		_, err2 := app.queries.PrunePilotActivityApplied(ctx, before)
-		if err := errors.Join(err1, err2); err != nil {
+		d, a, l, err := app.pruneKillDetail(ctx, before)
+		if err != nil {
 			logging.Errorf("killboard: prune: %v", err)
 		} else if d+a+l > 0 {
 			logging.Infof("killboard: pruned %d killmails, %d attacker rows and %d priced lines past two years", d, a, l)

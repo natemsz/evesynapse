@@ -37,108 +37,56 @@ func (q *Queries) AddIntelWatch(ctx context.Context, arg AddIntelWatchParams) er
 	return err
 }
 
-const applyPilotActivityHour = `-- name: ApplyPilotActivityHour :exec
-INSERT INTO pilot_activity_hours (character_id, hour, events)
-VALUES ($1, $2, 1)
-ON CONFLICT (character_id, hour) DO UPDATE SET
-    events = pilot_activity_hours.events + 1
+const addPilotActivityKill = `-- name: AddPilotActivityKill :execrows
+WITH part AS (
+    INSERT INTO pilot_activity_kills (character_id, killmail_id, killmail_time, system_id,
+        attacker, ship_flown, final_blow, gang, victim, ship_lost)
+    SELECT p.character_id, $1::bigint, $2::timestamptz, $3::bigint,
+        t.attacker, t.ship_flown, t.final_blow, $4::bigint, t.victim, t.ship_lost
+    FROM (SELECT unnest($5::bigint[]) AS character_id, unnest($6::boolean[]) AS attacker,
+        unnest($7::bigint[]) AS ship_flown, unnest($8::boolean[]) AS final_blow,
+        unnest($9::boolean[]) AS victim, unnest($10::bigint[]) AS ship_lost) t
+    JOIN pilot_activity_profiles p ON p.character_id = t.character_id
+    ON CONFLICT DO NOTHING
+    RETURNING character_id
+)
+UPDATE pilot_activity_profiles SET recount = true
+WHERE character_id IN (SELECT character_id FROM part)
 `
 
-type ApplyPilotActivityHourParams struct {
-	CharacterID int64 `json:"character_id"`
-	Hour        int16 `json:"hour"`
-}
-
-func (q *Queries) ApplyPilotActivityHour(ctx context.Context, arg ApplyPilotActivityHourParams) error {
-	_, err := q.db.Exec(ctx, applyPilotActivityHour, arg.CharacterID, arg.Hour)
-	return err
-}
-
-const applyPilotActivityKill = `-- name: ApplyPilotActivityKill :exec
-INSERT INTO pilot_activity_profiles (character_id, updated_at, kills, losses, final_blows,
-       gang_total, gang_samples, last_active_at)
-VALUES ($1, $2, $3, $4,
-       $5, $6, $7, $8)
-ON CONFLICT (character_id) DO UPDATE SET
-    kills = pilot_activity_profiles.kills + EXCLUDED.kills,
-    losses = pilot_activity_profiles.losses + EXCLUDED.losses,
-    final_blows = pilot_activity_profiles.final_blows + EXCLUDED.final_blows,
-    gang_total = pilot_activity_profiles.gang_total + EXCLUDED.gang_total,
-    gang_samples = pilot_activity_profiles.gang_samples + EXCLUDED.gang_samples,
-    last_active_at = GREATEST(pilot_activity_profiles.last_active_at, EXCLUDED.last_active_at),
-    updated_at = EXCLUDED.updated_at
-`
-
-type ApplyPilotActivityKillParams struct {
-	CharacterID  int64        `json:"character_id"`
-	AppliedAt    time.Time    `json:"applied_at"`
-	Kills        int64        `json:"kills"`
-	Losses       int64        `json:"losses"`
-	FinalBlows   int64        `json:"final_blows"`
-	GangTotal    int64        `json:"gang_total"`
-	GangSamples  int64        `json:"gang_samples"`
-	KillmailTime sql.NullTime `json:"killmail_time"`
-}
-
-func (q *Queries) ApplyPilotActivityKill(ctx context.Context, arg ApplyPilotActivityKillParams) error {
-	_, err := q.db.Exec(ctx, applyPilotActivityKill,
-		arg.CharacterID,
-		arg.AppliedAt,
-		arg.Kills,
-		arg.Losses,
-		arg.FinalBlows,
-		arg.GangTotal,
-		arg.GangSamples,
-		arg.KillmailTime,
-	)
-	return err
-}
-
-const applyPilotActivityShip = `-- name: ApplyPilotActivityShip :exec
-INSERT INTO pilot_activity_ships (character_id, ship_type_id, flown, final_blows, lost)
-VALUES ($1, $2, $3, $4, $5)
-ON CONFLICT (character_id, ship_type_id) DO UPDATE SET
-    flown = pilot_activity_ships.flown + EXCLUDED.flown,
-    final_blows = pilot_activity_ships.final_blows + EXCLUDED.final_blows,
-    lost = pilot_activity_ships.lost + EXCLUDED.lost
-`
-
-type ApplyPilotActivityShipParams struct {
-	CharacterID int64 `json:"character_id"`
-	ShipTypeID  int64 `json:"ship_type_id"`
-	Flown       int64 `json:"flown"`
-	FinalBlows  int64 `json:"final_blows"`
-	Lost        int64 `json:"lost"`
-}
-
-func (q *Queries) ApplyPilotActivityShip(ctx context.Context, arg ApplyPilotActivityShipParams) error {
-	_, err := q.db.Exec(ctx, applyPilotActivityShip,
-		arg.CharacterID,
-		arg.ShipTypeID,
-		arg.Flown,
-		arg.FinalBlows,
-		arg.Lost,
-	)
-	return err
-}
-
-const applyPilotActivitySystem = `-- name: ApplyPilotActivitySystem :exec
-INSERT INTO pilot_activity_systems (character_id, system_id, events, last_at)
-VALUES ($1, $2, 1, $3)
-ON CONFLICT (character_id, system_id) DO UPDATE SET
-    events = pilot_activity_systems.events + 1,
-    last_at = GREATEST(pilot_activity_systems.last_at, EXCLUDED.last_at)
-`
-
-type ApplyPilotActivitySystemParams struct {
-	CharacterID  int64     `json:"character_id"`
-	SystemID     int64     `json:"system_id"`
+type AddPilotActivityKillParams struct {
+	KillmailID   int64     `json:"killmail_id"`
 	KillmailTime time.Time `json:"killmail_time"`
+	SystemID     int64     `json:"system_id"`
+	Gang         int64     `json:"gang"`
+	CharacterIds []int64   `json:"character_ids"`
+	Attackers    []bool    `json:"attackers"`
+	ShipsFlown   []int64   `json:"ships_flown"`
+	FinalBlows   []bool    `json:"final_blows"`
+	Victims      []bool    `json:"victims"`
+	ShipsLost    []int64   `json:"ships_lost"`
 }
 
-func (q *Queries) ApplyPilotActivitySystem(ctx context.Context, arg ApplyPilotActivitySystemParams) error {
-	_, err := q.db.Exec(ctx, applyPilotActivitySystem, arg.CharacterID, arg.SystemID, arg.KillmailTime)
-	return err
+// The pilots with a profile among some pilots each get their part in one
+// kill, and are counted again. Nobody else is kept, and a kill already kept
+// is left as it is.
+func (q *Queries) AddPilotActivityKill(ctx context.Context, arg AddPilotActivityKillParams) (int64, error) {
+	result, err := q.db.Exec(ctx, addPilotActivityKill,
+		arg.KillmailID,
+		arg.KillmailTime,
+		arg.SystemID,
+		arg.Gang,
+		arg.CharacterIds,
+		arg.Attackers,
+		arg.ShipsFlown,
+		arg.FinalBlows,
+		arg.Victims,
+		arg.ShipsLost,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const claimPilotActivityProfile = `-- name: ClaimPilotActivityProfile :exec
@@ -159,10 +107,229 @@ func (q *Queries) ClaimPilotActivityProfile(ctx context.Context, arg ClaimPilotA
 	return err
 }
 
+const clearPilotActivityCounts = `-- name: ClearPilotActivityCounts :exec
+WITH ships AS (DELETE FROM pilot_activity_ships s WHERE s.character_id = $1),
+     systems AS (DELETE FROM pilot_activity_systems y WHERE y.character_id = $1)
+DELETE FROM pilot_activity_hours h WHERE h.character_id = $1
+`
+
+func (q *Queries) ClearPilotActivityCounts(ctx context.Context, characterID int64) error {
+	_, err := q.db.Exec(ctx, clearPilotActivityCounts, characterID)
+	return err
+}
+
+const clearPilotCompanions = `-- name: ClearPilotCompanions :exec
+DELETE FROM pilot_activity_companions WHERE character_id = $1
+`
+
+func (q *Queries) ClearPilotCompanions(ctx context.Context, characterID int64) error {
+	_, err := q.db.Exec(ctx, clearPilotCompanions, characterID)
+	return err
+}
+
+const countPilotActivityHours = `-- name: CountPilotActivityHours :exec
+INSERT INTO pilot_activity_hours (character_id, hour, events)
+SELECT k.character_id, EXTRACT(HOUR FROM k.killmail_time AT TIME ZONE 'UTC')::smallint, COUNT(*)
+FROM pilot_activity_kills k
+WHERE k.character_id = $1
+GROUP BY 1, 2
+`
+
+func (q *Queries) CountPilotActivityHours(ctx context.Context, characterID int64) error {
+	_, err := q.db.Exec(ctx, countPilotActivityHours, characterID)
+	return err
+}
+
+const countPilotActivityProfile = `-- name: CountPilotActivityProfile :exec
+UPDATE pilot_activity_profiles p SET
+    kills = t.kills, losses = t.losses, final_blows = t.final_blows,
+    gang_total = t.gang_total, gang_samples = t.kills, last_active_at = t.last_at,
+    usual_ship_type_id = COALESCE((
+        SELECT s.ship_type_id FROM pilot_activity_ships s
+        WHERE s.character_id = p.character_id AND s.final_blows > 0
+        ORDER BY s.final_blows DESC, s.flown DESC, s.ship_type_id
+        LIMIT 1), 0),
+    updated_at = $1::timestamptz,
+    gathered_at = COALESCE(p.gathered_at, $1::timestamptz),
+    recount = false
+FROM (
+    SELECT COUNT(*) FILTER (WHERE k.attacker) AS kills, COUNT(*) FILTER (WHERE k.victim) AS losses,
+        COUNT(*) FILTER (WHERE k.final_blow) AS final_blows,
+        COALESCE(SUM(k.gang) FILTER (WHERE k.attacker), 0)::bigint AS gang_total,
+        MAX(k.killmail_time)::timestamptz AS last_at
+    FROM pilot_activity_kills k WHERE k.character_id = $2
+) t
+WHERE p.character_id = $2
+`
+
+type CountPilotActivityProfileParams struct {
+	CountedAt   time.Time `json:"counted_at"`
+	CharacterID int64     `json:"character_id"`
+}
+
+// The usual hull is the ship with the most final blows.
+func (q *Queries) CountPilotActivityProfile(ctx context.Context, arg CountPilotActivityProfileParams) error {
+	_, err := q.db.Exec(ctx, countPilotActivityProfile, arg.CountedAt, arg.CharacterID)
+	return err
+}
+
+const countPilotActivityShips = `-- name: CountPilotActivityShips :exec
+INSERT INTO pilot_activity_ships (character_id, ship_type_id, flown, final_blows, lost)
+SELECT $1::bigint, t.ship, SUM(t.flown), SUM(t.final_blow), SUM(t.lost)
+FROM (
+    SELECT f.ship_flown AS ship, 1 AS flown, f.final_blow::int AS final_blow, 0 AS lost
+    FROM pilot_activity_kills f WHERE f.character_id = $1 AND f.ship_flown > 0
+    UNION ALL
+    SELECT l.ship_lost, 0, 0, 1
+    FROM pilot_activity_kills l WHERE l.character_id = $1 AND l.ship_lost > 0
+) t
+GROUP BY t.ship
+`
+
+func (q *Queries) CountPilotActivityShips(ctx context.Context, characterID int64) error {
+	_, err := q.db.Exec(ctx, countPilotActivityShips, characterID)
+	return err
+}
+
+const countPilotActivitySystems = `-- name: CountPilotActivitySystems :exec
+INSERT INTO pilot_activity_systems (character_id, system_id, events, last_at)
+SELECT k.character_id, k.system_id, COUNT(*), MAX(k.killmail_time)
+FROM pilot_activity_kills k
+WHERE k.character_id = $1 AND k.system_id > 0
+GROUP BY k.character_id, k.system_id
+`
+
+func (q *Queries) CountPilotActivitySystems(ctx context.Context, characterID int64) error {
+	_, err := q.db.Exec(ctx, countPilotActivitySystems, characterID)
+	return err
+}
+
+const countPilotCompanions = `-- name: CountPilotCompanions :exec
+WITH shared AS (
+    SELECT m.killmail_id, m.killmail_time
+    FROM pilot_activity_kills m
+    JOIN kills k ON k.killmail_id = m.killmail_id AND k.public AND NOT k.npc
+    WHERE m.character_id = $2 AND m.attacker
+    ORDER BY m.killmail_time DESC, m.killmail_id DESC
+    LIMIT 500
+), top AS (
+    SELECT o.character_id AS companion_id, COUNT(DISTINCT o.killmail_id) AS n
+    FROM shared s
+    JOIN kill_attackers o ON o.killmail_id = s.killmail_id AND o.character_id > 0 AND o.character_id <> $2
+    GROUP BY o.character_id
+    ORDER BY n DESC, o.character_id
+    LIMIT 10
+), attributed AS (
+    SELECT t.companion_id,
+           COALESCE(lat.corporation_id, 0) AS corporation_id,
+           COALESCE(lat.alliance_id, 0) AS alliance_id,
+           t.n
+    FROM top t
+    LEFT JOIN LATERAL (
+        SELECT o.corporation_id, o.alliance_id
+        FROM shared s
+        JOIN kill_attackers o ON o.killmail_id = s.killmail_id AND o.character_id = t.companion_id
+        ORDER BY s.killmail_time DESC, s.killmail_id DESC
+        LIMIT 1
+    ) lat ON true
+), kept AS (
+    INSERT INTO pilot_activity_companions (character_id, companion_id, corporation_id, alliance_id, kills)
+    SELECT $2::bigint, companion_id, corporation_id, alliance_id, n FROM attributed
+)
+UPDATE pilot_activity_profiles p SET companions_at = $1::timestamptz WHERE p.character_id = $2
+`
+
+type CountPilotCompanionsParams struct {
+	CountedAt   time.Time `json:"counted_at"`
+	CharacterID int64     `json:"character_id"`
+}
+
+// Who the pilot flew with in that year, after ClearPilotCompanions.
+// Bounded to the pilot's newest 500 kills in the year so a heavy fleet
+// pilot stays fast; each companion's corp and alliance come from the
+// same latest shared kill with a deterministic killmail_id tie-break.
+func (q *Queries) CountPilotCompanions(ctx context.Context, arg CountPilotCompanionsParams) error {
+	_, err := q.db.Exec(ctx, countPilotCompanions, arg.CountedAt, arg.CharacterID)
+	return err
+}
+
+const dropPilotActivityKillsPastYear = `-- name: DropPilotActivityKillsPastYear :exec
+DELETE FROM pilot_activity_kills d
+WHERE d.character_id = $1 AND d.killmail_time < (
+    SELECT (date_trunc('day', MAX(l.killmail_time) AT TIME ZONE 'UTC') - INTERVAL '364 days') AT TIME ZONE 'UTC'
+    FROM pilot_activity_kills l WHERE l.character_id = $1
+)
+`
+
+func (q *Queries) DropPilotActivityKillsPastYear(ctx context.Context, characterID int64) error {
+	_, err := q.db.Exec(ctx, dropPilotActivityKillsPastYear, characterID)
+	return err
+}
+
+const gatherPilotActivityKills = `-- name: GatherPilotActivityKills :exec
+WITH latest AS (
+    SELECT MAX(killmail_time) AS t FROM (
+        (SELECT k.killmail_time FROM kills k
+         WHERE k.victim_character_id = $1::bigint AND k.victim_character_id > 0 AND k.public AND NOT k.npc
+         ORDER BY k.killmail_time DESC LIMIT 1)
+        UNION ALL
+        (SELECT k.killmail_time FROM kill_attackers a JOIN kills k ON k.killmail_id = a.killmail_id
+         WHERE a.character_id = $1::bigint AND a.character_id > 0 AND k.public AND NOT k.npc
+         ORDER BY a.character_id, a.killmail_id DESC LIMIT 1)
+        UNION ALL
+        (SELECT k.killmail_time FROM kill_involvement i JOIN kills k ON k.killmail_id = i.killmail_id
+         WHERE i.character_id = $1::bigint AND i.character_id > 0 AND k.public AND NOT k.npc
+         ORDER BY i.character_id, i.killmail_id DESC LIMIT 1)
+    ) u
+), cutoff AS (
+    SELECT (date_trunc('day', t AT TIME ZONE 'UTC') - INTERVAL '364 days') AT TIME ZONE 'UTC' AS since
+    FROM latest WHERE t IS NOT NULL
+), ids AS (
+    SELECT k.killmail_id FROM kills k, cutoff c
+    WHERE k.victim_character_id = $1::bigint AND k.victim_character_id > 0
+      AND k.public AND NOT k.npc AND k.killmail_time >= c.since
+    UNION
+    SELECT k.killmail_id FROM kill_attackers a JOIN kills k ON k.killmail_id = a.killmail_id, cutoff c
+    WHERE a.character_id = $1::bigint AND a.character_id > 0
+      AND k.public AND NOT k.npc AND k.killmail_time >= c.since
+    UNION
+    SELECT k.killmail_id FROM kill_involvement i JOIN kills k ON k.killmail_id = i.killmail_id, cutoff c
+    WHERE i.character_id = $1::bigint AND i.character_id > 0
+      AND k.public AND NOT k.npc AND k.killmail_time >= c.since
+)
+INSERT INTO pilot_activity_kills (character_id, killmail_id, killmail_time, system_id,
+    attacker, ship_flown, final_blow, gang, victim, ship_lost)
+SELECT $1::bigint, k.killmail_id, k.killmail_time, k.system_id,
+    (a.killmail_id IS NOT NULL) OR (k.victim_character_id <> $1::bigint AND EXISTS (
+        SELECT 1 FROM kill_involvement i WHERE i.killmail_id = k.killmail_id AND i.character_id = $1::bigint
+    )),
+    COALESCE(a.ship_type_id, 0), COALESCE(a.final_blow, false), k.attacker_count,
+    k.victim_character_id = $1::bigint,
+    CASE WHEN k.victim_character_id = $1::bigint THEN k.ship_type_id ELSE 0 END
+FROM ids
+JOIN kills k ON k.killmail_id = ids.killmail_id
+LEFT JOIN LATERAL (
+    SELECT x.killmail_id, x.ship_type_id, x.final_blow FROM kill_attackers x
+    WHERE x.killmail_id = k.killmail_id AND x.character_id = $1::bigint
+    ORDER BY x.final_blow DESC LIMIT 1
+) a ON true
+ON CONFLICT DO NOTHING
+`
+
+// A pilot's part in every stored public non-NPC kill of their last 365
+// UTC calendar days on record (inclusive of the boundary UTC day, matching
+// kill_entity_daily). Finds the latest kill via indexed LIMIT 1 probes
+// across victims, attackers, and permanent kill_involvement (so dormant
+// pilots whose two-year kill_attackers rows were pruned keep their year).
+func (q *Queries) GatherPilotActivityKills(ctx context.Context, characterID int64) error {
+	_, err := q.db.Exec(ctx, gatherPilotActivityKills, characterID)
+	return err
+}
+
 const getPilotActivityProfile = `-- name: GetPilotActivityProfile :one
 
 SELECT character_id, backfilled_at, updated_at, kills, losses, final_blows,
-       gang_total, gang_samples, usual_ship_type_id, last_active_at
+       gang_total, gang_samples, usual_ship_type_id, last_active_at, gathered_at, companions_at
 FROM pilot_activity_profiles
 WHERE character_id = $1
 `
@@ -178,6 +345,8 @@ type GetPilotActivityProfileRow struct {
 	GangSamples     int64        `json:"gang_samples"`
 	UsualShipTypeID int64        `json:"usual_ship_type_id"`
 	LastActiveAt    sql.NullTime `json:"last_active_at"`
+	GatheredAt      sql.NullTime `json:"gathered_at"`
+	CompanionsAt    sql.NullTime `json:"companions_at"`
 }
 
 // Pilot activity profiles (pilot_activity.go): the
@@ -199,8 +368,32 @@ func (q *Queries) GetPilotActivityProfile(ctx context.Context, characterID int64
 		&i.GangSamples,
 		&i.UsualShipTypeID,
 		&i.LastActiveAt,
+		&i.GatheredAt,
+		&i.CompanionsAt,
 	)
 	return i, err
+}
+
+const getPilotLatestFeedTime = `-- name: GetPilotLatestFeedTime :one
+SELECT killmail_time FROM kill_entity_feed
+WHERE kind = 'character' AND entity_id = $1::bigint
+  AND killmail_time >= $2::timestamptz
+ORDER BY killmail_time DESC, killmail_id DESC
+LIMIT 1
+`
+
+type GetPilotLatestFeedTimeParams struct {
+	CharacterID int64     `json:"character_id"`
+	MinTime     time.Time `json:"min_time"`
+}
+
+// Latest public non-NPC kill time recorded for a pilot in kill_entity_feed
+// at or after min_time (instant probe on kill_entity_feed_page_idx).
+func (q *Queries) GetPilotLatestFeedTime(ctx context.Context, arg GetPilotLatestFeedTimeParams) (time.Time, error) {
+	row := q.db.QueryRow(ctx, getPilotLatestFeedTime, arg.CharacterID, arg.MinTime)
+	var killmail_time time.Time
+	err := row.Scan(&killmail_time)
+	return killmail_time, err
 }
 
 const listIntelWatch = `-- name: ListIntelWatch :many
@@ -230,6 +423,44 @@ func (q *Queries) ListIntelWatch(ctx context.Context, channelIds []int64) ([]Lis
 			&i.CharacterID,
 			&i.Note,
 			&i.AddedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPilotActivityCompanions = `-- name: ListPilotActivityCompanions :many
+SELECT companion_id, corporation_id, alliance_id, kills FROM pilot_activity_companions
+WHERE character_id = $1
+ORDER BY kills DESC, companion_id
+`
+
+type ListPilotActivityCompanionsRow struct {
+	CompanionID   int64 `json:"companion_id"`
+	CorporationID int64 `json:"corporation_id"`
+	AllianceID    int64 `json:"alliance_id"`
+	Kills         int64 `json:"kills"`
+}
+
+func (q *Queries) ListPilotActivityCompanions(ctx context.Context, characterID int64) ([]ListPilotActivityCompanionsRow, error) {
+	rows, err := q.db.Query(ctx, listPilotActivityCompanions, characterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPilotActivityCompanionsRow
+	for rows.Next() {
+		var i ListPilotActivityCompanionsRow
+		if err := rows.Scan(
+			&i.CompanionID,
+			&i.CorporationID,
+			&i.AllianceID,
+			&i.Kills,
 		); err != nil {
 			return nil, err
 		}
@@ -358,24 +589,41 @@ func (q *Queries) ListPilotActivitySystems(ctx context.Context, arg ListPilotAct
 
 const listPilotCompanions = `-- name: ListPilotCompanions :many
 WITH mine AS (
-    SELECT a.killmail_id
+    SELECT a.killmail_id, k.killmail_time
     FROM kill_attackers a
     JOIN kills k ON k.killmail_id = a.killmail_id
     WHERE a.character_id = $1 AND a.character_id > 0 AND k.public AND NOT k.npc
       AND k.killmail_time >= $2::timestamptz
-    ORDER BY a.killmail_id DESC
-    LIMIT $3::int
+      AND k.killmail_time <= $3::timestamptz
+    ORDER BY k.killmail_time DESC, a.killmail_id DESC
+    LIMIT $4::int
+), top AS (
+    SELECT o.character_id, COUNT(DISTINCT o.killmail_id)::bigint AS n
+    FROM mine
+    JOIN kill_attackers o ON o.killmail_id = mine.killmail_id AND o.character_id <> $1 AND o.character_id > 0
+    GROUP BY o.character_id
+    ORDER BY n DESC, o.character_id
+    LIMIT 10
 )
-SELECT o.character_id, MAX(o.corporation_id)::bigint AS corporation_id, MAX(o.alliance_id)::bigint AS alliance_id,
-       COUNT(DISTINCT o.killmail_id)::bigint AS n
-FROM mine
-JOIN kill_attackers o ON o.killmail_id = mine.killmail_id AND o.character_id <> $1 AND o.character_id > 0
-GROUP BY o.character_id ORDER BY n DESC LIMIT 10
+SELECT t.character_id,
+       COALESCE(lat.corporation_id, 0)::bigint AS corporation_id,
+       COALESCE(lat.alliance_id, 0)::bigint AS alliance_id,
+       t.n
+FROM top t
+LEFT JOIN LATERAL (
+    SELECT o.corporation_id, o.alliance_id
+    FROM mine m
+    JOIN kill_attackers o ON o.killmail_id = m.killmail_id AND o.character_id = t.character_id
+    ORDER BY m.killmail_time DESC, m.killmail_id DESC
+    LIMIT 1
+) lat ON true
+ORDER BY t.n DESC, t.character_id
 `
 
 type ListPilotCompanionsParams struct {
 	CharacterID int64     `json:"character_id"`
 	Since       time.Time `json:"since"`
+	Until       time.Time `json:"until"`
 	MaxKills    int32     `json:"max_kills"`
 }
 
@@ -387,10 +635,16 @@ type ListPilotCompanionsRow struct {
 }
 
 // Who the pilot flies with: the pilots on the same kills, most first. Only
-// the pilot's newest max_kills kills count, so a pilot with thousands of
-// fleet kills costs no more than any other.
+// the pilot's newest max_kills kills in the window count, so a pilot with
+// thousands of fleet kills costs no more than any other. Each companion's
+// corporation and alliance come from the same latest shared kill.
 func (q *Queries) ListPilotCompanions(ctx context.Context, arg ListPilotCompanionsParams) ([]ListPilotCompanionsRow, error) {
-	rows, err := q.db.Query(ctx, listPilotCompanions, arg.CharacterID, arg.Since, arg.MaxKills)
+	rows, err := q.db.Query(ctx, listPilotCompanions,
+		arg.CharacterID,
+		arg.Since,
+		arg.Until,
+		arg.MaxKills,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -403,84 +657,6 @@ func (q *Queries) ListPilotCompanions(ctx context.Context, arg ListPilotCompanio
 			&i.CorporationID,
 			&i.AllianceID,
 			&i.N,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listPilotMendKills = `-- name: ListPilotMendKills :many
-SELECT k.killmail_id, k.killmail_time, k.system_id, k.attacker_count, k.ship_type_id AS victim_ship,
-       (k.victim_character_id = $1::bigint)::boolean AS is_victim,
-       (a.killmail_id IS NOT NULL)::boolean AS is_attacker,
-       COALESCE(a.ship_type_id, 0)::bigint AS attacker_ship,
-       COALESCE(a.final_blow, false)::boolean AS final_blow
-FROM kills k
-LEFT JOIN LATERAL (
-    SELECT x.killmail_id, x.ship_type_id, x.final_blow FROM kill_attackers x
-    WHERE x.killmail_id = k.killmail_id AND x.character_id = $1::bigint
-    ORDER BY x.final_blow DESC LIMIT 1
-) a ON true
-WHERE k.killmail_id IN (
-        SELECT x.killmail_id FROM kill_attackers x WHERE x.character_id = $1::bigint AND x.character_id > 0
-        UNION
-        SELECT v.killmail_id FROM kills v WHERE v.victim_character_id = $1::bigint AND v.victim_character_id > 0)
-  AND (k.killmail_time, k.killmail_id) > ($2::timestamptz, $3::bigint)
-ORDER BY k.killmail_time, k.killmail_id
-LIMIT $4::bigint
-`
-
-type ListPilotMendKillsParams struct {
-	CharacterID int64     `json:"character_id"`
-	AfterTime   time.Time `json:"after_time"`
-	AfterID     int64     `json:"after_id"`
-	MaxRows     int64     `json:"max_rows"`
-}
-
-type ListPilotMendKillsRow struct {
-	KillmailID    int64     `json:"killmail_id"`
-	KillmailTime  time.Time `json:"killmail_time"`
-	SystemID      int64     `json:"system_id"`
-	AttackerCount int32     `json:"attacker_count"`
-	VictimShip    int64     `json:"victim_ship"`
-	IsVictim      bool      `json:"is_victim"`
-	IsAttacker    bool      `json:"is_attacker"`
-	AttackerShip  int64     `json:"attacker_ship"`
-	FinalBlow     bool      `json:"final_blow"`
-}
-
-// One pilot's stored kills after the mend's cursor, oldest first,
-// with the pilot's part in each: victim (and the ship lost), or
-// attacker (the ship flown, a final blow), and the gang size.
-func (q *Queries) ListPilotMendKills(ctx context.Context, arg ListPilotMendKillsParams) ([]ListPilotMendKillsRow, error) {
-	rows, err := q.db.Query(ctx, listPilotMendKills,
-		arg.CharacterID,
-		arg.AfterTime,
-		arg.AfterID,
-		arg.MaxRows,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListPilotMendKillsRow
-	for rows.Next() {
-		var i ListPilotMendKillsRow
-		if err := rows.Scan(
-			&i.KillmailID,
-			&i.KillmailTime,
-			&i.SystemID,
-			&i.AttackerCount,
-			&i.VictimShip,
-			&i.IsVictim,
-			&i.IsAttacker,
-			&i.AttackerShip,
-			&i.FinalBlow,
 		); err != nil {
 			return nil, err
 		}
@@ -511,10 +687,20 @@ WITH pilot_kills AS (
      JOIN kills k ON k.killmail_id = a.killmail_id
      WHERE a.character_id = $2 AND a.character_id > 0 AND k.victim_character_id <> $2 AND k.public AND NOT k.npc
      ORDER BY a.character_id, a.killmail_id DESC LIMIT $1::int)
+    UNION ALL
+    (SELECT k.killmail_id, k.killmail_time, k.system_id, k.ship_type_id, k.victim_character_id,
+            COALESCE(k.value_ours, k.value_zkill, 0)::float8 AS value,
+            false AS lost,
+            0::bigint AS flew
+     FROM kill_involvement i
+     JOIN kills k ON k.killmail_id = i.killmail_id
+     WHERE i.character_id = $2 AND i.character_id > 0 AND k.victim_character_id <> $2 AND k.public AND NOT k.npc
+       AND NOT EXISTS (SELECT 1 FROM kill_attackers a WHERE a.killmail_id = i.killmail_id AND a.character_id = $2)
+     ORDER BY i.character_id, i.killmail_id DESC LIMIT $1::int)
 )
 SELECT killmail_id, killmail_time, system_id, ship_type_id, victim_character_id, value, lost, flew
 FROM pilot_kills
-ORDER BY killmail_time DESC
+ORDER BY killmail_time DESC, killmail_id DESC
 LIMIT $1::int
 `
 
@@ -628,66 +814,32 @@ func (q *Queries) ListPilotsLastSeen(ctx context.Context, arg ListPilotsLastSeen
 	return items, nil
 }
 
-const listPilotsToMend = `-- name: ListPilotsToMend :many
-SELECT character_id, backfilled_at, mend_cursor_time, mend_cursor_id FROM pilot_activity_profiles
-WHERE mended_at IS NULL
-ORDER BY last_active_at DESC NULLS LAST, character_id
+const listPilotsToRecount = `-- name: ListPilotsToRecount :many
+SELECT character_id, gathered_at, companions_at FROM pilot_activity_profiles
+WHERE recount
+ORDER BY updated_at ASC NULLS FIRST, character_id
 LIMIT $1::bigint
 `
 
-type ListPilotsToMendRow struct {
-	CharacterID    int64        `json:"character_id"`
-	BackfilledAt   sql.NullTime `json:"backfilled_at"`
-	MendCursorTime sql.NullTime `json:"mend_cursor_time"`
-	MendCursorID   int64        `json:"mend_cursor_id"`
+type ListPilotsToRecountRow struct {
+	CharacterID  int64        `json:"character_id"`
+	GatheredAt   sql.NullTime `json:"gathered_at"`
+	CompanionsAt sql.NullTime `json:"companions_at"`
 }
 
-// Profiles the mend has not finished, most recently active first.
-func (q *Queries) ListPilotsToMend(ctx context.Context, maxRows int64) ([]ListPilotsToMendRow, error) {
-	rows, err := q.db.Query(ctx, listPilotsToMend, maxRows)
+func (q *Queries) ListPilotsToRecount(ctx context.Context, maxRows int64) ([]ListPilotsToRecountRow, error) {
+	rows, err := q.db.Query(ctx, listPilotsToRecount, maxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListPilotsToMendRow
+	var items []ListPilotsToRecountRow
 	for rows.Next() {
-		var i ListPilotsToMendRow
-		if err := rows.Scan(
-			&i.CharacterID,
-			&i.BackfilledAt,
-			&i.MendCursorTime,
-			&i.MendCursorID,
-		); err != nil {
+		var i ListPilotsToRecountRow
+		if err := rows.Scan(&i.CharacterID, &i.GatheredAt, &i.CompanionsAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listProfiledPilots = `-- name: ListProfiledPilots :many
-SELECT character_id FROM pilot_activity_profiles
-WHERE character_id = ANY($1::bigint[])
-`
-
-// The pilots on one kill who have a profile: the live fold's one
-// lookup per kill, however big the gang.
-func (q *Queries) ListProfiledPilots(ctx context.Context, ids []int64) ([]int64, error) {
-	rows, err := q.db.Query(ctx, listProfiledPilots, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []int64
-	for rows.Next() {
-		var character_id int64
-		if err := rows.Scan(&character_id); err != nil {
-			return nil, err
-		}
-		items = append(items, character_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -829,6 +981,18 @@ func (q *Queries) ListStalePilotProfiles(ctx context.Context, arg ListStalePilot
 	return items, nil
 }
 
+const lockPilotActivityProfile = `-- name: LockPilotActivityProfile :one
+SELECT character_id FROM pilot_activity_profiles WHERE character_id = $1 FOR UPDATE
+`
+
+// The rest makes a pilot's counts from the rows above, in one transaction.
+func (q *Queries) LockPilotActivityProfile(ctx context.Context, characterID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, lockPilotActivityProfile, characterID)
+	var character_id int64
+	err := row.Scan(&character_id)
+	return character_id, err
+}
+
 const markPilotActivityBackfilled = `-- name: MarkPilotActivityBackfilled :exec
 UPDATE pilot_activity_profiles
 SET backfilled_at = $1, updated_at = $1
@@ -845,74 +1009,6 @@ func (q *Queries) MarkPilotActivityBackfilled(ctx context.Context, arg MarkPilot
 	return err
 }
 
-const markPilotKillApplied = `-- name: MarkPilotKillApplied :one
-INSERT INTO pilot_activity_applied (killmail_id, character_id, killmail_time)
-VALUES ($1, $2, $3)
-ON CONFLICT DO NOTHING
-RETURNING killmail_id
-`
-
-type MarkPilotKillAppliedParams struct {
-	KillmailID   int64     `json:"killmail_id"`
-	CharacterID  int64     `json:"character_id"`
-	KillmailTime time.Time `json:"killmail_time"`
-}
-
-// One marker per (kill, pilot) folded into the aggregates. A
-// conflict (no row back) means the kill already counted.
-func (q *Queries) MarkPilotKillApplied(ctx context.Context, arg MarkPilotKillAppliedParams) (int64, error) {
-	row := q.db.QueryRow(ctx, markPilotKillApplied, arg.KillmailID, arg.CharacterID, arg.KillmailTime)
-	var killmail_id int64
-	err := row.Scan(&killmail_id)
-	return killmail_id, err
-}
-
-const markPilotMended = `-- name: MarkPilotMended :exec
-UPDATE pilot_activity_profiles SET mended_at = $1::timestamptz
-WHERE character_id = $2::bigint
-`
-
-type MarkPilotMendedParams struct {
-	MendedAt    time.Time `json:"mended_at"`
-	CharacterID int64     `json:"character_id"`
-}
-
-func (q *Queries) MarkPilotMended(ctx context.Context, arg MarkPilotMendedParams) error {
-	_, err := q.db.Exec(ctx, markPilotMended, arg.MendedAt, arg.CharacterID)
-	return err
-}
-
-const prunePilotActivityApplied = `-- name: PrunePilotActivityApplied :execrows
-DELETE FROM pilot_activity_applied
-WHERE killmail_time < $1::timestamptz
-`
-
-// Markers older than the kill details' retention go with them.
-func (q *Queries) PrunePilotActivityApplied(ctx context.Context, before time.Time) (int64, error) {
-	result, err := q.db.Exec(ctx, prunePilotActivityApplied, before)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const refreshPilotUsualShip = `-- name: RefreshPilotUsualShip :exec
-UPDATE pilot_activity_profiles p
-SET usual_ship_type_id = COALESCE((
-    SELECT s.ship_type_id FROM pilot_activity_ships s
-    WHERE s.character_id = p.character_id AND s.final_blows > 0
-    ORDER BY s.final_blows DESC, s.flown DESC, s.ship_type_id
-    LIMIT 1), 0)
-WHERE p.character_id = $1
-`
-
-// The usual hull: the ship with the most final blows, kept on the
-// profile row so the page reads it without a sort.
-func (q *Queries) RefreshPilotUsualShip(ctx context.Context, characterID int64) error {
-	_, err := q.db.Exec(ctx, refreshPilotUsualShip, characterID)
-	return err
-}
-
 const removeIntelWatch = `-- name: RemoveIntelWatch :exec
 DELETE FROM intel_watch WHERE channel_id = $1 AND character_id = $2
 `
@@ -924,22 +1020,5 @@ type RemoveIntelWatchParams struct {
 
 func (q *Queries) RemoveIntelWatch(ctx context.Context, arg RemoveIntelWatchParams) error {
 	_, err := q.db.Exec(ctx, removeIntelWatch, arg.ChannelID, arg.CharacterID)
-	return err
-}
-
-const setPilotMendCursor = `-- name: SetPilotMendCursor :exec
-UPDATE pilot_activity_profiles SET mend_cursor_time = $1::timestamptz,
-    mend_cursor_id = $2::bigint
-WHERE character_id = $3::bigint
-`
-
-type SetPilotMendCursorParams struct {
-	CursorTime  time.Time `json:"cursor_time"`
-	CursorID    int64     `json:"cursor_id"`
-	CharacterID int64     `json:"character_id"`
-}
-
-func (q *Queries) SetPilotMendCursor(ctx context.Context, arg SetPilotMendCursorParams) error {
-	_, err := q.db.Exec(ctx, setPilotMendCursor, arg.CursorTime, arg.CursorID, arg.CharacterID)
 	return err
 }

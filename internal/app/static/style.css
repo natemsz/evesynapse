@@ -2108,7 +2108,7 @@ dd, .kpi-v, .fit-gl > b, .fit-vcorner > b, .fit-win-fig, .fit-bar-nums, .fit-cou
   overflow-wrap: normal;
 }
 .kpi-v small { font-size: var(--fs-xs); color: var(--accent); font-weight: 400; }
-.kpi-trend { font-size: var(--fs-xs); vertical-align: 0.15em; cursor: default; }
+.kpi-trend { display: inline-block; white-space: nowrap; font-size: var(--fs-xs); vertical-align: 0.15em; cursor: default; }
 /* The house money figure: the grouped integer at full size with
    its cents as a superscript, and no unit (the surface's label
    or column header carries it). A hero figure steps down in
@@ -2828,8 +2828,10 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
      keeps its gear (its aria-label is already set), and "Link
      another character" keeps its full text. Arranging adds the hint
      and its buttons, which take the rows they need. */
-  .home-bar { gap: 0.35rem; }
-  .home-bar:not(:has(> .home-bar-note)) { flex-wrap: nowrap; }
+  .home-bar { flex-wrap: nowrap; gap: 0.35rem; }
+  .page-head .home-bar { flex: 1 1 100%; }
+  .home-bar:has(> .home-bar-note) { flex-wrap: wrap; }
+  .home-bar > a.btn { flex: 1 1 auto; justify-content: center; }
   .home-bar .esi-pill { gap: 0; padding: 0 0.55rem; }
   .home-bar .esi-pill .esi-label { display: none; }
   .home-bar .home-settings > summary > span { display: none; }
@@ -5130,7 +5132,6 @@ html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none
     font-family: var(--font-body); font-weight: 400;
     font-size: var(--fs-xs); letter-spacing: 0;
     color: var(--muted);
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .phone-sheet-chev {
     flex: none; margin-left: auto;

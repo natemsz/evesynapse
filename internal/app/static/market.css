@@ -799,6 +799,8 @@ a:hover .pf-hero-gap, a:focus .pf-hero-gap { fill: color-mix(in srgb, var(--unve
 .pf-hero-sw-nw { background: var(--gold); }
 .pf-hero-ends { position: absolute; inset: 0; pointer-events: none; }
 .pf-hero-ends span { position: absolute; right: 4px; transform: translateY(-50%); font-size: var(--fs-xs); line-height: 1; background: color-mix(in srgb, var(--panel) 75%, transparent); padding: 1px 4px; border-radius: 3px; white-space: nowrap; }
+/* On a phone they would cover the lines; the legend above has both figures. */
+@container page (width < 40rem) { .pf-hero-ends { display: none; } }
 .pf-end-earned { color: var(--accent); }
 .pf-end-nw { color: var(--gold); }
 .pf-hero-chip { position: absolute; right: 0.5rem; bottom: 0.5rem; z-index: 2; background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid color-mix(in srgb, var(--unverified) 45%, transparent); border-radius: var(--r-xs); padding: 0.18rem 0.6rem; font-size: var(--fs-xs); color: var(--text); text-decoration: none; }

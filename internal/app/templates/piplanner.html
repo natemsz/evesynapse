@@ -192,7 +192,7 @@
       </div>
     </div>
     <label class="pi-check"><input type="checkbox" name="surplus" value="1"{{if .Form.SellSurplus}} checked{{end}}> Sell leftovers</label>
-    <div class="pi-rules"><small>{{template "pi-schedule" .}}</small> <a class="btn btn-quiet" href="#pi-rules" data-open-modal="pi-rules" aria-haspopup="dialog">Schedule, tax and yield</a></div>
+    <div class="pi-rules"><span class="info-tip" tabindex="0">Applied Settings <span class="info-tip-dot" aria-hidden="true">i</span><span class="info-tip-pop">{{template "pi-schedule" .}}</span></span> <a class="btn btn-quiet" href="#pi-rules" data-open-modal="pi-rules" aria-haspopup="dialog">Schedule, tax and yield</a></div>
     <div class="sheet-foot sheet-only"><button type="submit" class="btn">Plan colonies</button></div>
   </div>
   <p class="pi-says"><small>{{if .Picker}}Start from: <span data-says="mode">{{if .Form.Adapt}}My colonies{{else}}Empty planets{{end}}</span>. {{end}}Buy inputs: <span data-says="buy">{{if .Form.BuyMissing}}Only what I cannot make{{else if .Form.AllowBuy}}When cheaper{{else}}Never{{end}}</span>. {{template "pi-schedule" .}}</small></p>
@@ -215,7 +215,7 @@
 {{end}}{{end}}
 
 {{/* The schedule, tax and yield in words; pi.js keeps them in step. */}}
-{{define "pi-schedule"}}Reset extractors: <span data-says="reset">{{range .ResetChoice}}{{if .Selected}}{{.Label}}{{end}}{{end}}</span>. Collect and deliver: <span data-says="haul">{{range .HaulChoice}}{{if .Selected}}{{.Label}}{{end}}{{end}}</span>. Customs tax: <span data-says="tax">{{.Form.TaxPct}}</span>%. Yield per head per hour: <span data-says="peak">{{with .Form.Peak}}{{.}}{{else}}typical{{end}}</span>.{{end}}
+{{define "pi-schedule"}}<span>Reset extractors: <span data-says="reset">{{range .ResetChoice}}{{if .Selected}}{{.Label}}{{end}}{{end}}</span>.</span> <span>Collect and deliver: <span data-says="haul">{{range .HaulChoice}}{{if .Selected}}{{.Label}}{{end}}{{end}}</span>.</span> <span>Customs tax: <span data-says="tax">{{.Form.TaxPct}}</span>%.</span> <span>Yield per head per hour: <span data-says="peak">{{with .Form.Peak}}{{.}}{{else}}typical{{end}}</span>.</span>{{end}}
 
 {{/* The colonies of a plan: the list to work through beside the one picked.
      pi_colony.js opens another in place. */}}

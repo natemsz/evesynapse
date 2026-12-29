@@ -4462,7 +4462,7 @@
   }
   function unfoldSwitch(seg) {
     var sel = foldedSwitches.get(seg);
-    seg.classList.remove('is-folded');
+    seg.classList.remove('is-folded', 'is-snug');
     if (sel) switchPickBox(sel).remove();
   }
   // fitSwitches settles the switches that share a parent. In a flex row
@@ -4485,15 +4485,29 @@
     });
     function wide(el) { return el.getBoundingClientRect().width; }
     function sum(els) { return els.reduce(function (n, el) { return n + wide(el) + gap; }, -gap); }
-    if (row.clientWidth > 0) {
-      var left = segs.slice().sort(function (a, b) { return a.scrollWidth - b.scrollWidth; });
-      left.forEach(function (seg) {
-        if (seg.scrollWidth > seg.clientWidth + 1) foldSwitch(seg);
-      });
-      left = left.filter(function (seg) { return !seg.classList.contains('is-folded'); });
-      while (shares && left.length && sum(fixed.concat(segs.map(function (seg) {
-        return seg.classList.contains('is-folded') ? switchPickBox(foldedSwitches.get(seg)) : seg;
-      }))) > room + 1) foldSwitch(left.pop());
+    function folded(seg) { return seg.classList.contains('is-folded'); }
+    function cut(seg) { return !folded(seg) && seg.scrollWidth > seg.clientWidth + 1; }
+    function over() {
+      return shares && sum(fixed.concat(segs.map(function (seg) {
+        return folded(seg) ? switchPickBox(foldedSwitches.get(seg)) : seg;
+      }))) > room + 1;
+    }
+    function snug(on) { segs.forEach(function (seg) { seg.classList.toggle('is-snug', on); }); }
+    if (row.clientWidth > 0 && (over() || segs.some(cut))) {
+      // Closer choices first; lists where that is not enough.
+      snug(true);
+      if (over() || segs.some(cut)) {
+        snug(false);
+        segs.filter(cut).forEach(foldSwitch);
+        var left = segs.slice().sort(function (a, b) { return a.scrollWidth - b.scrollWidth; });
+        while (left.length && over()) {
+          var next = left.pop();
+          if (!folded(next)) foldSwitch(next);
+        }
+        // Named ones read as a set, so they fold as one.
+        var named = segs.filter(function (seg) { return seg.dataset.label; });
+        if (named.some(folded)) named.forEach(function (seg) { if (!folded(seg)) foldSwitch(seg); });
+      }
     }
     row.classList.remove('seg-fitting');
     // Focus follows a switch into its list and back out. In a switch

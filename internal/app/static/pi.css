@@ -24,10 +24,12 @@
 #pi-rules .pi-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
 .pi-how { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3) var(--space-4); }
 .pi-how > label.pi-field { flex: 0 1 7.5rem; }
-.pi-rules { flex: 1 1 16rem; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2) var(--space-3); color: var(--muted); text-align: right; }
+.pi-rules { position: relative; flex: 1 1 auto; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2) var(--space-3); color: var(--muted); }
+.pi-rules > .info-tip { align-items: center; gap: var(--space-2); margin: 0; }
+.pi-rules .info-tip-pop > span { display: block; }
 .pi-rules > .btn { flex: none; }
 .pi-how.as-sheet > :is(.pi-field, .pi-check, .pi-rules) { margin: var(--space-3) 0 0; }
-.pi-how.as-sheet > .pi-rules { flex-direction: row-reverse; text-align: left; }
+.pi-how.as-sheet > .pi-rules { flex-direction: row-reverse; }
 .pi-says { display: none; color: var(--muted); }
 .pi-changed { color: var(--warn); }
 @container page (width < 46rem) {

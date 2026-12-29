@@ -129,6 +129,7 @@
 .sov-fk-v { align-items: flex-end; font-family: var(--font-num); white-space: nowrap; }
 .sov-fk.is-new { background: var(--sel-bg); }
 @container page (max-width: 40rem) {
+  .sov-search { flex: 1 1 100%; }
   .sov-fk { grid-template-columns: 2rem minmax(0, 1fr) auto; row-gap: 0.2rem; }
   .sov-fk img { grid-row: 1 / span 2; }
   .sov-fk-main { grid-column: 2; grid-row: 1; }

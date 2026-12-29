@@ -42,10 +42,12 @@ html[data-vision="blueyellow"] .ti-a6 { --ti-accent: #e8e0f0; }
    inline-size container so narrow cards stack their header and tighten
    the metric grid without viewport media queries. */
 .ti-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 27rem), 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.7rem;
 }
+/* The last row shares its width among the cards it has. */
+.ti-cards > .ti-card { flex: 1 1 min(100%, 27rem); }
 
 .ti-card {
   container-type: inline-size;

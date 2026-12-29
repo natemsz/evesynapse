@@ -353,9 +353,10 @@ chip too) and stays in the words' face, so both share a line.
 - **Radio buttons** drawn by a script: `role="radiogroup"` around
   `<button role="radio" aria-checked="true|false">` items (the map).
 - **Out of room:** the switches of a row stay on one line. When they no
-  longer fit, app.js turns the widest into a select list that shows its
+  longer fit, app.js first brings the choices closer together. Where that
+  is not enough it turns the widest into a select list that shows its
   pick, then the next widest, until they do, and more room brings the
-  switch back. The fit is measured, so write no breakpoint for it and
+  switch back. Switches with a name (`data-label`) fold together. The fit is measured, so write no breakpoint for it and
   nothing in the page: put the switches that belong together in one flex
   row. A list shows one choice, so where the pick alone does not say what
   it picks, `data-label="above"` or `data-label="beside"` on the switch
@@ -1520,6 +1521,9 @@ on the markup:
   `--row-edge-w` (a width) on the `tr`, never a box-shadow of its
   own: the edge rides the first cell in a table and the card's side
   as cards, so it never lands beside a control.
+- A row that belongs to the one above, like a charge under its gun,
+  takes `.l-row-in`: it starts further in, its edge and its color with
+  it.
 
 KPI tiles (`.kpis` > `.kpi`) wrap as many across as fit, each at
 least `--kpi-min` wide (13rem); tiles on a
@@ -2450,6 +2454,7 @@ With less room: as many to a row as there is room for, down to one.
 - `data-sort`: on a cell: the plain value to sort by
 - `data-nosort`: on the table: people cannot sort it
 - `--row-edge`: on a row, with --row-edge-w: a colored edge
+- `.l-row-in`: on a row that belongs to the one above, like a charge under its gun: it starts further in
 
 **Words and figures** (`/dev/kit/words`). The small parts a block is written with: a picture, a label, a figure and the line under it.
 With less room: labels and figures stay on one line, and the line under them wraps.

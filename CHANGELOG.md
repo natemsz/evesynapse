@@ -7,7 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [v1.3.1.1] - 2026-12-29
+## [v1.3.1.2] - 2026-12-29
+
+Automated build of EveSynapse v1.3.1.2. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Share global public ESI snapshots through the swarm cache by @natemsz in #1043
+* Refresh landing page gallery and feature list by @natemsz in #1042
+* Allocate swarm pulls per peer and retry fresh history by @natemsz in #1041
+
+### 🐛 Bug Fixes
+* Fix structure fitting glance tiles and mid-width tabbed layout by @natemsz in #1040
+
+## [v1.3.1.1]
 
 Automated build of EveSynapse v1.3.1.1. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
 If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).

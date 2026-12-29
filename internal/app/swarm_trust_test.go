@@ -1500,6 +1500,8 @@ func TestSwarmPairNamesFlowOnDemand(t *testing.T) {
 		t.Fatalf("note the structure on B: %v", err)
 	}
 
+	// Learn the ES peer's explicit structure service before sending IDs.
+	swarm.StateFor(p.b).SwarmRefreshCoverage(ctx, now)
 	swarm.StateFor(p.b).SwarmPull(ctx, now)
 	staged := stagedKeys(t, p.b)
 	if _, ok := staged[swarm.SwarmKindTypeName+"/987654"]; !ok {

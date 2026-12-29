@@ -776,16 +776,14 @@ func (app *Mod) SwarmLearnMembers(ctx context.Context, members []SwarmMember, si
 	return nil
 }
 
-// SwarmDemandKeys gathers what this instance already wants, for
-// peers to serve before the worker spends ESI calls: names
-// first (type names readers found missing, structure names the
-// resolver has due, few, and cheap to carry), then due history
-// pairs, then pending organization records, then public
-// contracts whose item lists are still pending. A pull stages only
-// what it asked for, so every kind the swarm carries has to be
-// asked for here. Bounded, like every read that feeds a render
-// or a fetch.
+// SwarmDemandKeys reports a bounded sample of local demand.
 func (app *Mod) SwarmDemandKeys(ctx context.Context) []SwarmPullKey {
+	keys := app.swarmCandidates(ctx)
+	return keys[:min(len(keys), MaxSwarmDemandKeys)]
+}
+
+// Retain candidates until the peer's coverage is known.
+func (app *Mod) swarmCandidates(ctx context.Context) []SwarmPullKey {
 	var keys []SwarmPullKey
 	for _, id := range app.Deps.MissingTypeNames(MaxSwarmNameDemand) {
 		keys = append(keys, SwarmPullKey{Kind: SwarmKindTypeName, Key: fmt.Sprintf("%d", id)})
@@ -805,7 +803,7 @@ func (app *Mod) SwarmDemandKeys(ctx context.Context) []SwarmPullKey {
 	if candidates, err := app.Deps.HistoryCandidates(ctx); err != nil {
 		logging.Errorf("swarm: demand history: %v", err)
 	} else {
-		for _, key := range app.Deps.HistoryDueAmong(ctx, candidates, MaxSwarmHistoryDemand) {
+		for _, key := range app.Deps.HistoryDueAmong(ctx, candidates, 2*MaxSwarmHistoryDemand) {
 			keys = append(keys, SwarmPullKey{Kind: SwarmKindHistory,
 				Key: fmt.Sprintf("%d/%d", key.RegionID, key.TypeID)})
 		}
@@ -835,9 +833,7 @@ func (app *Mod) SwarmDemandKeys(ctx context.Context) []SwarmPullKey {
 			keys = append(keys, SwarmPullKey{Kind: SwarmKindContract, Key: fmt.Sprintf("%d", row.ContractID)})
 		}
 	}
-	if len(keys) > MaxSwarmDemandKeys {
-		keys = keys[:MaxSwarmDemandKeys]
-	}
+
 	return keys
 }
 
@@ -903,6 +899,9 @@ func (app *Mod) SwarmPullOne(ctx context.Context, kind, key string) int {
 			continue
 		}
 		if app.swarmPullResting(p.InstanceID, time.Now()) {
+			continue
+		}
+		if !eligiblePull(kind, app.pullKinds(p.InstanceID, time.Now())) {
 			continue
 		}
 		keys := []SwarmPullKey{{Kind: kind, Key: key}}
@@ -1078,7 +1077,7 @@ const SwarmSuppressCap = 2 * time.Minute
 // seed that is only a directory answers its probe with nothing
 // and is then dialed for membership alone.
 func (app *Mod) SwarmPull(ctx context.Context, now time.Time) {
-	keys := app.SwarmDemandKeys(ctx)
+	keys := app.swarmCandidates(ctx)
 	if len(keys) == 0 {
 		return
 	}
@@ -1104,6 +1103,11 @@ func (app *Mod) SwarmPull(ctx context.Context, now time.Time) {
 			peers = append(peers, db.ListSwarmPullPeersRow{InstanceID: id, BaseUrl: base})
 		}
 	}
+	app.SwarmCover.Mu.Lock()
+	round := app.SwarmCover.pullRound
+	app.SwarmCover.pullRound++
+	app.SwarmCover.Mu.Unlock()
+	var batches [][]SwarmPullKey
 	var picked []db.ListSwarmPullPeersRow
 	rotation, warmTaken, probes := 0, 0, 0
 	for _, p := range peers {
@@ -1111,6 +1115,10 @@ func (app *Mod) SwarmPull(ctx context.Context, now time.Time) {
 			continue
 		}
 		if app.swarmPullResting(p.InstanceID, now) {
+			continue
+		}
+		batch := selectPullKeys(keys, app.pullKinds(p.InstanceID, now), round+uint64(len(picked)), app.historyHintFor(p.InstanceID, now))
+		if len(batch) == 0 {
 			continue
 		}
 		if warm[p.InstanceID] {
@@ -1130,6 +1138,7 @@ func (app *Mod) SwarmPull(ctx context.Context, now time.Time) {
 			}
 			rotation++
 		}
+		batches = append(batches, batch)
 		picked = append(picked, p)
 		// Its turn is taken whether or not it answers, so a dead
 		// peer goes to the back of the line like any other.
@@ -1140,12 +1149,13 @@ func (app *Mod) SwarmPull(ctx context.Context, now time.Time) {
 	// Asked a few at a time under one deadline (swarm/fanout.go);
 	// what they answer is staged one at a time, in rotation order.
 	type answer struct {
+		fresh   []string
 		entries []SwarmSignedEntry
 		Err     error
 	}
 	answers := make([]answer, len(picked))
 	SwarmFanOut(ctx, len(picked), func(rctx context.Context, i int) {
-		answers[i].entries, answers[i].Err = app.SwarmCli.PullEntries(rctx, picked[i].BaseUrl, keys)
+		answers[i].entries, answers[i].Err = app.SwarmCli.pullBatch(rctx, picked[i].BaseUrl, batches[i], &answers[i].fresh)
 	})
 	for i, p := range picked {
 		if answers[i].Err != nil {
@@ -1156,7 +1166,8 @@ func (app *Mod) SwarmPull(ctx context.Context, now time.Time) {
 		}
 		app.noteSwarmPullSuccess(p.InstanceID)
 		app.noteSwarmPullOutcome(ctx, true)
-		app.SwarmStagePulled(ctx, p.InstanceID, p.BaseUrl, keys, answers[i].entries, now)
+		app.rememberHistory(p.InstanceID, now, batches[i], answers[i].fresh, answers[i].entries)
+		app.SwarmStagePulled(ctx, p.InstanceID, p.BaseUrl, batches[i], answers[i].entries, now)
 	}
 }
 

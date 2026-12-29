@@ -539,6 +539,9 @@ func (c *SwarmClient) AuthedGET(ctx context.Context, url string, into any) error
 // part). The body is marshaled once, here, because the
 // signature covers the exact bytes sent.
 func (c *SwarmClient) PullEntries(ctx context.Context, baseURL string, keys []SwarmPullKey) ([]SwarmSignedEntry, error) {
+	return c.pullBatch(ctx, baseURL, keys, nil)
+}
+func (c *SwarmClient) pullBatch(ctx context.Context, baseURL string, keys []SwarmPullKey, fresh *[]string) ([]SwarmSignedEntry, error) {
 	if len(keys) > MaxSwarmPullKeys {
 		return nil, fmt.Errorf("swarm: %d keys exceeds the pull cap of %d", len(keys), MaxSwarmPullKeys)
 	}
@@ -556,11 +559,18 @@ func (c *SwarmClient) PullEntries(ctx context.Context, baseURL string, keys []Sw
 		"X-Swarm-Timestamp": strconv.FormatInt(at, 10),
 		"X-Swarm-Signature": SignSwarmPull(c.ID, at, raw),
 	}
+	if fresh != nil {
+		headers["X-Swarm-History-Inventory"] = "1"
+	}
 	var body struct {
+		Fresh   []string           `json:"fresh_history"`
 		Entries []SwarmSignedEntry `json:"entries"`
 	}
 	if err := c.do(ctx, http.MethodPost, strings.TrimSuffix(baseURL, "/")+"/swarm/pull", raw, headers, &body); err != nil {
 		return nil, err
+	}
+	if fresh != nil && len(body.Fresh) <= len(keys) {
+		*fresh = body.Fresh
 	}
 	return body.Entries, nil
 }

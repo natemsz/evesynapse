@@ -1329,6 +1329,19 @@
     return null;
   }
 
+  function sheetPathTo(sheet, targetKey) {
+    var pages = sheetPages(sheet), path = [targetKey], cur = targetKey, guard = 0;
+    while (guard++ < pages.length) {
+      var trigger = sheet.querySelector('[data-sheet-go="' + cur + '"]');
+      var parent = trigger && trigger.closest ? trigger.closest("[data-sheet-page]") : null;
+      var pKey = parent && parent.getAttribute("data-sheet-page");
+      if (!pKey || path.indexOf(pKey) >= 0) break;
+      path.unshift(pKey);
+      cur = pKey;
+    }
+    return path;
+  }
+
   function showSheetPage(sheet, key, dir, focusTarget) {
     var pages = sheetPages(sheet);
     if (!pages.length) return false;
@@ -1468,6 +1481,29 @@
         sheet.insertBefore(head, sheet.firstChild);
       }
       bindSheetSwipe(sheet, head);
+      // Hand off an open modal page cleanly across band changes so no
+      // desktop modal stays open inside a phone sheet (or vice versa).
+      var activeModalPage = null, activeModalFocus = null;
+      if (on && pages.length) {
+        for (j = 0; j < pages.length; j++) {
+          if (pages[j].classList.contains("modal-backdrop") && EveSynapseModal.isOpen(pages[j])) {
+            activeModalPage = pages[j];
+            if (pages[j].contains(document.activeElement)) activeModalFocus = document.activeElement;
+            EveSynapseModal.close(pages[j]);
+            break;
+          }
+        }
+      }
+      var activeSheetModalPage = null, activeSheetFocus = null;
+      if (!on && openSheet === sheet && pages.length) {
+        for (j = 0; j < pages.length; j++) {
+          if (pages[j].classList.contains("modal-backdrop") && !pages[j].hidden) {
+            activeSheetModalPage = pages[j];
+            if (pages[j].contains(document.activeElement)) activeSheetFocus = document.activeElement;
+            break;
+          }
+        }
+      }
       sheet.classList.toggle("as-sheet", on);
       // A block that is a popover of its own stays one off the phone
       // band, opened by the same button.
@@ -1484,6 +1520,7 @@
       } else {
         if (!sheet._ownPopover) sheet.removeAttribute("role");
         sheet.removeAttribute("aria-modal");
+        if (openSheet === sheet) closePhoneSheet(false, true);
         for (j = 0; j < pages.length; j++) {
           if (pages[j].classList.contains("modal-backdrop")) {
             if (!EveSynapseModal.isOpen(pages[j])) pages[j].hidden = true;
@@ -1492,13 +1529,21 @@
           }
           pages[j].classList.remove("sheet-pane-in-fwd", "sheet-pane-in-back");
         }
-        if (openSheet === sheet) closePhoneSheet(false, true);
       }
       var t = sheetTriggers(sheet);
       for (j = 0; j < t.length; j++) {
         t[j].hidden = !on && !sheet._ownPopover;
         t[j].setAttribute("aria-controls", sheet.id);
         t[j].setAttribute("aria-expanded", openSheet === sheet ? "true" : "false");
+      }
+      if (activeModalPage) {
+        var modalKey = activeModalPage.getAttribute("data-sheet-page");
+        openPhoneSheet(sheet, t[0]);
+        sheet._pageStack = sheetPathTo(sheet, modalKey);
+        showSheetPage(sheet, modalKey, "", activeModalFocus || sheet.querySelector(".sheet-back"));
+      } else if (activeSheetModalPage) {
+        EveSynapseModal.open(activeSheetModalPage, { focus: !activeSheetFocus });
+        if (activeSheetFocus && activeSheetFocus.focus) activeSheetFocus.focus({ preventScroll: true });
       }
       syncSheetBadge(sheet);
     }

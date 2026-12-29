@@ -97,7 +97,7 @@ func TestLandingAnonymous(t *testing.T) {
 		"Killboard",
 		"Route Planner",
 		"D-Scan Parser",
-		"Intel Channels",
+		"Intel Workbench",
 		"Axon",
 	} {
 		if !strings.Contains(body, want) {

@@ -7,7 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [v1.3.1.0] - 2026-12-28
+## [v1.3.1.1] - 2026-12-29
+
+Automated build of EveSynapse v1.3.1.1. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Add Blueprint Screener, precomputed Reaction Screener, and empty planner picks by @natemsz in #1039
+* Scope pilot activity stats and companions to each pilot's rolling 365 days on record by @natemsz in #1038
+
+### 🐛 Bug Fixes
+* Throttle kill feed sequence.json requests and back off on stream refusals by @natemsz in #1037
+* Fix 1.3.1.0 layout issues, move skill queue to a tab, and unify PI Planner mobile drawer by @natemsz in #1036
+
+## [v1.3.1.0]
 
 Automated build of EveSynapse v1.3.1.0. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
 If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).

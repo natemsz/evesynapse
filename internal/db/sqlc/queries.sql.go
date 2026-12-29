@@ -1663,6 +1663,49 @@ func (q *Queries) ListNewestUsers(ctx context.Context, rowLimit int64) ([]ListNe
 	return items, nil
 }
 
+const listPinnedProducts = `-- name: ListPinnedProducts :many
+SELECT t.type_id, t.name
+FROM blueprint_pins p
+JOIN sde_blueprints b ON b.blueprint_type_id = p.blueprint_type_id AND b.is_reaction = $1::boolean
+JOIN sde_types t ON t.type_id = b.product_type_id
+WHERE p.user_id = $2
+ORDER BY p.pinned_at DESC, t.name
+LIMIT $3
+`
+
+type ListPinnedProductsParams struct {
+	Reactions bool  `json:"reactions"`
+	UserID    int64 `json:"user_id"`
+	MaxRows   int32 `json:"max_rows"`
+}
+
+type ListPinnedProductsRow struct {
+	TypeID int64  `json:"type_id"`
+	Name   string `json:"name"`
+}
+
+// What the account's pinned blueprints make, or its pinned formulas,
+// the newest pin first.
+func (q *Queries) ListPinnedProducts(ctx context.Context, arg ListPinnedProductsParams) ([]ListPinnedProductsRow, error) {
+	rows, err := q.db.Query(ctx, listPinnedProducts, arg.Reactions, arg.UserID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPinnedProductsRow
+	for rows.Next() {
+		var i ListPinnedProductsRow
+		if err := rows.Scan(&i.TypeID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPlanetLayoutsForUser = `-- name: ListPlanetLayoutsForUser :many
 SELECT s.character_id, s.kind, s.payload, s.fetched_at
 FROM character_snapshots s

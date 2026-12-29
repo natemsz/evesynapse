@@ -11,6 +11,7 @@ package reactions
 import (
 	"github.com/go-chi/chi/v5"
 
+	"evesynapse/internal/app/chainmap"
 	"evesynapse/internal/app/module"
 )
 
@@ -39,6 +40,7 @@ var Module = module.Module{
 		{Path: plannerPath, ChangeFreq: "daily", Priority: "0.7"},
 	},
 	Activities: []string{"industry"},
+
 	Nav: []module.NavSection{{
 		Section: "industry",
 		Entries: []module.NavEntry{
@@ -61,7 +63,7 @@ var Module = module.Module{
 type PageData struct {
 	module.ShellData
 	Ctx      *pageCtx
-	Screener *screenerView
+	Screener *chainmap.Screen
 	Planner  *plannerView
 }
 

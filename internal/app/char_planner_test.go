@@ -193,14 +193,21 @@ func TestPlannerRendersFromLocalData(t *testing.T) {
 	}
 	mustContain(t, "/planner/?q=Fixture", body, "/planner/?product=1001", "Fixture Widget")
 
-	// The bare planner opens to a blank planner frame, not just
-	// a search box on an empty page.
+	// The bare planner offers what the worker ranked, to start from.
+	if _, err := app.db.ExecContext(ctx, `INSERT INTO industry_slot_days
+ (region_id, blueprint_type_id, power, is_reaction, type_id, product_qty, seconds,
+ ask_fixed, ask_variable, bid_fixed, bid_variable, fixed_m3, variable_m3, output_m3, eiv,
+ sale_ask, sale_bid, sale_mark, volume, traded, signal, inputs, computed_at, access_kind)
+ VALUES (10000002, 2001, -1, false, 1001, 1, 600, 0, 100, 0, 90, 0, 0, 0, 1050,
+ 1000, 900, 950, 500, 475000, '', ARRAY[1002,34], now(), 'market')`); err != nil {
+		t.Fatalf("seed top builds: %v", err)
+	}
 	code, body = getPage(t, app, cookie, "/planner/")
 	if code != http.StatusOK {
 		t.Fatalf("planner bare page: status %d", code)
 	}
 	mustContain(t, "/planner/ (blank)", body,
-		"Nothing planned yet", "l-tiles", "Landed cost")
+		"Most profitable to build", "/planner/?product=1001", "ISK / slot / day")
 
 	code, body = getPage(t, app, cookie, "/planner/?product=1001&runs=1")
 	if code != http.StatusOK {

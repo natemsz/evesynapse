@@ -103,7 +103,7 @@ ON CONFLICT (user_id) DO UPDATE SET
 
 -- name: UpsertBlueprintBuildableBatch :exec
 INSERT INTO blueprint_buildable (
-    user_id, character_id, item_id, blueprint_type, total_materials,
+    user_id, character_id, item_id, blueprint_type, total_materials, me, te, blueprint_quantity, runs_left,
     has_skills, has_materials, missing_skills, short_materials,
     any_skills, any_materials, any_missing_skills, any_short_materials,
     computed_at
@@ -114,6 +114,8 @@ SELECT
     unnest(sqlc.arg(item_ids)::bigint[]),
     unnest(sqlc.arg(blueprint_types)::bigint[]),
     unnest(sqlc.arg(total_materials)::bigint[]),
+    unnest(sqlc.arg(me_levels)::bigint[]), unnest(sqlc.arg(te_levels)::bigint[]),
+    unnest(sqlc.arg(blueprint_quantities)::bigint[]), unnest(sqlc.arg(remaining_runs)::bigint[]),
     unnest(sqlc.arg(has_skills)::boolean[]),
     unnest(sqlc.arg(has_materials)::boolean[]),
     unnest(sqlc.arg(missing_skills)::text[]),
@@ -126,6 +128,8 @@ SELECT
 ON CONFLICT (character_id, item_id) DO UPDATE SET
     user_id             = excluded.user_id,
     blueprint_type      = excluded.blueprint_type,
+    me = excluded.me, te = excluded.te,
+    blueprint_quantity = excluded.blueprint_quantity, runs_left = excluded.runs_left,
     total_materials     = excluded.total_materials,
     has_skills          = excluded.has_skills,
     has_materials       = excluded.has_materials,
@@ -139,6 +143,9 @@ ON CONFLICT (character_id, item_id) DO UPDATE SET
 WHERE
     blueprint_buildable.user_id             IS DISTINCT FROM excluded.user_id
     OR blueprint_buildable.blueprint_type      IS DISTINCT FROM excluded.blueprint_type
+    OR blueprint_buildable.me IS DISTINCT FROM excluded.me OR blueprint_buildable.te IS DISTINCT FROM excluded.te
+    OR blueprint_buildable.blueprint_quantity IS DISTINCT FROM excluded.blueprint_quantity
+    OR blueprint_buildable.runs_left IS DISTINCT FROM excluded.runs_left
     OR blueprint_buildable.total_materials     IS DISTINCT FROM excluded.total_materials
     OR blueprint_buildable.has_skills          IS DISTINCT FROM excluded.has_skills
     OR blueprint_buildable.has_materials       IS DISTINCT FROM excluded.has_materials

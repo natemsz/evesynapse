@@ -68,7 +68,7 @@ func (q *Queries) GetReactionUses(ctx context.Context, productTypeID int64) (Get
 
 const getUserReactionPrefs = `-- name: GetUserReactionPrefs :one
 SELECT user_id, facility, region_id, in_basis, out_basis, haul_isk_m3, rx_level,
-       max_job, stages, min_split, sub_running, sub_hangar, updated_at
+       max_job, stages, min_split, sub_running, sub_hangar, updated_at, screen_structure
 FROM user_reaction_prefs
 WHERE user_id = $1
 `
@@ -90,6 +90,7 @@ func (q *Queries) GetUserReactionPrefs(ctx context.Context, userID int64) (UserR
 		&i.SubRunning,
 		&i.SubHangar,
 		&i.UpdatedAt,
+		&i.ScreenStructure,
 	)
 	return i, err
 }
@@ -408,14 +409,15 @@ func (q *Queries) UpsertCorpStructureRig(ctx context.Context, arg UpsertCorpStru
 const upsertUserReactionPrefs = `-- name: UpsertUserReactionPrefs :exec
 INSERT INTO user_reaction_prefs (
     user_id, facility, region_id, in_basis, out_basis, haul_isk_m3, rx_level,
-    max_job, stages, min_split, sub_running, sub_hangar, updated_at
+    max_job, stages, min_split, sub_running, sub_hangar, updated_at, screen_structure
 )
 SELECT u.id, $1::text, $2::bigint, $3::text, $4::text,
     $5::float8, $6::integer, $7::text, $8::text,
-    $9::text, $10::boolean, $11::boolean, now()
-FROM users u WHERE u.id = $12 AND u.is_demo = 0
+    $9::text, $10::boolean, $11::boolean, now(), $12::text
+FROM users u WHERE u.id = $13 AND u.is_demo = 0
 ON CONFLICT (user_id) DO UPDATE SET
-    facility    = EXCLUDED.facility,
+    facility    = CASE WHEN $14::bool THEN user_reaction_prefs.facility ELSE EXCLUDED.facility END,
+    screen_structure = CASE WHEN $14 THEN EXCLUDED.screen_structure ELSE user_reaction_prefs.screen_structure END,
     region_id   = EXCLUDED.region_id,
     in_basis    = EXCLUDED.in_basis,
     out_basis   = EXCLUDED.out_basis,
@@ -430,18 +432,20 @@ ON CONFLICT (user_id) DO UPDATE SET
 `
 
 type UpsertUserReactionPrefsParams struct {
-	Facility   string  `json:"facility"`
-	RegionID   int64   `json:"region_id"`
-	InBasis    string  `json:"in_basis"`
-	OutBasis   string  `json:"out_basis"`
-	HaulIskM3  float64 `json:"haul_isk_m3"`
-	RxLevel    int32   `json:"rx_level"`
-	MaxJob     string  `json:"max_job"`
-	Stages     string  `json:"stages"`
-	MinSplit   string  `json:"min_split"`
-	SubRunning bool    `json:"sub_running"`
-	SubHangar  bool    `json:"sub_hangar"`
-	UserID     int64   `json:"user_id"`
+	Facility        string  `json:"facility"`
+	RegionID        int64   `json:"region_id"`
+	InBasis         string  `json:"in_basis"`
+	OutBasis        string  `json:"out_basis"`
+	HaulIskM3       float64 `json:"haul_isk_m3"`
+	RxLevel         int32   `json:"rx_level"`
+	MaxJob          string  `json:"max_job"`
+	Stages          string  `json:"stages"`
+	MinSplit        string  `json:"min_split"`
+	SubRunning      bool    `json:"sub_running"`
+	SubHangar       bool    `json:"sub_hangar"`
+	ScreenStructure string  `json:"screen_structure"`
+	UserID          int64   `json:"user_id"`
+	FromScreen      bool    `json:"from_screen"`
 }
 
 // The demo account is everyone's, so no visitor's choices are kept there.
@@ -458,7 +462,9 @@ func (q *Queries) UpsertUserReactionPrefs(ctx context.Context, arg UpsertUserRea
 		arg.MinSplit,
 		arg.SubRunning,
 		arg.SubHangar,
+		arg.ScreenStructure,
 		arg.UserID,
+		arg.FromScreen,
 	)
 	return err
 }

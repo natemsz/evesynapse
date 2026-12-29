@@ -556,8 +556,11 @@ and `descending`, setting `aria-sort` on the active `<th>` so
 sort on an unformatted number; `data-sort-barrier` marks group-header
 rows that never move and bound sorting to each segment; `data-nosort`
 opts a table out (used when sorting must happen server-side across
-paginated rows, as on Assets and Contract Search, where the server sets
-`aria-sort` on the active `<th>` and toggles `asc`/`desc` links).
+paginated rows, as on Assets, Contract Search and the Industry
+screeners, where the server sets `aria-sort` on the active `<th>` and
+toggles `asc`/`desc` links). Adding `data-sort-asc` and `data-sort-desc`
+URLs on server-sorted `<th>` cells lets the narrow card Sort picker
+(`cardSortPicker` in `app.js`) navigate those server orders on phones too.
 
 ### Clickable table rows
 
@@ -1703,8 +1706,13 @@ for click-path highlighting.
 Both planners open the same way, from a `chainmap.Finder`:
 `{{template "planner-find" .}}` is the search for what to plan, with a
 button to the page to pick from instead and the matches for a typed name;
-`{{template "planner-blank" .}}` shows the figures and views empty until
-something is picked. Under it the card with the plan's name carries the
+`{{template "planner-blank" .}}` offers items to start from until
+something is picked: `Finder.Offer` takes `chainmap.PickList`s and shows
+the ones with something on them, today the account's pinned blueprints or
+formulas (`chainmap.Pinned`) and the most profitable ones
+(`chainmap.Top`). The worker updates `industry_slot_days` after each hub sweep.
+SQL ranks the stored figures for the reader and omits losses, thin markets
+and unusually high sell orders from the starter picks. Under it the card with the plan's name carries the
 buttons (`.plan-headrow`, `.cmap-act`).
 
 Both planners draw the same card: the item's icon and name, its
@@ -2670,6 +2678,10 @@ to it:
   manifest feature names the scopes that power it. A widget's
   bodies are `w-<id>-<form>` templates in templates/widgets; its
   data comes from stored sources.
+
+## Industry screeners
+
+The Blueprint and Reaction screeners share `industry-screen`. Research, facility and price assumptions live in a Settings modal on desktop (`#screen-settings`, opened via `data-open-modal` and `:target` without JavaScript) that becomes a second page inside the mobile Filters sheet (`data-sheet-page="settings"`). Table columns sort server-side through `aria-sort` header links (`data-sort-asc`/`data-sort-desc` drive the mobile card Sort picker), while the filter bar offers a max share of daily volume (`maxvol`) beside daily ISK traded. The account comes from the session. Owned uses the research on each original or copy. Copies cap daily profit and daily volume share at the runs remaining. The signed-in pilot supplies the time skills. The reaction screener remembers its facility separately from the planner, starting without bonuses. Owned · Pinned also requires a pin on that blueprint type for the same account. Market or invention uses market categories and invention outputs after excluding special variants and known LP offers. Daily volume share divides up to 24 hours of output (capped at remaining runs for copies) by average daily units sold over 14 days. The market worker prices recipes per hub. SQL applies the reader factors and returns 40 ranked results, with sparklines loaded for the visible products. The same query supplies profitable planner picks.
 
 ## Server → JS contracts
 

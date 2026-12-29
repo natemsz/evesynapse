@@ -3903,6 +3903,7 @@
     { name: "Blueprints", url: "/industry/" },
     { name: "My Jobs", url: "/industry/jobs/" },
     { name: "Mining Ledger", url: "/industry/mining/" },
+    { name: "Blueprint Screener", url: "/planner/screener/" },
     { name: "Build Planner", url: "/planner/" },
     { name: "Reaction Screener", url: "/industry/reactions/" },
     { name: "Reaction Planner", url: "/industry/reactions/plan/" },
@@ -5116,28 +5117,70 @@
     // shows only then.
     var prev = table.previousElementSibling;
     if (prev && prev.classList.contains("cards-sort")) return prev;
-    // A short list needs no sort; the picker earns its row at four.
-    if (table.hasAttribute("data-nosort") || !table.tBodies[0] || table.tBodies[0].rows.length < 4) return null;
-    var head = table.tHead.rows[table.tHead.rows.length - 1];
+    var head = table.tHead && table.tHead.rows[table.tHead.rows.length - 1];
+    if (!head || !table.tBodies[0]) return null;
+    var serverSort = !!(table.hasAttribute("data-nosort") && head.querySelector("th[data-sort-asc], th[data-sort-desc]"));
+    // A short client-sorted list needs no sort; the picker earns its row at four.
+    // Server-sorted paginated tables keep the picker whenever at least two rows exist.
+    if (!serverSort && (table.hasAttribute("data-nosort") || table.tBodies[0].rows.length < 4)) return null;
+    if (serverSort && table.tBodies[0].rows.length < 2) return null;
     var label = document.createElement("label");
     label.className = "cards-sort";
     var cap = document.createElement("small");
     cap.textContent = "Sort";
     var sel = document.createElement("select");
-    var none = document.createElement("option");
-    none.value = ""; none.textContent = "As listed";
-    sel.appendChild(none);
+    if (!serverSort) {
+      var none = document.createElement("option");
+      none.value = ""; none.textContent = "As listed";
+      sel.appendChild(none);
+    }
     for (var i = 0; i < head.cells.length; i++) {
-      var t = head.cells[i].textContent.trim();
-      if (!t || head.cells[i].hasAttribute("data-nosort")) continue;
-      ["ascending", "descending"].forEach(function (dir) {
-        var o = document.createElement("option");
-        o.value = i + ":" + dir;
-        o.textContent = t + (dir === "ascending" ? " ↑" : " ↓");
-        sel.appendChild(o);
-      });
+      var cell = head.cells[i];
+      var t = cell.textContent.trim();
+      if (!t) continue;
+      if (serverSort) {
+        var ascHref = cell.getAttribute("data-sort-asc");
+        var descHref = cell.getAttribute("data-sort-desc");
+        if (!ascHref && !descHref) continue;
+        if (descHref) {
+          var od = document.createElement("option");
+          od.value = i + ":descending";
+          od.setAttribute("data-href", descHref);
+          od.textContent = t + " ↓";
+          sel.appendChild(od);
+        }
+        if (ascHref) {
+          var oa = document.createElement("option");
+          oa.value = i + ":ascending";
+          oa.setAttribute("data-href", ascHref);
+          oa.textContent = t + " ↑";
+          sel.appendChild(oa);
+        }
+      } else {
+        if (cell.hasAttribute("data-nosort")) continue;
+        ["ascending", "descending"].forEach(function (dir) {
+          var o = document.createElement("option");
+          o.value = i + ":" + dir;
+          o.textContent = t + (dir === "ascending" ? " ↑" : " ↓");
+          sel.appendChild(o);
+        });
+      }
     }
     sel.addEventListener("change", function () {
+      if (serverSort) {
+        var opt = sel.options[sel.selectedIndex];
+        var href = opt && opt.getAttribute("data-href");
+        if (!href) return;
+        var a = document.createElement("a");
+        a.href = href;
+        var land = head.querySelector("a[data-land-target]");
+        if (land) a.setAttribute("data-land-target", land.getAttribute("data-land-target"));
+        a.hidden = true;
+        table.parentNode.appendChild(a);
+        a.click();
+        a.remove();
+        return;
+      }
       if (!sel.value) {
         sortTable(head.cells[0], null);
         return;

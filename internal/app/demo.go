@@ -193,6 +193,10 @@ func (app *Application) ensureDemoAccount(ctx context.Context) error {
 		if err := app.queries.StampDemoReset(ctx, time.Now().UTC()); err != nil {
 			return err
 		}
+	} else {
+		// Demo pilots never enter the character sync queue. Rebuild a stale
+		// fold from their existing snapshots after a schema upgrade.
+		app.refreshBlueprintBuildable(ctx, db.Character{UserID: userID, CharacterID: demoCharacterID})
 	}
 	return nil
 }

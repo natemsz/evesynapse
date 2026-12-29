@@ -705,3 +705,13 @@ WHERE user_id = $1 AND blueprint_type_id = $2;
 SELECT blueprint_type_id, pinned_at FROM blueprint_pins
 WHERE user_id = $1
 ORDER BY blueprint_type_id;
+-- name: ListPinnedProducts :many
+-- What the account's pinned blueprints make, or its pinned formulas,
+-- the newest pin first.
+SELECT t.type_id, t.name
+FROM blueprint_pins p
+JOIN sde_blueprints b ON b.blueprint_type_id = p.blueprint_type_id AND b.is_reaction = sqlc.arg(reactions)::boolean
+JOIN sde_types t ON t.type_id = b.product_type_id
+WHERE p.user_id = sqlc.arg(user_id)
+ORDER BY p.pinned_at DESC, t.name
+LIMIT sqlc.arg(max_rows);

@@ -466,20 +466,24 @@ type BattleQueue struct {
 }
 
 type BlueprintBuildable struct {
-	UserID            int64     `json:"user_id"`
-	CharacterID       int64     `json:"character_id"`
-	ItemID            int64     `json:"item_id"`
-	BlueprintType     int64     `json:"blueprint_type"`
-	TotalMaterials    int64     `json:"total_materials"`
-	HasSkills         bool      `json:"has_skills"`
-	HasMaterials      bool      `json:"has_materials"`
-	MissingSkills     string    `json:"missing_skills"`
-	ShortMaterials    int64     `json:"short_materials"`
-	AnySkills         bool      `json:"any_skills"`
-	AnyMaterials      bool      `json:"any_materials"`
-	AnyMissingSkills  string    `json:"any_missing_skills"`
-	AnyShortMaterials int64     `json:"any_short_materials"`
-	ComputedAt        time.Time `json:"computed_at"`
+	UserID            int64         `json:"user_id"`
+	CharacterID       int64         `json:"character_id"`
+	ItemID            int64         `json:"item_id"`
+	BlueprintType     int64         `json:"blueprint_type"`
+	TotalMaterials    int64         `json:"total_materials"`
+	HasSkills         bool          `json:"has_skills"`
+	HasMaterials      bool          `json:"has_materials"`
+	MissingSkills     string        `json:"missing_skills"`
+	ShortMaterials    int64         `json:"short_materials"`
+	AnySkills         bool          `json:"any_skills"`
+	AnyMaterials      bool          `json:"any_materials"`
+	AnyMissingSkills  string        `json:"any_missing_skills"`
+	AnyShortMaterials int64         `json:"any_short_materials"`
+	ComputedAt        time.Time     `json:"computed_at"`
+	Me                sql.NullInt64 `json:"me"`
+	Te                sql.NullInt64 `json:"te"`
+	BlueprintQuantity sql.NullInt64 `json:"blueprint_quantity"`
+	RunsLeft          sql.NullInt64 `json:"runs_left"`
 }
 
 type BlueprintBuildableFold struct {
@@ -1073,6 +1077,33 @@ type IndustryRecipeValue struct {
 	PricedBuy        bool      `json:"priced_buy"`
 	MissingBuyTypeID int64     `json:"missing_buy_type_id"`
 	FallbackBuy      bool      `json:"fallback_buy"`
+}
+
+type IndustrySlotDay struct {
+	RegionID        int64     `json:"region_id"`
+	BlueprintTypeID int64     `json:"blueprint_type_id"`
+	Power           int32     `json:"power"`
+	IsReaction      bool      `json:"is_reaction"`
+	TypeID          int64     `json:"type_id"`
+	ProductQty      int64     `json:"product_qty"`
+	Seconds         float64   `json:"seconds"`
+	AskFixed        float64   `json:"ask_fixed"`
+	AskVariable     float64   `json:"ask_variable"`
+	BidFixed        float64   `json:"bid_fixed"`
+	BidVariable     float64   `json:"bid_variable"`
+	FixedM3         float64   `json:"fixed_m3"`
+	VariableM3      float64   `json:"variable_m3"`
+	OutputM3        float64   `json:"output_m3"`
+	Eiv             float64   `json:"eiv"`
+	SaleAsk         float64   `json:"sale_ask"`
+	SaleBid         float64   `json:"sale_bid"`
+	SaleMark        float64   `json:"sale_mark"`
+	Volume          float64   `json:"volume"`
+	Traded          float64   `json:"traded"`
+	Signal          string    `json:"signal"`
+	AccessKind      string    `json:"access_kind"`
+	Inputs          []int64   `json:"inputs"`
+	ComputedAt      time.Time `json:"computed_at"`
 }
 
 type IntelChannel struct {
@@ -3797,19 +3828,20 @@ type UserProfitPref struct {
 }
 
 type UserReactionPref struct {
-	UserID     int64     `json:"user_id"`
-	Facility   string    `json:"facility"`
-	RegionID   int64     `json:"region_id"`
-	InBasis    string    `json:"in_basis"`
-	OutBasis   string    `json:"out_basis"`
-	HaulIskM3  float64   `json:"haul_isk_m3"`
-	RxLevel    int32     `json:"rx_level"`
-	MaxJob     string    `json:"max_job"`
-	Stages     string    `json:"stages"`
-	MinSplit   string    `json:"min_split"`
-	SubRunning bool      `json:"sub_running"`
-	SubHangar  bool      `json:"sub_hangar"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	UserID          int64     `json:"user_id"`
+	Facility        string    `json:"facility"`
+	RegionID        int64     `json:"region_id"`
+	InBasis         string    `json:"in_basis"`
+	OutBasis        string    `json:"out_basis"`
+	HaulIskM3       float64   `json:"haul_isk_m3"`
+	RxLevel         int32     `json:"rx_level"`
+	MaxJob          string    `json:"max_job"`
+	Stages          string    `json:"stages"`
+	MinSplit        string    `json:"min_split"`
+	SubRunning      bool      `json:"sub_running"`
+	SubHangar       bool      `json:"sub_hangar"`
+	UpdatedAt       time.Time `json:"updated_at"`
+	ScreenStructure string    `json:"screen_structure"`
 }
 
 type VerifiedPilot struct {

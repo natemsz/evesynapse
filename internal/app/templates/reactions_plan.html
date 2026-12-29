@@ -8,9 +8,8 @@
 
 {{with $v.Find}}{{template "planner-find" .}}{{end}}
 
-<div class="plan-facts">{{template "rx-facsum" $c}}</div>
-
 {{if $v.TargetID}}
+<div class="plan-facts">{{template "rx-facsum" $c}}</div>
 <form method="get" action="/industry/reactions/plan/" id="rx-plan-form" class="l-panel l-focus">
   <input type="hidden" name="target" value="{{$v.TargetID}}">
   <input type="hidden" name="save" value="1">

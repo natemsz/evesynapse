@@ -298,8 +298,6 @@ func (app *planner) page(w http.ResponseWriter, r *http.Request) {
 		Path: "/planner/", Param: "product", Suggest: "/items/search.json?pool=planner",
 		Hint: "Find something to build, e.g. Rifter", Label: "Product to build", Query: strings.TrimSpace(q.Get("q")),
 		NoMatch: "No manufacturable products match that name.", Browse: module.NavLink{Href: "/industry/", Label: "Blueprints"},
-		Tiles: []string{"Landed cost", "Market value", "Projected margin", "Elapsed time"},
-		Tabs:  []string{"Build tree", "Timeline", "Buy list", "Cost flow"},
 		Blank: "Search for a product above to see its build tree, timeline and buy list, or start from a blueprint you own on the",
 	}
 	if find.Query != "" {
@@ -316,7 +314,7 @@ func (app *planner) page(w http.ResponseWriter, r *http.Request) {
 			data.Error = "Search failed; check the server log."
 		}
 		for _, hit := range hits {
-			find.Matches = append(find.Matches, module.NavLink{Label: hit.Name, Href: fmt.Sprintf("/planner/?product=%d", hit.TypeID)})
+			find.Matches = append(find.Matches, module.NavLink{Label: hit.Name, Href: planHref(hit.TypeID)})
 		}
 	}
 
@@ -328,6 +326,9 @@ func (app *planner) page(w http.ResponseWriter, r *http.Request) {
 		case plan != nil:
 			view.Plan = plan
 		}
+	}
+	if view.Plan == nil {
+		find.Offer(app.picks(ctx, q)...)
 	}
 
 	if q.Get("format") == "csv" && view.Plan != nil {

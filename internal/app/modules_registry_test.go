@@ -135,7 +135,8 @@ func TestModuleNavKeepsItsPlace(t *testing.T) {
 		t.Errorf("%s: no %s entry", section, href)
 	}
 	follows("corporation", "/discord/servers", "/srp/")
-	follows("industry", "/planner/", "/industry/mining/")
+	follows("industry", "/planner/screener/", "/industry/mining/")
+	follows("industry", "/planner/", "/planner/screener/")
 	follows("fitting", "/fittings/saved/", "/fittings/")
 	follows("fitting", "/fittings/public/", "/fittings/saved/")
 	follows("pilot", "/skills/plans", "/characters/")

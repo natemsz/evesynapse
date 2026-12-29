@@ -1074,8 +1074,13 @@ tbody th {
   font-weight: 400;
 }
 td, .isk, dd, .kpi-v, .kpi-sub, .fleet-foot, .flow-figs { font-variant-numeric: tabular-nums; }
-/* Sortable headers (app.js): a pointer, and the direction once sorted. */
+/* Sortable headers (app.js or server-sorted links): a pointer, and the direction once sorted. */
 #main-content table:not([data-nosort]) > thead th:not(:empty):not([data-nosort]) { cursor: pointer; user-select: none; }
+#main-content table > thead th > a { color: inherit; text-decoration: none; }
+#main-content table > thead th > a:hover,
+#main-content table > thead th > a:focus-visible { color: var(--gold); text-decoration: underline; }
+#main-content table > thead th[aria-sort] { color: var(--gold); }
+#main-content table > thead th[aria-sort] > a { color: var(--gold); }
 #main-content table > thead th[aria-sort="ascending"]::after { content: " ▲"; font-size: var(--fs-rel-glyph); }
 #main-content table > thead th[aria-sort="descending"]::after { content: " ▼"; font-size: var(--fs-rel-glyph); }
 /* Tables sit directly on the glass: no zebra striping (the

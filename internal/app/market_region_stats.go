@@ -724,6 +724,15 @@ func (app *Application) noteRegionSeeded(key string) {
 
 func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb, ob *hubBook) (regionStoreResult, error) {
 	var res regionStoreResult
+	// Run after the transaction and regionStatLock defers. Even a steady
+	// book can have fresh history, LP offers or expired fallback prices.
+	if marketHubRegion(regionID) {
+		defer func() {
+			if !res.sweptAt.IsZero() {
+				app.refreshIndustryScreen(ctx, regionID)
+			}
+		}()
+	}
 	now := time.Now().UTC()
 	day := now.Format("2006-01-02")
 	nb.sweptAt, nb.day = now, day

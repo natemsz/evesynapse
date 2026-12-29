@@ -1252,6 +1252,7 @@ func (c *cycleState) refreshPublicData(ctx context.Context, characters []db.Char
 	// Module jobs that follow the market pass (Trade Ideas' model
 	// refresh, for one): it starts beside the cycle and returns at once,
 	// so the cycle never waits on it.
+	app.backfillIndustryScreens(ctx)
 	app.runModuleJobs(ctx, module.AfterMarket, nil)
 
 	// Structure names: resolve the due slice of the structure

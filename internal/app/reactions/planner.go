@@ -281,6 +281,7 @@ func buildPlanner(ctx context.Context, p *pageCtx) *plannerView {
 	}
 	v.Find = p.finder()
 	if r.readTarget(); r.target == 0 {
+		v.Find.Offer(p.picks(ctx)...)
 		r.installed()
 		return v
 	}
@@ -322,8 +323,6 @@ func (p *pageCtx) finder() *chainmap.Finder {
 		Path: plannerPath, Param: "target", Suggest: suggestPath,
 		Hint: "Find a reaction to plan, e.g. Ferrogel", Label: "Reaction to plan", Query: strings.TrimSpace(p.q.Get("q")),
 		NoMatch: "No reaction makes something with that name.", Browse: module.NavLink{Href: p.href(screenerPath, nil), Label: "Reaction Screener"},
-		Tiles: []string{"Net Profit & Margin", "ISK / slot / day", "Shopping + job fees", "Hauling & compression", "Output vs 7d volume"},
-		Tabs:  []string{"Reaction chain", "Schedule", "Shopping list"},
 		Blank: "Search for a reaction above to see its chain, schedule and shopping list, or pick one on the",
 	}
 	// The pasted stock goes with the form only: it is too long for a link.
@@ -335,9 +334,14 @@ func (p *pageCtx) finder() *chainmap.Finder {
 	hits, fix := p.g.find(p.deps, f.Query)
 	f.Fix = fix
 	for _, hit := range hits {
-		f.Matches = append(f.Matches, module.NavLink{Label: p.g.name(hit.ProductTypeID), Href: p.link(plannerPath, planParams, map[string]string{"target": itoa(hit.ProductTypeID)})})
+		f.Matches = append(f.Matches, module.NavLink{Label: p.g.name(hit.ProductTypeID), Href: p.startHref(hit.ProductTypeID)})
 	}
 	return f
+}
+
+// startHref plans a reaction with the page's settings.
+func (p *pageCtx) startHref(typeID int64) string {
+	return p.link(plannerPath, planParams, map[string]string{"target": itoa(typeID)})
 }
 
 // suggestions caps the search box's list.

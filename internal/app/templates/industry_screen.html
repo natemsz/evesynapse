@@ -94,12 +94,12 @@
       {{if $a.Reactions}}{{with index $h "chain"}}<th class="num"{{with .Sorted}} aria-sort="{{.}}"{{end}} data-sort-asc="{{.AscHref}}" data-sort-desc="{{.DescHref}}"><a href="{{.Href}}" data-land-target="screen-results">Chain ISK / slot / day</a></th>{{end}}{{end}}
       {{with index $h "demand"}}<th class="num" title="The percentage compares up to 24 hours of output (capped at remaining runs for copies) with average units sold per day over 14 days."{{with .Sorted}} aria-sort="{{.}}"{{end}} data-sort-asc="{{.AscHref}}" data-sort-desc="{{.DescHref}}"><a href="{{.Href}}" data-land-target="screen-results">Daily ISK traded (7d)</a></th>{{end}}
       <th class="mid" data-col="extra">Signal</th>
-      <th data-col="extra"><span class="visually-hidden">Plan</span></th>
+      <th><span class="visually-hidden">Plan</span></th>
     </tr></thead>
     <tbody>
     {{range .Rows}}
       <tr data-row-sel data-sel="{{.Href}}">
-        <td>{{template "ui-item" (((itemRef .RTypeID .RName).ItemPage).WithSub .Sub)}}<a class="narrow-only rx-plan" href="{{.Href}}">Plan</a></td>
+        <td>{{template "ui-item" (((itemRef .RTypeID .RName).ItemPage).WithSub .Sub)}}</td>
         <td class="num">{{or .Input "-"}}</td>
         <td class="num">{{or .Install "-"}}</td>
         <td class="num">{{if .Output}}{{.Output}}{{else}}-{{end}}</td>
@@ -109,7 +109,7 @@
         {{if $a.Reactions}}<td class="num">{{or .Chain "-"}}</td>{{end}}
         <td class="num">{{.Demand}}<small class="rx-sub{{if not .RLiquid}} rx-thin{{end}}">{{if not .RTraded}}No trades recorded in 7d{{else}}{{if not .RLiquid}}Thin · {{end}}{{or .Share "No volume"}}{{end}}</small></td>
         <td class="mid">{{if .RSignal}}{{if .Spark}}<span class="spark-hover" tabindex="0"><span class="badge rx-tone-{{.Tone}}">{{.RSignal}}</span><span class="spark-pop">{{.Spark}}</span></span>{{else}}<span class="badge rx-tone-{{.Tone}}">{{.RSignal}}</span>{{end}}{{else}}-{{end}}</td>
-        <td><a class="rx-plan" href="{{.Href}}">Plan</a></td>
+        <td><a class="btn btn-quiet small rx-plan" href="{{.Href}}">Plan</a></td>
       </tr>
     {{end}}
     </tbody>

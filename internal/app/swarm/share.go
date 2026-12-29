@@ -68,7 +68,7 @@ const (
 // (not the membership list, which is gossip, not data).
 func ValidSwarmKind(kind string) bool {
 	switch kind {
-	case SwarmKindHistory, SwarmKindTypeName, SwarmKindCorporation, SwarmKindAlliance, SwarmKindStructure, SwarmKindContract:
+	case SwarmKindHistory, SwarmKindTypeName, SwarmKindCorporation, SwarmKindAlliance, SwarmKindStructure, SwarmKindContract, SwarmKindGlobalSnapshot:
 		return true
 	default:
 		return false
@@ -126,6 +126,8 @@ func (app *Mod) ServeSwarmKey(ctx context.Context, kind, key string) (payload st
 		return app.ServeSwarmStructure(ctx, key)
 	case SwarmKindContract:
 		return app.ServeSwarmContract(ctx, key)
+	case SwarmKindGlobalSnapshot:
+		return app.ServeSwarmGlobalSnapshot(ctx, key)
 	default:
 		return "", time.Time{}, false
 	}
@@ -524,6 +526,16 @@ func (app *Mod) StageSwarmEntry(ctx context.Context, entry SwarmSignedEntry, fro
 			return fmt.Errorf("swarm: stage %s %s: day %s is after its own fetch on %s", entry.Kind, entry.Key, day, fetchedAt.Format(time.DateOnly))
 		}
 	}
+	if entry.Kind == SwarmKindGlobalSnapshot {
+		badFuture, expired := checkSwarmGlobalSnapshotTiming(entry.Key, entry.Payload, fetchedAt, now)
+		if badFuture {
+			app.CountSwarmShapeReject(ctx, entry.Signer)
+			return fmt.Errorf("swarm: stage %s %s: cached_until outside allowed window", entry.Kind, entry.Key)
+		}
+		if expired {
+			return fmt.Errorf("swarm: stage %s %s: already expired", entry.Kind, entry.Key)
+		}
+	}
 	if err := app.Queries.StageSwarmEntry(ctx, db.StageSwarmEntryParams{
 		Kind: entry.Kind, Key: entry.Key, Payload: entry.Payload,
 		Signer: entry.Signer, Signature: entry.Signature,
@@ -671,6 +683,8 @@ func CheckSwarmPayload(kind, key, payload string) error {
 			}
 			seen[item.RecordID] = true
 		}
+	case SwarmKindGlobalSnapshot:
+		return CheckSwarmGlobalSnapshotPayload(key, payload)
 	default:
 		return fmt.Errorf("swarm: stage %s %s: unknown kind", kind, key)
 	}
@@ -933,6 +947,17 @@ func (app *Mod) ApplySwarmEntry(ctx context.Context, kind, key, payload string, 
 			return fmt.Errorf("swarm: apply %s %s: %w", kind, key, err)
 		}
 		app.AddSwarmCounter(ctx, SwarmCounterAppliedContracts, 1)
+	case SwarmKindGlobalSnapshot:
+		wrote, err := app.applySwarmGlobalSnapshot(ctx, key, payload, stamp)
+		if err != nil {
+			return err
+		}
+		if !wrote {
+			if err := app.Queries.DeleteStagingEntry(ctx, db.DeleteStagingEntryParams{Kind: kind, Key: key}); err != nil {
+				logging.Errorf("swarm: apply %s %s: unstaged: %v", kind, key, err)
+			}
+			return nil
+		}
 	default:
 		return fmt.Errorf("swarm: apply %s %s: unknown kind", kind, key)
 	}
@@ -1074,6 +1099,8 @@ func (app *Mod) SwarmRollBackOne(ctx context.Context, row db.SwarmApplied) (took
 			return false, err
 		}
 		return true, nil
+	case SwarmKindGlobalSnapshot:
+		return app.rollBackSwarmGlobalSnapshot(ctx, row)
 	default:
 		return false, nil
 	}

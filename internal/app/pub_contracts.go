@@ -37,6 +37,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"sort"
 	"time"
@@ -156,6 +157,9 @@ func (app *Application) refreshPublicStructures(ctx context.Context, allowance *
 	if !app.windowDue(ctx, publicStructuresKind, pubContractSweepGate) {
 		return 0, false
 	}
+	if app.deferFetch(ctx, module.FetchKindGlobalSnapshot, "public_structures", time.Now().UTC()) {
+		return 0, false
+	}
 	if !allowance.Take() {
 		return 0, false
 	}
@@ -189,6 +193,20 @@ func (app *Application) refreshPublicStructures(ctx context.Context, allowance *
 		logging.Errorf("worker: public structures: commit: %v", err)
 		return 0, false
 	}
+	now := time.Now().UTC()
+	cachedUntil := now.Add(pubContractSweepGate)
+	if exp := header.Get("Expires"); exp != "" {
+		if t, perr := http.ParseTime(exp); perr == nil && t.After(now) {
+			cachedUntil = t.UTC()
+		}
+	}
+	_ = app.queries.UpsertGlobalSnapshot(ctx, db.UpsertGlobalSnapshotParams{
+		Kind:        "public_structures",
+		Payload:     string(body),
+		FetchedAt:   now,
+		CachedUntil: cachedUntil,
+		Etag:        header.Get("ETag"),
+	})
 	app.recordMarketFetch(ctx, publicStructuresKind, module.FetchStateOK, "")
 	return 1, false
 }

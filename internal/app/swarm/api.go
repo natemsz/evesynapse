@@ -372,8 +372,21 @@ func (app *Mod) HandleSwarmPull(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	entries := []SwarmSignedEntry{}
+	responseLimit := MaxSwarmBodyBytes
 	for _, k := range req.Keys {
+		if k.Kind == SwarmKindGlobalSnapshot {
+			responseLimit = MaxSwarmPullResponseBytes
+			break
+		}
+	}
+	remaining := responseLimit - len(`{"entries":[]}`) - 1
+	entries := []json.RawMessage{}
+	seen := make(map[SwarmPullKey]bool, len(req.Keys))
+	for _, k := range req.Keys {
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
 		if !ValidSwarmKind(k.Kind) || k.Key == "" || len(k.Key) > 128 {
 			continue
 		}
@@ -384,11 +397,19 @@ func (app *Mod) HandleSwarmPull(w http.ResponseWriter, r *http.Request) {
 			app.SwarmNoteDemand(ctx, r.Header.Get("X-Swarm-Instance"), k.Kind, k.Key)
 			continue
 		}
+		if len(payload) > remaining {
+			continue
+		}
 		entry, err := SignSwarmEntry(app.SwarmID, app.SwarmID.ID, k.Kind, k.Key, payload, fetchedAt)
 		if err != nil {
 			continue
 		}
-		entries = append(entries, entry)
+		encoded, err := json.Marshal(entry)
+		if err != nil || len(encoded)+1 > remaining {
+			continue
+		}
+		remaining -= len(encoded) + 1
+		entries = append(entries, encoded)
 	}
 	// Counted here, once per request actually served, never
 	// per key, and a refused pull counts nowhere.
@@ -482,14 +503,10 @@ func (c *SwarmClient) Call(ctx context.Context, method, url string, body, into a
 		}
 		raw = buf.Bytes()
 	}
-	return c.do(ctx, method, url, raw, nil, into)
+	return c.doLimit(ctx, method, url, raw, nil, MaxSwarmBodyBytes, into)
 }
 
-// do sends one already-marshaled body (nil for none) with the
-// bearer header and any extra headers the caller computed over
-// those exact bytes, a pull signature must cover the bytes that
-// go on the wire, so the marshaling happens once, in the caller.
-func (c *SwarmClient) do(ctx context.Context, method, url string, raw []byte, extra map[string]string, into any) error {
+func (c *SwarmClient) doLimit(ctx context.Context, method, url string, raw []byte, extra map[string]string, maxRespBytes int64, into any) error {
 	if !ValidSwarmBaseURL(url) {
 		return fmt.Errorf("swarm: refusing to dial %q (https, or http on loopback, only)", url)
 	}
@@ -517,7 +534,7 @@ func (c *SwarmClient) do(ctx context.Context, method, url string, raw []byte, ex
 	if resp.StatusCode != http.StatusOK {
 		return &SwarmStatusError{Method: method, URL: url, Status: resp.StatusCode}
 	}
-	if err := DecodeSwarmStrict(io.LimitReader(resp.Body, MaxSwarmBodyBytes), into); err != nil {
+	if err := DecodeSwarmStrict(io.LimitReader(resp.Body, maxRespBytes), into); err != nil {
 		return fmt.Errorf("swarm: %s %s: %w", method, url, err)
 	}
 	return nil
@@ -566,7 +583,14 @@ func (c *SwarmClient) pullBatch(ctx context.Context, baseURL string, keys []Swar
 		Fresh   []string           `json:"fresh_history"`
 		Entries []SwarmSignedEntry `json:"entries"`
 	}
-	if err := c.do(ctx, http.MethodPost, strings.TrimSuffix(baseURL, "/")+"/swarm/pull", raw, headers, &body); err != nil {
+	maxResp := int64(MaxSwarmBodyBytes)
+	for _, k := range keys {
+		if k.Kind == SwarmKindGlobalSnapshot {
+			maxResp = MaxSwarmPullResponseBytes
+			break
+		}
+	}
+	if err := c.doLimit(ctx, http.MethodPost, strings.TrimSuffix(baseURL, "/")+"/swarm/pull", raw, headers, maxResp, &body); err != nil {
 		return nil, err
 	}
 	if fresh != nil && len(body.Fresh) <= len(keys) {

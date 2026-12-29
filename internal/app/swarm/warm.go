@@ -60,7 +60,7 @@ const (
 // SwarmWarmKinds are the kinds a dedicated node can warm for others:
 // every shared kind. A structure name needs a character with docking
 // access, so a node only covers it when its operator says so.
-var SwarmWarmKinds = []string{SwarmKindCorporation, SwarmKindAlliance, SwarmKindTypeName, SwarmKindHistory, SwarmKindStructure, SwarmKindContract}
+var SwarmWarmKinds = []string{SwarmKindCorporation, SwarmKindAlliance, SwarmKindTypeName, SwarmKindHistory, SwarmKindStructure, SwarmKindContract, SwarmKindGlobalSnapshot}
 
 // ParseSwarmWarm reads SHARED_CACHE_WARM: "all", or a comma list of
 // shared kinds. Anything else is dropped with a warning.
@@ -242,6 +242,29 @@ func (app *Mod) SwarmWarmPeerURLs(now time.Time) map[string]string {
 	return out
 }
 
+// SwarmGlobalSnapshotWarmGrace is the shorter grace window for
+// global snapshots so 5-minute intel endpoints never stall for
+// 15 minutes when a warming peer is down.
+const SwarmGlobalSnapshotWarmGrace = 2 * time.Minute
+
+func swarmWarmGraceForKind(kind string) time.Duration {
+	if kind == SwarmKindGlobalSnapshot {
+		return SwarmGlobalSnapshotWarmGrace
+	}
+	return SwarmWarmGrace
+}
+
+// SwarmClearDefer drops both the warm-grace and staged-suppress
+// marks for one key so future expiries re-arm deferral cleanly.
+func (app *Mod) SwarmClearDefer(kind, key string) {
+	app.SwarmCover.Mu.Lock()
+	defer app.SwarmCover.Mu.Unlock()
+	if app.SwarmCover.Asked != nil {
+		delete(app.SwarmCover.Asked, kind+"|"+key)
+		delete(app.SwarmCover.Asked, "suppress|"+kind+"|"+key)
+	}
+}
+
 // SwarmDefersFetch reports whether this instance leaves one due key to
 // the swarm instead of spending its own ESI Call on it now:
 //
@@ -269,12 +292,13 @@ func (app *Mod) SwarmDefersFetch(ctx context.Context, kind, key string, now time
 	if app.SwarmCover.Asked == nil {
 		app.SwarmCover.Asked = map[string]time.Time{}
 	}
+	grace := swarmWarmGraceForKind(kind)
 	first, ok := app.SwarmCover.Asked[id]
 	if !ok {
 		app.SwarmCover.Asked[id] = now
 		return true
 	}
-	return now.Sub(first) < SwarmWarmGrace
+	return now.Sub(first) < grace
 }
 
 // SwarmPruneAsked drops grace marks long past their window, so the

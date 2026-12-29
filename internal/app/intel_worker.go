@@ -11,6 +11,7 @@ import (
 	json "github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -68,6 +69,9 @@ func (app *Application) refreshIntel(ctx context.Context, budget *warmBudget) (s
 		}
 		if at, ok := app.globalRetryAt.Load(kind); ok && time.Now().Before(at.(time.Time)) {
 			continue // failed lately; waits out its retry gate
+		}
+		if kind != esi.GlobalFactions && app.deferFetch(ctx, module.FetchKindGlobalSnapshot, kind, time.Now().UTC()) {
+			continue
 		}
 
 		if err := app.esi.FetchAndStoreGlobalSnapshot(ctx, kind); err != nil {

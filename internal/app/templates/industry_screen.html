@@ -1,54 +1,75 @@
 {{define "industry-screen"}}
-{{$a := .A}}
-<form method="get" action="{{.Path}}" class="l-panel l-focus l-filterbar controls-sm rx-bar l-root">
+{{$a := .A}}{{$h := .Heads}}
+<form method="get" action="{{.Path}}" id="screen-form" class="l-panel l-focus l-filterbar controls-sm rx-bar l-root">
   {{if .Scope}}<input type="hidden" name="scope" value="{{.Scope}}">{{end}}
+  {{if or (ne $a.Ranking "slotday") (ne .SortDir "desc")}}<input type="hidden" name="sort" value="{{$a.Ranking}}"><input type="hidden" name="dir" value="{{.SortDir}}">{{end}}
+  <div class="rx-assump">
+    <span class="rx-assump-text">{{.Summary}}</span>
+    <a class="btn btn-quiet" href="#screen-settings" data-open-modal="screen-settings" aria-haspopup="dialog">Settings</a>
+  </div>
+  {{with .Warning}}<p class="notice">{{.}}</p>{{end}}
   <span class="rx-mobile-summary">{{.Summary}}</span>
   {{template "filter-toggle" "screen-filters"}}
-  <div class="filter-fields" id="screen-filters" data-narrow="sheet" data-sheet-title="Product filters">
-  <details>
-    <summary>{{.Summary}} · <span class="gt">Change</span></summary>
-    <div class="l-cluster">
-      {{if $a.Reactions}}
-      <label class="rx-f"><small>Reactions skill</small>
-        <select name="rx">
-          <option value="">From your pilots</option>
-          {{range .Levels}}<option value="{{.}}"{{if and $.LevelSet (eq . $.Level)}} selected{{end}}>Level {{.}}</option>{{end}}
-        </select>
-      </label>
-      <label class="rx-f"><small>Hauling (ISK per m³)</small><input type="number" name="haul" min="0" max="999999" step="any" value="{{$a.Haul}}"></label>
-      {{else}}
-      <label class="rx-f"><small>ME (All only)</small><input type="number" name="me" min="0" max="10" value="{{$a.Me}}"></label>
-      <label class="rx-f"><small>TE (All only)</small><input type="number" name="te" min="0" max="20" value="{{$a.Te}}"></label>
+  <div class="filter-fields" id="screen-filters" data-narrow="sheet" data-sheet-title="Filters">
+    <div class="rx-filter-page" data-sheet-page="root" data-sheet-page-title="Filters">
+      <button type="button" class="sheet-drill sheet-only" data-sheet-go="settings">
+        <span class="sheet-drill-text"><span class="sheet-drill-label">{{if $a.Reactions}}Reaction settings{{else}}Blueprint settings{{end}}</span><small>{{.Summary}}</small></span>
+        <svg class="sheet-drill-chev" aria-hidden="true"><use href="#ico-chevron"/></svg>
+      </button>
+      {{if not $a.Reactions}}
+        <label class="rx-f"><small>Blueprints</small>
+          <select name="owned"><option value="0">All</option><option value="1"{{if and $a.Owned (not $a.Pinned)}} selected{{end}}{{if not $a.Account}} disabled{{end}}>Owned{{if not $a.Account}} (sign in){{end}}</option><option value="pinned"{{if $a.Pinned}} selected{{end}}{{if not $a.Account}} disabled{{end}}>Owned · Pinned</option></select>
+        </label>
+        <label class="rx-f rx-f-fac"><small>Blueprint source</small><select name="source">{{template "options" .Sources}}</select></label>
       {{end}}
-      <label class="rx-f rx-f-fac"><small>Structure</small><select name="fac">{{template "options" .Facilities}}</select></label>
-      <label class="rx-f"><small>Buy materials</small><select name="in"><option value="ask">Instant buy</option><option value="bid"{{if $a.BuyOrder}} selected{{end}}>Buy order</option></select></label>
-      <label class="rx-f"><small>Sell output</small><select name="out"><option value="ask">Sell order</option><option value="bid"{{if eq $a.Sale "bid"}} selected{{end}}>Instant sale</option><option value="mark"{{if eq $a.Sale "mark"}} selected{{end}}>Estimated value</option></select></label>
+      <label class="rx-f rx-f-fac"><small>Product</small><input type="search" name="q" value="{{$a.Term}}" placeholder="Search by name"></label>
+      <label class="rx-f"><small>Market</small><select name="region">{{range .Regions}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+      {{if $a.Reactions}}<label class="rx-f"><small>Family</small><select name="cat">{{template "options" .Categories}}</select></label>{{end}}
+      <label class="rx-f rx-f-fac"><small>Daily ISK traded (7d)</small><select name="minisk">{{template "options" .MinISK}}</select></label>
+      <label class="rx-f rx-f-fac"><small>% of daily volume</small><select name="maxvol">{{template "options" .MaxVol}}</select></label>
+      <div class="l-cluster rx-inline-act">
+        <button class="btn" type="submit"{{if $a.Reactions}} name="save" value="1"{{end}}>Apply</button>
+        <a href="{{.Path}}">Reset</a>
+      </div>
     </div>
-    <p class="field-hint">These settings apply when you choose Custom structure.</p>
-    <div class="l-cluster">
-      <label class="rx-f"><small>Hull</small><select name="hull">{{template "options" .Hulls}}</select></label>
-      <label class="rx-f"><small>Security</small><select name="band">{{template "options" .Bands}}</select></label>
-      <label class="rx-f"><small>Material rig</small><select name="merig">{{template "options" .MERigs}}</select></label>
-      <label class="rx-f"><small>Time rig</small><select name="terig">{{template "options" .TERigs}}</select></label>
-      <label class="rx-f"><small>System cost index %</small><input type="number" min="0" max="100" step="any" name="sci" value="{{.SCI}}"></label>
-      <label class="rx-f"><small>Facility tax %</small><input type="number" min="0" max="100" step="any" name="tax" value="{{.Tax}}"></label>
+    <div class="modal-backdrop" id="screen-settings" data-sheet-page="settings" data-sheet-page-title="{{if $a.Reactions}}Reaction settings{{else}}Blueprint settings{{end}}" hidden>
+      <div class="modal rx-settings-modal" role="dialog" aria-modal="true" aria-labelledby="screen-settings-title">
+        <div class="modal-head"><h2 id="screen-settings-title">{{if $a.Reactions}}Reaction settings{{else}}Blueprint settings{{end}}</h2><a class="modal-close" href="#screen-form" data-close-modal autofocus aria-label="Close">×</a></div>
+        <div class="rx-setgrid">
+          {{if $a.Reactions}}
+          <label class="rx-setcell"><span>Reactions skill</span>
+            <select name="rx" form="screen-form">
+              <option value="">From your pilots</option>
+              {{range .Levels}}<option value="{{.}}"{{if and $.LevelSet (eq . $.Level)}} selected{{end}}>Level {{.}}</option>{{end}}
+            </select>
+          </label>
+          <label class="rx-setcell"><span>Hauling (ISK per m³)</span><input type="number" name="haul" form="screen-form" min="0" max="999999" step="any" value="{{$a.Haul}}"></label>
+          {{else}}
+          <label class="rx-setcell"><span>ME (All only)</span><input type="number" name="me" form="screen-form" min="0" max="10" value="{{$a.Me}}"></label>
+          <label class="rx-setcell"><span>TE (All only)</span><input type="number" name="te" form="screen-form" min="0" max="20" value="{{$a.Te}}"></label>
+          {{end}}
+          <label class="rx-setcell"><span>Structure</span><select name="fac" form="screen-form">{{template "options" .Facilities}}</select></label>
+          <label class="rx-setcell"><span>Buy materials</span><select name="in" form="screen-form"><option value="ask">Instant buy</option><option value="bid"{{if $a.BuyOrder}} selected{{end}}>Buy order</option></select></label>
+          <label class="rx-setcell"><span>Sell output</span><select name="out" form="screen-form"><option value="ask">Sell order</option><option value="bid"{{if eq $a.Sale "bid"}} selected{{end}}>Instant sale</option><option value="mark"{{if eq $a.Sale "mark"}} selected{{end}}>Estimated value</option></select></label>
+        </div>
+        <p class="field-hint rx-setsep">These settings apply when you choose Custom structure.</p>
+        <div class="rx-setgrid">
+          <label class="rx-setcell"><span>Hull</span><select name="hull" form="screen-form">{{template "options" .Hulls}}</select></label>
+          <label class="rx-setcell"><span>Security</span><select name="band" form="screen-form">{{template "options" .Bands}}</select></label>
+          <label class="rx-setcell"><span>Material rig</span><select name="merig" form="screen-form">{{template "options" .MERigs}}</select></label>
+          <label class="rx-setcell"><span>Time rig</span><select name="terig" form="screen-form">{{template "options" .TERigs}}</select></label>
+          <label class="rx-setcell"><span>System cost index %</span><input type="number" min="0" max="100" step="any" name="sci" form="screen-form" value="{{.SCI}}"></label>
+          <label class="rx-setcell"><span>Facility tax %</span><input type="number" min="0" max="100" step="any" name="tax" form="screen-form" value="{{.Tax}}"></label>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-quiet" data-close-modal>Cancel</button>
+          <button type="submit" form="screen-form" class="btn"{{if $a.Reactions}} name="save" value="1"{{end}}>Apply</button>
+        </div>
+      </div>
     </div>
-  </details>
-  {{with .Warning}}<p class="notice">{{.}}</p>{{end}}
-    {{if not $a.Reactions}}
-      <label class="rx-f"><small>Blueprints</small>
-        <select name="owned"><option value="0">All</option><option value="1"{{if and $a.Owned (not $a.Pinned)}} selected{{end}}{{if not $a.Account}} disabled{{end}}>Owned{{if not $a.Account}} (sign in){{end}}</option><option value="pinned"{{if $a.Pinned}} selected{{end}}{{if not $a.Account}} disabled{{end}}>Owned · Pinned</option></select>
-      </label>
-      <label class="rx-f rx-f-fac"><small>Blueprint source</small><select name="source">{{template "options" .Sources}}</select></label>
-    {{end}}
-    <label class="rx-f rx-f-fac"><small>Product</small><input type="search" name="q" value="{{$a.Term}}" placeholder="Search by name"></label>
-    <label class="rx-f"><small>Market</small><select name="region">{{range .Regions}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
-    {{if $a.Reactions}}<label class="rx-f"><small>Family</small><select name="cat">{{template "options" .Categories}}</select></label>{{end}}
-    <label class="rx-f rx-f-fac"><small>Daily ISK traded (7d)</small><select name="minisk">{{template "options" .MinISK}}</select></label>
-    <label class="rx-f rx-f-fac"><small>Rank by</small><select name="sort">{{template "options" .Sorts}}</select></label>
-    <div class="l-cluster sheet-foot">
-    <button class="btn" type="submit"{{if $a.Reactions}} name="save" value="1"{{end}}>Apply</button>
-    <a href="{{.Path}}">Reset</a>
+    <div class="sheet-foot sheet-only">
+      <button class="btn" type="submit" form="screen-form"{{if $a.Reactions}} name="save" value="1"{{end}}>Apply</button>
+      <a href="{{.Path}}">Reset</a>
     </div>
   </div>
   {{if .UsesName}}<input type="hidden" name="uses" value="{{$a.Uses}}"><p>Uses {{.UsesName}} · <a href="{{.Clear}}">Clear material</a></p>{{end}}
@@ -63,15 +84,15 @@
   <div class="tw">
   <table data-nosort class="rx-table wrap-heads" data-narrow="cards">
     <thead><tr>
-      <th data-col="title">Product</th>
-      <th class="num" data-col="extra">Inputs / run</th>
-      <th class="num" data-col="extra">Job fee / run</th>
-      <th class="num" data-col="extra">Output / run</th>
-      <th class="num">Profit / run</th>
-      <th class="num">Net margin</th>
-      <th class="num" data-col="figure">ISK / slot / day</th>
-      {{if $a.Reactions}}<th class="num">Chain ISK / slot / day</th>{{end}}
-      <th class="num" title="The percentage compares one slot’s daily output with average units sold per day over 14 days.">Daily ISK traded (7d)</th>
+      {{with index $h "name"}}<th data-col="title"{{with .Sorted}} aria-sort="{{.}}"{{end}} data-sort-asc="{{.AscHref}}" data-sort-desc="{{.DescHref}}"><a href="{{.Href}}" data-land-target="screen-results">Product</a></th>{{end}}
+      {{with index $h "inputs"}}<th class="num" data-col="extra"{{with .Sorted}} aria-sort="{{.}}"{{end}} data-sort-asc="{{.AscHref}}" data-sort-desc="{{.DescHref}}"><a href="{{.Href}}" data-land-target="screen-results">Inputs / run</a></th>{{end}}
+      {{with index $h "install"}}<th class="num" data-col="extra"{{with .Sorted}} aria-sort="{{.}}"{{end}} data-sort-asc="{{.AscHref}}" data-sort-desc="{{.DescHref}}"><a href="{{.Href}}" data-land-target="screen-results">Job fee / run</a></th>{{end}}
+      {{with index $h "output"}}<th class="num" data-col="extra"{{with .Sorted}} aria-sort="{{.}}"{{end}} data-sort-asc="{{.AscHref}}" data-sort-desc="{{.DescHref}}"><a href="{{.Href}}" data-land-target="screen-results">Output / run</a></th>{{end}}
+      {{with index $h "profit"}}<th class="num"{{with .Sorted}} aria-sort="{{.}}"{{end}} data-sort-asc="{{.AscHref}}" data-sort-desc="{{.DescHref}}"><a href="{{.Href}}" data-land-target="screen-results">Profit / run</a></th>{{end}}
+      {{with index $h "margin"}}<th class="num"{{with .Sorted}} aria-sort="{{.}}"{{end}} data-sort-asc="{{.AscHref}}" data-sort-desc="{{.DescHref}}"><a href="{{.Href}}" data-land-target="screen-results">Net margin</a></th>{{end}}
+      {{with index $h "slotday"}}<th class="num" data-col="figure"{{with .Sorted}} aria-sort="{{.}}"{{end}} data-sort-asc="{{.AscHref}}" data-sort-desc="{{.DescHref}}"><a href="{{.Href}}" data-land-target="screen-results">ISK / slot / day</a></th>{{end}}
+      {{if $a.Reactions}}{{with index $h "chain"}}<th class="num"{{with .Sorted}} aria-sort="{{.}}"{{end}} data-sort-asc="{{.AscHref}}" data-sort-desc="{{.DescHref}}"><a href="{{.Href}}" data-land-target="screen-results">Chain ISK / slot / day</a></th>{{end}}{{end}}
+      {{with index $h "demand"}}<th class="num" title="The percentage compares up to 24 hours of output (capped at remaining runs for copies) with average units sold per day over 14 days."{{with .Sorted}} aria-sort="{{.}}"{{end}} data-sort-asc="{{.AscHref}}" data-sort-desc="{{.DescHref}}"><a href="{{.Href}}" data-land-target="screen-results">Daily ISK traded (7d)</a></th>{{end}}
       <th class="mid" data-col="extra">Signal</th>
       <th data-col="extra"><span class="visually-hidden">Plan</span></th>
     </tr></thead>
@@ -99,6 +120,6 @@
   {{else if $a.Owned}}<p>No matching owned blueprints with research on file. Check your blueprint sync or change the filters.</p>
   {{else}}<p>No results for this market and these filters. <a href="{{.Path}}">Reset filters</a></p>{{end}}
   {{template "pager" .Pager}}
-  <p class="field-hint rx-foot">Estimates buy all inputs and use one slot for 24 hours. {{if $a.Owned}}Copies stop at their remaining runs. Times use the signed-in pilot’s skills regardless of who owns the blueprint.{{end}} {{if $a.Reactions}}Formula acquisition costs are excluded. The screener starts without structure bonuses. Apply saves your last choice separately from the planner on personal accounts.{{end}} Missing orders use estimated values when available. {{if $a.Reactions}}Chain figures include the slots needed to make intermediate reactions. {{else}}Times use Industry and Advanced Industry. {{end}}The planner checks exact batches and rounding with its own settings. Markets with no recorded trades in seven days or too little volume for a day of output rank lower. Daily volume compares one slot’s 24-hour output with average units sold per day over 14 days. At 200%, one slot makes twice the usual daily sales. Thin means more than seven days of sales. Sell orders at least 1.5 times estimated value rank lower within each group. Missing prices or job values rank last.</p>
+  <p class="field-hint rx-foot">Estimates buy all inputs and use one slot for 24 hours. {{if $a.Owned}}Copies stop at their remaining runs. Times use the signed-in pilot’s skills regardless of who owns the blueprint.{{end}} {{if $a.Reactions}}Formula acquisition costs are excluded. The screener starts without structure bonuses. Apply saves your last choice separately from the planner on personal accounts.{{end}} Missing orders use estimated values when available. {{if $a.Reactions}}Chain figures include the slots needed to make intermediate reactions. {{else}}Times use Industry and Advanced Industry. {{end}}The planner checks exact batches and rounding with its own settings. Markets with no recorded trades in seven days or too little volume for a day of output rank lower. Daily volume compares up to 24 hours of output (capped at remaining runs for copies) with average units sold per day over 14 days. At 200%, one slot makes twice the usual daily sales. Thin means more than seven days of sales. Sell orders at least 1.5 times estimated value rank lower within each group. Missing prices or job values rank last.</p>
 </section>
 {{end}}

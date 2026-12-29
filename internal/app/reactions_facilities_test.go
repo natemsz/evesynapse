@@ -114,10 +114,17 @@ func TestReactionFacilitiesResolve(t *testing.T) {
 
 	// Applying screen assumptions should not replace the planner refinery.
 	_, body = getPage(t, app, cookie, "/industry/reactions/")
-	mustContain(t, "first screen", body, "No structure bonuses")
+	mustContain(t, "first screen", body,
+		"No structure bonuses",
+		`data-open-modal="screen-settings"`,
+		`id="screen-settings"`,
+		`data-sheet-page="settings"`,
+		`data-sheet-go="settings"`,
+		`name="maxvol"`,
+	)
 	getPage(t, app, cookie, "/industry/reactions/?save=1&fac=custom&hull=35835&band=null&merig=t2&terig=t1&tax=2&sci=5&rx=3&haul=51")
 	_, body = getPage(t, app, cookie, "/industry/reactions/")
-	mustContain(t, "saved screen", html.UnescapeString(body), "Athanor · Nullsec · Reactions III", "Job fee 11.00%", `name="haul" min="0" max="999999" step="any" value="51"`)
+	mustContain(t, "saved screen", html.UnescapeString(body), "Athanor · Nullsec · Reactions III", "Job fee 11.00%", `name="haul" form="screen-form" min="0" max="999999" step="any" value="51"`)
 	_, body = getPage(t, app, cookie, "/industry/reactions/plan/?target=900003&save=1")
 	mustContain(t, "planner still uses saved refinery", html.UnescapeString(body), "Tatara (Wormhole)")
 	_, body = getPage(t, app, cookie, "/industry/reactions/")

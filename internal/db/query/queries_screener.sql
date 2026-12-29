@@ -141,7 +141,9 @@ WITH basis AS (
  FROM capacity p LEFT JOIN chain h ON h.bp=p.bp
 ), ranked AS (
  SELECT s.*, s.profit*s.daily_runs AS per_day,coalesce(s.profit*100/nullif(s.proceeds,0),0) AS margin
- FROM scored s WHERE NOT sqlc.arg(picks)::bool OR (s.known AND s.liquid AND NOT s.high_ask AND s.profit>0)
+ FROM scored s
+ WHERE (NOT sqlc.arg(picks)::bool OR (s.known AND s.liquid AND NOT s.high_ask AND s.profit>0))
+ AND (sqlc.arg(max_vol_pct)::float8<=0 OR (s.volume>0 AND s.daily_runs*s.product_qty*100<=s.volume*sqlc.arg(max_vol_pct)::float8))
 )
 SELECT r.bp::bigint,r.type_id::bigint,r.name::text,r.family::text,r.item::bigint,r.pilot::text,
  r.original_qty::bigint,r.copy_runs::bigint,r.daily_runs::float8,r.access_kind::text,r.sale_mark::float8,r.actual_me::bigint,r.actual_te::bigint,r.product_qty::bigint,r.duration::float8,r.volume::float8,
@@ -149,9 +151,37 @@ SELECT r.bp::bigint,r.type_id::bigint,r.name::text,r.family::text,r.item::bigint
  r.profit::float8,r.per_day::float8,r.margin::float8,r.chain_known::bool,r.chain_day::float8,r.computed_at::timestamptz,
  count(*) OVER()::bigint AS matches
 FROM ranked r
-ORDER BY r.known DESC,r.liquid DESC,r.high_ask ASC,
- CASE sqlc.arg(ranking)::text WHEN 'chain' THEN CASE WHEN r.chain_known THEN r.chain_day ELSE r.per_day END
- WHEN 'margin' THEN r.margin WHEN 'profit' THEN r.profit WHEN 'demand' THEN r.traded ELSE r.per_day END DESC,
+ORDER BY
+ CASE WHEN sqlc.arg(ranking)::text='name' THEN true ELSE r.known END DESC,
+ CASE WHEN sqlc.arg(ranking)::text IN ('slotday','margin','profit','chain') THEN r.liquid ELSE true END DESC,
+ CASE WHEN sqlc.arg(ranking)::text IN ('slotday','margin','profit','chain') THEN r.high_ask ELSE false END ASC,
+ CASE WHEN sqlc.arg(ranking)::text='chain' THEN r.chain_known ELSE true END DESC,
+ CASE WHEN sqlc.arg(ranking)::text='name' AND sqlc.arg(sort_asc)::bool THEN r.name END ASC,
+ CASE WHEN sqlc.arg(ranking)::text='name' AND NOT sqlc.arg(sort_asc)::bool THEN r.name END DESC,
+ CASE WHEN sqlc.arg(ranking)::text<>'name' AND sqlc.arg(sort_asc)::bool THEN
+  CASE sqlc.arg(ranking)::text
+   WHEN 'inputs' THEN r.materials
+   WHEN 'install' THEN r.install
+   WHEN 'output' THEN r.gross
+   WHEN 'profit' THEN r.profit
+   WHEN 'margin' THEN r.margin
+   WHEN 'chain' THEN r.chain_day
+   WHEN 'demand' THEN r.traded
+   ELSE r.per_day
+  END
+ END ASC,
+ CASE WHEN sqlc.arg(ranking)::text<>'name' AND NOT sqlc.arg(sort_asc)::bool THEN
+  CASE sqlc.arg(ranking)::text
+   WHEN 'inputs' THEN r.materials
+   WHEN 'install' THEN r.install
+   WHEN 'output' THEN r.gross
+   WHEN 'profit' THEN r.profit
+   WHEN 'margin' THEN r.margin
+   WHEN 'chain' THEN r.chain_day
+   WHEN 'demand' THEN r.traded
+   ELSE r.per_day
+  END
+ END DESC,
  r.name,r.bp,r.item
 LIMIT sqlc.arg(max_rows)::int OFFSET sqlc.arg(skip_rows)::int;
 

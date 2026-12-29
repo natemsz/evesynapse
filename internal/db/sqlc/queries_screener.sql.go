@@ -147,34 +147,34 @@ WITH basis AS (
         t.name,coalesce(g.name,'') AS family,coalesce(b.item_id,0)::bigint AS item,
         coalesce(c.name,'') AS pilot,coalesce(b.blueprint_quantity,0) AS original_qty,
         CASE WHEN b.blueprint_quantity=-2 THEN b.runs_left ELSE -1 END AS copy_runs,
-        coalesce(b.me,$4::bigint) AS actual_me,coalesce(b.te,$5::bigint) AS actual_te,
-        CASE WHEN $6::bool THEN d.bid_fixed ELSE d.ask_fixed END AS fixed,
-        CASE WHEN $6::bool THEN d.bid_variable ELSE d.ask_variable END AS variable,
+        coalesce(b.me,$5::bigint) AS actual_me,coalesce(b.te,$6::bigint) AS actual_te,
+        CASE WHEN $7::bool THEN d.bid_fixed ELSE d.ask_fixed END AS fixed,
+        CASE WHEN $7::bool THEN d.bid_variable ELSE d.ask_variable END AS variable,
         d.fixed_m3,d.variable_m3,d.output_m3,d.eiv,d.sale_mark,
-        d.product_qty * CASE $7::text WHEN 'bid' THEN d.sale_bid WHEN 'mark' THEN d.sale_mark ELSE d.sale_ask END AS gross
+        d.product_qty * CASE $8::text WHEN 'bid' THEN d.sale_bid WHEN 'mark' THEN d.sale_mark ELSE d.sale_ask END AS gross
  FROM industry_slot_days d JOIN sde_types t ON t.type_id=d.type_id
  LEFT JOIN sde_groups g ON g.group_id=t.group_id
- LEFT JOIN blueprint_buildable b ON b.blueprint_type=d.blueprint_type_id AND b.user_id=$8::bigint
-   AND $9::bool AND b.me IS NOT NULL AND b.te IS NOT NULL
+ LEFT JOIN blueprint_buildable b ON b.blueprint_type=d.blueprint_type_id AND b.user_id=$9::bigint
+   AND $10::bool AND b.me IS NOT NULL AND b.te IS NOT NULL
    AND (b.blueprint_quantity=-1 OR b.blueprint_quantity>0 OR (b.blueprint_quantity=-2 AND b.runs_left>0))
- LEFT JOIN characters c ON c.character_id=b.character_id AND c.user_id=$8::bigint
- WHERE d.region_id=$10::bigint AND d.power=-1 AND d.is_reaction=$11::bool
- AND (NOT $9::bool OR c.character_id IS NOT NULL)
- AND (NOT $12::bool OR ($9 AND EXISTS (
-      SELECT 1 FROM blueprint_pins pin WHERE pin.user_id=$8 AND pin.blueprint_type_id=d.blueprint_type_id)))
- AND ($13::text='' OR d.access_kind=$13
-      OR ($13='standard' AND d.access_kind IN ('market','invention')))
- AND ($14::text='' OR g.name=$14)
- AND ($15::bigint=0 OR $15=ANY(d.inputs))
- AND d.traded >= $16::float8
- AND ($17::text='' OR strpos(lower(t.name),lower($17))>0)
+ LEFT JOIN characters c ON c.character_id=b.character_id AND c.user_id=$9::bigint
+ WHERE d.region_id=$11::bigint AND d.power=-1 AND d.is_reaction=$12::bool
+ AND (NOT $10::bool OR c.character_id IS NOT NULL)
+ AND (NOT $13::bool OR ($10 AND EXISTS (
+      SELECT 1 FROM blueprint_pins pin WHERE pin.user_id=$9 AND pin.blueprint_type_id=d.blueprint_type_id)))
+ AND ($14::text='' OR d.access_kind=$14
+      OR ($14='standard' AND d.access_kind IN ('market','invention')))
+ AND ($15::text='' OR g.name=$15)
+ AND ($16::bigint=0 OR $16=ANY(d.inputs))
+ AND d.traded >= $17::float8
+ AND ($18::text='' OR strpos(lower(t.name),lower($18))>0)
 ), priced AS (
  SELECT b.bp, b.type_id, b.product_qty, b.seconds, b.volume, b.traded, b.signal, b.access_kind, b.computed_at, b.name, b.family, b.item, b.pilot, b.original_qty, b.copy_runs, b.actual_me, b.actual_te, b.fixed, b.variable, b.fixed_m3, b.variable_m3, b.output_m3, b.eiv, b.sale_mark, b.gross, b.fixed>=0 AND b.eiv>=0 AND b.gross>0 AS known,
-   (b.fixed+b.variable*$18::float8*(1-b.actual_me*0.01))*(1+$19::float8) AS materials,
-   (b.fixed_m3+b.variable_m3*$18*(1-b.actual_me*0.01)+b.output_m3)*$20::float8 AS freight,
-   b.seconds*$21::float8*(1-b.actual_te*0.01) AS duration,
-   b.eiv*$22::float8 AS install,
-   b.gross*(1-$23::float8) AS proceeds
+   (b.fixed+b.variable*$19::float8*(1-b.actual_me*0.01))*(1+$20::float8) AS materials,
+   (b.fixed_m3+b.variable_m3*$19*(1-b.actual_me*0.01)+b.output_m3)*$21::float8 AS freight,
+   b.seconds*$22::float8*(1-b.actual_te*0.01) AS duration,
+   b.eiv*$23::float8 AS install,
+   b.gross*(1-$24::float8) AS proceeds
  FROM basis b
 ), capacity AS (
  SELECT p.bp, p.type_id, p.product_qty, p.seconds, p.volume, p.traded, p.signal, p.access_kind, p.computed_at, p.name, p.family, p.item, p.pilot, p.original_qty, p.copy_runs, p.actual_me, p.actual_te, p.fixed, p.variable, p.fixed_m3, p.variable_m3, p.output_m3, p.eiv, p.sale_mark, p.gross, p.known, p.materials, p.freight, p.duration, p.install, p.proceeds,CASE WHEN p.copy_runs>=0 THEN least(p.copy_runs,86400/p.duration)
@@ -182,25 +182,27 @@ WITH basis AS (
  FROM priced p
 ), chain AS (
  SELECT k.blueprint_type_id AS bp,
-   bool_and(k.eiv>=0 AND CASE WHEN $6 THEN k.bid_fixed ELSE k.ask_fixed END >=0) AS complete,
-   sum(power($18,k.power::float8)*k.seconds)*$21 AS duration,
-   sum(power($18,k.power::float8)*(
-      (CASE WHEN $6 THEN k.bid_fixed+k.bid_variable*$18
-          ELSE k.ask_fixed+k.ask_variable*$18 END)*(1+$19)
-      + k.eiv*$22 + (k.fixed_m3+k.variable_m3*$18)*$20)) AS cost
- FROM industry_slot_days k WHERE $11 AND k.region_id=$10 AND k.power>=0
+   bool_and(k.eiv>=0 AND CASE WHEN $7 THEN k.bid_fixed ELSE k.ask_fixed END >=0) AS complete,
+   sum(power($19,k.power::float8)*k.seconds)*$22 AS duration,
+   sum(power($19,k.power::float8)*(
+      (CASE WHEN $7 THEN k.bid_fixed+k.bid_variable*$19
+          ELSE k.ask_fixed+k.ask_variable*$19 END)*(1+$20)
+      + k.eiv*$23 + (k.fixed_m3+k.variable_m3*$19)*$21)) AS cost
+ FROM industry_slot_days k WHERE $12 AND k.region_id=$11 AND k.power>=0
  GROUP BY k.blueprint_type_id
 ), scored AS (
  SELECT p.bp, p.type_id, p.product_qty, p.seconds, p.volume, p.traded, p.signal, p.access_kind, p.computed_at, p.name, p.family, p.item, p.pilot, p.original_qty, p.copy_runs, p.actual_me, p.actual_te, p.fixed, p.variable, p.fixed_m3, p.variable_m3, p.output_m3, p.eiv, p.sale_mark, p.gross, p.known, p.materials, p.freight, p.duration, p.install, p.proceeds, p.daily_runs, p.proceeds-p.materials-p.install-p.freight AS profit,
    (p.traded>0 AND p.volume*7>=p.daily_runs*p.product_qty) AS liquid,
    -- Match pricing.SellOrderWarning at the unit price threshold.
-   ($7='ask' AND p.sale_mark>0 AND p.gross>=1.5*p.sale_mark*p.product_qty) AS high_ask,
+   ($8='ask' AND p.sale_mark>0 AND p.gross>=1.5*p.sale_mark*p.product_qty) AS high_ask,
    coalesce(h.complete AND p.gross>0,false) AS chain_known,
-   coalesce((p.proceeds-h.cost-p.output_m3*$20)*86400/nullif(h.duration,0),0) AS chain_day
+   coalesce((p.proceeds-h.cost-p.output_m3*$21)*86400/nullif(h.duration,0),0) AS chain_day
  FROM capacity p LEFT JOIN chain h ON h.bp=p.bp
 ), ranked AS (
  SELECT s.bp, s.type_id, s.product_qty, s.seconds, s.volume, s.traded, s.signal, s.access_kind, s.computed_at, s.name, s.family, s.item, s.pilot, s.original_qty, s.copy_runs, s.actual_me, s.actual_te, s.fixed, s.variable, s.fixed_m3, s.variable_m3, s.output_m3, s.eiv, s.sale_mark, s.gross, s.known, s.materials, s.freight, s.duration, s.install, s.proceeds, s.daily_runs, s.profit, s.liquid, s.high_ask, s.chain_known, s.chain_day, s.profit*s.daily_runs AS per_day,coalesce(s.profit*100/nullif(s.proceeds,0),0) AS margin
- FROM scored s WHERE NOT $24::bool OR (s.known AND s.liquid AND NOT s.high_ask AND s.profit>0)
+ FROM scored s
+ WHERE (NOT $25::bool OR (s.known AND s.liquid AND NOT s.high_ask AND s.profit>0))
+ AND ($26::float8<=0 OR (s.volume>0 AND s.daily_runs*s.product_qty*100<=s.volume*$26::float8))
 )
 SELECT r.bp::bigint,r.type_id::bigint,r.name::text,r.family::text,r.item::bigint,r.pilot::text,
  r.original_qty::bigint,r.copy_runs::bigint,r.daily_runs::float8,r.access_kind::text,r.sale_mark::float8,r.actual_me::bigint,r.actual_te::bigint,r.product_qty::bigint,r.duration::float8,r.volume::float8,
@@ -208,15 +210,44 @@ SELECT r.bp::bigint,r.type_id::bigint,r.name::text,r.family::text,r.item::bigint
  r.profit::float8,r.per_day::float8,r.margin::float8,r.chain_known::bool,r.chain_day::float8,r.computed_at::timestamptz,
  count(*) OVER()::bigint AS matches
 FROM ranked r
-ORDER BY r.known DESC,r.liquid DESC,r.high_ask ASC,
- CASE $1::text WHEN 'chain' THEN CASE WHEN r.chain_known THEN r.chain_day ELSE r.per_day END
- WHEN 'margin' THEN r.margin WHEN 'profit' THEN r.profit WHEN 'demand' THEN r.traded ELSE r.per_day END DESC,
+ORDER BY
+ CASE WHEN $1::text='name' THEN true ELSE r.known END DESC,
+ CASE WHEN $1::text IN ('slotday','margin','profit','chain') THEN r.liquid ELSE true END DESC,
+ CASE WHEN $1::text IN ('slotday','margin','profit','chain') THEN r.high_ask ELSE false END ASC,
+ CASE WHEN $1::text='chain' THEN r.chain_known ELSE true END DESC,
+ CASE WHEN $1::text='name' AND $2::bool THEN r.name END ASC,
+ CASE WHEN $1::text='name' AND NOT $2::bool THEN r.name END DESC,
+ CASE WHEN $1::text<>'name' AND $2::bool THEN
+  CASE $1::text
+   WHEN 'inputs' THEN r.materials
+   WHEN 'install' THEN r.install
+   WHEN 'output' THEN r.gross
+   WHEN 'profit' THEN r.profit
+   WHEN 'margin' THEN r.margin
+   WHEN 'chain' THEN r.chain_day
+   WHEN 'demand' THEN r.traded
+   ELSE r.per_day
+  END
+ END ASC,
+ CASE WHEN $1::text<>'name' AND NOT $2::bool THEN
+  CASE $1::text
+   WHEN 'inputs' THEN r.materials
+   WHEN 'install' THEN r.install
+   WHEN 'output' THEN r.gross
+   WHEN 'profit' THEN r.profit
+   WHEN 'margin' THEN r.margin
+   WHEN 'chain' THEN r.chain_day
+   WHEN 'demand' THEN r.traded
+   ELSE r.per_day
+  END
+ END DESC,
  r.name,r.bp,r.item
-LIMIT $3::int OFFSET $2::int
+LIMIT $4::int OFFSET $3::int
 `
 
 type ScreenIndustryParams struct {
 	Ranking    string  `json:"ranking"`
+	SortAsc    bool    `json:"sort_asc"`
 	SkipRows   int32   `json:"skip_rows"`
 	MaxRows    int32   `json:"max_rows"`
 	Me         int64   `json:"me"`
@@ -240,6 +271,7 @@ type ScreenIndustryParams struct {
 	JobFee     float64 `json:"job_fee"`
 	SellFee    float64 `json:"sell_fee"`
 	Picks      bool    `json:"picks"`
+	MaxVolPct  float64 `json:"max_vol_pct"`
 }
 
 type ScreenIndustryRow struct {
@@ -280,6 +312,7 @@ type ScreenIndustryRow struct {
 func (q *Queries) ScreenIndustry(ctx context.Context, arg ScreenIndustryParams) ([]ScreenIndustryRow, error) {
 	rows, err := q.db.Query(ctx, screenIndustry,
 		arg.Ranking,
+		arg.SortAsc,
 		arg.SkipRows,
 		arg.MaxRows,
 		arg.Me,
@@ -303,6 +336,7 @@ func (q *Queries) ScreenIndustry(ctx context.Context, arg ScreenIndustryParams) 
 		arg.JobFee,
 		arg.SellFee,
 		arg.Picks,
+		arg.MaxVolPct,
 	)
 	if err != nil {
 		return nil, err

@@ -45,16 +45,24 @@
 .rx-pilots li { display: flex; justify-content: space-between; gap: var(--space-3); padding: 0.35rem 0; border-bottom: 1px solid var(--hairline); }
 .rx-pilots .full > .rx-chip-free { color: var(--muted); }
 
-/* The sheet contains the whole form. Keep its current assumptions in view. */
+/* The sheet contains the whole form on phones. Keep its current assumptions in view. */
 .rx-mobile-summary { display: none; }
+.rx-assump { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); flex: 1 1 100%; min-width: 0; }
+.rx-assump-text { color: var(--muted); font-size: var(--fs-sm); min-width: 0; }
 .rx-bar:has(> .as-sheet) > .rx-mobile-summary { display: block; flex-basis: 100%; }
+.rx-bar:has(> .as-sheet) > .rx-assump { display: none; }
+.rx-bar .filter-fields:not(.as-sheet) > .rx-filter-page { display: contents; }
+.rx-bar .filter-fields.as-sheet > .rx-filter-page:not([hidden]) { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.6rem 0.7rem; }
+.rx-bar .filter-fields.as-sheet > .rx-filter-page > .sheet-drill { flex: 1 1 100%; }
+.rx-bar .filter-fields.as-sheet > .rx-filter-page > label { flex: 1 1 0; min-width: min(8.5rem, 100%); }
+.rx-bar .filter-fields.as-sheet > .rx-filter-page > .rx-inline-act { display: none; }
+.rx-bar .filter-fields.as-sheet > .modal-backdrop[data-sheet-page] .rx-setgrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr)); }
+.rx-setsep { margin: var(--space-3) 0 var(--space-2); }
 /* The labeled controls. */
 .rx-f { display: flex; flex-direction: column; gap: 0.25rem; flex: 0 1 auto; min-width: 0; }
 .rx-f > select, .rx-f > input { min-width: 0; max-width: 100%; }
 .rx-f-fac { flex: 1 1 18rem; }
-.rx-bar .filter-fields > details, .rx-bar > .notice { flex: 1 1 100%; min-width: 0; }
-.rx-bar .filter-fields > details > summary { cursor: pointer; }
-.rx-bar .filter-fields > details[open] > * + * { margin-block-start: var(--space-3); }
+.rx-bar > .notice { flex: 1 1 100%; min-width: 0; }
 .rx-bar .rx-f { flex: 1 1 8rem; }
 .rx-bar .rx-f-fac { flex: 2 1 12rem; }
 .rx-f-fac > select { width: 100%; }

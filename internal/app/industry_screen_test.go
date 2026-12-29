@@ -111,6 +111,24 @@ func TestIndustryScreenEconomics(t *testing.T) {
 	if owned[0].RCopyRuns != -1 || owned[1].RCopyRuns != 4 || owned[1].RDailyRuns != 4 || math.Abs(owned[1].RPerDay-4*owned[1].RProfit) > 1e-6 {
 		t.Fatal(owned)
 	}
+	// MaxVolPct caps rows by share of daily volume (original makes 30/100 = 30%; 4-run copy makes 4/100 = 4%).
+	a.MaxVolPct = 10
+	capped := check(1)
+	if capped[0].RItem != 10 {
+		t.Fatalf("max_vol_pct=10 should keep only 4%% copy, got %+v", capped)
+	}
+	a.MaxVolPct = 0
+	// SortAsc flips column ordering (item 11 has lower materials 120 vs item 10's 130).
+	a.Ranking = "inputs"
+	a.SortAsc = true
+	if asc := check(2); asc[0].RItem != 11 || asc[1].RItem != 10 {
+		t.Fatalf("inputs asc: got %+v", asc)
+	}
+	a.SortAsc = false
+	if desc := check(2); desc[0].RItem != 10 || desc[1].RItem != 11 {
+		t.Fatalf("inputs desc: got %+v", desc)
+	}
+	a.Ranking = ""
 	a.Pinned = true
 	check(0)
 	if _, err := conn.ExecContext(ctx, "INSERT INTO blueprint_pins(user_id,blueprint_type_id,pinned_at) VALUES($1,900001,now())", user.ID); err != nil {

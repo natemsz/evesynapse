@@ -1315,6 +1315,70 @@
     head.addEventListener("pointercancel", endDrag);
   }
 
+  function sheetPages(sheet) {
+    return sheet ? sheet.querySelectorAll(":scope > [data-sheet-page]") : [];
+  }
+
+  function sheetPage(sheet, key) {
+    if (!sheet) return null;
+    var pages = sheetPages(sheet), i;
+    if (!key) return pages[0] || null;
+    for (i = 0; i < pages.length; i++) {
+      if (pages[i].getAttribute("data-sheet-page") === key) return pages[i];
+    }
+    return null;
+  }
+
+  function sheetPathTo(sheet, targetKey) {
+    var pages = sheetPages(sheet), path = [targetKey], cur = targetKey, guard = 0;
+    while (guard++ < pages.length) {
+      var trigger = sheet.querySelector('[data-sheet-go="' + cur + '"]');
+      var parent = trigger && trigger.closest ? trigger.closest("[data-sheet-page]") : null;
+      var pKey = parent && parent.getAttribute("data-sheet-page");
+      if (!pKey || path.indexOf(pKey) >= 0) break;
+      path.unshift(pKey);
+      cur = pKey;
+    }
+    return path;
+  }
+
+  function showSheetPage(sheet, key, dir, focusTarget) {
+    var pages = sheetPages(sheet);
+    if (!pages.length) return false;
+    var next = sheetPage(sheet, key);
+    if (!next) return false;
+    for (var i = 0; i < pages.length; i++) {
+      var p = pages[i];
+      p.classList.remove("sheet-pane-in-fwd", "sheet-pane-in-back");
+      p.hidden = p !== next;
+    }
+    sheet.scrollTop = 0;
+    if (dir) {
+      void next.offsetWidth;
+      next.classList.add(dir === "back" ? "sheet-pane-in-back" : "sheet-pane-in-fwd");
+    }
+    var head = sheet.querySelector(":scope > .sheet-head");
+    var titleEl = head && head.querySelector("h2");
+    var backBtn = head && head.querySelector(".sheet-back");
+    var pageTitle = next.getAttribute("data-sheet-page-title") || sheet.getAttribute("data-sheet-title") || "";
+    if (titleEl) titleEl.textContent = pageTitle;
+    var stack = sheet._pageStack || [next.getAttribute("data-sheet-page")];
+    if (backBtn) {
+      if (stack.length > 1) {
+        var prev = sheetPage(sheet, stack[stack.length - 2]);
+        var prevLabel = (prev && prev.getAttribute("data-sheet-page-title")) || sheet.getAttribute("data-sheet-title") || "Back";
+        var labelSpan = backBtn.querySelector("span");
+        if (labelSpan) labelSpan.textContent = prevLabel;
+        backBtn.setAttribute("aria-label", "Back to " + prevLabel);
+        backBtn.hidden = false;
+      } else {
+        backBtn.hidden = true;
+      }
+    }
+    if (focusTarget && focusTarget.focus) focusTarget.focus({ preventScroll: true });
+    return true;
+  }
+
   function openPhoneSheet(sheet, opener) {
     if (!sheet.classList.contains("as-sheet")) return;
     if (openSheet && openSheet !== sheet) closePhoneSheet(false, true);
@@ -1329,6 +1393,13 @@
     }
     openSheet = sheet;
     sheetOpener = opener || null;
+    var pages = sheetPages(sheet);
+    if (pages.length) {
+      var root = sheetPage(sheet, "root") || pages[0];
+      var rootKey = root.getAttribute("data-sheet-page");
+      sheet._pageStack = [rootKey];
+      showSheetPage(sheet, rootKey, "", null);
+    }
     sheet.removeAttribute("data-closing");
     sheet.classList.remove("sheet-dragging");
     sheet.style.transform = "";
@@ -1361,18 +1432,42 @@
     if (sheetQuery && sheetQuery.matches) entries.forEach(function (e) { if (e.target.isConnected) layoutPhoneSheets(e.target); });
   }) : null;
   function layoutPhoneSheets(root) {
+    if (openSheet && !openSheet.isConnected) {
+      openSheet = null;
+      sheetOpener = null;
+      document.documentElement.classList.remove("sheet-lock", "sheet-fallback");
+    }
     var band = !!(sheetQuery && sheetQuery.matches);
     var sheets = (root || document).querySelectorAll('[data-narrow="sheet"]'), i, j;
     for (i = 0; i < sheets.length; i++) {
       var sheet = sheets[i], on = band && !besideResults(sheet);
+      var pages = sheetPages(sheet);
       var head = sheet.querySelector(":scope > .sheet-head");
       if (!head) {
         head = document.createElement("div");
         head.className = "sheet-head";
+        if (pages.length) head.classList.add("sheet-head--drill");
         var grab = document.createElement("span");
         grab.className = "sheet-grab";
         grab.setAttribute("aria-hidden", "true");
         head.appendChild(grab);
+        if (pages.length) {
+          var back = document.createElement("button");
+          back.type = "button";
+          back.className = "sheet-back";
+          back.setAttribute("data-sheet-back", "");
+          back.hidden = true;
+          var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          svg.setAttribute("class", "sheet-back-icon");
+          svg.setAttribute("aria-hidden", "true");
+          var use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+          use.setAttribute("href", "#ico-chevron");
+          svg.appendChild(use);
+          var lbl = document.createElement("span");
+          back.appendChild(svg);
+          back.appendChild(lbl);
+          head.appendChild(back);
+        }
         var h = document.createElement("h2");
         h.textContent = sheet.getAttribute("data-sheet-title") || "";
         var x = document.createElement("button");
@@ -1386,6 +1481,29 @@
         sheet.insertBefore(head, sheet.firstChild);
       }
       bindSheetSwipe(sheet, head);
+      // Hand off an open modal page cleanly across band changes so no
+      // desktop modal stays open inside a phone sheet (or vice versa).
+      var activeModalPage = null, activeModalFocus = null;
+      if (on && pages.length) {
+        for (j = 0; j < pages.length; j++) {
+          if (pages[j].classList.contains("modal-backdrop") && EveSynapseModal.isOpen(pages[j])) {
+            activeModalPage = pages[j];
+            if (pages[j].contains(document.activeElement)) activeModalFocus = document.activeElement;
+            EveSynapseModal.close(pages[j]);
+            break;
+          }
+        }
+      }
+      var activeSheetModalPage = null, activeSheetFocus = null;
+      if (!on && openSheet === sheet && pages.length) {
+        for (j = 0; j < pages.length; j++) {
+          if (pages[j].classList.contains("modal-backdrop") && !pages[j].hidden) {
+            activeSheetModalPage = pages[j];
+            if (pages[j].contains(document.activeElement)) activeSheetFocus = document.activeElement;
+            break;
+          }
+        }
+      }
       sheet.classList.toggle("as-sheet", on);
       // A block that is a popover of its own stays one off the phone
       // band, opened by the same button.
@@ -1403,6 +1521,14 @@
         if (!sheet._ownPopover) sheet.removeAttribute("role");
         sheet.removeAttribute("aria-modal");
         if (openSheet === sheet) closePhoneSheet(false, true);
+        for (j = 0; j < pages.length; j++) {
+          if (pages[j].classList.contains("modal-backdrop")) {
+            if (!EveSynapseModal.isOpen(pages[j])) pages[j].hidden = true;
+          } else {
+            pages[j].hidden = false;
+          }
+          pages[j].classList.remove("sheet-pane-in-fwd", "sheet-pane-in-back");
+        }
       }
       var t = sheetTriggers(sheet);
       for (j = 0; j < t.length; j++) {
@@ -1410,16 +1536,48 @@
         t[j].setAttribute("aria-controls", sheet.id);
         t[j].setAttribute("aria-expanded", openSheet === sheet ? "true" : "false");
       }
+      if (activeModalPage) {
+        var modalKey = activeModalPage.getAttribute("data-sheet-page");
+        openPhoneSheet(sheet, t[0]);
+        sheet._pageStack = sheetPathTo(sheet, modalKey);
+        showSheetPage(sheet, modalKey, "", activeModalFocus || sheet.querySelector(".sheet-back"));
+      } else if (activeSheetModalPage) {
+        EveSynapseModal.open(activeSheetModalPage, { focus: !activeSheetFocus });
+        if (activeSheetFocus && activeSheetFocus.focus) activeSheetFocus.focus({ preventScroll: true });
+      }
       syncSheetBadge(sheet);
     }
   }
 
   document.addEventListener("pointerdown", function (ev) {
-    if (!openSheet || openSheet.contains(ev.target)) return;
+    if (!openSheet || modalStack.length || openSheet.contains(ev.target)) return;
     if (ev.target && ev.target.closest && ev.target.closest("[data-sheet-open]")) return;
     closePhoneSheet(false, false);
   });
   document.addEventListener("click", function (ev) {
+    var drill = ev.target && ev.target.closest ? ev.target.closest("[data-sheet-go], [data-sheet-back]") : null;
+    if (drill && openSheet && openSheet.contains(drill)) {
+      ev.preventDefault();
+      if (drill.hasAttribute("data-sheet-back")) {
+        if (openSheet._pageStack && openSheet._pageStack.length > 1) {
+          var popped = openSheet._pageStack.pop();
+          var prevKey = openSheet._pageStack[openSheet._pageStack.length - 1];
+          showSheetPage(openSheet, prevKey, "back", null);
+          var prevPane = sheetPage(openSheet, prevKey);
+          var refocus = (prevPane && prevPane.querySelector('[data-sheet-go="' + popped + '"]')) || openSheet.querySelector(".sheet-close");
+          if (refocus && refocus.focus) refocus.focus({ preventScroll: true });
+        }
+        return;
+      }
+      var nextKey = drill.getAttribute("data-sheet-go");
+      if (!nextKey || !sheetPage(openSheet, nextKey)) return;
+      if (!openSheet._pageStack) openSheet._pageStack = [];
+      if (openSheet._pageStack[openSheet._pageStack.length - 1] !== nextKey) {
+        openSheet._pageStack.push(nextKey);
+      }
+      showSheetPage(openSheet, nextKey, "fwd", openSheet.querySelector(".sheet-back"));
+      return;
+    }
     var el = ev.target && ev.target.closest ? ev.target.closest("[data-sheet-open], [data-sheet-close]") : null;
     if (!el) return;
     if (el.hasAttribute("data-sheet-close")) { closePhoneSheet(true, false); return; }
@@ -1430,19 +1588,27 @@
     openPhoneSheet(sheet, el);
   });
   document.addEventListener("keydown", function (ev) {
-    if (ev.key === "Escape" && openSheet) closePhoneSheet(true, false);
+    if (ev.key === "Escape" && openSheet && !modalStack.length) closePhoneSheet(true, false);
   });
   document.addEventListener("evesynapse:content-will-swap", function () { closePhoneSheet(false, true); });
   // Reveal a closed group before the browser focuses an invalid field.
   document.addEventListener("invalid", function (ev) {
-    var sheet = ev.target.closest(".filter-fields.as-sheet:not(.open)");
-    if (sheet) openPhoneSheet(sheet, sheetTriggers(sheet)[0]);
+    var sheet = ev.target.closest('[data-narrow="sheet"].as-sheet');
+    if (!sheet) return;
+    if (!sheet.classList.contains("open")) openPhoneSheet(sheet, sheetTriggers(sheet)[0]);
+    var pane = ev.target.closest("[data-sheet-page]");
+    if (pane && pane.hidden) {
+      var key = pane.getAttribute("data-sheet-page");
+      if (!sheet._pageStack) sheet._pageStack = [];
+      if (sheet._pageStack[sheet._pageStack.length - 1] !== key) sheet._pageStack.push(key);
+      showSheetPage(sheet, key, "fwd", null);
+    }
   }, true);
   onContentReady(layoutPhoneSheets);
   layoutPhoneSheets(document);
   // A widget that builds a sheet after the page painted (the
   // character picker) lays it out through here.
-  window.EveSynapseSheets = { layout: layoutPhoneSheets };
+  window.EveSynapseSheets = { layout: layoutPhoneSheets, open: openPhoneSheet, close: closePhoneSheet };
   if (sheetQuery && sheetQuery.addEventListener) {
     sheetQuery.addEventListener("change", function () { layoutPhoneSheets(document); });
   }
@@ -4734,28 +4900,70 @@
     // shows only then.
     var prev = table.previousElementSibling;
     if (prev && prev.classList.contains("cards-sort")) return prev;
-    // A short list needs no sort; the picker earns its row at four.
-    if (table.hasAttribute("data-nosort") || !table.tBodies[0] || table.tBodies[0].rows.length < 4) return null;
-    var head = table.tHead.rows[table.tHead.rows.length - 1];
+    var head = table.tHead && table.tHead.rows[table.tHead.rows.length - 1];
+    if (!head || !table.tBodies[0]) return null;
+    var serverSort = !!(table.hasAttribute("data-nosort") && head.querySelector("th[data-sort-asc], th[data-sort-desc]"));
+    // A short client-sorted list needs no sort; the picker earns its row at four.
+    // Server-sorted paginated tables keep the picker whenever at least two rows exist.
+    if (!serverSort && (table.hasAttribute("data-nosort") || table.tBodies[0].rows.length < 4)) return null;
+    if (serverSort && table.tBodies[0].rows.length < 2) return null;
     var label = document.createElement("label");
     label.className = "cards-sort";
     var cap = document.createElement("small");
     cap.textContent = "Sort";
     var sel = document.createElement("select");
-    var none = document.createElement("option");
-    none.value = ""; none.textContent = "As listed";
-    sel.appendChild(none);
+    if (!serverSort) {
+      var none = document.createElement("option");
+      none.value = ""; none.textContent = "As listed";
+      sel.appendChild(none);
+    }
     for (var i = 0; i < head.cells.length; i++) {
-      var t = head.cells[i].textContent.trim();
-      if (!t || head.cells[i].hasAttribute("data-nosort")) continue;
-      ["ascending", "descending"].forEach(function (dir) {
-        var o = document.createElement("option");
-        o.value = i + ":" + dir;
-        o.textContent = t + (dir === "ascending" ? " ↑" : " ↓");
-        sel.appendChild(o);
-      });
+      var cell = head.cells[i];
+      var t = cell.textContent.trim();
+      if (!t) continue;
+      if (serverSort) {
+        var ascHref = cell.getAttribute("data-sort-asc");
+        var descHref = cell.getAttribute("data-sort-desc");
+        if (!ascHref && !descHref) continue;
+        if (descHref) {
+          var od = document.createElement("option");
+          od.value = i + ":descending";
+          od.setAttribute("data-href", descHref);
+          od.textContent = t + " ↓";
+          sel.appendChild(od);
+        }
+        if (ascHref) {
+          var oa = document.createElement("option");
+          oa.value = i + ":ascending";
+          oa.setAttribute("data-href", ascHref);
+          oa.textContent = t + " ↑";
+          sel.appendChild(oa);
+        }
+      } else {
+        if (cell.hasAttribute("data-nosort")) continue;
+        ["ascending", "descending"].forEach(function (dir) {
+          var o = document.createElement("option");
+          o.value = i + ":" + dir;
+          o.textContent = t + (dir === "ascending" ? " ↑" : " ↓");
+          sel.appendChild(o);
+        });
+      }
     }
     sel.addEventListener("change", function () {
+      if (serverSort) {
+        var opt = sel.options[sel.selectedIndex];
+        var href = opt && opt.getAttribute("data-href");
+        if (!href) return;
+        var a = document.createElement("a");
+        a.href = href;
+        var land = head.querySelector("a[data-land-target]");
+        if (land) a.setAttribute("data-land-target", land.getAttribute("data-land-target"));
+        a.hidden = true;
+        table.parentNode.appendChild(a);
+        a.click();
+        a.remove();
+        return;
+      }
       if (!sel.value) {
         sortTable(head.cells[0], null);
         return;

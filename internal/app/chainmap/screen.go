@@ -19,21 +19,30 @@ import (
 	"evesynapse/internal/reactionplan"
 )
 
+// SortHead is one sortable column header: its toggle URL, explicit
+// ascending/descending URLs for the narrow card sort picker, and active
+// aria-sort value ("ascending", "descending", or "").
+type SortHead struct {
+	Href, AscHref, DescHref, Sorted string
+}
+
 // Screen holds the common controls and one page of ranked results.
 type Screen struct {
-	FacilityKey, StructurePrefs                                                  string
-	Pager                                                                        *module.PageNav
-	Levels                                                                       []int
-	LevelSet                                                                     bool
-	A                                                                            db.ScreenIndustryParams
-	Regions                                                                      []module.NamedChoice
-	Facilities, Hulls, Bands, MERigs, TERigs, Sorts, MinISK, Categories, Sources module.Options
-	Summary, Fees, Warning, Scope, Path, Region, Stamp, Clear, UsesName          string
-	SCI, Tax                                                                     float64
-	Level                                                                        int
-	Rows                                                                         []result
-	Matches                                                                      int64
-	Failed                                                                       bool
+	FacilityKey, StructurePrefs                                                   string
+	Pager                                                                         *module.PageNav
+	Levels                                                                        []int
+	LevelSet                                                                      bool
+	A                                                                             db.ScreenIndustryParams
+	Regions                                                                       []module.NamedChoice
+	Facilities, Hulls, Bands, MERigs, TERigs, MinISK, MaxVol, Categories, Sources module.Options
+	Heads                                                                         map[string]SortHead
+	SortDir                                                                       string
+	Summary, Fees, Warning, Scope, Path, Region, Stamp, Clear, UsesName           string
+	SCI, Tax                                                                      float64
+	Level                                                                         int
+	Rows                                                                          []result
+	Matches                                                                       int64
+	Failed                                                                        bool
 }
 type result struct {
 	db.ScreenIndustryRow
@@ -207,9 +216,9 @@ func (v *Screen) Load(ctx context.Context, deps module.Deps, q url.Values, path 
 	a := &v.A
 	v.Path = path
 	a.Term = strings.TrimSpace(q.Get("q"))
-	sorts := module.Options{{Value: "slotday", Label: "ISK / slot / day"}, {Value: "margin", Label: "Net margin %"}, {Value: "profit", Label: "Profit / run"}, {Value: "demand", Label: "Daily ISK traded (7d)"}}
+	sortCols := []string{"name", "inputs", "install", "output", "profit", "margin", "slotday", "demand"}
 	if a.Reactions {
-		sorts = append(sorts, module.Option{Value: "chain", Label: "Chain ISK / slot / day"})
+		sortCols = append(sortCols, "chain")
 		v.Categories = module.Options{{Value: "", Label: "All formulas"}}
 		for _, name := range []string{"Intermediate Materials", "Unrefined Mineral", "Composite", "Hybrid Polymers", "Biochemical Material", "Molecular-Forged Materials"} {
 			cat := reactionplan.CategoryOfGroup(name)
@@ -220,11 +229,67 @@ func (v *Screen) Load(ctx context.Context, deps module.Deps, q url.Values, path 
 		}
 		v.Categories = v.Categories.Pick(q.Get("cat"))
 	}
-	a.Ranking = q.Get("sort")
-	if !sorts.Has(a.Ranking) {
-		a.Ranking = "slotday"
+	a.Ranking = "slotday"
+	reqSort := q.Get("sort")
+	for _, col := range sortCols {
+		if reqSort == col {
+			a.Ranking = col
+			break
+		}
 	}
-	v.Sorts = sorts.Pick(a.Ranking)
+	defaultAsc := func(col string) bool { return col == "name" }
+	switch q.Get("dir") {
+	case "asc":
+		a.SortAsc = true
+	case "desc":
+		a.SortAsc = false
+	default:
+		a.SortAsc = defaultAsc(a.Ranking)
+	}
+	v.SortDir = "desc"
+	if a.SortAsc {
+		v.SortDir = "asc"
+	}
+	sortURL := func(col, dir string) string {
+		p := url.Values{}
+		for k, vals := range q {
+			if k == "page" || k == "save" {
+				continue
+			}
+			p[k] = vals
+		}
+		if col == "slotday" && dir == "desc" {
+			p.Del("sort")
+			p.Del("dir")
+		} else {
+			p.Set("sort", col)
+			p.Set("dir", dir)
+		}
+		if len(p) == 0 {
+			return path
+		}
+		return path + "?" + p.Encode()
+	}
+	v.Heads = make(map[string]SortHead, len(sortCols))
+	for _, col := range sortCols {
+		ascURL := sortURL(col, "asc")
+		descURL := sortURL(col, "desc")
+		h := SortHead{AscHref: ascURL, DescHref: descURL}
+		if col == a.Ranking {
+			if a.SortAsc {
+				h.Sorted = "ascending"
+				h.Href = descURL
+			} else {
+				h.Sorted = "descending"
+				h.Href = ascURL
+			}
+		} else if defaultAsc(col) {
+			h.Href = ascURL
+		} else {
+			h.Href = descURL
+		}
+		v.Heads[col] = h
+	}
 	floor := q.Get("minisk")
 	if floor == "" {
 		floor = "0"
@@ -232,6 +297,22 @@ func (v *Screen) Load(ctx context.Context, deps module.Deps, q url.Values, path 
 	minISK, floor := markethistory.ResolveMinISK(floor, a.Hub)
 	a.FloorIsk = float64(minISK)
 	v.MinISK = module.PickISKFloor(floor)
+	maxVols := module.Options{
+		{Value: "", Label: "Any"},
+		{Value: "10", Label: "Up to 10%"},
+		{Value: "25", Label: "Up to 25%"},
+		{Value: "50", Label: "Up to 50%"},
+		{Value: "100", Label: "Up to 100% (1 day)"},
+		{Value: "700", Label: "Up to 700% (not thin)"},
+	}
+	rawMaxVol := ""
+	if maxVols.Has(q.Get("maxvol")) {
+		rawMaxVol = q.Get("maxvol")
+	}
+	if rawMaxVol != "" {
+		a.MaxVolPct, _ = strconv.ParseFloat(rawMaxVol, 64)
+	}
+	v.MaxVol = maxVols.Pick(rawMaxVol)
 	if id, err := strconv.ParseInt(q.Get("uses"), 10, 64); err == nil && id > 0 {
 		a.Uses = id
 		v.UsesName = deps.TypeName(ctx, id)

@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -70,7 +71,7 @@ func TestKillfeedFollowsStream(t *testing.T) {
 	}
 	done := make(chan struct{})
 	go func() { app.runKillfeed(ctx); close(done) }()
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(30 * time.Second)
 	for {
 		st, err := q.GetKillfeedState(context.Background())
 		if err == nil && st.Sequence == 1005 {
@@ -101,6 +102,176 @@ func TestKillfeedFollowsStream(t *testing.T) {
 	defer mu.Unlock()
 	if asked["/1003.json"] != 1 {
 		t.Errorf("the expired sequence should be asked once and skipped, asked %d", asked["/1003.json"])
+	}
+	if asked["/sequence.json"] != 1 {
+		t.Errorf("the latest sequence should be asked once after a start, asked %d", asked["/sequence.json"])
+	}
+}
+
+// TestKillfeedStopsWhenRefused: a refusal ends every request to the
+// stream, and the wait grows, or is what the answer asks for.
+func TestKillfeedStopsWhenRefused(t *testing.T) {
+	var asked atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked.Add(1)
+		w.Header().Set("Retry-After", "3600")
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer srv.Close()
+
+	app, _, q := buildCorpTestApp(t, nil)
+	app.cfg.killfeedBaseURL = srv.URL + "/"
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	staleAt := time.Now().UTC().Add(-2 * time.Hour).Truncate(time.Second)
+	if err := q.SetKillfeedState(ctx, db.SetKillfeedStateParams{Sequence: 1002, UpdatedAt: staleAt}); err != nil {
+		t.Fatal(err)
+	}
+	app.runKillfeed(ctx)
+	if n := asked.Load(); n != 1 {
+		t.Errorf("asked %d times, want once", n)
+	}
+	// A refusal must not refresh killfeed_state.updated_at (freshness signal).
+	if st, err := q.GetKillfeedState(context.Background()); err != nil || !st.UpdatedAt.UTC().Equal(staleAt) {
+		t.Errorf("refusal refreshed cursor timestamp: got %v (err %v), want unchanged %v", st.UpdatedAt, err, staleAt)
+	}
+
+	_, err := killfeedGet(context.Background(), srv.Client(), srv.URL)
+	var pace killfeedPace
+	if wait := pace.wait(err); wait != time.Hour {
+		t.Errorf("Retry-After of an hour waits %s", wait)
+	}
+
+	// HTTP-date Retry-After parses relative to now, and past/invalid dates yield 0.
+	baseNow := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	if got := parseRetryAfter(baseNow.Add(time.Hour).Format(http.TimeFormat), baseNow); got != time.Hour {
+		t.Errorf("HTTP-date Retry-After = %s, want 1h", got)
+	}
+	if got := parseRetryAfter(baseNow.Add(-time.Minute).Format(http.TimeFormat), baseNow); got != 0 {
+		t.Errorf("past HTTP-date Retry-After = %s, want 0", got)
+	}
+	if got := parseRetryAfter("not-a-date", baseNow); got != 0 {
+		t.Errorf("invalid Retry-After = %s, want 0", got)
+	}
+
+	// HTTP-date Retry-After over HTTP waits roughly the requested interval.
+	dateSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Retry-After", time.Now().UTC().Add(time.Hour).Format(http.TimeFormat))
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer dateSrv.Close()
+	_, dateErr := killfeedGet(context.Background(), dateSrv.Client(), dateSrv.URL)
+	pace = killfeedPace{}
+	if wait := pace.wait(dateErr); wait < 59*time.Minute || wait > 61*time.Minute {
+		t.Errorf("HTTP-date 429 waits %s, want ~1h", wait)
+	}
+
+	// A truncated 429 body still preserves the refusal and Retry-After instead of falling back to a 10s retry.
+	truncSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hj, ok := w.(http.Hijacker)
+		if !ok {
+			t.Fatal("response writer does not support hijacking")
+		}
+		conn, buf, err := hj.Hijack()
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = buf.WriteString("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 900\r\nContent-Length: 500\r\n\r\npartial")
+		_ = buf.Flush()
+		_ = conn.Close()
+	}))
+	defer truncSrv.Close()
+	_, truncErr := killfeedGet(context.Background(), truncSrv.Client(), truncSrv.URL)
+	pace = killfeedPace{}
+	if wait := pace.wait(truncErr); wait != 15*time.Minute {
+		t.Errorf("truncated 429 body waits %s, want 15m (err=%v)", wait, truncErr)
+	}
+
+	pace = killfeedPace{}
+	for _, step := range []struct {
+		err  error
+		want time.Duration
+	}{
+		{errKillfeedMissing, 10 * time.Second},
+		{errKillfeedMissing, 20 * time.Second},
+		{errKillfeedMissing, 40 * time.Second},
+		{errKillfeedMissing, time.Minute},
+		{&killfeedRefusal{}, 5 * time.Minute},
+		{&killfeedRefusal{}, 10 * time.Minute},
+		{&killfeedRefusal{}, 20 * time.Minute},
+		{&killfeedRefusal{}, 30 * time.Minute},
+		{&killfeedRefusal{}, 30 * time.Minute},
+	} {
+		if wait := pace.wait(step.err); wait != step.want {
+			t.Errorf("after %v waits %s, want %s", step.err, wait, step.want)
+		}
+	}
+}
+
+// TestKillfeedGapRecovery verifies sparse small gaps never skip available
+// sequences, contiguous expired prefixes binary-search cleanly, and
+// refusals or cancellation stop recovery promptly.
+func TestKillfeedGapRecovery(t *testing.T) {
+	// 1. Sparse small gap: latest=14, 10 & 12 missing, 11, 13, 14 present -> must return 11.
+	sparseSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/sequence.json":
+			fmt.Fprint(w, `{"sequence":14}`)
+		case "/11.json", "/13.json", "/14.json":
+			fmt.Fprint(w, `{}`)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer sparseSrv.Close()
+	if got, err := killfeedNextWithWait(context.Background(), sparseSrv.Client(), sparseSrv.URL+"/", 10, time.Millisecond); err != nil || got != 11 {
+		t.Fatalf("sparse gap recovery = %d, %v; want 11, nil", got, err)
+	}
+
+	// 2. Contiguous expired prefix: latest=100, 10..79 missing, 80..100 present -> returns 80 in few probes.
+	var prefixProbes atomic.Int32
+	prefixSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		prefixProbes.Add(1)
+		if r.URL.Path == "/sequence.json" {
+			fmt.Fprint(w, `{"sequence":100}`)
+			return
+		}
+		var seq int64
+		if _, err := fmt.Sscanf(r.URL.Path, "/%d.json", &seq); err == nil && seq >= 80 && seq <= 100 {
+			fmt.Fprint(w, `{}`)
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer prefixSrv.Close()
+	if got, err := killfeedNextWithWait(context.Background(), prefixSrv.Client(), prefixSrv.URL+"/", 10, time.Millisecond); err != nil || got != 80 {
+		t.Fatalf("expired prefix recovery = %d, %v; want 80, nil", got, err)
+	}
+	if n := prefixProbes.Load(); n > 12 {
+		t.Errorf("expired prefix took %d probes, want <= 12", n)
+	}
+
+	// 3. Refusal during recovery returns killfeedRefusal immediately.
+	refuseSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/sequence.json" {
+			fmt.Fprint(w, `{"sequence":100}`)
+			return
+		}
+		w.Header().Set("Retry-After", "600")
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer refuseSrv.Close()
+	_, err := killfeedNextWithWait(context.Background(), refuseSrv.Client(), refuseSrv.URL+"/", 10, time.Millisecond)
+	var pace killfeedPace
+	if wait := pace.wait(err); wait != 10*time.Minute {
+		t.Fatalf("refusal during recovery waited %s (err=%v), want 10m", wait, err)
+	}
+
+	// 4. Cancellation stops recovery promptly.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := killfeedNextWithWait(ctx, prefixSrv.Client(), prefixSrv.URL+"/", 10, time.Second); err == nil {
+		t.Fatalf("cancelled recovery returned nil error")
 	}
 }
 

@@ -118,14 +118,16 @@
         <li><b>My Killmails</b>: your full kill and loss record, all time or the last 30 days</li>
       </ul></div>
       <div class="ld-glass ld-tgroup"><h3>Fitting</h3><ul>
-        <li><b>Fitting Simulator</b>: a browser-based fit tool with full skill math and live game data</li>
+        <li><b>Loadout Workbench</b>: a browser-based fit tool for ships and structures with full skill math and live game data</li>
         <li><b>Saved Fits</b> and community <b>Public Fits</b></li>
         <li><b>Doctrines</b>: approved fit sets for your corp, alliance, or community</li>
         <li><b>Ship Replacement</b>: losses are verified from your own killmails and valued automatically, with participation tracked</li>
-        <li><b>Save to EVE</b> from the simulator</li>
+        <li><b>Save to EVE</b> from the workbench</li>
       </ul></div>
       <div class="ld-glass ld-tgroup"><h3>Industry</h3><ul>
+        <li><b>Blueprint Screener</b>: manufacturing blueprints ranked by ISK per slot per day, margin, and volume</li>
         <li><b>Build Planner</b>: optimizes each step against current buy prices, highlights bottlenecks, and tracks your inventory</li>
+        <li><b>Planet Finder</b>: find the systems and planets for any PI product by security, range, and spread</li>
         <li><b>PI Planner</b> from extractor to finished goods</li>
         <li><b>Restock Planner</b> for market stock levels</li>
         <li><b>Reaction Screener</b>: reaction chains ranked by margin</li>
@@ -159,11 +161,11 @@
       </ul></div>
       <div class="ld-glass ld-tgroup"><h3>Intel and reference</h3><ul>
         <li><b>Wars</b>, <b>Incursions</b>, and <b>Faction Warfare</b></li>
-        <li><b>Universe Map</b> with threat, kill, and sovereignty layers</li>
-        <li><b>Killboard</b> for every public kill in the feed</li>
+        <li><b>Universe and Solar System Maps</b> in 2D and 3D, with threat, kill, sovereignty, and D-Scan range layers</li>
+        <li><b>Killboard</b> and automatic <b>Battle Reports</b> for every public fight in the feed</li>
         <li><b>Route Planner</b>: combines open-source and personal intel to find the safest, fastest route through space</li>
         <li><b>D-Scan Parser</b>: paste a scan, get a breakdown, and share it with a link</li>
-        <li><b>Intel Channels</b>: track gate camps, hostile pilots, and local intel in a shared dashboard you control, fully integrated with Discord and the map</li>
+        <li><b>Intel Workbench</b>: track gate camps, hostile pilots, and local intel in a shared dashboard you control, fully integrated with Discord and the map</li>
         <li><b>Axon</b> pushes your in-game intel chat into your channels and the universe map</li>
         <li><b>Hostile Pilots Tracker</b> for the pilots your channels are watching</li>
         <li><b>Pilot Records</b>: any pilot's kills, losses, usual ships, and the systems they fight in</li>
@@ -249,6 +251,10 @@
           <figure class="ld-gal-slide" data-gal-slide>
             <video src="{{gallery "threat-map.mp4"}}" poster="{{gallery "threat-map-poster-thumb.jpg"}}" width="1680" height="1050" muted loop playsinline preload="none" aria-label="The universe map's threat layer: a live gate camp open, then the systems around another hot spot" data-full-poster="{{gallery "threat-map-poster.jpg"}}" data-gal-vid></video>
             <figcaption hidden>The threat map, with a live gate camp open.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "solar-system-3d-thumb.webp"}}" width="1280" height="720" alt="Zooming in 3D from New Eden into Molden Heath and Heild, then orbiting the star and inner planets" srcset="{{gallery "solar-system-3d-thumb.webp"}} 800w, {{gallery "solar-system-3d.webp"}} 1280w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "solar-system-3d.webp"}}" data-gal-img>
+            <figcaption hidden>Zooming in 3D from New Eden down to a solar system's star and planets.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
             <video src="{{gallery "map-layers.mp4"}}" poster="{{gallery "map-layers-poster-thumb.jpg"}}" width="1680" height="1050" muted loop playsinline preload="none" aria-label="The universe map in 3D stepping through its layers: security, threat, kills, battles, jumps, sovereignty, zones, faction warfare, incursions and live kills" data-full-poster="{{gallery "map-layers-poster.jpg"}}" data-gal-vid></video>
@@ -399,6 +405,10 @@
             <figcaption hidden>An appraisal, priced at every hub.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "blueprint-screener-thumb.webp"}}" width="1920" height="1200" alt="The Blueprint Screener ranking manufacturing blueprints by ISK per slot per day, margin and volume" srcset="{{gallery "blueprint-screener-thumb.webp"}} 800w, {{gallery "blueprint-screener.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "blueprint-screener.webp"}}" data-gal-img>
+            <figcaption hidden>The Blueprint Screener, ranked by profit per slot.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
             <img src="{{gallery "blueprints-thumb.webp"}}" width="1920" height="1200" alt="The blueprint library grouped by product, with material and time research" srcset="{{gallery "blueprints-thumb.webp"}} 800w, {{gallery "blueprints.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "blueprints.webp"}}" data-gal-img>
             <figcaption hidden>The blueprint library.</figcaption>
           </figure>
@@ -413,6 +423,10 @@
           <figure class="ld-gal-slide" data-gal-slide>
             <img src="{{gallery "reaction-screener-thumb.webp"}}" width="1920" height="1200" alt="Reactions ranked by profit for a free slot" srcset="{{gallery "reaction-screener-thumb.webp"}} 800w, {{gallery "reaction-screener.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "reaction-screener.webp"}}" data-gal-img>
             <figcaption hidden>Reactions, ranked by profit.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "planet-finder-thumb.webp"}}" width="1920" height="1200" alt="The Planet Finder searching systems and planets by range, security and PI products" srcset="{{gallery "planet-finder-thumb.webp"}} 800w, {{gallery "planet-finder.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "planet-finder.webp"}}" data-gal-img>
+            <figcaption hidden>The Planet Finder: where to build your PI chain.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
             <img src="{{gallery "pi-planner-still-thumb.webp"}}" width="1920" height="1200" alt="A PI plan: six colonies with their extraction, factories and one planet's layout" srcset="{{gallery "pi-planner-still-thumb.webp"}} 800w, {{gallery "pi-planner-still.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "pi-planner-still.webp"}}" data-gal-img>
@@ -455,6 +469,14 @@
             <figcaption hidden>A sovereignty contest, kill by kill.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "intel-workbench-thumb.webp"}}" width="1920" height="1200" alt="The Intel Workbench with threads, a live system map, D-Scan ships and local pilots side by side" srcset="{{gallery "intel-workbench-thumb.webp"}} 800w, {{gallery "intel-workbench.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "intel-workbench.webp"}}" data-gal-img>
+            <figcaption hidden>The Intel Workbench: map, D-Scan and local on one screen.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "dscan-report-thumb.webp"}}" width="1920" height="1200" alt="The D-Scan parser breaking down pasted scans by ship role, size and grid" srcset="{{gallery "dscan-report-thumb.webp"}} 800w, {{gallery "dscan-report.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "dscan-report.webp"}}" data-gal-img>
+            <figcaption hidden>D-Scan parser, grouped and shareable.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
             <img src="{{gallery "map-threat-thumb.webp"}}" width="1920" height="1200" alt="The universe map's threat layer with a gate camp's details open" srcset="{{gallery "map-threat-thumb.webp"}} 800w, {{gallery "map-threat.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "map-threat.webp"}}" data-gal-img>
             <figcaption hidden>The threat layer, a gate camp open.</figcaption>
           </figure>
@@ -479,6 +501,10 @@
             <figcaption hidden>The Loadout Workbench.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "structure-fitting-thumb.webp"}}" width="1920" height="1200" alt="The Loadout Workbench with a Reaction Tatara structure: services, fuel, damage cap and live stats" srcset="{{gallery "structure-fitting-thumb.webp"}} 800w, {{gallery "structure-fitting.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "structure-fitting.webp"}}" data-gal-img>
+            <figcaption hidden>Structure fitting: services, fuel and damage caps.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
             <img src="{{gallery "public-fits-thumb.webp"}}" width="1920" height="1200" alt="Public fits with their prices, and filters for ship, role and module" srcset="{{gallery "public-fits-thumb.webp"}} 800w, {{gallery "public-fits.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "public-fits.webp"}}" data-gal-img>
             <figcaption hidden>Public fits, shared by pilots.</figcaption>
           </figure>
@@ -497,6 +523,10 @@
           <figure class="ld-gal-slide" data-gal-slide>
             <img src="{{gallery "corp-overview-thumb.webp"}}" width="1920" height="1200" alt="A corporation's overview: what needs a decision, structures, wallets and members" srcset="{{gallery "corp-overview-thumb.webp"}} 800w, {{gallery "corp-overview.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "corp-overview.webp"}}" data-gal-img>
             <figcaption hidden>Your corporation, and what needs a decision.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "corp-assets-thumb.webp"}}" width="1920" height="1200" alt="Corporation assets by station and hangar, including deliveries and structure fittings" srcset="{{gallery "corp-assets-thumb.webp"}} 800w, {{gallery "corp-assets.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "corp-assets.webp"}}" data-gal-img>
+            <figcaption hidden>Corporation assets, hangar by hangar.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
             <img src="{{gallery "structures-thumb.webp"}}" width="1920" height="960" alt="A corporation's structures with their fuel, services and reinforcement windows" srcset="{{gallery "structures-thumb.webp"}} 800w, {{gallery "structures.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "structures.webp"}}" data-gal-img>

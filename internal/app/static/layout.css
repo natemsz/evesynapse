@@ -1288,6 +1288,7 @@ td .btn { white-space: nowrap; }
   content: attr(data-label);
   display: block;
   margin-bottom: 0.1rem;
+  white-space: normal; /* the value may keep to one line, its name need not */
   color: var(--muted);
   font-size: var(--fs-2xs);
   font-weight: 500;

@@ -36,9 +36,10 @@ type Screen struct {
 }
 type result struct {
 	db.ScreenIndustryRow
-	Output                                                                     template.HTML
-	Sub, Input, Install, Profit, Margin, Day, Chain, Demand, Share, Href, Tone string
-	Spark                                                                      template.HTML
+	Output, Day                                                           template.HTML
+	PriceRisk                                                             string
+	Sub, Input, Install, Profit, Margin, Chain, Demand, Share, Href, Tone string
+	Spark                                                                 template.HTML
 }
 
 // Basis is the reader's market, skills and effective order choices.
@@ -232,11 +233,11 @@ func (v *Screen) Load(ctx context.Context, deps module.Deps, q url.Values, path 
 		if r.RKnown {
 			item.Input = humanize.ISKCompact(r.RMaterials)
 			item.Install = humanize.ISKCompact(r.RInstall)
-			unit := r.RGross / float64(r.RProductQty)
-			note := pricing.SellOrderWarning(unit, unit, a.Sale == "bid", pricing.ItemPrice{Mark: r.RSaleMark})
+			note, risk := saleWarning(r, a.Sale)
+			item.PriceRisk = risk
 			item.Output = module.PriceNoted(humanize.ISKCompact(r.RGross), "", note)
 			item.Profit = humanize.ISKCompact(r.RProfit)
-			item.Day = humanize.ISKCompact(r.RPerDay)
+			item.Day = module.PriceNoted(humanize.ISKCompact(r.RPerDay), "", note)
 			item.Margin = fmt.Sprintf("%.1f%%", r.RMargin)
 		}
 		if r.RChainKnown {
@@ -266,6 +267,18 @@ func (v *Screen) Load(ctx context.Context, deps module.Deps, q url.Values, path 
 	params.Del("uses")
 	v.Clear = link(1)
 }
+
+// A thin sell book can turn an unrealistic ask into the top pick.
+// Keep the warning visible even on cards that hide the output column.
+func saleWarning(r db.ScreenIndustryRow, sale string) (string, string) {
+	unit := r.RGross / float64(r.RProductQty)
+	note := pricing.SellOrderWarning(unit, unit, sale == "bid", pricing.ItemPrice{Mark: r.RSaleMark})
+	if note == "" {
+		return "", ""
+	}
+	return note, fmt.Sprintf("Ask %.1f× estimated value", unit/r.RSaleMark)
+}
+
 func trendKey(label string) string {
 	switch label {
 	case "Supported", "Rebound":

@@ -80,7 +80,7 @@
         <td class="num">{{if .Output}}{{.Output}}{{else}}-{{end}}</td>
         <td class="num">{{or .Profit "-"}}</td>
         <td class="num">{{or .Margin "-"}}</td>
-        <td class="num rx-strong{{if .RKnown}}{{if gt .RPerDay 0.0}} pos{{else}} neg{{end}}{{end}}">{{or .Day "Unpriced"}}</td>
+        <td class="num rx-strong{{if .RKnown}}{{if gt .RPerDay 0.0}} pos{{else}} neg{{end}}{{end}}">{{or .Day "Unpriced"}}{{with .PriceRisk}}<small class="rx-sub rx-thin">{{.}}</small>{{end}}</td>
         {{if $a.Reactions}}<td class="num">{{or .Chain "-"}}</td>{{end}}
         <td class="num">{{.Demand}}<small class="rx-sub{{if not .RLiquid}} rx-thin{{end}}">{{if not .RLiquid}}Thin · {{end}}{{or .Share "No volume"}}</small></td>
         <td class="mid">{{if .RSignal}}{{if .Spark}}<span class="spark-hover" tabindex="0"><span class="badge rx-tone-{{.Tone}}">{{.RSignal}}</span><span class="spark-pop">{{.Spark}}</span></span>{{else}}<span class="badge rx-tone-{{.Tone}}">{{.RSignal}}</span>{{end}}{{else}}-{{end}}</td>
@@ -94,6 +94,6 @@
   {{else if $a.Owned}}<p>No matching owned blueprints with research on file. Check your blueprint sync or change the filters.</p>
   {{else}}<p>No results for this market and these filters. <a href="{{.Path}}">Reset filters</a></p>{{end}}
   {{template "pager" .Pager}}
-  <p class="field-hint rx-foot">Estimates use one busy slot for 24 hours and buy all inputs. {{if $a.Reactions}}Chain figures include the slots needed to make intermediate reactions. {{else}}Times use Industry and Advanced Industry. {{end}}The planner checks exact batches and rounding with its own settings. Thin markets rank lower when a day of output exceeds a week of demand based on 14 days of volume. Missing prices or job values rank last.</p>
+  <p class="field-hint rx-foot">Estimates use one busy slot for 24 hours and buy all inputs. Blueprint and formula acquisition costs are excluded. Missing orders use estimated values when available. {{if $a.Reactions}}Chain figures include the slots needed to make intermediate reactions. {{else}}Times use Industry and Advanced Industry. {{end}}The planner checks exact batches and rounding with its own settings. Thin markets rank lower when a day of output exceeds a week of demand based on 14 days of volume. Missing prices or job values rank last.</p>
 </section>
 {{end}}

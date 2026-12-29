@@ -68,6 +68,9 @@ func Top(ctx context.Context, q *db.Queries, a db.ScreenIndustryParams, title, n
 		if a.Owned {
 			sub += fmt.Sprintf(" · ME %d / TE %d", r.RActualMe, r.RActualTe)
 		}
+		if _, risk := saleWarning(r, a.Sale); risk != "" {
+			sub += " · " + risk
+		}
 		list.Add(r.RTypeID, r.RName, href(r), sub)
 	}
 	return list

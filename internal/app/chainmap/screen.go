@@ -15,6 +15,7 @@ import (
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
+	"evesynapse/internal/pricing"
 	"evesynapse/internal/reactionplan"
 )
 
@@ -35,8 +36,9 @@ type Screen struct {
 }
 type result struct {
 	db.ScreenIndustryRow
-	Sub, Input, Install, Output, Profit, Margin, Day, Chain, Demand, Share, Href, Tone string
-	Spark                                                                              template.HTML
+	Output                                                                     template.HTML
+	Sub, Input, Install, Profit, Margin, Day, Chain, Demand, Share, Href, Tone string
+	Spark                                                                      template.HTML
 }
 
 // Basis is the reader's market, skills and effective order choices.
@@ -230,7 +232,9 @@ func (v *Screen) Load(ctx context.Context, deps module.Deps, q url.Values, path 
 		if r.RKnown {
 			item.Input = humanize.ISKCompact(r.RMaterials)
 			item.Install = humanize.ISKCompact(r.RInstall)
-			item.Output = humanize.ISKCompact(r.RGross)
+			unit := r.RGross / float64(r.RProductQty)
+			note := pricing.SellOrderWarning(unit, unit, a.Sale == "bid", pricing.ItemPrice{Mark: r.RSaleMark})
+			item.Output = module.PriceNoted(humanize.ISKCompact(r.RGross), "", note)
 			item.Profit = humanize.ISKCompact(r.RProfit)
 			item.Day = humanize.ISKCompact(r.RPerDay)
 			item.Margin = fmt.Sprintf("%.1f%%", r.RMargin)

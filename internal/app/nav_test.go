@@ -289,7 +289,7 @@ func TestSectionGroups(t *testing.T) {
 		t.Errorf("industry sub-row = %+v, want My Colonies (active), the PI Planner and the Planet Finder", isub)
 	}
 	_, prodSub := sectionTabsGrouped(navLinksFor("industry", "industry_jobs.html", 0, ""), "industry")
-	if len(prodSub) != 5 || prodSub[4].Href != "/industry/structures/" || prodSub[4].Active {
+	if len(prodSub) != 6 || prodSub[5].Href != "/industry/structures/" || prodSub[5].Active {
 		t.Errorf("production sub-row = %+v, want My Structures appended as a cross-link", prodSub)
 	}
 	_, rxSub := sectionTabsGrouped(navLinksFor("industry", "reactions.html", 0, ""), "industry")

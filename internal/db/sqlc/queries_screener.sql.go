@@ -140,7 +140,7 @@ WITH basis AS (
         coalesce(b.me,$4::bigint) AS actual_me,coalesce(b.te,$5::bigint) AS actual_te,
         CASE WHEN $6::bool THEN d.bid_fixed ELSE d.ask_fixed END AS fixed,
         CASE WHEN $6::bool THEN d.bid_variable ELSE d.ask_variable END AS variable,
-        d.fixed_m3,d.variable_m3,d.output_m3,d.eiv,
+        d.fixed_m3,d.variable_m3,d.output_m3,d.eiv,d.sale_mark,
         d.product_qty * CASE $7::text WHEN 'bid' THEN d.sale_bid WHEN 'mark' THEN d.sale_mark ELSE d.sale_ask END AS gross
  FROM industry_slot_days d JOIN sde_types t ON t.type_id=d.type_id
  LEFT JOIN sde_groups g ON g.group_id=t.group_id
@@ -154,7 +154,7 @@ WITH basis AS (
  AND d.traded >= $14::float8
  AND ($15::text='' OR strpos(lower(t.name),lower($15))>0)
 ), priced AS (
- SELECT b.bp, b.type_id, b.product_qty, b.seconds, b.volume, b.traded, b.signal, b.computed_at, b.name, b.family, b.item, b.pilot, b.actual_me, b.actual_te, b.fixed, b.variable, b.fixed_m3, b.variable_m3, b.output_m3, b.eiv, b.gross, b.fixed>=0 AND b.eiv>=0 AND b.gross>0 AS known,
+ SELECT b.bp, b.type_id, b.product_qty, b.seconds, b.volume, b.traded, b.signal, b.computed_at, b.name, b.family, b.item, b.pilot, b.actual_me, b.actual_te, b.fixed, b.variable, b.fixed_m3, b.variable_m3, b.output_m3, b.eiv, b.sale_mark, b.gross, b.fixed>=0 AND b.eiv>=0 AND b.gross>0 AS known,
    (b.fixed+b.variable*$16::float8*(1-b.actual_me*0.01))*(1+$17::float8) AS materials,
    (b.fixed_m3+b.variable_m3*$16*(1-b.actual_me*0.01)+b.output_m3)*$18::float8 AS freight,
    b.seconds*$19::float8*(1-b.actual_te*0.01) AS duration,
@@ -172,17 +172,17 @@ WITH basis AS (
  FROM industry_slot_days k WHERE $11 AND k.region_id=$10 AND k.power>=0
  GROUP BY k.blueprint_type_id
 ), scored AS (
- SELECT p.bp, p.type_id, p.product_qty, p.seconds, p.volume, p.traded, p.signal, p.computed_at, p.name, p.family, p.item, p.pilot, p.actual_me, p.actual_te, p.fixed, p.variable, p.fixed_m3, p.variable_m3, p.output_m3, p.eiv, p.gross, p.known, p.materials, p.freight, p.duration, p.install, p.proceeds, p.proceeds-p.materials-p.install-p.freight AS profit,
+ SELECT p.bp, p.type_id, p.product_qty, p.seconds, p.volume, p.traded, p.signal, p.computed_at, p.name, p.family, p.item, p.pilot, p.actual_me, p.actual_te, p.fixed, p.variable, p.fixed_m3, p.variable_m3, p.output_m3, p.eiv, p.sale_mark, p.gross, p.known, p.materials, p.freight, p.duration, p.install, p.proceeds, p.proceeds-p.materials-p.install-p.freight AS profit,
    (p.volume*7*p.duration>=86400*p.product_qty) AS liquid,
    coalesce(h.complete AND p.gross>0,false) AS chain_known,
    coalesce((p.proceeds-h.cost-p.output_m3*$18)*86400/nullif(h.duration,0),0) AS chain_day
  FROM priced p LEFT JOIN chain h ON h.bp=p.bp
 ), ranked AS (
- SELECT s.bp, s.type_id, s.product_qty, s.seconds, s.volume, s.traded, s.signal, s.computed_at, s.name, s.family, s.item, s.pilot, s.actual_me, s.actual_te, s.fixed, s.variable, s.fixed_m3, s.variable_m3, s.output_m3, s.eiv, s.gross, s.known, s.materials, s.freight, s.duration, s.install, s.proceeds, s.profit, s.liquid, s.chain_known, s.chain_day, s.profit*86400/s.duration AS per_day,coalesce(s.profit*100/nullif(s.proceeds,0),0) AS margin
+ SELECT s.bp, s.type_id, s.product_qty, s.seconds, s.volume, s.traded, s.signal, s.computed_at, s.name, s.family, s.item, s.pilot, s.actual_me, s.actual_te, s.fixed, s.variable, s.fixed_m3, s.variable_m3, s.output_m3, s.eiv, s.sale_mark, s.gross, s.known, s.materials, s.freight, s.duration, s.install, s.proceeds, s.profit, s.liquid, s.chain_known, s.chain_day, s.profit*86400/s.duration AS per_day,coalesce(s.profit*100/nullif(s.proceeds,0),0) AS margin
  FROM scored s WHERE NOT $22::bool OR (s.known AND s.liquid AND s.profit>0)
 )
 SELECT r.bp::bigint,r.type_id::bigint,r.name::text,r.family::text,r.item::bigint,r.pilot::text,
- r.actual_me::bigint,r.actual_te::bigint,r.product_qty::bigint,r.duration::float8,r.volume::float8,
+ r.sale_mark::float8,r.actual_me::bigint,r.actual_te::bigint,r.product_qty::bigint,r.duration::float8,r.volume::float8,
  r.traded::float8,r.signal::text,r.materials::float8,r.install::float8,r.gross::float8,r.known::bool,r.liquid::bool,
  r.profit::float8,r.per_day::float8,r.margin::float8,r.chain_known::bool,r.chain_day::float8,r.computed_at::timestamptz,
  count(*) OVER()::bigint AS matches
@@ -226,6 +226,7 @@ type ScreenIndustryRow struct {
 	RFamily     string    `json:"r_family"`
 	RItem       int64     `json:"r_item"`
 	RPilot      string    `json:"r_pilot"`
+	RSaleMark   float64   `json:"r_sale_mark"`
 	RActualMe   int64     `json:"r_actual_me"`
 	RActualTe   int64     `json:"r_actual_te"`
 	RProductQty int64     `json:"r_product_qty"`
@@ -288,6 +289,7 @@ func (q *Queries) ScreenIndustry(ctx context.Context, arg ScreenIndustryParams) 
 			&i.RFamily,
 			&i.RItem,
 			&i.RPilot,
+			&i.RSaleMark,
 			&i.RActualMe,
 			&i.RActualTe,
 			&i.RProductQty,

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 )
@@ -27,6 +28,10 @@ func (app *Application) refreshIndustryScreen(ctx context.Context, hub int64) {
 		q := db.New(tx)
 		stamp, lockErr := q.LockSlotDaySweep(ctx, hub)
 		err = lockErr
+		if err == nil {
+			// JIT compilation dominates the cost of this once-per-sweep query.
+			_, err = tx.Exec(ctx, "SET LOCAL jit = off")
+		}
 		if err == nil {
 			err = q.ClearSlotDays(ctx, hub)
 		}

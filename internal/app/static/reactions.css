@@ -49,6 +49,9 @@
 .rx-f { display: flex; flex-direction: column; gap: 0.25rem; flex: 0 1 auto; min-width: 0; }
 .rx-f > select, .rx-f > input { min-width: 0; max-width: 100%; }
 .rx-f-fac { flex: 1 1 18rem; }
+.rx-bar > details, .rx-bar > .notice { flex: 1 1 100%; min-width: 0; }
+.rx-bar > details > summary { cursor: pointer; }
+.rx-bar > details[open] > * + * { margin-block-start: var(--space-3); }
 .rx-bar .rx-f { flex: 1 1 8rem; }
 .rx-bar .rx-f-fac { flex: 2 1 12rem; }
 .rx-f-fac > select { width: 100%; }

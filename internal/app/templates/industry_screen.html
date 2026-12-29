@@ -1,6 +1,6 @@
 {{define "industry-screen"}}
 {{$a := .A}}
-<form method="get" action="{{.Path}}" class="l-panel l-focus l-filterbar l-filterbar--stack controls-sm rx-screen rx-bar">
+<form method="get" action="{{.Path}}" class="l-panel l-focus l-filterbar controls-sm rx-bar l-root">
   {{if .Scope}}<input type="hidden" name="scope" value="{{.Scope}}">{{end}}
   <details>
     <summary>{{.Summary}} · <span class="gt">Change</span></summary>
@@ -57,7 +57,7 @@
   </div>
   {{if .Rows}}
   <div class="tw">
-  <table class="rx-table wrap-heads" data-narrow="cards">
+  <table data-nosort class="rx-table wrap-heads" data-narrow="cards">
     <thead><tr>
       <th data-col="title">Product</th>
       <th class="num" data-col="extra">Inputs / run</th>
@@ -77,7 +77,7 @@
         <td>{{template "ui-item" (((itemRef .RTypeID .RName).ItemPage).WithSub .Sub)}}</td>
         <td class="num">{{or .Input "-"}}</td>
         <td class="num">{{or .Install "-"}}</td>
-        <td class="num">{{or .Output "-"}}</td>
+        <td class="num">{{if .Output}}{{.Output}}{{else}}-{{end}}</td>
         <td class="num">{{or .Profit "-"}}</td>
         <td class="num">{{or .Margin "-"}}</td>
         <td class="num rx-strong{{if .RKnown}}{{if gt .RPerDay 0.0}} pos{{else}} neg{{end}}{{end}}">{{or .Day "Unpriced"}}</td>

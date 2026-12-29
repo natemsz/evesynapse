@@ -3720,6 +3720,7 @@
     { name: "Blueprints", url: "/industry/" },
     { name: "My Jobs", url: "/industry/jobs/" },
     { name: "Mining Ledger", url: "/industry/mining/" },
+    { name: "Blueprint Screener", url: "/planner/screener/" },
     { name: "Build Planner", url: "/planner/" },
     { name: "Reaction Screener", url: "/industry/reactions/" },
     { name: "Reaction Planner", url: "/industry/reactions/plan/" },

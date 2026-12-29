@@ -81,7 +81,7 @@ WITH basis AS (
         coalesce(b.me,sqlc.arg(me)::bigint) AS actual_me,coalesce(b.te,sqlc.arg(te)::bigint) AS actual_te,
         CASE WHEN sqlc.arg(buy_order)::bool THEN d.bid_fixed ELSE d.ask_fixed END AS fixed,
         CASE WHEN sqlc.arg(buy_order)::bool THEN d.bid_variable ELSE d.ask_variable END AS variable,
-        d.fixed_m3,d.variable_m3,d.output_m3,d.eiv,
+        d.fixed_m3,d.variable_m3,d.output_m3,d.eiv,d.sale_mark,
         d.product_qty * CASE sqlc.arg(sale)::text WHEN 'bid' THEN d.sale_bid WHEN 'mark' THEN d.sale_mark ELSE d.sale_ask END AS gross
  FROM industry_slot_days d JOIN sde_types t ON t.type_id=d.type_id
  LEFT JOIN sde_groups g ON g.group_id=t.group_id
@@ -123,7 +123,7 @@ WITH basis AS (
  FROM scored s WHERE NOT sqlc.arg(picks)::bool OR (s.known AND s.liquid AND s.profit>0)
 )
 SELECT r.bp::bigint,r.type_id::bigint,r.name::text,r.family::text,r.item::bigint,r.pilot::text,
- r.actual_me::bigint,r.actual_te::bigint,r.product_qty::bigint,r.duration::float8,r.volume::float8,
+ r.sale_mark::float8,r.actual_me::bigint,r.actual_te::bigint,r.product_qty::bigint,r.duration::float8,r.volume::float8,
  r.traded::float8,r.signal::text,r.materials::float8,r.install::float8,r.gross::float8,r.known::bool,r.liquid::bool,
  r.profit::float8,r.per_day::float8,r.margin::float8,r.chain_known::bool,r.chain_day::float8,r.computed_at::timestamptz,
  count(*) OVER()::bigint AS matches

@@ -64,7 +64,7 @@ func Top(ctx context.Context, q *db.Queries, a db.ScreenIndustryParams, title, n
 		logging.Errorf("planner picks: %v", err)
 	}
 	for _, r := range rows {
-		sub := humanize.ISKCompact(r.RPerDay) + " / slot / day"
+		sub := humanize.ISKCompact(r.RPerDay) + " ISK / slot / day"
 		if a.Owned {
 			sub += fmt.Sprintf(" · ME %d / TE %d", r.RActualMe, r.RActualTe)
 		}

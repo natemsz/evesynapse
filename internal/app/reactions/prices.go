@@ -95,8 +95,7 @@ var (
 )
 
 // reactionDemand caches 7d/30d market demand rows for every reaction
-// product in one region for priceTTL so both the screener and planner
-// avoid repeated DB lookups on every render.
+// product in one region for priceTTL for the reaction planner.
 func reactionDemand(ctx context.Context, deps module.Deps, regionID int64, g *graph) map[int64]db.ListReactionDemandRow {
 	key := priceKey{deps, regionID}
 	demandMu.Lock()

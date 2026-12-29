@@ -1627,6 +1627,17 @@
     var el = document.getElementById(id);
     if (el && el.scrollIntoView) el.scrollIntoView();
   });
+  document.addEventListener("click", function (ev) {
+    if (ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
+    var link = ev.target && ev.target.closest ? ev.target.closest("a[data-tab-open]") : null;
+    if (!link) return;
+    var hit = tabForTarget(link.getAttribute("data-tab-open"));
+    if (!hit) return;
+    ev.preventDefault();
+    hit.select(hit.tab, false, true);
+    var bar = hit.tab.closest("[data-tabs]");
+    if (bar && bar.scrollIntoView) bar.scrollIntoView({ block: "nearest" });
+  });
   // An address that names a fold (details) opens it, on arrival and later.
   function openNamedFold() {
     var el = window.location.hash ? document.getElementById(window.location.hash.slice(1)) : null;

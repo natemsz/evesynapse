@@ -44,9 +44,12 @@ var trainingBarWidths = [...]struct {
 
 // TrainingSegment is one stretch of the bar.
 type TrainingSegment struct {
-	X, W  string // in TrainingBarWidth
-	Kind  string
-	Title string // "Amarr Battleship IV, 2d 4h"
+	X, W     string // in TrainingBarWidth
+	Kind     string
+	Title    string // "Amarr Battleship IV, 2d 4h"
+	TipName  string // hover tooltip heading (optional)
+	TipSub   string // hover tooltip subline (optional)
+	TipLines string // hover tooltip rows, label|value joined by ";" (optional)
 }
 
 // TrainingTick is a date under the bar.
@@ -78,6 +81,14 @@ func barUnits(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) }
 // Segment adds a stretch from x, w wide.
 func (b *TrainingBar) Segment(kind string, x, w float64, title string) {
 	b.Segments = append(b.Segments, TrainingSegment{X: barUnits(x), W: barUnits(w), Kind: kind, Title: title})
+}
+
+// SegmentTip adds a stretch with fields for the shared hover tooltip.
+func (b *TrainingBar) SegmentTip(kind string, x, w float64, title, name, sub, lines string) {
+	b.Segments = append(b.Segments, TrainingSegment{
+		X: barUnits(x), W: barUnits(w), Kind: kind, Title: title,
+		TipName: name, TipSub: sub, TipLines: lines,
+	})
 }
 
 // CutAt marks a stretch as drawn shorter than it is.

@@ -306,7 +306,9 @@ Each tab is a link to `?tab=<key>` (the first has no parameter, and the
 page's own address may carry others), the server renders every panel and hides all but the chosen one, so the
 page works with JS off and a shared link opens on its tab. app.js
 switches panels in place with no reload and writes the tab's address
-into the location bar. A page with one tab renders no bar and plain
+into the location bar. An in-page link carrying `data-tab-open="<panel-id>"`
+(with the tab's `?tab=<key>` address as its `href` for no-JS) switches
+to that panel in place too. A page with one tab renders no bar and plain
 panels. Links that page a section inside a tab, or change its chart
 range, should name the tab or let the server infer it (the item
 page's `layoutTabs` does both). The bar is `.l-tabbar` (style.css):

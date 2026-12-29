@@ -32,14 +32,12 @@ const (
 	charTabClones   = "clones"
 	charTabColonies = "colonies"
 	charTabDetails  = "details"
+	charTabQueue    = "queue"
 )
 
 const (
 	// ovSkillsPage is how many skills the list shows at a time.
 	ovSkillsPage = 50
-	// ovLegendLevels is how many levels are named under the training
-	// timeline; the whole queue is a fold below it.
-	ovLegendLevels = 3
 	// ovStageMax is how many skills an address can hold for a plan.
 	ovStageMax = 100
 )
@@ -208,6 +206,7 @@ func (st overviewState) fields(characterID int64) []formField {
 type overviewView struct {
 	Here      string // the page as it stands, for a form that comes back to it
 	OnClones  string // and with its Clones tab open
+	OnQueue   string // and with its Skill Queue tab open
 	Tabs      *pageTabs
 	SP        string // "4.44 M"
 	Trained   int    // skills trained to any level
@@ -392,6 +391,7 @@ func (app *Application) fillOverview(ctx context.Context, view *characterView) {
 	ov := &overviewView{
 		Here:     view.State.href(id),
 		OnClones: view.State.with(func(c *overviewState) { c.Tab, c.SkillID = charTabClones, 0 }).href(id),
+		OnQueue:  view.State.with(func(c *overviewState) { c.Tab, c.SkillID = charTabQueue, 0 }).href(id),
 		SP:       humanize.ISKCompact(float64(view.TotalSP)),
 		Wallet:   humanize.ISKCompact(view.Balance),
 		ISK:      esi.FormatISK(view.Balance),
@@ -441,6 +441,7 @@ func ovTabs(view *characterView, ov *overviewView) *pageTabs {
 		{charTabClones, counted("Clones & Implants", view.ClonesKnown, len(view.Clones), "")},
 		{charTabColonies, counted("Colonies", view.PIKnown, view.PIColonies, expired)},
 		{charTabDetails, "Details"},
+		{charTabQueue, counted("Skill Queue", view.QueueKnown, len(view.Queue), "")},
 	})
 }
 
@@ -487,11 +488,12 @@ func ovTraining(view *characterView, now time.Time) ovTrainingView {
 		if !paused && !row.Finish.IsZero() {
 			q.Time, q.Finish = humanize.Duration(row.Finish.Sub(from)), humanize.Moment(row.Finish)
 			to := float64(row.Finish.Sub(now)) / float64(span) * module.TrainingBarWidth
-			tr.Bar.Segment(q.Kind, x, to-x, q.Name+", "+q.Time)
-			tr.Bar.Tick(to, day(row.Finish))
-			if i < ovLegendLevels {
-				tr.Bar.Key(q.Kind, q.Name+", "+q.Time)
+			sub := "Queued"
+			if q.Kind == module.TrainingNow {
+				sub = "In training"
 			}
+			tr.Bar.SegmentTip(q.Kind, x, to-x, q.Name+", "+q.Time, q.Name, sub, "Duration|"+q.Time+";Finishes|"+q.Finish)
+			tr.Bar.Tick(to, day(row.Finish))
 			from, x = row.Finish, to
 		}
 		tr.Queue = append(tr.Queue, q)

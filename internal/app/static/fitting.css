@@ -2225,9 +2225,12 @@ span.fit-ftr-ab { cursor: default; }
 @container (max-width: 9rem) {
   .fit-gl > b { font-size: var(--fs-lg); }
 }
+@container (max-width: 8.5rem) {
+  .fit-gl-k { font-size: 0.625rem; letter-spacing: 0.02em; gap: 0.2rem; white-space: normal; line-height: 1.15; }
+  .fit-gl-btn > .fit-gl-k { margin-right: 0.85rem; }
+}
 @container (max-width: 7.5rem) {
   .fit-gl > b { font-size: var(--fs-md); }
-  .fit-gl-k { font-size: 0.625rem; letter-spacing: 0.02em; gap: 0.2rem; }
 }
 @container fitstats (max-width: 24rem) {
   .fit-gl > b { font-size: var(--fs-lg); }

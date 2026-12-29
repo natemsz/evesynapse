@@ -41,7 +41,7 @@ func (app *planner) picks(ctx context.Context, q url.Values) []*chainmap.PickLis
 	top := &chainmap.PickList{}
 	if a.Account > 0 {
 		a.Owned = true
-		top = chainmap.Top(ctx, app.queries, a, "Your most profitable blueprints", v.Region+" · Actual ME/TE · No structure bonuses · ISK after fees", link)
+		top = chainmap.Top(ctx, app.queries, a, "Your most profitable blueprints", v.Region+" · Actual ME/TE · Signed-in pilot’s skills · No structure bonuses · Copies capped at runs left · Before blueprint costs", link)
 	}
 	if len(top.Rows) == 0 {
 		a.Owned = false
@@ -68,7 +68,7 @@ func (app *planner) screen(ctx context.Context, q url.Values, showOptions bool) 
 
 	b := chainmap.Basis{Region: plannerForgeRegionID, Time: factor, Skills: "All skills at V", In: q.Get("in"), Out: q.Get("out")}
 	if app.deps.UserID(ctx) > 0 {
-		b.Skills = "Your industry skills"
+		b.Skills = "Signed-in pilot’s industry skills"
 		if !data.hasSkills(pilot) {
 			b.Skills = "Full job times (skills unavailable)"
 		}

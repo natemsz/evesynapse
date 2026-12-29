@@ -47,7 +47,7 @@
     <label class="rx-f rx-f-fac"><small>Daily ISK traded (7d)</small><select name="minisk">{{template "options" .MinISK}}</select></label>
     <label class="rx-f rx-f-fac"><small>Rank by</small><select name="sort">{{template "options" .Sorts}}</select></label>
     <div class="l-cluster sheet-foot">
-    <button class="btn" type="submit">Apply</button>
+    <button class="btn" type="submit"{{if $a.Reactions}} name="save" value="1"{{end}}>Apply</button>
     <a href="{{.Path}}">Reset</a>
     </div>
   </div>
@@ -99,6 +99,6 @@
   {{else if $a.Owned}}<p>No matching owned blueprints with research on file. Check your blueprint sync or change the filters.</p>
   {{else}}<p>No results for this market and these filters. <a href="{{.Path}}">Reset filters</a></p>{{end}}
   {{template "pager" .Pager}}
-  <p class="field-hint rx-foot">Estimates use one busy slot for 24 hours and buy all inputs. {{if $a.Reactions}}Formula acquisition costs are excluded.{{end}} Missing orders use estimated values when available. {{if $a.Reactions}}Chain figures include the slots needed to make intermediate reactions. {{else}}Times use Industry and Advanced Industry. {{end}}The planner checks exact batches and rounding with its own settings. Markets with no recorded trades in seven days or too little volume for a day of output rank lower. Daily volume compares one slot’s 24-hour output with average units sold per day over 14 days. At 200%, one slot makes twice the usual daily sales. Thin means more than seven days of sales. Sell orders at least 1.5 times estimated value rank lower within each group. Missing prices or job values rank last.</p>
+  <p class="field-hint rx-foot">Estimates buy all inputs and use one slot for 24 hours. {{if $a.Owned}}Copies stop at their remaining runs. Times use the signed-in pilot’s skills regardless of who owns the blueprint.{{end}} {{if $a.Reactions}}Formula acquisition costs are excluded. The screener starts without structure bonuses. Apply saves your last choice separately from the planner on personal accounts.{{end}} Missing orders use estimated values when available. {{if $a.Reactions}}Chain figures include the slots needed to make intermediate reactions. {{else}}Times use Industry and Advanced Industry. {{end}}The planner checks exact batches and rounding with its own settings. Markets with no recorded trades in seven days or too little volume for a day of output rank lower. Daily volume compares one slot’s 24-hour output with average units sold per day over 14 days. At 200%, one slot makes twice the usual daily sales. Thin means more than seven days of sales. Sell orders at least 1.5 times estimated value rank lower within each group. Missing prices or job values rank last.</p>
 </section>
 {{end}}

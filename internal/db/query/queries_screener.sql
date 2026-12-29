@@ -29,8 +29,8 @@ WITH RECURSIVE recipes AS MATERIALIZED (
     FROM recipes r WHERE r.rx ORDER BY r.product,r.bp
 ), lines AS MATERIALIZED (
     SELECT r.bp,m.material_type_id AS mat,m.quantity AS n,
-        coalesce(nullif(p.ask,0),p.mark,0) AS ask,
-        coalesce(nullif(p.bid_best,0),p.mark,0) AS bid,
+        coalesce(CASE WHEN NOT p.no_market THEN nullif(p.ask,0) END,p.mark,0) AS ask,
+        coalesce(CASE WHEN NOT p.no_market THEN nullif(p.bid_best,0) END,p.mark,0) AS bid,
         coalesce(v.volume,0) AS m3, coalesce(g.adjusted_price,-1) AS adjusted,
         sub.bp AS child,sub.qty AS produced
     FROM recipes r JOIN sde_blueprint_materials m ON m.blueprint_type_id=r.bp
@@ -70,7 +70,7 @@ INSERT INTO industry_slot_days (region_id,blueprint_type_id,power,is_reaction,ty
     sale_ask,sale_bid,sale_mark,volume,traded,signal,access_kind,inputs,computed_at)
 SELECT sqlc.arg(hub)::bigint,t.root,t.degree,r.rx,r.product,r.qty,d.secs,
     t.af,t.av,t.bf,t.bv,t.fm,t.vm,coalesce(v.volume,0)*r.qty,t.fee,
-    coalesce(nullif(p.ask_best,0),p.mark,0),coalesce(nullif(p.bid,0),p.mark,0),coalesce(p.mark,0),
+    coalesce(CASE WHEN NOT p.no_market THEN nullif(p.ask_best,0) END,p.mark,0),coalesce(CASE WHEN NOT p.no_market THEN nullif(p.bid,0) END,p.mark,0),coalesce(p.mark,0),
     coalesce(p.daily_volume_14d,0),coalesce(st.isk_traded_7d,0),coalesce(mv.signal,''),r.access_kind,t.inputs,sqlc.arg(stamp)::timestamptz
 FROM totals t JOIN recipes r ON r.bp=t.root
 JOIN durations d ON d.root=t.root AND d.degree=t.degree
@@ -86,7 +86,8 @@ LEFT JOIN market_value_moves mv ON mv.region_id=sqlc.arg(hub)::bigint AND mv.typ
 WITH basis AS (
  SELECT d.blueprint_type_id AS bp,d.type_id,d.product_qty,d.seconds,d.volume,d.traded,d.signal,d.access_kind,d.computed_at,
         t.name,coalesce(g.name,'') AS family,coalesce(b.item_id,0)::bigint AS item,
-        coalesce(c.name,'') AS pilot,
+        coalesce(c.name,'') AS pilot,coalesce(b.blueprint_quantity,0) AS original_qty,
+        CASE WHEN b.blueprint_quantity=-2 THEN b.runs_left ELSE -1 END AS copy_runs,
         coalesce(b.me,sqlc.arg(me)::bigint) AS actual_me,coalesce(b.te,sqlc.arg(te)::bigint) AS actual_te,
         CASE WHEN sqlc.arg(buy_order)::bool THEN d.bid_fixed ELSE d.ask_fixed END AS fixed,
         CASE WHEN sqlc.arg(buy_order)::bool THEN d.bid_variable ELSE d.ask_variable END AS variable,
@@ -96,6 +97,7 @@ WITH basis AS (
  LEFT JOIN sde_groups g ON g.group_id=t.group_id
  LEFT JOIN blueprint_buildable b ON b.blueprint_type=d.blueprint_type_id AND b.user_id=sqlc.arg(account)::bigint
    AND sqlc.arg(owned)::bool AND b.me IS NOT NULL AND b.te IS NOT NULL
+   AND (b.blueprint_quantity=-1 OR b.blueprint_quantity>0 OR (b.blueprint_quantity=-2 AND b.runs_left>0))
  LEFT JOIN characters c ON c.character_id=b.character_id AND c.user_id=sqlc.arg(account)::bigint
  WHERE d.region_id=sqlc.arg(hub)::bigint AND d.power=-1 AND d.is_reaction=sqlc.arg(reactions)::bool
  AND (NOT sqlc.arg(owned)::bool OR c.character_id IS NOT NULL)
@@ -115,6 +117,10 @@ WITH basis AS (
    b.eiv*sqlc.arg(job_fee)::float8 AS install,
    b.gross*(1-sqlc.arg(sell_fee)::float8) AS proceeds
  FROM basis b
+), capacity AS (
+ SELECT p.*,CASE WHEN p.copy_runs>=0 THEN least(p.copy_runs,86400/p.duration)
+                 ELSE 86400/p.duration END AS daily_runs
+ FROM priced p
 ), chain AS (
  SELECT k.blueprint_type_id AS bp,
    bool_and(k.eiv>=0 AND CASE WHEN sqlc.arg(buy_order) THEN k.bid_fixed ELSE k.ask_fixed END >=0) AS complete,
@@ -127,18 +133,18 @@ WITH basis AS (
  GROUP BY k.blueprint_type_id
 ), scored AS (
  SELECT p.*, p.proceeds-p.materials-p.install-p.freight AS profit,
-   (p.traded>0 AND p.volume*7*p.duration>=86400*p.product_qty) AS liquid,
+   (p.traded>0 AND p.volume*7>=p.daily_runs*p.product_qty) AS liquid,
    -- Match pricing.SellOrderWarning at the unit price threshold.
    (sqlc.arg(sale)='ask' AND p.sale_mark>0 AND p.gross>=1.5*p.sale_mark*p.product_qty) AS high_ask,
    coalesce(h.complete AND p.gross>0,false) AS chain_known,
    coalesce((p.proceeds-h.cost-p.output_m3*sqlc.arg(haul))*86400/nullif(h.duration,0),0) AS chain_day
- FROM priced p LEFT JOIN chain h ON h.bp=p.bp
+ FROM capacity p LEFT JOIN chain h ON h.bp=p.bp
 ), ranked AS (
- SELECT s.*, s.profit*86400/s.duration AS per_day,coalesce(s.profit*100/nullif(s.proceeds,0),0) AS margin
+ SELECT s.*, s.profit*s.daily_runs AS per_day,coalesce(s.profit*100/nullif(s.proceeds,0),0) AS margin
  FROM scored s WHERE NOT sqlc.arg(picks)::bool OR (s.known AND s.liquid AND NOT s.high_ask AND s.profit>0)
 )
 SELECT r.bp::bigint,r.type_id::bigint,r.name::text,r.family::text,r.item::bigint,r.pilot::text,
- r.access_kind::text,r.sale_mark::float8,r.actual_me::bigint,r.actual_te::bigint,r.product_qty::bigint,r.duration::float8,r.volume::float8,
+ r.original_qty::bigint,r.copy_runs::bigint,r.daily_runs::float8,r.access_kind::text,r.sale_mark::float8,r.actual_me::bigint,r.actual_te::bigint,r.product_qty::bigint,r.duration::float8,r.volume::float8,
  r.traded::float8,r.signal::text,r.materials::float8,r.install::float8,r.gross::float8,r.known::bool,r.liquid::bool,
  r.profit::float8,r.per_day::float8,r.margin::float8,r.chain_known::bool,r.chain_day::float8,r.computed_at::timestamptz,
  count(*) OVER()::bigint AS matches

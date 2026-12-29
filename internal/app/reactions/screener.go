@@ -7,11 +7,25 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/reactionplan"
 	"net/http"
+	"net/url"
 )
 
 func (p *pageCtx) screen(ctx context.Context) *chainmap.Screen {
 	b := chainmap.Basis{Reaction: true, Region: p.RegionID, Broker: p.broker, SalesTax: p.salesTax, Estimated: p.ratesEstimated, Time: reactionplan.SkillTimeFactor(p.Level), Skills: p.LevelNote, Level: p.Level, Haul: p.Haul, In: p.InBasis, Out: p.OutBasis}
-	v := chainmap.Settings(ctx, p.deps, p.q, b, p.refineries)
+	q := p.q
+	if !q.Has("fac") && p.prefs.ScreenStructure != "" {
+		saved, _ := url.ParseQuery(p.prefs.ScreenStructure)
+		q = make(url.Values, len(p.q)+len(saved))
+		for k, values := range p.q {
+			q[k] = values
+		}
+		for _, k := range []string{"fac", "hull", "merig", "terig", "band", "tax", "sci"} {
+			if saved.Has(k) {
+				q.Set(k, saved.Get(k))
+			}
+		}
+	}
+	v := chainmap.Settings(ctx, p.deps, q, b, p.refineries)
 	v.Levels = p.Levels
 	v.LevelSet = p.LevelSet
 	return v
@@ -23,8 +37,10 @@ func handleScreener(deps module.Deps) http.HandlerFunc {
 		q := r.URL.Query()
 		p := newPageCtx(ctx, deps, q, screenerPath)
 		v := p.screen(ctx)
-		fac := q.Get("fac")
-		if fac != p.Facility.Key {
+		p.screenStructure = v.StructurePrefs
+		p.savePrefs(ctx, "", "", "", false, false, false)
+		fac := v.FacilityKey
+		if fac == "none" || fac == "custom" {
 			fac = ""
 		}
 		v.Load(ctx, deps, q, screenerPath, func(r db.ScreenIndustryRow) string {

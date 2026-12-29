@@ -30,5 +30,8 @@ CREATE TABLE industry_slot_days (
 );
 -- Refresh existing accounts on their next blueprint fold. Null means
 -- research has not been read yet, never an assumed research level.
-ALTER TABLE blueprint_buildable ADD COLUMN me bigint, ADD COLUMN te bigint;
+ALTER TABLE blueprint_buildable ADD COLUMN me bigint, ADD COLUMN te bigint,
+ ADD COLUMN blueprint_quantity bigint, ADD COLUMN runs_left bigint;
+-- Planner and screener have different facility defaults.
+ALTER TABLE user_reaction_prefs ADD COLUMN screen_structure text NOT NULL DEFAULT '';
 DELETE FROM blueprint_buildable_folds;

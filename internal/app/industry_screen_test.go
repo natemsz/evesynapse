@@ -29,7 +29,7 @@ func TestIndustryScreenEconomics(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := conn.ExecContext(ctx, `INSERT INTO blueprint_buildable(user_id,character_id,item_id,blueprint_type,me,te,has_skills,has_materials,any_skills,any_materials,computed_at) VALUES ($1,999910,10,900001,0,0,true,true,true,true,now()),($1,999910,11,900001,10,20,true,true,true,true,now())`, user.ID); err != nil {
+	if _, err := conn.ExecContext(ctx, `INSERT INTO blueprint_buildable(user_id,character_id,item_id,blueprint_type,me,te,blueprint_quantity,runs_left,has_skills,has_materials,any_skills,any_materials,computed_at) VALUES ($1,999910,10,900001,0,0,-2,4,true,true,true,true,now()),($1,999910,11,900001,10,20,-1,-1,true,true,true,true,now())`, user.ID); err != nil {
 		t.Fatal(err)
 	}
 	a := db.ScreenIndustryParams{Hub: 10000002, Me: 5, Te: 10, MatFactor: 1, TimeFactor: 1, JobFee: 0.04, SellFee: 0.02, MaxRows: 40, Term: "Widget"}
@@ -54,6 +54,20 @@ func TestIndustryScreenEconomics(t *testing.T) {
 		if _, err := conn.ExecContext(ctx, stmt); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// On a market with no real book none of the four order fields should
+	// override Mark, even when a stale quote is still positive.
+	execSQL("UPDATE market_item_prices SET no_market=true, ask=1, ask_best=999999, bid=1, bid_best=8888 WHERE type_id BETWEEN 900002 AND 900008")
+	price()
+	a.BuyOrder = true
+	a.Sale = "bid"
+	if r := check(1)[0]; r.RGross != 250 || r.RMaterials != 125 {
+		t.Fatal(r)
+	}
+	a.BuyOrder = false
+	a.Sale = "ask"
+	if r := check(1)[0]; r.RGross != 250 || r.RMaterials != 125 {
+		t.Fatal(r)
 	}
 	// A market group alone cannot qualify a faction or LP blueprint.
 	execSQL("UPDATE sde_types SET market_group_id=7 WHERE type_id=900001")
@@ -92,6 +106,9 @@ func TestIndustryScreenEconomics(t *testing.T) {
 	a.Account = user.ID
 	owned := check(2)
 	if owned[0].RItem != 11 || owned[0].RMaterials != 120 || owned[0].RDuration != 2880 || owned[1].RMaterials != 130 || owned[1].RDuration != 3600 {
+		t.Fatal(owned)
+	}
+	if owned[0].RCopyRuns != -1 || owned[1].RCopyRuns != 4 || owned[1].RDailyRuns != 4 || math.Abs(owned[1].RPerDay-4*owned[1].RProfit) > 1e-6 {
 		t.Fatal(owned)
 	}
 	a.Pinned = true

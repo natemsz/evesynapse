@@ -67,16 +67,17 @@ type facilityOption struct {
 // pageCtx is one render's shared state: the viewer, their characters
 // and slots, the facility, the price basis and the fee rates.
 type pageCtx struct {
-	deps     module.Deps
-	g        *graph
-	q        url.Values
-	userID   int64
-	prefs    db.UserReactionPref
-	hasPrefs bool
-	Path     string
-	Scope    string
-	Selector *module.ScopeSelector
-	Chars    []charSlots
+	screenStructure string
+	deps            module.Deps
+	g               *graph
+	q               url.Values
+	userID          int64
+	prefs           db.UserReactionPref
+	hasPrefs        bool
+	Path            string
+	Scope           string
+	Selector        *module.ScopeSelector
+	Chars           []charSlots
 
 	SlotsFree    int
 	SlotsMax     int
@@ -339,6 +340,11 @@ func (p *pageCtx) savePrefs(ctx context.Context, maxJob, stages, minSplit string
 		MinSplit:   p.prefs.MinSplit,
 		SubRunning: p.prefs.SubRunning,
 		SubHangar:  p.prefs.SubHangar,
+	}
+	if !includePlanner {
+		params.FromScreen = true
+		params.Facility = ""
+		params.ScreenStructure = p.screenStructure
 	}
 	if !p.hasPrefs {
 		params.SubRunning = true

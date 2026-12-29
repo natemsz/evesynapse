@@ -21,6 +21,7 @@ import (
 
 // Screen holds the common controls and one page of ranked results.
 type Screen struct {
+	FacilityKey, StructurePrefs                                                  string
 	Pager                                                                        *module.PageNav
 	Levels                                                                       []int
 	LevelSet                                                                     bool
@@ -149,6 +150,19 @@ func Settings(ctx context.Context, deps module.Deps, q url.Values, b Basis, opti
 		}
 	}
 	v.Facilities = v.Facilities.Pick(key)
+	v.FacilityKey = key
+	if b.Reaction {
+		prefs := url.Values{"fac": {key}}
+		if key == "custom" {
+			prefs.Set("hull", strconv.FormatInt(f.Hull, 10))
+			prefs.Set("band", string(f.Band))
+			prefs.Set("merig", string(f.MERig))
+			prefs.Set("terig", string(f.TERig))
+			prefs.Set("sci", strconv.FormatFloat(v.SCI, 'f', -1, 64))
+			prefs.Set("tax", strconv.FormatFloat(v.Tax, 'f', -1, 64))
+		}
+		v.StructurePrefs = prefs.Encode()
+	}
 	a.JobFee = reactionplan.SCCSurcharge
 	if key != "none" {
 		if b.Reaction {
@@ -242,8 +256,8 @@ func (v *Screen) Load(ctx context.Context, deps module.Deps, q url.Values, path 
 		if !a.Reactions {
 			item.Sub += fmt.Sprintf(" · ME %d / TE %d", r.RActualMe, r.RActualTe)
 		}
-		if r.RPilot != "" {
-			item.Sub += " · " + r.RPilot
+		if a.Owned {
+			item.Sub += " · " + ownedLabel(r)
 		}
 		if r.RKnown {
 			item.Input = humanize.ISKCompact(r.RMaterials)
@@ -259,7 +273,7 @@ func (v *Screen) Load(ctx context.Context, deps module.Deps, q url.Values, path 
 			item.Chain = humanize.ISKCompact(r.RChainDay)
 		}
 		if r.RVolume > 0 {
-			daily := 86400 * float64(r.RProductQty) / r.RDuration
+			daily := r.RDailyRuns * float64(r.RProductQty)
 			item.Share = fmt.Sprintf("%.1f%% of daily volume", 100*daily/r.RVolume)
 		}
 		if r.RSignal != "" {

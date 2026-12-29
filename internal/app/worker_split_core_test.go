@@ -612,7 +612,7 @@ func TestBlueprintBuildableConcurrentAndBatchNoOp(t *testing.T) {
 		UserID:         f.userID,
 		CharacterIds:   []int64{95000001},
 		ItemIds:        []int64{itemIDs[0]},
-		BlueprintTypes: []int64{588}, MeLevels: []int64{10}, TeLevels: []int64{20},
+		BlueprintTypes: []int64{588}, MeLevels: []int64{10}, TeLevels: []int64{20}, BlueprintQuantities: []int64{-1}, RemainingRuns: []int64{-1},
 		TotalMaterials:    []int64{r0.TotalMaterials},
 		HasSkills:         []bool{r0.HasSkills},
 		HasMaterials:      []bool{r0.HasMaterials},

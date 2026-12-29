@@ -54,6 +54,22 @@ func Pinned(ctx context.Context, queries *db.Queries, userID int64, reactions bo
 	return list
 }
 
+func ownedLabel(r db.ScreenIndustryRow) string {
+	kind := "Original"
+	switch {
+	case r.RCopyRuns == 1:
+		kind = "Copy · 1 run left"
+	case r.RCopyRuns > 1:
+		kind = fmt.Sprintf("Copy · %d runs left", r.RCopyRuns)
+	case r.ROriginalQty > 1:
+		kind = fmt.Sprintf("%d originals", r.ROriginalQty)
+	}
+	if r.RPilot != "" {
+		kind += " · " + r.RPilot
+	}
+	return kind
+}
+
 // Top uses the same ranking as the screener, excluding losses and thin markets.
 func Top(ctx context.Context, q *db.Queries, a db.ScreenIndustryParams, title, note string, href func(db.ScreenIndustryRow) string) *PickList {
 	list := &PickList{Title: title, Note: note}
@@ -66,7 +82,7 @@ func Top(ctx context.Context, q *db.Queries, a db.ScreenIndustryParams, title, n
 	for _, r := range rows {
 		sub := humanize.ISKCompact(r.RPerDay) + " ISK / slot / day"
 		if a.Owned {
-			sub += fmt.Sprintf(" · ME %d / TE %d", r.RActualMe, r.RActualTe)
+			sub += fmt.Sprintf(" · ME %d / TE %d · %s", r.RActualMe, r.RActualTe, ownedLabel(r))
 		}
 		if _, risk := saleWarning(r, a.Sale); risk != "" {
 			sub += " · " + risk

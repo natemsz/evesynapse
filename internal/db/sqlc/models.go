@@ -482,6 +482,8 @@ type BlueprintBuildable struct {
 	ComputedAt        time.Time     `json:"computed_at"`
 	Me                sql.NullInt64 `json:"me"`
 	Te                sql.NullInt64 `json:"te"`
+	BlueprintQuantity sql.NullInt64 `json:"blueprint_quantity"`
+	RunsLeft          sql.NullInt64 `json:"runs_left"`
 }
 
 type BlueprintBuildableFold struct {
@@ -3811,19 +3813,20 @@ type UserProfitPref struct {
 }
 
 type UserReactionPref struct {
-	UserID     int64     `json:"user_id"`
-	Facility   string    `json:"facility"`
-	RegionID   int64     `json:"region_id"`
-	InBasis    string    `json:"in_basis"`
-	OutBasis   string    `json:"out_basis"`
-	HaulIskM3  float64   `json:"haul_isk_m3"`
-	RxLevel    int32     `json:"rx_level"`
-	MaxJob     string    `json:"max_job"`
-	Stages     string    `json:"stages"`
-	MinSplit   string    `json:"min_split"`
-	SubRunning bool      `json:"sub_running"`
-	SubHangar  bool      `json:"sub_hangar"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	UserID          int64     `json:"user_id"`
+	Facility        string    `json:"facility"`
+	RegionID        int64     `json:"region_id"`
+	InBasis         string    `json:"in_basis"`
+	OutBasis        string    `json:"out_basis"`
+	HaulIskM3       float64   `json:"haul_isk_m3"`
+	RxLevel         int32     `json:"rx_level"`
+	MaxJob          string    `json:"max_job"`
+	Stages          string    `json:"stages"`
+	MinSplit        string    `json:"min_split"`
+	SubRunning      bool      `json:"sub_running"`
+	SubHangar       bool      `json:"sub_hangar"`
+	UpdatedAt       time.Time `json:"updated_at"`
+	ScreenStructure string    `json:"screen_structure"`
 }
 
 type VerifiedPilot struct {

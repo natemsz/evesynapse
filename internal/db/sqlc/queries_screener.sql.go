@@ -60,8 +60,17 @@ func (q *Queries) MissingSlotDays(ctx context.Context, hubs []int64) ([]MarketRe
 const priceSlotDays = `-- name: PriceSlotDays :exec
 WITH RECURSIVE recipes AS MATERIALIZED (
     SELECT b.blueprint_type_id AS bp, b.product_type_id AS product,
-           b.product_quantity AS qty, b.manufacturing_time_seconds AS secs, b.is_reaction AS rx
+           b.product_quantity AS qty, b.manufacturing_time_seconds AS secs, b.is_reaction AS rx,
+           -- Market categories are not proof of availability. Exclude
+           -- known LP offers and special variants even if listed.
+           CASE WHEN b.is_reaction THEN 'other'
+             WHEN b.blueprint_type_id IN (SELECT type_id FROM lp_offers WHERE lp_cost>0) THEN 'lp'
+             WHEN meta.meta_group_id IN (3,4,5,6,15,17,19,52,62,63) THEN 'special'
+             WHEN b.blueprint_type_id IN (SELECT product_type_id FROM sde_invention WHERE probability>0) THEN 'invention'
+             WHEN form.market_group_id>0 THEN 'market'
+             ELSE 'other' END AS access_kind
     FROM sde_blueprints b JOIN sde_types form ON form.type_id=b.blueprint_type_id
+    LEFT JOIN sde_meta_types meta ON meta.type_id=b.product_type_id
     WHERE form.published=1 AND b.manufacturing_time_seconds>0 AND b.product_quantity>0
 ), sub AS (
     SELECT DISTINCT ON (r.product) r.product,r.bp,r.qty
@@ -106,11 +115,11 @@ WITH RECURSIVE recipes AS MATERIALIZED (
 )
 INSERT INTO industry_slot_days (region_id,blueprint_type_id,power,is_reaction,type_id,product_qty,seconds,
     ask_fixed,ask_variable,bid_fixed,bid_variable,fixed_m3,variable_m3,output_m3,eiv,
-    sale_ask,sale_bid,sale_mark,volume,traded,signal,inputs,computed_at)
+    sale_ask,sale_bid,sale_mark,volume,traded,signal,access_kind,inputs,computed_at)
 SELECT $1::bigint,t.root,t.degree,r.rx,r.product,r.qty,d.secs,
     t.af,t.av,t.bf,t.bv,t.fm,t.vm,coalesce(v.volume,0)*r.qty,t.fee,
     coalesce(nullif(p.ask_best,0),p.mark,0),coalesce(nullif(p.bid,0),p.mark,0),coalesce(p.mark,0),
-    coalesce(p.daily_volume_14d,0),coalesce(st.isk_traded_7d,0),coalesce(mv.signal,''),t.inputs,$2::timestamptz
+    coalesce(p.daily_volume_14d,0),coalesce(st.isk_traded_7d,0),coalesce(mv.signal,''),r.access_kind,t.inputs,$2::timestamptz
 FROM totals t JOIN recipes r ON r.bp=t.root
 JOIN durations d ON d.root=t.root AND d.degree=t.degree
 LEFT JOIN market_item_prices p ON p.region_id=$1::bigint AND p.type_id=r.product
@@ -134,7 +143,7 @@ func (q *Queries) PriceSlotDays(ctx context.Context, arg PriceSlotDaysParams) er
 
 const screenIndustry = `-- name: ScreenIndustry :many
 WITH basis AS (
- SELECT d.blueprint_type_id AS bp,d.type_id,d.product_qty,d.seconds,d.volume,d.traded,d.signal,d.computed_at,
+ SELECT d.blueprint_type_id AS bp,d.type_id,d.product_qty,d.seconds,d.volume,d.traded,d.signal,d.access_kind,d.computed_at,
         t.name,coalesce(g.name,'') AS family,coalesce(b.item_id,0)::bigint AS item,
         coalesce(c.name,'') AS pilot,
         coalesce(b.me,$4::bigint) AS actual_me,coalesce(b.te,$5::bigint) AS actual_te,
@@ -149,45 +158,51 @@ WITH basis AS (
  LEFT JOIN characters c ON c.character_id=b.character_id AND c.user_id=$8::bigint
  WHERE d.region_id=$10::bigint AND d.power=-1 AND d.is_reaction=$11::bool
  AND (NOT $9::bool OR c.character_id IS NOT NULL)
- AND ($12::text='' OR g.name=$12)
- AND ($13::bigint=0 OR $13=ANY(d.inputs))
- AND d.traded >= $14::float8
- AND ($15::text='' OR strpos(lower(t.name),lower($15))>0)
+ AND (NOT $12::bool OR ($9 AND EXISTS (
+      SELECT 1 FROM blueprint_pins pin WHERE pin.user_id=$8 AND pin.blueprint_type_id=d.blueprint_type_id)))
+ AND ($13::text='' OR d.access_kind=$13
+      OR ($13='standard' AND d.access_kind IN ('market','invention')))
+ AND ($14::text='' OR g.name=$14)
+ AND ($15::bigint=0 OR $15=ANY(d.inputs))
+ AND d.traded >= $16::float8
+ AND ($17::text='' OR strpos(lower(t.name),lower($17))>0)
 ), priced AS (
- SELECT b.bp, b.type_id, b.product_qty, b.seconds, b.volume, b.traded, b.signal, b.computed_at, b.name, b.family, b.item, b.pilot, b.actual_me, b.actual_te, b.fixed, b.variable, b.fixed_m3, b.variable_m3, b.output_m3, b.eiv, b.sale_mark, b.gross, b.fixed>=0 AND b.eiv>=0 AND b.gross>0 AS known,
-   (b.fixed+b.variable*$16::float8*(1-b.actual_me*0.01))*(1+$17::float8) AS materials,
-   (b.fixed_m3+b.variable_m3*$16*(1-b.actual_me*0.01)+b.output_m3)*$18::float8 AS freight,
-   b.seconds*$19::float8*(1-b.actual_te*0.01) AS duration,
-   b.eiv*$20::float8 AS install,
-   b.gross*(1-$21::float8) AS proceeds
+ SELECT b.bp, b.type_id, b.product_qty, b.seconds, b.volume, b.traded, b.signal, b.access_kind, b.computed_at, b.name, b.family, b.item, b.pilot, b.actual_me, b.actual_te, b.fixed, b.variable, b.fixed_m3, b.variable_m3, b.output_m3, b.eiv, b.sale_mark, b.gross, b.fixed>=0 AND b.eiv>=0 AND b.gross>0 AS known,
+   (b.fixed+b.variable*$18::float8*(1-b.actual_me*0.01))*(1+$19::float8) AS materials,
+   (b.fixed_m3+b.variable_m3*$18*(1-b.actual_me*0.01)+b.output_m3)*$20::float8 AS freight,
+   b.seconds*$21::float8*(1-b.actual_te*0.01) AS duration,
+   b.eiv*$22::float8 AS install,
+   b.gross*(1-$23::float8) AS proceeds
  FROM basis b
 ), chain AS (
  SELECT k.blueprint_type_id AS bp,
    bool_and(k.eiv>=0 AND CASE WHEN $6 THEN k.bid_fixed ELSE k.ask_fixed END >=0) AS complete,
-   sum(power($16,k.power::float8)*k.seconds)*$19 AS duration,
-   sum(power($16,k.power::float8)*(
-      (CASE WHEN $6 THEN k.bid_fixed+k.bid_variable*$16
-          ELSE k.ask_fixed+k.ask_variable*$16 END)*(1+$17)
-      + k.eiv*$20 + (k.fixed_m3+k.variable_m3*$16)*$18)) AS cost
+   sum(power($18,k.power::float8)*k.seconds)*$21 AS duration,
+   sum(power($18,k.power::float8)*(
+      (CASE WHEN $6 THEN k.bid_fixed+k.bid_variable*$18
+          ELSE k.ask_fixed+k.ask_variable*$18 END)*(1+$19)
+      + k.eiv*$22 + (k.fixed_m3+k.variable_m3*$18)*$20)) AS cost
  FROM industry_slot_days k WHERE $11 AND k.region_id=$10 AND k.power>=0
  GROUP BY k.blueprint_type_id
 ), scored AS (
- SELECT p.bp, p.type_id, p.product_qty, p.seconds, p.volume, p.traded, p.signal, p.computed_at, p.name, p.family, p.item, p.pilot, p.actual_me, p.actual_te, p.fixed, p.variable, p.fixed_m3, p.variable_m3, p.output_m3, p.eiv, p.sale_mark, p.gross, p.known, p.materials, p.freight, p.duration, p.install, p.proceeds, p.proceeds-p.materials-p.install-p.freight AS profit,
-   (p.volume*7*p.duration>=86400*p.product_qty) AS liquid,
+ SELECT p.bp, p.type_id, p.product_qty, p.seconds, p.volume, p.traded, p.signal, p.access_kind, p.computed_at, p.name, p.family, p.item, p.pilot, p.actual_me, p.actual_te, p.fixed, p.variable, p.fixed_m3, p.variable_m3, p.output_m3, p.eiv, p.sale_mark, p.gross, p.known, p.materials, p.freight, p.duration, p.install, p.proceeds, p.proceeds-p.materials-p.install-p.freight AS profit,
+   (p.traded>0 AND p.volume*7*p.duration>=86400*p.product_qty) AS liquid,
+   -- Match pricing.SellOrderWarning at the unit price threshold.
+   ($7='ask' AND p.sale_mark>0 AND p.gross>=1.5*p.sale_mark*p.product_qty) AS high_ask,
    coalesce(h.complete AND p.gross>0,false) AS chain_known,
-   coalesce((p.proceeds-h.cost-p.output_m3*$18)*86400/nullif(h.duration,0),0) AS chain_day
+   coalesce((p.proceeds-h.cost-p.output_m3*$20)*86400/nullif(h.duration,0),0) AS chain_day
  FROM priced p LEFT JOIN chain h ON h.bp=p.bp
 ), ranked AS (
- SELECT s.bp, s.type_id, s.product_qty, s.seconds, s.volume, s.traded, s.signal, s.computed_at, s.name, s.family, s.item, s.pilot, s.actual_me, s.actual_te, s.fixed, s.variable, s.fixed_m3, s.variable_m3, s.output_m3, s.eiv, s.sale_mark, s.gross, s.known, s.materials, s.freight, s.duration, s.install, s.proceeds, s.profit, s.liquid, s.chain_known, s.chain_day, s.profit*86400/s.duration AS per_day,coalesce(s.profit*100/nullif(s.proceeds,0),0) AS margin
- FROM scored s WHERE NOT $22::bool OR (s.known AND s.liquid AND s.profit>0)
+ SELECT s.bp, s.type_id, s.product_qty, s.seconds, s.volume, s.traded, s.signal, s.access_kind, s.computed_at, s.name, s.family, s.item, s.pilot, s.actual_me, s.actual_te, s.fixed, s.variable, s.fixed_m3, s.variable_m3, s.output_m3, s.eiv, s.sale_mark, s.gross, s.known, s.materials, s.freight, s.duration, s.install, s.proceeds, s.profit, s.liquid, s.high_ask, s.chain_known, s.chain_day, s.profit*86400/s.duration AS per_day,coalesce(s.profit*100/nullif(s.proceeds,0),0) AS margin
+ FROM scored s WHERE NOT $24::bool OR (s.known AND s.liquid AND NOT s.high_ask AND s.profit>0)
 )
 SELECT r.bp::bigint,r.type_id::bigint,r.name::text,r.family::text,r.item::bigint,r.pilot::text,
- r.sale_mark::float8,r.actual_me::bigint,r.actual_te::bigint,r.product_qty::bigint,r.duration::float8,r.volume::float8,
+ r.access_kind::text,r.sale_mark::float8,r.actual_me::bigint,r.actual_te::bigint,r.product_qty::bigint,r.duration::float8,r.volume::float8,
  r.traded::float8,r.signal::text,r.materials::float8,r.install::float8,r.gross::float8,r.known::bool,r.liquid::bool,
  r.profit::float8,r.per_day::float8,r.margin::float8,r.chain_known::bool,r.chain_day::float8,r.computed_at::timestamptz,
  count(*) OVER()::bigint AS matches
 FROM ranked r
-ORDER BY r.known DESC,r.liquid DESC,
+ORDER BY r.known DESC,r.liquid DESC,r.high_ask ASC,
  CASE $1::text WHEN 'chain' THEN CASE WHEN r.chain_known THEN r.chain_day ELSE r.per_day END
  WHEN 'margin' THEN r.margin WHEN 'profit' THEN r.profit WHEN 'demand' THEN r.traded ELSE r.per_day END DESC,
  r.name,r.bp,r.item
@@ -206,6 +221,8 @@ type ScreenIndustryParams struct {
 	Owned      bool    `json:"owned"`
 	Hub        int64   `json:"hub"`
 	Reactions  bool    `json:"reactions"`
+	Pinned     bool    `json:"pinned"`
+	Sourcing   string  `json:"sourcing"`
 	Family     string  `json:"family"`
 	Uses       int64   `json:"uses"`
 	FloorIsk   float64 `json:"floor_isk"`
@@ -226,6 +243,7 @@ type ScreenIndustryRow struct {
 	RFamily     string    `json:"r_family"`
 	RItem       int64     `json:"r_item"`
 	RPilot      string    `json:"r_pilot"`
+	RAccessKind string    `json:"r_access_kind"`
 	RSaleMark   float64   `json:"r_sale_mark"`
 	RActualMe   int64     `json:"r_actual_me"`
 	RActualTe   int64     `json:"r_actual_te"`
@@ -263,6 +281,8 @@ func (q *Queries) ScreenIndustry(ctx context.Context, arg ScreenIndustryParams) 
 		arg.Owned,
 		arg.Hub,
 		arg.Reactions,
+		arg.Pinned,
+		arg.Sourcing,
 		arg.Family,
 		arg.Uses,
 		arg.FloorIsk,
@@ -289,6 +309,7 @@ func (q *Queries) ScreenIndustry(ctx context.Context, arg ScreenIndustryParams) 
 			&i.RFamily,
 			&i.RItem,
 			&i.RPilot,
+			&i.RAccessKind,
 			&i.RSaleMark,
 			&i.RActualMe,
 			&i.RActualTe,

@@ -45,7 +45,8 @@ func (app *planner) picks(ctx context.Context, q url.Values) []*chainmap.PickLis
 	}
 	if len(top.Rows) == 0 {
 		a.Owned = false
-		top = chainmap.Top(ctx, app.queries, a, "Most profitable to build", v.Region+" · "+v.Summary+" · ISK after fees", link)
+		a.Sourcing = "standard"
+		top = chainmap.Top(ctx, app.queries, a, "Most profitable to build", v.Region+" · Market or invention · ME 5 / TE 10 · No structure bonuses · ISK after fees before blueprint costs", link)
 	}
 	return []*chainmap.PickList{chainmap.Pinned(ctx, app.queries, a.Account, false, func(id int64) string { return fmt.Sprintf("%s&market=%d", planHref(id), a.Hub) }), top}
 }

@@ -2,6 +2,9 @@
 {{$a := .A}}
 <form method="get" action="{{.Path}}" class="l-panel l-focus l-filterbar controls-sm rx-bar l-root">
   {{if .Scope}}<input type="hidden" name="scope" value="{{.Scope}}">{{end}}
+  <span class="rx-mobile-summary">{{.Summary}}</span>
+  {{template "filter-toggle" "screen-filters"}}
+  <div class="filter-fields" id="screen-filters" data-narrow="sheet" data-sheet-title="Product filters">
   <details>
     <summary>{{.Summary}} · <span class="gt">Change</span></summary>
     <div class="l-cluster">
@@ -14,9 +17,6 @@
       </label>
       <label class="rx-f"><small>Hauling (ISK per m³)</small><input type="number" name="haul" min="0" max="999999" step="any" value="{{$a.Haul}}"></label>
       {{else}}
-      <label class="rx-f"><small>Blueprints</small>
-        <select name="owned"><option value="0">All</option><option value="1"{{if $a.Owned}} selected{{end}}{{if not $a.Account}} disabled{{end}}>Owned{{if not $a.Account}} (sign in){{end}}</option></select>
-      </label>
       <label class="rx-f"><small>ME (All only)</small><input type="number" name="me" min="0" max="10" value="{{$a.Me}}"></label>
       <label class="rx-f"><small>TE (All only)</small><input type="number" name="te" min="0" max="20" value="{{$a.Te}}"></label>
       {{end}}
@@ -35,18 +35,21 @@
     </div>
   </details>
   {{with .Warning}}<p class="notice">{{.}}</p>{{end}}
-  {{template "filter-toggle" "screen-filters"}}
-  <div class="filter-fields" id="screen-filters" data-narrow="sheet" data-sheet-title="Product filters">
+    {{if not $a.Reactions}}
+      <label class="rx-f"><small>Blueprints</small>
+        <select name="owned"><option value="0">All</option><option value="1"{{if and $a.Owned (not $a.Pinned)}} selected{{end}}{{if not $a.Account}} disabled{{end}}>Owned{{if not $a.Account}} (sign in){{end}}</option><option value="pinned"{{if $a.Pinned}} selected{{end}}{{if not $a.Account}} disabled{{end}}>Owned · Pinned</option></select>
+      </label>
+      <label class="rx-f rx-f-fac"><small>Blueprint source</small><select name="source">{{template "options" .Sources}}</select></label>
+    {{end}}
     <label class="rx-f rx-f-fac"><small>Product</small><input type="search" name="q" value="{{$a.Term}}" placeholder="Search by name"></label>
     <label class="rx-f"><small>Market</small><select name="region">{{range .Regions}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
     {{if $a.Reactions}}<label class="rx-f"><small>Family</small><select name="cat">{{template "options" .Categories}}</select></label>{{end}}
     <label class="rx-f rx-f-fac"><small>Daily ISK traded (7d)</small><select name="minisk">{{template "options" .MinISK}}</select></label>
     <label class="rx-f rx-f-fac"><small>Rank by</small><select name="sort">{{template "options" .Sorts}}</select></label>
-    {{template "sheet-apply" "Apply"}}
-  </div>
-  <div class="l-cluster">
+    <div class="l-cluster sheet-foot">
     <button class="btn" type="submit">Apply</button>
     <a href="{{.Path}}">Reset</a>
+    </div>
   </div>
   {{if .UsesName}}<input type="hidden" name="uses" value="{{$a.Uses}}"><p>Uses {{.UsesName}} · <a href="{{.Clear}}">Clear material</a></p>{{end}}
 </form>
@@ -55,6 +58,7 @@
     <strong>{{.Region}}{{if .Rows}} · {{.Matches}} results · {{.Stamp}}{{end}}</strong>
     <small class="field-hint">{{.Fees}}</small>
   </div>
+  {{if not $a.Reactions}}<small class="field-hint">Profit excludes blueprint costs. Market or invention filters out known LP offers and special variants, including faction and storyline items. A market category does not guarantee a seller.</small>{{end}}
   {{if .Rows}}
   <div class="tw">
   <table data-nosort class="rx-table wrap-heads" data-narrow="cards">
@@ -67,22 +71,22 @@
       <th class="num">Net margin</th>
       <th class="num" data-col="figure">ISK / slot / day</th>
       {{if $a.Reactions}}<th class="num">Chain ISK / slot / day</th>{{end}}
-      <th class="num">Daily ISK traded (7d)</th>
+      <th class="num" title="The percentage compares one slot’s daily output with average units sold per day over 14 days.">Daily ISK traded (7d)</th>
       <th class="mid" data-col="extra">Signal</th>
-      <th><span class="visually-hidden">Plan</span></th>
+      <th data-col="extra"><span class="visually-hidden">Plan</span></th>
     </tr></thead>
     <tbody>
     {{range .Rows}}
       <tr data-row-sel data-sel="{{.Href}}">
-        <td>{{template "ui-item" (((itemRef .RTypeID .RName).ItemPage).WithSub .Sub)}}</td>
+        <td>{{template "ui-item" (((itemRef .RTypeID .RName).ItemPage).WithSub .Sub)}}<a class="narrow-only rx-plan" href="{{.Href}}">Plan</a></td>
         <td class="num">{{or .Input "-"}}</td>
         <td class="num">{{or .Install "-"}}</td>
         <td class="num">{{if .Output}}{{.Output}}{{else}}-{{end}}</td>
         <td class="num">{{or .Profit "-"}}</td>
         <td class="num">{{or .Margin "-"}}</td>
-        <td class="num rx-strong{{if .RKnown}}{{if gt .RPerDay 0.0}} pos{{else}} neg{{end}}{{end}}">{{or .Day "Unpriced"}}{{with .PriceRisk}}<small class="rx-sub rx-thin">{{.}}</small>{{end}}</td>
+        <td class="num rx-strong{{if .RKnown}}{{if gt .RPerDay 0.0}} pos{{else}} neg{{end}}{{end}}">{{or .Day "Unpriced"}}{{if .Day}}<small class="narrow-only rx-sub">ISK / slot / day</small>{{end}}{{with .PriceRisk}}<small class="rx-sub rx-thin">{{.}}</small>{{end}}</td>
         {{if $a.Reactions}}<td class="num">{{or .Chain "-"}}</td>{{end}}
-        <td class="num">{{.Demand}}<small class="rx-sub{{if not .RLiquid}} rx-thin{{end}}">{{if not .RLiquid}}Thin · {{end}}{{or .Share "No volume"}}</small></td>
+        <td class="num">{{.Demand}}<small class="rx-sub{{if not .RLiquid}} rx-thin{{end}}">{{if not .RTraded}}No trades recorded in 7d{{else}}{{if not .RLiquid}}Thin · {{end}}{{or .Share "No volume"}}{{end}}</small></td>
         <td class="mid">{{if .RSignal}}{{if .Spark}}<span class="spark-hover" tabindex="0"><span class="badge rx-tone-{{.Tone}}">{{.RSignal}}</span><span class="spark-pop">{{.Spark}}</span></span>{{else}}<span class="badge rx-tone-{{.Tone}}">{{.RSignal}}</span>{{end}}{{else}}-{{end}}</td>
         <td><a class="rx-plan" href="{{.Href}}">Plan</a></td>
       </tr>
@@ -91,9 +95,10 @@
   </table>
   </div>
   {{else if .Failed}}<p class="notice">Could not load market figures. Try again shortly.</p>
+  {{else if $a.Pinned}}<p>No pinned blueprints match your owned copies or originals and these filters. <a href="/industry/">Review your blueprints</a></p>
   {{else if $a.Owned}}<p>No matching owned blueprints with research on file. Check your blueprint sync or change the filters.</p>
   {{else}}<p>No results for this market and these filters. <a href="{{.Path}}">Reset filters</a></p>{{end}}
   {{template "pager" .Pager}}
-  <p class="field-hint rx-foot">Estimates use one busy slot for 24 hours and buy all inputs. Blueprint and formula acquisition costs are excluded. Missing orders use estimated values when available. {{if $a.Reactions}}Chain figures include the slots needed to make intermediate reactions. {{else}}Times use Industry and Advanced Industry. {{end}}The planner checks exact batches and rounding with its own settings. Thin markets rank lower when a day of output exceeds a week of demand based on 14 days of volume. Missing prices or job values rank last.</p>
+  <p class="field-hint rx-foot">Estimates use one busy slot for 24 hours and buy all inputs. {{if $a.Reactions}}Formula acquisition costs are excluded.{{end}} Missing orders use estimated values when available. {{if $a.Reactions}}Chain figures include the slots needed to make intermediate reactions. {{else}}Times use Industry and Advanced Industry. {{end}}The planner checks exact batches and rounding with its own settings. Markets with no recorded trades in seven days or too little volume for a day of output rank lower. Daily volume compares one slot’s 24-hour output with average units sold per day over 14 days. At 200%, one slot makes twice the usual daily sales. Thin means more than seven days of sales. Sell orders at least 1.5 times estimated value rank lower within each group. Missing prices or job values rank last.</p>
 </section>
 {{end}}

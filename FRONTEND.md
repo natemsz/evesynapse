@@ -1667,8 +1667,9 @@ button to the page to pick from instead and the matches for a typed name;
 something is picked: `Finder.Offer` takes `chainmap.PickList`s and shows
 the ones with something on them, today the account's pinned blueprints or
 formulas (`chainmap.Pinned`) and the most profitable ones
-(`chainmap.Top`). The page never ranks: the module's worker job stores
-the ranking once a day (`chainmap.KeepTop`, table `industry_top`). Under it the card with the plan's name carries the
+(`chainmap.Top`). The worker updates `industry_slot_days` after each hub sweep.
+SQL ranks the stored figures for the reader and omits losses, thin markets
+and unusually high sell orders from the starter picks. Under it the card with the plan's name carries the
 buttons (`.plan-headrow`, `.cmap-act`).
 
 Both planners draw the same card: the item's icon and name, its
@@ -2633,7 +2634,7 @@ to it:
 
 ## Industry screeners
 
-The Blueprint and Reaction screeners share `industry-screen`. A native Change disclosure keeps research, facility and price assumptions in the same GET form as the filters. The account comes from the session. Owned ignores the shared ME and TE fields. The market worker prices recipes per hub. SQL applies the reader factors and returns 40 ranked results, with sparklines loaded for the visible products. The same query supplies profitable planner picks.
+The Blueprint and Reaction screeners share `industry-screen`. A native Change disclosure keeps research, facility and price assumptions in the same GET form as the filters. The account comes from the session. Owned uses the research on each original or copy. Owned · Pinned also requires a pin on that blueprint type for the same account. Market or invention uses market categories and invention outputs after excluding special variants and known LP offers. Daily volume share divides the output of one slot in 24 hours by average daily units sold over 14 days. The market worker prices recipes per hub. SQL applies the reader factors and returns 40 ranked results, with sparklines loaded for the visible products. The same query supplies profitable planner picks.
 
 ## Server → JS contracts
 

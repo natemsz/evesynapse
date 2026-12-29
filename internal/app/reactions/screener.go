@@ -23,7 +23,14 @@ func handleScreener(deps module.Deps) http.HandlerFunc {
 		q := r.URL.Query()
 		p := newPageCtx(ctx, deps, q, screenerPath)
 		v := p.screen(ctx)
-		v.Load(ctx, deps, q, screenerPath, func(r db.ScreenIndustryRow) string { return p.startHref(r.RTypeID) })
+		fac := q.Get("fac")
+		if fac != p.Facility.Key {
+			fac = ""
+		}
+		v.Load(ctx, deps, q, screenerPath, func(r db.ScreenIndustryRow) string {
+			// Only carry a facility the planner can actually select.
+			return p.link(plannerPath, carriedParams, map[string]string{"target": itoa(r.RTypeID), "fac": fac})
+		})
 		data := &PageData{ShellData: deps.PageShell(ctx), Ctx: p, Screener: v}
 		deps.Render(ctx, w, http.StatusOK, "reactions.html", data)
 	}

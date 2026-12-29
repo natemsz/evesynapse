@@ -12,8 +12,17 @@ LIMIT 5;
 -- cannot reduce them. A negative coefficient means a missing price.
 WITH RECURSIVE recipes AS MATERIALIZED (
     SELECT b.blueprint_type_id AS bp, b.product_type_id AS product,
-           b.product_quantity AS qty, b.manufacturing_time_seconds AS secs, b.is_reaction AS rx
+           b.product_quantity AS qty, b.manufacturing_time_seconds AS secs, b.is_reaction AS rx,
+           -- Market categories are not proof of availability. Exclude
+           -- known LP offers and special variants even if listed.
+           CASE WHEN b.is_reaction THEN 'other'
+             WHEN b.blueprint_type_id IN (SELECT type_id FROM lp_offers WHERE lp_cost>0) THEN 'lp'
+             WHEN meta.meta_group_id IN (3,4,5,6,15,17,19,52,62,63) THEN 'special'
+             WHEN b.blueprint_type_id IN (SELECT product_type_id FROM sde_invention WHERE probability>0) THEN 'invention'
+             WHEN form.market_group_id>0 THEN 'market'
+             ELSE 'other' END AS access_kind
     FROM sde_blueprints b JOIN sde_types form ON form.type_id=b.blueprint_type_id
+    LEFT JOIN sde_meta_types meta ON meta.type_id=b.product_type_id
     WHERE form.published=1 AND b.manufacturing_time_seconds>0 AND b.product_quantity>0
 ), sub AS (
     SELECT DISTINCT ON (r.product) r.product,r.bp,r.qty
@@ -58,11 +67,11 @@ WITH RECURSIVE recipes AS MATERIALIZED (
 )
 INSERT INTO industry_slot_days (region_id,blueprint_type_id,power,is_reaction,type_id,product_qty,seconds,
     ask_fixed,ask_variable,bid_fixed,bid_variable,fixed_m3,variable_m3,output_m3,eiv,
-    sale_ask,sale_bid,sale_mark,volume,traded,signal,inputs,computed_at)
+    sale_ask,sale_bid,sale_mark,volume,traded,signal,access_kind,inputs,computed_at)
 SELECT sqlc.arg(hub)::bigint,t.root,t.degree,r.rx,r.product,r.qty,d.secs,
     t.af,t.av,t.bf,t.bv,t.fm,t.vm,coalesce(v.volume,0)*r.qty,t.fee,
     coalesce(nullif(p.ask_best,0),p.mark,0),coalesce(nullif(p.bid,0),p.mark,0),coalesce(p.mark,0),
-    coalesce(p.daily_volume_14d,0),coalesce(st.isk_traded_7d,0),coalesce(mv.signal,''),t.inputs,sqlc.arg(stamp)::timestamptz
+    coalesce(p.daily_volume_14d,0),coalesce(st.isk_traded_7d,0),coalesce(mv.signal,''),r.access_kind,t.inputs,sqlc.arg(stamp)::timestamptz
 FROM totals t JOIN recipes r ON r.bp=t.root
 JOIN durations d ON d.root=t.root AND d.degree=t.degree
 LEFT JOIN market_item_prices p ON p.region_id=sqlc.arg(hub)::bigint AND p.type_id=r.product
@@ -75,7 +84,7 @@ LEFT JOIN market_value_moves mv ON mv.region_id=sqlc.arg(hub)::bigint AND mv.typ
 -- Apply reader factors to the stored coefficients. Owned keeps one row
 -- per physical blueprint, including copies with different research.
 WITH basis AS (
- SELECT d.blueprint_type_id AS bp,d.type_id,d.product_qty,d.seconds,d.volume,d.traded,d.signal,d.computed_at,
+ SELECT d.blueprint_type_id AS bp,d.type_id,d.product_qty,d.seconds,d.volume,d.traded,d.signal,d.access_kind,d.computed_at,
         t.name,coalesce(g.name,'') AS family,coalesce(b.item_id,0)::bigint AS item,
         coalesce(c.name,'') AS pilot,
         coalesce(b.me,sqlc.arg(me)::bigint) AS actual_me,coalesce(b.te,sqlc.arg(te)::bigint) AS actual_te,
@@ -90,6 +99,10 @@ WITH basis AS (
  LEFT JOIN characters c ON c.character_id=b.character_id AND c.user_id=sqlc.arg(account)::bigint
  WHERE d.region_id=sqlc.arg(hub)::bigint AND d.power=-1 AND d.is_reaction=sqlc.arg(reactions)::bool
  AND (NOT sqlc.arg(owned)::bool OR c.character_id IS NOT NULL)
+ AND (NOT sqlc.arg(pinned)::bool OR (sqlc.arg(owned) AND EXISTS (
+      SELECT 1 FROM blueprint_pins pin WHERE pin.user_id=sqlc.arg(account) AND pin.blueprint_type_id=d.blueprint_type_id)))
+ AND (sqlc.arg(sourcing)::text='' OR d.access_kind=sqlc.arg(sourcing)
+      OR (sqlc.arg(sourcing)='standard' AND d.access_kind IN ('market','invention')))
  AND (sqlc.arg(family)::text='' OR g.name=sqlc.arg(family))
  AND (sqlc.arg(uses)::bigint=0 OR sqlc.arg(uses)=ANY(d.inputs))
  AND d.traded >= sqlc.arg(floor_isk)::float8
@@ -114,21 +127,23 @@ WITH basis AS (
  GROUP BY k.blueprint_type_id
 ), scored AS (
  SELECT p.*, p.proceeds-p.materials-p.install-p.freight AS profit,
-   (p.volume*7*p.duration>=86400*p.product_qty) AS liquid,
+   (p.traded>0 AND p.volume*7*p.duration>=86400*p.product_qty) AS liquid,
+   -- Match pricing.SellOrderWarning at the unit price threshold.
+   (sqlc.arg(sale)='ask' AND p.sale_mark>0 AND p.gross>=1.5*p.sale_mark*p.product_qty) AS high_ask,
    coalesce(h.complete AND p.gross>0,false) AS chain_known,
    coalesce((p.proceeds-h.cost-p.output_m3*sqlc.arg(haul))*86400/nullif(h.duration,0),0) AS chain_day
  FROM priced p LEFT JOIN chain h ON h.bp=p.bp
 ), ranked AS (
  SELECT s.*, s.profit*86400/s.duration AS per_day,coalesce(s.profit*100/nullif(s.proceeds,0),0) AS margin
- FROM scored s WHERE NOT sqlc.arg(picks)::bool OR (s.known AND s.liquid AND s.profit>0)
+ FROM scored s WHERE NOT sqlc.arg(picks)::bool OR (s.known AND s.liquid AND NOT s.high_ask AND s.profit>0)
 )
 SELECT r.bp::bigint,r.type_id::bigint,r.name::text,r.family::text,r.item::bigint,r.pilot::text,
- r.sale_mark::float8,r.actual_me::bigint,r.actual_te::bigint,r.product_qty::bigint,r.duration::float8,r.volume::float8,
+ r.access_kind::text,r.sale_mark::float8,r.actual_me::bigint,r.actual_te::bigint,r.product_qty::bigint,r.duration::float8,r.volume::float8,
  r.traded::float8,r.signal::text,r.materials::float8,r.install::float8,r.gross::float8,r.known::bool,r.liquid::bool,
  r.profit::float8,r.per_day::float8,r.margin::float8,r.chain_known::bool,r.chain_day::float8,r.computed_at::timestamptz,
  count(*) OVER()::bigint AS matches
 FROM ranked r
-ORDER BY r.known DESC,r.liquid DESC,
+ORDER BY r.known DESC,r.liquid DESC,r.high_ask ASC,
  CASE sqlc.arg(ranking)::text WHEN 'chain' THEN CASE WHEN r.chain_known THEN r.chain_day ELSE r.per_day END
  WHEN 'margin' THEN r.margin WHEN 'profit' THEN r.profit WHEN 'demand' THEN r.traded ELSE r.per_day END DESC,
  r.name,r.bp,r.item

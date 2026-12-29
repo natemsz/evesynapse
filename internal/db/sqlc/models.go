@@ -1099,6 +1099,7 @@ type IndustrySlotDay struct {
 	Volume          float64   `json:"volume"`
 	Traded          float64   `json:"traded"`
 	Signal          string    `json:"signal"`
+	AccessKind      string    `json:"access_kind"`
 	Inputs          []int64   `json:"inputs"`
 	ComputedAt      time.Time `json:"computed_at"`
 }

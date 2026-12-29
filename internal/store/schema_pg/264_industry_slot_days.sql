@@ -23,6 +23,7 @@ CREATE TABLE industry_slot_days (
  volume double precision NOT NULL,
  traded double precision NOT NULL,
  signal text NOT NULL,
+ access_kind text NOT NULL DEFAULT 'other',
  inputs bigint[] NOT NULL,
  computed_at timestamptz NOT NULL,
  PRIMARY KEY(region_id, blueprint_type_id, power)

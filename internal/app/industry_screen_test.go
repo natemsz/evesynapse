@@ -49,7 +49,41 @@ func TestIndustryScreenEconomics(t *testing.T) {
 		}
 		return rows
 	}
+	execSQL := func(stmt string) {
+		t.Helper()
+		if _, err := conn.ExecContext(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A market group alone cannot qualify a faction or LP blueprint.
+	execSQL("UPDATE sde_types SET market_group_id=7 WHERE type_id=900001")
+	execSQL("INSERT INTO sde_meta_types (type_id,meta_group_id) VALUES (900002,4)")
+	a.Sourcing = "standard"
 	price()
+	check(0)
+	execSQL("UPDATE sde_meta_types SET meta_group_id=1 WHERE type_id=900002")
+	execSQL("INSERT INTO lp_offers (corporation_id,offer_id,type_id,lp_cost) VALUES (1,1,900001,250)")
+	price()
+	check(0)
+	a.Sourcing = "lp"
+	check(1)
+	execSQL("DELETE FROM lp_offers WHERE type_id=900001")
+	a.Sourcing = "standard"
+	price()
+	if check(1)[0].RLiquid {
+		t.Fatal("older volume alone counted as recent trade")
+	}
+	a.Picks = true
+	check(0)
+	execSQL("UPDATE industry_slot_days SET traded=1000,sale_ask=sale_mark*1.5 WHERE type_id=900002")
+	a.Sale = "ask"
+	check(0)
+	a.Sale = "mark"
+	check(1)
+	a.Sale = "ask"
+	execSQL("UPDATE industry_slot_days SET sale_ask=sale_mark WHERE type_id=900002")
+	check(1)
+	a.Picks = false
 	r := check(1)[0]
 	if !r.RKnown || !r.RLiquid || r.RMaterials != 125 || r.RDuration != 3240 || math.Abs(r.RProfit-117.6) > 1e-6 {
 		t.Fatalf("fixed material, EIV or fees: %+v", r)
@@ -60,8 +94,16 @@ func TestIndustryScreenEconomics(t *testing.T) {
 	if owned[0].RItem != 11 || owned[0].RMaterials != 120 || owned[0].RDuration != 2880 || owned[1].RMaterials != 130 || owned[1].RDuration != 3600 {
 		t.Fatal(owned)
 	}
+	a.Pinned = true
+	check(0)
+	if _, err := conn.ExecContext(ctx, "INSERT INTO blueprint_pins(user_id,blueprint_type_id,pinned_at) VALUES($1,900001,now())", user.ID); err != nil {
+		t.Fatal(err)
+	}
+	check(2)
 	a.Account++
 	check(0)
+	a.Pinned = false
+	a.Sourcing = ""
 	a.Owned = false
 	a.Reactions = true
 	a.Me, a.Te = 0, 0

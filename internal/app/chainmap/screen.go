@@ -21,18 +21,18 @@ import (
 
 // Screen holds the common controls and one page of ranked results.
 type Screen struct {
-	Pager                                                               *module.PageNav
-	Levels                                                              []int
-	LevelSet                                                            bool
-	A                                                                   db.ScreenIndustryParams
-	Regions                                                             []module.NamedChoice
-	Facilities, Hulls, Bands, MERigs, TERigs, Sorts, MinISK, Categories module.Options
-	Summary, Fees, Warning, Scope, Path, Region, Stamp, Clear, UsesName string
-	SCI, Tax                                                            float64
-	Level                                                               int
-	Rows                                                                []result
-	Matches                                                             int64
-	Failed                                                              bool
+	Pager                                                                        *module.PageNav
+	Levels                                                                       []int
+	LevelSet                                                                     bool
+	A                                                                            db.ScreenIndustryParams
+	Regions                                                                      []module.NamedChoice
+	Facilities, Hulls, Bands, MERigs, TERigs, Sorts, MinISK, Categories, Sources module.Options
+	Summary, Fees, Warning, Scope, Path, Region, Stamp, Clear, UsesName          string
+	SCI, Tax                                                                     float64
+	Level                                                                        int
+	Rows                                                                         []result
+	Matches                                                                      int64
+	Failed                                                                       bool
 }
 type result struct {
 	db.ScreenIndustryRow
@@ -96,7 +96,13 @@ func Settings(ctx context.Context, deps module.Deps, q url.Values, b Basis, opti
 		hulls = []int64{reactionplan.AthanorTypeID, reactionplan.TataraTypeID}
 	} else {
 		bands = append(bands, module.Option{Value: "high", Label: "Highsec"})
-		a.Owned = a.Account > 0 && q.Get("owned") == "1"
+		a.Pinned = a.Account > 0 && q.Get("owned") == "pinned"
+		a.Owned = a.Account > 0 && (q.Get("owned") == "1" || a.Pinned)
+		sources := module.Options{{Value: "", Label: "Any source"}, {Value: "standard", Label: "Market or invention"}, {Value: "market", Label: "Market only"}, {Value: "invention", Label: "Invention only"}, {Value: "lp", Label: "LP offers"}}
+		if sources.Has(q.Get("source")) {
+			a.Sourcing = q.Get("source")
+		}
+		v.Sources = sources.Pick(a.Sourcing)
 		a.Me = int64(number(q, "me", 5, 10))
 		a.Te = int64(number(q, "te", 10, 20))
 	}
@@ -158,12 +164,21 @@ func Settings(ctx context.Context, deps module.Deps, q url.Values, b Basis, opti
 	}
 	if !b.Reaction {
 		if a.Owned {
-			v.Summary += " · Actual ME/TE"
+			scope := "Owned blueprints"
+			if a.Pinned {
+				scope = "Owned · Pinned"
+			}
+			v.Summary = scope + " · " + v.Summary + " · Actual ME/TE"
 		} else {
-			v.Summary += fmt.Sprintf(" · ME %d / TE %d", a.Me, a.Te)
+			v.Summary = "All blueprints · " + v.Summary + fmt.Sprintf(" · ME %d / TE %d", a.Me, a.Te)
 		}
 	}
 	v.Summary += " · " + b.Skills
+	for _, o := range v.Sources {
+		if o.Selected && o.Value != "" {
+			v.Summary += " · " + o.Label
+		}
+	}
 	v.Fees = fmt.Sprintf("Job fee %.2f%% of estimated item value · Broker %.2f%% · Sales tax %.2f%%", 100*a.JobFee, 100*b.Broker, 100*b.SalesTax)
 	if b.Estimated {
 		v.Fees += " (estimated rates)"
@@ -225,7 +240,7 @@ func (v *Screen) Load(ctx context.Context, deps module.Deps, q url.Values, path 
 		v.Stamp = r.RComputedAt.UTC().Format("Jan 2, 15:04 UTC")
 		item := result{ScreenIndustryRow: r, Href: href(r), Sub: fmt.Sprintf("%d per run", r.RProductQty), Demand: humanize.ISKCompact(r.RTraded)}
 		if !a.Reactions {
-			item.Sub += fmt.Sprintf(" · ME %d / TE %d", r.RActualMe, r.RActualTe)
+			item.Sub += fmt.Sprintf(" · ME %d / TE %d", r.RActualMe, r.RActualTe)
 		}
 		if r.RPilot != "" {
 			item.Sub += " · " + r.RPilot
@@ -244,7 +259,8 @@ func (v *Screen) Load(ctx context.Context, deps module.Deps, q url.Values, path 
 			item.Chain = humanize.ISKCompact(r.RChainDay)
 		}
 		if r.RVolume > 0 {
-			item.Share = fmt.Sprintf("%.1f%% of weekly volume", 100*86400*float64(r.RProductQty)/r.RDuration/(7*r.RVolume))
+			daily := 86400 * float64(r.RProductQty) / r.RDuration
+			item.Share = fmt.Sprintf("%.1f%% of daily volume", 100*daily/r.RVolume)
 		}
 		if r.RSignal != "" {
 			item.Tone = trendKey(r.RSignal)

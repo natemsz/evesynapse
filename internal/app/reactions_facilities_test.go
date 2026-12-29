@@ -5,6 +5,7 @@ import (
 	"html"
 	"math"
 	"strconv"
+	"strings"
 	"testing"
 
 	db "evesynapse/internal/db/sqlc"
@@ -95,13 +96,17 @@ func TestReactionFacilitiesResolve(t *testing.T) {
 	// cost index of the null systems that run reactions (0.042 and
 	// 0.02; the idle floor system is left out).
 	_, body := getAnon(t, app, "/industry/reactions/plan/")
+	if strings.Contains(body, `class="plan-facts"`) {
+		t.Fatal("empty planner shows a refinery above unbonused picks")
+	}
+	_, body = getAnon(t, app, "/industry/reactions/plan/?target=900003")
 	mustContain(t, "reaction planner, signed out", html.UnescapeString(body),
 		"Tatara (Nullsec) · Mat -2.64% · Time -55.8% · SCI 3.10% + Tax 0.00% + 4% SCC",
 		"median Nullsec system with reaction jobs")
 
 	// Signed in: the saved default refinery, a wormhole with the
 	// cost index entered by hand.
-	_, body = getPage(t, app, cookie, "/industry/reactions/plan/")
+	_, body = getPage(t, app, cookie, "/industry/reactions/plan/?target=900003")
 	mustContain(t, "reaction planner, signed in", html.UnescapeString(body),
 		"Tatara (Wormhole) · Mat -2.64% · Time -55.8% · SCI 3.10% + Tax 0.50% + 4% SCC",
 		"SCI: entered by you",

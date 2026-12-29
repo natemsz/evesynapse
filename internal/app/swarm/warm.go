@@ -104,7 +104,9 @@ func (app *Mod) HandleSwarmWarms(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
-	kinds := []string{}
+	// Older peers ignore unrecognized markers. Serving a name on
+	// request does not imply warming it or deferring a local lookup.
+	kinds := []string{structureService}
 	for _, k := range SwarmWarmKinds {
 		if app.Cfg.Warms[k] {
 			kinds = append(kinds, k)
@@ -127,17 +129,22 @@ func (c *SwarmClient) WarmsOf(ctx context.Context, baseURL string) ([]string, er
 
 // SwarmCoverage is what each peer said it warms, and when it said so.
 type SwarmCoverage struct {
-	Mu     sync.Mutex
-	ByPeer map[string]SwarmCover
+	hints     map[string]historyHint
+	pullRound uint64
+	Mu        sync.Mutex
+	ByPeer    map[string]SwarmCover
 	// asked is when a covered miss was first left to the swarm,
 	// by kind/key; the grace runs from it.
 	Asked map[string]time.Time
 }
 
+const structureService = "serves_structure_name"
+
 type SwarmCover struct {
-	BaseURL string
-	Kinds   map[string]bool
-	At      time.Time
+	ServesStructures bool
+	BaseURL          string
+	Kinds            map[string]bool
+	At               time.Time
 }
 
 // SwarmRefreshCoverage asks the approved, trusted peers whose answer
@@ -168,6 +175,9 @@ func (app *Mod) SwarmRefreshCoverage(ctx context.Context, now time.Time) {
 		cover := SwarmCover{BaseURL: p.BaseUrl, Kinds: map[string]bool{}, At: now}
 		if err == nil {
 			for _, k := range kinds {
+				if k == structureService {
+					cover.ServesStructures = true
+				}
 				if ValidSwarmKind(k) {
 					cover.Kinds[k] = true
 				}

@@ -4473,7 +4473,7 @@
     if (!segs.length || !row.isConnected) return;
     var held = document.activeElement, focused = null;
     segs.forEach(function (seg) {
-      if (held && foldedSwitches.get(seg) === held) focused = seg;
+      if (held && (foldedSwitches.get(seg) === held || seg.contains(held))) focused = seg;
       unfoldSwitch(seg);
     });
     row.classList.add('seg-fitting');
@@ -4496,7 +4496,9 @@
       }))) > room + 1) foldSwitch(left.pop());
     }
     row.classList.remove('seg-fitting');
-    if (focused) {
+    // Focus follows a switch into its list and back out. In a switch
+    // that stays a switch it has not moved.
+    if (focused && !(focused.contains(held) && !focused.classList.contains('is-folded'))) {
       var back = focused.classList.contains('is-folded') ? foldedSwitches.get(focused) : switchItems(focused).filter(switchItemOn)[0];
       if (back) back.focus({ preventScroll: true });
     }

@@ -2691,9 +2691,9 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
 /* The Overview bar: a quiet strip above the grid. Arranging lives
    behind one settings menu, always to hand and never in the way. */
 .home-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: flex-end; margin: -0.4rem 0 0.8rem; }
-/* The hint takes what room is left and wraps its own text, so the
-   controls beside it stay on one row. */
-.home-bar-note { flex: 1 1 14rem; min-width: 0; margin: 0 auto 0 0; color: var(--muted); }
+/* The hint stands beside the controls where there is room to read it,
+   and on a row of its own above them where there is not. */
+.home-bar-note { flex: 1 1 36rem; min-width: 0; margin: 0 auto 0 0; color: var(--muted); }
 /* Every control on the bar stands exactly one control high, whatever
    it is (a link, a menu summary, the status pill). */
 .home-bar > .btn, .home-bar > .menu-pop > summary.btn, .home-bar > .esi-pill {
@@ -2826,8 +2826,10 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
      dot-only (the dot carries the status, the pill's title still
      carries the words), the Overview summary drops its word and
      keeps its gear (its aria-label is already set), and "Link
-     another character" keeps its full text. */
-  .home-bar { flex-wrap: nowrap; gap: 0.35rem; }
+     another character" keeps its full text. Arranging adds the hint
+     and its buttons, which take the rows they need. */
+  .home-bar { gap: 0.35rem; }
+  .home-bar:not(:has(> .home-bar-note)) { flex-wrap: nowrap; }
   .home-bar .esi-pill { gap: 0; padding: 0 0.55rem; }
   .home-bar .esi-pill .esi-label { display: none; }
   .home-bar .home-settings > summary > span { display: none; }

@@ -7,10 +7,6 @@
 
 <div class="l-page ap">
 {{with .Appraise}}
-<div class="l-head ap-head">
-  <p class="ap-intro prose">Paste a list of items (a fit, a cargo scan, an asset window, a loot haul) and every line is priced from our swept market order books, contract-history and xgoboost models (for blueprints, abyssal modules, and rarely traded hulls), and stored estimates, never the in-game guide average. Each price says where it came from and when it was current. Lines that cannot be priced say so; nothing is filled in with a guess. Up to 1,000 lines at a time.</p>
-</div>
-
 {{if .Result}}
 <div class="l-seg ap-switch" role="tablist" aria-label="Appraisal views" data-ap-switch hidden>
   <button type="button" role="tab" data-ap-view-btn="input" aria-selected="false">1. Paste Input</button>

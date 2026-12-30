@@ -5,11 +5,6 @@
    list closes the page. Money figures share one numeral face and
    never wrap mid-figure. No glows: the framework's solid
    .l-panel blocks, buttons and segmented control carry the page. */
-.ap-head {
-  display: flex; align-items: flex-end; justify-content: space-between;
-  gap: 1rem; flex-wrap: wrap;
-}
-.ap-intro { margin: 0; max-width: 62rem; }
 .ap-bench {
   display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 11fr);
   gap: 1.2rem; align-items: start;

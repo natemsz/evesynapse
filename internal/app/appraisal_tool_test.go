@@ -572,7 +572,7 @@ func TestAppraisalToolPageAndBadShare(t *testing.T) {
 		// basis controls with percent presets.
 		"What you can paste", `data-ap-sample="haul"`,
 		"One item per line", "Or paste straight from the game", "Whole fits",
-		"never the in-game guide average", "reported unpriced rather than guessed",
+		"reported unpriced rather than guessed",
 		"Optional: Exclude items", "Valuation hub", "Percent modifier",
 		`data-ap-pct="90"`, "Quantity multiplier", "Appraise paste")
 	// Appraisal lives under Tools: its tab strip is the Tools

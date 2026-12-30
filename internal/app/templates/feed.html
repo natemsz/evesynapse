@@ -19,8 +19,8 @@
       <div class="filter-fields" id="feed-fields" data-narrow="sheet" data-sheet-title="Filters" data-sheet-count="{{len .Active}}">
         {{template "filter-rows" .Filters}}
         <label><span class="field-label">Another system</span><span class="searchwrap"><input type="search" name="add" value="{{.Pick.Unknown}}" placeholder="e.g. 1DQ1-A" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="feed-systems" aria-autocomplete="list" data-suggest="/industry/pi/systems" data-suggest-go="add"><ul class="suggest" id="feed-systems" role="listbox" hidden></ul></span></label>
-        <button type="submit" class="btn">Show reports</button>
-        <div class="sheet-foot sheet-only">{{if .Active}}<a class="btn btn-quiet" href="{{.ClearURL}}">Clear filters</a>{{end}}<button class="btn" type="submit">Show reports</button></div>
+        <button type="submit" class="btn btn-main">Show reports</button>
+        <div class="sheet-foot sheet-only">{{if .Active}}<a class="btn btn-quiet" href="{{.ClearURL}}">Clear filters</a>{{end}}<button class="btn btn-main" type="submit">Show reports</button></div>
       </div>
     </form>
   </div>

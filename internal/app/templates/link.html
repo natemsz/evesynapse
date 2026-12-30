@@ -34,7 +34,7 @@
       </label>
       {{end}}
     </div>
-    <p class="lk-actions"><button class="btn" type="submit">Continue</button> <a href="?cards=1&amp;pick=all{{if .Character}}&amp;character={{.Character}}{{end}}" data-select-all>Select all</a></p>
+    <p class="lk-actions"><button class="btn btn-main" type="submit">Continue</button> <a href="?cards=1&amp;pick=all{{if .Character}}&amp;character={{.Character}}{{end}}" data-select-all>Select all</a></p>
   </form>
 </section>
 {{else if eq .Step "theme"}}
@@ -64,7 +64,7 @@
       </label>
       {{end}}
     </div>
-    <p class="lk-actions"><button class="btn" type="submit">Continue</button> <a href="{{.StepBack}}">Go back</a></p>
+    <p class="lk-actions"><button class="btn btn-main" type="submit">Continue</button> <a href="{{.StepBack}}">Go back</a></p>
   </form>
 </section>
 {{else if eq .Step "axon"}}
@@ -77,7 +77,7 @@
     <input type="hidden" name="submitted" value="1">
     {{range .Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">
     {{end}}
-    <p class="lk-actions"><button class="btn" type="submit">Complete sign up</button> <a href="{{.StepBack}}">Go back</a></p>
+    <p class="lk-actions"><button class="btn btn-main" type="submit">Complete sign up</button> <a href="{{.StepBack}}">Go back</a></p>
   </form>
 </section>
 {{else}}
@@ -123,7 +123,7 @@
     {{end}}
 
     <p class="lk-actions" id="lk-actions">
-      <button class="btn" type="submit">{{if .Signup}}Continue{{else}}Link character{{end}}</button>
+      <button class="btn btn-main" type="submit">{{if .Signup}}Continue{{else}}Link character{{end}}</button>
       <a href="{{.Back}}">Go back</a>
       <a href="{{.Full}}#lk-actions" data-tick-all>Tick every permission</a>
     </p>

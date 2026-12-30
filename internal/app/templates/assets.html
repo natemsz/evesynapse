@@ -28,7 +28,7 @@
   <div class="searchwrap">
     <input type="search" id="assets-q" name="q" value="{{.FormQuery}}" placeholder="Search items, ships, containers..." autocomplete="off" aria-label="Find an item {{if .Reader}}of this corporation{{else}}on your characters{{end}}">
   </div>
-  <button type="submit" class="btn">Search</button>
+  <button type="submit" class="btn btn-main">Search</button>
   <a href="{{.Home}}" class="amx-clear{{if not .Search}} is-off{{end}}"{{if not .Search}} aria-hidden="true" tabindex="-1"{{end}}>Clear search</a>
   {{with .Reader}}<input type="hidden" name="character" value="{{.}}">{{end}}
   <input type="hidden" name="tab" value="{{.FormTab}}">

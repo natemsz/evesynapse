@@ -40,7 +40,7 @@
     {{if $ab}}<button type="button" class="btn btn-quiet filter-toggle cs-spec-go" data-sheet-open="cs-more" data-drawer-go="abyssal" hidden>Abyssal <span class="cs-count">{{$ab}}</span></button>{{end}}
     {{if $bp}}<button type="button" class="btn btn-quiet filter-toggle cs-spec-go" data-sheet-open="cs-more" data-drawer-go="blueprints" hidden>Blueprints <span class="cs-count">{{$bp}}</span></button>{{end}}
     {{if $co}}<button type="button" class="btn btn-quiet filter-toggle cs-spec-go" data-sheet-open="cs-more" data-drawer-go="couriers" hidden>Couriers <span class="cs-count">{{$co}}</span></button>{{end}}
-    <button class="btn cs-searchbar-go" type="submit">Search</button>
+    <button class="btn btn-main cs-searchbar-go" type="submit">Search</button>
   </div>
 
   <div class="l-panes cs-panes">
@@ -158,13 +158,10 @@
       <summary><h3>Regions</h3></summary>
       <div class="cs-group-body">
         <span class="fchips"><button class="fchip" type="button" data-region-quick="jita">Jita</button><button class="fchip" type="button" data-region-quick="hubs">Hubs</button><button class="fchip" type="button" data-region-quick="all">All</button></span>
-      <details class="cs-region-details">
-        <summary class="as-select" data-region-sum>{{$some := false}}{{range $s.Regions}}{{if .Selected}}{{$some = true}}{{end}}{{end}}{{if $some}}Select regions{{else}}All regions{{end}}</summary>
-        <div class="cs-region-pop">
-          <input type="search" class="cs-region-search" placeholder="Search regions…" aria-label="Search regions">
-          {{range $s.Regions}}<label class="cs-region-row"><input type="checkbox" name="region" value="{{.ID}}" class="cs-region-cb" data-region-name="{{.Name}}"{{if .Selected}} checked{{end}}> <span>{{.Name}}</span></label>{{end}}
-        </div>
-      </details>
+      <div class="cs-region-pop">
+        <input type="search" class="cs-region-search" placeholder="Search regions…" aria-label="Search regions">
+        {{range $s.Regions}}<label class="cs-region-row"><input type="checkbox" name="region" value="{{.ID}}" class="cs-region-cb" data-region-name="{{.Name}}"{{if .Selected}} checked{{end}}> <span>{{.Name}}</span></label>{{end}}
+      </div>
       <div class="fchips" id="cs-region-chips"></div>
       <label class="cs-field cs-field-flow">Station, structure or system
         <input type="text" name="place" value="{{$s.Echo.place}}" placeholder="e.g. Jita IV - Moon 4, Perimeter, Amarr…"></label>
@@ -223,7 +220,7 @@
     </details>
     <div class="cs-rail-foot"><button class="btn" type="submit">Apply filters</button></div>
   </div>
-  <div class="sheet-foot sheet-only"><a class="btn btn-quiet" href="/contracts/search/">Clear filters</a><button class="btn" type="submit">Show results</button></div>
+  <div class="sheet-foot sheet-only"><a class="btn btn-quiet" href="/contracts/search/">Clear filters</a><button class="btn btn-main" type="submit">Show results</button></div>
   </div>
 
 <section class="l-pane l-pane--main cs-results" id="cs-results" aria-label="Results">

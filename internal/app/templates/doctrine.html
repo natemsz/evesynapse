@@ -7,7 +7,7 @@
 <div class="l-head">
   <h2 class="l-head-title">{{.Name}}</h2>
   <p class="l-head-sum">{{if .Member}}<a href="/doctrines/?owner={{.OwnerKey}}">Doctrines</a> · {{end}}{{.Owner}}{{if .Category}} · {{if .Member}}<a href="/doctrines/?owner={{.OwnerKey}}&amp;category={{.Category}}">{{.Category}}</a>{{else}}{{.Category}}{{end}}{{end}} · {{len .Fits}} {{if eq (len .Fits) 1}}fit{{else}}fits{{end}}{{if .Public}} <span class="badge">Anyone with the link</span>{{end}}</p>
-  {{with .ShareURL}}<div class="l-head-act"><button type="button" class="btn btn-quiet" data-copy data-copy-text="{{.}}">Copy share link</button></div>{{end}}
+  {{with .ShareURL}}<div class="l-head-act"><button type="button" class="btn btn-quiet" data-copy data-copy-text="{{.}}">{{template "share-ico"}}<span>Copy share link</span></button></div>{{end}}
 </div>
 {{if .Tags}}<p class="tag-row">{{range .Tags}}{{if $.Doctrine.Member}}<a href="/doctrines/?owner={{$.Doctrine.OwnerKey}}&amp;tag={{.}}">#{{.}}</a>{{else}}#{{.}}{{end}} {{end}}</p>{{end}}
 {{if .Description}}<p class="co-lede op-description">{{.Description}}</p>{{end}}

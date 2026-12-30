@@ -757,14 +757,32 @@ var FitTipUI = (function () {
   function iconOf(ev) {
     return ev.target && ev.target.closest ? ev.target.closest(".req-icon, [data-tip-hover]") : null;
   }
+  var lastTouch = 0;
+  var handledTouchTip = 0;
   function coarsePointer() {
     return !!(window.matchMedia && window.matchMedia("(hover: none)").matches);
   }
+  function isTouchInput(ev) {
+    return ev && (ev.pointerType === "touch" || ev.pointerType === "pen");
+  }
+  document.addEventListener("pointerdown", function (ev) {
+    if (isTouchInput(ev)) lastTouch = Date.now();
+  }, true);
+  document.addEventListener("pointerup", function (ev) {
+    if (!isTouchInput(ev)) return;
+    lastTouch = Date.now();
+    var el = iconOf(ev);
+    if (el && el.hasAttribute("data-tip-hover") && !(el.closest && el.closest("a[href]"))) {
+      handledTouchTip = Date.now();
+      if (hoverEl === el && tipEl) { closeTip(); return; }
+      showTip(el, { x: ev.clientX, y: ev.clientY });
+    }
+  });
   document.addEventListener("mouseover", function (ev) {
-    // A touch tap synthesizes a mouseover first; on coarse
-    // pointers the click below is the opener instead, so the
-    // first tap can pin the tooltip rather than navigate.
-    if (coarsePointer()) return;
+    // A touch tap synthesizes a mouseover first; on coarse or recent
+    // touch pointers, pointerup/click is the opener instead, so the
+    // first tap pins the tooltip rather than opening and closing it.
+    if (coarsePointer() || Date.now() - lastTouch < 700) return;
     var el = iconOf(ev);
     if (el) {
       if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
@@ -806,14 +824,13 @@ var FitTipUI = (function () {
     }
   });
   document.addEventListener("click", function (ev) {
+    if (Date.now() - handledTouchTip < 500) return;
     var el = iconOf(ev);
     if (el && el.hasAttribute("data-tip-hover")) {
       if (el.closest && el.closest("a[href]")) { closeTip(); return; }
       if (hoverEl === el && tipEl) { closeTip(); return; }
-      if (coarsePointer()) {
-        ev.preventDefault();
-        showTip(el, { x: ev.clientX, y: ev.clientY });
-      }
+      ev.preventDefault();
+      showTip(el, { x: ev.clientX, y: ev.clientY });
       return;
     }
     if (el) {

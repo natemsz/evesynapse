@@ -6,10 +6,9 @@
 .cs-form input[type="checkbox"],
 .cs-form input[type="range"] { accent-color: var(--accent); }
 
-/* Quick hunts: filled chips, each with its glyph. A family of contracts
+/* Quick hunts: quiet buttons, each with its glyph. A family of contracts
    keeps one hue on its hunt and on its filter tab. */
-.cs-hunts > .fchip { gap: 0.4rem; padding: 0 0.7rem; background: var(--row-alt); font-size: var(--fs-xs); letter-spacing: 0.07em; }
-.cs-hunts > .fchip svg { width: 0.85rem; height: 0.85rem; }
+.cs-hunts > .btn svg { width: 0.85rem; height: 0.85rem; }
 .hunt-flame svg { color: var(--icon-ember); }
 .hunt-abyss svg, .cs-tab[data-drawer-tab="abyssal"] svg { color: var(--icon-abyss); }
 .hunt-bp svg, .cs-tab[data-drawer-tab="blueprints"] svg { color: var(--gold); }

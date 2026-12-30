@@ -760,6 +760,7 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--hairl
 .l-train { margin: 0 0 var(--space-4); }
 .l-train:last-child { margin-bottom: 0; }
 .l-train > svg { display: block; width: 100%; height: 0.9rem; border-radius: var(--r-xs); background: var(--surface-inset); overflow: hidden; }
+@media (pointer: coarse) { .l-train > svg { height: 1.5rem; } }
 .l-train .now { --seg: var(--info); }
 .l-train .queued { --seg: var(--level-queued); }
 .l-train .planned { --seg: color-mix(in srgb, var(--accent) 78%, var(--gold)); }

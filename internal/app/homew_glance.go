@@ -314,7 +314,7 @@ func glanceEscrow(ctx context.Context, g *glanceBuild) glanceTile {
 }
 
 func glanceTraining(_ context.Context, g *glanceBuild) glanceTile {
-	t := glanceTile{Href: "/characters/"}
+	t := glanceTile{Href: "/character/"}
 	pilots, training := 0, 0
 	for _, b := range g.in.Bundles {
 		if !b.queueKnown {

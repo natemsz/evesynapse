@@ -1324,19 +1324,19 @@ SELECT
     s.sold_at,
     COALESCE(s.sold_provenance, '')::text AS sold_provenance,
     s.sale_probe_status,
-    (s.contract_type = 'auction' AND s.depart_kind = 'expired' AND COALESCE(s.top_bid, 0) > 0 AND COALESCE(s.bid_count, 0) > 0)::bool AS auction_sold,
+    COALESCE(s.contract_type = 'auction' AND s.depart_kind = 'expired' AND COALESCE(s.top_bid, 0) > 0 AND COALESCE(s.bid_count, 0) > 0, false)::bool AS auction_sold,
     s.first_seen_at, s.last_seen_at, s.date_expired,
     b.group_name,
     s.issuer_id, s.abyssal_lines, s.wanted_lines, s.other_lines,
     s.other_unpriced, s.other_value,
-    (s.contract_type = 'item_exchange' AND s.depart_kind = 'vanished' AND s.sold_at IS NULL AND EXISTS (
+    COALESCE(s.contract_type = 'item_exchange' AND s.depart_kind = 'vanished' AND s.sold_at IS NULL AND EXISTS (
         SELECT 1 FROM abyssal_sightings r
         WHERE r.item_id = s.item_id
           AND r.contract_id <> s.contract_id
           AND r.first_seen_at >= s.first_seen_at
           AND r.price > 0
           AND r.price < s.price
-    ))::bool AS relisted_cheaper
+    ), false)::bool AS relisted_cheaper
 FROM best_sighting b
 JOIN abyssal_items a ON a.item_id = b.item_id
 JOIN abyssal_sightings s ON s.item_id = b.item_id AND s.contract_id = b.contract_id

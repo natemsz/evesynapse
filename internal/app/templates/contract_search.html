@@ -173,14 +173,14 @@
     <details class="l-group" open>
       <summary><h3>Item</h3></summary>
       <div class="cs-group-body">
-      <label class="cs-field">Item family
+      <label class="cs-field">Item category
         <select name="item_family" data-item-family>
-          <option value="">All families</option>
+          <option value="">All categories</option>
           {{range $s.ItemFamilies}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}
         </select></label>
-      <label class="cs-field">Item type
+      <label class="cs-field">Item group
         <select name="item_group" data-item-group>
-          <option value="">All types</option>
+          <option value="">All groups</option>
           {{range $s.ItemGroups}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}
         </select></label>
       <div class="cs-duo">
@@ -286,7 +286,7 @@
   <div class="l-pane-bar"><a class="l-back" data-l-step="out" href="{{.CloseHref}}">Results</a><a class="l-close" href="{{.CloseHref}}" aria-label="Close contract">&#10005;</a></div>
 {{template "contract-cards" .}}
 </aside>
-<a class="l-scrim" href="{{.CloseHref}}" aria-label="Close contract" tabindex="-1"></a>
+<a class="l-scrim cs-scrim" href="{{.CloseHref}}" aria-label="Close contract" tabindex="-1"></a>
 {{end}}
 {{define "contractpanel"}}{{with .ContractPanel}}{{template "contractinsp" .}}{{end}}{{end}}
 

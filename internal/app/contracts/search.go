@@ -1366,14 +1366,14 @@ func (app *mod) buildSearchFurniture(view *searchView, f searchFilters, q url.Va
 		}
 		// Removing the family keeps the group: the group
 		// alone still names its lines.
-		add("Item family: "+name, map[string]string{"item_family": ""})
+		add("Item category: "+name, map[string]string{"item_family": ""})
 	}
 	if f.ItemGroupID > 0 {
 		name := optionName(view.ItemGroups, f.ItemGroupID)
 		if name == "" {
 			name = fmt.Sprintf("Group #%d", f.ItemGroupID)
 		}
-		add("Item type: "+name, map[string]string{"item_group": ""})
+		add("Item group: "+name, map[string]string{"item_group": ""})
 	}
 	if f.QtyMin >= 0 {
 		add("Qty ≥ "+esi.FormatInt(f.QtyMin), map[string]string{"qty_min": ""})

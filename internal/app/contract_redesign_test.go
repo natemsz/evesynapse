@@ -191,8 +191,8 @@ func TestContractSearchStructure(t *testing.T) {
 	// the rail, and the console carries the shared
 	// inspector's depth and over-the-list placement.
 	mustContain(t, "item group", body,
-		`<h3>Item</h3>`, `<option value="">All families</option>`,
-		`<option value="">All types</option>`, "Min quantity", "Max quantity",
+		`<h3>Item</h3>`, `<option value="">All categories</option>`,
+		`<option value="">All groups</option>`, "Min quantity", "Max quantity",
 		`data-depth="1" data-insp="over"`)
 	if i, j := strings.Index(body, "<h3>Item</h3>"), strings.Index(body, "<h3>Price / Reward</h3>"); i < 0 || j < 0 || i > j {
 		t.Error("the Item group should stand above Price / Reward")
@@ -687,7 +687,7 @@ func TestContractSearchItemFilters(t *testing.T) {
 	_, body := getAnon(t, app, "/contracts/search/?item_family=4")
 	mustContain(t, "family material", body, "Cheap Tritanium", "Swap Meet",
 		`<option value="4" selected>Material</option>`,
-		"Item family: Material")
+		"Item category: Material")
 	for _, banned := range []string{"Original For Sale", "Copy For Sale", "Move My Stuff"} {
 		if strings.Contains(body, banned) {
 			t.Errorf("item_family=4 matched %q", banned)
@@ -713,7 +713,7 @@ func TestContractSearchItemFilters(t *testing.T) {
 		t.Error("item_family=9 matched a mineral contract")
 	}
 	_, body = getAnon(t, app, "/contracts/search/?item_group=105")
-	mustContain(t, "group blueprint", body, "Original For Sale", "Item type: Blueprint",
+	mustContain(t, "group blueprint", body, "Original For Sale", "Item group: Blueprint",
 		`<option value="105" selected>Blueprint</option>`)
 
 	// Family and group must hold on the same line: a mineral

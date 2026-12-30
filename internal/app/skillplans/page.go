@@ -185,11 +185,13 @@ func buildTimeline(out skillplan.Outcome, now time.Time, rows []skillPlanRow, to
 		share := queue.Seconds() / (queue.Seconds() + out.TotalSecond) * module.TrainingBarWidth
 		at = min(max(share, queueWidthMin), queueWidthMax)
 		key, title := "Current queue, "+humanize.Duration(queue), "Current queue, "+humanize.Duration(queue)+", ends "+ends+humanize.Moment(out.StartsAt)
+		queueSub := "Queued"
 		if share > queueWidthMax {
 			bar.CutAt(at / 2)
 			key, title = key+" (drawn shorter)", title+". Drawn shorter than it is"
+			queueSub = "Drawn shorter than it is"
 		}
-		bar.Segment(module.TrainingQueued, 0, at, title)
+		bar.SegmentTip(module.TrainingQueued, 0, at, title, "Current queue", queueSub, "Duration|"+humanize.Duration(queue)+";Ends|"+ends+humanize.Moment(out.StartsAt))
 		bar.Key(module.TrainingQueued, key)
 	}
 	bar.Key(module.TrainingPlanned, "This plan, "+total)
@@ -200,10 +202,19 @@ func buildTimeline(out skillplan.Outcome, now time.Time, rows []skillPlanRow, to
 	prereqs := false
 	for i, st := range out.Steps {
 		kind, w := module.TrainingPlanned, st.Seconds/out.TotalSecond*width
+		sub := "In this plan"
 		if !rows[i].Direct {
 			kind, prereqs = module.TrainingPrereq, true
+			sub = "Prerequisite"
+			if rows[i].NeededBy != "" {
+				sub = "Prerequisite " + rows[i].NeededBy
+			}
 		}
-		bar.Segment(kind, at, w, fmt.Sprintf("%s to %s, %s", rows[i].Skill, rows[i].To, rows[i].Time))
+		lines := "Duration|" + rows[i].Time
+		if rows[i].Finish != "" {
+			lines += ";Finishes|" + rows[i].Finish
+		}
+		bar.SegmentTip(kind, at, w, fmt.Sprintf("%s to %s, %s", rows[i].Skill, rows[i].To, rows[i].Time), rows[i].Skill+" "+rows[i].To, sub, lines)
 		at += w
 	}
 	if prereqs {

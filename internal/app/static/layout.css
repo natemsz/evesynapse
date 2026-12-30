@@ -764,8 +764,17 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--hairl
 .l-train .queued { --seg: var(--level-queued); }
 .l-train .planned { --seg: color-mix(in srgb, var(--accent) 78%, var(--gold)); }
 .l-train .prereq { --seg: color-mix(in srgb, var(--accent) 34%, var(--surface-inset)); }
+.l-train:not(:has(.chart-legend)) rect:nth-child(6n+1) { --seg: var(--info); }
+.l-train:not(:has(.chart-legend)) rect:nth-child(6n+2) { --seg: var(--pie-0); }
+.l-train:not(:has(.chart-legend)) rect:nth-child(6n+3) { --seg: var(--pie-4); }
+.l-train:not(:has(.chart-legend)) rect:nth-child(6n+4) { --seg: var(--pie-1); }
+.l-train:not(:has(.chart-legend)) rect:nth-child(6n+5) { --seg: var(--pie-2); }
+.l-train:not(:has(.chart-legend)) rect:nth-child(6n+6) { --seg: var(--pie-5); }
 .l-train rect { fill: var(--seg); stroke: var(--surface-pane); stroke-width: 2px; vector-effect: non-scaling-stroke; }
-.l-train rect:is(.planned, .prereq):hover { fill: var(--gold); }
+.l-train rect[data-tip-hover] { cursor: pointer; }
+.l-train rect.planned:nth-child(even) { fill: color-mix(in oklab, var(--seg) 82%, white); }
+.l-train rect.prereq:nth-child(even) { fill: color-mix(in oklab, var(--seg) 84%, white); }
+.l-train rect:is(:hover, .is-tip) { fill: var(--gold); }
 .l-train path { stroke: var(--surface-pane); stroke-width: 5px; vector-effect: non-scaling-stroke; }
 .l-train .legend-swatch { background: var(--seg); }
 .l-train .chart-legend { margin: var(--space-2) 0 0; }

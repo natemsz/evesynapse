@@ -774,7 +774,7 @@
   /* Over the list (layout.css): the pane and its scrim cover
      the spec box and the results together, both rows. */
   @container console (46rem <= width < 120rem) {
-    & .cs-form[data-insp="over"] .l-panes > :is(.cs-insp, .l-scrim) { grid-area: 1 / 2 / span 2; }
+    & .cs-form[data-insp="over"] .l-panes > :is(.cs-insp, .cs-scrim) { grid-area: 1 / 2 / span 2; }
   }
   /* One pane at the reader's depth: the inspector alone,
      the search bar and spec box out of its way. */

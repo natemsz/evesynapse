@@ -1,68 +1,99 @@
-{{/* The contract appraisal cards (contracts/search.go panelView):
-     the line-by-line appraisal card, then one mutaplasmid card per
-     abyssal line -- or, with no abyssal line, the deal summary. The
-     search drawer renders them compact; the contract page renders
-     them Full (every roll, the estimate's words, and no summary
-     card: the page's own head carries the figures). One markup for
-     both, so they never drift apart. */}}
+{{/* The contract appraisal cards (contracts/search.go panelView).
+     The inspector over the search list renders the head, the
+     actions, the deal summary, the line appraisal and one
+     mutaplasmid card per abyssal line. The contract page
+     renders the telemetry cards alone, Full, under its own
+     head and item list. One markup for both, so they never
+     drift apart. */}}
 {{define "contract-cards"}}{{$p := .}}
+  {{if .Inspector}}
+  <div class="insp-head cs-insp-head">
+    <div class="insp-titles">
+      <h3>{{if .Title}}{{.Title}}{{else}}{{.TypeLabel}} contract{{end}}</h3>
+      <p class="ai-from">ID: {{.ContractID}} · Issued by {{.IssuerText}}</p>
+    </div>
+  </div>
+  <div class="cd-actions abm-insp-act">
+    <a class="btn" href="/contracts/search/{{.ContractID}}/">Full contract page</a>
+    <button type="button" class="btn btn-quiet cs-copy" data-copied-label="Copied Link!" data-copy data-copy-text="{{.CopyText}}">⧉ Copy Contract Link</button>
+  </div>
+  {{end}}
+  <div class="cs-pgrid">
+    {{if not .Full}}{{template "contract-summary" .}}{{end}}
     <div class="cs-dcard">
       <div class="cs-dhead">
         <span class="cs-dhead-t">Contract Line Appraisal{{if .SourceLabel}} ({{.SourceLabel}}){{end}}</span>
-        <span class="cs-dhead-id">ID: {{.ContractID}} • Issued by {{.IssuerText}}</span>
+        {{if not .Inspector}}<span class="cs-dhead-id">ID: {{.ContractID}} • Issued by {{.IssuerText}}</span>{{end}}
       </div>
       {{if .StateNote}}<p class="cs-dnote">{{.StateNote}}</p>{{end}}
       {{range .Lines}}
-      <div class="cs-aline{{if .Matched}} matched{{end}}">
-        <span class="cs-aline-l">{{if eq .Side "Wanted"}}<span class="cs-gchip want">Wants</span>{{else if .Group}}<span class="cs-gchip">{{.Group}}</span>{{end}} {{if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}{{itemLink .TypeID .Name}}{{end}}{{if .BPNote}} <span class="cs-gchip">{{.BPNote}}</span>{{end}}{{if and .RollTag .AbItemID}} <button type="button" class="cs-rolltag" data-ab-pick="{{.AbItemID}}" aria-controls="cs-tel-{{$p.ContractID}}-{{.AbItemID}}" aria-pressed="false">[{{.RollTag}}]</button>{{else if .RollTag}} [{{.RollTag}}]{{end}}&nbsp;<span class="cs-aq">×{{.Qty}}</span></span>
+      <div class="cs-aline{{if .Matched}} matched{{end}}{{if eq .Side "Wanted"}} want{{end}}">
+        <span class="cs-aq">×{{.QtyText}}</span>
+        <span class="cs-aline-l">
+          <span class="cs-aline-name">{{if eq .Side "Wanted"}}<span class="cs-gchip want">Wants</span> {{end}}{{if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}{{itemLink .TypeID .Name}}{{end}}</span>
+          {{if or .BPNote .RollTag}}<span class="cs-aline-tags">{{with .BPNote}}<span class="cs-gchip">{{.}}</span>{{end}}{{if and .RollTag .AbItemID}}<button type="button" class="cs-rolltag" data-ab-pick="{{.AbItemID}}" aria-controls="cs-tel-{{$p.ContractID}}-{{.AbItemID}}" aria-pressed="false">[{{.RollTag}}]</button>{{else if .RollTag}}<span class="cs-gchip">{{.RollTag}}</span>{{end}}</span>{{end}}
+        </span>
         <span class="cs-tp{{if .BasisAmber}} un{{end}}">{{if .AbTier}}{{template "abyssal-howto" .BasisText}}{{else}}{{.BasisText}}{{end}}{{if .BasisNote}}<span class="cs-tnote">{{.BasisNote}}</span>{{end}}</span>
       </div>
       {{end}}
     </div>
     {{template "contract-telemetry" .}}
+  </div>
 {{end}}
 
-{{/* The cards after the line appraisal: one mutaplasmid card per
-     abyssal line, or in the drawer the deal summary. The contract
-     page draws its own item list and then these. */}}
-{{define "contract-telemetry"}}{{$p := .}}
-    {{if .Telemetry}}
-    {{range .Telemetry}}
-    <div class="cs-dcard cs-tel" id="cs-tel-{{$p.ContractID}}-{{.ItemID}}" data-ab-tel="{{.ItemID}}">
-      <div class="cs-dhead">
-        <span class="cs-dhead-t">Mutaplasmid Attributes</span>
-        {{if .EstRange}}<span class="cs-dhead-id">Est Range: {{.EstRange}}</span>{{end}}
-      </div>
-      {{if gt (len $p.Telemetry) 1}}<p class="cs-tel-name">{{.Name}}{{if .RollTag}} · {{.RollTag}}{{end}}</p>{{end}}
-      {{template "ui-rolls" .Rolls}}
-      {{if .Full}}{{with .Panel}}
-      <div class="cd-abnotes">
-        <p class="cd-abfrom">Mutated from {{itemLink .SourceTypeID .SourceName}} with {{itemLink .MutatorTypeID .MutatorName}}.</p>
-        {{with .Rolled}}{{template "ui-rolls" .DerivedView}}{{end}}
-        {{if .HasScore}}<p class="cd-abscore">Roll score <strong>{{.ScoreText}}</strong></p>{{end}}
-        {{if .HasEstimate}}<p class="cd-abest">{{template "abyssal-howto" "Our estimate"}}: <strong>{{.Estimate}} ISK</strong>{{if .HasRange}}<span class="muted"> · likely {{.EstLow}} – {{.EstHigh}} ISK</span>{{end}}{{if .BasisLabel}}<span class="cd-abbasis">{{.BasisLabel}}</span>{{end}}</p>{{end}}
-        {{if .NoEstimate}}<p class="muted">{{.NoEstimate}}</p>{{end}}
-        {{if .CapNote}}<p class="cd-abcap">{{.CapNote}}</p>{{end}}
-        {{if .Recreation}}<p class="muted">{{.Recreation}}</p>{{end}}
-        {{template "abyssal-model-stats" .ModelStats}}
-        {{if .ContextPrice}}<p class="muted">The unmutated module prices at {{.ContextPrice}} ISK ({{.ContextTier}}), shown for context.</p>{{end}}
-        {{if .ScoredNote}}<p class="muted">{{.ScoredNote}}.</p>{{end}}
-      </div>
-      {{end}}{{end}}
-      {{if .ItemID}}<div class="cs-tel-id"><span>Item ID <code>{{.ItemID}}</code> · <a href="/items/abyssal/{{.ItemID}}/">Item page</a></span><button type="button" class="btn small cs-copy" data-copied-label="Copied" data-copy data-copy-text="{{.ItemID}}" aria-label="Copy item ID {{.ItemID}}">⧉ Copy ID</button></div>{{end}}
-      {{if not $p.Full}}<div class="cs-dfoot"><div class="cs-dfoot-in"><a class="cs-dfoot-full" href="/contracts/search/{{$p.ContractID}}/">Full contract page →</a>
-        <button type="button" class="btn small cs-copy" data-copied-label="Copied Link!" data-copy data-copy-text="{{$p.CopyText}}">⧉ Copy Contract Link</button></div></div>{{end}}
-    </div>
-    {{end}}
-    {{else if not .Full}}
+{{/* The deal execution summary: the ask (or a courier's
+     reward) against the cost to buy (or the collateral), the
+     estimated value and the spread. The inspector's card;
+     the contract page's head carries the same figures. */}}
+{{define "contract-summary"}}
     <div class="cs-dcard">
       <div class="cs-dhead"><span class="cs-dhead-t">Deal Execution Summary</span></div>
       <div class="cs-srow"><span class="cs-sk">{{if .Courier}}Reward:{{else}}Asking Price:{{end}}</span><span class="cs-sv"{{if .SumAskingTitle}} title="{{.SumAskingTitle}}"{{end}}>{{.SumAsking}}</span></div>
       {{if .SumValue}}<div class="cs-srow"><span class="cs-sk">{{if .Courier}}Collateral:{{else}}Cost to buy:{{end}}</span><span class="cs-sv"{{if .SumValueTitle}} title="{{.SumValueTitle}}"{{end}}>{{.SumValue}}</span></div>{{end}}
       {{if .SumEstValue}}<div class="cs-srow"><span class="cs-sk">Estimated value:</span><span class="cs-sv"{{if .SumEstValueTitle}} title="{{.SumEstValueTitle}}"{{end}}>{{.SumEstValue}}</span></div>{{end}}
       {{if .SumSpread}}<div class="cs-srow sp{{if .SumSpreadNeg}} neg{{end}}"><span class="cs-sk">Spread vs cost to buy:</span><span class="cs-sv"{{if .SumSpreadTitle}} title="{{.SumSpreadTitle}}"{{end}}>{{.SumSpread}}</span></div>{{end}}
-      <div class="cs-dfoot"><div class="cs-dfoot-in"><a class="cs-dfoot-full" href="/contracts/search/{{.ContractID}}/">Full contract page →</a>
-        <button type="button" class="btn small cs-copy" data-copied-label="Copied Link!" data-copy data-copy-text="{{.CopyText}}">⧉ Copy Contract Link</button></div></div>
+    </div>
+{{end}}
+
+{{/* One mutaplasmid card per abyssal line: in the inspector
+     the estimate box the Abyssal Market inspector shows
+     (estimate, likely range, basis, model stats), then every
+     roll, the derived figures and the panel's notes. The
+     contract page carries the same rolls and notes, with the
+     estimate in the notes where its head has no box. */}}
+{{define "contract-telemetry"}}{{$p := .}}
+    {{range .Telemetry}}
+    <div class="cs-dcard cs-tel" id="cs-tel-{{$p.ContractID}}-{{.ItemID}}" data-ab-tel="{{.ItemID}}">
+      <div class="cs-dhead">
+        <span class="cs-dhead-t">Mutaplasmid Attributes</span>
+        {{if and .EstRange (not $p.Inspector)}}<span class="cs-dhead-id">Est Range: {{.EstRange}}</span>{{end}}
+      </div>
+      {{if gt (len $p.Telemetry) 1}}<p class="cs-tel-name">{{.Name}}{{if .RollTag}} · {{.RollTag}}{{end}}</p>{{end}}
+      {{if $p.Inspector}}{{with .Panel}}
+      <div class="abm-estbox">
+        <div class="abm-estbox-head">
+          <span class="l-stat-label">{{template "abyssal-howto" "Our estimate"}}</span>
+          {{if .HasScore}}<span class="cs-gchip">Roll {{.ScoreText}}</span>{{end}}
+        </div>
+        {{if .HasEstimate}}<span class="abm-estval">{{.Estimate}} ISK</span>{{if .HasRange}}<span class="muted">Likely {{.EstLow}} to {{.EstHigh}} ISK</span>{{end}}{{if .BasisLabel}}<span class="cd-abbasis">{{.BasisLabel}}</span>{{end}}{{template "abyssal-model-stats" .ModelStats}}{{else}}<span class="muted">{{or .NoEstimate "Not estimated yet"}}</span>{{end}}
+      </div>
+      {{end}}{{end}}
+      {{template "ui-rolls" .Rolls}}
+      {{if .Full}}{{with .Panel}}
+      <div class="cd-abnotes">
+        <p class="cd-abfrom">Mutated from {{itemLink .SourceTypeID .SourceName}} with {{itemLink .MutatorTypeID .MutatorName}}.</p>
+        {{with .Rolled}}{{template "ui-rolls" .DerivedView}}{{end}}
+        {{if and .HasScore (not $p.Inspector)}}<p class="cd-abscore">Roll score <strong>{{.ScoreText}}</strong></p>{{end}}
+        {{if and .HasEstimate (not $p.Inspector)}}<p class="cd-abest">{{template "abyssal-howto" "Our estimate"}}: <strong>{{.Estimate}} ISK</strong>{{if .HasRange}}<span class="muted"> · likely {{.EstLow}} – {{.EstHigh}} ISK</span>{{end}}{{if .BasisLabel}}<span class="cd-abbasis">{{.BasisLabel}}</span>{{end}}</p>{{end}}
+        {{if and .NoEstimate (not $p.Inspector)}}<p class="muted">{{.NoEstimate}}</p>{{end}}
+        {{if .CapNote}}<p class="cd-abcap">{{.CapNote}}</p>{{end}}
+        {{if .Recreation}}<p class="muted">{{.Recreation}}</p>{{end}}
+        {{if not $p.Inspector}}{{template "abyssal-model-stats" .ModelStats}}{{end}}
+        {{if .ContextPrice}}<p class="muted">The unmutated module prices at {{.ContextPrice}} ISK ({{.ContextTier}}), shown for context.</p>{{end}}
+        {{if .ScoredNote}}<p class="muted">{{.ScoredNote}}.</p>{{end}}
+      </div>
+      {{end}}{{end}}
+      {{if .ItemID}}<div class="cs-tel-id"><span>Item ID <code>{{.ItemID}}</code> · <a href="/items/abyssal/{{.ItemID}}/">{{if $p.Inspector}}Full item page{{else}}Item page{{end}}</a></span><button type="button" class="btn small cs-copy" data-copied-label="Copied" data-copy data-copy-text="{{.ItemID}}" aria-label="Copy item ID {{.ItemID}}">⧉ Copy ID</button></div>{{end}}
     </div>
     {{end}}
 {{end}}

@@ -36,15 +36,17 @@ var liveWatch struct {
 	running bool
 }
 
-// liveRow is one streamed result: the contract id and its rendered
-// rows (the result row and its drawer row).
+// liveRow is one streamed result: the contract id and its
+// rendered result row.
 type liveRow struct {
 	ID   int64  `json:"id"`
 	HTML string `json:"html"`
 }
 
 // unfilteredSearch reports whether a search query is the default
-// listing: no filter set, first page, newest first.
+// listing: no filter set, first page, newest first. An
+// inspector pick over it changes nothing the listing shows,
+// so the feed keeps running under an open inspector.
 func unfilteredSearch(q url.Values) bool {
 	for k, vs := range q {
 		for _, v := range vs {
@@ -54,6 +56,7 @@ func unfilteredSearch(q url.Values) bool {
 			switch {
 			case k == "sort" && v == "newest":
 			case k == "page" && v == "1":
+			case k == "pick":
 			default:
 				return false
 			}

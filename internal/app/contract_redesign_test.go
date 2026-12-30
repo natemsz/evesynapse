@@ -4,8 +4,9 @@ package app
 // the buyout cap (not floor), the price window testing the
 // figure each row shows, courier-drawer gating, the roll
 // quality preset and position floor, the net-spread sort,
-// active-filter chips and drawer state, and the inline
-// expansion panel fragment.
+// active-filter chips and drawer state, the inspector a
+// row pick opens, and the item family / type / quantity
+// filters.
 
 import (
 	"context"
@@ -174,6 +175,7 @@ func TestContractSearchStructure(t *testing.T) {
 	// Every filter field survives the restructure.
 	for _, name := range []string{
 		"q_item", "item_dir", "type", "deals", "region", "place",
+		"item_family", "item_group", "qty_min", "qty_max",
 		"price_min", "price_max", "buyout_max", "q_title", "q_issuer",
 		"for_corp", "issued_hrs", "expiring_hrs", "sort", "place_end",
 	} {
@@ -185,6 +187,16 @@ func TestContractSearchStructure(t *testing.T) {
 	// renders, not bare text in the page head.
 	mustContain(t, "styled page title", body,
 		`<h1><span class="gt">Public contracts</span></h1>`)
+	// The Item filter group stands above Price / Reward in
+	// the rail, and the console carries the shared
+	// inspector's depth and over-the-list placement.
+	mustContain(t, "item group", body,
+		`<h3>Item</h3>`, `<option value="">All categories</option>`,
+		`<option value="">All groups</option>`, "Min quantity", "Max quantity",
+		`data-depth="1" data-insp="over"`)
+	if i, j := strings.Index(body, "<h3>Item</h3>"), strings.Index(body, "<h3>Price / Reward</h3>"); i < 0 || j < 0 || i > j {
+		t.Error("the Item group should stand above Price / Reward")
+	}
 	// The quick hunts, each chip carrying its glyph (the
 	// flame shown here).
 	mustContain(t, "quick hunts", body,
@@ -264,8 +276,8 @@ func TestContractSearchCardRows(t *testing.T) {
 // swap contract: an in-page swap replaces the results DOM
 // without re-running the script, so the page wiring must
 // re-run on the shell's content-ready event (guarded by the
-// form's identity, like pi.js), without it, row expansion
-// and every other wired behavior are dead after any
+// form's identity, like pi.js), without it, the inspector
+// pick and every other wired behavior are dead after any
 // same-page navigation such as a quick-hunt click.
 func TestContractSearchSwapRewiring(t *testing.T) {
 	raw, err := fs.ReadFile(staticFS, "static/contracts.js")
@@ -293,7 +305,12 @@ func TestContractPanelFragment(t *testing.T) {
 		t.Fatalf("panel: status %d, want 200", code)
 	}
 	mustContain(t, "panel 7001", body,
+		`<aside class="l-pane l-pane--insp insp cs-insp"`,
+		`<a class="l-scrim cs-scrim" href="/contracts/search/"`,
+		`<a class="l-close" href="/contracts/search/"`,
+		"Cheap Tritanium",
 		"Contract Line Appraisal (Forge Sweep)", "Tritanium",
+		"×10",
 		"Retired Forge sell price (old appraisal): 1.00\u00a0K ISK",
 		"ID: 7001", "Issued by Issuer One (Pilot)",
 		"Deal Execution Summary", "Asking Price:", "850 ISK",
@@ -304,7 +321,7 @@ func TestContractPanelFragment(t *testing.T) {
 		t.Error("the panel must be a bare fragment, not a full page")
 	}
 
-	// The courier drawer sets the reward against the
+	// The courier inspector sets the reward against the
 	// collateral; collateral minus reward is not a spread, so
 	// none renders.
 	_, body = getAnon(t, app, "/contracts/search/7003/panel")
@@ -312,8 +329,23 @@ func TestContractPanelFragment(t *testing.T) {
 		"Contract Line Appraisal (Route Hauling Rate)",
 		"Reward:", "5.00\u00a0M ISK", "Collateral:", "100.00\u00a0K ISK")
 	if strings.Contains(body, "Spread vs cost to buy:") {
-		t.Error("the courier drawer renders a spread figure")
+		t.Error("the courier inspector renders a spread figure")
 	}
+
+	// A blueprint line reads quantity first, its modifier
+	// chip under the name; no type or group chip stands
+	// beside it. A wanted line is marked as wanted.
+	_, body = getAnon(t, app, "/contracts/search/7006/panel")
+	mustContain(t, "panel 7006", body,
+		`<span class="cs-aq">×1</span>`, "Test Blueprint",
+		`<span class="cs-aline-tags"><span class="cs-gchip">BPC · ME 5 · TE 10 · 5 runs</span></span>`)
+	if i, j := strings.Index(body, "Test Blueprint"), strings.Index(body, "BPC · ME 5"); i < 0 || j < 0 || i > j {
+		t.Error("the blueprint modifier chip should sit under the name")
+	}
+	_, body = getAnon(t, app, "/contracts/search/7002/panel")
+	mustContain(t, "panel 7002", body,
+		`class="cs-aline want"`, `<span class="cs-gchip want">Wants</span>`,
+		`<span class="cs-aq">×100</span>`, "Tritanium")
 
 	if code, _ := getAnon(t, app, "/contracts/search/999999/panel"); code != 404 {
 		t.Errorf("unknown panel: status %d, want 404", code)
@@ -329,26 +361,34 @@ func TestContractPanelAbyssal(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("abyssal panel: status %d, want 200", code)
 	}
-	// The drawer: the appraisal card credits the abyssal
+	// The inspector: the appraisal card credits the abyssal
 	// model and prices the line from the stored estimate;
-	// the attributes card carries the stored range and
-	// every roll with its percentile bar, inline.
+	// the deal summary stands beside the telemetry, whose
+	// estimate box carries the figure, the likely range and
+	// its basis, and whose rolls render in full with their
+	// percentile bars, the panel's notes under them.
 	mustContain(t, "panel 8501", body,
 		"Contract Line Appraisal (Abyssal Neural Model)",
 		"Abyssal Test Damage", "[Roll 45/100]",
 		"Our abyssal estimate: 205.00\u00a0M ISK",
-		"Mutaplasmid Attributes", "Est Range: 180.00\u00a0M – 240.00\u00a0M ISK",
+		"Deal Execution Summary", "Asking Price:", "300.00\u00a0M ISK",
+		"Cost to buy:", "205.00\u00a0M ISK",
+		"Mutaplasmid Attributes",
+		`class="abm-estbox"`, "Roll 45 / 100",
+		"205.00\u00a0M ISK", "Likely 180.00\u00a0M to 240.00\u00a0M ISK",
+		"from 8 current and recent listings of this module",
 		"Damage Multiplier", `attr-delta">(&#43;18.0%)`, `attr-pos">Roll 80%`,
-		"Capacitor Need", "CPU", `attr-rollbar-fill" x="0" width="80"`, `attr-rollbar-fill is-bad" x="0" width="98"`)
+		"Capacitor Need", "CPU", `attr-rollbar-fill" x="0" width="80"`, `attr-rollbar-fill is-bad" x="0" width="98"`,
+		"Mutated from", "Held back by: CPU fitting cost",
+		"Full item page", "Full contract page")
 }
 
-// TestContractPanelUnchangedRollsHidden pins the
-// attributes card's filter: a roll that left its stat at
-// the base module's value is not a mutation and earns no
-// row, while the rolls that moved theirs stay -- and the
-// detail page, out of this change's scope, keeps every
-// roll.
-func TestContractPanelUnchangedRollsHidden(t *testing.T) {
+// TestContractPanelUnchangedRollsShown pins the inspector's
+// full rolls: a roll that left its stat at the base
+// module's value keeps its row beside the rolls that moved
+// theirs, the way the Abyssal Market inspector and the
+// detail page show every roll.
+func TestContractPanelUnchangedRollsShown(t *testing.T) {
 	tr := &openWindowTransport{}
 	app, conn, _ := buildCorpTestApp(t, tr)
 	seedAbyssalPage(t, conn)
@@ -368,11 +408,8 @@ func TestContractPanelUnchangedRollsHidden(t *testing.T) {
 		t.Fatalf("abyssal panel: status %d, want 200", code)
 	}
 	mustContain(t, "panel unchanged rolls", body,
-		"Mutaplasmid Attributes", "Est Range: 180.00\u00a0M – 240.00\u00a0M ISK",
-		"Damage Multiplier", "CPU")
-	if strings.Contains(body, "Capacitor Need") {
-		t.Error("the attributes card still lists a roll that changed nothing")
-	}
+		"Mutaplasmid Attributes", "Likely 180.00\u00a0M to 240.00\u00a0M ISK",
+		"Damage Multiplier", "Capacitor Need", "CPU")
 
 	_, body = getAnon(t, app, "/contracts/search/8501/")
 	mustContain(t, "detail unchanged rolls", body, "Capacitor Need")
@@ -382,7 +419,7 @@ func TestContractPanelUnchangedRollsHidden(t *testing.T) {
 // other direction: a contract whose stored value falls
 // short of its cost shows the shortfall, signed and in
 // the negative tone, in the row's value column and the
-// drawer's summary alike -- while a courier of the same
+// inspector's summary alike -- while a courier of the same
 // shape stays spread-free, as couriers always are.
 func TestContractSearchNegativeSpread(t *testing.T) {
 	tr := &openWindowTransport{}
@@ -443,7 +480,7 @@ func TestContractSearchNegativeSpread(t *testing.T) {
 // an exchange asking ISK plus wanted items judges the
 // offered value against the full cost -- price plus the
 // valued wanted side -- in the row's spread and the
-// drawer's summary alike. The asking line shows that same
+// inspector's summary alike. The asking line shows that same
 // total, never the ISK alone.
 func TestContractSearchBarterSpread(t *testing.T) {
 	tr := &openWindowTransport{}
@@ -490,7 +527,7 @@ func TestContractSearchBarterSpread(t *testing.T) {
 // TestContractSearchContentsCap pins how much of a contract its
 // row shows: the lead item and three more, and two of the items
 // it wants. The rest never render in the row; "and N more" is a
-// drawer toggle, and the drawer lists the full contents.
+// inspector toggle, and the inspector lists the full contents.
 func TestContractSearchContentsCap(t *testing.T) {
 	tr := &openWindowTransport{}
 	app, conn, _ := buildCorpTestApp(t, tr)
@@ -537,8 +574,8 @@ func TestContractSearchContentsCap(t *testing.T) {
 	mustContain(t, "contents cap", body,
 		`<button type="button" class="cs-morelines" data-more-toggle aria-expanded="false">and 4 more</button>`)
 
-	// Row-scoped checks. rowChunk slices one result row (plus its
-	// empty drawer row) out of the results table.
+	// Row-scoped checks. rowChunk slices one result row out
+	// of the results table.
 	rowChunk := func(id string) string {
 		t.Helper()
 		start := strings.Index(body, `data-contract="`+id+`"`)
@@ -554,8 +591,8 @@ func TestContractSearchContentsCap(t *testing.T) {
 		}
 		return rest
 	}
-	// Quantities x11..x18: the row stops at x14 and the drawer
-	// panel carries the remainder.
+	// Quantities x11..x18: the row stops at x14 and the
+	// inspector panel carries the remainder.
 	bulk := rowChunk("7010")
 	mustContain(t, "bulk row", bulk, "×11", "×14", "and 4 more")
 	for _, hiddenQty := range []string{"×15", "×16", "×17", "×18"} {
@@ -573,9 +610,152 @@ func TestContractSearchContentsCap(t *testing.T) {
 		}
 	}
 	// The full contents still live one click away: the
-	// drawer panel for the bulk contract lists all eight.
+	// inspector panel for the bulk contract lists all eight.
 	_, panel := getAnon(t, app, "/contracts/search/7010/panel")
 	if !strings.Contains(panel, "×18") {
-		t.Error("the bulk contract's drawer panel lost its eighth line")
+		t.Error("the bulk contract's inspector panel lost its eighth line")
+	}
+}
+
+// TestContractSearchInspectorPick pins the shared inspector:
+// a row's name link carries ?pick= over the same filtered
+// list, the server renders the pane and marks the row, the
+// close link drops only the pick, and a pick naming no
+// stored contract leaves the plain list. No drawer row
+// renders under any result.
+func TestContractSearchInspectorPick(t *testing.T) {
+	tr := &openWindowTransport{}
+	app, conn, _ := buildCorpTestApp(t, tr)
+	seedContractCorpus(t, app, conn)
+
+	_, body := getAnon(t, app, "/contracts/search/")
+	mustContain(t, "pick links", body,
+		`<a class="cs-pick" href="/contracts/search/?pick=7001" data-l-step="in">`,
+		`data-depth="1" data-insp="over"`)
+	if strings.Contains(body, "cs-drow") || strings.Contains(body, "l-pane--insp") {
+		t.Error("the plain list renders a drawer row or an inspector pane")
+	}
+
+	_, body = getAnon(t, app, "/contracts/search/?q_item=Tritanium&pick=7001")
+	mustContain(t, "picked list", body,
+		`data-depth="2" data-insp="over"`,
+		`<aside class="l-pane l-pane--insp insp cs-insp"`,
+		`<a class="l-scrim cs-scrim" href="/contracts/search/?q_item=Tritanium"`,
+		`<a class="l-back" data-l-step="out" href="/contracts/search/?q_item=Tritanium">Results</a>`,
+		`href="/contracts/search/?pick=7001&amp;q_item=Tritanium"`,
+		"Deal Execution Summary", "Full contract page")
+	if !strings.Contains(body, `cs-result deal yours" data-contract="7001"`) {
+		t.Error("the picked row is not marked")
+	}
+	// The matched line is pinned in the inspector, as the
+	// panel fragment pins it.
+	if n := strings.Count(body, `class="cs-aline matched"`); n != 1 {
+		t.Errorf("matched lines in the picked inspector: got %d, want 1", n)
+	}
+
+	_, body = getAnon(t, app, "/contracts/search/?pick=999999")
+	mustContain(t, "unknown pick", body, `data-depth="1"`)
+	if strings.Contains(body, "l-pane--insp") {
+		t.Error("an unknown pick renders an inspector pane")
+	}
+}
+
+// TestContractSearchItemFilters pins the item family (SDE
+// category), item type (SDE group) and quantity band: one
+// stored line must carry all of them on the side item_dir
+// names, couriers (no stored lines) drop out, the group
+// options follow the chosen family, and the chips remove
+// one filter at a time.
+func TestContractSearchItemFilters(t *testing.T) {
+	tr := &openWindowTransport{}
+	app, conn, _ := buildCorpTestApp(t, tr)
+	seedContractCorpus(t, app, conn)
+	ctx := context.Background()
+	for _, q := range []string{
+		`INSERT INTO sde_categories (category_id, name) VALUES (4, 'Material'), (6, 'Ship'), (9, 'Blueprint')`,
+		`INSERT INTO sde_groups (group_id, name, category_id) VALUES
+			(18, 'Mineral', 4), (19, 'Ice Product', 4), (25, 'Frigate', 6), (105, 'Blueprint', 9)`,
+		`UPDATE sde_types SET group_id = 18 WHERE type_id IN (34, 35)`,
+		`UPDATE sde_types SET group_id = 105 WHERE type_id = 9999`,
+	} {
+		if _, err := conn.ExecContext(ctx, q); err != nil {
+			t.Fatalf("seed item taxonomy %q: %v", q, err)
+		}
+	}
+
+	// Family: materials only, no blueprints, no courier.
+	_, body := getAnon(t, app, "/contracts/search/?item_family=4")
+	mustContain(t, "family material", body, "Cheap Tritanium", "Swap Meet",
+		`<option value="4" selected>Material</option>`,
+		"Item category: Material")
+	for _, banned := range []string{"Original For Sale", "Copy For Sale", "Move My Stuff"} {
+		if strings.Contains(body, banned) {
+			t.Errorf("item_family=4 matched %q", banned)
+		}
+	}
+	// The group options follow the family: its groups only.
+	mustContain(t, "dependent groups", body,
+		`<option value="18">Mineral</option>`, `<option value="19">Ice Product</option>`)
+	if strings.Contains(body, `<option value="25">Frigate</option>`) {
+		t.Error("the group options ignore the chosen family")
+	}
+	// Without a family every group is offered.
+	_, body = getAnon(t, app, "/contracts/search/")
+	mustContain(t, "all groups", body,
+		`<option value="18">Mineral</option>`, `<option value="25">Frigate</option>`,
+		`<option value="105">Blueprint</option>`)
+
+	// Blueprints by family and by group; the count agrees.
+	_, body = getAnon(t, app, "/contracts/search/?item_family=9")
+	mustContain(t, "family blueprint", body, "Original For Sale", "Copy For Sale",
+		"<strong>2</strong> contracts match")
+	if strings.Contains(body, "Cheap Tritanium") {
+		t.Error("item_family=9 matched a mineral contract")
+	}
+	_, body = getAnon(t, app, "/contracts/search/?item_group=105")
+	mustContain(t, "group blueprint", body, "Original For Sale", "Item group: Blueprint",
+		`<option value="105" selected>Blueprint</option>`)
+
+	// Family and group must hold on the same line: a mineral
+	// family beside a blueprint group matches nothing.
+	_, body = getAnon(t, app, "/contracts/search/?item_family=4&item_group=105")
+	mustContain(t, "family and group apart", body, "No public contracts match")
+	// The chosen group still renders, selected, under its
+	// own name even though the family does not hold it.
+	mustContain(t, "stale group option", body, `<option value="105" selected>Blueprint</option>`)
+
+	// Quantity reads the line's own stack, on item_dir's
+	// side: the swap wants 100, offers 5; the cheap lot
+	// offers 10.
+	_, body = getAnon(t, app, "/contracts/search/?qty_min=50")
+	mustContain(t, "qty floor either", body, "Swap Meet", "Qty ≥ 50",
+		`name="qty_min" min="0" value="50"`)
+	if strings.Contains(body, "Cheap Tritanium") || strings.Contains(body, "Move My Stuff") {
+		t.Error("qty_min=50 matched a 10-stack or a courier")
+	}
+	_, body = getAnon(t, app, "/contracts/search/?qty_min=50&item_dir=offered")
+	if strings.Contains(body, "Swap Meet") {
+		t.Error("qty_min=50 offered matched a wanted-side stack")
+	}
+	_, body = getAnon(t, app, "/contracts/search/?qty_max=5")
+	mustContain(t, "qty cap", body, "Swap Meet", "Half Known", "Qty ≤ 5")
+	if strings.Contains(body, "Cheap Tritanium") {
+		t.Error("qty_max=5 matched a 10-stack")
+	}
+	// Same line: a blueprint group with a quantity floor
+	// above its single copy matches nothing, while the
+	// mineral family with the wanted stack does.
+	_, body = getAnon(t, app, "/contracts/search/?item_group=105&qty_min=2")
+	mustContain(t, "group and qty apart", body, "No public contracts match")
+	_, body = getAnon(t, app, "/contracts/search/?item_family=4&qty_min=50&item_dir=wanted")
+	mustContain(t, "family qty wanted", body, "Swap Meet")
+
+	// Chips remove one filter and keep the rest.
+	_, body = getAnon(t, app, "/contracts/search/?item_family=4&qty_min=50")
+	if !strings.Contains(body, `href="/contracts/search/?qty_min=50"`) {
+		t.Error("the family chip should link to the search without item_family")
+	}
+	if !strings.Contains(body, `href="/contracts/search/?item_family=4"`) {
+		t.Error("the qty chip should link to the search without qty_min")
 	}
 }

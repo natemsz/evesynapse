@@ -1,7 +1,7 @@
 package app
 
 // The contract search tweaks: the matched item pinned to
-// the head of a row's drawer, the sortable column headers
+// the head of the inspector, the sortable column headers
 // (and the sort select they replaced), the exclusion and
 // security-floor filters, and the subtab sweep telemetry.
 // All seeded against stored rows, the way the pages read.
@@ -81,7 +81,7 @@ func seedContractTweaks(t *testing.T, app *Application, conn *sql.DB) {
 	item(3, 9003, 34, 10)
 
 	// Two distinct types, Pyerite first: a Tritanium
-	// search must visibly reorder this drawer's lines.
+	// search must visibly reorder this panel's lines.
 	contract(9004, "item_exchange", "NPC Multi", 200000, 0, 60003760)
 	item(4, 9004, 35, 5)
 	item(5, 9004, 34, 7)
@@ -118,7 +118,7 @@ func TestContractPanelPinsMatchedItem(t *testing.T) {
 	seedContractTweaks(t, app, conn)
 
 	// The search that matched the Epithal deep inside the
-	// 144-line contract pins it to the drawer's head,
+	// 144-line contract pins it to the panel's head,
 	// highlighted, exactly one line marked.
 	code, body := getAnon(t, app, "/contracts/search/9009/panel?q_item=Epithal")
 	if code != 200 {
@@ -127,10 +127,13 @@ func TestContractPanelPinsMatchedItem(t *testing.T) {
 	if n := strings.Count(body, `class="cs-aline matched"`); n != 1 {
 		t.Errorf("matched lines: got %d, want 1", n)
 	}
-	epi := strings.Index(body, "Epithal")
-	tri := strings.Index(body, "Tritanium")
+	// The inspector's close links carry the search text, so
+	// line order is read from the appraisal card on.
+	lines := body[strings.Index(body, "Contract Line Appraisal"):]
+	epi := strings.Index(lines, "Epithal")
+	tri := strings.Index(lines, "Tritanium")
 	if epi < 0 || tri < 0 || epi > tri {
-		t.Error("the matched Epithal does not lead the drawer")
+		t.Error("the matched Epithal does not lead the panel")
 	}
 
 	// The exact-type deep link pins the same way.
@@ -139,25 +142,27 @@ func TestContractPanelPinsMatchedItem(t *testing.T) {
 		t.Errorf("type-pinned lines: got %d, want 1", n)
 	}
 
-	// No item context: the drawer keeps its stored order
+	// No item context: the panel keeps its stored order
 	// and nothing is marked.
 	_, body = getAnon(t, app, "/contracts/search/9009/panel")
 	if strings.Contains(body, "matched") {
-		t.Error("an unpinned drawer carries a matched line")
+		t.Error("an unpinned panel carries a matched line")
 	}
-	if epi, tri := strings.Index(body, "Epithal"), strings.Index(body, "Tritanium"); epi < 0 || tri < 0 || epi < tri {
-		t.Error("the unpinned drawer reordered its lines")
+	lines = body[strings.Index(body, "Contract Line Appraisal"):]
+	if epi, tri := strings.Index(lines, "Epithal"), strings.Index(lines, "Tritanium"); epi < 0 || tri < 0 || epi < tri {
+		t.Error("the unpinned panel reordered its lines")
 	}
 
-	// A two-line drawer shows the reorder directly: stored
+	// A two-line panel shows the reorder directly: stored
 	// order is Pyerite, Tritanium; the Tritanium search
 	// leads with Tritanium.
 	_, body = getAnon(t, app, "/contracts/search/9004/panel?q_item=Tritanium")
-	mi := strings.Index(body, `class="cs-aline matched"`)
-	ti := strings.Index(body, "Tritanium")
-	pi := strings.Index(body, "Pyerite")
+	lines = body[strings.Index(body, "Contract Line Appraisal"):]
+	mi := strings.Index(lines, `class="cs-aline matched"`)
+	ti := strings.Index(lines, "Tritanium")
+	pi := strings.Index(lines, "Pyerite")
 	if mi < 0 || ti < 0 || pi < 0 || ti > pi {
-		t.Error("the matched line does not lead the two-line drawer")
+		t.Error("the matched line does not lead the two-line panel")
 	}
 	if mi > ti {
 		t.Error("the leading line is not the marked one")

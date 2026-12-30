@@ -2502,6 +2502,35 @@ func (q *Queries) ListSDEBlueprintsUsingMaterialPage(ctx context.Context, arg Li
 	return items, nil
 }
 
+const listSDECategories = `-- name: ListSDECategories :many
+SELECT category_id, name FROM sde_categories
+ORDER BY name
+LIMIT 200
+`
+
+// Every SDE category by name, bounded: the contract search's
+// item-family options. Categories number in the dozens; the
+// limit only keeps the read bounded by construction.
+func (q *Queries) ListSDECategories(ctx context.Context) ([]SdeCategory, error) {
+	rows, err := q.db.Query(ctx, listSDECategories)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SdeCategory
+	for rows.Next() {
+		var i SdeCategory
+		if err := rows.Scan(&i.CategoryID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSDECategoriesWithCounts = `-- name: ListSDECategoriesWithCounts :many
 SELECT c.category_id, c.name, COUNT(t.type_id) AS type_count,
        COUNT(t.type_id) FILTER (WHERE t.published = 1) AS published_count
@@ -2767,6 +2796,36 @@ func (q *Queries) ListSDEGroupNamesByIDs(ctx context.Context, groupIds []int64) 
 	for rows.Next() {
 		var i ListSDEGroupNamesByIDsRow
 		if err := rows.Scan(&i.GroupID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSDEGroups = `-- name: ListSDEGroups :many
+SELECT group_id, name, category_id FROM sde_groups
+ORDER BY name
+LIMIT 2000
+`
+
+// Every SDE group by name, bounded: the contract search's
+// item-type options when no family narrows them (a chosen
+// family reads ListSDEGroupsInCategory instead). The SDE
+// holds well under the limit; it keeps the read bounded.
+func (q *Queries) ListSDEGroups(ctx context.Context) ([]SdeGroup, error) {
+	rows, err := q.db.Query(ctx, listSDEGroups)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SdeGroup
+	for rows.Next() {
+		var i SdeGroup
+		if err := rows.Scan(&i.GroupID, &i.Name, &i.CategoryID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

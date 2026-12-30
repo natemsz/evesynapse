@@ -191,8 +191,9 @@
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9); backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
 }
 .home-custom .glance-tile { --edge-ground: rgba(255, 255, 255, 0.03); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.glance-tile:has(.kpi-trend.up) { --edge-light: var(--good); }
-.glance-tile:has(.kpi-trend.down) { --edge-light: var(--bad); }
+.glance-tile:is(.ok, :has(.kpi-trend.up)) { --edge-light: var(--good); }
+.glance-tile:is(.hot, :has(.kpi-trend.down)) { --edge-light: var(--bad); }
+.glance-tile.warn { --edge-light: var(--warn); }
 .w-card {
   --w-s1: #3f8eea;
   --w-s2: #e05a14;
@@ -629,6 +630,7 @@
    the table) and a long name ends in an ellipsis, the full name in the
    title. */
 .card[data-widget="training"] .training-lvl { display: none; }
+.card[data-widget="training"] .training-lvl-in { display: block; margin-top: 0.25rem; line-height: 1; }
 @container widget (width >= 32rem) {
   .card[data-widget="training"] .training-lvl { display: table-cell; white-space: nowrap; }
   .card[data-widget="training"] .training-lvl-in { display: none; }

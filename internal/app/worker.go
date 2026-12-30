@@ -435,10 +435,29 @@ func (app *Application) runSubWorkerLoop(ctx context.Context, name string, inter
 
 // refreshCharactersCycle is the Characters worker pass: character
 // eligibility, tier/overdue accounting, round-robin per-user fairness,
+// tranquilityDown reports whether the stored /status/ snapshot has
+// aged past esiDownAfter (e.g. during daily downtime). Missing
+// status rows fail open so cold starts and tests still run.
+func (app *Application) tranquilityDown(ctx context.Context, now time.Time) bool {
+	if app.queries == nil {
+		return false
+	}
+	snap, err := app.queries.GetGlobalSnapshot(ctx, esi.GlobalStatus)
+	if err != nil {
+		return false
+	}
+	return now.Sub(snap.FetchedAt) > esiDownAfter
+}
+
+// refreshCharactersCycle runs the character sync loop: tiering,
 // fixed-lane character refresh, and fleet doctrine snapshots.
 func (app *Application) refreshCharactersCycle(ctx context.Context) {
 	ctx = withCycleSnapshotCache(ctx)
 	clock := newPhaseClock(time.Now())
+	if app.tranquilityDown(ctx, clock.start) {
+		logging.Infof("worker (characters): Tranquility is down; skipping cycle")
+		return
+	}
 	app.updateWorkerStatus(func(s *workerStatus) {
 		s.Characters.LastRunAt = clock.start
 		s.Characters.Warming = true

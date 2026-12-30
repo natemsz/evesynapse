@@ -704,6 +704,7 @@ var FitTipUI = (function () {
   function closeTip() {
     cancelOpen();
     if (tipEl && tipEl.parentNode) tipEl.parentNode.removeChild(tipEl);
+    if (hoverEl && hoverEl.classList) hoverEl.classList.remove("is-tip");
     if (hoverEl && hoverEl.hasAttribute("data-tip-title")) {
       hoverEl.setAttribute("title", hoverEl.getAttribute("data-tip-title"));
       hoverEl.removeAttribute("data-tip-title");
@@ -720,6 +721,7 @@ var FitTipUI = (function () {
     tipEl = FitTipUI.build(el, { onClose: closeTip });
     if (!tipEl) return;
     hoverEl = el;
+    if (el.classList) el.classList.add("is-tip");
     if (el.hasAttribute("data-tip-hover")) {
       if (el.hasAttribute("title")) {
         el.setAttribute("data-tip-title", el.getAttribute("title"));
@@ -805,7 +807,15 @@ var FitTipUI = (function () {
   });
   document.addEventListener("click", function (ev) {
     var el = iconOf(ev);
-    if (el && el.hasAttribute("data-tip-hover")) { closeTip(); return; }
+    if (el && el.hasAttribute("data-tip-hover")) {
+      if (el.closest && el.closest("a[href]")) { closeTip(); return; }
+      if (hoverEl === el && tipEl) { closeTip(); return; }
+      if (coarsePointer()) {
+        ev.preventDefault();
+        showTip(el, { x: ev.clientX, y: ev.clientY });
+      }
+      return;
+    }
     if (el) {
       if (hoverEl === el && tipEl) { closeTip(); return; }
       if (coarsePointer()) {

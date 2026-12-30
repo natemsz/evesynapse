@@ -300,7 +300,7 @@
   pointer-events: none;
 }
 .map-legend li { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; min-width: 0.95rem; }
-.map-legend-v { font-family: var(--font-num); height: 0.8rem; line-height: 0.8rem; white-space: nowrap; }
+.map-legend-v { font-family: var(--font-body); font-variant-numeric: tabular-nums; height: 0.8rem; line-height: 0.8rem; white-space: nowrap; }
 
 /* --- The layer picker: a row of its own under the search --- */
 .map-layers { flex: 1 1 100%; }

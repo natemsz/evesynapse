@@ -23,7 +23,7 @@ func TestBalanceChartTextStaysReadable(t *testing.T) {
 
 	for _, want := range []string{
 		// Scaled axis/tick size and stroke outline in style.css.
-		".pchart text {\n  font-family: var(--font-mono);\n  font-size: calc(var(--fs-2xs) * var(--chart-text-scale, 1));\n}",
+		".pchart text {\n  font-family: var(--font-body);\n  font-variant-numeric: tabular-nums;\n  font-size: calc(var(--fs-2xs) * var(--chart-text-scale, 1));\n}",
 		"stroke-width: calc(6px * var(--chart-text-scale, 1));",
 		// Legend and scrub tooltip sit on the site's small scale.
 		"font-weight: var(--fw-display);\n  font-size: var(--fs-2xs);",

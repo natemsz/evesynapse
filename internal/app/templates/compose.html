@@ -40,7 +40,7 @@
   <label class="mc-field"><small>Message</small>
     <textarea name="body" rows="14" required>{{$c.Body}}</textarea>
   </label>
-  <div class="l-cluster mc-actions"><button class="btn" type="submit">Send mail</button>
+  <div class="l-cluster mc-actions"><button class="btn btn-main" type="submit">Send mail</button>
   <a href="{{if $c.Back}}{{$c.Back}}{{else}}/mail/?character={{$c.CharacterID}}{{end}}">Cancel</a>
   <small class="l-push">EVE can charge a small fee for each recipient.</small></div>
 </form>

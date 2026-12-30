@@ -30,7 +30,7 @@
       <label class="field wide"><span class="field-label">Note</span>
         <input type="text" name="note" maxlength="500" placeholder="Optional: anything the handler should know"></label>
     </div>
-    <div class="form-actions"><button type="submit">Send request</button></div>
+    <div class="form-actions"><button class="btn btn-main" type="submit">Send request</button></div>
   </form>
   {{else}}<p class="fl-empty">You have no unclaimed loss during this fleet. A loss appears here once its killmail reaches the killboard.</p>{{end}}
   {{if .Refused}}

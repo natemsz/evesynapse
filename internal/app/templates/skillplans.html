@@ -39,7 +39,7 @@
 <form method="post" action="/skills/plans/create" class="plan-create">
   <input type="hidden" name="character" value="{{.CharacterID}}">
   <label><small>New plan</small> <input type="text" name="name" maxlength="80" placeholder="Plan name"></label>
-  <button type="submit">Create plan</button>
+  <button class="btn btn-main" type="submit">Create plan</button>
 </form>
 
 {{if .PlanTotal}}
@@ -87,7 +87,7 @@
 <form method="post" action="/skills/plans/from-fit">
   <input type="hidden" name="character" value="{{$.SkillPlans.CharacterID}}">
   {{if .LocalID}}<input type="hidden" name="local" value="{{.LocalID}}">{{else}}<input type="hidden" name="fitting" value="{{.FittingID}}">{{end}}
-  <button type="submit">Create this plan</button>
+  <button class="btn btn-main" type="submit">Create this plan</button>
 </form>
 <p><small><a href="/fittings/?character={{$.SkillPlans.CharacterID}}">Back to fittings</a></small></p>
 </div>

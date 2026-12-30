@@ -4147,6 +4147,7 @@ html[data-scheme="soe"] .searchwrap input[type="text"] { background-image: url("
 .charselector-option:focus-visible {
   background: var(--row-hover);
   color: var(--text-bright);
+  text-decoration: none;
 }
 .charselector-option:focus-visible {
   outline: 1px solid color-mix(in srgb, var(--accent) 65%, transparent);

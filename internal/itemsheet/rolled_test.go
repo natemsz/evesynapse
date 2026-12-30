@@ -68,3 +68,18 @@ func TestBuildRollsDivergingBarsAndRangeEndpoints(t *testing.T) {
 		t.Errorf("Velocity Bonus endpoints: left=%q right=%q, want -54%% / -68.4%%", web.WorstValue, web.BestValue)
 	}
 }
+
+func TestRollLabelsAndJumpDriveSectionIDs(t *testing.T) {
+	// Attribute 72 (capacityBonus) is Shield Hitpoint Bonus in the EVE SDE.
+	if got := ShortRollLabel(72); got != "Shield HP Bonus" {
+		t.Errorf("ShortRollLabel(72) = %q, want %q", got, "Shield HP Bonus")
+	}
+	// Jump drive attributes 1541 (jumpHarmonicsModifier) and 1971
+	// (jumpFatigueMultiplier) must appear in the Jump Drive section.
+	for _, id := range []int64{1541, 1971} {
+		sec, ok := sectionOf(0, id)
+		if !ok || sec != "Jump Drive" {
+			t.Errorf("sectionOf(0, %d) = (%q, %v), want (%q, true)", id, sec, ok, "Jump Drive")
+		}
+	}
+}

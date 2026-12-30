@@ -795,7 +795,7 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--hairl
 .l-flow-col:hover .l-flow-hit { fill: var(--row-hover); }
 rect.l-flow-up { fill: var(--good); }
 rect.l-flow-down { fill: var(--bad); }
-.l-flow-key, .l-flow-ticks { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); margin: 0; color: var(--muted); font-family: var(--font-num); font-size: var(--fs-xs); }
+.l-flow-key, .l-flow-ticks { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); margin: 0; color: var(--muted); font-family: var(--font-body); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .l-flow-key { margin-bottom: var(--space-2); }
 .l-flow-key > :is(.l-flow-up, .l-flow-down) { color: var(--text); }
 .l-flow-key > :is(.l-flow-up, .l-flow-down)::before { content: ""; display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.35rem; border-radius: 2px; background: var(--good); }

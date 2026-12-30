@@ -2607,7 +2607,8 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
    this rule hold the labels between about 11 and 15px up to an 820px
    box. */
 .pchart text {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
   font-size: calc(var(--fs-2xs) * var(--chart-text-scale, 1));
 }
 @container (max-width: 330px) {

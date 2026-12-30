@@ -35,7 +35,7 @@
   & .jb-fold:hover { background: var(--surface-raise); color: var(--text-bright); }
   & .jb-fold svg { width: .8rem; height: .8rem; fill: none; stroke: currentColor; stroke-width: 2; }
   & .jb-pilot.open .jb-fold svg { transform: rotate(90deg); }
-  & .jb-axis { position: relative; height: 1.5rem; align-self: end; font-family: var(--font-num); font-size: var(--fs-xs); color: var(--muted); }
+  & .jb-axis { position: relative; height: 1.5rem; align-self: end; font-family: var(--font-body); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--muted); }
   & .jb-axis span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
   & .jb-axis .now { left: 0; transform: none; color: var(--accent-text); }
   & .jb-axis .day { color: var(--text-bright); }

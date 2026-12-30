@@ -144,7 +144,7 @@
 .bt-key-repout::before { color: color-mix(in srgb, var(--bt-rep) 60%, transparent); }
 
 .bt-plot { display: grid; grid-template-columns: var(--bt-gut) minmax(0, 1fr); align-items: stretch; }
-.bt-y { display: flex; flex-direction: column; justify-content: space-between; padding-right: var(--space-2); color: var(--muted); font-family: var(--font-num); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; text-align: right; }
+.bt-y { display: flex; flex-direction: column; justify-content: space-between; padding-right: var(--space-2); color: var(--muted); font-family: var(--font-body); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; text-align: right; }
 .bt-y span { line-height: 1; }
 .bt-chart { display: block; width: 100%; height: clamp(8.5rem, 24cqi, 15rem); overflow: visible; }
 .bt-grid { stroke: var(--hairline); stroke-width: 1; }
@@ -191,7 +191,7 @@
 .bt-ev-energy { --bt-c: var(--bt-cap); }
 .bt-ev-repairs { --bt-c: var(--bt-rep); }
 
-.bt-x { display: flex; justify-content: space-between; margin: var(--space-2) 0 0 var(--bt-gut); color: var(--muted); font-family: var(--font-num); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.bt-x { display: flex; justify-content: space-between; margin: var(--space-2) 0 0 var(--bt-gut); color: var(--muted); font-family: var(--font-body); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 
 /* The page (.bt, an .l-page) is the container these measure, and a
    container query styles only what is inside it: the narrow gutter

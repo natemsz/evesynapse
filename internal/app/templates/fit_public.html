@@ -74,7 +74,7 @@
 <section class="l-panel fp-share" aria-labelledby="fp-share-h">
 <h2 id="fp-share-h">Share</h2>
 <p class="share-row">
-  {{if .ShareCard}}<button type="button" class="btn" data-share-card="{{.ShareCard.ID}}" aria-haspopup="dialog">Share card</button>{{end}}
+  {{if .ShareCard}}<button type="button" class="btn" data-share-card="{{.ShareCard.ID}}" aria-haspopup="dialog">{{template "share-ico"}}<span>Share card</span></button>{{end}}
   {{if .PageURL}}<button type="button" data-copy data-copy-text="{{.PageURL}}">Copy link</button>{{end}}
   {{if .EFT}}<button type="button" data-copy data-copy-from="fit-eft">Copy EFT</button>{{end}}
   {{with .GameLink}}<button type="button" data-copy data-copy-text="{{.}}" title="Paste it into EVE chat, a mail or your notes: it opens the fit in game">Copy in-game link</button>{{end}}

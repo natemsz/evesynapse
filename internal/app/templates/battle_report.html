@@ -23,7 +23,7 @@
     <div><dt>Ships lost</dt><dd>{{battleNum .Lost}}</dd></div>
     <div><dt>ISK destroyed</dt><dd>{{.Value}}</dd></div>
   </dl>
-  <a class="btn br-share" href="{{.Share.Image}}" data-share-card="{{.Share.ID}}" aria-haspopup="dialog">Share</a>
+  <a class="btn br-share" href="{{.Share.Image}}" data-share-card="{{.Share.ID}}" aria-haspopup="dialog">{{template "share-ico"}}<span>Share</span></a>
   <div class="tw br-verdict-w">
   <table class="br-verdict" data-narrow="rows" data-nosort>
     <thead><tr><th data-col="title">Side</th><th class="num" data-col="extra">Pilots</th><th class="num" data-col="extra">Ships lost</th><th class="num">ISK destroyed</th><th class="num">ISK lost</th><th class="br-wide" data-col="extra"><span class="visually-hidden">Share of the ISK lost</span></th><th class="num" data-col="figure" title="ISK destroyed out of ISK destroyed and lost">ISK efficiency</th></tr></thead>

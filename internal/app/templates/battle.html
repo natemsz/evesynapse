@@ -102,10 +102,10 @@
     {{if .Owner}}
     <div class="l-head-act bt-share-act">
       {{if .Shared}}
-      <button type="button" class="btn btn-quiet" data-copy data-copy-text="{{.ShareURL}}">Copy share link</button>
+      <button type="button" class="btn btn-quiet" data-copy data-copy-text="{{.ShareURL}}">{{template "share-ico"}}<span>Copy share link</span></button>
       <form method="post" action="{{.ShareAction}}" class="inline-form"><input type="hidden" name="shared" value="off"><button type="submit" class="btn btn-quiet">Stop sharing</button></form>
       {{else}}
-      <form method="post" action="{{.ShareAction}}" class="inline-form"><input type="hidden" name="shared" value="on"><button type="submit" class="btn">Share this report</button></form>
+      <form method="post" action="{{.ShareAction}}" class="inline-form"><input type="hidden" name="shared" value="on"><button type="submit" class="btn">{{template "share-ico"}}<span>Share this report</span></button></form>
       {{end}}
     </div>
     {{end}}

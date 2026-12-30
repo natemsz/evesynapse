@@ -91,7 +91,7 @@
         <td>{{if .Basis}}{{.Basis}}{{else}}—{{end}}</td>
         <td class="ap-r"><span class="ap-num strong">{{.Total}} ISK</span></td>
         <td><span class="ap-cov{{if lt .Priced .TotalLn}} part{{end}}">{{if eq .Priced .TotalLn}}✓ {{end}}{{.Priced}} of {{.TotalLn}} lines priced</span></td>
-        <td class="ap-r"><a class="btn small" href="{{.ShareURL}}">Share</a>{{if not .Anon}} <form class="ap-inlineform" method="post" action="/market/appraise/{{.ID}}/reprice"><button class="btn small" type="submit">Re-price</button></form>{{end}}</td>
+        <td class="ap-r"><a class="btn small" href="{{.ShareURL}}">{{template "share-ico"}}<span>Share</span></a>{{if not .Anon}} <form class="ap-inlineform" method="post" action="/market/appraise/{{.ID}}/reprice"><button class="btn small" type="submit">Re-price</button></form>{{end}}</td>
       </tr>
     {{end}}
     </tbody>

@@ -26,7 +26,7 @@
     <div class="share-actions">
       <button type="button" class="btn" data-share-copy-image hidden>Copy image</button>
       <a class="btn" href="{{.Download}}" download="{{.FileName}}">Download</a>
-      <button type="button" class="btn" data-share-native hidden>Share…</button>
+      <button type="button" class="btn" data-share-native hidden>{{template "share-ico"}}<span>Share…</span></button>
     </div>
     {{if .Note}}<p class="share-note">{{.Note}}</p>{{end}}
   </div>

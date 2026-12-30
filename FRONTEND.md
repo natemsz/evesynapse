@@ -498,7 +498,8 @@ recipe under "Adding things".
 - A mark goes before the words: an `<svg>`, then the words in a `<span>`;
   the gap comes with them. Every CSV export wears the same one:
   `<a class="btn btn-quiet" …>{{template "csv-ico"}}<span>Export CSV</span></a>`,
-  or the mark alone in a toolbar of icons, with an `aria-label`.
+  or the mark alone in a toolbar of icons, with an `aria-label`. Every
+  share button wears `{{template "share-ico"}}` before its `<span>`.
 - A button that navigates carries `data-href="/path"` (same-
   site paths only), CSP allows no inline handlers, so there is
   no `onclick`, ever.

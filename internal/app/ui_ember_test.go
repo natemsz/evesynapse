@@ -104,15 +104,10 @@ func TestLandingStarTileStaysTiny(t *testing.T) {
 	}
 }
 
-// TestNoNestedBlurInsidePageGlass pins the blur ruling, blur
-// belongs only over unblurred content, for the small glass
-// pieces living inside the page panel: the quiet pill flattens
-// there and in the notify menu, the alert bars flatten inside
-// the panel, and the PI planner's Recalculate pill carries no
-// backdrop filter at all. Over the sky (the home bar, home's
-// notice under its stripped panel) the base rules keep theirs.
-// It also pins the highlighted-row paint: the solid rule that
-// actually paints a .yours row, and its pinned-cell variant.
+// TestNoNestedBlurInsidePageGlass pins the blur ruling: blur belongs
+// only over unblurred sky. Quiet buttons are flat by default and only
+// blur on the home bar and home page; alert bars still flatten inside
+// non-home page panels.
 func TestNoNestedBlurInsidePageGlass(t *testing.T) {
 	read := func(name string) string {
 		raw, err := fs.ReadFile(staticFS, "static/"+name)
@@ -122,13 +117,16 @@ func TestNoNestedBlurInsidePageGlass(t *testing.T) {
 		return string(raw)
 	}
 	style := read("style.css")
-	for _, want := range []string{
-		".page-body:not(:has(.home-grid)) .btn.btn-quiet,",
-		".notify-menu .btn.btn-quiet {",
-	} {
-		if !strings.Contains(style, want) {
-			t.Errorf("style.css is missing the quiet-pill flatten rule %q", want)
-		}
+	baseIdx := strings.Index(style, ".btn.btn-quiet {")
+	if baseIdx < 0 {
+		t.Fatal("style.css is missing the base .btn.btn-quiet rule")
+	}
+	baseEnd := strings.Index(style[baseIdx:], "}")
+	if baseEnd < 0 || strings.Contains(style[baseIdx:baseIdx+baseEnd], "backdrop-filter") {
+		t.Error("base .btn.btn-quiet rule must stay flat without backdrop-filter")
+	}
+	if !strings.Contains(style, ":is(.home-bar, .page-body:has(.home-grid)) .btn.btn-quiet {") {
+		t.Error("style.css is missing the home-scoped frosted .btn.btn-quiet rule")
 	}
 	if !strings.Contains(style, ".page-body:not(:has(.home-grid)) .ok,") ||
 		!strings.Contains(style, ".page-body:not(:has(.home-grid)) .notice {") {

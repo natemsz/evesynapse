@@ -12,7 +12,7 @@
 {{if .FitEditor.Anonymous}}
 <section class="l-panel fw-anon" aria-label="Signed out">
   <p class="prose">Fitting with All-V skills. <a href="/auth/link">Sign in with EVE SSO</a> to save fits and use your characters' real skills and inventory.</p>
-  <p class="l-cluster"><button type="button" class="btn fit-shiponly" id="fit-share-anon">Share this fit by link</button> <button type="button" class="btn btn-quiet" data-fit-import-open>Import EFT</button> <span id="fit-share-link"></span></p>
+  <p class="l-cluster"><button type="button" class="btn fit-shiponly" id="fit-share-anon">{{template "share-ico"}}<span>Share this fit by link</span></button> <button type="button" class="btn btn-quiet" data-fit-import-open>Import EFT</button> <span id="fit-share-link"></span></p>
   {{if .FitEditor.AnonFits}}<div class="fit-anonfits"><h2>Your shared fits</h2><ul class="fw-anonlist">
   {{range .FitEditor.AnonFits}}<li><span class="fw-anon-name"><a href="{{.ShareURL}}">{{.Name}}</a> <small>{{.ShipName}} · {{.Updated}}</small></span> <form method="post" action="{{.DeleteURL}}" class="inline"><button type="submit" class="btn small">Delete</button></form></li>
   {{end}}</ul><p class="prose">Fits you share while signed out are kept for 180 days after they were last viewed, then deleted.</p></div>{{end}}
@@ -50,7 +50,7 @@
   {{if .FitEditor.EVECharID}}<button type="button" class="btn fit-head-sec fit-stripsec" id="fit-save-eve" data-fit-eve-char="{{.FitEditor.EVECharID}}" title="Save this fit to {{.FitEditor.EVECharName}}'s in-game fittings">Save to EVE</button>{{end}}
   {{if not .FitEditor.Anonymous}}<button type="button" class="btn fit-head-sec fit-stripsec" data-fit-import-open title="Paste a fit as EFT text">Import</button>{{end}}
   <button type="button" class="btn fit-head-sec fit-stripsec" id="fit-export-btn" title="Copy this fit as EFT text, ready to paste into EVE or any fitting tool">Copy EFT</button>
-  {{$choose := and (not .FitEditor.Anonymous) (moduleOn "publicfits")}}{{with .FitEditor.ShareCard}}<button type="button" class="btn fit-head-sec fit-stripsec" id="fit-share-btn"{{if .Image}} data-share-card="{{.ID}}"{{else if $choose}} data-open-modal="fit-share-choose"{{end}} data-fit-share-id="{{.ID}}"{{with $.FitEditor.ShareToken}} data-fit-link-page="/fittings/share/{{.}}/"{{end}} aria-haspopup="dialog" title="Share this fit"{{if not (or .Image $choose)}} hidden{{end}}>Share</button>{{end}}
+  {{$choose := and (not .FitEditor.Anonymous) (moduleOn "publicfits")}}{{with .FitEditor.ShareCard}}<button type="button" class="btn fit-head-sec fit-stripsec" id="fit-share-btn"{{if .Image}} data-share-card="{{.ID}}"{{else if $choose}} data-open-modal="fit-share-choose"{{end}} data-fit-share-id="{{.ID}}"{{with $.FitEditor.ShareToken}} data-fit-link-page="/fittings/share/{{.}}/"{{end}} aria-haspopup="dialog" title="Share this fit"{{if not (or .Image $choose)}} hidden{{end}}>{{template "share-ico"}}<span>Share</span></button>{{end}}
   <span class="fit-saved" id="fit-saved-at" hidden></span>
   </span>
   <button type="button" class="fit-head-toggle fit-shiponly" data-fit-head-toggle aria-expanded="false" aria-haspopup="dialog" aria-controls="fit-headsheet">Tags and sharing</button>

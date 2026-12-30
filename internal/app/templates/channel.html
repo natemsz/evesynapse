@@ -98,7 +98,7 @@
     <label class="field"><span class="field-label">Who</span>
       <select name="who">{{range .RuleChoices}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></label>
     <label class="check-row"><input type="checkbox" name="post" value="1" checked> <span>Can post reports as well as read them</span></label>
-    <button type="submit" class="btn">Share</button>
+    <button type="submit" class="btn">{{template "share-ico"}}<span>Share</span></button>
     <p class="prose">Checked live: someone who leaves the corporation, loses the role or leaves the group loses access too.</p>
   </form>{{end}}
   <form class="l-panel ch-form" method="post" action="/intel/channels/{{.ID}}/grants">

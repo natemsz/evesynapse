@@ -2841,26 +2841,26 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
   .home-bar .esi-pill .esi-label { display: none; }
   .home-bar .home-settings > summary > span { display: none; }
 }
-/* A quiet button on the sky (the home bar) frosts what is behind it. On
-   a page's panel or in the notify menu it is flat: an edge, no fill and
-   no blur. */
+/* A quiet button is flat by default: an edge, no fill and no blur.
+   On the sky (the home bar and home page) it frosts what is behind it. */
 .btn.btn-quiet {
-  background: var(--quiet-fill);
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  background: none;
+  border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
   box-shadow: none;
   color: var(--text);
+}
+.btn.btn-quiet:hover:where(:not(:disabled, [aria-disabled="true"])) {
+  background: var(--row-hover);
+  border-color: var(--accent);
+  color: var(--text-bright);
+}
+:is(.home-bar, .page-body:has(.home-grid)) .btn.btn-quiet {
+  background: var(--quiet-fill);
+  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
   -webkit-backdrop-filter: blur(10px) saturate(1.2);
   backdrop-filter: blur(10px) saturate(1.2);
 }
-.page-body:not(:has(.home-grid)) .btn.btn-quiet,
-.notify-menu .btn.btn-quiet {
-  background: none;
-  border-color: color-mix(in srgb, var(--text) 18%, transparent);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-.page-body:not(:has(.home-grid)) .btn.btn-quiet:hover { border-color: var(--accent); }
-.btn.btn-quiet:hover:where(:not(:disabled, [aria-disabled="true"])) {
+:is(.home-bar, .page-body:has(.home-grid)) .btn.btn-quiet:hover:where(:not(:disabled, [aria-disabled="true"])) {
   background: linear-gradient(var(--row-hover), var(--row-hover)), var(--quiet-fill);
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
   color: var(--text-bright);

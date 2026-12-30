@@ -306,7 +306,7 @@ func TestContractPanelFragment(t *testing.T) {
 	}
 	mustContain(t, "panel 7001", body,
 		`<aside class="l-pane l-pane--insp insp cs-insp"`,
-		`<a class="l-scrim" href="/contracts/search/"`,
+		`<a class="l-scrim cs-scrim" href="/contracts/search/"`,
 		`<a class="l-close" href="/contracts/search/"`,
 		"Cheap Tritanium",
 		"Contract Line Appraisal (Forge Sweep)", "Tritanium",
@@ -640,7 +640,7 @@ func TestContractSearchInspectorPick(t *testing.T) {
 	mustContain(t, "picked list", body,
 		`data-depth="2" data-insp="over"`,
 		`<aside class="l-pane l-pane--insp insp cs-insp"`,
-		`<a class="l-scrim" href="/contracts/search/?q_item=Tritanium"`,
+		`<a class="l-scrim cs-scrim" href="/contracts/search/?q_item=Tritanium"`,
 		`<a class="l-back" data-l-step="out" href="/contracts/search/?q_item=Tritanium">Results</a>`,
 		`href="/contracts/search/?pick=7001&amp;q_item=Tritanium"`,
 		"Deal Execution Summary", "Full contract page")

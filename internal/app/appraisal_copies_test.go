@@ -290,7 +290,7 @@ func TestAppraisePublicContractsBlueprintCopyEndToEnd(t *testing.T) {
 // TestContractDetailCopyMedianLabel pins the rendered
 // provenance of a copy-priced line: the tier words as "Our
 // copy median" and the note names the sample the median
-// stands on, on the detail page and the expansion panel
+// stands on, on the detail page and the inspector panel
 // alike (seedContractCorpus's 7006 is the copy listing).
 func TestContractDetailCopyMedianLabel(t *testing.T) {
 	tr := &openWindowTransport{}
@@ -319,7 +319,7 @@ func TestContractDetailCopyMedianLabel(t *testing.T) {
 		tier_mix='copy_median:1', priced_at=$1 WHERE contract_id=7006`, now)
 
 	_, body := getAnon(t, app, "/contracts/search/7006/")
-	// The detail page renders the drawer's cards, whose
+	// The detail page renders the inspector's cards, whose
 	// figures use the short form (42,000 -> "42.00K ISK").
 	mustContain(t, "detail copy median", body,
 		"Our copy median", "from 12 contract asks", "42.00\u00a0K ISK")

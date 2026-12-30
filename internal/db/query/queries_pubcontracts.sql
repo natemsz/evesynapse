@@ -666,7 +666,14 @@ ORDER BY c.region_id;
 -- clause over indexed columns; the sort is chosen by a key the
 -- handler validates, never by raw input. Empty text means the
 -- filter is off; array filters are off when empty; numeric
--- bands are off below zero.
+-- bands are off below zero. The item family (SDE category),
+-- item type (SDE group) and quantity band read one contract
+-- line together, the blueprint filters' same-line pattern:
+-- one stored line must carry the family, the group and a
+-- quantity inside the band, on the side item_dir names.
+-- Quantity is that line's own, never a merged stack's sum
+-- across lines. A courier stores no lines, so any of the
+-- four set excludes couriers on its own.
 -- ---------------------------------------------------------------------
 
 -- name: SearchPublicContracts :many
@@ -702,6 +709,24 @@ WHERE c.departed_at IS NULL
         SELECT 1 FROM pub_contract_items i
         WHERE i.contract_id = c.contract_id
           AND i.type_id = sqlc.arg(item_type)::bigint
+          AND (sqlc.arg(item_dir)::text = 'either'
+               OR (sqlc.arg(item_dir)::text = 'offered' AND i.is_included)
+               OR (sqlc.arg(item_dir)::text = 'wanted' AND NOT i.is_included))))
+  AND ((sqlc.arg(item_family)::bigint <= 0 AND sqlc.arg(item_group)::bigint <= 0
+        AND sqlc.arg(qty_min)::bigint < 0 AND sqlc.arg(qty_max)::bigint < 0)
+       OR EXISTS (
+        SELECT 1 FROM pub_contract_items i
+        JOIN sde_types st ON st.type_id = i.type_id
+        JOIN sde_groups sg ON sg.group_id = st.group_id
+        WHERE i.contract_id = c.contract_id
+          AND (sqlc.arg(item_family)::bigint <= 0
+               OR sg.category_id = sqlc.arg(item_family)::bigint)
+          AND (sqlc.arg(item_group)::bigint <= 0
+               OR st.group_id = sqlc.arg(item_group)::bigint)
+          AND (sqlc.arg(qty_min)::bigint < 0
+               OR i.quantity >= sqlc.arg(qty_min)::bigint)
+          AND (sqlc.arg(qty_max)::bigint < 0
+               OR i.quantity <= sqlc.arg(qty_max)::bigint)
           AND (sqlc.arg(item_dir)::text = 'either'
                OR (sqlc.arg(item_dir)::text = 'offered' AND i.is_included)
                OR (sqlc.arg(item_dir)::text = 'wanted' AND NOT i.is_included))))
@@ -889,6 +914,24 @@ WHERE c.departed_at IS NULL
         SELECT 1 FROM pub_contract_items i
         WHERE i.contract_id = c.contract_id
           AND i.type_id = sqlc.arg(item_type)::bigint
+          AND (sqlc.arg(item_dir)::text = 'either'
+               OR (sqlc.arg(item_dir)::text = 'offered' AND i.is_included)
+               OR (sqlc.arg(item_dir)::text = 'wanted' AND NOT i.is_included))))
+  AND ((sqlc.arg(item_family)::bigint <= 0 AND sqlc.arg(item_group)::bigint <= 0
+        AND sqlc.arg(qty_min)::bigint < 0 AND sqlc.arg(qty_max)::bigint < 0)
+       OR EXISTS (
+        SELECT 1 FROM pub_contract_items i
+        JOIN sde_types st ON st.type_id = i.type_id
+        JOIN sde_groups sg ON sg.group_id = st.group_id
+        WHERE i.contract_id = c.contract_id
+          AND (sqlc.arg(item_family)::bigint <= 0
+               OR sg.category_id = sqlc.arg(item_family)::bigint)
+          AND (sqlc.arg(item_group)::bigint <= 0
+               OR st.group_id = sqlc.arg(item_group)::bigint)
+          AND (sqlc.arg(qty_min)::bigint < 0
+               OR i.quantity >= sqlc.arg(qty_min)::bigint)
+          AND (sqlc.arg(qty_max)::bigint < 0
+               OR i.quantity <= sqlc.arg(qty_max)::bigint)
           AND (sqlc.arg(item_dir)::text = 'either'
                OR (sqlc.arg(item_dir)::text = 'offered' AND i.is_included)
                OR (sqlc.arg(item_dir)::text = 'wanted' AND NOT i.is_included))))

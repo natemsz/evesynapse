@@ -259,22 +259,20 @@
 .cs-copy:hover { color: var(--accent); border-color: var(--accent); }
 .cs-copy.copied { color: var(--good); border-color: var(--good); }
 
-/* ---- expansion drawer ---- */
-/* The drawer is the table row under the open contract:
-   a tinted band holding two light-glass cards -- the
-   line appraisal and, beside it, the mutaplasmid
-   telemetry or the deal execution summary. */
-.cs-drow > td {
-  padding: 0;
-  border-top: 1px solid color-mix(in srgb, var(--glass-edge) 40%, transparent);
-  background: color-mix(in srgb, var(--panel) 50%, transparent);
-}
-.cs-panel-slot { cursor: default; }
-.cs-panel { padding: 1rem; }
+/* ---- inspector cards ---- */
+/* The picked contract's cards in the shared inspector pane
+   (layout.css places the pane): the deal summary, the line
+   appraisal and a mutaplasmid card per abyssal line, stacked
+   in the pane's one column. The contract page renders the
+   telemetry cards in the same grid. */
 .cs-panel-loading { padding: 0.4rem 0; margin: 0; }
+.cs-insp-head { margin-bottom: var(--space-2); }
+.cs-insp-head h3 { overflow-wrap: anywhere; }
 .cs-pgrid {
   display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1rem;
 }
+.cs-insp .cs-pgrid { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.cs-tel .abm-estbox { margin: 0 0 var(--space-3); }
 .cs-pgrid.cd-cards-single { grid-template-columns: minmax(0, 1fr); }
 .cs-dcard {
   background: var(--surface-inset);
@@ -291,23 +289,25 @@
 .cs-dhead-id { font-size: var(--fs-xs); color: var(--muted-2); }
 .cs-dnote { margin: 0 0 0.4rem; color: var(--muted); font-size: var(--fs-xs); }
 .cs-aline {
-  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  display: flex; align-items: flex-start; gap: 0.6rem;
   padding: 0.35rem 0; font-size: var(--fs-sm);
   border-bottom: 1px solid var(--hairline);
 }
 .cs-aline:last-child { border-bottom: 0; }
 /* The line the reader's item search matched leads the
-   drawer's list under a soft accent wash, bled a touch
+   panel's list under a soft accent wash, bled a touch
    past the line's own box, with an inset marker bar. */
 .cs-aline.matched {
   background: color-mix(in srgb, var(--accent) 10%, transparent);
   box-shadow: inset 3px 0 0 var(--accent);
   margin: 0 -0.5rem; padding-left: 0.5rem; padding-right: 0.5rem;
 }
-.cs-aline-l { min-width: 0; }
+.cs-aline-l { display: flex; flex-direction: column; gap: 0.25rem; flex: 1 1 auto; min-width: 0; }
+.cs-aline-name { overflow-wrap: anywhere; }
+.cs-aline-tags { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .cs-gchip { color: var(--text); }
-.cs-aq { color: var(--muted); }
-.cs-tp { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--good); text-align: right; flex: none; }
+.cs-aq { flex: none; padding-top: 0.1rem; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cs-tp { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--good); text-align: right; flex: none; max-width: 45%; }
 .cs-tp.un { color: var(--warn); }
 .cs-tnote { display: block; color: var(--muted); font-size: var(--fs-xs); }
 .cs-tp.un .cs-tnote { color: inherit; }
@@ -323,12 +323,6 @@
 }
 .cs-srow.sp .cs-sv { color: var(--good); font-weight: var(--fw-num-strong); }
 .cs-srow.sp.neg .cs-sv { color: var(--bad); }
-.cs-dfoot { margin-top: auto; padding-top: 0.5rem; }
-.cs-dfoot-in {
-  border-top: 1px solid color-mix(in srgb, var(--glass-edge) 40%, transparent);
-  padding-top: 0.5rem; display: flex; align-items: center;
-  justify-content: space-between; gap: 1rem;
-}
 /* Telemetry attributes are the shared ui-rolls partial
    (item_primitives.css). */
 /* Roll rows, shared with the contract detail page's
@@ -336,7 +330,7 @@
 .cs-roll-name { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---- contract page ----
-   Built from the drawer's own cards (templates/contractcards.html,
+   Built from the inspector's own cards (templates/contractcards.html,
    rendered Full): a head card with the three figures that decide
    a contract, the appraisal and mutaplasmid cards, then the quiet
    details. Emphasis is spent once per block: labels stay muted
@@ -488,7 +482,7 @@
    A contract with several abyssal lines carries a telemetry card
    per line; a line's roll tag picks which one shows
    (contracts.js). Each card offers its item's ID to copy, and
-   the drawer's foot links the contract's full page. */
+   links the item's full page. */
 .cs-rolltag {
   font: inherit; color: var(--gold);
   background: none; border: 0; padding: 0;
@@ -506,7 +500,6 @@
   color: var(--muted); font-size: var(--fs-xs);
 }
 .cs-tel-id code { font-family: var(--font-mono); color: var(--text); }
-.cs-dfoot-full { font-size: var(--fs-xs); }
 
 /* ---- the abyssal pricing explainer ----
    One wording (templates/abyssalhowto.html) wherever an abyssal
@@ -589,7 +582,7 @@
    issuer, region and age), the contents under it, the
    price and value cells side by side, and the location
    cell as the foot. The markup is the table's own, so the
-   row wiring, the drawer and the copy buttons are
+   row wiring, the inspector and the copy buttons are
    untouched; the header row keeps only its two sort
    links, as a compact bar over the cards. A courier row's
    cells already carry courier terms (reward, collateral,
@@ -597,9 +590,6 @@
    terms with no second shape to build. */
 @container page (width < 50rem) {
   .cs-place { max-width: calc(100% - 3rem); }
-  /* The drawer stays a band under its card, as wide as the card. */
-  .cs-drow > td { display: block; }
-  .cs-panel { padding: var(--space-2) 0 var(--space-4); }
 }
 
 @container page (max-width: 45rem) {
@@ -611,12 +601,8 @@
     width: min(26rem, calc(100cqi - 1rem)); max-width: calc(100cqi - 1rem);
     max-height: 60vh; overflow-y: auto;
   }
-  /* Appraisal lines: the group chip gives its width to the item
-     name (the Wants chip stays: it names the side), the quantity
-     never breaks, and the price reads a step larger. */
-  .cs-aline .cs-gchip:not(.want) { display: none; }
-  .cs-aq { white-space: nowrap; }
-  .cs-aline-l { flex: 1 1 55%; }
+  /* Appraisal lines: the quantity never breaks and the
+     basis keeps its share of the line. */
   .cs-tp { flex: 0 1 45%; }
 }
 
@@ -770,7 +756,7 @@
    Where the panes go is the console's (layout.css). This is what they
    hold: the search over them, the filter groups and the result rows. */
 .cs-page {
-  & .l-panes { --l-dir: 18rem; }
+  & .l-panes { --l-dir: 18rem; --l-insp: 24rem; }
   & .cs-results { container: cs-results / inline-size; scroll-margin-top: calc(var(--sticky-top) + var(--space-2)); }
   /* The filters are one sheet on a phone. With room, the ones for a kind
      of contract stand over the results, and the rest beside both. */
@@ -783,6 +769,19 @@
     & .cs-rail { grid-area: 1 / 1 / span 2; }
     & .cs-specbox { grid-area: 1 / 2; border-left: 1px solid var(--hairline); }
     & .cs-results { grid-area: 2 / 2; }
+    & .cs-insp { grid-area: 1 / 3 / span 2; }
+  }
+  /* Over the list (layout.css): the pane and its scrim cover
+     the spec box and the results together, both rows. */
+  @container console (46rem <= width < 120rem) {
+    & .cs-form[data-insp="over"] .l-panes > :is(.cs-insp, .l-scrim) { grid-area: 1 / 2 / span 2; }
+  }
+  /* One pane at the reader's depth: the inspector alone,
+     the search bar and spec box out of its way. */
+  @container console (width < 46rem) {
+    & .cs-form[data-depth="2"] :is(.cs-searchbar, .cs-specbox) { display: none; }
+    & .cs-form[data-depth="2"] .cs-panes { grid-template-columns: minmax(0, 1fr); }
+    & .cs-form[data-depth="2"] .cs-insp { grid-area: 1 / 1; }
   }
   & .cs-count { margin-left: .35rem; font-size: var(--fs-xs); padding: 0 .42rem; border-radius: var(--r-xs); background: var(--accent); color: var(--on-accent); font-family: var(--font-num); font-weight: var(--fw-num-strong); line-height: 1.35; }
   & .cs-spec-go { display: none; }
@@ -857,8 +856,7 @@
   & .cs-table td.cs-col-place { position: relative; width: 31%; padding-right: 2.6rem; }
   & .cs-result { cursor: pointer; border-top: 1px solid var(--hairline); }
   & .cs-result:hover { background: var(--row-hover); }
-  & .cs-result.open { background: var(--row-hover); box-shadow: inset 3px 0 var(--accent); }
-  & .cs-table .cs-drow > td:first-child { padding: 0; border: 0; }
+  & .cs-result.yours { box-shadow: inset 3px 0 var(--accent); }
   & .cs-lead-row { display: flex; gap: .75rem; align-items: flex-start; }
   & .cs-what { min-width: 0; flex: 1; }
   & .cs-what p { margin: 0; }
@@ -869,8 +867,8 @@
   & .cs-spec { font-size: var(--fs-sm); color: var(--text); }
   & .cs-spec.ab { color: var(--icon-abyss); }
   & .cs-rest { font-size: var(--fs-sm); color: var(--text); line-height: 1.4; }
-  /* What a row leaves out: a quiet button that opens the row's drawer,
-     which lists it all. */
+  /* What a row leaves out: a quiet button that opens the
+     inspector, which lists it all. */
   & .cs-morelines { display: inline; min-height: 0; margin-bottom: 0.25rem; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
   & .cs-morelines:hover { color: var(--accent); }
   & .cs-meta { font-size: var(--fs-xs); color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
@@ -907,7 +905,7 @@
     }
     & .cs-table .cs-result > td:is(.cs-col-what, .n, .cs-col-place) { display: block; width: auto; padding: 0; border: 0; }
     /* outside the row: its text starts at the edge here */
-    & .cs-result:is(.is-live, .open) { box-shadow: -3px 0 0 var(--accent); }
+    & .cs-result:is(.is-live, .yours) { box-shadow: -3px 0 0 var(--accent); }
     & .cs-result.is-live > :first-child { box-shadow: none; }
     & .cs-result > .cs-col-what { grid-area: what; }
     & .cs-result > .cs-col-price { grid-area: price; }
@@ -918,7 +916,6 @@
     & .cs-col-cost:not(.co) .l-fig::before { content: "cost "; font-family: var(--font-body); }
     & .cs-asks { max-width: 9.5rem; }
     & .cs-copylink { top: 0; right: 0; width: var(--tap); height: var(--tap); }
-    & .cs-drow, & .cs-drow > td { display: block; }
     & .cs-rest-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
     & .cs-lead-row { gap: .6rem; }
   }

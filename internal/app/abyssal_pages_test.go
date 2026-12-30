@@ -67,7 +67,7 @@ func TestAbyssalSearchAndDetailPages(t *testing.T) {
 
 	// The row carries the roll and the appraised value
 	// alone; the provenance, estimate basis and cap
-	// render in the expansion drawer and on the contract
+	// render in the inspector and on the contract
 	// page, not in the row's flow.
 	_, body := getAnon(t, app, "/contracts/search/?family=test_damage_thing")
 	mustContain(t, "family search", body,
@@ -107,7 +107,7 @@ func TestAbyssalSearchAndDetailPages(t *testing.T) {
 	// Detail: rolls with percentile bars and signed deltas,
 	// the estimate with spread and basis, the cap sentence,
 	// and the abyssal tier label on the line. The page is
-	// built from the drawer's cards (contractcards.html,
+	// built from the inspector's cards (contractcards.html,
 	// rendered Full), so its figures carry the drawer's
 	// short form and its score/estimate wording.
 	code, body := getAnon(t, app, "/contracts/search/8501/")

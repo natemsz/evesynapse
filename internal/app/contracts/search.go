@@ -72,19 +72,29 @@ type searchFilters struct {
 	ItemQ      string
 	ItemTypeID int64  // 0 off, else contracts holding exactly this type (item pages deep-link it)
 	ItemDir    string // offered | wanted | either
-	IssuerQ    string
-	ForCorp    int64 // -1 any, 0 pilots, 1 corporations
-	PriceMin   float64
-	PriceMax   float64
-	BuyoutMax  float64
-	PlaceQ     string
-	PlaceEndQ  string
-	RewardMin  float64
-	RewardMax  float64
-	CollatMax  float64
-	VolumeMin  float64
-	VolumeMax  float64
-	DaysMax    int64
+	// ItemFamilyID and ItemGroupID narrow to contracts with a
+	// line in that SDE category / group; QtyMin and QtyMax band
+	// that same line's quantity. One stored line must satisfy
+	// every set one of the four, on the side ItemDir names
+	// (the blueprint filters' same-line pattern, in the search
+	// SQL). 0 / -1 is off.
+	ItemFamilyID int64
+	ItemGroupID  int64
+	QtyMin       int64
+	QtyMax       int64
+	IssuerQ      string
+	ForCorp      int64 // -1 any, 0 pilots, 1 corporations
+	PriceMin     float64
+	PriceMax     float64
+	BuyoutMax    float64
+	PlaceQ       string
+	PlaceEndQ    string
+	RewardMin    float64
+	RewardMax    float64
+	CollatMax    float64
+	VolumeMin    float64
+	VolumeMax    float64
+	DaysMax      int64
 	// CourierActive: any courier-drawer filter is set, which
 	// narrows the search to courier contracts alone.
 	CourierActive bool
@@ -221,6 +231,7 @@ func parseSearchFilters(q url.Values) searchFilters {
 		RewardMin: -1, RewardMax: -1, CollatMax: -1,
 		VolumeMin: -1, VolumeMax: -1, DaysMax: -1,
 		BPMode: "any", MEMin: -1, TEMin: -1, RunsMin: -1,
+		QtyMin: -1, QtyMax: -1,
 		IssuedHrs: -1, ExpiringHrs: -1,
 		AbScoreMin: -1, AbMetaLevel: -1, AbEstMin: -1, AbEstMax: -1, AbPosMin: -1,
 		SecMin: -1,
@@ -245,6 +256,18 @@ func parseSearchFilters(q url.Values) searchFilters {
 	switch q.Get("item_dir") {
 	case "offered", "wanted":
 		f.ItemDir = q.Get("item_dir")
+	}
+	if v := intOr(q, "item_family", 0); v > 0 {
+		f.ItemFamilyID = v
+	}
+	if v := intOr(q, "item_group", 0); v > 0 {
+		f.ItemGroupID = v
+	}
+	if v := intOr(q, "qty_min", -1); v >= 0 {
+		f.QtyMin = v
+	}
+	if v := intOr(q, "qty_max", -1); v >= 0 {
+		f.QtyMax = v
 	}
 	f.IssuerQ = strings.TrimSpace(q.Get("q_issuer"))
 	switch q.Get("for_corp") {
@@ -434,7 +457,9 @@ func (f searchFilters) params(now time.Time) (sp db.SearchPublicContractsParams,
 	}
 	sp = db.SearchPublicContractsParams{
 		Types: f.Types, RegionIds: f.RegionIDs, TitleQ: f.TitleQ,
-		ItemQ: f.ItemQ, ItemType: f.ItemTypeID, ItemDir: f.ItemDir, IssuerQ: f.IssuerQ, ForCorp: f.ForCorp,
+		ItemQ: f.ItemQ, ItemType: f.ItemTypeID, ItemDir: f.ItemDir,
+		ItemFamily: f.ItemFamilyID, ItemGroup: f.ItemGroupID, QtyMin: f.QtyMin, QtyMax: f.QtyMax,
+		IssuerQ: f.IssuerQ, ForCorp: f.ForCorp,
 		PriceMin: f.PriceMin, PriceMax: f.PriceMax, BuyoutMax: f.BuyoutMax,
 		PlaceQ: f.PlaceQ, PlaceEndQ: f.PlaceEndQ,
 		RewardMin: f.RewardMin, RewardMax: f.RewardMax, CollateralMax: f.CollatMax,
@@ -463,7 +488,9 @@ func (f searchFilters) params(now time.Time) (sp db.SearchPublicContractsParams,
 	}
 	cp = db.CountPublicContractsSearchParams{
 		Types: sp.Types, RegionIds: sp.RegionIds, TitleQ: sp.TitleQ,
-		ItemQ: sp.ItemQ, ItemType: sp.ItemType, ItemDir: sp.ItemDir, IssuerQ: sp.IssuerQ, ForCorp: sp.ForCorp,
+		ItemQ: sp.ItemQ, ItemType: sp.ItemType, ItemDir: sp.ItemDir,
+		ItemFamily: sp.ItemFamily, ItemGroup: sp.ItemGroup, QtyMin: sp.QtyMin, QtyMax: sp.QtyMax,
+		IssuerQ: sp.IssuerQ, ForCorp: sp.ForCorp,
 		PriceMin: sp.PriceMin, PriceMax: sp.PriceMax, BuyoutMax: sp.BuyoutMax,
 		PlaceQ: sp.PlaceQ, PlaceEndQ: sp.PlaceEndQ,
 		RewardMin: sp.RewardMin, RewardMax: sp.RewardMax, CollateralMax: sp.CollateralMax,
@@ -519,11 +546,12 @@ func (f searchFilters) effectiveSourceQ() string {
 }
 
 // pageURL rebuilds the search URL for another page, filters
-// intact.
+// intact. The inspector pick does not ride along: another
+// page is another list, and the picked contract is not on it.
 func (f searchFilters) pageURL(q url.Values, page int) string {
 	next := url.Values{}
 	for k, vs := range q {
-		if k == "page" {
+		if k == "page" || k == "pick" {
 			continue
 		}
 		for _, v := range vs {
@@ -720,10 +748,15 @@ func blueprintNote(it db.PubContractItem) string {
 // searchRow is one result, display-ready.
 type searchRow struct {
 	ContractID int64
-	RegionID   int64
-	TypeLabel  string
-	Title      string
-	Courier    bool
+	// PickHref opens this contract in the inspector over the
+	// same filtered list (?pick=); Picked marks the row the
+	// open inspector shows.
+	PickHref  string
+	Picked    bool
+	RegionID  int64
+	TypeLabel string
+	Title     string
+	Courier   bool
 	// Lead is the contents as the row shows them.
 	Lead *rowLead
 	// Price block: exchanges show the ask, auctions the
@@ -867,7 +900,7 @@ type rollFamilyGroup struct {
 // rowAbyssal is a result row's mutated-line summary for
 // its contents pill: the stored roll score and the primary
 // roll's position. The rolls themselves render inline in
-// the expansion drawer and in full on the contract page.
+// the inspector and in full on the contract page.
 type rowAbyssal struct {
 	Score       int // roll score 0..100, valid when HasScore
 	HasScore    bool
@@ -897,14 +930,25 @@ type searchView struct {
 	RollSliders    []rollSlider
 	RollAttrNames  map[int64]string
 	RollCatalogURL string
-	Sorts          []struct{ Key, Label string }
-	Rows           []searchRow
-	Total          int64
-	TotalText      string
-	Page           int
-	Pages          int
-	Pager          *module.PageNav
-	Beyond         string // said when more match than the pages list
+	// ItemFamilies and ItemGroups are the item filter's
+	// options: every SDE category, and the chosen category's
+	// groups (every group while no category is chosen).
+	ItemFamilies []regionOption
+	ItemGroups   []regionOption
+	// Depth is the console's level (1 the list, 2 the
+	// inspector over it); Insp is the picked contract's
+	// inspector, CloseHref the same list with no pick.
+	Depth     int
+	Insp      *panelView
+	CloseHref string
+	Sorts     []struct{ Key, Label string }
+	Rows      []searchRow
+	Total     int64
+	TotalText string
+	Page      int
+	Pages     int
+	Pager     *module.PageNav
+	Beyond    string // said when more match than the pages list
 	// The filter panel's furniture: active-filter chips, per-drawer
 	// active counts, the drawer the page opens with, and the
 	// quick-hunt preset URLs.
@@ -968,7 +1012,7 @@ func (app *mod) sweepNote(ctx context.Context) string {
 func (app *mod) buildSearchView(ctx context.Context, q url.Values) *searchView {
 	f := parseSearchFilters(q)
 	now := time.Now().UTC()
-	view := &searchView{Filters: f, Raw: q, Sorts: searchSorts, Page: f.Page,
+	view := &searchView{Filters: f, Raw: q, Sorts: searchSorts, Page: f.Page, Depth: 1,
 		Echo: map[string]string{}, TypeSet: map[string]bool{}, Live: unfilteredSearch(q)}
 	for k, vs := range q {
 		if len(vs) > 0 {
@@ -1044,6 +1088,23 @@ func (app *mod) buildSearchView(ctx context.Context, q url.Values) *searchView {
 	hasRollBands := len(f.AbRollMin) > 0 || len(f.AbRollMax) > 0
 	view.SlidersOpen = hasRollBands || (f.AbFamily != "" && (len(rc.Sizes) == 0 || f.AbSize != "" || f.AbSourceQ != ""))
 
+	app.loadItemFilterOptions(ctx, view, f)
+
+	// The inspector pick: ?pick=<contractID> opens that
+	// contract over this list, server-rendered like the
+	// Abyssal Market's. A pick naming no stored contract
+	// leaves the plain list.
+	view.CloseHref = searchHref(q, map[string]string{"pick": ""})
+	pickID := intOr(q, "pick", 0)
+	if pickID > 0 {
+		if insp, ok := app.buildPanelView(ctx, pickID, pinFromQuery(q)); ok {
+			insp.CloseHref = view.CloseHref
+			view.Insp, view.Depth = insp, 2
+		} else {
+			pickID = 0
+		}
+	}
+
 	app.buildSearchFurniture(view, f, q, regionNames)
 
 	// Sortable headers: the price header alternates
@@ -1056,7 +1117,7 @@ func (app *mod) buildSearchView(ctx context.Context, q url.Values) *searchView {
 	sortURL := func(key string) string {
 		next := url.Values{}
 		for k, vs := range q {
-			if k == "page" || k == "sort" {
+			if k == "page" || k == "sort" || k == "pick" {
 				continue
 			}
 			for _, v := range vs {
@@ -1142,6 +1203,8 @@ func (app *mod) buildSearchView(ctx context.Context, q url.Values) *searchView {
 	for _, row := range rows {
 		sr := app.searchRow(ctx, memo, row, byContract[row.ContractID], names, regionNames, abData, now)
 		sr.LocationIsStructure, sr.LocationNotPublic = structureNotice(row.StartLocationID, row.EndLocationID, row.Type == "courier", pubStructs, pubKnown)
+		sr.PickHref = searchHref(q, map[string]string{"pick": strconv.FormatInt(sr.ContractID, 10)})
+		sr.Picked = pickID > 0 && sr.ContractID == pickID
 		view.Rows = append(view.Rows, sr)
 	}
 	return view
@@ -1153,7 +1216,7 @@ func (app *mod) buildSearchView(ctx context.Context, q url.Values) *searchView {
 func dropParamURL(q url.Values, drops map[string]string) string {
 	next := url.Values{}
 	for k, vs := range q {
-		if k == "page" {
+		if k == "page" || k == "pick" {
 			continue
 		}
 		for _, v := range vs {
@@ -1167,6 +1230,92 @@ func dropParamURL(q url.Values, drops map[string]string) string {
 		return "/contracts/search/?" + enc
 	}
 	return "/contracts/search/"
+}
+
+// searchHref rebuilds the search URL with the given
+// parameters set ("" removes one), every other parameter
+// kept: a row's pick link and the inspector's close link.
+func searchHref(q url.Values, set map[string]string) string {
+	next := url.Values{}
+	for k, vs := range q {
+		for _, v := range vs {
+			next.Add(k, v)
+		}
+	}
+	for k, v := range set {
+		if v == "" {
+			next.Del(k)
+		} else {
+			next.Set(k, v)
+		}
+	}
+	if enc := next.Encode(); enc != "" {
+		return "/contracts/search/?" + enc
+	}
+	return "/contracts/search/"
+}
+
+// optionName names one chosen option from its list, "" when
+// the list does not hold it.
+func optionName(opts []regionOption, id int64) string {
+	for _, o := range opts {
+		if o.ID == id {
+			return o.Name
+		}
+	}
+	return ""
+}
+
+// loadItemFilterOptions fills the item family's and item
+// type's options: every SDE category, and the groups of the
+// chosen category (ListSDEGroupsInCategory) or every group
+// while none is chosen (ListSDEGroups, bounded). A chosen
+// value the list does not hold -- a group paired with
+// another family by a hand-built link, a group past the
+// bound -- still renders, selected, under its own name, so
+// the form never silently drops what the search ran.
+func (app *mod) loadItemFilterOptions(ctx context.Context, view *searchView, f searchFilters) {
+	if rows, err := app.queries.ListSDECategories(ctx); err == nil {
+		for _, r := range rows {
+			view.ItemFamilies = append(view.ItemFamilies, regionOption{
+				ID: r.CategoryID, Name: r.Name, Selected: r.CategoryID == f.ItemFamilyID})
+		}
+	} else {
+		logging.Errorf("contract search: item families: %v", err)
+	}
+	if f.ItemFamilyID > 0 && optionName(view.ItemFamilies, f.ItemFamilyID) == "" {
+		name := fmt.Sprintf("Category #%d", f.ItemFamilyID)
+		if c, err := app.queries.GetSDECategory(ctx, f.ItemFamilyID); err == nil && c.Name != "" {
+			name = c.Name
+		}
+		view.ItemFamilies = append(view.ItemFamilies, regionOption{
+			ID: f.ItemFamilyID, Name: name, Selected: true})
+	}
+	if f.ItemFamilyID > 0 {
+		if rows, err := app.queries.ListSDEGroupsInCategory(ctx, f.ItemFamilyID); err == nil {
+			for _, r := range rows {
+				view.ItemGroups = append(view.ItemGroups, regionOption{
+					ID: r.GroupID, Name: r.Name, Selected: r.GroupID == f.ItemGroupID})
+			}
+		} else {
+			logging.Errorf("contract search: item groups of category %d: %v", f.ItemFamilyID, err)
+		}
+	} else if rows, err := app.queries.ListSDEGroups(ctx); err == nil {
+		for _, r := range rows {
+			view.ItemGroups = append(view.ItemGroups, regionOption{
+				ID: r.GroupID, Name: r.Name, Selected: r.GroupID == f.ItemGroupID})
+		}
+	} else {
+		logging.Errorf("contract search: item groups: %v", err)
+	}
+	if f.ItemGroupID > 0 && optionName(view.ItemGroups, f.ItemGroupID) == "" {
+		name := fmt.Sprintf("Group #%d", f.ItemGroupID)
+		if g, err := app.queries.GetSDEGroup(ctx, f.ItemGroupID); err == nil && g.Name != "" {
+			name = g.Name
+		}
+		view.ItemGroups = append(view.ItemGroups, regionOption{
+			ID: f.ItemGroupID, Name: name, Selected: true})
+	}
 }
 
 // buildSearchFurniture fills the filter panel's furniture:
@@ -1209,6 +1358,28 @@ func (app *mod) buildSearchFurniture(view *searchView, f searchFilters, q url.Va
 			label = "Side: Wanted"
 		}
 		add(label, map[string]string{"item_dir": ""})
+	}
+	if f.ItemFamilyID > 0 {
+		name := optionName(view.ItemFamilies, f.ItemFamilyID)
+		if name == "" {
+			name = fmt.Sprintf("Category #%d", f.ItemFamilyID)
+		}
+		// Removing the family keeps the group: the group
+		// alone still names its lines.
+		add("Item family: "+name, map[string]string{"item_family": ""})
+	}
+	if f.ItemGroupID > 0 {
+		name := optionName(view.ItemGroups, f.ItemGroupID)
+		if name == "" {
+			name = fmt.Sprintf("Group #%d", f.ItemGroupID)
+		}
+		add("Item type: "+name, map[string]string{"item_group": ""})
+	}
+	if f.QtyMin >= 0 {
+		add("Qty ≥ "+esi.FormatInt(f.QtyMin), map[string]string{"qty_min": ""})
+	}
+	if f.QtyMax >= 0 {
+		add("Qty ≤ "+esi.FormatInt(f.QtyMax), map[string]string{"qty_max": ""})
 	}
 	if f.TitleQ != "" {
 		add(fmt.Sprintf("Title: %q", f.TitleQ), map[string]string{"q_title": ""})
@@ -1961,7 +2132,7 @@ type detailLine struct {
 	ItemID int64 // the physical item's ID, 0 when the line is not a singleton
 	Qty    string
 	QtyNum int64  // the raw quantity, for surfaces that print it unseparated
-	Group  string // the type's SDE group name, for the appraisal drawer's chip
+	Group  string // the type's SDE group name, for the contract page's line sub
 	Note   string // blueprint facts
 	// Blueprint marks a blueprint line (its icon is the /bp
 	// picture: blueprints have no /icon), BPCopy a copy.
@@ -1969,7 +2140,7 @@ type detailLine struct {
 	UnitPrice         string
 	LineValue         string
 	// Tier is the line's stored appraisal tier key and
-	// LineValueNum its stored figure: the expansion drawer
+	// LineValueNum its stored figure: the inspector
 	// phrases the basis from these, the detail page from
 	// the worded fields above.
 	Tier         string
@@ -1997,7 +2168,7 @@ type abyssalPanel struct {
 	EstLow      string
 	EstHigh     string
 	// The stored range as figures, for surfaces that
-	// format it themselves (the drawer's telemetry head).
+	// format it themselves (the telemetry card's head).
 	EstLowNum    float64
 	EstHighNum   float64
 	HasRange     bool
@@ -2024,7 +2195,7 @@ type viewInGameState struct {
 }
 
 type detailView struct {
-	// Panel is the appraisal cards the drawer shows, in their
+	// Panel is the appraisal cards the inspector shows, in their
 	// full form, for the contract page.
 	Panel *panelView
 
@@ -2056,7 +2227,7 @@ type detailView struct {
 
 	TopBid string
 	// TopBidNum is the standing bid as a figure, for the
-	// expansion drawer's summary arithmetic.
+	// inspector summary's arithmetic.
 	TopBidNum float64
 	HasTopBid bool
 	BidCount  int64
@@ -2103,7 +2274,7 @@ func (app *mod) handleContractDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if row, err := app.queries.GetPublicContract(ctx, id); err == nil {
-		view.Panel = app.panelFromDetail(view, row, pinSearch{}, true)
+		view.Panel = app.panelFromDetail(view, row, pinSearch{}, true, false)
 	}
 	data.ContractDetail = view
 	app.deps.Render(ctx, w, http.StatusOK, "contract_detail.html", data)
@@ -2111,14 +2282,13 @@ func (app *mod) handleContractDetail(w http.ResponseWriter, r *http.Request) {
 
 // ---- inline expansion panel ----
 
-// panelLine is one line of the expansion's appraisal
-// drawer: the item, its quantity and side, its SDE group
-// chip, and the basis phrase the drawer prints at the
+// panelLine is one line of the appraisal: the item, its
+// quantity and side, and the basis phrase printed at the
 // line's right.
 type panelLine struct {
 	Name   string
 	TypeID int64
-	Qty    string // raw, unseparated, as the drawer prints it
+	Qty    string // raw, unseparated
 	Side   string // "Offered" | "Wanted"
 	Group  string // SDE group name for the chip, "" when unknown
 	BPNote string // blueprint facts ("Copy · ME 10 · TE 20 · 40 runs"), "" for non-blueprints
@@ -2130,7 +2300,7 @@ type panelLine struct {
 	QtyText           string
 	Blueprint, BPCopy bool
 	RollTag           string // "Roll 94/100" for a scored abyssal line
-	// AbItemID is an abyssal line's item ID when the drawer
+	// AbItemID is an abyssal line's item ID when the panel
 	// carries a telemetry card for it: the roll tag picks it.
 	AbItemID int64
 	// AbTier marks a line priced at the abyssal tier, whose
@@ -2158,7 +2328,7 @@ type panelLine struct {
 	Priced    bool
 	Abyssal   *abyssalPanel
 	// Matched marks the line the reader's item search
-	// matched, pinned to the head of the drawer's list
+	// matched, pinned to the head of the panel's list
 	// (see pinMatchedLines).
 	Matched bool
 }
@@ -2242,8 +2412,8 @@ func mergeRepeatedLine(lines []panelLine, l panelLine) []panelLine {
 	return append(lines, l)
 }
 
-// telemetryView is one abyssal line's mutaplasmid card in
-// the drawer: the item it belongs to, its stored estimate
+// telemetryView is one abyssal line's mutaplasmid card:
+// the item it belongs to, its stored estimate
 // range and every rolled attribute that moved. A contract
 // carries one per abyssal line; the line's roll tag picks
 // which one shows.
@@ -2259,13 +2429,16 @@ type telemetryView struct {
 	Panel *abyssalPanel
 }
 
-// panelView is the row-expansion fragment: the line-by-line
-// appraisal drawer -- the appraisal card, the telemetry or
-// execution-summary card, and the notepad link. Built from
-// the same stored reads as the detail page -- nothing is
+// panelView is one contract's appraisal cards: the
+// inspector over the search list, and the contract page's
+// own copy. The line appraisal, the deal execution summary
+// and one mutaplasmid card per abyssal line. Built from the
+// same stored reads as the detail page -- nothing is
 // computed here that the detail page would not show.
 type panelView struct {
 	ContractID  int64
+	Title       string // the contract's own title, "" when it has none
+	TypeLabel   string // "Item exchange" | "Auction" | "Courier"
 	IssuerText  string // "Issuer One (Pilot)"
 	SourceLabel string // the valuation source the appraisal stands on
 	StateNote   string
@@ -2278,8 +2451,15 @@ type panelView struct {
 	CommonBasis string
 	Telemetry   []telemetryView // one per abyssal line that carries rolls or a range
 	// Full marks the contract page's use of the cards (every
-	// roll and the estimate's words on each telemetry card).
+	// roll and the estimate's words on each telemetry card,
+	// and no summary card: the page's head carries it).
 	Full bool
+	// Inspector marks the search list's inspector: the full
+	// abyssal stats like Full, and the deal summary and the
+	// contract actions beside them, which Full leaves to the
+	// page. CloseHref returns to the list with no pick.
+	Inspector bool
+	CloseHref string
 	// The execution summary (the right card when there is
 	// no telemetry): the effective ask, our value, and the
 	// spread between them where both are honestly known. A
@@ -2298,7 +2478,7 @@ type panelView struct {
 }
 
 // pinSearch is the item context of the search that led
-// to a drawer: the typed item text, an exact type (item
+// to a panel: the typed item text, an exact type (item
 // pages deep-link it), and the side the search matched.
 // The panel request carries it from the results page's
 // own URL; the pin is decided here, server-side, with
@@ -2329,7 +2509,7 @@ func (p pinSearch) matches(l panelLine) bool {
 }
 
 // pinMatchedLines moves the lines the item search
-// matched to the head of the drawer's list, marked
+// matched to the head of the panel's list, marked
 // Matched, every other line keeping its place -- the
 // reader sees why this contract surfaced before anything
 // else inside it. No item context, or no match, returns
@@ -2362,16 +2542,18 @@ func (app *mod) buildPanelView(ctx context.Context, id int64, pin pinSearch) (*p
 	if err != nil {
 		return nil, false
 	}
-	return app.panelFromDetail(dv, row, pin, false), true
+	return app.panelFromDetail(dv, row, pin, false, true), true
 }
 
 // panelFromDetail builds the appraisal cards from a built
-// detail view: the drawer's (full false) and the contract
-// page's (full true, every roll and the estimate's words).
-func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearch, full bool) *panelView {
+// detail view: the inspector's (inspector, the full abyssal
+// stats and the deal summary) and the contract page's
+// (full, every roll and the estimate's words, no summary).
+func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearch, full, inspector bool) *panelView {
 	id := dv.ContractID
-	out := &panelView{ContractID: id, StateNote: dv.StateNote, Full: full}
-	// The drawer omits the private-cargo note: the
+	out := &panelView{ContractID: id, Title: dv.Title, TypeLabel: dv.TypeLabel,
+		StateNote: dv.StateNote, Full: full, Inspector: inspector}
+	// The inspector omits the private-cargo note: the
 	// summary card already sets the courier's reward
 	// against its collateral, so the empty appraisal
 	// card needs no explanation. (The detail page,
@@ -2402,7 +2584,7 @@ func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearc
 			// Each abyssal line with rolls or a range gets its
 			// own telemetry card, in line order.
 			if a := l.Abyssal; a != nil && ((a.Rolled != nil && len(a.Rolled.Rows) > 0) || a.HasRange) {
-				out.Telemetry = append(out.Telemetry, telemetryCard(l, pl.RollTag, full))
+				out.Telemetry = append(out.Telemetry, telemetryCard(l, pl.RollTag, full || inspector))
 				pl.AbItemID = l.ItemID
 			}
 			pl.AbTier = l.Tier == module.AppraisalTierAbyssal
@@ -2477,7 +2659,7 @@ func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearc
 	addLines(dv.Wanted, "Wanted")
 	out.Lines = pinMatchedLines(out.Lines, pin)
 	out.Sides, out.CommonBasis = panelSides(out.Lines, len(dv.Wanted) > 0)
-	out.SourceLabel = drawerSourceLabel(row.Type, tiers)
+	out.SourceLabel = panelSourceLabel(row.Type, tiers)
 
 	// The execution summary: the effective cost (the reward
 	// for a courier, the standing bid for an auction, else
@@ -2564,10 +2746,10 @@ func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearc
 }
 
 // telemetryCard builds one abyssal line's mutaplasmid card:
-// the same stored rolls the detail page renders (only the
-// attributes the mutaplasmid moves; abyssalPanel), the compact
-// drawer further dropping a roll that landed exactly on its
-// base value.
+// the same stored rolls the detail page renders, every roll
+// the mutaplasmid carries (Rolled.Full, unchanged ones
+// included) with the panel's estimate and notes. The
+// inspector and the contract page share the full card.
 func telemetryCard(l detailLine, rollTag string, full bool) telemetryView {
 	a := l.Abyssal
 	tv := telemetryView{ItemID: l.ItemID, Name: l.Name, RollTag: rollTag, Full: full}
@@ -2578,23 +2760,18 @@ func telemetryCard(l detailLine, rollTag string, full bool) telemetryView {
 		low := strings.TrimSuffix(formatShortISK(a.EstLowNum), " ISK")
 		tv.EstRange = low + " – " + formatShortISK(a.EstHighNum)
 	}
-	if full {
-		tv.Rolls = a.Rolled.Full()
-	} else {
-		tv.Rolls = a.Rolled.Changed()
-		tv.Rolls.Full = true
-	}
+	tv.Rolls = a.Rolled.Full()
 	return tv
 }
 
-// drawerSourceLabel names the valuation source the drawer
+// panelSourceLabel names the valuation source the panel
 // header credits, from the tiers the contract's lines were
 // priced under: our own sweep heads the list, then the
 // copy corpus, the abyssal model (credited on its own when
 // no swept typical stands beside it), stored estimates,
 // and the outside aggregate. A courier's appraisal is its
 // hauling rate.
-func drawerSourceLabel(contractType string, tiers map[string]bool) string {
+func panelSourceLabel(contractType string, tiers map[string]bool) string {
 	if contractType == "courier" {
 		return "Route Hauling Rate"
 	}
@@ -2624,20 +2801,9 @@ func drawerSourceLabel(contractType string, tiers map[string]bool) string {
 	return strings.Join(parts, " + ")
 }
 
-// handleContractPanel answers the row expansion: one
-// contract's appraisal fragment, rendered without the base
-// layout. Stored reads only, one contract per fetch.
-func (app *mod) handleContractPanel(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	id, err := strconv.ParseInt(chi.URLParam(r, "contractID"), 10, 64)
-	if err != nil || id <= 0 {
-		http.NotFound(w, r)
-		return
-	}
-	// The search context rides the panel request from the
-	// results page's URL, so the drawer can pin the line
-	// the search matched (see pinMatchedLines).
-	q := r.URL.Query()
+// pinFromQuery reads the item context out of a search URL:
+// the typed item text, an exact type, and the side.
+func pinFromQuery(q url.Values) pinSearch {
 	pin := pinSearch{ItemQ: strings.TrimSpace(q.Get("q_item")), ItemDir: "either"}
 	if v, err := strconv.ParseInt(strings.TrimSpace(q.Get("item_type")), 10, 64); err == nil && v > 0 {
 		pin.ItemTypeID = v
@@ -2646,11 +2812,29 @@ func (app *mod) handleContractPanel(w http.ResponseWriter, r *http.Request) {
 	case "offered", "wanted":
 		pin.ItemDir = q.Get("item_dir")
 	}
-	view, ok := app.buildPanelView(ctx, id, pin)
+	return pin
+}
+
+// handleContractPanel answers a row pick: the inspector pane
+// alone (aside and scrim), rendered without the base layout
+// or the results list. The list page's query rides along so
+// the pane can pin the line the search matched and its close
+// link returns to the same filtered view. Stored reads
+// only, one contract per fetch.
+func (app *mod) handleContractPanel(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id, err := strconv.ParseInt(chi.URLParam(r, "contractID"), 10, 64)
+	if err != nil || id <= 0 {
+		http.NotFound(w, r)
+		return
+	}
+	q := r.URL.Query()
+	view, ok := app.buildPanelView(ctx, id, pinFromQuery(q))
 	if !ok {
 		http.NotFound(w, r)
 		return
 	}
+	view.CloseHref = searchHref(q, map[string]string{"pick": ""})
 	data := &PageData{ShellData: app.deps.PublicShell(ctx)}
 	data.ContractPanel = view
 	app.deps.RenderFragmentStatus(w, http.StatusOK, "contract_search.html", "contractpanel", data)
@@ -2810,7 +2994,7 @@ func (app *mod) buildDetailView(ctx context.Context, contractID int64) (*detailV
 		}
 	}
 	// The SDE group each line's type sits in, in one read:
-	// the appraisal drawer's per-line chip names it.
+	// the contract page's line sub names it.
 	groups := map[int64]string{}
 	if grows, err := app.queries.ListTypeGroupNames(ctx, itemTypeIDs); err == nil {
 		for _, row := range grows {

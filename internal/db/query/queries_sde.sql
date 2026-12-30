@@ -306,6 +306,21 @@ LEFT JOIN sde_types t ON t.group_id = g.group_id
 WHERE g.category_id = $1
 GROUP BY g.group_id, g.name
 ORDER BY g.name;
+-- Every SDE category by name, bounded: the contract search's
+-- item-family options. Categories number in the dozens; the
+-- limit only keeps the read bounded by construction.
+-- name: ListSDECategories :many
+SELECT category_id, name FROM sde_categories
+ORDER BY name
+LIMIT 200;
+-- Every SDE group by name, bounded: the contract search's
+-- item-type options when no family narrows them (a chosen
+-- family reads ListSDEGroupsInCategory instead). The SDE
+-- holds well under the limit; it keeps the read bounded.
+-- name: ListSDEGroups :many
+SELECT group_id, name, category_id FROM sde_groups
+ORDER BY name
+LIMIT 2000;
 -- name: CountSDETypesInGroup :one
 SELECT COUNT(*) FROM sde_types
 WHERE group_id = $1 AND strpos(lower(name), lower($2)) > 0;

@@ -1,6 +1,6 @@
 // Contract search page behavior: the specialized-specs
 // drawer slot, region chips, buyout cap chips, slider pairs,
-// ISK input hints and the results accordion (copy buttons are
+// ISK input hints and the results inspector (copy buttons are
 // app.js's [data-copy]). Plain form semantics underneath throughout:
 // every control is a real form field, and everything the JS
 // arranges still submits through the one search form.
@@ -53,7 +53,7 @@
   document.addEventListener("click", function (e) {
     var b = e.target.closest ? e.target.closest("[data-ab-pick]") : null;
     if (!b) return;
-    var scope = b.closest(".cs-panel, [data-ab-scope]");
+    var scope = b.closest(".cs-insp, [data-ab-scope]");
     if (!scope) return;
     e.preventDefault();
     showAbTel(scope, b.getAttribute("data-ab-pick"));
@@ -62,7 +62,8 @@
   // A swapped-in page (swap.js) never re-runs this script, so
   // its cards arrive visible all at once; collapse them to the
   // first when the shell announces the new content, the same
-  // moment init() re-wires the search form below.
+  // moment init() re-wires the search form below. An inspector
+  // pane fetched for a pick collapses its own cards on insert.
   document.addEventListener("evesynapse:content-ready", function () {
     document.querySelectorAll("[data-ab-scope]").forEach(initAbPick);
   });
@@ -244,6 +245,217 @@
   document.addEventListener("mouseover", abmPrefetch, true);
   document.addEventListener("focusin", abmPrefetch, true);
 
+  // ---- contract search inspector -------------------------------------
+  // A row pick fetches the inspector pane alone
+  // (/contracts/search/{id}/panel) and swaps it into the
+  // console; the results list, its count, and its scroll
+  // place never rebuild for a pick. The name link still
+  // carries the full ?pick= page for no-JS and modified
+  // clicks. Capture phase, for the same reason as the
+  // abyssal market's picks above: swap.js would otherwise
+  // fetch the whole page, on the click and on hover.
+  var csFragCache = {};
+  var csFragOrder = [];
+  var csPickSeq = 0;
+  var csInflight = null;
+  var csListScroll = 0;
+  function csConsole(el) {
+    return el && el.closest ? el.closest(".l-console.cs-form") : null;
+  }
+  function csPickID(href) {
+    try {
+      var u = new URL(href, window.location.href);
+      if (u.pathname !== "/contracts/search/") return "";
+      var id = u.searchParams.get("pick") || "";
+      return /^[0-9]+$/.test(id) ? id : "";
+    } catch (e) { return ""; }
+  }
+  function csFetchFrag(id, ctrl) {
+    var key = id + window.location.search;
+    var entry = csFragCache[key];
+    // An entry fetched under a controller that has since been
+    // aborted (a newer pick, or a close) is already doomed;
+    // evict it so re-picking the same row fetches afresh
+    // instead of inheriting the abort.
+    if (entry && entry.ctrl && entry.ctrl.signal.aborted) {
+      delete csFragCache[key];
+      entry = null;
+    }
+    if (!entry) {
+      var opts = { headers: { "X-Requested-With": "fetch" } };
+      if (ctrl) opts.signal = ctrl.signal;
+      entry = { ctrl: ctrl || null, p: null };
+      // The search's own query rides along so the pane can
+      // pin the line the search matched and its close link
+      // returns to this filtered view.
+      entry.p = fetch("/contracts/search/" + id + "/panel" + window.location.search, opts)
+        .then(function (resp) {
+          if (!resp.ok) throw new Error("panel failed");
+          return resp.text();
+        }).catch(function (err) {
+          if (csFragCache[key] === entry) delete csFragCache[key];
+          throw err;
+        });
+      csFragCache[key] = entry;
+      csFragOrder.push(key);
+      while (csFragOrder.length > 24) delete csFragCache[csFragOrder.shift()];
+    }
+    return entry.p;
+  }
+  function csAbortInflight() {
+    if (csInflight) {
+      csInflight.abort();
+      csInflight = null;
+    }
+  }
+  function csSetPane(con, html) {
+    var panes = con.querySelector(".l-panes");
+    if (!panes) return;
+    panes.querySelectorAll(".l-pane--insp, .l-scrim").forEach(function (n) { n.remove(); });
+    if (html) {
+      panes.insertAdjacentHTML("beforeend", html);
+      var insp = panes.querySelector(".cs-insp");
+      if (insp) initAbPick(insp);
+    }
+  }
+  function csMarkPicked(con, id) {
+    con.querySelectorAll(".cs-row").forEach(function (row) {
+      var picked = !!id && row.getAttribute("data-contract") === id;
+      row.classList.toggle("yours", picked);
+      var btn = row.querySelector("[data-more-toggle]");
+      if (btn) btn.setAttribute("aria-expanded", picked ? "true" : "false");
+    });
+  }
+  function csOpen(con, id, href) {
+    var seq = ++csPickSeq;
+    // A newer pick cancels the pick still in flight; the
+    // sequence guard below also drops any response that
+    // lands anyway (a prefetched fragment carries no
+    // controller to abort).
+    csAbortInflight();
+    csInflight = window.AbortController ? new AbortController() : null;
+    var ctrl = csInflight;
+    csListScroll = window.scrollY;
+    // Asked for first: the panel's address takes this page's filters.
+    var panel = csFetchFrag(id, ctrl);
+    window.EveSynapseContent.stepTo(href);
+    csMarkPicked(con, id);
+    con.setAttribute("data-depth", "2");
+    csSetPane(con, '<aside class="l-pane l-pane--insp insp cs-insp" aria-label="Selected contract"><p class="muted cs-panel-loading">Loading appraisal…</p></aside>');
+    if (window.EveSynapseContent.panes(con) === 1) con.scrollIntoView();
+    panel.then(function (html) {
+      if (csInflight === ctrl) csInflight = null;
+      if (seq !== csPickSeq || !document.contains(con)) return;
+      csSetPane(con, html);
+    }).catch(function (err) {
+      if (csInflight === ctrl) csInflight = null;
+      if (seq !== csPickSeq) return;
+      // An abort is our own doing (a newer pick or a
+      // close), never a reason to fall back to the full
+      // page.
+      if (err && err.name === "AbortError") return;
+      window.location.href = href;
+    });
+  }
+  function csClose(con, href) {
+    csPickSeq++;
+    csAbortInflight();
+    window.EveSynapseContent.stepTo(href);
+    csSetPane(con, "");
+    con.setAttribute("data-depth", "1");
+    csMarkPicked(con, "");
+    if (window.EveSynapseContent.panes(con) === 1) window.scrollTo(0, csListScroll);
+  }
+  function csCloseHref() {
+    var u = new URL(window.location.href);
+    u.searchParams.delete("pick");
+    return u.pathname + u.search;
+  }
+  document.addEventListener("click", function (e) {
+    if (!abmPlainClick(e) || !e.target.closest) return;
+    var close = e.target.closest(".cs-form .l-pane--insp .l-close, .cs-form .l-pane--insp .l-back, .cs-form .l-scrim");
+    if (close) {
+      var con = csConsole(close);
+      if (!con) return;
+      e.preventDefault();
+      e.stopPropagation();
+      csClose(con, close.getAttribute("href"));
+      return;
+    }
+    var link = e.target.closest("a.cs-pick");
+    if (link) {
+      var con2 = csConsole(link);
+      var id = csPickID(link.getAttribute("href"));
+      if (!con2 || !id) return;
+      e.preventDefault();
+      e.stopPropagation();
+      csOpen(con2, id, link.getAttribute("href"));
+      return;
+    }
+    // The row itself picks its contract, the way its name
+    // link does; clicking the picked row again, or its
+    // "and N more" line, closes the inspector. Real
+    // controls inside the row (issuer, place, copy) keep
+    // their own clicks, and a text selection is not a pick.
+    var row = e.target.closest(".cs-row");
+    if (!row) return;
+    var con3 = csConsole(row);
+    if (!con3) return;
+    var more = e.target.closest("[data-more-toggle]");
+    if (!more && e.target.closest("a, button, input, select, textarea, label, details, summary")) return;
+    var sel = window.getSelection && window.getSelection();
+    if (!more && sel && sel.type === "Range" && String(sel).length > 0) return;
+    var rowLink = row.querySelector("a.cs-pick");
+    var rowID = rowLink && csPickID(rowLink.getAttribute("href"));
+    if (!rowID) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (con3.getAttribute("data-depth") === "2" && row.classList.contains("yours")) {
+      csClose(con3, csCloseHref());
+    } else {
+      csOpen(con3, rowID, rowLink.getAttribute("href"));
+    }
+  }, true);
+  // Escape on an open inspector is app.js's: it clicks the close
+  // link, and the click handler above closes the pane. A pane that
+  // is still loading has no close link yet, so Escape is heard here
+  // for that state alone.
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    var t = e.target;
+    if (t && t.closest && t.closest("input, textarea, select, [contenteditable], dialog")) return;
+    if (document.querySelector("dialog[open], :popover-open")) return;
+    var con = document.querySelector('.l-console.cs-form[data-depth="2"]');
+    if (!con || window.EveSynapseContent.panes(con) === 3) return;
+    var close = con.querySelector(".l-pane--insp .l-close");
+    if (close && close.checkVisibility()) return;
+    if (!con.querySelector(".l-pane--insp .cs-panel-loading")) return;
+    e.preventDefault();
+    csClose(con, csCloseHref());
+  });
+  // Hovering or focusing a row prefetches its pane fragment (a
+  // few stored reads), never the whole page. A short dwell keeps
+  // a pointer sweeping the list from fetching every row it
+  // crosses, and slow or metered connections skip prefetch.
+  var csPrefetchTimer = null;
+  function csPrefetch(e) {
+    if (!e.target.closest) return;
+    var row = e.target.closest(".cs-row");
+    if (!row || !csConsole(row)) return;
+    if (e.target.closest("a.cs-pick")) e.stopPropagation();
+    var conn = window.navigator && window.navigator.connection;
+    if (conn && (conn.saveData || conn.effectiveType === "slow-2g" || conn.effectiveType === "2g")) return;
+    var link = row.querySelector("a.cs-pick");
+    var id = link && csPickID(link.getAttribute("href"));
+    if (!id || csFragCache[id + window.location.search]) return;
+    window.clearTimeout(csPrefetchTimer);
+    csPrefetchTimer = window.setTimeout(function () {
+      csFetchFrag(id).catch(function () {});
+    }, 120);
+  }
+  document.addEventListener("mouseover", csPrefetch, true);
+  document.addEventListener("focusin", csPrefetch, true);
+
   var wiredForm = null;
   function init() {
   var form = document.getElementById("cs-form") || document.querySelector("[data-ab-roll-form]");
@@ -366,6 +578,15 @@
       }
     });
   });
+
+  // ---- item family / type -------------------------------------------
+  var itemFamily = form.querySelector("[data-item-family]");
+  var itemGroup = form.querySelector("[data-item-group]");
+  if (itemFamily && itemGroup) {
+    itemFamily.addEventListener("change", function () {
+      itemGroup.value = "";
+    });
+  }
 
   // ---- auto-submit toggles -----------------------------------------
   // Type pills and the deals switch filter the moment they
@@ -1065,95 +1286,6 @@
     });
   });
 
-  openRow = null;
-  document.querySelectorAll(".cs-row").forEach(bindRow);
-  }
-
-  // ---- results accordion -------------------------------------------------
-  // Exactly one row open at a time; clicking the open row
-  // closes it. The expansion lives in the drawer row right
-  // under the data row; panels load lazily, one contract
-  // per fetch, and are cached in the drawer for the session.
-  var openRow = null;
-  function drawerSlot(row) {
-    var drawer = row.nextElementSibling;
-    return drawer ? drawer.querySelector(".cs-panel-slot") : null;
-  }
-  function syncMoreToggle(row) {
-    var btn = row.querySelector("[data-more-toggle]");
-    if (btn) btn.setAttribute("aria-expanded", row.getAttribute("aria-expanded"));
-  }
-  function closeRow(row) {
-    var slot = drawerSlot(row);
-    if (slot) slot.hidden = true;
-    row.classList.remove("open");
-    row.setAttribute("aria-expanded", "false");
-    syncMoreToggle(row);
-    if (openRow === row) openRow = null;
-  }
-  function openRowPanel(row) {
-    var slot = drawerSlot(row);
-    if (!slot) return;
-    if (openRow && openRow !== row) closeRow(openRow);
-    openRow = row;
-    row.classList.add("open");
-    row.setAttribute("aria-expanded", "true");
-    syncMoreToggle(row);
-    if (slot.dataset.loaded) {
-      slot.hidden = false;
-      return;
-    }
-    slot.hidden = false;
-    slot.innerHTML = '<p class="muted cs-panel-loading">Loading appraisal…</p>';
-    // The search's own query rides along so the drawer
-    // can pin the line the search matched; the panel
-    // handler reads only the item context out of it.
-    fetch("/contracts/search/" + row.getAttribute("data-contract") + "/panel" + window.location.search, {
-      headers: { "X-Requested-With": "fetch" }
-    }).then(function (resp) {
-      if (!resp.ok) throw new Error("panel failed");
-      return resp.text();
-    }).then(function (html) {
-      slot.innerHTML = html;
-      slot.dataset.loaded = "1";
-      initAbPick(slot);
-    }).catch(function () {
-      slot.innerHTML = '<p class="muted cs-panel-loading">Could not load the appraisal. The contract page carries the same detail.</p>';
-    });
-  }
-
-  // bindRow wires one result row's drawer toggles, once: on load,
-  // and for each row the live feed adds.
-  function bindRow(row) {
-    if (row.dataset.csBound) return;
-    row.dataset.csBound = "1";
-    row.addEventListener("click", function (e) {
-      if (e.target.closest("a, button, input, select, textarea, label")) return;
-      if (openRow === row) closeRow(row);
-      else openRowPanel(row);
-    });
-    row.addEventListener("keydown", function (e) {
-      if (e.key !== "Enter" && e.key !== " ") return;
-      if (e.target !== row) return;
-      e.preventDefault();
-      if (openRow === row) closeRow(row);
-      else openRowPanel(row);
-    });
-    // The contents cell caps at five lines: the "And N
-    // more items" line under the head never reveals lines
-    // in the cell -- it toggles the row's drawer, where
-    // the full contents list, and collapses it again.
-    // It is a button, so the row's own click guard already
-    // keeps the click from double-toggling; it runs the
-    // same open/close pair a row click runs.
-    var btn = row.querySelector("[data-more-toggle]");
-    if (btn) {
-      btn.addEventListener("click", function (e) {
-        e.stopPropagation();
-        if (openRow === row) closeRow(row);
-        else openRowPanel(row);
-      });
-    }
   }
 
   // ---- live feed (the unfiltered listing) ---------------------------------
@@ -1190,17 +1322,21 @@
       if (!row) continue;
       var nodes = Array.prototype.slice.call(holder.children);
       nodes.forEach(function (n) { body.insertBefore(n, anchor); });
-      bindRow(row);
       feed.arrived(row, body.querySelectorAll("tr.cs-row"));
       anchor = row;
     }
     var rows = body.querySelectorAll("tr.cs-row");
     for (var j = size; j < rows.length; j++) {
       var gone = rows[j];
-      if (gone === openRow) closeRow(gone);
       window.esLive.drop(gone);
-      if (gone.nextElementSibling && gone.nextElementSibling.classList.contains("cs-drow")) gone.nextElementSibling.remove();
       gone.remove();
+    }
+    // The pick survives the feed: the inspector stays open
+    // and its row, while it is still listed, stays marked.
+    var con = csConsole(body);
+    if (con) {
+      var pick = new URLSearchParams(window.location.search).get("pick") || "";
+      csMarkPicked(con, /^[0-9]+$/.test(pick) ? pick : "");
     }
   }
 

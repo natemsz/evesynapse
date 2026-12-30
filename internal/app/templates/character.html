@@ -330,13 +330,9 @@
     </div>
     {{with $ov.Training}}
     {{if .Queue}}
-    <div class="chart-legend ov-qkey">
-      <span class="legend-item"><span class="legend-swatch ov-qdot now" aria-hidden="true"></span>In training</span>
-      <span class="legend-item"><span class="legend-swatch ov-qdot queued" aria-hidden="true"></span>Queued</span>
-    </div>
     <table data-narrow="scroll">
       <thead><tr><th>Skill</th><th class="num">Time</th><th class="num">Finishes</th></tr></thead>
-      <tbody>{{range .Queue}}<tr><td><span class="ov-qdot {{.Kind}}" aria-hidden="true"></span><a href="{{.Href}}">{{.Name}}</a></td><td class="num">{{or .Time "—"}}</td><td class="num">{{or .Finish "—"}}</td></tr>{{end}}</tbody>
+      <tbody>{{range .Queue}}<tr><td><span class="ov-qdot {{.Kind}}" aria-hidden="true"></span><a href="{{.Href}}">{{.Name}}</a>{{if eq .Kind "now"}} <small class="l-dim">in training</small>{{end}}</td><td class="num">{{or .Time "—"}}</td><td class="num">{{or .Finish "—"}}</td></tr>{{end}}</tbody>
     </table>
     {{else}}<p class="l-dim">{{if $v.QueueKnown}}Nothing in training. The queue is empty.{{else}}The skill queue has not loaded yet.{{end}}</p>{{end}}
     {{end}}

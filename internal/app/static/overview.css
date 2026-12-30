@@ -40,11 +40,16 @@
 .ov-fold > :not(summary) { margin-top: var(--space-2); }
 .ov-fold > table { width: auto; max-width: 100%; font-size: var(--fs-sm); }
 .ov-training > p:last-child { margin-bottom: 0; }
-.ov-qkey { margin: 0 0 var(--space-3); }
 .ov-qdot { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 2px; vertical-align: middle; }
 td > .ov-qdot { margin-right: var(--space-2); }
 .ov-qdot.now { background: var(--info); }
 .ov-qdot.queued { background: var(--level-queued); }
+.ov-queue tbody tr:nth-child(6n+1) .ov-qdot { background: var(--info); }
+.ov-queue tbody tr:nth-child(6n+2) .ov-qdot { background: var(--pie-0); }
+.ov-queue tbody tr:nth-child(6n+3) .ov-qdot { background: var(--pie-4); }
+.ov-queue tbody tr:nth-child(6n+4) .ov-qdot { background: var(--pie-1); }
+.ov-queue tbody tr:nth-child(6n+5) .ov-qdot { background: var(--pie-2); }
+.ov-queue tbody tr:nth-child(6n+6) .ov-qdot { background: var(--pie-5); }
 @container page (width < 46rem) {
   .ov-ends { margin-left: 0; }
 }

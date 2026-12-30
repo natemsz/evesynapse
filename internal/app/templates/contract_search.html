@@ -158,13 +158,10 @@
       <summary><h3>Regions</h3></summary>
       <div class="cs-group-body">
         <span class="fchips"><button class="fchip" type="button" data-region-quick="jita">Jita</button><button class="fchip" type="button" data-region-quick="hubs">Hubs</button><button class="fchip" type="button" data-region-quick="all">All</button></span>
-      <details class="cs-region-details">
-        <summary class="as-select" data-region-sum>{{$some := false}}{{range $s.Regions}}{{if .Selected}}{{$some = true}}{{end}}{{end}}{{if $some}}Select regions{{else}}All regions{{end}}</summary>
-        <div class="cs-region-pop">
-          <input type="search" class="cs-region-search" placeholder="Search regions…" aria-label="Search regions">
-          {{range $s.Regions}}<label class="cs-region-row"><input type="checkbox" name="region" value="{{.ID}}" class="cs-region-cb" data-region-name="{{.Name}}"{{if .Selected}} checked{{end}}> <span>{{.Name}}</span></label>{{end}}
-        </div>
-      </details>
+      <div class="cs-region-pop">
+        <input type="search" class="cs-region-search" placeholder="Search regions…" aria-label="Search regions">
+        {{range $s.Regions}}<label class="cs-region-row"><input type="checkbox" name="region" value="{{.ID}}" class="cs-region-cb" data-region-name="{{.Name}}"{{if .Selected}} checked{{end}}> <span>{{.Name}}</span></label>{{end}}
+      </div>
       <div class="fchips" id="cs-region-chips"></div>
       <label class="cs-field cs-field-flow">Station, structure or system
         <input type="text" name="place" value="{{$s.Echo.place}}" placeholder="e.g. Jita IV - Moon 4, Perimeter, Amarr…"></label>

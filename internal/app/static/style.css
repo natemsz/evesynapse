@@ -382,7 +382,6 @@
   --warn: #f0b429;
   --quiet-fill: color-mix(in srgb, var(--panel) 65%, transparent);
   --focus-ring: color-mix(in srgb, var(--accent) 55%, var(--text-bright));
-  --nav-head: var(--gold);
   --muted: #9ea3aa;
   --muted-2: #b4b8be;
   --note: #c3c6cb;
@@ -398,18 +397,14 @@
   --unverified: #fb923c;
   --panel: #101113;
   --panel-head: rgba(16, 17, 19, 0.62);
-  /* Glass: the shared card/panel surface: the panel color at 55%
-     strength (muted by default), an accent-tinted edge, and the blur that
-     turns the backdrop art behind a card into atmosphere. Every
-     value rides the theme variables, so faction themes recolor
-     the glass. */
+  /* Translucent surfaces over the sky, including Home widgets. */
   --glass: color-mix(in srgb, var(--panel) 55%, transparent);
-  --glass-edge: color-mix(in srgb, var(--accent) 20%, transparent);
+  --glass-edge: color-mix(in srgb, var(--accent-text, var(--accent)) 19%, transparent);
   /* The inner-box recipe: inset boxes (.box, .band, inset
      summaries) paint the flat light tint in --row-alt and
      edge it with this faint neutral hairline, never a dark
      fill. One token pair restyles every inset box. */
-  --box-edge: color-mix(in srgb, var(--text-bright) 9%, transparent);
+  --box-edge: color-mix(in srgb, var(--text-bright) 6%, transparent);
   --glass-blur: 24px;
   --row: rgba(14, 15, 17, 0.55);
   --row-alt: rgba(255, 255, 255, 0.03);
@@ -518,13 +513,6 @@ h1, h2, h3, h4, .wordmark, .btn, thead th,
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
-/* The sidenav rows and branch summaries carry the display face
-   in capitals, as above. */
-.sidenav a.navlink,
-.sidebar-account-footer .navlink,
-.branch > summary {
-  text-transform: uppercase;
-}
 header a.navlink {
   font-family: var(--font-display);
   font-weight: var(--fw-display);
@@ -581,20 +569,17 @@ small { color: var(--muted); font-size: var(--fs-rel-small); }
 footer small { font-size: var(--fs-rel-small); }
 
 /* --- top bar --- */
-header {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  /* Glass: the bar paint at 90% over a backdrop blur. The paint alone
-     is the no-blur fallback. */
+body > header:where(:has(> .topbar)) {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: var(--z-pop);
   background: linear-gradient(to bottom, rgba(24, 24, 24, 0.74), rgba(11, 11, 11, 0.74));
   -webkit-backdrop-filter: blur(18px);
   backdrop-filter: blur(18px);
-  border-bottom: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 13%, transparent);
   box-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
 }
 header nav {
-  max-width: 1720px;
   margin: 0 auto;
   padding-left: 1rem;
   padding-right: 1rem;
@@ -682,27 +667,16 @@ header a.navlink.active,
   display: flex;
   flex-direction: column;
   padding: 0.35rem;
-  background: rgba(14, 11, 9, 0.82);
-  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
-  border-radius: var(--r-md);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
-  -webkit-backdrop-filter: blur(20px) saturate(1.25);
-  backdrop-filter: blur(20px) saturate(1.25);
 }
 .branch .menu a, .switcher-menu a {
-  /* Near the scheme's text, a step under the category label. */
-  color: color-mix(in srgb, var(--text) 80%, var(--muted));
+  color: var(--text);
   padding: 0.35rem 0.6rem;
   border-radius: var(--r-sm);
   white-space: nowrap;
 }
-.branch .menu a:hover, .switcher-menu a:hover { color: var(--text-bright); background: var(--row-hover); text-decoration: none; }
-.branch .menu a.active, .switcher-menu a.active { color: var(--gold); background: color-mix(in srgb, var(--accent) 18%, transparent); }
-/* A subcategory heading inside a nav menu: painted in the scheme's
-   nav header tone, a step up in size from a muted micro-label, with
-   a hairline trailing from the text to the menu's edge and the
-   group's links indented under it, so it reads as a heading over
-   the group and never as one of the links. */
+.branch .menu a:hover, .switcher-menu a:hover { background: var(--row-hover); text-decoration: none; }
+.branch .menu a.active, .switcher-menu a.active { color: var(--text-bright); background: var(--sel-bg); }
+/* Group headings organize the menu. The links share the sidebar text color. */
 .branch .menu .nav-group-label, .switcher-menu .nav-group-label {
   display: flex;
   align-items: center;
@@ -716,7 +690,7 @@ header a.navlink.active,
   letter-spacing: 0.1em;
   text-transform: uppercase;
   white-space: nowrap;
-  color: var(--nav-head);
+  color: var(--gold);
 }
 .branch .menu .nav-group-label svg, .switcher-menu .nav-group-label svg { width: 12px; height: 12px; flex: none; }
 .branch .menu .nav-group-label::after, .switcher-menu .nav-group-label::after {
@@ -724,7 +698,7 @@ header a.navlink.active,
   flex: 1;
   min-width: 1.5rem;
   height: 1px;
-  background: color-mix(in srgb, var(--nav-head) 32%, transparent);
+  background: linear-gradient(to right, color-mix(in srgb, currentColor 18%, transparent), transparent);
 }
 .branch .menu .nav-group-label ~ a, .switcher-menu .nav-group-label ~ a { padding-left: 0.95rem; }
 .branch .menu .nav-group-label:first-child, .branch .menu .nav-flyout-head + .nav-group-label, .switcher-menu .nav-group-label:first-child { margin-top: 0; padding-top: 0.1rem; }
@@ -779,15 +753,19 @@ main {
 .grid .spanall { grid-column: 1 / -1; }
 .card {
   position: relative;
-  /* Glass: one solid translucent
-     surface, accent-tinted edge, deepened shadow. */
-  background: var(--glass);
-  border: 1px solid var(--glass-edge);
   border-radius: var(--r-lg);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-  backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
   padding: 0.85rem 1rem 1rem;
+}
+.card, .searchpanel {
+  background: var(--panel-fill);
+  border: 1px solid var(--panel-edge);
+  box-shadow: var(--lift);
+}
+/* Nested cards share the outer panel's depth. */
+:is(.l-panel, .card, .searchpanel) :is(.card, .searchpanel) {
+  background: var(--row-alt);
+  border-color: var(--hairline);
+  box-shadow: none;
 }
 /* --- inset components ------------------------------------------
    The structured-page kit, shared by any page that groups
@@ -1040,15 +1018,7 @@ h3 + .tw > table, h3 + table {
 }
 
 /* --- tables --- */
-.tw { overflow-x: auto; -webkit-overflow-scrolling: touch;
-  background: var(--glass);
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--r-lg);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-  backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-}
-.card .tw { background: none; border: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.tw { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: var(--r-lg); }
 table {
   border-collapse: collapse;
   width: 100%;
@@ -1179,14 +1149,6 @@ tr[hidden] { display: none !important; }
   padding: 0.6rem 0.85rem;
   box-shadow: rgba(0, 0, 0, 0.425) 0 1px 0, rgba(255, 255, 255, 0.08) 0 1px 0 inset;
 }
-/* The notice takes the quiet buttons' treatment (.btn-quiet):
-   their dark glass paint under the success tint,
-   and their backdrop blur at the same level. The paint layer is
-   the half that shows everywhere, where the panel glass is
-   stripped (home) the bar rides the raw sky, and a backdrop
-   filter samples nothing over the fixed sky layer in some
-   engines, the same failure the header documents; the pills
-   stay readable there on their paint. */
 .ok,
 .notice {
   background: color-mix(in srgb, var(--good) 14%, var(--quiet-fill));
@@ -1194,6 +1156,8 @@ tr[hidden] { display: none !important; }
   border-radius: var(--r-sm);
   color: var(--text-bright);
   padding: 0.6rem 0.85rem;
+}
+.page-body:has(.home-grid) > :is(.ok, .notice) {
   -webkit-backdrop-filter: blur(10px) saturate(1.2);
   backdrop-filter: blur(10px) saturate(1.2);
 }
@@ -1232,7 +1196,7 @@ img.portrait {
    holds is data: it reads in the body face at
    the regular weight, whatever face its label wears. An input with
    no type attribute is a text field. */
-input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="date"], [type="datetime-local"]), select, textarea, .as-select {
+input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="date"], [type="datetime-local"]), select, textarea {
   background: var(--input-bg);
   border: 1px solid var(--glass-edge);
   border-radius: var(--r-sm);
@@ -1379,27 +1343,16 @@ body:has(main .suggest:not([hidden])) main { position: relative; z-index: 5; }
 .topsearch { margin: 0; }
 .searchwrap.topsearch-wrap { width: 100%; }
 .topsearch input { padding: 0.3rem 0.55rem 0.3rem 2rem; font-size: var(--fs-xs); }
-/* The magnifier sits at the field's left edge; the input's left padding
-   keeps text clear of it. */
-.search-glyph {
-  position: absolute;
-  left: 0.55rem;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 1rem;
-  height: 1rem;
-  pointer-events: none;
-  fill: var(--glyph);
-  stroke: var(--glyph);
-}
-/* All search inputs get the magnifier glyph, not just the top bar. */
-input[type="search"]:not(.topsearch input),
-.searchwrap input[type="text"] {
+/* One lens and handle for standalone inputs, autocomplete and selectors.
+   Both layers use the current glyph color, including vision adjustments. */
+input[type="search"], .searchwrap input[type="text"], input.charselector-input {
   padding-left: 2rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffb84d' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.8' cy='10.8' r='6.2'/%3E%3Cpath d='M15.2 15.2 20.4 20.4'/%3E%3C/svg%3E");
+  background-image:
+    radial-gradient(circle closest-side, transparent 63%, var(--glyph) 70% 88%, transparent 100%),
+    linear-gradient(45deg, transparent 37%, var(--glyph) 42% 58%, transparent 63%);
+  background-position: 0.64rem center, 1.2rem calc(50% + 0.34rem);
+  background-size: 0.72rem 0.72rem, 0.32rem 0.32rem;
   background-repeat: no-repeat;
-  background-position: 0.55rem center;
-  background-size: 1rem 1rem;
 }
 @media (max-width: 45rem) {
   .searchwrap.topsearch-wrap { width: min(11rem, 40vw); }
@@ -1574,41 +1527,11 @@ footer .hash-pop {
 .home-custom .fleet-tags { display: none; }
 /* The fleet search row is divided from the pilot table by a rule. */
 .fleet-tools { border-bottom: 1px solid var(--glass-edge); padding-bottom: 1.03rem; margin-top: 0.35rem; margin-bottom: 0; }
-/* At a Glance floats: no enclosing panel in normal view, the
-   tiles carry the glass themselves over the sky. Customize mode
-   brings the container back so the band stays grabbable, and the
-   tiles return to flat tints over it (one blur layer either way). */
-.card[data-widget="glance"] { background: none; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-/* Normal view only: the band has no container of its own, so the
-   tiles are the surface, they span the full column width, their
-   edges lined up with the panels below, instead of sitting inset
-   inside the card's padding and border. Customize mode keeps the
-   padded container so the band stays a grabbable panel. */
+/* The glance and briefing tiles sit directly on the sky until
+   Customize gives their whole widget a surface to drag. */
 #main-content .grid.home-grid:not(.home-custom) > .card[data-widget="glance"] { padding-left: 0; padding-right: 0; border-left-width: 0; border-right-width: 0; }
-#main-content .grid.home-grid > .card[data-widget="glance"] > h3:first-child { display: none; }
-.home-custom .card[data-widget="glance"] { background: var(--glass); border-color: var(--glass-edge); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9); backdrop-filter: blur(var(--glass-blur)) saturate(0.9); }
-#main-content .grid.home-grid.home-custom > .card[data-widget="glance"] > h3:first-child { display: flex; }
-/* Briefing floats the same way: no enclosing panel in normal
-   view, the brief cards carry the glass themselves over the
-   sky. The title and the severity filters stay where they are,
-   so the section keeps its padding and its heading. Customize
-   mode brings the container back so the widget stays
-   grabbable, and the cards return to their flat tint over it
-   (one blur layer either way). The cards keep their severity
-   borders; the hover halo outranks the resting shadow. */
-.card[data-widget="briefing"] { background: none; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.card[data-widget="briefing"] .brief-card { background: color-mix(in oklab, var(--brief-tint, var(--glass)) 30%, var(--glass)); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9); backdrop-filter: blur(var(--glass-blur)) saturate(0.9); }
-.card[data-widget="briefing"] .brief-card:hover, .card[data-widget="briefing"] .brief-card:focus-within { box-shadow: 0 0 22px color-mix(in srgb, var(--sev-glow, var(--accent)) 55%, transparent), 0 6px 14px rgba(20, 8, 2, 0.55); }
-.home-custom .card[data-widget="briefing"] { background: var(--glass); border-color: var(--glass-edge); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9); backdrop-filter: blur(var(--glass-blur)) saturate(0.9); }
-.home-custom .card[data-widget="briefing"] .brief-card { background: color-mix(in srgb, var(--brief-tint, transparent) 30%, rgba(255, 255, 255, 0.03)); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+#main-content .grid.home-grid:not(.home-custom) > .card[data-widget="glance"] > h3:first-child { display: none; }
 .home-grid { margin-top: 0.3rem; }
-/* Home links read as text, not as links: names in the home
-   tables and briefing cards take the surrounding weight and
-   color; the hover state keeps the affordance. Bold and ember
-   are for data emphasis (wallet figures, the training skill),
-   not for being a link. */
-.home-grid table td a, .home-grid table th a { color: inherit; font-weight: inherit; }
-.home-grid .brief-card a { color: inherit; font-weight: inherit; }
 /* In-page section anchors land clear of the sticky top bar. */
 .card[id] { scroll-margin-top: 4.5rem; }
 /* Section tabs, sub-tabs and switches read as controls:
@@ -2052,14 +1975,8 @@ body.resize-active { user-select: none; -webkit-user-select: none; cursor: nwse-
   flex-wrap: wrap;
   gap: 0.75rem;
   padding: 0.9rem;
-  background: var(--glass);
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--r-lg);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-  backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
 }
-.card .kpis { background: none; border: none; box-shadow: none; padding: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.card .kpis { padding: 0; }
 .kpis > * { flex: 1 1 13rem; }
 .kpi {
   position: relative;
@@ -2068,8 +1985,8 @@ body.resize-active { user-select: none; -webkit-user-select: none; cursor: nwse-
   gap: 0.3rem;
   min-width: 0;
   padding: 0.7rem 0.8rem;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
+  background: var(--row-alt);
+  border: 1px solid var(--hairline);
   border-radius: var(--r-md);
   box-shadow: var(--lit), var(--lift);
 }
@@ -2263,12 +2180,7 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
   min-width: min(100%, 22rem);
   max-width: calc((100% - 1.5rem) / 3);
   padding: 1rem 1.1rem;
-  /* Briefing glass: the shared recipe at tile scale, one solid
-     translucent surface, no own blur (tiles sit inside the glass
-     card; one blur layer is enough). The tint is the stack's
-     severity color, darker and quieter than its text: the glass
-     itself carries the alert's color family. */
-  background: color-mix(in srgb, var(--brief-tint, var(--panel)) 45%, var(--panel) 17%, transparent);
+  background: color-mix(in srgb, var(--brief-tint, transparent) 30%, var(--row-alt));
   border: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
   border-left: 3px solid var(--muted);
   border-radius: var(--r-md);
@@ -2306,12 +2218,14 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
 .brief-card.sev-critical { border-left-color: var(--bad); border-color: color-mix(in srgb, var(--bad) 35%, transparent); --sev-glow: var(--bad); --brief-tint: #50302e; }
 .brief-card.sev-warning { border-left-color: var(--warn); --sev-glow: var(--warn); --brief-tint: #52402a; }
 .brief-card.sev-info { border-left-color: var(--info); border-color: color-mix(in srgb, var(--info) 30%, transparent); --sev-glow: var(--info); --brief-tint: #2f3d48; }
-/* Theme glow on the KPI and briefing cards: the theme accent
-   pools subtly at the card's base and fades to clear by 40% of its
-   height. A background-image layer over each surface's own
-   tint, so the briefing severity tints keep their color. */
-.home-custom .card[data-widget="briefing"] .brief-card { background-image: linear-gradient(to top, color-mix(in srgb, var(--accent) 7%, transparent), transparent 40%); }
-.card[data-widget="briefing"] .brief-card { background-image: linear-gradient(to top, color-mix(in srgb, var(--accent) 7%, transparent), transparent 40%); }
+.home-grid:not(.home-custom) .brief-card {
+  background: linear-gradient(to top, color-mix(in srgb, var(--accent) 7%, transparent), transparent 40%),
+    color-mix(in oklab, var(--brief-tint, var(--glass)) 30%, var(--glass));
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
+}
+.home-grid:not(.home-custom) .brief-card:is(:hover, :focus-within) {
+  box-shadow: 0 0 22px color-mix(in srgb, var(--sev-glow, var(--accent)) 55%, transparent), 0 6px 14px rgba(20, 8, 2, 0.55);
+}
 
 /* Briefing decks: one deck per kind, one painted card per deck.
    The face card sits in flow over two empty shells (the deck's
@@ -2346,10 +2260,9 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
 .brief-deck.has-stack::after { transform: translate(10px, 10px); z-index: 1; }
 .brief-flip-card.brief-off { display: none !important; }
 .brief-deck.brief-off { display: none; }
-.brief-card-link { display: block; color: inherit; text-decoration: none; }
 .brief-card-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .brief-cards .brief-row a, .brief-cards .brief-row button, .brief-cards .brief-row form, .brief-cards .brief-head button { position: relative; z-index: 1; }
-.brief-card-link { display: inline-flex; align-items: center; gap: 0.5rem; }
+.brief-card-link { display: inline-flex; align-items: center; gap: 0.5rem; text-decoration: none; }
 .brief-deck .brief-head { margin-bottom: 0.15rem; }
 .brief-stack-title { font-family: var(--font-display); font-size: var(--fs-3xl); font-weight: var(--fw-display-strong); line-height: 1.05; letter-spacing: 0.01em; }
 .brief-deck .brief-count { border: 1px solid rgba(255, 255, 255, 0.14); border-radius: var(--r-xs); padding: 0.08rem 0.45rem; }
@@ -2691,7 +2604,7 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
   transform: translate(-50%, -115%);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
 }
-.ctip .ctip-date { color: var(--gold); font-weight: 600; }
+.ctip .ctip-date { color: var(--text-bright); font-weight: 600; }
 /* Tooltip rows (data-tip-rows): a swatch, the series, its value. */
 .ctip .ctip-row { display: flex; align-items: center; gap: 0.45rem; }
 .ctip .ctip-sw { width: 0.6rem; height: 0.6rem; border-radius: 2px; flex: none; }
@@ -2938,15 +2851,15 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
   position: fixed;
   inset: 0;
   z-index: var(--z-modal);
-  /* A deep, slightly warm smoke over a strong blur, for every modal on
-     the site (add module, quick jump, fit picker, planner dialogs). */
-  background: rgba(12, 8, 5, 0.58);
-  -webkit-backdrop-filter: blur(25px) saturate(0.9);
-  backdrop-filter: blur(25px) saturate(0.9);
+  background: color-mix(in srgb, var(--surface-page) 62%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 1rem;
+}
+.modal-backdrop:where(:not(.as-sheet > [data-sheet-page])) {
+  -webkit-backdrop-filter: blur(25px) saturate(0.9);
+  backdrop-filter: blur(25px) saturate(0.9);
 }
 .modal-backdrop[hidden] { display: none; }
 /* Without scripts a link to a window's id opens it. */
@@ -3016,7 +2929,6 @@ dialog.share-modal {
   isolation: isolate;
   transform: translateZ(0);
 }
-body:has(dialog.share-modal[open]) .page-body { -webkit-backdrop-filter: none; backdrop-filter: none; }
 body:has(dialog.share-modal[open]) :is(.lvl i.training, [data-live-pill]::before, .esi-dot::after, .status-dot::after) { animation-play-state: paused; }
 .modal.share-card { width: min(44rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem); max-height: 90vh; }
 .share-card-body { padding: 1rem 1.1rem 1.1rem; max-height: 90vh; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
@@ -3125,14 +3037,6 @@ body {
   align-items: start;
   padding-top: calc(3.75rem + 1px);
 }
-header {
-  position: fixed;
-  top: 0;
-  right: 0;
-  left: 0;
-  z-index: var(--z-pop);
-}
-header nav { max-width: none; }
 html[data-nav="rail"] body { grid-template-columns: 5rem minmax(0, 1fr); }
 html[data-nav="hidden"] body { grid-template-columns: 0 minmax(0, 1fr); }
 .nav-drawer-checkbox {
@@ -3151,11 +3055,7 @@ html[data-nav="hidden"] body { grid-template-columns: 0 minmax(0, 1fr); }
   height: calc(100vh - 3.75rem - 1px);
   height: calc(100dvh - 3.75rem - 1px);
   min-width: 0;
-  /* Glass, as on the top bar. Rail flyouts and content panels stay
-     solid. */
   background: linear-gradient(rgba(21, 21, 21, 0.74), rgba(17, 17, 17, 0.74)) padding-box;
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
   border-right: 1px solid var(--hairline);
 }
 html[data-nav="hidden"] .sidebar {
@@ -3278,8 +3178,7 @@ html[data-nav="rail"] #nav-collapse .nav-control-svg { transform: scaleX(-1); }
   text-decoration: none;
 }
 .sidenav a.navlink.active,
-.sidebar .branch.active > summary {
-  color: var(--text-bright);
+.sidebar .branch.active > summary { color: var(--text-bright);
   background: var(--sel-bg);
   box-shadow: inset 3px 0 0 var(--accent);
 }
@@ -3338,8 +3237,6 @@ html[data-nav="rail"] #nav-collapse .nav-control-svg { transform: scaleX(-1); }
   border-radius: var(--r-sm);
 }
 .sidebar .branch .menu a.active {
-  color: var(--text-bright);
-  background-color: var(--sel-bg);
   box-shadow: inset 2px 0 0 var(--accent);
 }
 .sidenav-utility {
@@ -3415,9 +3312,9 @@ html[data-nav="rail"] .sidebar .branch > summary {
     padding: 0.35rem 0.7rem;
     border-radius: var(--r-sm);
     background: color-mix(in srgb, var(--panel) 95%, transparent);
-    border: 1px solid color-mix(in srgb, var(--nav-head) 35%, transparent);
+    border: 1px solid var(--flyout-edge);
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
-    color: var(--nav-head);
+    color: var(--text-bright);
     font-size: var(--fs-xs);
     letter-spacing: 0.04em;
     text-transform: none;
@@ -3452,21 +3349,22 @@ html[data-nav="rail"] .sidebar .branch > summary {
     max-width: 15rem;
   }
 }
-html[data-nav="rail"] .sidebar .branch > summary::after { display: none; }
-html[data-nav="rail"] .sidebar .branch .menu {
-  position: absolute;
-  top: 0;
-  left: calc(100% + 0.55rem);
-  min-width: 12rem;
-  margin: 0;
-  padding: 0.3rem;
-  background: var(--panel);
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--r-md);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
-}
-html[data-nav="rail"] .sidebar .branch .menu a { white-space: nowrap; }
 @media (min-width: 861px) {
+  html[data-nav="rail"] .sidebar .branch > summary::after { display: none; }
+  html[data-nav="rail"] .sidebar .branch .menu {
+    position: absolute;
+    top: 0;
+    left: calc(100% + 0.55rem);
+    min-width: 12rem;
+    margin: 0;
+    padding: 0.3rem;
+    background: var(--flyout-bg);
+    border: 1px solid var(--flyout-edge);
+    border-radius: var(--r-md);
+    box-shadow: var(--flyout-shadow);
+    -webkit-backdrop-filter: var(--flyout-frost);
+    backdrop-filter: var(--flyout-frost);
+  }
   html[data-nav="rail"] .sidebar .branch .menu .nav-flyout-head {
     display: block;
     font-family: var(--font-display);
@@ -3475,10 +3373,10 @@ html[data-nav="rail"] .sidebar .branch .menu a { white-space: nowrap; }
     letter-spacing: 0.14em;
     text-transform: uppercase;
     line-height: 1;
-    color: var(--nav-head);
+    color: var(--gold);
     padding: 0.3rem 0.6rem 0.45rem;
     margin-bottom: 0.45rem;
-    border-bottom: 1px solid color-mix(in srgb, var(--nav-head) 24%, transparent);
+    border-bottom: 1px solid var(--hairline);
   }
   html[data-nav="rail"] .sidebar .branch .menu .nav-flyout-head + .nav-group-label { margin-top: 0.55rem; }
   html[data-nav="rail"] .sidebar .branch .menu a { padding-left: 0.6rem; }
@@ -3670,7 +3568,7 @@ tbody tr.order-beaten td { background: color-mix(in srgb, var(--bad) 10%, transp
     overflow: visible;
     pointer-events: auto;
   }
-  header { position: sticky; z-index: var(--z-bar); }
+  body > header { position: sticky; z-index: var(--z-bar); }
   /* Drawer: no backdrop blur over the page underneath. */
   .sidebar {
     position: fixed;
@@ -3680,9 +3578,7 @@ tbody tr.order-beaten td { background: color-mix(in srgb, var(--bad) 10%, transp
     width: min(20rem, calc(100vw - 3rem));
     height: 100dvh;
     z-index: 80;
-    background: linear-gradient(rgba(21, 21, 21, 0.74), rgba(17, 17, 17, 0.74)) padding-box;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    background: var(--surface-pane);
     transform: translateX(-105%);
     visibility: hidden;
     box-shadow: 18px 0 42px rgba(0, 0, 0, 0.55);
@@ -3730,17 +3626,6 @@ tbody tr.order-beaten td { background: color-mix(in srgb, var(--bad) 10%, transp
     gap: 0.6rem;
     padding-right: 0.55rem;
     padding-left: 0.55rem;
-  }
-  html[data-nav="rail"] .sidebar .branch > summary::after { display: block; }
-  html[data-nav="rail"] .sidebar .branch .menu {
-    position: static;
-    min-width: 0;
-    margin: 0.15rem 0 0.35rem 1.25rem;
-    padding: 0.15rem 0 0.15rem 0.45rem;
-    background: transparent;
-    border: 0;
-    border-left: 1px solid var(--glass-edge);
-    box-shadow: none;
   }
   .nav-backdrop {
     position: fixed;
@@ -3974,7 +3859,20 @@ body.quickjump-open { overflow: hidden; }
 /* The wide workbench grid lives in fitting.css: it measures the
    page (.l-page), not the window. */
 
-.page-body { padding: 1.25rem 1.25rem 1.5rem; }
+/* Align the title with the content column. Home widgets sit directly on the sky. */
+#main-content > h1 { margin: 0.25rem max(1.25rem, calc((100% - 1640px) / 2)) 0; }
+.page-body {
+  /* The content column caps at 1640px; the side margins hold
+     the standard gutter until the cap takes over and centers
+     the column. */
+  max-width: 1640px;
+  padding: 1.25rem 1.25rem 1.5rem;
+  margin: 1rem max(1.25rem, calc((100% - 1640px) / 2)) 1.25rem;
+}
+.page-body:has(.home-grid) {
+  margin: 0 max(1.25rem, calc((100% - 1640px) / 2));
+  padding-top: 0.8rem;
+}
 .page-card { padding: 1rem 1.25rem; }
 /* Settings API panel: endpoint URLs, the appraise example and a
    freshly made key are long unbroken strings. Let them wrap inside
@@ -4074,45 +3972,9 @@ body.quickjump-open { overflow: hidden; }
 .charselector:has(> .charselector-dropdown:not([hidden]))::after { margin-top: -0.1rem; rotate: 225deg; }
 input.charselector-input {
   width: 100%;
-  background: var(--input-bg);
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--r-sm);
-  color: var(--text);
-  padding: 0.2rem 2rem;
+  padding-right: 2rem;
   cursor: pointer;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffb84d' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.8' cy='10.8' r='6.2'/%3E%3Cpath d='M15.2 15.2 20.4 20.4'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: 0.55rem center;
-  background-size: 1rem 1rem;
 }
-input.charselector-input:focus {
-  border-color: var(--accent);
-  outline: none;
-  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent);
-}
-/* Under a color scheme the magnifiers above are served in the
-   scheme's highlight instead of the ember tint. */
-html[data-scheme="jove"] input.charselector-input,
-html[data-scheme="jove"] input[type="search"]:not(.topsearch input),
-html[data-scheme="jove"] .searchwrap input[type="text"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f472b6' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.8' cy='10.8' r='6.2'/%3E%3Cpath d='M15.2 15.2 20.4 20.4'/%3E%3C/svg%3E"); }
-html[data-scheme="caldari"] input.charselector-input,
-html[data-scheme="caldari"] input[type="search"]:not(.topsearch input),
-html[data-scheme="caldari"] .searchwrap input[type="text"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237dd3fc' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.8' cy='10.8' r='6.2'/%3E%3Cpath d='M15.2 15.2 20.4 20.4'/%3E%3C/svg%3E"); }
-html[data-scheme="gallente"] input.charselector-input,
-html[data-scheme="gallente"] input[type="search"]:not(.topsearch input),
-html[data-scheme="gallente"] .searchwrap input[type="text"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234ade80' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.8' cy='10.8' r='6.2'/%3E%3Cpath d='M15.2 15.2 20.4 20.4'/%3E%3C/svg%3E"); }
-html[data-scheme="amarr"] input.charselector-input,
-html[data-scheme="amarr"] input[type="search"]:not(.topsearch input),
-html[data-scheme="amarr"] .searchwrap input[type="text"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23facc15' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.8' cy='10.8' r='6.2'/%3E%3Cpath d='M15.2 15.2 20.4 20.4'/%3E%3C/svg%3E"); }
-html[data-scheme="triglavian"] input.charselector-input,
-html[data-scheme="triglavian"] input[type="search"]:not(.topsearch input),
-html[data-scheme="triglavian"] .searchwrap input[type="text"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d41236' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.8' cy='10.8' r='6.2'/%3E%3Cpath d='M15.2 15.2 20.4 20.4'/%3E%3C/svg%3E"); }
-html[data-scheme="edencom"] input.charselector-input,
-html[data-scheme="edencom"] input[type="search"]:not(.topsearch input),
-html[data-scheme="edencom"] .searchwrap input[type="text"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23eab308' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.8' cy='10.8' r='6.2'/%3E%3Cpath d='M15.2 15.2 20.4 20.4'/%3E%3C/svg%3E"); }
-html[data-scheme="soe"] input.charselector-input,
-html[data-scheme="soe"] input[type="search"]:not(.topsearch input),
-html[data-scheme="soe"] .searchwrap input[type="text"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a1dde0' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.8' cy='10.8' r='6.2'/%3E%3Cpath d='M15.2 15.2 20.4 20.4'/%3E%3C/svg%3E"); }
 .charselector-dropdown {
   position: absolute;
   top: calc(100% + 0.25rem);
@@ -4215,27 +4077,19 @@ input.charselector-input.selectlist-search {
 .selectlist-option:disabled:hover { background: none; color: var(--muted); }
 .selectlist-group { padding: 0.45rem 0.6rem 0.2rem; }
 .selectlist-group[hidden] { display: none; }
-/* The closed select wears the selector's accent chevron in place of
-   the browser's arrow, so it reads as the same kind of control. The
-   chevron and its room are important: page sheets load later and
-   style their selects with background and padding shorthands, which
-   would otherwise wipe the arrow and run the text under it. A page
-   still sets the select's background color. */
-select:not([multiple]):not([size]), .as-select {
+/* Keep a native list box for multiple selections. A closed select
+   reserves space for the shared chevron. */
+select:not([multiple]):not([size]) {
   appearance: none;
-  padding-right: 1.9rem !important;
+  padding-right: 1.9rem;
   text-overflow: ellipsis;
   background-image:
     linear-gradient(to top right, transparent calc(50% - 1px), var(--accent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
-    linear-gradient(to bottom right, transparent calc(50% - 1px), var(--accent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)) !important;
-  background-position: calc(100% - 1.1rem) 50%, calc(100% - 0.75rem) 50% !important;
-  background-size: 0.35rem 0.35rem, 0.35rem 0.35rem !important;
-  background-repeat: no-repeat !important;
+    linear-gradient(to bottom right, transparent calc(50% - 1px), var(--accent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px));
+  background-position: calc(100% - 1.1rem) 50%, calc(100% - 0.75rem) 50%;
+  background-size: 0.35rem 0.35rem, 0.35rem 0.35rem;
+  background-repeat: no-repeat;
 }
-/* A disclosure that opens a list of its own (Contract Search's regions)
-   and stands among the selects. */
-summary.as-select { display: flex; align-items: center; cursor: pointer; list-style: none; }
-summary.as-select::-webkit-details-marker { display: none; }
 .charselector-tags {
   font-size: var(--fs-2xs);
   color: var(--muted);
@@ -4772,100 +4626,6 @@ thead th {
    the empty row stay plain). */
 .suggest li:not(.sug-kind):not(.sug-empty):hover, .suggest li.sel { background: color-mix(in srgb, var(--accent) 13%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text-bright); }
 
-/* The page wrapper: normal pages sit inside
-   ONE large glass surface instead of a scatter of floating items
-   each with its own transparency, its own blur, or nothing at
-   all. Sections inside step DOWN a tier: whisper fills, hairline
-   borders, no blur of their own (the wrapper already blurs the
-   sky behind everything on the page). Only the widget home is
-   exempt: the home grid is a field of widget cards by design.
-   The fitting workbench sits inside the wrapper like any other
-   page; its drag ghost, tooltips and picker were audited for it:
-   the ghost and the modal backdrops live at body level (swap.js
-   moves the backdrops there) and the tooltips are absolutely
-   positioned against the workbench itself, so no fixed element
-   is left for the wrapper's backdrop-filter to capture. */
-/* Page titles render above the glass panel (each page's
-   pagetitle block, invoked by base.html) instead of inside it:
-   the title sits on the nebula, aligned with the panel's edge,
-   and the panel's own top margin is the gap under the title. */
-#main-content > h1 { margin: 0.25rem max(1.25rem, calc((100% - 1640px) / 2)) 0; }
-.page-body {
-  /* The content column caps at 1640px; the side margins hold
-     the standard gutter until the cap takes over and centers
-     the column. */
-  max-width: 1640px;
-  margin: 1rem max(1.25rem, calc((100% - 1640px) / 2)) 1.25rem;
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-  backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--r-lg);
-}
-.page-body:has(.home-grid) {
-  margin: 0 max(1.25rem, calc((100% - 1640px) / 2));
-  /* Tighter under the page title than the standard panel inset:
-     the header row sits close above the glance band. */
-  padding-top: 0.8rem;
-  background: none;
-  border: 0;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-/* A block standing on its own in the page body is a raised panel,
-   the same surface as .l-panel: hairline edge, top highlight and the
-   lift. Inside another block it flattens to a cell: no shadow, no
-   highlight (the outer block already carries the depth). */
-.page-body:not(:has(.home-grid)) :is(.card, .searchpanel) {
-  background: var(--surface-inset);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  border-color: var(--hairline);
-  box-shadow: var(--lift);
-}
-.page-body:not(:has(.home-grid)) :is(.l-panel, .card, .searchpanel) :is(.card, .searchpanel) {
-  background: rgba(255, 255, 255, 0.03);
-  border-color: color-mix(in srgb, var(--accent) 14%, transparent);
-  box-shadow: none;
-}
-/* The alert bars flatten the same way inside the panel: their
-   own blur survives only where the panel glass is stripped
-   (home) and the bar rides the sky. */
-.page-body:not(:has(.home-grid)) .ok,
-.page-body:not(:has(.home-grid)) .notice {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-/* The module search bar is sticky: page content scrolls beneath it, so
-   unlike the other inner panels it keeps the full panel glass. The
-   flattened tint alone lets text and buttons passing under the bar show
-   through the search field unblurred. */
-.page-body:not(:has(.home-grid)) .fit-modsearch {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 5%, transparent), transparent 55%), var(--glass);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-  backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-  border-color: var(--glass-edge);
-}
-.page-body:not(:has(.home-grid)) .kpis {
-  background: none;
-  border: 0;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  box-shadow: none;
-}
-.page-body:not(:has(.home-grid)) .kpi,
-.page-body:not(:has(.home-grid)) .brief-card {
-  background: rgba(255, 255, 255, 0.03);
-  border-color: color-mix(in srgb, var(--accent) 14%, transparent);
-}
-.page-body:not(:has(.home-grid)) .tw {
-  background: none;
-  border: 0;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
 /* --- Touch targets -------------------------------------------------------
    On coarse pointers (phones, tablets) the shared small controls
    grow to a 2.5rem floor so a fingertip lands on them first try:
@@ -5015,9 +4775,7 @@ html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none
     max-height: calc(100dvh - 2.5rem - env(safe-area-inset-top, 0px));
     overflow: hidden;
     padding-bottom: env(safe-area-inset-bottom, 0px);
-    background: linear-gradient(rgba(21, 21, 21, 0.92), rgba(15, 15, 15, 0.97)) padding-box;
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
+    background: var(--surface-pane);
     border-top: 1px solid var(--glass-edge);
     border-radius: var(--r-lg) var(--r-lg) 0 0;
     box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.55);
@@ -5121,7 +4879,7 @@ html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
-  .phone-sheet-section:hover, .phone-sheet-row:hover, .phone-sheet-pilot-card:hover { color: var(--text-bright); text-decoration: none; }
+  .phone-sheet-section:hover, .phone-sheet-row:hover, .phone-sheet-pilot-card:hover { background: var(--row-hover); text-decoration: none; }
   .phone-sheet-signout:hover { color: var(--bad); }
   .phone-sheet-section .phone-sheet-label { text-transform: uppercase; letter-spacing: 0.06em; }
   .phone-sheet-section.active, .phone-sheet-row.active {
@@ -5170,7 +4928,6 @@ html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none
     font-size: var(--fs-lg);
     overflow: hidden; white-space: nowrap;
   }
-  .phone-sheet-more { color: var(--gold); }
   /* A section screen's group heading: small capitals over its
      block, its icon beside it. */
   .phone-sheet-group {
@@ -5178,7 +4935,7 @@ html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none
     margin: var(--space-2) 0 0.4rem 0.85rem;
     font-family: var(--font-display); font-weight: var(--fw-display);
     font-size: var(--fs-xs); letter-spacing: 0.1em; text-transform: uppercase;
-    color: color-mix(in srgb, var(--gold) 70%, var(--text));
+    color: var(--gold);
   }
   .phone-sheet-group svg { width: 0.85rem; height: 0.85rem; flex: none; }
   .phone-sheet-pane > .phone-sheet-group:first-child { margin-top: 0; }
@@ -5353,11 +5110,11 @@ button.gn-title:hover .gn-more, button.gn-title:focus-visible .gn-more { color: 
 .dirlist { display: flex; flex-direction: column; gap: 0.35rem; }
 .diritem { display: block; min-width: 0; padding: 0.55rem 0.7rem; border: 1px solid transparent; border-radius: var(--r-sm); color: var(--text); text-decoration: none; }
 .diritem[hidden] { display: none; }
-.diritem:hover { background: var(--glass); }
+.diritem:hover { background: var(--row-hover); }
 .diritem.on { background: var(--sel-bg); border-color: var(--sel-edge); }
 .dir-top { display: flex; align-items: center; gap: 0.5rem; }
 .dir-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dir-name a { color: inherit; text-decoration: none; }
+a.diritem .dir-name, .dir-name a { color: var(--gold); }
 .dir-val { flex: none; color: var(--text-bright); font-variant-numeric: tabular-nums; }
 .dir-sub { display: block; margin-top: 0.15rem; color: var(--muted); font-size: var(--fs-xs); }
 .dir-note { display: block; margin-top: 0.2rem; color: var(--unverified); font-size: var(--fs-xs); }
@@ -5495,21 +5252,11 @@ html:is(.fit-full-open, .map-full-open) { overflow: hidden; scrollbar-gutter: au
   .fee-info { width: 2.25rem; height: 2.25rem; font-size: var(--fs-xs); }
 }
 
-/* The flyout glass: one recipe for every panel that floats over
-   the page from the chrome (the notifications menu, the character
-   switcher's menu, the first-run notification prompt, the rail's
-   category flyouts). The tokens hang off the html element, where
-   the color schemes set --panel and
-   --accent, so each scheme tints the glass and its edge. The
-   blur only bites where the panel's ancestry lets it sample the
-   page: the header and the sidebar are backdrop roots, so the
-   header flyouts are hoisted to the body (app.js) and the
-   sidebar's own frost moves to a pseudo-element below. The tint
-   is light enough for that frost to read: at 88% the paint hid
-   it and the glass looked solid. */
+/* Header menus move to body. The sidebar blurs on its own layer
+   so rail menus can sample the page behind them. */
 :root {
   --flyout-bg: color-mix(in srgb, var(--panel) 55%, transparent);
-  --flyout-edge: color-mix(in srgb, var(--accent) 25%, transparent);
+  --flyout-edge: color-mix(in srgb, var(--text-bright) 10%, transparent);
   --flyout-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
   --flyout-frost: blur(30px) saturate(1.45);
 }
@@ -5522,20 +5269,9 @@ html:is(.fit-full-open, .map-full-open) { overflow: hidden; scrollbar-gutter: au
   backdrop-filter: var(--flyout-frost);
 }
 @media (min-width: 861px) {
-  html[data-nav="rail"] .sidebar .branch .menu {
-    background: var(--flyout-bg);
-    border-color: var(--flyout-edge);
-    box-shadow: var(--flyout-shadow);
-    -webkit-backdrop-filter: var(--flyout-frost);
-    backdrop-filter: var(--flyout-frost);
-  }
   /* The sidebar's frost on a layer behind its content, so the
      sidebar itself is no backdrop root and a rail flyout hanging
      past its edge blurs the page under it. */
-  .sidebar {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
   .sidebar::before {
     content: "";
     position: absolute;

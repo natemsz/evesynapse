@@ -39,8 +39,6 @@
 .kp-name { font-size: var(--fs-lg); font-weight: 600; }
 .kp-facts { max-width: 34rem; margin: 0; }
 .kp-facts :is(th, td) { padding: 0.15rem 0; border-bottom: 0; }
-.kp-hero .l-subject-id a:not(.info-link, .map-jump), :is(.kp-fit, .kp-atk) a:not(.info-link) { color: inherit; text-decoration: none; }
-.kp-hero .l-subject-id a:not(.info-link, .map-jump):hover, :is(.kp-fit, .kp-atk) a:not(.info-link):hover { color: var(--accent); }
 /* What can be done with it, and under that what it was worth. */
 .kp-side { display: grid; grid-template-rows: 1fr auto 1fr; align-self: stretch; }
 .kp-acts { align-self: start; justify-content: flex-end; }
@@ -109,8 +107,6 @@
 .kp-item.nested { margin-left: 1.1rem; }
 .kp-item img { border-radius: var(--r-xs); }
 .kp-item-n { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kp-item-link { color: var(--text-bright); text-decoration: none; }
-.kp-item-link:hover { color: var(--accent); }
 .kp-item-q { color: var(--muted-2); font-variant-numeric: tabular-nums; }
 .kp-item-v { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted-2); }
 .km-atk { margin: 0; padding: 0; list-style: none; }

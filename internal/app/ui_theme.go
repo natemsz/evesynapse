@@ -38,15 +38,49 @@ type themePrefs struct {
 	StarsOnly bool `json:"starsOnly,omitempty"`
 }
 
-// themeSchemes are the scheme names the picker can produce; they
-// are the values boot.js accepts for the evesynapse-scheme key.
-var themeSchemes = map[string]bool{
-	"jove": true, "caldari": true, "gallente": true,
-	"amarr": true, "triglavian": true, "edencom": true, "soe": true,
-	"minmatar": true, "minmatar-v3": true,
+type themeScheme struct {
+	ID, Name, Sub string
+	Selected      bool
 }
 
-func validThemeScheme(s string) bool { return s == "" || themeSchemes[s] }
+var themeSchemes = []themeScheme{
+	{ID: "", Name: "Dominion v4", Sub: "Dark gray with orange, the standard look"},
+	{ID: "jove", Name: "Jove", Sub: "Purple and violet"},
+	{ID: "caldari", Name: "Caldari", Sub: "Steel blue"},
+	{ID: "gallente", Name: "Gallente", Sub: "Teal and green"},
+	{ID: "amarr", Name: "Amarr", Sub: "Gold"},
+	{ID: "triglavian", Name: "Triglavian", Sub: "Crimson, maroon, blood red"},
+	{ID: "edencom", Name: "EdenCom", Sub: "Pale gold on slate"},
+	{ID: "soe", Name: "Servant Sisters of EVE", Sub: "Coral red and pale cyan"},
+	{ID: "minmatar", Name: "Minmatar", Sub: "Ember, the classic look"},
+}
+
+func validThemeScheme(id string) bool {
+	for _, scheme := range themeSchemes {
+		if scheme.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// Older accounts and cached forms store the default look as a named
+// scheme. Preserve its active strength over any earlier backdrop choice.
+func (p *themePrefs) normalizeScheme() {
+	if p.Scheme != "minmatar-v3" {
+		return
+	}
+	p.Scheme = ""
+	switch p.Tier {
+	case "minimalistic":
+		p.Backdrop = "glow"
+	case "full":
+		p.Backdrop = "full"
+	default:
+		p.Backdrop = "muted"
+	}
+	p.Tier = ""
+}
 
 func validThemeTier(s string) bool { return s == "full" || s == "muted" || s == "minimalistic" }
 
@@ -82,9 +116,7 @@ func signupThemePrefs(scheme, tierType string) (themePrefs, bool) {
 	if !validThemeScheme(scheme) {
 		return themePrefs{}, false
 	}
-	switch tierType {
-	case "full", "muted", "minimalistic":
-	default:
+	if !validThemeTier(tierType) {
 		return themePrefs{}, false
 	}
 	if tierType == "full" && !fullWallpapers() {
@@ -111,6 +143,7 @@ func parseThemePrefs(blob string) themePrefs {
 	if err := json.Unmarshal([]byte(blob), &prefs); err != nil {
 		return themePrefs{}
 	}
+	prefs.normalizeScheme()
 	if !validThemeScheme(prefs.Scheme) {
 		prefs.Scheme = ""
 	}
@@ -182,6 +215,7 @@ func (app *Application) handleSettingsThemeSave(w http.ResponseWriter, r *http.R
 		Vision:    r.FormValue("vision"),
 		StarsOnly: r.FormValue("starsOnly") == "1",
 	}
+	prefs.normalizeScheme()
 	// A post without the vision or starsOnly field (a page script
 	// cached from before those toggles existed) keeps the stored value.
 	_, visionSent := r.Form["vision"]

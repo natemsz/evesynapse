@@ -83,7 +83,7 @@ tbody tr.order-beaten { --row-edge: var(--bad); --row-edge-w: 3px; }
 .ct-table td { white-space: normal; vertical-align: top; }
 .ct-table td.num { white-space: nowrap; }
 .ct-table td.ct-what { width: 100%; min-width: 18rem; }
-.ct-title { display: block; color: var(--text-bright); }
+.ct-title { display: block; }
 .ct-route { display: block; margin-top: 0.2rem; }
 .ct-arrow { color: var(--muted); }
 .ct-strip { display: flex; align-items: center; gap: var(--space-2); margin-top: 0.3rem; min-width: 0; }
@@ -91,7 +91,6 @@ tbody tr.order-beaten { --row-edge: var(--bad); --row-edge-w: 3px; }
 .ct-icons img { border: 1px solid var(--hairline); border-radius: var(--r-xs); background: var(--surface-inset); }
 .ct-icons img + img { margin-left: -0.35rem; }
 .ct-strip-txt { min-width: 0; color: var(--muted); font-size: var(--fs-xs); line-height: 1.35; }
-.ct-strip-txt a { color: var(--text); }
 .ct-qty { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .ct-parties { min-width: 9rem; }
 .ct-val { color: var(--text-bright); font-weight: 600; }

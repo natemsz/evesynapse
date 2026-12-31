@@ -206,19 +206,15 @@
     }
     if (read("evesynapse-theme-src") === "account" || !window.fetch) return;
     var body = new URLSearchParams();
-    var savedScheme = read("evesynapse-scheme");
-    var savedStarsOnly = read("evesynapse-stars-only") === "1" ? "1" : "";
-    if (savedScheme === "jove" || savedScheme === "caldari" || savedScheme === "gallente" ||
-        savedScheme === "amarr" || savedScheme === "triglavian" || savedScheme === "edencom" || savedScheme === "soe" ||
-        savedScheme === "minmatar" || savedScheme === "minmatar-v3") {
+    // Adopt the validated choice that boot.js applied before first paint.
+    var savedScheme = root.getAttribute("data-scheme");
+    var savedStarsOnly = root.getAttribute("data-stars-only") === "1" ? "1" : "";
+    var bdVal = backdropWire(root.getAttribute("data-backdrop"));
+    if (savedScheme) {
       body.set("scheme", savedScheme);
-      var savedTier = read("evesynapse-tier");
-      var tierVal = savedTier === "minimalistic" ? "minimalistic" : savedTier === "full" ? "full" : "muted";
-      body.set("tier", tierVal);
+      body.set("tier", root.getAttribute("data-tier") || "muted");
       body.set("backdrop", backdropWire(read("evesynapse-backdrop")));
-      if (tierVal === "minimalistic") savedStarsOnly = "";
-    } else if (backdropWire(read("evesynapse-backdrop"))) {
-      var bdVal = backdropWire(read("evesynapse-backdrop"));
+    } else if (bdVal) {
       body.set("scheme", "");
       body.set("tier", "");
       body.set("backdrop", bdVal);
@@ -1228,7 +1224,7 @@
       try { sheet.hidePopover(); } catch (_) {}
     }
     if (sheetBackdrop) sheetBackdrop.hidden = true;
-    document.documentElement.classList.remove("sheet-lock", "sheet-fallback");
+    document.documentElement.classList.remove("sheet-lock");
     var t = sheetTriggers(sheet);
     for (var i = 0; i < t.length; i++) t[i].setAttribute("aria-expanded", "false");
     if (refocus && opener && opener.focus) opener.focus({ preventScroll: true });
@@ -1410,7 +1406,6 @@
       }
     } else {
       sheetBackdrop.hidden = false;
-      document.documentElement.classList.add("sheet-fallback");
     }
     document.documentElement.classList.add("sheet-lock");
     var t = sheetTriggers(sheet);
@@ -1435,7 +1430,7 @@
     if (openSheet && !openSheet.isConnected) {
       openSheet = null;
       sheetOpener = null;
-      document.documentElement.classList.remove("sheet-lock", "sheet-fallback");
+      document.documentElement.classList.remove("sheet-lock");
     }
     var band = !!(sheetQuery && sheetQuery.matches);
     var sheets = (root || document).querySelectorAll('[data-narrow="sheet"]'), i, j;
@@ -6488,7 +6483,6 @@
     var root = typeof document !== "undefined" ? document.documentElement : null;
     if (!root || typeof root.getAttribute !== "function") return { theme: "", vision: "" };
     var scheme = root.getAttribute("data-scheme") || "";
-    if (scheme === "minmatar-v3") scheme = "";
     var vision = root.getAttribute("data-vision") || "";
     if (vision !== "redgreen" && vision !== "blueyellow") vision = "";
     return { theme: scheme, vision: vision };

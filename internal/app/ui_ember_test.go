@@ -104,10 +104,7 @@ func TestLandingStarTileStaysTiny(t *testing.T) {
 	}
 }
 
-// TestNoNestedBlurInsidePageGlass pins the blur ruling: blur belongs
-// only over unblurred sky. Quiet buttons are flat by default and only
-// blur on the home bar and home page; alert bars still flatten inside
-// non-home page panels.
+// TestNoNestedBlurInsidePageGlass checks that frost is opt-in over the Home sky.
 func TestNoNestedBlurInsidePageGlass(t *testing.T) {
 	read := func(name string) string {
 		raw, err := fs.ReadFile(staticFS, "static/"+name)
@@ -128,8 +125,7 @@ func TestNoNestedBlurInsidePageGlass(t *testing.T) {
 	if !strings.Contains(style, ":is(.home-bar, .page-body:has(.home-grid)) .btn.btn-quiet {") {
 		t.Error("style.css is missing the home-scoped frosted .btn.btn-quiet rule")
 	}
-	if !strings.Contains(style, ".page-body:not(:has(.home-grid)) .ok,") ||
-		!strings.Contains(style, ".page-body:not(:has(.home-grid)) .notice {") {
-		t.Error("style.css lost the alert-bar flatten rule inside the page panel")
+	if !strings.Contains(style, ".page-body:has(.home-grid) > :is(.ok, .notice) {") {
+		t.Error("style.css is missing the home-scoped alert surface")
 	}
 }

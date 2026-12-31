@@ -44,6 +44,11 @@ func TestAccountThemeSaveAndRender(t *testing.T) {
 		return rec.Code
 	}
 
+	legacy := parseThemePrefs(`{"scheme":"minmatar-v3","tier":"minimalistic","backdrop":"muted","vision":"redgreen","starsOnly":true}`)
+	if legacy != (themePrefs{Backdrop: "glow", Vision: "redgreen"}) {
+		t.Fatalf("saved default theme = %+v", legacy)
+	}
+
 	// Nothing saved yet: the load says so, and no theme attributes
 	// are rendered.
 	code, body := getPage(t, app, cookieA, "/characters/")
@@ -184,8 +189,6 @@ func TestSignupThemePrefs(t *testing.T) {
 		{"soe", "full", themePrefs{Scheme: "soe", Tier: "full"}, true},
 		{"minmatar", "full", themePrefs{Scheme: "minmatar", Tier: "full"}, true},
 		{"minmatar", "muted", themePrefs{Scheme: "minmatar", Tier: "muted"}, true},
-		{"minmatar-v3", "full", themePrefs{Scheme: "minmatar-v3", Tier: "full"}, true},
-		{"minmatar-v3", "muted", themePrefs{Scheme: "minmatar-v3", Tier: "muted"}, true},
 		{"nope", "muted", themePrefs{}, false},
 		{"soe", "loud", themePrefs{}, false},
 		{"", "", themePrefs{}, false},

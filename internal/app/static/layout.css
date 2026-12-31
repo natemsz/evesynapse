@@ -29,8 +29,8 @@
    Fluid spacing: each step grows with the viewport between a
    floor and a ceiling, so gaps never jump at a breakpoint.
    Surfaces: the frame is glass (top bar, sub-nav, bottom bar,
-   sidebar, menus, sheets); the page body and everything dense on
-   it is solid, so text renders on an opaque ground. Selection
+   sidebar, menus, sheets). The page blocks the stars, and pinned
+   content covers what scrolls under it. Selection
    reads from the theme's accent, so every scheme gets a highlight
    in its own color. */
 :root {
@@ -43,17 +43,17 @@
   --gutter: var(--space-4);
   /* The smallest comfortable touch target. */
   --tap: 2.75rem;
-  --surface-page: color-mix(in srgb, var(--panel) 97%, transparent);
+  /* Keep a solid color for sticky rows, columns and chart strokes.
+     A panel lets a little of the page tint through, never the stars. */
+  --surface-page: color-mix(in srgb, var(--sch-ground, #0f0d0c) 68%, #020203);
+  --page-veil: color-mix(in srgb, var(--surface-page) 40%, transparent);
+  --surface-inset: color-mix(in srgb, var(--panel) 84%, var(--surface-page));
+  --panel-fill: color-mix(in srgb, var(--surface-inset) 64%, transparent);
+  --panel-edge: color-mix(in srgb, var(--text-bright) 3%, transparent);
   --surface-pane: var(--panel);
   --surface-float: var(--panel);
-  /* The steps, each mixed from the scheme's own --panel: a panel or
-     console on the page, a well a step under it (a console's list, a
-     picture's ground, a form field), what is raised a step over it (a
-     button). Solid, so a pinned column or bar hides what scrolls under
-     it. */
-  --surface-inset: color-mix(in srgb, #fff 3.8%, var(--panel));
   --surface-well: color-mix(in srgb, #000 20%, var(--surface-inset));
-  --surface-raise: color-mix(in srgb, var(--text) 5.5%, var(--surface-inset));
+  --surface-raise: color-mix(in srgb, var(--text) 4%, var(--surface-inset));
   --input-bg: var(--surface-well);
   /* The color of the block something sits in: whatever pins itself over
      scrolling content paints with it. */
@@ -123,14 +123,10 @@
   --ours: #a78bfa;
   /* Depth (FRONTEND.md Tokens, "Depth"): light from above. --lift is
      the shadow under a block, --lit a button's lit top edge, and --light
-     the color of the light a block catches. --focus-light is that light
-     on what a page opens with, and --focus-wash how it falls on a split
-     card; the neutral schemes keep both without color (bg.css). */
+     the color of the light a block catches. */
   --lit: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   --lift: 0 1px 2px rgba(0, 0, 0, 0.45), 0 10px 22px -14px rgba(0, 0, 0, 0.9);
   --light: color-mix(in srgb, var(--text-bright) 48%, black);
-  --focus-light: var(--accent);
-  --focus-wash: radial-gradient(90% 130% at 0% 0%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 62%);
   /* The sub-nav's height, and the line in-page sticky bars park
      on: under the top bar and the sub-nav together. */
   --subnav-h: 2.6rem;
@@ -142,18 +138,17 @@
    room at all. */
 .subnav:not(:has(nav)) { display: none; }
 
-/* ---- The frame: glass dosage ----
-   The page body is a solid surface: the sky shows around it, not
-   through it. --surface-page sits at 97% panel; panels and
-   consoles are a step lighter (--surface-inset) and lifted off it. No blur: a backdrop filter
-   would make the body the containing block for fixed children and
-   repaint under every scroll. Home keeps its open field of widget cards. */
-.page-body {
+/* The page uses the same nebula as the gutters without the star tile.
+   A solid base also keeps fixed descendants relative to the viewport. */
+.page-body:not(:has(.home-grid)) {
   background: var(--surface-page);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+  background-image: linear-gradient(var(--page-veil) 0 0), var(--page-wash, none);
+  background-repeat: no-repeat;
+  --wash-size: 100% min(100%, 100svh);
+  background-size: 100% 100%, var(--wash-size), var(--wash-size), var(--wash-size);
+  background-position: top, top, bottom, top;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
 }
-.page-body:has(.home-grid) { background: none; }
 
 /* ---- Sub-nav ----
    The section's category navigation, docked under the top bar
@@ -184,7 +179,7 @@
   background: color-mix(in srgb, var(--panel) 72%, transparent);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
   backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-  border-bottom: 1px solid var(--glass-edge);
+  border-bottom: 1px solid var(--panel-edge);
 }
 /* Anchor jumps clear the bar: existing scroll margins already
    allow for the top bar, so a page with a sub-nav adds its height. */
@@ -206,10 +201,6 @@ html:has(.page-shell > .subnav nav) { scroll-padding-top: var(--subnav-h); }
   min-width: 0;
   margin: 0;
   padding: 0;
-  background: none;
-  border: 0;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 .subnav > .section-subtabs { flex: 1 1 auto; align-items: center; gap: 0.15rem; }
 .subnav > .section-tabs:has(+ .section-subtabs) {
@@ -234,8 +225,6 @@ html:not(.js) .subnav a { flex: none; }
   border-top: 0;
   border-radius: 0 0 var(--r-sm) var(--r-sm);
   background: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
   color: var(--muted);
   font-family: var(--font-display);
   font-size: var(--fs-xs);
@@ -250,7 +239,7 @@ html:not(.js) .subnav a { flex: none; }
 .subnav .section-tabs > a.active {
   padding-bottom: 0;
   background: var(--surface-float);
-  border-color: var(--glass-edge);
+  border-color: var(--hairline);
   box-shadow: inset 0 -3px 0 var(--accent);
   color: var(--text-bright);
 }
@@ -273,9 +262,9 @@ html:not(.js) .subnav a { flex: none; }
 .subnav .section-subtabs > a:hover { color: var(--text); background: var(--row-hover); }
 .subnav .section-subtabs > a.active,
 .subnav .section-subtabs .tabs-more.has-active .tabs-more-btn {
-  background: var(--sel-bg);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
   color: var(--text-bright);
-  box-shadow: inset 0 -2px 0 var(--accent);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--accent) 42%, transparent);
 }
 .subnav .subtab-note { margin-left: auto; }
 .l-subtab-note-fallback { display: none; }
@@ -310,10 +299,8 @@ html:not(.js) .subnav a { flex: none; }
   flex-direction: column;
   gap: 0.15rem;
   padding: 0.35rem;
-  background: color-mix(in srgb, var(--panel) 94%, #000);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-  backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-  border: 1px solid var(--glass-edge);
+  background: var(--surface-float);
+  border: 1px solid var(--flyout-edge);
   border-radius: var(--r-md);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
 }
@@ -327,9 +314,7 @@ html:not(.js) .subnav a { flex: none; }
   text-decoration: none;
 }
 .subnav .tabs-more-panel a:hover { background: var(--row-hover); }
-.subnav .tabs-more-panel a.active { background: var(--sel-bg); color: var(--text-bright); }
-/* Use the navigation highlight even when the raw accent is dark. */
-html[data-scheme] .subnav a.active { color: var(--nav-head); }
+.subnav .tabs-more-panel a.active { background: var(--sel-bg); box-shadow: inset 2px 0 0 var(--accent); }
 /* The page body is one connected column instead of a floating
    card: it runs down to the footer on every page, and at the top
    it hangs from whichever bar the page has, the sub-nav where
@@ -348,9 +333,6 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 .page-shell > main > .page-body:not(:has(.home-grid)) {
   flex: 1 0 auto;
   margin-bottom: 0;
-  border-bottom: 0;
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
 }
 .page-shell:not(:has(.home-grid)) > footer { margin-top: 0; }
 /* The pull up to the sub-nav sits on main, not on the page
@@ -363,18 +345,14 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 }
 .page-shell:has(> .subnav nav) > main > .page-body:not(:has(.home-grid)) {
   margin-top: 0;
-  border-top: 0;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
+  border-radius: 0;
 }
 .page-shell:not(:has(> .subnav nav)) > main:not(:has(> :is(h1, .page-head))) {
   margin-top: 0;
 }
 .page-shell:not(:has(> .subnav nav)) > main:not(:has(> :is(h1, .page-head))) > .page-body:not(:has(.home-grid)) {
   margin-top: 0;
-  border-top: 0;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
+  border-radius: 0;
 }
 
 /* ---- Arrangement patterns ----
@@ -558,8 +536,7 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
    all of them on one. The last row always fills. The dividers run from
    edge to edge; the ones on the card's own edge are clipped away. It
    takes the steps of depth like any block. */
-.l-split { --l-n: 6; --l-m: 3; container-type: inline-size; display: flex; flex-wrap: wrap; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: var(--lift); overflow: clip; }
-.l-split.l-focus { background: var(--focus-wash), var(--surface-inset); }
+.l-split { --l-n: 6; --l-m: 3; container-type: inline-size; display: flex; flex-wrap: wrap; border: 1px solid var(--panel-edge); border-radius: var(--r-md); background: var(--panel-fill); box-shadow: var(--lift); overflow: clip; }
 .l-split:has(> :nth-child(1):last-child) { --l-n: 1; --l-m: 1; }
 .l-split:has(> :nth-child(2):last-child) { --l-n: 2; --l-m: 2; }
 .l-split:has(> :nth-child(3):last-child) { --l-n: 3; }
@@ -633,7 +610,7 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
    panels' .l-tab-h headings step aside, since the tab names the panel.
    A tablist in a toolbar with other controls puts .tabs-on on the
    toolbar, and the panels that follow it read the same. */
-.l-seg { display: inline-flex; flex-wrap: wrap; width: fit-content; max-width: var(--seg-room, 100%); overflow: hidden; border: 1px solid var(--glass-edge); border-radius: var(--r-sm); background: linear-gradient(rgba(255, 255, 255, 0.09), transparent 55%) padding-box, linear-gradient(var(--row-alt) 0 0) padding-box; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(0, 0, 0, 0.45); }
+.l-seg { display: inline-flex; flex-wrap: wrap; width: fit-content; max-width: var(--seg-room, 100%); overflow: hidden; border: 1px solid var(--glass-edge); border-radius: var(--r-sm); background: linear-gradient(var(--row-alt), transparent 55%) padding-box, var(--surface-raise); box-shadow: var(--lit), 0 1px 2px rgba(0, 0, 0, 0.45); }
 .l-seg[hidden] { display: none; }
 .l-seg--row { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; }
 /* On a phone, in the panes of a console no wider than a tablet, and
@@ -707,7 +684,7 @@ div:has(> .l-seg + .l-seg) { column-gap: var(--space-4); }
 /* Stat tile: a labeled figure with a line under it. A tile that
    links filters the page; .on marks the filter in force. Rows of
    them sit in .l-tiles. */
-.l-stat { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--edge-line, var(--hairline)); border-radius: var(--r-md); background: var(--edge-ground, var(--surface-inset)); box-shadow: var(--lift); color: var(--text); text-decoration: none; container-type: inline-size; }
+.l-stat { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--edge-line, var(--hairline)); border-radius: var(--r-md); background: var(--edge-ground, var(--panel-fill)); box-shadow: var(--lift); color: var(--text); text-decoration: none; container-type: inline-size; }
 a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--hairline)); text-decoration: none; }
 /* A block that is flat at rest catches the light under the pointer. One with
    a stripe along its start, or a ground of its own, keeps it
@@ -817,9 +794,9 @@ rect.l-flow-down { fill: var(--bad); }
 .l-local { color: var(--muted); font-size: var(--fs-xs); }
 .l-local:not(.on) { display: none; }
 
-/* Panel: the standard solid block on the page. What holds it spaces
+/* Panel: the standard block on the page. What holds it spaces
    it, so it brings no margin of its own. */
-.l-panel { min-width: 0; margin: 0; padding: var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: var(--lift); }
+.l-panel { min-width: 0; margin: 0; padding: var(--space-4); border: 1px solid var(--panel-edge); border-radius: var(--r-md); background: var(--panel-fill); box-shadow: var(--lift); }
 .l-panel, .l-panes, .card { --ground: var(--surface-inset); }
 /* The page's subject: the picture, the name, the tags and the ways
    onward of the one thing a page is about. First on the page, once.
@@ -896,7 +873,7 @@ rect.l-flow-down { fill: var(--bad); }
   border-radius: var(--r-md);
   /* A console is a block like any .l-panel; its list is a well beside
      the page it opens. */
-  background: var(--surface-inset);
+  background: var(--panel-fill);
   box-shadow: var(--lift);
 }
 /* Depth. A block lies flat on one even ground: a panel, a split card, a
@@ -908,19 +885,12 @@ rect.l-flow-down { fill: var(--bad); }
    looks heavy, and across a wide block, or behind fields, rows and text,
    the gradient reads as a hollow.
 
-     .l-focus   a bright line along the top: the page starts here. On a
-                split card a faint light falls in from the top left, on a
-                tile from the top right. On a row of tiles the class is
-                each tile's
-
-   The classes set tokens and one rule draws them, so a color is a token
-   too: --edge-light is the light's, and the line's where a page sets it.
+   A focus block gets an accent line. Money tiles can also show the
+   state of the figure with --edge-light.
    A frame of its own draws the border, so the ground under it can be
    solid or, on Home, glass (--edge-ground). Under the pointer the lamp
    turns up (--edge-lamp): the same light, falling the same way,
-   brighter. The light is the theme's (--focus-light) on a tile with
-   .l-focus, the accent under the pointer, a state's where a tile has one,
-   and grey elsewhere. A linked figure in a split card has no frame to
+   brighter. A linked figure in a split card has no frame to
    light, so its ground changes instead. The frame is the block's ::after:
    a raised block has none left for anything else. */
 @property --edge-hue { syntax: "<color>"; inherits: true; initial-value: transparent; }
@@ -936,7 +906,7 @@ rect.l-flow-down { fill: var(--bad); }
 :is(.l-stat, .glance-tile):where(.glance-tile, .l-tiles.l-focus > *, .l-tiles--money > :is(.ok, .warn, .hot, :has(> .l-stat-value:is(.pos, .neg)))):where(:not(.w-card .l-stat)) {
   --edge-hue: var(--edge-light, var(--light));
   border: 0;
-  background: radial-gradient(115% 95% at 88% 0%, color-mix(in srgb, var(--edge-hue) calc(var(--edge-glow) * (0.6 + 0.4 * var(--edge-lamp))), transparent), transparent 68%), linear-gradient(rgba(255, 255, 255, 0.03), transparent 40%, rgba(0, 0, 0, 0.2)), var(--edge-ground, var(--surface-inset));
+  background: radial-gradient(115% 95% at 88% 0%, color-mix(in srgb, var(--edge-hue) calc(var(--edge-glow) * (0.6 + 0.4 * var(--edge-lamp))), transparent), transparent 68%), linear-gradient(rgba(255, 255, 255, 0.03), transparent 40%, rgba(0, 0, 0, 0.2)), var(--edge-ground, var(--panel-fill));
   box-shadow: var(--edge-shine), var(--lift);
   transition: --edge-lamp var(--t-quick) ease, --edge-hue var(--t-quick) ease, --edge-glow var(--t-quick) ease;
   &::after {
@@ -951,19 +921,17 @@ rect.l-flow-down { fill: var(--bad); }
 }
 .l-focus:not(.l-tiles) { box-shadow: inset 0 2px 0 var(--accent), var(--lift); }
 :is(.l-tiles.l-focus > .l-stat, .glance-tile) {
-  --light: var(--focus-light);
-  --edge-glow: 15%;
   --edge-rim: 2px solid color-mix(in srgb, var(--edge-light, var(--accent)) 88%, white);
   --edge-shine: inset 0 3px 0 color-mix(in srgb, var(--edge-light, var(--accent)) 35%, transparent);
 }
-:is(a.l-stat, .glance-tile):is(:hover, :focus-within) { --edge-lamp: 1.8; --edge-glow: 22%; --light: var(--accent); }
+:is(a.l-stat, .glance-tile):is(:hover, :focus-within) { --edge-lamp: 1.8; --edge-glow: 15%; }
 /* Where the figures are ISK won or lost, the light is their state's: the
    tile's class, or the sign its figure carries. It falls inside the tile
    too, so a loss is seen before it is read. */
 .l-stat:has(> .l-stat-value.pos) { --l-stat-color: var(--good); }
 .l-stat:has(> .l-stat-value.neg) { --l-stat-color: var(--bad); }
 .l-tiles--money > .l-stat { --edge-light: var(--l-stat-color); }
-.l-tiles--money > .l-stat:is(.ok, .hot, .warn, :has(> .l-stat-value:is(.pos, .neg))), .l-tiles--money.l-focus > .l-stat { --edge-glow: 22%; }
+.l-tiles--money:not(.l-focus) > .l-stat:is(.ok, .hot, .warn, :has(> .l-stat-value:is(.pos, .neg))) { --edge-glow: 22%; }
 
 /* A pop-up scrolls inside itself, so its light is in its own ground:
    the last two layers light the border, and the ground covers them
@@ -1807,7 +1775,7 @@ html:not(.js) .l-range-field > .l-range { display: none; }
 .l-card {
   position: relative; isolation: isolate; overflow: clip;
   display: grid; grid-template: "pic words" 1fr "foot foot" auto / auto minmax(0, 1fr); min-width: 0;
-  background: var(--surface-inset); border: 1px solid var(--hairline); border-radius: var(--r-md);
+  background: var(--panel-fill); border: 1px solid var(--hairline); border-radius: var(--r-md);
 }
 .l-card:has(> .l-card-more) { grid-template: "pic words" auto "more more" 1fr "foot foot" auto / auto minmax(0, 1fr); }
 .l-card.yours { border-color: var(--sel-edge); background: var(--sel-bg); }
@@ -1833,10 +1801,11 @@ html:not(.js) .l-range-field > .l-range { display: none; }
 .l-card-foot { grid-area: foot; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--l-card-gap, var(--space-4)); padding: var(--space-1) var(--space-3); border-top: 1px solid var(--hairline); }
 .l-card-foot > :is(button, a), .l-card-icon {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 1.75rem; padding: 0; border: 0; background: none; box-shadow: none;
-  color: var(--muted); text-decoration: none; cursor: pointer;
+  text-decoration: none; cursor: pointer;
   font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); font-synthesis-weight: none;
   letter-spacing: 0.06em; line-height: 1; text-transform: uppercase;
 }
+.l-card-foot > button, .l-card-icon { color: var(--muted); }
 .l-card-foot > :is(button, a):is(:hover, :focus-visible) { color: var(--text-bright); }
 .l-card-foot svg { width: 18px; height: 18px; }
 .l-card-foot > .l-card-icon:not(.l-card-icon + *) { margin-left: auto; }

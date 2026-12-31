@@ -159,16 +159,10 @@
         row.classList.toggle('current', name === st.scheme);
         var buttons = row.querySelectorAll('.tier-seg button');
         for (var j = 0; j < buttons.length; j++) {
-          var btn = buttons[j], on = false;
-          if (name === '' && st.scheme === '') {
-            var bd = btn.getAttribute('data-bd');
-            on = (bd === 'full' && st.tier === 'full') ||
-              ((bd === 'muted' || bd === '') && st.tier === 'muted') ||
-              (bd === 'glow' && st.tier === 'minimalistic');
-          } else if (name !== '' && name === st.scheme) {
-            on = btn.getAttribute('data-tier') === st.tier;
-          }
+          var btn = buttons[j];
+          var on = name === st.scheme && btn.getAttribute('data-tier') === st.tier;
           btn.classList.toggle('on', on);
+          btn.setAttribute('aria-pressed', String(on));
         }
       }
     }
@@ -273,8 +267,9 @@
           (function (btn) {
             if (!wire(btn)) return;
             btn.addEventListener('click', function () {
-              if (name === '') applyDefault(btn.getAttribute('data-bd') || '');
-              else if (btn.getAttribute('data-tier')) applyScheme(name, btn.getAttribute('data-tier'));
+              var tier = btn.getAttribute('data-tier');
+              if (name === '') applyDefault(tier === 'minimalistic' ? 'glow' : tier);
+              else applyScheme(name, tier);
             });
           })(buttons[j]);
         }

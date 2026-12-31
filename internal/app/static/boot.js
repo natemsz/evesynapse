@@ -51,20 +51,21 @@ try {
   if (acctTheme !== "stored" && !staleMirror) {
     var fullOK = !!document.querySelector('meta[name="es-assets"]');
     var savedBackdrop = window.localStorage.getItem("evesynapse-backdrop");
+    var savedScheme = window.localStorage.getItem("evesynapse-scheme");
+    var savedTier = window.localStorage.getItem("evesynapse-tier");
+    // Local choices can predate the account setting.
+    if (savedScheme === "minmatar-v3") {
+      savedScheme = "";
+      savedBackdrop = savedTier === "minimalistic" ? "glow" : savedTier === "full" ? "full" : "muted";
+    }
     if (savedBackdrop === "full" && !fullOK) savedBackdrop = "muted";
     if (savedBackdrop === "muted" || savedBackdrop === "glow" || savedBackdrop === "full") {
       document.documentElement.setAttribute("data-backdrop", savedBackdrop);
     }
-    // A saved color scheme replaces the backdrop choice: the
-    // scheme carries its own strength, so the backdrop attribute
-    // comes off and the scheme's tier applies.
-    var savedScheme = window.localStorage.getItem("evesynapse-scheme");
-    if (savedScheme === "jove" || savedScheme === "caldari" || savedScheme === "gallente" ||
-        savedScheme === "amarr" || savedScheme === "triglavian" || savedScheme === "edencom" || savedScheme === "soe" ||
-        savedScheme === "minmatar" || savedScheme === "minmatar-v3") {
+    var schemes = document.documentElement.getAttribute("data-schemes") || "";
+    if (savedScheme && schemes.split(" ").indexOf(savedScheme) !== -1) {
       document.documentElement.setAttribute("data-scheme", savedScheme);
       document.documentElement.removeAttribute("data-backdrop");
-      var savedTier = window.localStorage.getItem("evesynapse-tier");
       document.documentElement.setAttribute("data-tier",
         savedTier === "minimalistic" ? "minimalistic" : savedTier === "full" && fullOK ? "full" : "muted");
     }

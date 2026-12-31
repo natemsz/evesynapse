@@ -21,8 +21,8 @@
 }
 .cs-searchwrap { position: relative; flex: 1; min-width: 0; display: flex; }
 .cs-searchbox :is(input, select) { min-height: calc(var(--control-h) - 2px); }
-.cs-searchbox input[type="search"] { flex: 1; min-width: 0; border: 0; border-radius: var(--r-xs) 0 0 var(--r-xs); background: transparent; }
-.cs-searchbox select { border: 0; border-left: 1px solid var(--box-edge); border-radius: 0 var(--r-xs) var(--r-xs) 0; background: transparent; max-width: 9.5rem; }
+.cs-searchbox input[type="search"] { flex: 1; min-width: 0; border: 0; border-radius: var(--r-xs) 0 0 var(--r-xs); background-color: transparent; }
+.cs-searchbox select { border: 0; border-left: 1px solid var(--box-edge); border-radius: 0 var(--r-xs) var(--r-xs) 0; background-color: transparent; max-width: 9.5rem; }
 /* Deals only: green before it is touched, since it is about a gain. On,
    its edge goes to full strength and it glows. */
 .cs-deals { position: relative; display: inline-flex; align-items: center; gap: 0.5rem; min-height: var(--control-h); padding-block: 0; border-color: color-mix(in srgb, var(--good) 55%, transparent); color: var(--good); font-size: var(--fs-xs); cursor: pointer; transition: border-color var(--t-quick) ease, box-shadow var(--t-quick) ease; }
@@ -206,7 +206,7 @@
 .cs-roll-mark-tip {
   display: none; position: absolute; bottom: calc(100% + 2px); left: 50%;
   transform: translateX(-50%);
-  background: rgba(18, 12, 8, 0.96); color: var(--text-bright);
+  background: var(--surface-float); color: var(--text-bright);
   border: 1px solid var(--box-edge); border-radius: var(--r-xs);
   padding: 0.15rem 0.45rem; font-size: var(--fs-2xs); white-space: nowrap;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55); pointer-events: none; z-index: 12;
@@ -748,7 +748,7 @@
 .abm-simlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .abm-simlist li { padding: var(--space-2) var(--space-3); border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--surface-inset); display: flex; flex-direction: column; gap: 0.2rem; }
 .abm-simrow { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.abm-simrow a { font-weight: 600; color: var(--text-bright); }
+.abm-simrow a { font-weight: 600; }
 .abm-simmeta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* ---- Contract search (contract_search.html) ----
@@ -872,7 +872,6 @@
   & .cs-morelines:hover { color: var(--accent); }
   & .cs-meta { font-size: var(--fs-xs); color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
   & .cs-meta q { color: var(--note); }
-  & .cs-meta a { color: inherit; }
   & .cs-table { --fs-fig: var(--fs-lg); }
   & .cs-asks { max-width: 15rem; margin-left: auto; }
   & .cs-deal { display: inline-block; margin-top: .2rem; padding: .05rem .45rem; border-radius: 3px; font-size: var(--fs-xs); color: var(--good); background: color-mix(in srgb, var(--good) 16%, transparent); }

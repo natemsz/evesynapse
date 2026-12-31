@@ -125,7 +125,6 @@
   & .jb-list-job { padding-left: 2.85rem; position: relative; }
   & .jb-list-job img { position: absolute; left: .35rem; top: .45rem; width: 2rem; height: 2rem; border-radius: 3px; background: var(--surface-well); }
   & .jb-list-name { font-size: var(--fs-md); }
-  & .l-sub a { color: inherit; }
   & .jb-list-end b { font-weight: 400; font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-bright); }
   & .ready .jb-list-end b { color: var(--accent-text); }
   & :is(.jb-list-end, .jb-list-cost, .jb-list-pilot) { white-space: nowrap; }

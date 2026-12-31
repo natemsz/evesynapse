@@ -480,9 +480,8 @@ td.mt-reqs { max-width: 12rem; }
 .mb-tree ul { list-style: none; margin: 0; padding: 0; }
 .mb-tree ul.mb-children { padding-left: 1rem; overflow: hidden; }
 .mb-row { display: flex; align-items: center; gap: 0.15rem; }
-.mb-row > a { display: flex; align-items: center; gap: 0.4rem; flex: 1 1 auto; min-width: 0; padding: 0.22rem 0.35rem; border-radius: var(--r-xs); color: var(--text); text-decoration: none; }
+.mb-row > a { display: flex; align-items: center; gap: 0.4rem; flex: 1 1 auto; min-width: 0; padding: 0.22rem 0.35rem; border-radius: var(--r-xs); text-decoration: none; }
 .mb-row > a:hover { background: var(--row-hover); }
-.mb-node.open > .mb-row > a { color: var(--text-bright); }
 .mb-node.chosen > .mb-row > a { background: var(--row-hover); box-shadow: inset 2px 0 0 var(--accent); }
 .mb-children .mb-row > a { font-size: var(--fs-xs); }
 /* The tree's type ladder: top-level categories carry spaced capitals
@@ -502,7 +501,7 @@ td.mt-reqs { max-width: 12rem; }
 .mb-node.mb-all { display: none; }
 @container console (width < 46rem) {
   .mb-node.mb-all { display: list-item; }
-  .mb-node.mb-all > .mb-row > a { color: var(--accent); font-weight: var(--fw-display); }
+  .mb-node.mb-all > .mb-row > a { font-weight: var(--fw-display); }
   .mb-tree .mb-guides { display: none; }
   .mb-tree > ul {
     display: grid;
@@ -802,7 +801,7 @@ a:hover .pf-hero-gap, a:focus .pf-hero-gap { fill: color-mix(in srgb, var(--unve
 /* On a phone they would cover the lines; the legend above has both figures. */
 @container page (width < 40rem) { .pf-hero-ends { display: none; } }
 .pf-end-earned { color: var(--accent); }
-.pf-end-nw { color: var(--gold); }
+.pf-end-nw { color: var(--text-bright); }
 .pf-hero-chip { position: absolute; right: 0.5rem; bottom: 0.5rem; z-index: 2; background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid color-mix(in srgb, var(--unverified) 45%, transparent); border-radius: var(--r-xs); padding: 0.18rem 0.6rem; font-size: var(--fs-xs); color: var(--text); text-decoration: none; }
 .pf-hero-chip:hover, .pf-hero-chip:focus { border-color: var(--unverified); color: var(--text); text-decoration: none; }
 .pf-dim { opacity: 0.22; }

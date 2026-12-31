@@ -95,7 +95,7 @@
 .sov-standings li.on .sov-st { background: var(--sel-bg); box-shadow: inset 2px 0 0 var(--sel-edge); }
 .sov-st-r { grid-area: rank; color: var(--muted); font-family: var(--font-num); text-align: end; }
 .sov-st img { grid-area: logo; border-radius: 50%; }
-.sov-st-n { grid-area: name; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sov-st-n { grid-area: name; color: var(--gold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sov-st-d { grid-area: delta; text-align: end; white-space: nowrap; }
 .sov-st-v { grid-area: value; font-family: var(--font-num); text-align: end; }
 .sov-st-m { grid-area: meter; }
@@ -124,7 +124,6 @@
 .sov-fk img { width: 2rem; height: 2rem; border-radius: var(--r-xs); }
 .sov-fk-main, .sov-fk-where, .sov-fk-v { display: flex; flex-direction: column; min-width: 0; }
 .sov-fk-main a, .sov-fk-main .sov-dim, .sov-fk-where a, .sov-fk-where .sov-dim { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sov-fk-main a { color: var(--text-bright); }
 .sov-fk-main .sov-dim, .sov-fk-where .sov-dim, .sov-fk-v time { font-size: var(--fs-xs); }
 .sov-fk-v { align-items: flex-end; font-family: var(--font-num); white-space: nowrap; }
 .sov-fk.is-new { background: var(--sel-bg); }

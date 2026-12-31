@@ -902,7 +902,7 @@
 .map-card-kill-list li { padding: 0.12rem 0; border-top: 1px solid var(--box-edge); overflow-wrap: anywhere; }
 .map-card-kill-list li:first-child { border-top: 0; }
 .map-card-more { display: inline-block; margin-top: 0.3rem; font-weight: 600; }
-.map-card-live dd a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; }
+.map-card-live dd a { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; }
 
 /* --- Intel channels on the map --- */
 .map-intel-toggle, .map-data-btn {

@@ -289,6 +289,7 @@ func linkFuncMap() template.FuncMap {
 		"assetsBase":     assetsBase,
 		"gallery":        galleryURL,
 		"fullWallpapers": fullWallpapers,
+		"themeSchemes":   func() []themeScheme { return themeSchemes },
 		"itemLink":       itemLink,
 		"itemSublink":    itemSublink,
 		"charLink":       charLink,

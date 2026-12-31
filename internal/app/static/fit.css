@@ -59,8 +59,8 @@
   /* --- ship header --- */
   .fit-mhead {
     display: block;
-    background: var(--glass);
-    border: 1px solid var(--glass-edge);
+    background: var(--panel-fill);
+    border: 1px solid var(--panel-edge);
     border-radius: var(--r-md);
     padding: 0.6rem 0.7rem;
     margin-bottom: 0.6rem;
@@ -71,7 +71,7 @@
     font-weight: var(--fw-display-strong); font-size: var(--fs-xl); color: var(--text-bright);
     min-width: 0; overflow-wrap: anywhere;
   }
-  .fit-mhead-ship { color: var(--accent); font-weight: 600; }
+  .fit-mhead-ship { color: var(--text); font-weight: 600; }
   .fit-mhead-bars { margin-top: 0.55rem; }
   .fit-mhead-bars .fit-bar-row { margin-bottom: 0.3rem; }
   .fit-mhead-bars .fit-bar-row:last-child { margin-bottom: 0; }
@@ -113,6 +113,9 @@
     position: sticky; top: calc(var(--l-top) + 0.4rem);
     inset-inline: 0.6rem; bottom: auto;
     width: auto; height: auto; color: var(--text);
+    background: var(--surface-float);
+    border-color: var(--flyout-edge);
+    box-shadow: var(--flyout-shadow);
     z-index: var(--z-pop); margin: 0;
     max-height: calc(100dvh - 4.6rem); overflow-y: auto;
     scroll-margin-top: 4.2rem;

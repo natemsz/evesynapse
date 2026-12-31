@@ -1,20 +1,5 @@
-/* Backdrop: the ember sunrise art is the whole sky, it carries
-   its own stars, so there is no synthetic starfield layer.
-   style.css paints the standard backdrop on body::before; this
-   file centers it, so the limb crosses behind the content, and
-   steps screens up through resolution tiers, each at least twice
-   the rendered pixels of the screens it serves (UHD 6400 wide, 4K
-   3840, the base 2000). Each tier has a JPEG XL or AVIF twin for
-   the browsers that read it. The art breathes slowly, and not at
-   all under reduced motion. */
-/* Every tier paints over a small copy of the same art
-   (bg-thumb.jpg, the last background layer). A new document
-   paints before its tier has decoded; without the thumb that is a
-   black flash wherever the sky shows. */
-/* Pages inside the app wear the calm sky: stars and soft nebula
-   from the art's dark region, with no light source. The landing
-   page keeps the full art (landing.css). The bg-calm-* tiers match
-   the others one for one, thumb included. */
+/* Home has resolution-specific wallpaper with a thumbnail underlay.
+   Interior pages share a star tile and the scheme's gradients. */
 :root {
   --in-oklab: ;
 }
@@ -58,44 +43,22 @@ html[data-backdrop="full"] {
   --glass: color-mix(in srgb, var(--panel) 78%, transparent);
 }
 html:not([data-stars-only])[data-backdrop="full"] body:where(:has([data-home-page]))::before,
-html:not([data-stars-only])[data-scheme="minmatar"][data-tier="full"] body:where(:has([data-home-page]))::before,
-html:not([data-stars-only])[data-scheme="minmatar-v3"][data-tier="full"] body:where(:has([data-home-page]))::before {
+html:not([data-stars-only])[data-scheme="minmatar"][data-tier="full"] body:where(:has([data-home-page]))::before {
   background-image: url("/static/bg-calm.jpg?v=cbb09d21ebe7445e"), url("/static/bg-calm-thumb.jpg?v=80a5dfea56eeb668");
   background-image: image-set(url("/static/bg-calm.jxl?v=9169d69db20dcc2a") type("image/jxl"), url("/static/bg-calm.jpg?v=cbb09d21ebe7445e") type("image/jpeg")), url("/static/bg-calm-thumb.jpg?v=80a5dfea56eeb668");
 }
 @media (min-width: 1501px), (min-width: 751px) and (min-resolution: 2dppx), (min-width: 751px) and (-webkit-min-device-pixel-ratio: 2) {
   html:not([data-stars-only])[data-backdrop="full"] body:where(:has([data-home-page]))::before,
-  html:not([data-stars-only])[data-scheme="minmatar"][data-tier="full"] body:where(:has([data-home-page]))::before,
-  html:not([data-stars-only])[data-scheme="minmatar-v3"][data-tier="full"] body:where(:has([data-home-page]))::before {
+  html:not([data-stars-only])[data-scheme="minmatar"][data-tier="full"] body:where(:has([data-home-page]))::before {
     background-image: url("/static/bg-calm-4k.jpg?v=0abedfc879b4aacf"), url("/static/bg-calm-thumb.jpg?v=80a5dfea56eeb668");
     background-image: image-set(url("/static/bg-calm-4k.jxl?v=e6653b67c49cd641") type("image/jxl"), url("/static/bg-calm-4k.jpg?v=0abedfc879b4aacf") type("image/jpeg")), url("/static/bg-calm-thumb.jpg?v=80a5dfea56eeb668");
   }
 }
 @media (min-width: 3201px), (min-width: 1601px) and (min-resolution: 2dppx), (min-width: 1601px) and (-webkit-min-device-pixel-ratio: 2) {
   html:not([data-stars-only])[data-backdrop="full"] body:where(:has([data-home-page]))::before,
-  html:not([data-stars-only])[data-scheme="minmatar"][data-tier="full"] body:where(:has([data-home-page]))::before,
-  html:not([data-stars-only])[data-scheme="minmatar-v3"][data-tier="full"] body:where(:has([data-home-page]))::before {
+  html:not([data-stars-only])[data-scheme="minmatar"][data-tier="full"] body:where(:has([data-home-page]))::before {
     background-image: url("/static/bg-calm-uhd.jpg?v=93ca5b3df15d4dd6"), url("/static/bg-calm-thumb.jpg?v=80a5dfea56eeb668");
     background-image: image-set(url("/static/bg-calm-uhd.jxl?v=afdbe38df4d5f595") type("image/jxl"), url("/static/bg-calm-uhd.jpg?v=93ca5b3df15d4dd6") type("image/jpeg")), url("/static/bg-calm-thumb.jpg?v=80a5dfea56eeb668");
-  }
-}
-html:not([data-stars-only])[data-backdrop="muted"] body:where(:has([data-home-page]))::before,
-html:not([data-stars-only])[data-scheme][data-tier="muted"] body:where(:has([data-home-page]))::before {
-  background-image: url("/static/bg-calm-muted.jpg?v=d056adc1ec88a9fa"), url("/static/bg-calm-muted-thumb.jpg?v=247f99893af7b2ad");
-  background-image: image-set(url("/static/bg-calm-muted.jxl?v=202f6aca4038a6bf") type("image/jxl"), url("/static/bg-calm-muted.jpg?v=d056adc1ec88a9fa") type("image/jpeg")), url("/static/bg-calm-muted-thumb.jpg?v=247f99893af7b2ad");
-}
-@media (min-width: 1501px), (min-width: 751px) and (min-resolution: 2dppx), (min-width: 751px) and (-webkit-min-device-pixel-ratio: 2) {
-  html:not([data-stars-only])[data-backdrop="muted"] body:where(:has([data-home-page]))::before,
-  html:not([data-stars-only])[data-scheme][data-tier="muted"] body:where(:has([data-home-page]))::before {
-    background-image: url("/static/bg-calm-muted-4k.jpg?v=fe12d353c8673a99"), url("/static/bg-calm-muted-thumb.jpg?v=247f99893af7b2ad");
-    background-image: image-set(url("/static/bg-calm-muted-4k.jxl?v=73ff76cacb449b10") type("image/jxl"), url("/static/bg-calm-muted-4k.jpg?v=fe12d353c8673a99") type("image/jpeg")), url("/static/bg-calm-muted-thumb.jpg?v=247f99893af7b2ad");
-  }
-}
-@media (min-width: 3201px), (min-width: 1601px) and (min-resolution: 2dppx), (min-width: 1601px) and (-webkit-min-device-pixel-ratio: 2) {
-  html:not([data-stars-only])[data-backdrop="muted"] body:where(:has([data-home-page]))::before,
-  html:not([data-stars-only])[data-scheme][data-tier="muted"] body:where(:has([data-home-page]))::before {
-    background-image: url("/static/bg-calm-muted-uhd.jpg?v=2ea6f95c86526cc1"), url("/static/bg-calm-muted-thumb.jpg?v=247f99893af7b2ad");
-    background-image: image-set(url("/static/bg-calm-muted-uhd.jxl?v=b7e4118004978f2e") type("image/jxl"), url("/static/bg-calm-muted-uhd.jpg?v=2ea6f95c86526cc1") type("image/jpeg")), url("/static/bg-calm-muted-thumb.jpg?v=247f99893af7b2ad");
   }
 }
 /* Non-home interior pages wear the shared transparent starfield tile
@@ -108,19 +71,23 @@ html:not([data-stars-only])[data-scheme][data-tier="muted"] body:where(:has([dat
   --int-g2: 48%;
   --int-g3: 48%;
 }
-html:is(:not([data-scheme]), [data-scheme="minmatar-v3"]) {
+html:not([data-scheme]) {
   --int-g1: 36%;
   --int-g2: 68%;
   --int-g3: 68%;
 }
-html:where(:not([data-backdrop="glow"]):not([data-tier="minimalistic"]):not([data-stars-only])) body:where(:has(.page-body):not(:has([data-home-page])))::before {
-  background-color: var(--sch-ground, #0f0d0c);
-  background-color: color-mix(in oklab, var(--sch-ground, #0f0d0c) 68%, #020203);
-  background-image:
-    url("/static/stars-minimal.webp?v=abe974ddcae1b29e"),
+/* The column and its gutters share the light. Only the gutters get stars. */
+html:where(:not([data-backdrop="glow"]):not([data-tier="minimalistic"]):not([data-stars-only])) {
+  --page-wash:
     radial-gradient(ellipse 68% 54% at 14% 14% var(--in-oklab), color-mix(in oklab, var(--sch-glow-1, rgba(242, 102, 25, .28)) var(--int-g1), transparent), transparent 72%),
     radial-gradient(ellipse 66% 52% at 88% 82% var(--in-oklab), color-mix(in oklab, var(--sch-glow-2, rgba(143, 45, 12, .15)) var(--int-g2), transparent), transparent 70%),
     radial-gradient(ellipse 56% 46% at 84% 14% var(--in-oklab), color-mix(in oklab, var(--sch-glow-3, rgba(255, 152, 61, .08)) var(--int-g3), transparent), transparent 68%);
+}
+html:where(:not([data-backdrop="glow"]):not([data-tier="minimalistic"]):not([data-stars-only])) body:where(:has(.page-body):not(:has([data-home-page])))::before {
+  background-color: var(--surface-page);
+  background-image:
+    url("/static/stars-minimal.webp?v=abe974ddcae1b29e"),
+    var(--page-wash);
   background-image:
     image-set(
       url("/static/stars-minimal.avif?v=963518d4ac13c96a") type("image/avif") 1x,
@@ -128,9 +95,7 @@ html:where(:not([data-backdrop="glow"]):not([data-tier="minimalistic"]):not([dat
       url("/static/stars-minimal.webp?v=abe974ddcae1b29e") type("image/webp") 1x,
       url("/static/stars-minimal-2x.webp?v=cb3159ba31115bd8") type("image/webp") 2x
     ),
-    radial-gradient(ellipse 68% 54% at 14% 14% var(--in-oklab), color-mix(in oklab, var(--sch-glow-1, rgba(242, 102, 25, .28)) var(--int-g1), transparent), transparent 72%),
-    radial-gradient(ellipse 66% 52% at 88% 82% var(--in-oklab), color-mix(in oklab, var(--sch-glow-2, rgba(143, 45, 12, .15)) var(--int-g2), transparent), transparent 70%),
-    radial-gradient(ellipse 56% 46% at 84% 14% var(--in-oklab), color-mix(in oklab, var(--sch-glow-3, rgba(255, 152, 61, .08)) var(--int-g3), transparent), transparent 68%);
+    var(--page-wash);
   background-repeat: repeat, no-repeat, no-repeat, no-repeat;
   background-size: 768px 768px, 100% 100%, 100% 100%, 100% 100%;
   background-position: 0 0, center, center, center;
@@ -174,8 +139,7 @@ html[data-scheme="amarr"] { --sch-hi: #facc15; --sch-core: #f0b93f; --sch-end: #
 html[data-scheme="triglavian"] { --sch-hi: #d41236; --sch-core: #ac160a; --sch-end: #570a04; --panel: #191112; --panel-head: rgba(17, 12, 12, .55); --row-hover: rgba(212, 18, 54, .09); --text: #f7ecee; --text-bright: #fff5f6; --muted: #b3989c; --muted-2: #bfa6aa; --note: #d18d96; --sch-ground: #120405; --sch-ground-2: #260709; --sch-glow-1: rgba(172, 22, 10, .42); --sch-glow-2: rgba(128, 18, 10, .24); --sch-glow-3: rgba(212, 18, 54, .12); --map-glow-1: rgba(212, 18, 54, .10); --map-glow-2: rgba(172, 22, 10, .06); }
 html[data-scheme="edencom"] { --sch-hi: #eab308; --sch-core: #e9cf8f; --sch-end: #334155; --panel: #191b1e; --panel-head: rgba(16, 18, 20, .55); --row-hover: rgba(233, 207, 143, .09); --text: #eef1f6; --text-bright: #f8fafd; --muted: #9aa4b4; --muted-2: #aab3c2; --note: #cbb882; --sch-ground: #0b0f14; --sch-ground-2: #18202b; --sch-glow-1: rgba(233, 207, 143, .38); --sch-glow-2: rgba(51, 65, 85, .20); --sch-glow-3: rgba(183, 166, 250, .12); --map-glow-1: rgba(100, 130, 175, .09); --map-glow-2: rgba(233, 207, 143, .06); }
 html[data-scheme="soe"] { --sch-hi: #a1dde0; --sch-core: #e55252; --sch-end: #922020; --panel: #101a20; --panel-head: rgba(9, 15, 19, .55); --row-hover: rgba(229, 82, 82, .09); --text: #eaf3f6; --text-bright: #f4fafc; --muted: #90a8b2; --muted-2: #a0b6bf; --note: #8dc5c9; --sch-ground: #070d11; --sch-ground-2: #0c171d; --sch-glow-1: rgba(229, 82, 82, .42); --sch-glow-2: rgba(146, 32, 32, .24); --sch-glow-3: rgba(161, 221, 224, .12); --map-glow-1: rgba(110, 210, 220, .09); --map-glow-2: rgba(229, 82, 82, .04); }
-html[data-scheme="minmatar"] { --sch-hi: #ffd27a; --sch-core: #ff6a1a; --sch-end: #7a3a12; --panel: #191411; --panel-head: rgba(10, 7, 4, .55); --row-hover: rgba(255, 190, 120, .06); --text: #faf3e6; --text-bright: #fff6e6; --muted: #b39a7d; --muted-2: #b8a58c; --note: #c9a06a; --sch-ground: #0b0806; --sch-ground-2: #17100b; --sch-glow-1: rgba(255, 106, 26, .42); --sch-glow-2: rgba(122, 58, 18, .20); --sch-glow-3: rgba(255, 150, 60, .12); --map-glow-1: rgba(255, 106, 26, .08); --map-glow-2: rgba(255, 150, 60, .05); --glass-edge: color-mix(in srgb, var(--accent) 24%, transparent); --box-edge: rgba(255, 214, 170, .11); --row-alt: rgba(255, 226, 196, .042); }
-html[data-scheme="minmatar-v3"] { --sch-hi: #ff983d; --sch-core: #f26619; --sch-end: #8f2d0c; --sch-ground: #0f0d0c; --sch-ground-2: #191513; --sch-glow-1: rgba(242, 102, 25, .28); --sch-glow-2: rgba(143, 45, 12, .15); --sch-glow-3: rgba(255, 152, 61, .08); --map-glow-1: rgba(242, 102, 25, .06); --map-glow-2: rgba(255, 152, 61, .04); }
+html[data-scheme="minmatar"] { --sch-hi: #ffd27a; --sch-core: #ff6a1a; --sch-end: #7a3a12; --panel: #191411; --panel-head: rgba(10, 7, 4, .55); --row-hover: rgba(255, 190, 120, .06); --text: #faf3e6; --text-bright: #fff6e6; --muted: #b39a7d; --muted-2: #b8a58c; --note: #c9a06a; --sch-ground: #0b0806; --sch-ground-2: #17100b; --sch-glow-1: rgba(255, 106, 26, .42); --sch-glow-2: rgba(122, 58, 18, .20); --sch-glow-3: rgba(255, 150, 60, .12); --map-glow-1: rgba(255, 106, 26, .08); --map-glow-2: rgba(255, 150, 60, .05); --row-alt: rgba(255, 226, 196, .042); }
 /* The Profit page's semantic tokens, one tuned set per scheme:
    kept (emerald family) and lost (crimson family) stay on opposite
    sides of the scheme's own accent, unverified stays amber, and
@@ -186,15 +150,13 @@ html[data-scheme="jove"] { --recycled: #7d7794; --good: #2fd39a; --bad: #fb4d6d;
 html[data-scheme="caldari"] { --recycled: #64748b; --good: #2fbf9a; --bad: #f26d6d; --unverified: #f5b83d; --sch-gold: #bae6fd; --ser-ma7: #f59e0b; --ser-ma30: #f472b6; }
 html[data-scheme="gallente"] { --recycled: #71857e; --good: #4ade80; --bad: #fb7185; --unverified: #facc15; --ser-ma7: #f59e0b; --ser-ma30: #c084fc; --ser-orders: #f472b6; }
 html[data-scheme="amarr"] { --recycled: #857a6b; --good: #2fbf9a; --bad: #ef5350; --unverified: #fb923c; --sch-gold: #fde68a; --ser-ma7: #38bdf8; --ser-ma30: #f472b6; }
-html[data-scheme="triglavian"] { --recycled: #8d8284; --good: #2fbf9a; --bad: #ff6a4d; --unverified: #e8a13a; --sch-gold: #f59e0b; --sch-nav-head: #f59e0b; --ser-ma7: #fbbf24; --ser-ma30: #38bdf8; }
+html[data-scheme="triglavian"] { --recycled: #8d8284; --good: #2fbf9a; --bad: #ff6a4d; --unverified: #e8a13a; --sch-gold: #f59e0b; --ser-ma7: #fbbf24; --ser-ma30: #38bdf8; }
 html[data-scheme="edencom"] { --recycled: #64748b; --good: #2fd39a; --bad: #f26d6d; --unverified: #f59e0b; }
-html[data-scheme="soe"] { --recycled: #71828c; --good: #2fd39a; --bad: #ff7a59; --unverified: #f0b93f; --sch-nav-head: #57d7e7; --ser-ma7: #fbbf24; --ser-ma30: #60a5fa; }
+html[data-scheme="soe"] { --recycled: #71828c; --good: #2fd39a; --bad: #ff7a59; --unverified: #f0b93f; --ser-ma7: #fbbf24; --ser-ma30: #60a5fa; }
 html[data-scheme="minmatar"] { --recycled: #66707e; --good: #2fbf9a; --bad: #e45e55; --unverified: #e8a13a; --sch-gold: #ffd27a; }
-html[data-scheme="minmatar-v3"] { --sch-gold: #ffd27a; }
 html[data-scheme] {
   --accent: var(--sch-core);
   --gold: var(--sch-gold, var(--sch-hi));
-  --nav-head: var(--sch-nav-head, var(--sch-hi));
   --glass: color-mix(in srgb, var(--panel) 90%, transparent);
   --glyph: var(--sch-hi);
   --ser-line: var(--sch-core);
@@ -204,12 +166,10 @@ html[data-scheme] {
 /* The default look is a neutral dark: its lines and washes are white,
    not the accent, so orange marks the action and the selection and
    nothing else. Its tones are the :root values in style.css. */
-html:is(:not([data-scheme]), [data-scheme="minmatar-v3"]) {
+html:not([data-scheme]) {
   --row-alt: rgba(255, 255, 255, .038);
-  --glass-edge: rgba(255, 255, 255, .1);
+  --glass-edge: color-mix(in srgb, var(--text-bright) 10%, transparent);
   --prose: #c3c6cb;
-  --focus-light: var(--light);
-  --focus-wash: none;
 }
 /* Three schemes have an accent too deep to read as text. */
 html:is([data-scheme="jove"], [data-scheme="soe"], [data-scheme="triglavian"]) { --accent-text: color-mix(in srgb, var(--accent) 70%, #fff); }
@@ -217,7 +177,7 @@ html[data-scheme="triglavian"] { --accent-text: color-mix(in srgb, var(--accent)
 /* The fitting ring's colors. The default look is ember; under a
    scheme the ring takes the scheme's second color (the highlight)
    with the core color as its dark end, so it stands apart from the
-   accent the rest of the page wears. The Minmatar schemes keep the
+   accent the rest of the page wears. Minmatar keeps the
    ember ring. The slot rims are grey warmed by the highlight. */
 :root {
   --ring: #ff6a1a;
@@ -229,7 +189,7 @@ html[data-scheme] {
   --ring-hi: color-mix(in srgb, var(--sch-hi) 55%, white);
   --ring-lo: var(--sch-core);
 }
-html[data-scheme="minmatar"], html[data-scheme="minmatar-v3"] {
+html[data-scheme="minmatar"] {
   --ring: var(--sch-core);
   --ring-hi: var(--sch-hi);
   --ring-lo: var(--sch-end);
@@ -258,8 +218,7 @@ html[data-scheme="minmatar"], html[data-scheme="minmatar-v3"] {
 html[data-scheme][data-tier="muted"] {
   --glass: color-mix(in srgb, var(--panel) 55%, transparent);
 }
-html[data-scheme="minmatar"][data-tier="full"],
-html[data-scheme="minmatar-v3"][data-tier="full"] {
+html[data-scheme="minmatar"][data-tier="full"] {
   --glass: color-mix(in srgb, var(--panel) 78%, transparent);
 }
 /* The nav glyphs and the logo mark run through the three hues. */
@@ -364,7 +323,6 @@ html[data-scheme][data-tier="minimalistic"] body::before {
 .sw-edencom { background: radial-gradient(ellipse 130% 190% at 100% 0, rgba(255,243,207,.95) 0%, rgba(233,207,143,.45) 42%, rgba(30,40,54,.95) 80%), linear-gradient(180deg,#18202b,#0b0f14); }
 .sw-soe { background: radial-gradient(ellipse 130% 190% at 100% 0, rgba(161,221,224,.95) 0%, rgba(229,82,82,.5) 42%, rgba(7,13,17,.95) 80%), linear-gradient(180deg,#0c171d,#070d11); }
 .sw-minmatar { background: radial-gradient(ellipse 130% 190% at 100% 0, rgba(255,150,60,.95) 0%, rgba(234,88,12,.55) 42%, rgba(90,30,5,.9) 78%), linear-gradient(180deg,#17100b,#0b0806); }
-.sw-minmatar-v3 { background: radial-gradient(ellipse 130% 190% at 100% 0, rgba(255,152,61,.95) 0%, rgba(242,102,25,.50) 42%, rgba(21,19,18,.95) 80%), linear-gradient(180deg,#191513,#0f0d0c); }
 .scheme-meta { flex: 1 1 auto; min-width: 0; }
 .scheme-name { font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-lg); letter-spacing: .05em; text-transform: uppercase; }
 .scheme-sub { font-size: var(--fs-xs); opacity: .72; }
@@ -425,15 +383,14 @@ html[data-vision="redgreen"] {
   --sec-5: #f6ec7a; --sec-4: #f2b640; --sec-3: #e8922c; --sec-2: #d06c22; --sec-1: #b4521e; --sec-0: #a8609e;
   --pie-0: #ff6a1a; --pie-1: #ffd27a; --pie-2: #a8609e; --pie-3: #9ed4ff; --pie-4: #2f6fe0; --pie-5: #7d6a58;
 }
-html[data-vision="redgreen"]:is(:not([data-scheme]), [data-scheme="minmatar"], [data-scheme="minmatar-v3"]) { --bad: #e46873; }
+html[data-vision="redgreen"]:is(:not([data-scheme]), [data-scheme="minmatar"]) { --bad: #e46873; }
 html[data-vision="redgreen"][data-scheme="amarr"] { --good: #6ab4ff; --bad: #ff7a3a; --sch-hi: #ffe46b; --sch-gold: #ffe46b; --sch-core: #c98a1e; }
 html[data-vision="redgreen"][data-scheme="jove"] { --good: #7aa8ff; --bad: #ff9a3d; }
 html[data-vision="redgreen"][data-scheme="caldari"] { --good: #38bdf8; --bad: #ff9a40; --sch-hi: #b8dcff; --sch-core: #5b92f6; }
 html[data-vision="redgreen"][data-scheme="gallente"] { --good: #5fb4ff; --bad: #ff9a40; }
-html[data-vision="redgreen"][data-scheme="triglavian"] { --sch-hi: #ff6b7a; --sch-core: #d9483b; --sch-nav-head: #facc15; }
+html[data-vision="redgreen"][data-scheme="triglavian"] { --sch-hi: #ff6b7a; --sch-core: #d9483b; }
 html[data-vision="redgreen"][data-scheme="edencom"] { --good: #6aaeff; --bad: #ff7024; --sch-hi: #f5dc78; --sch-core: #b8a36c; }
 html[data-vision="redgreen"][data-scheme="soe"] { --good: #7cc4ff; --bad: #ffa83d; }
-html[data-vision="redgreen"][data-scheme="minmatar-v3"] { --sch-hi: #ffd27a; }
 html[data-vision="blueyellow"] {
   --good: #33d6b4; --bad: #ff4f8f; --warn: #e8e0f0; --info: #7ce4f0;
   --ser-ma7: #ff6fa8; --ser-orders: #7ce4f0;
@@ -452,7 +409,7 @@ html[data-vision="blueyellow"][data-scheme="jove"] { --bad: #ff5c6a; }
 html[data-vision="blueyellow"][data-scheme="caldari"] { --good: #3ddcc0; --bad: #ff6a6a; }
 html[data-vision="blueyellow"][data-scheme="gallente"] { --good: #33d6b4; --bad: #ff6a7e; --sch-hi: #88f5b2; --sch-core: #1ba89e; }
 html[data-vision="blueyellow"][data-scheme="triglavian"] { --bad: #ff6fa8; }
-html[data-vision="blueyellow"][data-scheme="soe"] { --good: #3dd6c8; --bad: #ff5ca8; --sch-hi: #a8e6ec; --sch-core: #d63838; --sch-nav-head: #7ce4f0; }
+html[data-vision="blueyellow"][data-scheme="soe"] { --good: #3dd6c8; --bad: #ff5ca8; --sch-hi: #a8e6ec; --sch-core: #d63838; }
 
 /* Sheets that set their own series on an element: the planners'
    maps, the damage-at-range chart and the map's canvas layers

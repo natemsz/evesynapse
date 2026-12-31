@@ -134,8 +134,6 @@
 .kb-face { flex: none; border-radius: var(--r-sm); background: var(--row-alt); }
 .kb-party-info { display: flex; flex-direction: column; min-width: 0; }
 .kb-party-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kb-party-name a { color: var(--text); text-decoration: none; }
-.kb-party-name a:hover { color: var(--accent); }
 .kb-party-orgs { display: flex; align-items: center; gap: 0.55rem; font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; }
 .kb-org { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--muted-2); text-decoration: none; min-width: 0; overflow: hidden; }
 .kb-org-n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -143,13 +141,11 @@
 .kb-org img { flex: none; border-radius: 3px; }
 /* The ship name's link covers the whole row; the other links sit
    above it and keep their own targets. */
-.kb-kill-link { color: var(--text-bright); font-weight: 400; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kb-kill-link { font-weight: 400; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kb-kill-link::after { content: ""; position: absolute; inset: 0; }
 .kb-kill-link:focus-visible { outline: none; }
 .kb-kill-link:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-sm); }
 .kb-kill a:not(.kb-kill-link) { position: relative; z-index: 1; }
-.kb-kill-where a { color: inherit; text-decoration: none; }
-.kb-kill-where a:hover { color: var(--accent); }
 .kb-kill-where { grid-area: where; align-self: end; font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kb-kill-region { color: var(--muted-2) !important; margin-left: 0.2rem; }
 .kb-kill-value { grid-area: value; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text-bright); }
@@ -275,7 +271,6 @@
 .kbt-sec { justify-self: center; width: auto; height: auto; }
 .kbt-name { display: flex; flex-direction: column; min-width: 0; }
 .kbt-name a, .kbt-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kbt-name a { color: var(--text-bright); }
 .kbt-sub { color: var(--muted-2); font-size: var(--fs-xs); }
 .kbt-fig { display: flex; flex-direction: column; align-items: flex-end; font-family: var(--font-num); white-space: nowrap; }
 .kbt-count { color: var(--text-bright); }

@@ -81,7 +81,7 @@
      under the status bar and around the notch; the top bar pads
      itself clear, and sideways content clears a landscape notch.
      The bottom bar already pads for the home indicator. */
-  header { padding-top: env(safe-area-inset-top, 0px); }
+  body > header { padding-top: env(safe-area-inset-top, 0px); }
   header nav {
     padding-left: max(1rem, env(safe-area-inset-left, 0px));
     padding-right: max(1rem, env(safe-area-inset-right, 0px));
@@ -122,8 +122,6 @@
   .page-body {
     margin: 0.6rem 0 0.75rem;
     padding: 0.85rem 0.7rem 1rem;
-    border-left: 0;
-    border-right: 0;
     border-radius: 0;
   }
   .page-body:has(.home-grid) { margin: 0 0.4rem; padding-left: 0; padding-right: 0; }
@@ -137,7 +135,7 @@
 
   /* Swipe rows: a row of chips or pills that would wrap into a
      ragged block scrolls sideways as one line instead, edge to
-     edge with the page glass, its right edge fading. Chips do this
+     edge with the page, its right edge fading. Chips do this
      by themselves; data-narrow="wrap" keeps them wrapping. */
   [data-narrow="swipe"],
   .fchips.l-chips:not([data-narrow="wrap"]) {
@@ -235,7 +233,7 @@
     padding: 0 0.85rem calc(0.9rem + env(safe-area-inset-bottom, 0px));
     color: var(--text);
     border: 0;
-    background: linear-gradient(rgba(21, 21, 21, 0.96), rgba(17, 17, 17, 0.98)) padding-box;
+    background: var(--surface-pane);
     border-top: 1px solid var(--glass-edge);
     border-radius: var(--r-lg) var(--r-lg) 0 0;
     box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45);
@@ -331,7 +329,6 @@
   .as-sheet > .modal-backdrop[data-sheet-page]:not([hidden]) {
     position: static; inset: auto; z-index: auto;
     display: block; padding: 0; background: none;
-    -webkit-backdrop-filter: none; backdrop-filter: none;
   }
   .as-sheet > .modal-backdrop[data-sheet-page] > .modal { display: contents; }
   .as-sheet > .modal-backdrop[data-sheet-page] > .modal > :is(.modal-head, .form-actions) { display: none; }
@@ -390,16 +387,12 @@
     background: rgba(0, 0, 0, 0.66);
   }
   html.sheet-lock, html.sheet-lock body { overflow: hidden; }
-  /* Non-popover fallback only: a fixed sheet inside a blurred surface
-     would take that surface as its frame. Top-layer popovers are
-     unaffected and avoid re-compositing the page body on every open. */
-  html.sheet-fallback .page-body:has(.as-sheet.open) { -webkit-backdrop-filter: none; backdrop-filter: none; }
   [data-sheet-open][hidden] { display: none; }
   #main-content form .filter-fields:not(.as-sheet) { display: contents; }
   /* Archetype filter-bar collapse on phones: desktop-only shortcut
      switches step aside for the drawer's controls, primary pickers
      share a row, and the inline submit yields to the drawer footer. */
-  .l-head .l-filterbar-inline-only { display: none; }
+  .js .l-head .l-filterbar-inline-only { display: none; }
   .l-filterbar .l-filterbar-pickers {
     display: flex; flex: 1 1 100%; gap: var(--space-3); min-width: 0;
   }
@@ -408,7 +401,6 @@
   }
   .l-filterbar-pickers label:first-child { flex-grow: 1.35; }
   .l-filterbar-pickers select { width: 100%; min-height: var(--tap); }
-  .l-filterbar .filter-fields > label.tr-kind:has(select) { display: flex; }
   .l-filterbar:has(> .as-sheet) > button[type="submit"] { display: none; }
   .l-filterbar-actions { margin-left: 0; }
   /* When every control in a filter bar moved into its phone sheet,
@@ -440,7 +432,6 @@
     background: var(--accent);
     clip-path: polygon(0 9%, 100% 9%, 100% 21%, 60% 59%, 60% 85%, 40% 98%, 40% 59%, 0 21%);
   }
-  .filter-fields.as-sheet > .sheet-head { border-bottom-color: var(--glass-edge); }
   .filter-fields.as-sheet > .sheet-head h2 {
     display: inline-flex; align-items: center; gap: var(--space-2);
     margin-right: auto;
@@ -512,12 +503,12 @@
      screen a sticky bar is a sixth of it. Sticky in-page bars
      park at the top edge instead (--sticky-top). */
   :root { --sticky-top: env(safe-area-inset-top, 0px); }
-  header { position: absolute; left: 0; right: 0; }
+  body > header { position: absolute; left: 0; right: 0; }
   #main-content > h1 { margin-top: 0; font-size: var(--fs-3xl); }
   .page-body { margin-top: 0.5rem; }
 }
 @media (max-height: 30rem) and (orientation: landscape) and (pointer: coarse) and (max-width: 860px) {
-  header { position: relative; }
+  body > header { position: relative; }
 }
 @media (max-width: 45rem) and (max-height: 30rem) and (orientation: landscape) {
   :root { --phone-bar-h: 2.7rem; }

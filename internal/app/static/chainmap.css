@@ -364,8 +364,6 @@
   background: transparent;
   color: var(--text);
   cursor: default;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
   transition: border-color var(--t-quick) ease, color var(--t-quick) ease;
 }
 

@@ -43,11 +43,12 @@
   /* The smallest comfortable touch target. */
   --tap: 2.75rem;
   /* Keep a solid color for sticky rows, columns and chart strokes.
-     A panel lets a little of the page tint through, never the stars. */
+     Mix the page tint into an opaque fill so scrolling long tables
+     does not keep blending the background through every panel. */
   --surface-page: color-mix(in srgb, var(--sch-ground, #0f0d0c) 68%, #020203);
   --page-veil: color-mix(in srgb, var(--surface-page) 40%, transparent);
   --surface-inset: color-mix(in srgb, var(--panel) 84%, var(--surface-page));
-  --panel-fill: color-mix(in srgb, var(--surface-inset) 64%, transparent);
+  --panel-fill: color-mix(in srgb, var(--surface-inset) 74%, var(--surface-page));
   --panel-edge: color-mix(in srgb, var(--text-bright) 3%, transparent);
   --surface-pane: var(--panel);
   --surface-float: var(--panel);
@@ -151,10 +152,8 @@
 
 /* ---- Sub-nav ----
    The section's category navigation, docked under the top bar
-   and riding with it: the group tabs hang from the bar's edge
-   like inverted folder tabs (the active one merges up into the
-   bar, its accent stripe at the bottom), and the active group's
-   pages follow as quieter tabs on the same row. The markup is the
+   and riding with it. Groups and pages share one row, with a
+   quieter underline on the active page. The markup is the
    sectiontabs partial; app.js folds tabs that stop fitting into
    the More disclosure, so the bar is always one row.
    The bar is a child of the page shell, not of main: main caps at

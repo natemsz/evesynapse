@@ -425,8 +425,8 @@ A page's section tabs are `{{template "sectiontabs" .}}` in its
 `pagetabs` block. base.html renders that block inside the sub-nav
 bar (`.subnav`), first in main, so it docks under the top bar and
 rides with it. The bar carries the section's category navigation
-on one row: the groups as inverted folder tabs hanging from the top
-bar's edge, then the active group's pages. It renders the current
+on one row. The active group and page have matching type and
+different underline strengths. It renders the current
 section's links from `sectionNav` (nav.go), the same list the
 sidebar menus render from, and appears only on the section's own
 pages. Never hand-write a tab strip in a page body. When tabs stop
@@ -1875,7 +1875,7 @@ that restyles a kit piece.
   | `--surface-page` | the page body |
   | `--surface-well` | set into a panel: a console's list, a picture's ground |
   | `--surface-inset` | the solid ground behind pinned content |
-  | `--panel-fill` | a panel, console or tile that lets the page tint show through |
+  | `--panel-fill` | solid fill for panels, consoles and tiles, tinted by the page color |
   | `--input-bg` | a form field, a step under the panel or the list it is in |
   | `--surface-raise` | what stands off a panel: a button |
   | `--row-alt` | a box on a panel; see-through, so a box inside that one is a step lighter again |

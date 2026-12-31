@@ -708,7 +708,7 @@ header a.navlink.active,
 main {
   max-width: 1720px;
   margin: 1.5rem auto 2rem;
-  padding: 0 1rem;
+  padding: 0 var(--page-main-gutter);
 }
 /* The pilot's name sits large in the band's bottom-right corner, apart
    from the portrait, lifted off the backdrop by a black shadow. */
@@ -1066,6 +1066,9 @@ tr[hidden] { display: none !important; }
 
 /* No band under the headings: a table sits straight on its page. */
 .tw thead th { background: none; border-bottom: 1px solid var(--hairline); }
+/* A scrolling table and its pinned cells share one opaque ground, even
+   over the page's background wash. Cards and Home remain unchanged. */
+.tw > table:not(.is-narrow, .home-grid *) { background: var(--ground); }
 /* Inside a .tw scroll container the first column stays pinned.
    Backgrounds are restated per cell: a pinned cell cannot rely on
    the row's, and the rows are transparent by design, so without a
@@ -1479,7 +1482,7 @@ footer .hash-pop {
 /* --- small screens --- */
 @media (max-width: 640px) {
   body { font-size: var(--fs-xs); }
-  main { margin-top: 1rem; padding: 0 0.6rem; }
+  main { margin-top: 1rem; }
   header nav { padding-left: 0.6rem; padding-right: 0.6rem; }
   .wordmark { font-size: var(--fs-md); }
   /* On narrow screens an open branch is a full-width bar beneath the
@@ -3672,7 +3675,8 @@ tbody tr.order-beaten td { background: color-mix(in srgb, var(--bad) 10%, transp
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  main { margin: 0; padding: 0; }
+  :root { --page-main-gutter: 0px; }
+  main { margin: 0; }
   footer { padding: 0 0.6rem 1rem; }
 }
 /* Wide top bar: wordmark at the left, the indicator, search and
@@ -3843,9 +3847,9 @@ body.quickjump-open { overflow: hidden; }
   /* The content column caps at 1640px; the side margins hold
      the standard gutter until the cap takes over and centers
      the column. */
-  max-width: 1640px;
-  padding: 1.25rem 1.25rem 1.5rem;
-  margin: 1rem max(1.25rem, calc((100% - 1640px) / 2)) 1.25rem;
+  max-width: var(--page-column-max);
+  padding: 1.25rem var(--page-content-padding) 1.5rem;
+  margin: 1rem max(var(--page-column-gutter), calc((100% - var(--page-column-max)) / 2)) 1.25rem;
 }
 .page-body:has(.home-grid) {
   margin: 0 max(1.25rem, calc((100% - 1640px) / 2));

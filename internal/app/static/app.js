@@ -677,7 +677,16 @@
     if (bar && bar.classList && bar.classList.contains("subnav") && pages && pages.classList.contains("section-subtabs")) {
       var bcs = window.getComputedStyle(bar);
       var cur = pages.querySelector("a.active");
-      var pagesMin = (cur ? cur.getBoundingClientRect().width : 0) + moreReserve(pages);
+      var pagesGap = parseFloat(window.getComputedStyle(pages).columnGap) || 0;
+      var pagesMin = (cur ? cur.getBoundingClientRect().width : 0) + moreReserve(pages) + pagesGap;
+      // The page strip's status note also needs room before groups
+      // decide how many labels can stay in the narrower sub-nav.
+      for (var n = 0; n < pages.children.length; n++) {
+        var extra = pages.children[n];
+        if (extra.tagName === "A" || extra.classList.contains("tabs-more") || extra.hidden) continue;
+        var extraWidth = extra.getBoundingClientRect().width;
+        if (extraWidth) pagesMin += extraWidth + pagesGap;
+      }
       avail = bar.getBoundingClientRect().width -
         (parseFloat(bcs.paddingLeft) || 0) - (parseFloat(bcs.paddingRight) || 0) -
         (parseFloat(bcs.columnGap) || 0) - pagesMin -
@@ -1607,6 +1616,86 @@
   if (sheetQuery && sheetQuery.addEventListener) {
     sheetQuery.addEventListener("change", function () { layoutPhoneSheets(document); });
   }
+
+  // Filter-only consoles can give their results the directory's room
+  // without moving the fields, so submitted filters and phone sheets keep
+  // their existing form owners. The result bar always has a way back.
+  var filterRailSerial = 0;
+  function initFilterRails(root) {
+    var scope = root.closest && root.closest(".l-panes") || root;
+    var rails = scope.querySelectorAll('.l-pane--dir[data-narrow="above"]');
+    for (var i = 0; i < rails.length; i++) armFilterRail(rails[i]);
+  }
+  function armFilterRail(rail) {
+    var panes = rail.closest(".l-panes");
+    var main = panes && panes.querySelector(":scope > .l-pane--main");
+    var resultBar = main && main.querySelector(":scope > .l-pane-bar");
+    var head = rail.querySelector(":scope > .l-pane-bar");
+    // Some filter panes already have a native Hide/Show disclosure.
+    var fold = !head && rail.querySelector(":scope > details");
+    if (!resultBar || (!head && !fold)) return;
+    var previous = panes.filterRail;
+    if (previous && previous.rail === rail && previous.show.isConnected) return;
+    if (previous) previous.dispose();
+
+    if (!rail.id) rail.id = "es-filter-rail-" + (++filterRailSerial);
+    var key = "es-filter-rail:" + location.pathname + ":" + (panes.id || "");
+    var collapsed = panes.hasAttribute("data-filter-rail-collapsed");
+    try {
+      var saved = sessionStorage.getItem(key);
+      if (saved !== null) collapsed = saved === "1";
+    } catch (_) {}
+    function control(kind, text, label) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn btn-quiet";
+      b.dataset.filterRailToggle = kind;
+      b.textContent = text;
+      b.title = label;
+      b.setAttribute("aria-label", label);
+      b.setAttribute("aria-controls", rail.id);
+      return b;
+    }
+    var hide = head && control("hide", "Hide", "Hide filters");
+    var show = control("show", "Show filters", "Show filters");
+    if (hide) head.appendChild(hide);
+    resultBar.appendChild(show);
+
+    function setCollapsed(value, focus) {
+      panes.toggleAttribute("data-filter-rail-collapsed", value);
+      if (hide) hide.setAttribute("aria-expanded", String(!value));
+      show.setAttribute("aria-expanded", String(!value));
+      if (fold && fold.open === value) fold.open = !value;
+      try { sessionStorage.setItem(key, value ? "1" : "0"); } catch (_) {}
+      if (focus) {
+        var next = value ? show : hide || fold.querySelector("summary");
+        if (next && next.offsetWidth) next.focus({ preventScroll: true });
+      }
+    }
+    function onHide() { setCollapsed(true, true); }
+    function onShow() { setCollapsed(false, true); }
+    function onFold() {
+      var value = !fold.open;
+      if (value !== panes.hasAttribute("data-filter-rail-collapsed")) setCollapsed(value, true);
+    }
+    function onInvalid() { setCollapsed(false, false); }
+    if (hide) hide.addEventListener("click", onHide);
+    if (fold) fold.addEventListener("toggle", onFold);
+    show.addEventListener("click", onShow);
+    rail.addEventListener("invalid", onInvalid, true);
+    setCollapsed(collapsed, false);
+    panes.filterRail = {
+      rail: rail, show: show,
+      dispose: function () {
+        if (hide) hide.remove();
+        if (fold) fold.removeEventListener("toggle", onFold);
+        show.remove();
+        rail.removeEventListener("invalid", onInvalid, true);
+      }
+    };
+  }
+  onContentReady(initFilterRails);
+  initFilterRails(document);
 
   // --- Confirmed forms ------------------------------------------
   // A form carrying data-confirm asks before it submits: its first

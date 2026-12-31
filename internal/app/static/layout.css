@@ -40,6 +40,11 @@
   --space-5: clamp(1.1rem, 0.85rem + 0.9vw, 1.75rem);
   --space-6: clamp(1.5rem, 1.1rem + 1.4vw, 2.5rem);
   --gutter: var(--space-4);
+  /* One content column for the page body and the docked sub-nav. */
+  --page-column-max: 1640px;
+  --page-column-gutter: 1.25rem;
+  --page-main-gutter: 1rem;
+  --page-content-padding: 1.25rem;
   /* The smallest comfortable touch target. */
   --tap: 2.75rem;
   /* Keep a solid color for sticky rows, columns and chart strokes.
@@ -59,6 +64,7 @@
      scrolling content paints with it. */
   --ground: var(--surface-page);
   --hairline: var(--box-edge);
+  --subnav-divider: color-mix(in srgb, var(--text-bright) 14%, transparent);
   --sel-bg: color-mix(in srgb, var(--accent) 13%, transparent);
   --sel-edge: var(--accent);
   /* Text on a bright fill, the accent as text, and text on a filled
@@ -159,7 +165,7 @@
    The bar is a child of the page shell, not of main: main caps at
    1720px and locks its overflow while a swap glides, which would
    cut the bar's background short and drop its sticky footing. In
-   the shell it spans the full column beside the sidebar, and
+   the shell it shares the page body's capped column, and
    swap.js replaces it on a swap. */
 .page-shell:has(> .subnav nav) { grid-template-rows: auto minmax(0, 1fr) auto; }
 .subnav {
@@ -170,10 +176,8 @@
   align-items: stretch;
   gap: var(--space-3);
   min-height: var(--subnav-h);
-  margin: 0 0 var(--space-3);
-  /* The tabs keep the content column's alignment: the 1640px cap
-     plus main's two 1rem side paddings. */
-  padding: 0 max(var(--gutter), calc((100% - 1672px) / 2));
+  margin: 0 max(calc(var(--page-main-gutter) + var(--page-column-gutter)), calc((100% - var(--page-column-max)) / 2)) var(--space-3);
+  padding: 0 var(--page-content-padding);
   background: var(--surface-page);
   border-bottom: 1px solid var(--panel-edge);
 }
@@ -202,7 +206,7 @@ html:has(.page-shell > .subnav nav) { scroll-padding-top: var(--subnav-h); }
 .subnav > .section-tabs:has(+ .section-subtabs) {
   flex: 0 1 auto;
   padding-right: var(--space-3);
-  border-right: 1px solid var(--hairline);
+  border-right: 1px solid var(--subnav-divider);
 }
 .subnav > .section-tabs:not(:has(+ .section-subtabs)) { flex: 1 1 auto; }
 /* Without JavaScript nothing folds the tabs that do not fit into
@@ -235,13 +239,35 @@ html:not(.js) .subnav a { flex: none; }
 }
 .subnav > nav > a.active, .subnav .tabs-more.has-active .tabs-more-btn {
   color: var(--text-bright);
-  box-shadow: inset 0 -2px var(--accent);
+}
+.subnav .section-tabs > a.active,
+.subnav .section-tabs .tabs-more.has-active .tabs-more-btn {
+  border-radius: var(--r-sm);
+  background: var(--sel-bg);
+  box-shadow: inset 0 -3px var(--accent);
 }
 .subnav .section-subtabs > a.active,
 .subnav .section-subtabs .tabs-more.has-active .tabs-more-btn {
   box-shadow: inset 0 -2px color-mix(in srgb, var(--accent) 45%, transparent);
 }
-.subnav .subtab-note { margin-left: auto; }
+.subnav .subtab-note {
+  margin-left: auto;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-2);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.subnav .subtab-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--good);
+  flex: none;
+}
 .l-subtab-note-fallback { display: none; }
 /* Below this width the note crowds the tabs into each other, so it
    steps into the page as it does on a phone. */
@@ -770,7 +796,7 @@ rect.l-flow-down { fill: var(--bad); }
 /* Panel: the standard block on the page. What holds it spaces
    it, so it brings no margin of its own. */
 .l-panel { min-width: 0; margin: 0; padding: var(--space-4); border: 1px solid var(--panel-edge); border-radius: var(--r-md); background: var(--panel-fill); box-shadow: var(--lift); }
-.l-panel, .l-panes, .card { --ground: var(--surface-inset); }
+.l-panel, .l-panes, .card, .l-split, .searchpanel { --ground: var(--panel-fill); }
 /* The page's subject: the picture, the name, the tags and the ways
    onward of the one thing a page is about. First on the page, once.
    --l-pic is the picture's size, --l-id-at where the name stands beside
@@ -836,6 +862,7 @@ rect.l-flow-down { fill: var(--bad); }
 .l-console { container: console / inline-size; min-width: 0; scroll-margin-top: calc(var(--sticky-top) + var(--space-2)); }
 .l-panes {
   --l-dir: 17rem;
+  --l-dir-track: var(--l-dir);
   --l-insp: 22rem;
   --l-mode: 1;
   display: grid;
@@ -995,14 +1022,31 @@ rect.l-flow-down { fill: var(--bad); }
 /* A pane of filters needs less room than one of entries, so it keeps its
    place beside the results down to here. */
 @container console (34rem <= width < 46rem) {
-  .l-panes:has([data-narrow="above"]) { grid-template-columns: min(var(--l-dir), 38%) minmax(0, 1fr); }
+  .l-panes:has([data-narrow="above"]) { grid-template-columns: min(var(--l-dir-track), 38%) minmax(0, 1fr); }
   .l-console[data-depth="1"] .l-pane--dir[data-narrow="above"] { border-bottom: 0; border-radius: var(--l-corner) 0 0 var(--l-corner); }
   .l-pane--dir[data-narrow="above"] ~ .l-pane--main { border-left: 1px solid var(--hairline); }
 }
+/* A filter-only directory can give its entire track back to the
+   results. Do not move or disable its fields: their form still owns them.
+   The controls exist only while the filter pane would be beside results. */
+[data-filter-rail-toggle] { display: none; }
+@container console (width >= 34rem) {
+  .l-panes[data-filter-rail-collapsed] { --l-dir-track: 0px; }
+  .l-panes[data-filter-rail-collapsed] .l-pane--dir[data-narrow="above"] { display: none; }
+  .l-panes[data-filter-rail-collapsed] > .l-pane--main { border-left: 0; }
+  .l-pane--dir[data-narrow="above"] > .l-pane-bar > [data-filter-rail-toggle="hide"],
+  .l-panes[data-filter-rail-collapsed] > .l-pane--main > .l-pane-bar > [data-filter-rail-toggle="show"] {
+    display: inline-flex;
+    flex: none;
+    margin-left: auto;
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--fs-xs);
+  }
+}
 @container console (width < 34rem) {
-  .l-pane--dir:has(> * > .as-sheet, > .as-sheet) > .l-pane-bar > .l-pane-title, .l-pane--dir:has(> * > .as-sheet, > .as-sheet) > .l-pane-bar:not(:has(> :not(.l-pane-title))) { display: none; }
+  .l-pane--dir:has(> * > .as-sheet, > .as-sheet) > .l-pane-bar > .l-pane-title, .l-pane--dir:has(> * > .as-sheet, > .as-sheet) > .l-pane-bar:not(:has(> :not(.l-pane-title, [data-filter-rail-toggle]))) { display: none; }
   /* The bar carried the pane's top padding, so without it the pane does. */
-  .l-pane--dir:has(> * > .as-sheet, > .as-sheet):not(:has(> .l-pane-bar > :not(.l-pane-title))) { padding-top: var(--space-3); }
+  .l-pane--dir:has(> * > .as-sheet, > .as-sheet):not(:has(> .l-pane-bar > :not(.l-pane-title, [data-filter-rail-toggle]))) { padding-top: var(--space-3); }
 }
 
 /* .l-panes--bare: no frame and no ground, for a main pane made of
@@ -1016,7 +1060,7 @@ rect.l-flow-down { fill: var(--bad); }
    drawer pinned over the main pane's right edge, with a scrim over
    the rest of the main pane that closes it. */
 @container console (46rem <= width < 70rem) {
-  .l-panes { --l-mode: 2; grid-template-columns: var(--l-dir) minmax(0, 1fr); }
+  .l-panes { --l-mode: 2; grid-template-columns: var(--l-dir-track) minmax(0, 1fr); }
   .l-pane--dir { grid-column: 1; grid-row: 1; border-radius: var(--l-corner) 0 0 var(--l-corner); }
   .l-pane--main { grid-column: 2; grid-row: 1; border-left: 1px solid var(--hairline); border-radius: 0; }
   .l-pane--insp {
@@ -1046,8 +1090,8 @@ rect.l-flow-down { fill: var(--bad); }
 /* Wide: all three side by side; the inspector's column opens with
    the inspector, as the console always has. */
 @container console (width >= 70rem) {
-  .l-panes { --l-mode: 3; grid-template-columns: var(--l-dir) minmax(0, 1fr); }
-  .l-console:is([data-depth="2"], [data-insp="ambient"]) .l-panes { grid-template-columns: var(--l-dir) minmax(0, 1fr) var(--l-insp); }
+  .l-panes { --l-mode: 3; grid-template-columns: var(--l-dir-track) minmax(0, 1fr); }
+  .l-console:is([data-depth="2"], [data-insp="ambient"]) .l-panes { grid-template-columns: var(--l-dir-track) minmax(0, 1fr) var(--l-insp); }
   .l-pane--dir { grid-column: 1; grid-row: 1; border-radius: var(--l-corner) 0 0 var(--l-corner); }
   .l-pane--main { grid-column: 2; grid-row: 1; border-left: 1px solid var(--hairline); border-radius: 0; }
   .l-pane--insp { grid-column: 3; grid-row: 1; border-left: 1px solid var(--hairline); border-radius: 0 var(--l-corner) var(--l-corner) 0; }
@@ -1088,7 +1132,7 @@ rect.l-flow-down { fill: var(--bad); }
    inspector sit beside it. */
 @container console (70rem <= width < 120rem) {
   .l-console[data-insp="over"] .l-panes { --l-mode: 2; }
-  .l-console[data-insp="over"][data-depth="2"] .l-panes { grid-template-columns: var(--l-dir) minmax(0, 1fr); }
+  .l-console[data-insp="over"][data-depth="2"] .l-panes { grid-template-columns: var(--l-dir-track) minmax(0, 1fr); }
   .l-console[data-insp="over"][data-depth="2"] .l-panes:not(:has(.l-pane--dir)) { grid-template-columns: minmax(0, 1fr); }
   .l-console[data-insp="over"] .l-pane--insp {
     grid-column: 2;
@@ -1420,8 +1464,12 @@ tbody tr[data-row-sel] { cursor: pointer; }
    the page body loses its outer frame so panes use the full
    width. */
 @media (max-width: 45rem) {
-  :root { --subnav-h: 2.75rem; }
-  .subnav { gap: 0; padding: 0 0.5rem; }
+  :root {
+    --subnav-h: 2.75rem;
+    --page-column-gutter: 0px;
+    --page-content-padding: 0.7rem;
+  }
+  .subnav { gap: 0; }
   .subnav > nav {
     flex: 1 1 auto;
     padding-right: 1.5rem;

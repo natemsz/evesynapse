@@ -2249,6 +2249,14 @@ Assets and the Character overview are the worked examples.
   "Clear filters" there only while one is in force, and its button names
   what it brings: "Show offers", "Show fits", "Show contracts". LP Store,
   Contract Search and the loadout lists are the worked examples.
+  Beside its results the same filter-only pane offers a Hide control in
+  its header, or uses its existing native disclosure. app.js keeps the
+  fields in place, gives the directory track's room to the results, and
+  puts Show filters in the results bar. The choice is local to this page
+  in the browser tab. The controls step aside when the filters move
+  above the results; the existing phone sheet and filter values stay
+  unchanged. Directory panes without `data-narrow="above"` never collapse
+  this way.
 - **A main pane made of panels** goes in `.l-panes.l-panes--bare`, which
   draws no frame around them, and an open inspector is a panel beside
   them. The pane is the size container `page`, so its parts rearrange as

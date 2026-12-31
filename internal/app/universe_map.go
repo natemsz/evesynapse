@@ -54,7 +54,7 @@ import (
 // universeMapVersion is the builder's version: bump it when the
 // payload shape or a layout changes, and the stored payload
 // rebuilds from the stored SDE without a re-import.
-const universeMapVersion = 6
+const universeMapVersion = 7
 
 const (
 	universeFrame = 10000.0 // the universe view's longest side
@@ -380,6 +380,9 @@ func (app *Application) rebuildUniverseMap(ctx context.Context) error {
 	gz, etag, err := packMapJSON(payload)
 	if err != nil {
 		return err
+	}
+	if err := app.storeTerritoryGeometry(ctx, etag, payload); err != nil {
+		return fmt.Errorf("store territory geometry: %w", err)
 	}
 	if err := q.UpsertMapUniverse(ctx, db.UpsertMapUniverseParams{
 		Version: universeMapVersion, Etag: etag, Payload: gz,

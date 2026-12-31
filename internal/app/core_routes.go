@@ -541,6 +541,8 @@ func (app *Application) mountMapAndStructureRoutes(r chi.Router, anonPages func(
 		r.Get("/card.png", app.handleMapCard)
 		r.Get("/universe.json", app.handleUniverseJSON)
 		r.Get("/layers.json", app.handleMapLayersJSON)
+		r.Get("/territory/geometry.json", app.territoryHandler("geometry"))
+		r.Get("/territory/holders.json", app.territoryHandler("holders"))
 		r.Get("/scans.json", app.handleMapScans)
 		r.Get("/system.json", app.handleMapSystem)
 		r.Get("/solar.json", app.handleMapSolar)

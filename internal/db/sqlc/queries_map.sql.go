@@ -354,6 +354,40 @@ func (q *Queries) GetSystemSovereignty(ctx context.Context, systemID int64) (Get
 	return i, err
 }
 
+const getTerritoryMeta = `-- name: GetTerritoryMeta :one
+SELECT source, etag FROM map_territory WHERE kind = $1
+`
+
+type GetTerritoryMetaRow struct {
+	Source string `json:"source"`
+	Etag   string `json:"etag"`
+}
+
+// The small tracker map has two independent sources: the SDE
+// geometry and the sovereignty snapshot. Page reads only need hashes.
+func (q *Queries) GetTerritoryMeta(ctx context.Context, kind string) (GetTerritoryMetaRow, error) {
+	row := q.db.QueryRow(ctx, getTerritoryMeta, kind)
+	var i GetTerritoryMetaRow
+	err := row.Scan(&i.Source, &i.Etag)
+	return i, err
+}
+
+const getTerritoryPayload = `-- name: GetTerritoryPayload :one
+SELECT etag, payload FROM map_territory WHERE kind = $1
+`
+
+type GetTerritoryPayloadRow struct {
+	Etag    string `json:"etag"`
+	Payload []byte `json:"payload"`
+}
+
+func (q *Queries) GetTerritoryPayload(ctx context.Context, kind string) (GetTerritoryPayloadRow, error) {
+	row := q.db.QueryRow(ctx, getTerritoryPayload, kind)
+	var i GetTerritoryPayloadRow
+	err := row.Scan(&i.Etag, &i.Payload)
+	return i, err
+}
+
 const listMapConstellations = `-- name: ListMapConstellations :many
 SELECT constellation_id, name, region_id FROM sde_constellations
 WHERE region_id < 11000000
@@ -799,6 +833,30 @@ func (q *Queries) UpsertPlaceStatsMeta(ctx context.Context, arg UpsertPlaceStats
 		arg.FetchedAt,
 		arg.CachedUntil,
 		arg.SourceEtag,
+	)
+	return err
+}
+
+const upsertTerritoryPayload = `-- name: UpsertTerritoryPayload :exec
+INSERT INTO map_territory (kind, source, etag, payload)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (kind) DO UPDATE SET
+    source = EXCLUDED.source, etag = EXCLUDED.etag, payload = EXCLUDED.payload
+`
+
+type UpsertTerritoryPayloadParams struct {
+	Kind    string `json:"kind"`
+	Source  string `json:"source"`
+	Etag    string `json:"etag"`
+	Payload []byte `json:"payload"`
+}
+
+func (q *Queries) UpsertTerritoryPayload(ctx context.Context, arg UpsertTerritoryPayloadParams) error {
+	_, err := q.db.Exec(ctx, upsertTerritoryPayload,
+		arg.Kind,
+		arg.Source,
+		arg.Etag,
+		arg.Payload,
 	)
 	return err
 }

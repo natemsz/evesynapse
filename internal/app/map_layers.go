@@ -170,6 +170,9 @@ func (app *Application) refreshMapLayers(ctx context.Context) {
 		snaps[kind] = s
 		fp = append(fp, kind+"="+s.FetchedAt.UTC().Format(time.RFC3339))
 	}
+	if sov, ok := snaps[esi.GlobalSovMap]; ok {
+		app.refreshTerritoryHolders(ctx, sov)
+	}
 	now := time.Now().UTC()
 	fp = append(fp, app.threatFingerprint(ctx, now))
 	sources := strings.Join(fp, ";")

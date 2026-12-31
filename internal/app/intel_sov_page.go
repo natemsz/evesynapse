@@ -56,6 +56,13 @@ type sovPageView struct {
 	RegionPicker module.RegionPicker
 	ClearHref    string // the page without the alliance filter
 
+	GeometryURL, HoldersURL string
+	Systems                 []sovVulnRow
+	Held                    int64
+	HeldError               bool
+	Search, Order, Window   string
+	Pager                   *module.PageNav
+
 	Tiles []sovTile
 	// Each list: the rows shown, the rows folded behind Show all,
 	// and the total.
@@ -179,6 +186,7 @@ type sovVulnRow struct {
 	Open     bool
 	Edge     time.Time // the window's close when open, else its opening
 	EdgeText string
+	Window   string
 	ADM      string
 	ADMTier  string // low | mid | high
 	ADMPct   int    // 0 to 100 of the 1 to 6 scale, for the meter
@@ -247,7 +255,11 @@ func (app *Application) handleSovTracker(w http.ResponseWriter, r *http.Request)
 	q := r.URL.Query()
 	regionID, _ := strconv.ParseInt(q.Get("region"), 10, 64)
 	allianceID, _ := strconv.ParseInt(q.Get("alliance"), 10, 64)
-	data.Sov = app.cachedSovPage(ctx, max(regionID, 0), max(allianceID, 0), q.Get("window"))
+	view := *app.cachedSovPage(ctx, max(regionID, 0), max(allianceID, 0), q.Get("window"))
+	if view.AllianceID > 0 && !view.Warming {
+		app.loadHeldSystems(ctx, &view, q)
+	}
+	data.Sov = &view
 	data.HeadMeta = app.HeadMeta(module.PageMeta{
 		Title:         "Sovereignty",
 		Description:   "Who holds null-sec in EVE Online: live sovereignty contests, systems that changed hands, vulnerability windows and ADM, refreshed every few minutes.",
@@ -275,6 +287,8 @@ func (app *Application) loadSovPage(ctx context.Context, regionID, allianceID in
 		return v
 	}
 	v.Updated = agoText(now.Sub(meta.FetchedAt))
+	v.GeometryURL = app.territoryURL(ctx, "geometry")
+	v.HoldersURL = app.territoryURL(ctx, "holders")
 	dayAgo, weekAgo := now.Add(-24*time.Hour), now.Add(-7*24*time.Hour)
 
 	sum, sumErr := app.queries.SovSummary(ctx, db.SovSummaryParams{
@@ -717,6 +731,68 @@ func thousands(n int64) string {
 	return b.String()
 }
 
+// Keep page and search parameters out of the shared tracker cache.
+// Each request gets a shallow copy and reads only its own page of systems.
+func (app *Application) loadHeldSystems(ctx context.Context, v *sovPageView, q url.Values) {
+	const perPage = 12
+	v.Search = strings.TrimSpace(q.Get("search"))
+	v.Window = normalizeSovWindow(q.Get("window"))
+	switch order := q.Get("order"); order {
+	case "region", "system", "adm", "window":
+		v.Order = order
+	}
+	total, err := app.queries.CountAllianceSovSystems(ctx, db.CountAllianceSovSystemsParams{
+		AllianceID: v.AllianceID, RegionID: v.RegionID, Search: v.Search,
+	})
+	if err != nil {
+		logging.Errorf("sov: count held systems: %v", err)
+		v.HeldError = true
+		return
+	}
+	v.Held = total
+	if total == 0 {
+		return
+	}
+	page, _ := strconv.Atoi(q.Get("page"))
+	lo, _, pages := module.PageWindow(page, int(total), perPage)
+	rows, err := app.queries.ListAllianceSovSystems(ctx, db.ListAllianceSovSystemsParams{
+		AllianceID: v.AllianceID, RegionID: v.RegionID, Search: v.Search, SortBy: v.Order,
+		SkipRows: int64(lo), MaxRows: perPage,
+	})
+	if err != nil {
+		logging.Errorf("sov: list held systems: %v", err)
+		v.HeldError = true
+		return
+	}
+	for _, x := range rows {
+		row := heldSystem(x)
+		if x.VulnStart.Valid && x.VulnEnd.Valid {
+			row.Window = x.VulnStart.Time.UTC().Format("15:04") + " to " + x.VulnEnd.Time.UTC().Format("15:04")
+		}
+		v.Systems = append(v.Systems, row)
+	}
+	v.Pager = module.BuildPageNav(page, pages, int(total), "sov-held", func(p int) string {
+		params := url.Values{"alliance": {strconv.FormatInt(v.AllianceID, 10)}, "page": {strconv.Itoa(p)}}
+		if v.RegionID > 0 {
+			params.Set("region", strconv.FormatInt(v.RegionID, 10))
+		}
+		for k, val := range map[string]string{"window": v.Window, "search": v.Search, "order": v.Order} {
+			if val != "" {
+				params.Set(k, val)
+			}
+		}
+		return "/intel/sov/?" + params.Encode() + "#sov-held"
+	})
+}
+
+func heldSystem(x db.ListAllianceSovSystemsRow) sovVulnRow {
+	return sovVulnRow{
+		System: sovSystemOf(x.SystemID, x.SystemName, x.Security, x.RegionName),
+		ADM:    admText(x.Adm), ADMTier: admTier(x.Adm), ADMPct: admPct(x.Adm),
+		Capital: x.IsCapital,
+	}
+}
+
 // allianceSovView is the alliance page's sovereignty block: the
 // alliance's holdings at a glance, its capital and the systems it
 // holds, best defended first. Nil when it holds none.
@@ -752,11 +828,7 @@ func (app *Application) loadAllianceSov(ctx context.Context, allianceID int64, n
 		v.More = extra
 	}
 	for _, x := range rows {
-		row := sovVulnRow{
-			System: sovSystemOf(x.SystemID, x.SystemName, x.Security, x.RegionName),
-			ADM:    admText(x.Adm), ADMTier: admTier(x.Adm), ADMPct: admPct(x.Adm),
-			Capital: x.IsCapital,
-		}
+		row := heldSystem(x)
 		if x.VulnStart.Valid && x.VulnEnd.Valid {
 			row.Open = !x.VulnStart.Time.After(now) && x.VulnEnd.Time.After(now)
 			if row.Open {

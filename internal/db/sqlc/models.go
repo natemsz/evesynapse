@@ -1874,6 +1874,13 @@ type MapLayer struct {
 	BuiltAt time.Time `json:"built_at"`
 }
 
+type MapTerritory struct {
+	Kind    string `json:"kind"`
+	Source  string `json:"source"`
+	Etag    string `json:"etag"`
+	Payload []byte `json:"payload"`
+}
+
 type MapUniverse struct {
 	ID      int32     `json:"id"`
 	Version int32     `json:"version"`

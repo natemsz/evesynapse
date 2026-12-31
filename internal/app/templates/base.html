@@ -1,9 +1,10 @@
 {{define "base"}}<!DOCTYPE html>
-<html lang="en" data-schemes="{{range themeSchemes}}{{if .ID}}{{.ID}} {{end}}{{end}}"{{if .NavState}} data-nav="{{.NavState}}"{{end}}{{if .ThemeScheme}} data-scheme="{{.ThemeScheme}}" data-tier="{{.ThemeTier}}"{{else if .ThemeBackdrop}} data-backdrop="{{.ThemeBackdrop}}"{{end}}{{if .ThemeVision}} data-vision="{{.ThemeVision}}"{{end}}{{if .ThemeStarsOnly}} data-stars-only="1"{{end}}>
+<html lang="en"{{if .NavState}} data-nav="{{.NavState}}"{{end}}{{if .ThemeScheme}} data-scheme="{{.ThemeScheme}}" data-tier="{{.ThemeTier}}"{{else if .ThemeBackdrop}} data-backdrop="{{.ThemeBackdrop}}"{{end}}{{if .ThemeVision}} data-vision="{{.ThemeVision}}"{{end}}{{if .ThemeStarsOnly}} data-stars-only="1"{{end}}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
+<meta name="es-schemes" content="{{range themeSchemes}}{{if .ID}}{{.ID}} {{end}}{{end}}">
 {{with assetsBase}}<meta name="es-assets" content="{{.}}">{{end}}{{if .ThemeAccount}}<meta name="es-theme-account" content="{{if .ThemeStored}}stored{{else}}none{{end}}">{{end}}<script src="/static/boot.js?v={{.AssetVersion}}" data-cfasync="false"></script>
 <title>{{template "title" .}} · EveSynapse</title>
 {{if .HeadMeta}}{{.HeadMeta}}{{end}}

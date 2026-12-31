@@ -702,11 +702,10 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
 .fit-ghost-cost { font-family: var(--font-num); font-size: var(--fs-xs); color: var(--muted); }
 .fit-ghost-why { font-size: var(--fs-xs); color: var(--bad); }
 .fit-drag-ghost.fit-ghost-off { border-color: var(--box-edge); box-shadow: none; }
-/* Module search: the panel above the workbench. The surface is
-   the shared .searchpanel glass (the template carries both
-   classes). It scrolls with the page, so it never covers the
-   ring; its stacking keeps the result list over the workbench. */
+/* Module search keeps the shared focus line at a softer intensity.
+   The field itself uses the standard keyboard focus ring. */
 .fit-modsearch {
+  --focus-edge: color-mix(in srgb, var(--accent) 50%, transparent);
   position: relative;
   z-index: 9;
 }

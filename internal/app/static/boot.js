@@ -62,7 +62,8 @@ try {
     if (savedBackdrop === "muted" || savedBackdrop === "glow" || savedBackdrop === "full") {
       document.documentElement.setAttribute("data-backdrop", savedBackdrop);
     }
-    var schemes = document.documentElement.getAttribute("data-schemes") || "";
+    var schemeMeta = document.querySelector('meta[name="es-schemes"]');
+    var schemes = schemeMeta ? schemeMeta.content : "";
     if (savedScheme && schemes.split(" ").indexOf(savedScheme) !== -1) {
       document.documentElement.setAttribute("data-scheme", savedScheme);
       document.documentElement.removeAttribute("data-backdrop");

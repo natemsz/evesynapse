@@ -28,8 +28,7 @@
 /* ---- Tokens ----
    Fluid spacing: each step grows with the viewport between a
    floor and a ceiling, so gaps never jump at a breakpoint.
-   Surfaces: the frame is glass (top bar, sub-nav, bottom bar,
-   sidebar, menus, sheets). The page blocks the stars, and pinned
+   The top bar, sidebar and sub-nav use solid backgrounds. The page blocks the stars, and pinned
    content covers what scrolls under it. Selection
    reads from the theme's accent, so every scheme gets a highlight
    in its own color. */
@@ -176,9 +175,7 @@
   /* The tabs keep the content column's alignment: the 1640px cap
      plus main's two 1rem side paddings. */
   padding: 0 max(var(--gutter), calc((100% - 1672px) / 2));
-  background: color-mix(in srgb, var(--panel) 72%, transparent);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-  backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
+  background: var(--surface-page);
   border-bottom: 1px solid var(--panel-edge);
 }
 /* Anchor jumps clear the bar: existing scroll margins already
@@ -202,7 +199,7 @@ html:has(.page-shell > .subnav nav) { scroll-padding-top: var(--subnav-h); }
   margin: 0;
   padding: 0;
 }
-.subnav > .section-subtabs { flex: 1 1 auto; align-items: center; gap: 0.15rem; }
+.subnav > .section-subtabs { flex: 1 1 auto; gap: 0.15rem; }
 .subnav > .section-tabs:has(+ .section-subtabs) {
   flex: 0 1 auto;
   padding-right: var(--space-3);
@@ -214,57 +211,36 @@ html:has(.page-shell > .subnav nav) { scroll-padding-top: var(--subnav-h); }
 html:not(.js) .subnav > nav { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 html:not(.js) .subnav > nav::-webkit-scrollbar { display: none; }
 html:not(.js) .subnav a { flex: none; }
-/* Group tabs: inverted folder tabs. */
-.subnav .section-tabs > a,
-.subnav .section-tabs .tabs-more-btn {
+/* Both levels use the shared tab type. The group has a stronger
+   underline, while page links sit on the same continuous surface. */
+.subnav > nav > a, .subnav .tabs-more-btn {
   display: inline-flex;
   align-items: center;
-  margin-top: -1px;
-  padding: 0 0.9rem;
-  border: 1px solid transparent;
-  border-top: 0;
-  border-radius: 0 0 var(--r-sm) var(--r-sm);
+  justify-content: center;
+  padding: 0 0.7rem;
+  border: 0;
+  border-radius: 0;
   background: none;
   color: var(--muted);
-  font-family: var(--font-display);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-display);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   text-decoration: none;
   white-space: nowrap;
   transition: color var(--t-quick) ease, background-color var(--t-quick) ease;
 }
-.subnav .section-tabs > a:hover { color: var(--text); background: var(--row-hover); }
-.subnav .section-tabs > a.active {
-  padding-bottom: 0;
-  background: var(--surface-float);
-  border-color: var(--hairline);
-  box-shadow: inset 0 -3px 0 var(--accent);
+.subnav .section-tabs > a, .subnav .section-tabs .tabs-more-btn {
+  letter-spacing: 0.04em;
+  padding-inline: 0.85rem;
+}
+.subnav > nav > a:hover, .subnav .tabs-more-btn:hover {
+  color: var(--text);
+  background: var(--row-hover);
+}
+.subnav > nav > a.active, .subnav .tabs-more.has-active .tabs-more-btn {
   color: var(--text-bright);
+  box-shadow: inset 0 -2px var(--accent);
 }
-/* Page tabs: the active group's pages, quieter, underlined. */
-.subnav .section-subtabs > a,
-.subnav .section-subtabs .tabs-more-btn {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2rem;
-  padding: 0 0.7rem;
-  border: 0;
-  border-radius: var(--r-xs);
-  background: none;
-  color: var(--muted);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-display);
-  text-decoration: none;
-  white-space: nowrap;
-}
-.subnav .section-subtabs > a:hover { color: var(--text); background: var(--row-hover); }
 .subnav .section-subtabs > a.active,
 .subnav .section-subtabs .tabs-more.has-active .tabs-more-btn {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  color: var(--text-bright);
-  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--accent) 42%, transparent);
+  box-shadow: inset 0 -2px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 .subnav .subtab-note { margin-left: auto; }
 .l-subtab-note-fallback { display: none; }
@@ -286,8 +262,6 @@ html:not(.js) .subnav a { flex: none; }
   border: 0.3rem solid transparent; border-top-color: currentColor;
   border-bottom: none; vertical-align: middle; opacity: 0.75;
 }
-.subnav .tabs-more-btn:hover { color: var(--text); background: var(--row-hover); }
-.subnav .section-tabs .tabs-more.has-active .tabs-more-btn { background: var(--surface-float); border-color: var(--glass-edge); box-shadow: inset 0 -3px 0 var(--accent); color: var(--text-bright); }
 .subnav :is(a, .tabs-more-btn):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .subnav .tabs-more-panel {
   position: absolute;
@@ -919,7 +893,7 @@ rect.l-flow-down { fill: var(--bad); }
     mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0) border-box;
   }
 }
-.l-focus:not(.l-tiles) { box-shadow: inset 0 2px 0 var(--accent), var(--lift); }
+.l-focus:not(.l-tiles) { box-shadow: inset 0 2px 0 var(--focus-edge, var(--accent)), var(--lift); }
 :is(.l-tiles.l-focus > .l-stat, .glance-tile) {
   --edge-rim: 2px solid color-mix(in srgb, var(--edge-light, var(--accent)) 88%, white);
   --edge-shine: inset 0 3px 0 color-mix(in srgb, var(--edge-light, var(--accent)) 35%, transparent);

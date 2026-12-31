@@ -573,10 +573,8 @@ body > header:where(:has(> .topbar)) {
   position: fixed;
   inset: 0 0 auto;
   z-index: var(--z-pop);
-  background: linear-gradient(to bottom, rgba(24, 24, 24, 0.74), rgba(11, 11, 11, 0.74));
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
-  border-bottom: 1px solid color-mix(in srgb, var(--accent) 13%, transparent);
+  background: linear-gradient(var(--panel), var(--surface-page));
+  border-bottom: 1px solid var(--hairline);
   box-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
 }
 header nav {
@@ -969,7 +967,6 @@ h3 + .tw > table, h3 + table {
   background: linear-gradient(115deg, color-mix(in oklab, var(--accent) 88%, white), var(--accent));
   border-color: transparent;
   color: var(--on-accent);
-  font-weight: var(--fw-display-strong);
   box-shadow: inset 0 1px color-mix(in oklab, var(--accent) 55%, white), 0 3px 14px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 .btn.btn-main:hover:where(:not(:disabled, [aria-disabled="true"])),
@@ -2765,7 +2762,7 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
    On the sky (the home bar and home page) it frosts what is behind it. */
 .btn.btn-quiet {
   background: none;
-  border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  border: 1px solid var(--glass-edge);
   box-shadow: none;
   color: var(--text);
 }
@@ -2929,7 +2926,9 @@ dialog.share-modal {
   isolation: isolate;
   transform: translateZ(0);
 }
-body:has(dialog.share-modal[open]) :is(.lvl i.training, [data-live-pill]::before, .esi-dot::after, .status-dot::after) { animation-play-state: paused; }
+body:has(dialog.share-modal:modal) .lvl i.training,
+body:has(dialog.share-modal:modal) [data-live-pill]::before,
+body:has(dialog.share-modal:modal) :is(.esi-dot, .status-dot)::after { animation-play-state: paused; }
 .modal.share-card { width: min(44rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem); max-height: 90vh; }
 .share-card-body { padding: 1rem 1.1rem 1.1rem; max-height: 90vh; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
 .share-lead { margin: 0 0 0.75rem; font-size: var(--fs-sm); color: var(--muted-2); max-width: 40rem; }
@@ -3055,7 +3054,7 @@ html[data-nav="hidden"] body { grid-template-columns: 0 minmax(0, 1fr); }
   height: calc(100vh - 3.75rem - 1px);
   height: calc(100dvh - 3.75rem - 1px);
   min-width: 0;
-  background: linear-gradient(rgba(21, 21, 21, 0.74), rgba(17, 17, 17, 0.74)) padding-box;
+  background: linear-gradient(var(--panel), var(--surface-page)) padding-box;
   border-right: 1px solid var(--hairline);
 }
 html[data-nav="hidden"] .sidebar {
@@ -3064,27 +3063,13 @@ html[data-nav="hidden"] .sidebar {
   overflow: hidden;
   border-right-color: transparent;
 }
-/* Nav state changes glide. app.js adds .nav-motion-ready only after the
-   saved state has been laid out, so a page load into a saved rail or
-   hidden state does not animate. */
+/* Settle the grid once. Animating its columns forces every responsive
+   panel, table and chart to lay out again on each frame. */
 @media (min-width: 861px) {
   html { scrollbar-gutter: stable; }
-  html.nav-motion-ready body {
-    transition: grid-template-columns 180ms ease-out;
-  }
-  html.nav-motion-ready .sidebar {
-    transition: visibility 0s linear 180ms;
-  }
-  html.nav-motion-ready:not([data-nav="hidden"]) .sidebar {
-    transition-delay: 0s;
-  }
-  html.nav-motion-ready .nav-label {
-    transition: max-width 180ms ease-out, opacity var(--t-quick) ease-out, transform 180ms ease-out;
-  }
-  html.nav-motion-ready .sidenav a.navlink,
-  html.nav-motion-ready .sidebar .branch > summary {
-    transition: gap 180ms ease-out, padding-right 180ms ease-out, padding-left 180ms ease-out;
-  }
+}
+@media (min-width: 861px) and (prefers-reduced-motion: no-preference) {
+  .nav-label { transition: opacity var(--t-quick) ease-out, transform var(--t-quick) ease-out; }
 }
 .sidebar-inner {
   display: flex;
@@ -3333,13 +3318,9 @@ html[data-nav="rail"] .sidebar .branch > summary {
     visibility: visible;
     transition-delay: 0.2s;
   }
-  /* A category whose flyout is open already shows its name in the flyout. */
-  html[data-nav="rail"] .sidenav details[open] > summary[data-tip]::before {
-    display: none;
-  }
-  /* One overlay at a time: while any flyout is open, no rail tooltip
-     shows at all, the ESI status tag included. */
-  html[data-nav="rail"] .sidebar:has(details[open]) [data-tip]::before {
+  /* Only the open branch needs to suppress its tooltip. Keep this
+     local so crossing categories does not invalidate the whole rail. */
+  html[data-nav="rail"] .sidebar details[open] > summary[data-tip]::before {
     display: none;
   }
   /* The status tag is a sentence, not a word: let it wrap. */
@@ -3358,12 +3339,17 @@ html[data-nav="rail"] .sidebar .branch > summary {
     min-width: 12rem;
     margin: 0;
     padding: 0.3rem;
-    background: var(--flyout-bg);
+    background: var(--surface-float);
     border: 1px solid var(--flyout-edge);
     border-radius: var(--r-md);
     box-shadow: var(--flyout-shadow);
-    -webkit-backdrop-filter: var(--flyout-frost);
-    backdrop-filter: var(--flyout-frost);
+  }
+  /* Keep the pointer inside the branch across the gap to the menu. */
+  html[data-nav="rail"] .sidebar .branch[open]::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 100%;
+    width: 0.55rem;
   }
   html[data-nav="rail"] .sidebar .branch .menu .nav-flyout-head {
     display: block;
@@ -3449,7 +3435,7 @@ html[data-nav="rail"] .sidebar .branch.sidebar-settings .menu { top: auto; botto
   width: 1px;
   height: 2.25rem;
   transform: translateY(-50%);
-  background: color-mix(in srgb, var(--accent) 25%, transparent);
+  background: var(--hairline);
 }
 /* The logo's centre sits on the nav icons' vertical axis, which moves
    with the nav state: expanded = the sidebar's and the link's 0.55rem
@@ -3708,7 +3694,7 @@ tbody tr.order-beaten td { background: color-mix(in srgb, var(--bad) 10%, transp
     width: 1px;
     height: 2.25rem;
     transform: translateY(-50%);
-    background: color-mix(in srgb, var(--accent) 25%, transparent);
+    background: var(--hairline);
   }
 }
 @media (max-width: 45rem) {
@@ -3733,14 +3719,6 @@ tbody tr.order-beaten td { background: color-mix(in srgb, var(--bad) 10%, transp
      goes to the search box. */
   .quickjump-btn { display: none; }
 }
-@media (prefers-reduced-motion: reduce) {
-  body,
-  .sidebar,
-  .nav-label,
-  .sidenav a.navlink,
-  .sidebar .branch > summary { transition: none !important; }
-}
-
 /* --- market category browser --- The solid gold is the fallback when
    gradient paint fails. */
 .market-crumbs { margin: 0 0 0.4rem; }
@@ -5268,21 +5246,6 @@ html:is(.fit-full-open, .map-full-open) { overflow: hidden; scrollbar-gutter: au
   -webkit-backdrop-filter: var(--flyout-frost);
   backdrop-filter: var(--flyout-frost);
 }
-@media (min-width: 861px) {
-  /* The sidebar's frost on a layer behind its content, so the
-     sidebar itself is no backdrop root and a rail flyout hanging
-     past its edge blurs the page under it. */
-  .sidebar::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
-  }
-}
-
 /* The header flyouts as top-level surfaces: app.js moves them to
    the body and places them under their toggles, so their
    backdrop-filter samples the page under the open panel instead

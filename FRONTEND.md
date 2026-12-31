@@ -1854,13 +1854,12 @@ that restyles a kit piece.
 
 ### The frame
 
-- The top bar, the sidebar and the bottom bar are the shell
-  (base.html). They are glass.
-- The sub-nav (`.subnav`) docks under the top bar: the section's
-  tabs (see "Section tabs"). Glass.
-- The opaque page body shares the gutters' gradients without their
-  stars. It needs no blur. Only the frame, floating surfaces and
-  Home widgets over the sky use backdrop filters.
+- The top bar, sidebar and section tabs use opaque theme colors.
+  Sidebar width changes in one step to avoid repeated page layouts.
+  The sub-nav (`.subnav`) docks under the top bar.
+- The page body shares the gutters' gradients without the stars.
+  Reserve backdrop filters for floating surfaces, the phone bar and
+  Home widgets over the sky.
 - In-page sticky bars park on `--l-top` (under the top bar and the
   sub-nav), never on a literal height.
 
@@ -2350,7 +2349,7 @@ With less room: the picker and the action share the first row, and the summary r
 **Panel** (`/dev/kit/panel`). The standard solid block. Put one section of the page in each, and do not nest them. It lies flat: only a tile in the color of a state, and the row a page opens with, are raised. It has no margin of its own: put it in the page, a stack or a grid, which space it.
 With less room: it takes the full width. The heading row's link or tabs move under the heading when both do not fit.
 
-- `.l-focus`: a bright line along its top: the one block a page starts with. The interior stays neutral in every scheme
+- `.l-focus`: a bright line along its top: the one block a page starts with. The interior stays neutral in every scheme. Set `--focus-edge` to soften the line, as in the Fitting search panel
 - `--edge-light`: on a tile: the color of its light and its line, for a state. Without it the light is neutral and the line is the theme's
 - `.l-panel-head`: the heading row: the heading, then its link, note or tabs at the far end. Put things that stay next to the heading in an .l-cluster with it
 - `.l-panel-foot`: the last row: a note, then its pages or links at the far end

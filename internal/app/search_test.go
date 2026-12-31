@@ -525,7 +525,8 @@ func TestWalletHistorySamplerOneRowPerDay(t *testing.T) {
 	}
 	// The sweep landing mid-test: the cache window lapses.
 	lapsePriceCaches(app)
-	seedSnapshot(t, q, fixtureCharA, esi.SnapAssets, []esi.Asset{{TypeID: 34, Quantity: 100}})
+	seedSnapshot(t, q, fixtureCharA, esi.SnapAssets, []esi.Asset{{ItemID: 1, TypeID: 34, Quantity: 100, LocationID: nestStation, LocationType: "station"}})
+	app.refreshAssetLocationValues(ctx, ch)
 	seedSnapshot(t, q, fixtureCharA, esi.SnapOrders, []esi.CharOrder{{IsBuyOrder: true, Escrow: 50.5}})
 	if err := q.UpsertSnapshot(ctx, db.UpsertSnapshotParams{
 		CharacterID: fixtureCharA, Kind: esi.SnapWallet,

@@ -1102,17 +1102,11 @@ func (c *cycleState) refreshCharacter(ctx context.Context, ch db.Character) bool
 	})
 	step("asset names")
 
-	// Daily wallet history: record today from
-	// the snapshots just stored. Pure local reads, no fetch
-	// budget spent, no extra ESI calls.
-	app.sampleWalletHistory(ctx, ch, time.Now())
-	step("wallet history")
-
-	// Per-location asset values: fold the asset
-	// snapshot just stored into the Assets page directory's
-	// rows, at the same house prices as the net worth sample.
+	// Wallet history uses the same stored totals as Assets and Home.
 	app.refreshAssetLocationValues(ctx, ch)
 	step("asset values")
+	app.sampleWalletHistory(ctx, ch, time.Now())
+	step("wallet history")
 
 	// Blueprint buildability: judge each owned
 	// blueprint against the skill and asset snapshots just stored.

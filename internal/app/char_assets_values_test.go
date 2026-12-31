@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
 
@@ -235,5 +236,62 @@ func TestFoldAssetLocationValues(t *testing.T) {
 		`SELECT est_value FROM asset_location_values WHERE user_id = $1 AND character_id = $2 AND location_id = $3`,
 		f.userID, f.ch.CharacterID, nestStation).Scan(&locMark); err != nil || locMark != 185000000 {
 		t.Errorf("loc est_value after refold = %v (%v), want 185000000", locMark, err)
+	}
+}
+
+func TestBlueprintAssetAndWalletValues(t *testing.T) {
+	f := newAssetsFixture(t)
+	ctx := context.Background()
+	const typeID = 7001
+	seedTrueValue(t, f.q, typeID, 500000000, 579800000, 2)
+	if _, err := f.app.db.ExecContext(ctx, `INSERT INTO market_blueprint_prices
+		(type_id, is_copy, runs, me, te, price, samples, evidence, computed_at) VALUES
+		(7001, true, 5, 8, 14, 125000, 6, 'likely_sale', NOW()),
+		(7001, false, 0, 10, 20, 650000000, 6, 'likely_sale', NOW())`); err != nil {
+		t.Fatal(err)
+	}
+	var items []esi.Asset
+	for id := int64(1); id <= 5; id++ {
+		items = append(items, esi.Asset{ItemID: id, TypeID: typeID, Quantity: 1, IsSingleton: true,
+			LocationID: nestStation, LocationType: "station", LocationFlag: "Hangar", IsBlueprintCopy: id <= 3})
+	}
+	seedSnapshot(t, f.q, fixtureCharA, esi.SnapAssets, items)
+	seedSnapshot(t, f.q, fixtureCharA, esi.SnapBlueprints, esi.Blueprints{
+		{ItemID: 1, TypeID: typeID, Quantity: -2, Runs: 5, MaterialEfficiency: 8, TimeEfficiency: 14},
+		{ItemID: 2, TypeID: typeID, Quantity: -2},
+		{ItemID: 4, TypeID: typeID, Quantity: -1, Runs: -1, MaterialEfficiency: 10, TimeEfficiency: 20},
+		{ItemID: 5, TypeID: typeID, Quantity: -1, Runs: -1},
+	})
+	f.app.refreshAssetLocationValues(ctx, f.ch)
+	check := func(id int64, want float64, priced, stacks int64) {
+		t.Helper()
+		var mark float64
+		var got, total int64
+		if err := f.app.db.QueryRowContext(ctx, `SELECT est_value, priced_stacks, total_stacks
+			FROM asset_location_values WHERE user_id=$1 AND character_id=$2 AND location_id=$3`,
+			f.userID, id, nestStation).Scan(&mark, &got, &total); err != nil {
+			t.Fatal(err)
+		}
+		if mark != want || got != priced || total != stacks {
+			t.Fatalf("assets %d: %v (%d/%d), want %v (%d/%d)", id, mark, got, total, want, priced, stacks)
+		}
+	}
+	const total = 125000 + 650000000 + 579800000
+	check(fixtureCharA, total, 3, 5)
+	var mark, bid float64
+	if err := f.app.db.QueryRowContext(ctx, `SELECT est_value, value_buy FROM asset_item_values
+		WHERE user_id=$1 AND character_id=$2 AND item_id=1`, f.userID, fixtureCharA).Scan(&mark, &bid); err != nil || mark != 125000 || bid != 0 {
+		t.Fatalf("copy mark %v, bid %v: %v", mark, bid, err)
+	}
+
+	seedSnapshot(t, f.q, fixtureCharA, esi.SnapCorpAssets, items[:3])
+	f.app.foldAssets(ctx, corpAssets(f.userID, fixtureCorpA, "", fixtureCharA), false)
+	check(fixtureCorpA, 0, 0, 3)
+
+	seedSnapshot(t, f.q, fixtureCharA, esi.SnapWallet, 100.0)
+	f.app.sampleWalletHistory(ctx, f.ch, time.Now())
+	rows, err := f.q.ListWalletHistorySamples(ctx, db.ListWalletHistorySamplesParams{UserID: f.userID, CharacterID: fixtureCharA})
+	if err != nil || len(rows) != 1 || !rows[0].NetWorth.Valid || rows[0].NetWorth.Float64 != total+100 {
+		t.Fatalf("wallet samples %+v, want assets plus balance: %v", rows, err)
 	}
 }

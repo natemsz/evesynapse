@@ -53,7 +53,7 @@ func (app *Application) sampleWalletHistory(ctx context.Context, ch db.Character
 	// Net worth is sampled only when the house order prices some of
 	// the character's assets (or it has escrow), so a day with no
 	// prices leaves net worth unset rather than storing a bare balance.
-	if total, ok := app.characterNetWorth(ctx, ch.CharacterID, balance); ok {
+	if total, ok := app.characterNetWorth(ctx, ch, balance); ok {
 		netWorth = sql.NullFloat64{Float64: total, Valid: true}
 	}
 
@@ -76,32 +76,24 @@ func (app *Application) sampleWalletHistory(ctx context.Context, ch db.Character
 // assets none of the price sources can value), the caller then
 // leaves the day's net worth unset rather than storing a
 // balance wearing a net-worth label.
-func (app *Application) characterNetWorth(ctx context.Context, characterID int64, balance float64) (float64, bool) {
+func (app *Application) characterNetWorth(ctx context.Context, ch db.Character, balance float64) (float64, bool) {
 	total := balance
 	valued := false
-	// The same price order as the home widget's (buildNetWorth):
-	// houseValuations, the appraisal tool's order.
-
-	if snap, err := app.queries.GetSnapshot(ctx, db.GetSnapshotParams{
-		CharacterID: characterID, Kind: esi.SnapAssets,
-	}); err == nil {
-		var assets []esi.Asset
-		if json.Unmarshal([]byte(snap.Payload), &assets) == nil {
-			values := app.houseValuations(ctx, assetTypeIDs(assets))
-			for _, a := range assets {
-				price, ok := houseValueOf(values, a.TypeID)
-				if !ok {
-					continue
-				}
-				total += float64(a.Quantity) * price
-				valued = true
-			}
-		}
+	rows, err := app.queries.ListAssetValueTotalsByCharacter(ctx, db.ListAssetValueTotalsByCharacterParams{
+		UserID: ch.UserID, CharacterIds: []int64{ch.CharacterID},
+	})
+	if err != nil {
+		logging.Errorf("worker: asset total for %d: %v", ch.CharacterID, err)
+		return 0, false
+	}
+	if len(rows) > 0 && rows[0].PricedStacks > 0 {
+		total += rows[0].EstValue
+		valued = true
 	}
 
 	escrowSeen := false
 	if snap, err := app.queries.GetSnapshot(ctx, db.GetSnapshotParams{
-		CharacterID: characterID, Kind: esi.SnapOrders,
+		CharacterID: ch.CharacterID, Kind: esi.SnapOrders,
 	}); err == nil {
 		var orders []esi.CharOrder
 		if json.Unmarshal([]byte(snap.Payload), &orders) == nil {

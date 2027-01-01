@@ -65,7 +65,7 @@
      scrolling content paints with it. */
   --ground: var(--surface-page);
   --hairline: var(--box-edge);
-  --subnav-divider: color-mix(in srgb, var(--text-bright) 14%, transparent);
+  --subnav-divider: color-mix(in srgb, var(--text-bright) 9%, transparent);
   --sel-bg: color-mix(in srgb, var(--accent) 13%, transparent);
   --sel-edge: var(--accent);
   /* Text on a bright fill, the accent as text, and text on a filled
@@ -169,11 +169,6 @@
    the shell it shares the page body's capped column, and
    swap.js replaces it on a swap. */
 .page-shell:has(> .subnav nav) { grid-template-rows: auto minmax(0, 1fr) auto; }
-/* The docked sub-nav meets the top bar at the same quiet edge as its
-   bottom. Category dividers and active tabs keep their stronger cues. */
-body:has(> .page-shell > .subnav nav) > header:where(:has(> .topbar)) {
-  border-bottom-color: var(--panel-edge);
-}
 .subnav {
   position: sticky;
   top: var(--sticky-top);

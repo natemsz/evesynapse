@@ -5413,10 +5413,15 @@ html:is(.fit-full-open, .map-full-open) { overflow: hidden; scrollbar-gutter: au
 /* Header menus move to body. The sidebar blurs on its own layer
    so rail menus can sample the page behind them. */
 :root {
-  --flyout-bg: color-mix(in srgb, color-mix(in srgb, var(--panel) 90%, var(--accent)) 55%, transparent);
+  --flyout-bg: color-mix(in srgb, var(--panel) 55%, transparent);
   --flyout-edge: color-mix(in srgb, var(--text-bright) 5%, transparent);
   --flyout-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
   --flyout-frost: blur(30px) saturate(1.45);
+}
+/* Dominion is neutral charcoal; only explicit schemes tint the
+   glass with their accent. The default's orange is for actions. */
+html[data-scheme] {
+  --flyout-bg: color-mix(in srgb, color-mix(in srgb, var(--panel) 90%, var(--accent)) 55%, transparent);
 }
 .switcher .menu, .switcher-menu, .notify-menu, .notify-prompt {
   background: var(--flyout-bg);

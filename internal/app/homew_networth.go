@@ -17,7 +17,7 @@ import (
 func init() {
 	registerHomeWidget(homeWidgetDef{
 		ID: widgetNetWorth, Title: "Net Worth", Category: wcatMoney, Feature: "networth", Href: "/wallet/", HrefRequires: "wallet",
-		Description: "Wallets, assets and buy-order escrow across your characters, and how the total has moved.",
+		Description: "Wallets, assets and buy-order escrow across your characters, and how the total has moved. Older estimates may count blueprint copies at the price of originals.",
 		Default:     wSize{1, 2},
 		Forms: []homeWidgetForm{
 			{Name: "small", Sizes: "1x1", Says: "The total, its 7-day change and a 30-day line."},

@@ -2979,11 +2979,11 @@ func (s *demoSeed) writeOrgRows(ctx context.Context) error {
 // history and the journal tell the same story.
 func (s *demoSeed) writeDemoWalletHistory(ctx context.Context, ch db.Character) error {
 	q := s.app.queries
-	s.app.sampleWalletHistory(ctx, ch, s.now)
 	// The Assets directory's stored values, folded from the
 	// seeded snapshots at the seeded prices, like the worker
 	// would on its next cycle.
 	s.app.foldAssetLocationValues(ctx, ch, true)
+	s.app.sampleWalletHistory(ctx, ch, s.now)
 	s.app.refreshBlueprintBuildable(ctx, ch)
 	today := s.now.UTC().Truncate(24 * time.Hour)
 	sample, err := q.GetWalletHistorySample(ctx, db.GetWalletHistorySampleParams{

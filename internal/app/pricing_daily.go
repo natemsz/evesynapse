@@ -22,6 +22,7 @@ import (
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/pricing"
 )
@@ -35,12 +36,8 @@ const (
 	// fallback rows into market_item_prices; later
 	// downloads write theirs as they land.
 	outsideFallbackSeedKind = "outside_fallback_seed_v1"
-	// assetValuesRebuildKind records the one re-fold of every
-	// character's stored asset values, so existing
-	// characters gain item-aware abyssal values in asset_location_values
-	// (est_value and value_buy) and stored rows in asset_item_values
-	// without waiting for a new asset snapshot.
-	assetValuesRebuildKind = "asset_values_rebuild_v2"
+	// Reprice stored pilot and corporation assets once when the fold changes.
+	assetValuesRebuildKind = "asset_values_rebuild_v3"
 	// valueDailyBackfillKind records the one fill of the estimated
 	// value's daily close (market_region_stats_daily mark)
 	// on the daily rows stored before it; each region's value moves
@@ -289,11 +286,8 @@ func (app *Application) backfillRegionDailyValues(ctx context.Context, regionID 
 	}
 }
 
-// maybeRebuildAssetValues re-folds every character's stored asset
-// values once, after The Forge's full ItemPrice rewrite that follows the
-// Layer 2 anchor seed, so existing rows gain value_buy and the
-// Mark-based est_value. Characters without an asset snapshot return at
-// once.
+// maybeRebuildAssetValues applies blueprint pricing to existing snapshots
+// once The Forge's prices are available.
 func (app *Application) maybeRebuildAssetValues(ctx context.Context) {
 	if !app.regionSeedDue(ctx, assetValuesRebuildKind, defaultMarketRegion) {
 		return
@@ -309,11 +303,27 @@ func (app *Application) maybeRebuildAssetValues(ctx context.Context) {
 		return
 	}
 	began := time.Now()
+	users := make(map[int64]bool)
 	for _, ch := range chars {
 		if ctx.Err() != nil {
 			return
 		}
 		app.foldAssetLocationValues(ctx, ch, true)
+		users[ch.UserID] = true
+	}
+	for userID := range users {
+		readers, err := app.queries.ListCorpReadersByUser(ctx, db.ListCorpReadersByUserParams{UserID: userID, Kind: esi.SnapCorpAssets})
+		if err != nil {
+			logging.Errorf("pricing: corporation asset readers: %v", err)
+			return
+		}
+		seen := make(map[int64]bool)
+		for _, r := range readers {
+			if r.Reads && !seen[r.CorporationID] {
+				app.foldAssets(ctx, corpAssets(userID, r.CorporationID, "", r.CharacterID), true)
+				seen[r.CorporationID] = true
+			}
+		}
 	}
 	app.markRegionSeeded(ctx, assetValuesRebuildKind, defaultMarketRegion)
 	logging.Infof("pricing: asset values rebuilt for %d characters in %s", len(chars), time.Since(began).Round(time.Millisecond))

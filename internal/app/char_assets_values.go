@@ -14,6 +14,7 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/pricing"
 )
 
 // ---------------------------------------------------------------------------
@@ -480,9 +481,56 @@ func foldAssetItemValues(items []esi.Asset, m assetFoldMeta) []assetItemFold {
 	return out
 }
 
+// assetBlueprintPrices reserves a per-item price for every copy and
+// researched original. A zero entry is an unpriced variant, never a
+// reason to use the market price of the unresearched original.
+func (app *Application) assetBlueprintPrices(ctx context.Context, o assetOwner, items []esi.Asset) (map[int64]float64, error) {
+	var facts esi.Blueprints
+	if !o.corp() {
+		app.LoadSnapshot(ctx, o.reader, esi.SnapBlueprints, &facts)
+	}
+	byID := make(map[int64]esi.Blueprint, len(facts))
+	for _, bp := range facts {
+		byID[bp.ItemID] = bp
+	}
+	values := make(map[int64]float64)
+	var keys []pricing.BlueprintKey
+	var ids []int64
+	for _, it := range items {
+		bp, ok := byID[it.ItemID]
+		if !ok || bp.TypeID != it.TypeID {
+			// Corporation assets have the copy flag but no run counts.
+			if it.IsBlueprintCopy {
+				values[it.ItemID] = 0
+			}
+			continue
+		}
+		key := pricing.BlueprintKey{TypeID: int32(it.TypeID), ME: int16(bp.MaterialEfficiency), TE: int16(bp.TimeEfficiency)}
+		if it.IsBlueprintCopy || bp.Quantity == -2 || bp.Runs > 0 {
+			if bp.Runs <= 0 {
+				values[it.ItemID] = 0
+				continue
+			}
+			key.IsCopy, key.Runs = true, int32(bp.Runs)
+		} else if key.ME == 0 && key.TE == 0 {
+			continue
+		}
+		keys = append(keys, key)
+		ids = append(ids, it.ItemID)
+	}
+	prices, err := app.GetBlueprintPrices(ctx, keys)
+	if err != nil {
+		return nil, err
+	}
+	for i, key := range keys {
+		values[ids[i]] = prices[key].Mark
+	}
+	return values, nil
+}
+
 // refreshAssetLocationValues folds a character's stored asset
 // snapshot into asset_location_values and asset_item_values when the
-// snapshot has advanced past the last fold, when asset_item_values
+// asset or blueprint snapshot has advanced past the last fold, when asset_item_values
 // is not yet populated, or when a pending abyssal item was scored.
 func (app *Application) refreshAssetLocationValues(ctx context.Context, ch db.Character) {
 	app.foldAssetLocationValues(ctx, ch, false)
@@ -513,7 +561,15 @@ func (app *Application) foldAssets(ctx context.Context, o assetOwner, force bool
 				UserID: o.UserID, CharacterID: o.ID,
 			})
 			if hErr == nil && hasRows && sErr == nil && !newlyScored {
-				return // the stored folds already cover this snapshot
+				if o.corp() {
+					return
+				}
+				stamps, err := app.queries.ListSnapshotStamps(ctx, db.ListSnapshotStampsParams{
+					CharacterIds: []int64{o.reader}, Kinds: []string{esi.SnapBlueprints},
+				})
+				if err == nil && (len(stamps) == 0 || !stamps[0].FetchedAt.After(latest)) {
+					return
+				}
 			}
 		} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			logging.Errorf("worker: asset values watermark for %d: %v", o.ID, err)
@@ -542,6 +598,11 @@ func (app *Application) foldAssets(ctx context.Context, o assetOwner, force bool
 	if err != nil {
 		logging.Errorf("worker: asset values prices for %d: %v", o.ID, err)
 	}
+	blueprints, err := app.assetBlueprintPrices(ctx, o, items)
+	if err != nil {
+		logging.Errorf("worker: blueprint prices for %d: %v", o.ID, err)
+		return
+	}
 	abyssals := app.loadAssetAbyssals(ctx, items, typeIDs, app.abyssalWantRequester(ctx, o.UserID))
 
 	typeMark := func(typeID int64) (float64, bool) {
@@ -560,9 +621,15 @@ func (app *Application) foldAssets(ctx context.Context, o assetOwner, force bool
 		return ip.Bid, true
 	}
 	priceMark := func(it esi.Asset) (float64, bool) {
+		if v, ok := blueprints[it.ItemID]; ok {
+			return v, v > 0
+		}
 		return abyssals.priceOf(it, typeMark)
 	}
 	priceBuy := func(it esi.Asset) (float64, bool) {
+		if _, ok := blueprints[it.ItemID]; ok {
+			return 0, false // market bids are for unresearched originals
+		}
 		return abyssals.priceOf(it, typeBuy)
 	}
 

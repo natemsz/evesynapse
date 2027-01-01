@@ -7,7 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [v1.3.1.4] - 2026-12-30
+## [v1.3.2.0] - 2027-01-01
+
+Automated build of EveSynapse v1.3.2.0. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Show all held systems and a territory map on the sovereignty tracker by @natemsz in #1056
+* Unify theme choices and simplify navigation, panels and form controls by @natemsz in #1054
+
+### 🐛 Bug Fixes
+* Price blueprint copies and researched originals in assets and net worth by @natemsz in #1055
+* Fix itemsheet Shield HP Bonus label and Jump Drive attribute IDs by @natemsz in #1051
+
+## [v1.3.1.4]
 
 Automated build of EveSynapse v1.3.1.4. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
 If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).

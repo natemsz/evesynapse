@@ -146,24 +146,49 @@
 .sov-fp-all { align-self: flex-start; font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); letter-spacing: 0.06em; text-transform: uppercase; }
 .sov-live-pill { margin-inline-start: auto; }
 
-/* The list stands alone until the two map files are available. */
+/* The list stands alone until the two map files are available.
+   The overview map belongs to the standings column, not the news column. */
 .sov-map[hidden] { display: none; }
-.sov-map { min-width: 0; }
+.sov-map { min-width: 0; min-height: 0; }
 .sov-map canvas {
   display: block;
   width: 100%;
-  height: clamp(18rem, 60cqi, 42rem);
+  height: clamp(14rem, 72cqi, 28rem);
+  min-height: 0;
   background: var(--surface-well);
   border-radius: var(--r-sm);
 }
 .sov-map canvas.can-pick { cursor: pointer; }
+.sov-map [data-readout] { min-block-size: 2lh; overflow-wrap: anywhere; }
+.sov-aside { --l-gap: var(--space-4); }
+.sov-aside:has(.sov-map) { max-inline-size: 24rem; }
+.sov-aside .sov-map { aspect-ratio: 1; }
+.sov-aside .sov-map canvas { height: 0; flex: 1 1 0; }
+.sov-map > :not(canvas) { flex: none; }
+
+/* In an alliance, the list comes first. When the panes have room to
+   sit side by side their shared height comes from the page's width,
+   never the number of systems. The list scrolls within its card. */
 .sov-territory { display: grid; gap: var(--space-4); }
 .sov-territory .sov-ph { margin: 0; }
 .sov-territory .sov-search { flex: 1 1 10rem; }
 .sov-territory .sov-ph select { width: auto; }
-@container (min-width: 66rem) {
+.sov-territory:has(.sov-map:not([hidden])) #sov-held > .sov-tw {
+  max-block-size: 24rem;
+  overflow: auto;
+}
+@container page (width >= 52rem) {
   .sov-territory:has(.sov-map:not([hidden])) {
-    grid-template-columns: minmax(0, 1fr) minmax(30rem, 1fr);
-    align-items: start;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    block-size: clamp(24rem, 48cqi, 42rem);
   }
+  .sov-territory:has(.sov-map:not([hidden])) > .sov-panel { min-height: 0; }
+  .sov-territory:has(.sov-map:not([hidden])) #sov-held > :not(.sov-tw) { flex: none; }
+  .sov-territory:has(.sov-map:not([hidden])) #sov-held > .sov-tw {
+    flex: 1 1 0;
+    min-height: 0;
+    max-block-size: none;
+  }
+  .sov-territory .sov-map canvas { height: 0; flex: 1 1 0; }
 }

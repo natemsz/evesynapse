@@ -40,7 +40,6 @@
 
   {{if .AllianceID}}
   <div class="sov-territory">
-    {{template "sov-map" .}}
     <section class="l-panel sov-panel" id="sov-held" aria-labelledby="sov-held-h">
       <div class="sov-ph"><h2 id="sov-held-h">Held systems <span class="cnt">{{.Held}}</span></h2>
         <a href="{{.ClearHref}}">{{.AllianceName}} ×</a>
@@ -76,12 +75,12 @@
       {{else if .HeldError}}<p class="sov-empty">Held systems are unavailable.</p>
       {{else}}<p class="sov-empty">No held systems match these filters.</p>{{end}}
     </section>
+    {{template "sov-map" .}}
   </div>
   {{end}}
 
   <div class="l-sidebar l-sidebar--end sov-layout">
   <div class="l-stack sov-main">
-    {{if not .AllianceID}}{{template "sov-map" .}}{{end}}
 
     {{/* Each contest's Fight cell opens its kills in a row under it
          (sovfights.js, from /intel/sov/fight/{id}/); new kills stream
@@ -180,6 +179,8 @@
     </section>
   </div>
 
+  <div class="l-stack sov-aside">
+    {{if not .AllianceID}}{{template "sov-map" .}}{{end}}
     <section class="l-panel sov-panel sov-side" id="sov-standings" aria-labelledby="sov-standings-h">
       <div class="sov-ph"><h2 id="sov-standings-h">Alliances</h2>{{if gt .AllianceTotal (len .Alliances)}}<span class="sov-dim">Top {{len .Alliances}} of {{.AllianceTotal}}</span>{{end}}</div>
       {{if .Alliances}}
@@ -201,6 +202,7 @@
       <p class="sov-empty">No alliance holds sovereignty here.</p>
       {{end}}
     </section>
+  </div>
   </div>
 {{end}}
 {{end}}

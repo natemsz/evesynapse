@@ -865,10 +865,20 @@ Delegated in app.js, so swapped pages need nothing:
 | `data-history-fragment="<url>"` on `.viz-ranges a` | swaps `.history-body` in place without reloading or leaving the page |
 | `data-local-time="<RFC3339>"` | the browser writes in the reader's own local time for that moment (the element stays hidden without JS) |
 | `data-finish="<RFC3339>"` | a countdown (see Countdowns); only for times, never for anything else |
+| `data-scroll-edges` on a scroll box | shows where more content is above or below |
 
 Attribute names belong to one helper each. A page that needs an
 endpoint or a setting on an element uses its own name for it
 (`data-finish-url`, `data-begin`), never a helper's.
+
+Use `data-scroll-edges` on a vertically scrolling list, or
+`data-scroll-edges="table"` on a scrolling table's `.tw` so the cue
+sits under the pinned header. app.js marks only edges with content
+beyond them, rechecks after scrolling, resizing or filtering, and
+disconnects its observers on page swap. Native scrollbars and keyboard
+navigation stay in place. The market order books show ten matching
+rows and half of the next row when more than ten match; exactly ten
+have no false overflow hint. The fitting tree uses the same list cue.
 
 ### Price hovers
 
@@ -1548,19 +1558,26 @@ half cell left alone on its row takes the whole row.
 
 ### Phone sheets
 
-A block of secondary controls (filters, options) that should
-step aside on a phone carries `data-narrow="sheet"` (with an `id` and a
-`data-sheet-title`), and its trigger is a button with
-`data-sheet-open="<id>"` rendered `hidden`. Off the phone band
-the block renders inline and the trigger stays hidden. In the
-band, app.js turns the block into a bottom sheet in the top
-layer (an auto popover). It stays in place in the DOM, so a
-sheet of form fields still submits with its form. In a list pane marked
-`data-narrow="above"` it becomes a sheet only once the pane is over its
-results: beside them it has the room. A sheet marked `data-sheet-fit`
-can instead follow a component's measured width. Toggle
-`data-sheet-compact` on that sheet and call
-`EveSynapseSheets.layout` on its containing form to switch modes.
+A block of secondary controls can fold into a bottom sheet. Give
+it an `id`, `data-narrow="sheet"` and a `data-sheet-title`. Render
+a button with `data-sheet-open="<id>"` and `hidden`. Without scripts
+the controls stay inline. On phones, app.js shows the button and opens
+the sheet in the top layer as a manual popover. Fields keep their form
+owner. A filter rail marked `data-narrow="above"` stays inline while
+it stands beside the results.
+
+When a component also runs short of space on larger screens, add
+`data-sheet-fit` to the sheet. Use its parent as an inline-size
+container that stays in flow. Set `--sheet-compact: 1` on the sheet in
+the container query that changes the layout. The shared observer in
+app.js handles resizing and focus. Sheet styles live in style.css so
+they also work when phone.css is absent.
+
+Contract search groups Quick Hunts and specialty tabs inside the
+results pane. They fold together when the results switch to cards,
+including when the rail opens. Each filter button gets its own count
+from `data-sheet-count` on its sheet.
+
 JS adds the
 sheet's head and close button. Anything inside marked
 `.sheet-only` shows only in sheet mode, and a `.sheet-foot`
@@ -1862,8 +1879,8 @@ that restyles a kit piece.
   Sidebar width changes in one step to avoid repeated page layouts.
   The sub-nav (`.subnav`) docks under the top bar.
 - The page body shares the gutters' gradients without the stars.
-  Reserve backdrop filters for floating surfaces, the phone bar and
-  Home widgets over the sky.
+  Reserve backdrop filters for floating menus and Home widgets over
+  the sky. The phone navigation bar stays opaque.
 - In-page sticky bars park on `--l-top` (under the top bar and the
   sub-nav), never on a literal height.
 
@@ -1880,12 +1897,13 @@ that restyles a kit piece.
 
   | Token | For |
   | --- | --- |
-  | `--surface-page` | the page body |
+  | `--surface-page` | opaque base of the page and gutter lighting |
+  | `--page-sky` | the shared nebula softened with its own ground color, without stars |
   | `--surface-well` | set into a panel: a console's list, a picture's ground |
   | `--surface-inset` | the solid ground behind pinned content |
   | `--panel-fill` | solid fill for panels, consoles and tiles, tinted by the page color |
   | `--surface-directory` | the darker opaque directory alongside a console's main pane |
-  | `--input-bg` | a form field, a step under the panel or the list it is in |
+  | `--input-bg` | the inset field surface |
   | `--surface-raise` | what stands off a panel: a button |
   | `--row-alt` | a box on a panel; see-through, so a box inside that one is a step lighter again |
   | `--surface-pane`, `--surface-float` | drawers, bars, anything over content |
@@ -1914,9 +1932,12 @@ that restyles a kit piece.
   bottom bars), `--z-sheet` (a drawer), `--z-full` (full screen),
   `--z-modal`, `--z-palette` (quick jump). A plain number only orders the
   pieces inside one part.
-- Use `--panel-edge` around a panel, `--hairline` between rows,
-  `--glass-edge` around controls and `--flyout-edge` around floating
-  menus. Navigation labels use the text color. Menu group names
+- Use `--panel-edge` around containers, `--glass-edge` around controls
+  and `--flyout-edge` around floating menus. All three use the same
+  resting edge, mixed once from 3% of the theme's bright text color
+  in style.css. Keep row separators on `--hairline` and inset details
+  on `--box-edge`. Preserve visible focus, selection and status colors.
+  Navigation labels use the text color. Menu group names
   and links in content use `--gold`. Mark selection with the accent and a background.
   `TestLinesUseSharedColors` fails a border in a fixed gray.
 - Ground: `--ground` is the color of the
@@ -1941,7 +1962,7 @@ that restyles a kit piece.
   and text on a filled accent is `--on-accent`.
   Anything in the theme's color names `var(--accent)`,
   and a wash, edge or glow mixes it to strength with
-  `color-mix(in srgb, var(--accent) N%, transparent)`. Never a
+  `color-mix(in oklab, var(--accent) N%, transparent)`. Never a
   literal ember (`#ff6a1a`, `rgba(255, 106, 26, …)`): a scheme
   cannot reach it, so it stays orange on every scheme. bg.css
   re-tints only the few rules whose default is a lighter or darker
@@ -2112,25 +2133,92 @@ speak for themselves opens with them.
 
 ### Colors and themes
 
-Every color, size and gap a page uses is a token, so a theme changes the
-whole site without touching a page. To change one thing everywhere,
-change its token: the color, type and radius tokens are in style.css's
-`:root` block, the spacing and surface tokens in layout.css's.
+Dominion v4 is the default. Its id is the empty string and the browser
+omits `data-scheme`. The eight faction schemes use the same rules for
+surfaces, text, and controls. All CSS files below live in
+`internal/app/static/`.
 
-A theme is a set of values for `html[data-scheme="<id>"]`. To add one:
+| Change | Where to edit |
+| --- | --- |
+| Dominion palette | `style.css`, the block shared by `:root` and `.sw-default` |
+| Faction palette and picker preview | `bg.css`, the block shared by `html[data-scheme="<id>"]` and `.sw-<id>` |
+| Text, links, hover, and focus | Shared roles in `style.css` |
+| Surface depth, selection, and text on filled controls | `layout.css` |
+| Lighting, faction status colors, and vision overrides | `bg.css` |
 
-1. In bg.css, copy an existing theme's lines and change the values: the
-   one that starts with `--sch-hi`, the one with `--recycled`, and its
-   `.sw-<id>` swatch. `--sch-core` is the accent, and most of the site
-   follows from it.
-2. Add the id, display name and description to `themeSchemes` in
-   ui_theme.go. Signup, Settings, Home, account validation and the
-   first paint all use this list. The first entry is the default
-   theme with an empty id. The browser adopts the rendered choice.
-3. Check the profile card palette in internal/card/theme.go.
+Use OKLCH for palette inputs. `--sch-core` is the accent, `--sch-hi`
+the highlight and default link color, and `--sch-end` the deep end of
+the ramp. Set `--sch-gold` when links need a different color. The two
+sky colors are `--sch-ground` and `--sch-ground-2`. Set `--panel` for
+the surface base and `--text-bright`, `--muted`, and `--note` for ink.
+The picker reads the local palette directly so changing the active
+theme leaves every preview intact.
 
-`TestEveryThemeIsComplete` names the place you missed. Then look at the
-theme with both color vision modes on (Settings, Interface).
+Use Oklab for shared mixes. For example, `--surface-inset` mixes
+the panel and page colors. `--panel-fill` uses that result, and
+`--surface-directory` darkens it for the side pane. Change the shared
+mix to adjust depth across all schemes. A page consumes the resulting
+role, such as `var(--panel-fill)`. Keep the sRGB conversion on
+`--holo`, `--holo-hi`, and `--holo-lo` because the WebGL reader expects
+RGB channels.
+
+Define inputs and derived roles on the same root element. CSS resolves
+references before inheritance. The custom palette supplies
+the same inputs and keeps the shared roles in place. Keep profit,
+loss, and security colors independent of the accent. Charts use their
+own series tokens, some of which follow the scheme. Apply `data-vision`
+overrides last so a reader can change color vision mode without
+switching palettes.
+
+Use `--accent-text` for accent-colored text and `--on-accent` for a
+label on a filled control. If the label loses contrast on a gradient,
+adjust `--accent-light` for buttons and `--accent-blend` for selected
+tabs. Triglavian uses its red highlight for both.
+
+#### Accessibility and the Customizer
+
+The shared picker in `themepicker.html` uses the standard `data-tabs`
+behavior in Settings and Home. Choosing a preset disables the personal
+palette and retains its sliders. Reset clears the saved values. Contrast
+and color vision stay independent of that choice.
+
+`ui_theme.go` stores `contrast` and `custom` in the existing account
+theme. An empty custom string clears the palette. Otherwise, for example,
+`1,285,340,255,65` means enabled, accent hue, link hue, nebula hue
+(0–359 degrees each), then glow strength (0–100 percent). Keep the Go
+validator and `EveSynapsePalette` in `boot.js` in sync. Only bounded
+numbers reach CSS. The server renders `data-palette` and `data-contrast`.
+The bootstrap applies the palette before paint. Signed-out and demo
+visitors use browser storage. Older clients can omit both fields.
+
+`bg.css` derives the custom OKLCH hues and glow colors. The static
+`--page-wash` paints the same light behind the stars and inside the
+page. The page omits stars and uses `--sky-veil` to soften the glow.
+High contrast increases the veil, text brightness and edge opacity.
+Use `--input-bg` for fields.
+Dropdown lists need an opaque surface to hide the content behind them.
+
+Check the picker on a phone and desktop with a preset, a custom palette,
+both vision modes and high contrast. Reload after changing one option,
+then switch presets and re-enable the saved palette. Verify the starfield
+and Minimalistic modes too.
+
+#### Adding a faction scheme
+
+1. Add its id, name, and description to `themeSchemes` in
+   `internal/app/ui_theme.go`. Keep Dominion first. Signup, Settings,
+   Home, validation, and the first paint share this list.
+2. In `bg.css`, copy a paired palette and swatch rule, starting with
+   `--sch-hi`. Give both selectors the same id. Add the separate
+   status block starting with `--recycled`. Check the wordmark,
+   accent text, and fitting ring for any needed adjustments.
+3. Check the profile card colors in `internal/card/theme.go`. Cards
+   render outside the browser.
+4. Run `go test ./internal/app -run '^TestEveryThemeIsComplete$'`.
+   In Settings, Interface, switch between Dominion and the new scheme
+   with each color vision mode. Check the picker, text on panel fills,
+   both ends of selected controls, and the fitting hologram. Aim for
+   at least 4.5:1 for normal text. Check phone and desktop widths.
 
 ### The home grid
 

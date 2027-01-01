@@ -280,7 +280,7 @@ the page sideways. */
 .fit-chip.fit-imp { position: relative; display: flex; align-items: center; gap: 0.4rem; }
 .fit-imp-slot { flex: none; min-width: 1.4em; text-align: center; font-size: var(--fs-xs); color: var(--muted); }
 .fit-imp-input { flex: 1; min-width: 0; padding: 0.15rem 0.3rem; border: 1px solid transparent; border-radius: var(--r-sm); background: transparent; color: inherit; font: inherit; }
-.fit-imp-input:hover { border-color: var(--glass-edge); }
+.fit-imp-input:hover { border-color: var(--accent); }
 .fit-imp-input:focus { background-color: var(--input-bg); }
 .fit-imp-empty .fit-imp-input::placeholder { color: var(--muted); font-style: italic; }
 .fit-imp-warn { flex: none; font-size: var(--fs-2xs); color: var(--bad); }

@@ -805,7 +805,7 @@
   cursor: pointer;
   transition: opacity var(--t-quick), color var(--t-quick), border-color var(--t-quick);
 }
-.map-shot:hover, .map-shot:focus-visible { opacity: 1; color: var(--text-bright); border-color: var(--glass-edge); }
+.map-shot:hover, .map-shot:focus-visible { opacity: 1; color: var(--text-bright); border-color: var(--accent); }
 .map-shot:disabled { display: none; }
 /* The share button: the shot button's twin, just to its left. */
 .map-share {
@@ -826,7 +826,7 @@
   cursor: pointer;
   transition: opacity var(--t-quick), color var(--t-quick), border-color var(--t-quick);
 }
-.map-share:hover, .map-share:focus-visible { opacity: 1; color: var(--text-bright); border-color: var(--glass-edge); }
+.map-share:hover, .map-share:focus-visible { opacity: 1; color: var(--text-bright); border-color: var(--accent); }
 .map-share:disabled { display: none; }
 .map-shot.busy { opacity: 1; color: var(--accent); }
 .map-full-btn[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }

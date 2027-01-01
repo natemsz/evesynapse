@@ -292,7 +292,7 @@
   cursor: pointer;
   transition: opacity var(--t-quick) ease, box-shadow var(--t-quick) ease, border-color var(--t-quick) ease;
 }
-.cmap-node:is([data-cmap-node], [data-path]):not(.cmap-active):hover { box-shadow: 0 0 0 1px var(--glass-edge); }
+.cmap-node:is([data-cmap-node], [data-path]):not(.cmap-active):hover { box-shadow: 0 0 0 1px var(--accent); }
 .cmap-node.cmap-active { box-shadow: 0 0 0 2px var(--accent); }
 .cmap-focus .cmap-node:not(.cmap-active, .cmap-rel) { opacity: 0.28; }
 

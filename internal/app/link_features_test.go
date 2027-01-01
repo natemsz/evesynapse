@@ -559,7 +559,7 @@ func TestSignupThemeChooserStep(t *testing.T) {
 		"Dominion v4",
 		"Dark gray with orange, the standard look",
 		"Minmatar",
-		"Ember, the classic look",
+		"Burnt orange and copper",
 		`data-su-scheme=""`,
 		`data-su-scheme="minmatar"`,
 		`value="muted" checked`,

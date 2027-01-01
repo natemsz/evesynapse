@@ -293,14 +293,28 @@
   src: url('/static/fonts/inter-700.woff2') format('woff2');
 }
 
+/* Dominion supplies the palette when no scheme is selected. The picker
+   uses these same inputs even when another scheme is active. */
+:root, .sw-default {
+  --sch-hi: oklch(88.47% 0.118 82.9);
+  --sch-core: oklch(67.68% 0.1894 43.6);
+  --sch-end: oklch(58.25% 0.1966 34.4);
+  --sch-ground: oklch(16.11% 0.004 48.5);
+  --sch-ground-2: oklch(19.98% 0.0076 48.3);
+  --panel: oklch(17.74% 0.0044 264.5);
+  --text-bright: oklch(100% 0 0);
+  --muted: oklch(71.36% 0.0117 256.7);
+  --note: oklch(82.57% 0.0077 260.7);
+}
+
 :root {
   /* The ground of a star map (map.css, systemmap.css). A color scheme sets
      its two glow colors in bg.css. */
-  --map-glow-1: rgba(255, 106, 26, 0.08);
-  --map-glow-2: rgba(255, 184, 77, 0.05);
+  --map-glow-1: color-mix(in oklab, var(--sch-core) 8%, transparent);
+  --map-glow-2: color-mix(in oklab, var(--sch-hi) 5%, transparent);
   --map-space: radial-gradient(120% 90% at 30% 20%, var(--map-glow-1), transparent 55%),
     radial-gradient(90% 80% at 80% 85%, var(--map-glow-2), transparent 60%),
-    color-mix(in srgb, var(--sch-ground, #070504) 65%, #020203);
+    color-mix(in oklab, var(--sch-ground) 65%, #020203);
   /* What covers what: a menu or tip over its page, the bars, a phone
      sheet, a workbench or map in full screen, a modal, quick jump. */
   --z-pop: 60;
@@ -367,48 +381,49 @@
   --fw-num: 600;
   --fw-num-strong: 700;
   color-scheme: dark;
-  /* The text tones are variables so a scheme can re-tone them. */
-  --text: #e6e7e9;
-  --text-bright: #fff;
-  --accent: #f26619;
-  --gold: #ffd27a;
+  /* Pages consume roles. Palette inputs and their derived colors live
+     on the same element so changing the scheme recomputes both. */
+  --accent: var(--sch-core);
+  --accent-light: white;
+  --accent-blend: var(--gold);
+  --gold: var(--sch-gold, var(--sch-hi));
+  --text: color-mix(in oklab, var(--text-bright) 91%, var(--muted));
+  --muted-2: color-mix(in oklab, var(--muted) 82%, var(--text-bright));
   /* A skill at level V, the same gold in every scheme. */
   --level-v: #ffd27a;
-  --level-queued: color-mix(in srgb, var(--info) 35%, var(--track));
+  --level-queued: color-mix(in oklab, var(--info) 35%, var(--track));
   /* What a figure or a row says about itself, the same three
      everywhere: a gain, a loss, something to look at soon. */
-  --good: #2fbf9a;
-  --bad: #ef5350;
-  --warn: #f0b429;
-  --quiet-fill: color-mix(in srgb, var(--panel) 65%, transparent);
-  --focus-ring: color-mix(in srgb, var(--accent) 55%, var(--text-bright));
-  --muted: #9ea3aa;
-  --muted-2: #b4b8be;
-  --note: #c3c6cb;
+  --good: oklch(72.17% 0.1302 170.9);
+  --bad: oklch(65.39% 0.1926 25.1);
+  --warn: oklch(80.45% 0.1558 82.5);
+  --quiet-fill: color-mix(in oklab, var(--panel) 65%, transparent);
+  --focus-ring: color-mix(in oklab, var(--accent) 55%, var(--text-bright));
   /* Prose ink: explanatory text reads in a tone between the body
      text and muted, derived here so each theme mixes its own from
      its own text and muted values. */
-  --prose: color-mix(in srgb, var(--text) 55%, var(--muted));
+  --prose: color-mix(in oklab, var(--text) 55%, var(--muted));
   /* The Profit page's two own series: capital that came back, and
      sales whose cost is unverified. Profit kept is --good and value
      lost is --bad. Every scheme (bg.css) tunes all four, so they
      stay distinct at a glance in each. */
-  --recycled: #7d828a;
-  --unverified: #fb923c;
-  --panel: #101113;
-  --panel-head: rgba(16, 17, 19, 0.62);
+  --recycled: oklch(60.5% 0.0135 259.8);
+  --unverified: oklch(75.76% 0.159 55.9);
+  --panel-head: var(--row);
   /* Translucent surfaces over the sky, including Home widgets. */
-  --glass: color-mix(in srgb, var(--panel) 55%, transparent);
-  --glass-edge: color-mix(in srgb, var(--accent-text, var(--accent)) 19%, transparent);
+  --glass: color-mix(in oklab, var(--panel) 55%, transparent);
+  --panel-edge: color-mix(in oklab, var(--text-bright) 3%, transparent);
+  --glass-edge: var(--panel-edge);
+  --flyout-edge: var(--panel-edge);
   /* The inner-box recipe: inset boxes (.box, .band, inset
      summaries) paint the flat light tint in --row-alt and
      edge it with this faint neutral hairline, never a dark
      fill. One token pair restyles every inset box. */
-  --box-edge: color-mix(in srgb, var(--text-bright) 6%, transparent);
+  --box-edge: color-mix(in oklab, var(--text-bright) 6%, transparent);
   --glass-blur: 24px;
-  --row: rgba(14, 15, 17, 0.55);
+  --row: color-mix(in oklab, var(--surface-inset, var(--panel)) 55%, transparent);
   --row-alt: rgba(255, 255, 255, 0.03);
-  --row-hover: rgba(255, 255, 255, 0.045);
+  --row-hover: color-mix(in oklab, var(--accent) 9%, transparent);
   /* Where sticky in-page bars park: the top bar's bottom edge.
      Every sticky element offsets from this one token, so a layout
      that changes the bar (phone.css: the short-screen band lets it
@@ -461,7 +476,7 @@ body::before {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background-color: var(--sch-ground, #0f0d0c);
+  background-color: var(--sch-ground);
   background-repeat: no-repeat;
   background-position: center;
   background-size: cover;
@@ -480,8 +495,8 @@ a { color: var(--gold); text-decoration: none; }
    keeps the plain secondary tone while the header link
    above it takes the lighter shade. */
 a.sublink { color: var(--gold); }
-a:hover { color: color-mix(in srgb, var(--gold) 80%, #ffffff); text-decoration: underline; }
-a:active { color: color-mix(in srgb, var(--gold) 80%, #ffffff); }
+a:hover { color: color-mix(in oklab, var(--gold) 80%, #ffffff); text-decoration: underline; }
+a:active { color: color-mix(in oklab, var(--gold) 80%, #ffffff); }
 
 /* Skip link: the first tab stop jumps past the nav sidebar to the
    page. Visually hidden until focused. */
@@ -696,7 +711,7 @@ header a.navlink.active,
   flex: 1;
   min-width: 1.5rem;
   height: 1px;
-  background: linear-gradient(to right, color-mix(in srgb, currentColor 18%, transparent), transparent);
+  background: linear-gradient(to right, color-mix(in oklab, currentColor 18%, transparent), transparent);
 }
 .branch .menu .nav-group-label ~ a, .switcher-menu .nav-group-label ~ a { padding-left: 0.95rem; }
 .branch .menu .nav-group-label:first-child, .branch .menu .nav-flyout-head + .nav-group-label, .switcher-menu .nav-group-label:first-child { margin-top: 0; padding-top: 0.1rem; }
@@ -856,8 +871,8 @@ h3 + .tw > table, h3 + table {
   height: 1.25rem;
   padding: 0;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border: 1px solid color-mix(in oklab, var(--accent) 55%, transparent);
+  background: color-mix(in oklab, var(--accent) 8%, transparent);
   color: var(--accent);
   font-family: var(--font-body);
   font-size: var(--fs-2xs);
@@ -879,7 +894,7 @@ h3 + .tw > table, h3 + table {
 .info-tip:hover .info-tip-dot, .info-tip:focus-visible .info-tip-dot, .info-tip:focus-within .info-tip-dot {
   color: var(--text-bright);
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  background: color-mix(in oklab, var(--accent) 20%, transparent);
 }
 .info-tip { position: relative; display: inline-flex; vertical-align: middle; margin-left: 0.4rem; cursor: help; outline: none; }
 .info-tip-pop {
@@ -933,9 +948,9 @@ h3 + .tw > table, h3 + table {
   line-height: normal;
   color: var(--text-bright);
   background: linear-gradient(180deg,
-    color-mix(in srgb, var(--accent) 16%, color-mix(in srgb, #fff 8%, var(--surface-raise))),
-    color-mix(in srgb, var(--accent) 9%, var(--surface-raise)));
-  border: 1px solid color-mix(in srgb, var(--accent) 48%, transparent);
+    color-mix(in oklab, var(--accent) 16%, color-mix(in oklab, #fff 8%, var(--surface-raise))),
+    color-mix(in oklab, var(--accent) 9%, var(--surface-raise)));
+  border: 1px solid color-mix(in oklab, var(--accent) 48%, transparent);
   border-radius: var(--r-sm);
   cursor: pointer;
 }
@@ -960,23 +975,23 @@ h3 + .tw > table, h3 + table {
 }
 .btn:active:where(:not(:disabled, [aria-disabled="true"])),
 :where(button:not([class]), input[type="submit"]:not([class]), input[type="button"]:not([class])):active:not(:disabled, [aria-disabled="true"]) {
-  background: color-mix(in srgb, var(--accent) 9%, var(--surface-raise));
+  background: color-mix(in oklab, var(--accent) 9%, var(--surface-raise));
 }
 .btn.btn-main,
 .l-focus :is(.btn[type="submit"]:not(.btn-quiet, .btn-neutral, .btn-danger, .btn-discord, .small), button[type="submit"]:not([class])) {
-  background: linear-gradient(115deg, color-mix(in oklab, var(--accent) 88%, white), var(--accent));
+  background: linear-gradient(115deg, color-mix(in oklab, var(--accent) 88%, var(--accent-light)), var(--accent));
   border-color: transparent;
   color: var(--on-accent);
-  box-shadow: inset 0 1px color-mix(in oklab, var(--accent) 55%, white), 0 3px 14px color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: inset 0 1px color-mix(in oklab, var(--accent) 55%, white), 0 3px 14px color-mix(in oklab, var(--accent) 22%, transparent);
 }
 .btn.btn-main:hover:where(:not(:disabled, [aria-disabled="true"])),
 .l-focus :is(.btn[type="submit"]:not(.btn-quiet, .btn-neutral, .btn-danger, .btn-discord, .small), button[type="submit"]:not([class])):hover:where(:not(:disabled, [aria-disabled="true"])) {
-  background: color-mix(in oklab, var(--accent) 80%, white);
+  background: color-mix(in oklab, var(--accent) 80%, var(--accent-light));
   color: var(--on-accent);
 }
 .btn.btn-neutral {
-  background: linear-gradient(180deg, color-mix(in srgb, #fff 8%, var(--surface-raise)), var(--surface-raise));
-  border-color: color-mix(in srgb, var(--text) 18%, transparent);
+  background: linear-gradient(180deg, color-mix(in oklab, #fff 8%, var(--surface-raise)), var(--surface-raise));
+  border-color: color-mix(in oklab, var(--text) 18%, transparent);
 }
 .btn.btn-neutral:hover { border-color: var(--accent); }
 .btn:focus-visible, .modal-close:focus-visible, a:focus-visible,
@@ -988,15 +1003,15 @@ h3 + .tw > table, h3 + table {
 .btn.btn-danger {
   color: var(--text-bright);
   background: linear-gradient(180deg,
-    color-mix(in srgb, var(--bad) 26%, transparent),
-    color-mix(in srgb, var(--bad) 18%, transparent));
-  border-color: color-mix(in srgb, var(--bad) 55%, transparent);
+    color-mix(in oklab, var(--bad) 26%, transparent),
+    color-mix(in oklab, var(--bad) 18%, transparent));
+  border-color: color-mix(in oklab, var(--bad) 55%, transparent);
 }
 .btn.btn-danger:hover:not(:disabled, [aria-disabled="true"]) {
   background: linear-gradient(180deg,
-    color-mix(in srgb, var(--bad) 36%, transparent),
-    color-mix(in srgb, var(--bad) 26%, transparent));
-  border-color: color-mix(in srgb, var(--bad) 75%, transparent);
+    color-mix(in oklab, var(--bad) 36%, transparent),
+    color-mix(in oklab, var(--bad) 26%, transparent));
+  border-color: color-mix(in oklab, var(--bad) 75%, transparent);
   color: var(--text-bright);
 }
 .btn:disabled, .btn[aria-disabled="true"],
@@ -1008,10 +1023,10 @@ h3 + .tw > table, h3 + table {
 
 /* Native controls and text selections follow live scheme changes. */
 :root { accent-color: var(--accent); }
-::placeholder { color: color-mix(in srgb, var(--muted) 88%, transparent); opacity: 1; }
+::placeholder { color: color-mix(in oklab, var(--muted) 88%, transparent); opacity: 1; }
 ::selection {
   color: var(--text-bright);
-  background: color-mix(in srgb, var(--accent) 32%, var(--panel));
+  background: color-mix(in oklab, var(--accent) 32%, var(--panel));
 }
 
 /* --- tables --- */
@@ -1142,7 +1157,7 @@ tr[hidden] { display: none !important; }
 
 /* --- alerts --- */
 .err {
-  background: color-mix(in srgb, var(--bad) 16%, var(--panel));
+  background: color-mix(in oklab, var(--bad) 16%, var(--panel));
   border: 1px solid var(--bad);
   border-radius: var(--r-sm);
   color: var(--text-bright);
@@ -1151,7 +1166,7 @@ tr[hidden] { display: none !important; }
 }
 .ok,
 .notice {
-  background: color-mix(in srgb, var(--good) 14%, var(--quiet-fill));
+  background: color-mix(in oklab, var(--good) 14%, var(--quiet-fill));
   border: 1px solid var(--good);
   border-radius: var(--r-sm);
   color: var(--text-bright);
@@ -1232,7 +1247,7 @@ select option, select optgroup {
 input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="date"], [type="datetime-local"]):focus, select:focus, textarea:focus {
   border-color: var(--focus-ring);
   outline: 2px solid transparent;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 24%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 24%, transparent);
 }
 .searchwrap {
   position: relative;
@@ -1254,7 +1269,7 @@ input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="d
      behind the list, and any see-through paint lets the rows under
      it bleed into the names. */
   background: var(--panel);
-  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border: 1px solid color-mix(in oklab, var(--accent) 25%, transparent);
   border-radius: var(--r-md);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
 }
@@ -1316,7 +1331,7 @@ body:has(main .suggest:not([hidden])) main { position: relative; z-index: 5; }
   margin-inline-end: 0.15em;
   padding: 0.1em 0.4em;
   border-radius: var(--r-xs);
-  background: color-mix(in srgb, var(--sec) 22%, transparent);
+  background: color-mix(in oklab, var(--sec) 22%, transparent);
   color: color-mix(in oklab, var(--sec) 80%, white);
   /* The whole figure, minus sign included, in the numeral face's own
      font, so one set of metrics both draws it and centers it. */
@@ -1391,16 +1406,16 @@ input[type="search"], .searchwrap input[type="text"], input.charselector-input {
    accent edge on its first cell. A value that changed in place
    flashes, tinted by direction when it has one. */
 .is-live {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
   animation: live-in 1.6s ease-out;
 }
 tr.is-live > :first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .is-fading, tr.is-fading > :first-child { transition: background 1.5s ease, box-shadow 1.5s ease; }
-@keyframes live-in { from { background: color-mix(in srgb, var(--accent) 32%, transparent); } }
+@keyframes live-in { from { background: color-mix(in oklab, var(--accent) 32%, transparent); } }
 .live-changed { animation: live-flash 1.6s ease-out; }
 .live-changed[data-dir="up"] { --live-flash: var(--good); }
 .live-changed[data-dir="down"] { --live-flash: var(--bad); }
-@keyframes live-flash { from { background: color-mix(in srgb, var(--live-flash, var(--accent)) 30%, transparent); } }
+@keyframes live-flash { from { background: color-mix(in oklab, var(--live-flash, var(--accent)) 30%, transparent); } }
 @media (prefers-reduced-motion: reduce) {
   .is-live, .live-changed { animation: none; }
   .is-fading { transition: none; }
@@ -1467,7 +1482,7 @@ footer .hash-pop {
   overflow-wrap: anywhere;
   color: var(--text-bright);
   background: rgba(14, 11, 9, 0.82);
-  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border: 1px solid color-mix(in oklab, var(--accent) 25%, transparent);
   border-radius: var(--r-md);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
   -webkit-backdrop-filter: blur(20px) saturate(1.25);
@@ -1489,7 +1504,7 @@ footer .hash-pop {
   header a.navlink, .branch > summary { padding: 0.5rem 0.65rem; }
   .branch .menu, .switcher-menu { padding: 0.4rem; }
   .branch .menu a, .switcher-menu a { padding: 0.65rem 0.8rem; }
-  .branch[open] > summary { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+  .branch[open] > summary { background: color-mix(in oklab, var(--accent) 15%, transparent); }
   .searchwrap { width: calc(100vw - 9.5rem); }
   th, td { padding: 0.35rem 0.45rem; }
 }
@@ -1601,15 +1616,15 @@ footer .hash-pop {
   border-radius: var(--r-xs);
   background: var(--glass);
 }
-:is(.pl-tag, .ib-tag):is(.ok, .accent) { border-color: color-mix(in srgb, currentColor 45%, transparent); }
-:is(.pl-tag, .ib-tag).ok { background: color-mix(in srgb, var(--good) 14%, var(--panel)); }
+:is(.pl-tag, .ib-tag):is(.ok, .accent) { border-color: color-mix(in oklab, currentColor 45%, transparent); }
+:is(.pl-tag, .ib-tag).ok { background: color-mix(in oklab, var(--good) 14%, var(--panel)); }
 /* The box a badge stands in. It takes its line and its ground from the
    color of the word, so a kind sets its color and nothing else. */
 :is(.badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .prodline-chip, .asmbadge, .iw-state, .co-state, .cd-estbadge, .cd-struct-tag, .fit-chip-state, .pc-type, .cs-gchip, .cd-dealbadge, .fo-pill) {
   padding: 0.1em 0.5em;
-  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  border: 1px solid color-mix(in oklab, currentColor 40%, transparent);
   border-radius: var(--r-xs);
-  background: color-mix(in srgb, currentColor 9%, transparent);
+  background: color-mix(in oklab, currentColor 9%, transparent);
 }
 /* Label: names a field, a filter group, a legend or a chart. Column
    headers (thead th) are labels too, in their own brighter ink on
@@ -1758,10 +1773,10 @@ html.js [data-tabs]:not([data-tabs-param]):not([data-tabs-ready]) + [role="tabpa
 .cardbtn:hover, .cardbtn:focus-visible {
   color: var(--text-bright);
   border-color: var(--accent);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 40%, transparent);
+  box-shadow: 0 0 8px color-mix(in oklab, var(--accent) 40%, transparent);
   outline: none;
 }
-.cardremove:hover, .cardremove:focus-visible { border-color: var(--bad); box-shadow: 0 0 8px color-mix(in srgb, var(--bad) 50%, transparent); }
+.cardremove:hover, .cardremove:focus-visible { border-color: var(--bad); box-shadow: 0 0 8px color-mix(in oklab, var(--bad) 50%, transparent); }
 .cardsize[aria-expanded="true"] { color: var(--text-bright); border-color: var(--accent); }
 .draghandle {
   touch-action: none;
@@ -1798,7 +1813,7 @@ html.js [data-tabs]:not([data-tabs-param]):not([data-tabs-ready]) + [role="tabpa
   background: var(--surface-well);
   border: 1px solid var(--accent);
   border-radius: var(--r-sm);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55), 0 0 12px color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55), 0 0 12px color-mix(in oklab, var(--accent) 18%, transparent);
 }
 .sizepick[hidden] { display: none; }
 .sizepick .sizecell {
@@ -1815,13 +1830,13 @@ html.js [data-tabs]:not([data-tabs-param]):not([data-tabs-ready]) + [role="tabpa
   cursor: pointer;
   transition: background-color 90ms ease, border-color 90ms ease;
 }
-.sizepick .sizecell.on { background: color-mix(in srgb, var(--accent) 45%, transparent); border-color: var(--accent); }
+.sizepick .sizecell.on { background: color-mix(in oklab, var(--accent) 45%, transparent); border-color: var(--accent); }
 /* A size the widget has no form for: the picker offers no cell there. */
 .sizepick .sizecell.over { opacity: 0.25; cursor: not-allowed; }
 .sizepick .sizecell.refused { animation: cell-refuse 650ms ease-out; }
 @keyframes cell-refuse {
-  0%, 40% { background: color-mix(in srgb, var(--bad) 75%, transparent); border-color: var(--bad); }
-  20%, 60% { background: color-mix(in srgb, var(--bad) 25%, transparent); border-color: color-mix(in srgb, var(--bad) 55%, black); }
+  0%, 40% { background: color-mix(in oklab, var(--bad) 75%, transparent); border-color: var(--bad); }
+  20%, 60% { background: color-mix(in oklab, var(--bad) 25%, transparent); border-color: color-mix(in oklab, var(--bad) 55%, black); }
 }
 .cardgrip {
   position: absolute;
@@ -1851,24 +1866,24 @@ html.js [data-tabs]:not([data-tabs-param]):not([data-tabs-ready]) + [role="tabpa
   will-change: transform;
   background: var(--panel);
   border-color: var(--accent);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.7), 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 50%, transparent);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.7), 0 0 0 1px color-mix(in oklab, var(--accent) 35%, transparent), 0 0 18px color-mix(in oklab, var(--accent) 50%, transparent);
   opacity: 0.96;
 }
-.grid.home-grid > .card.dragging.landing { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5), 0 0 10px color-mix(in srgb, var(--accent) 35%, transparent); transition: box-shadow 200ms ease; }
+.grid.home-grid > .card.dragging.landing { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5), 0 0 10px color-mix(in oklab, var(--accent) 35%, transparent); transition: box-shadow 200ms ease; }
 /* The slot the card will drop into: a glowing ember fill. */
 .grid.home-grid > .drag-placeholder {
   background:
-    radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--accent) 20%, transparent), color-mix(in srgb, var(--accent) 6%, transparent) 70%),
+    radial-gradient(ellipse at 50% 40%, color-mix(in oklab, var(--accent) 20%, transparent), color-mix(in oklab, var(--accent) 6%, transparent) 70%),
     var(--surface-well);
-  border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent);
-  box-shadow: inset 0 0 26px color-mix(in srgb, var(--accent) 22%, transparent), 0 0 16px color-mix(in srgb, var(--accent) 28%, transparent);
+  border: 1px solid color-mix(in oklab, var(--accent) 70%, transparent);
+  box-shadow: inset 0 0 26px color-mix(in oklab, var(--accent) 22%, transparent), 0 0 16px color-mix(in oklab, var(--accent) 28%, transparent);
 }
 .grid.home-grid > .drag-placeholder::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: inset 0 0 40px color-mix(in srgb, var(--accent) 35%, transparent), 0 0 26px color-mix(in srgb, var(--accent) 40%, transparent);
+  box-shadow: inset 0 0 40px color-mix(in oklab, var(--accent) 35%, transparent), 0 0 26px color-mix(in oklab, var(--accent) 40%, transparent);
   opacity: 0;
   animation: slot-glow 1.6s ease-in-out infinite;
   pointer-events: none;
@@ -1913,7 +1928,7 @@ html.js [data-tabs]:not([data-tabs-param]):not([data-tabs-ready]) + [role="tabpa
 @keyframes slot-hold { to { background-size: 100% 100%; } }
 /* The card a drop would swap with, already in the dragged card's old
    place: its edge lit so the trade reads at a glance. */
-.grid.home-grid > .card.w-swap-with { border-color: var(--accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 30%, transparent); }
+.grid.home-grid > .card.w-swap-with { border-color: var(--accent); box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent) 45%, transparent), 0 0 14px color-mix(in oklab, var(--accent) 30%, transparent); }
 body.drag-active { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 body.resize-active { user-select: none; -webkit-user-select: none; cursor: nwse-resize; }
 /* The grip's frame: follows the pointer exactly while the widget
@@ -1925,8 +1940,8 @@ body.resize-active { user-select: none; -webkit-user-select: none; cursor: nwse-
   box-sizing: border-box;
   border: 1px dashed var(--accent);
   border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--accent) 6%, transparent);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in oklab, var(--accent) 6%, transparent);
+  box-shadow: 0 0 14px color-mix(in oklab, var(--accent) 35%, transparent);
 }
 .resize-frame-label {
   position: absolute;
@@ -1939,12 +1954,12 @@ body.resize-active { user-select: none; -webkit-user-select: none; cursor: nwse-
   color: var(--text-bright);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
 }
-.card.resizing { border-color: var(--accent); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 30%, transparent); }
+.card.resizing { border-color: var(--accent); box-shadow: 0 0 12px color-mix(in oklab, var(--accent) 30%, transparent); }
 /* A refused size: the module blinks red, then stands as it was. */
 .card.refused { animation: card-refuse 650ms ease-out; }
 @keyframes card-refuse {
-  0%, 40% { border-color: var(--bad); box-shadow: 0 0 16px color-mix(in srgb, var(--bad) 70%, transparent); }
-  20%, 60% { border-color: color-mix(in srgb, var(--bad) 55%, black); box-shadow: 0 0 6px color-mix(in srgb, var(--bad) 30%, transparent); }
+  0%, 40% { border-color: var(--bad); box-shadow: 0 0 16px color-mix(in oklab, var(--bad) 70%, transparent); }
+  20%, 60% { border-color: color-mix(in oklab, var(--bad) 55%, black); box-shadow: 0 0 6px color-mix(in oklab, var(--bad) 30%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) {
   .grid.home-grid > .drag-placeholder::after { animation: none; opacity: 0.6; }
@@ -2045,13 +2060,13 @@ dd, .kpi-v, .fit-gl > b, .fit-vcorner > b, .fit-win-fig, .fit-bar-nums, .fit-cou
 .kpi-v .iskhero.l4 { font-size: var(--fs-sm); }
 .kpi-sub { font-size: var(--fs-xs); color: var(--muted); }
 .kpi-bar { display: block; height: 4px; background: var(--track); border-radius: 2px; overflow: hidden; }
-.kpi-bar > span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--sch-end, #d63c14), var(--accent)); }
-.kpi-bar.warn { background: color-mix(in srgb, var(--bad) 45%, transparent); }
+.kpi-bar > span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--sch-end), var(--accent)); }
+.kpi-bar.warn { background: color-mix(in oklab, var(--bad) 45%, transparent); }
 /* The net-worth sparkline beside the trend arrow: accent line over
    a soft accent fill, shaped server-side from the daily samples. */
 .kpi-spark { display: block; width: 100%; height: 28px; margin-top: 0.25rem; }
 .kpi-spark-line { fill: none; stroke: var(--accent); stroke-width: 1.5; }
-.kpi-spark-area { fill: color-mix(in srgb, var(--accent) 18%, transparent); stroke: none; }
+.kpi-spark-area { fill: color-mix(in oklab, var(--accent) 18%, transparent); stroke: none; }
 
 /* Semantic color classes on the theme tokens (--recycled,
    --good, --bad, --unverified): one class paints an SVG mark
@@ -2133,8 +2148,8 @@ table.is-narrow .spark-hover[data-spark-fallback] { border-bottom: 1px dotted va
 @media (max-width: 75rem) {
   .grid.home-grid > .card[data-widget="briefing"] > h3:first-child { min-height: calc(3.3rem + 1px); }
 }
-.chip.sev-critical { border-color: color-mix(in srgb, var(--bad) 60%, transparent); }
-.chip.sev-warning { border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
+.chip.sev-critical { border-color: color-mix(in oklab, var(--bad) 60%, transparent); }
+.chip.sev-warning { border-color: color-mix(in oklab, var(--warn) 50%, transparent); }
 .chip.sev-critical.on { color: var(--bad); border-color: var(--bad); }
 /* One row only: the decks ride a horizontal pager (buttons or a
    swipe scroll to the next set) instead of wrapping into a wall.
@@ -2175,8 +2190,8 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
   min-width: min(100%, 22rem);
   max-width: calc((100% - 1.5rem) / 3);
   padding: 1rem 1.1rem;
-  background: color-mix(in srgb, var(--brief-tint, transparent) 30%, var(--row-alt));
-  border: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
+  background: color-mix(in oklab, var(--brief-tint, transparent) 30%, var(--row-alt));
+  border: 1px solid color-mix(in oklab, var(--accent) 16%, transparent);
   border-left: 3px solid var(--muted);
   border-radius: var(--r-md);
   font-size: var(--fs-md);
@@ -2210,16 +2225,16 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
 .brief-icon-calendar { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffa25e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='17' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 9h18'/></svg>"); }
 .brief-icon-market { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffa25e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m22 7-8.5 8.5-5-5L2 17'/><path d='M16 7h6v6'/></svg>"); }
 .brief-icon-link { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffa25e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/><path d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/></svg>"); }
-.brief-card.sev-critical { border-left-color: var(--bad); border-color: color-mix(in srgb, var(--bad) 35%, transparent); --sev-glow: var(--bad); --brief-tint: #50302e; }
+.brief-card.sev-critical { border-left-color: var(--bad); border-color: color-mix(in oklab, var(--bad) 35%, transparent); --sev-glow: var(--bad); --brief-tint: #50302e; }
 .brief-card.sev-warning { border-left-color: var(--warn); --sev-glow: var(--warn); --brief-tint: #52402a; }
-.brief-card.sev-info { border-left-color: var(--info); border-color: color-mix(in srgb, var(--info) 30%, transparent); --sev-glow: var(--info); --brief-tint: #2f3d48; }
+.brief-card.sev-info { border-left-color: var(--info); border-color: color-mix(in oklab, var(--info) 30%, transparent); --sev-glow: var(--info); --brief-tint: #2f3d48; }
 .home-grid:not(.home-custom) .brief-card {
-  background: linear-gradient(to top, color-mix(in srgb, var(--accent) 7%, transparent), transparent 40%),
+  background: linear-gradient(to top, color-mix(in oklab, var(--accent) 7%, transparent), transparent 40%),
     color-mix(in oklab, var(--brief-tint, var(--glass)) 30%, var(--glass));
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
 }
 .home-grid:not(.home-custom) .brief-card:is(:hover, :focus-within) {
-  box-shadow: 0 0 22px color-mix(in srgb, var(--sev-glow, var(--accent)) 55%, transparent), 0 6px 14px rgba(20, 8, 2, 0.55);
+  box-shadow: 0 0 22px color-mix(in oklab, var(--sev-glow, var(--accent)) 55%, transparent), 0 6px 14px rgba(20, 8, 2, 0.55);
 }
 
 /* Briefing decks: one deck per kind, one painted card per deck.
@@ -2250,7 +2265,7 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
    --brief-tint and border edge onto the deck as --brief-tint
    and --brief-edge whenever the face changes. */
 .brief-deck.has-stack { perspective: 900px; }
-.brief-deck.has-stack::before, .brief-deck.has-stack::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-md); border: 1px solid color-mix(in srgb, var(--brief-edge, color-mix(in srgb, var(--accent) 16%, transparent)) 35%, transparent); border-left: 3px solid var(--brief-edge, var(--muted)); background: color-mix(in srgb, var(--brief-tint, var(--panel)) 45%, var(--panel) 17%, transparent); pointer-events: none; }
+.brief-deck.has-stack::before, .brief-deck.has-stack::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-md); border: 1px solid color-mix(in oklab, var(--brief-edge, color-mix(in oklab, var(--accent) 16%, transparent)) 35%, transparent); border-left: 3px solid var(--brief-edge, var(--muted)); background: color-mix(in oklab, var(--brief-tint, var(--panel)) 45%, var(--panel) 17%, transparent); pointer-events: none; }
 .brief-deck.has-stack::before { transform: translate(5px, 5px); z-index: 2; }
 .brief-deck.has-stack::after { transform: translate(10px, 10px); z-index: 1; }
 .brief-flip-card.brief-off { display: none !important; }
@@ -2261,7 +2276,7 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
 .brief-deck .brief-head { margin-bottom: 0.15rem; }
 .brief-stack-title { font-family: var(--font-display); font-size: var(--fs-3xl); font-weight: var(--fw-display-strong); line-height: 1.05; letter-spacing: 0.01em; }
 .brief-deck .brief-count { border: 1px solid rgba(255, 255, 255, 0.14); border-radius: var(--r-xs); padding: 0.08rem 0.45rem; }
-.brief-row { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.55rem 0; border-top: 1px solid color-mix(in srgb, var(--brief-tint, transparent) 30%, rgba(255, 255, 255, 0.05)); }
+.brief-row { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.55rem 0; border-top: 1px solid color-mix(in oklab, var(--brief-tint, transparent) 30%, rgba(255, 255, 255, 0.05)); }
 .brief-cards .brief-row:first-of-type { border-top: none; }
 .brief-row-main { flex: 1 1 auto; min-width: 0; }
 .brief-row .brief-title { font-size: var(--fs-lg); margin: 0 0 0.12rem; }
@@ -2279,9 +2294,9 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
    severity color over a warm under-shadow. The colors ride the
    severity variables, so faction themes follow. */
 .brief-card:hover, .brief-card:focus-within {
-  border-color: color-mix(in srgb, var(--sev-glow, var(--accent)) 60%, transparent);
+  border-color: color-mix(in oklab, var(--sev-glow, var(--accent)) 60%, transparent);
   transform: translateY(-2px);
-  box-shadow: 0 0 22px color-mix(in srgb, var(--sev-glow, var(--accent)) 55%, transparent),
+  box-shadow: 0 0 22px color-mix(in oklab, var(--sev-glow, var(--accent)) 55%, transparent),
     0 6px 14px rgba(20, 8, 2, 0.55);
 }
 /* The critical card breathes: a slow halo pulse in its severity
@@ -2316,11 +2331,11 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
   background-repeat: no-repeat;
   background-size: contain;
 }
-.brief-card.sev-critical .sev { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); background: color-mix(in srgb, var(--bad) 12%, transparent); }
+.brief-card.sev-critical .sev { color: var(--bad); border-color: color-mix(in oklab, var(--bad) 45%, transparent); background: color-mix(in oklab, var(--bad) 12%, transparent); }
 .brief-card.sev-critical .sev::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff9a9a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.86 2h8.28L22 7.86v8.28L16.14 22H7.86L2 16.14V7.86z'/%3E%3Cpath d='M12 8v4'/%3E%3Cpath d='M12 16h.01'/%3E%3C/svg%3E"); }
-.brief-card.sev-warning .sev { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 30%, transparent); background: color-mix(in srgb, var(--warn) 10%, transparent); }
+.brief-card.sev-warning .sev { color: var(--warn); border-color: color-mix(in oklab, var(--warn) 30%, transparent); background: color-mix(in oklab, var(--warn) 10%, transparent); }
 .brief-card.sev-warning .sev::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff9d42' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E"); }
-.brief-card.sev-info .sev { color: var(--info-ink); border-color: color-mix(in srgb, var(--info) 35%, transparent); background: color-mix(in srgb, var(--info) 9%, transparent); }
+.brief-card.sev-info .sev { color: var(--info-ink); border-color: color-mix(in oklab, var(--info) 35%, transparent); background: color-mix(in oklab, var(--info) 9%, transparent); }
 .brief-card.sev-info .sev::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239adcff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E"); }
 .brief-card.brief-off { display: none; }
 
@@ -2402,12 +2417,12 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
 .card[data-widget="prodline"] .prodline-main { flex: 1; min-width: 0; }
 .card[data-widget="prodline"] .prodline-top { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .card[data-widget="prodline"] .prodline-chip { white-space: nowrap; }
-.card[data-widget="prodline"] .prodline-due { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.card[data-widget="prodline"] .prodline-restart { color: var(--bad); border-color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, var(--panel)); }
-.card[data-widget="prodline"] .prodline-healthy { color: var(--good); border-color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); }
+.card[data-widget="prodline"] .prodline-due { color: var(--accent); border-color: var(--accent); background: color-mix(in oklab, var(--accent) 12%, transparent); }
+.card[data-widget="prodline"] .prodline-restart { color: var(--bad); border-color: var(--bad); background: color-mix(in oklab, var(--bad) 14%, var(--panel)); }
+.card[data-widget="prodline"] .prodline-healthy { color: var(--good); border-color: var(--good); background: color-mix(in oklab, var(--good) 12%, transparent); }
 .card[data-widget="prodline"] .prodline-meter { max-width: none; height: 6px; margin-top: 0.35rem; border-radius: var(--r-xs); overflow: hidden; }
 .card[data-widget="prodline"] .prodline-meter > span { height: 6px; }
-.card[data-widget="prodline"] .prodline-meter-healthy > span { background: linear-gradient(90deg, color-mix(in srgb, var(--good) 45%, #0b2921), var(--good)); }
+.card[data-widget="prodline"] .prodline-meter-healthy > span { background: linear-gradient(90deg, color-mix(in oklab, var(--good) 45%, #0b2921), var(--good)); }
 .card[data-widget="prodline"] .prodline-barlabel { font-size: var(--fs-xs); color: var(--muted-2); margin-top: 0.15rem; }
 .card[data-widget="prodline"] .prodline-runner { display: block; margin-top: 0.1rem; }
 .card[data-widget="prodline"] .prodline-buy, .card[data-widget="prodline"] .prodline-missing { list-style: none; margin: 0.2rem 0 0; padding: 0; }
@@ -2457,7 +2472,7 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
 .pie-s4 { fill: var(--pie-4); background: var(--pie-4); }
 .pie-s5 { fill: var(--pie-5); background: var(--pie-5); }
 /* The profit waterfall, on the Profit page and in its Home widget. */
-.pf-hatch-bg { fill: color-mix(in srgb, var(--unverified) 7%, transparent); }
+.pf-hatch-bg { fill: color-mix(in oklab, var(--unverified) 7%, transparent); }
 .pf-hatch-line { stroke: var(--unverified); stroke-opacity: 0.5; stroke-width: 1.4; }
 .pf-axis-x { position: relative; height: 1.15rem; margin-top: 0.15rem; }
 .pf-axis-x span { position: absolute; top: 0; font-size: var(--fs-2xs); color: var(--muted); white-space: nowrap; }
@@ -2467,7 +2482,7 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
    the steps stay in the recycled family next to its pure tone
    on the COGS step. */
 .pf-wf-gross { fill: var(--text); background: var(--text); }
-.pf-wf-industry { fill: color-mix(in srgb, var(--recycled) 55%, var(--note)); background: color-mix(in srgb, var(--recycled) 55%, var(--note)); }
+.pf-wf-industry { fill: color-mix(in oklab, var(--recycled) 55%, var(--note)); background: color-mix(in oklab, var(--recycled) 55%, var(--note)); }
 .pf-wf-conn { stroke: var(--muted); stroke-opacity: 0.6; stroke-width: 1; stroke-dasharray: 4 3; fill: none; vector-effect: non-scaling-stroke; }
 /* The steps' names, each centered under its bar, on two lines where
    the bars stand close. */
@@ -2543,8 +2558,8 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
 @container (min-width: 821px) {
   .pchart svg:not([data-text-scaled]) text { font-size: var(--fs-2xs); }
 }
-.chart-gridline { stroke: color-mix(in srgb, var(--text) 14%, transparent); stroke-width: 1; }
-.volume-gridline { stroke: color-mix(in srgb, var(--text) 10%, transparent); stroke-dasharray: 3 3; }
+.chart-gridline { stroke: color-mix(in oklab, var(--text) 14%, transparent); stroke-width: 1; }
+.volume-gridline { stroke: color-mix(in oklab, var(--text) 10%, transparent); stroke-dasharray: 3 3; }
 /* An axis label sits on its gridline and knocks the line out behind
    it: the outline is wide enough to close the gaps between glyphs,
    so the line never reads as a strike through the figure. */
@@ -2659,9 +2674,9 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
 :is(.esi-pill, .status-dot):is(.esi-limited, .esi-degraded, .is-limited, .is-degraded) { --st: var(--warn); }
 :is(.esi-pill, .status-dot):is(.esi-down, .is-down) { --st: var(--bad); }
 :is(.esi-pill, .status-dot):is(.esi-ours-lagging, .esi-ours-down, .is-ours-lagging, .is-ours-down) { --st: var(--ours); }
-.esi-pill { border-color: color-mix(in srgb, var(--st) 40%, transparent); }
-.esi-pill:is(.esi-down, .esi-ours-down) { background: color-mix(in srgb, var(--st) 18%, var(--panel)); }
-.esi-pill .esi-dot { background: var(--st); box-shadow: 0 0 6px color-mix(in srgb, var(--st) 80%, transparent); }
+.esi-pill { border-color: color-mix(in oklab, var(--st) 40%, transparent); }
+.esi-pill:is(.esi-down, .esi-ours-down) { background: color-mix(in oklab, var(--st) 18%, var(--panel)); }
+.esi-pill .esi-dot { background: var(--st); box-shadow: 0 0 6px color-mix(in oklab, var(--st) 80%, transparent); }
 .esi-pill .esi-label { color: var(--st); }
 .esi-ok .esi-dot::after, #status-open .status-dot.is-ok::after { animation: esi-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite; }
 .esi-down .esi-dot::after, #status-open .status-dot.is-down::after { animation: esi-ping 1.1s cubic-bezier(0, 0, 0.2, 1) infinite; }
@@ -2675,7 +2690,7 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
    button's tooltip and the freshness modal behind it carry the
    words. */
 .status-dot { display: inline-block; flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--st); vertical-align: middle; }
-.status-dot:not(.is-pending) { box-shadow: 0 0 8px color-mix(in srgb, var(--st) 88%, transparent); }
+.status-dot:not(.is-pending) { box-shadow: 0 0 8px color-mix(in oklab, var(--st) 88%, transparent); }
 
 /* The sidebar status dot carries the ESI pill's ping ring, as on
    the overview pill: same keyframes, same cadence per state. */
@@ -2771,13 +2786,12 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
 }
 :is(.home-bar, .page-body:has(.home-grid)) .btn.btn-quiet {
   background: var(--quiet-fill);
-  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
   -webkit-backdrop-filter: blur(10px) saturate(1.2);
   backdrop-filter: blur(10px) saturate(1.2);
 }
 :is(.home-bar, .page-body:has(.home-grid)) .btn.btn-quiet:hover:where(:not(:disabled, [aria-disabled="true"])) {
   background: linear-gradient(var(--row-hover), var(--row-hover)), var(--quiet-fill);
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  border-color: color-mix(in oklab, var(--accent) 55%, transparent);
   color: var(--text-bright);
 }
 .btn-quiet .glyph { width: 16px; height: 16px; vertical-align: -3px; margin-right: 0.35rem; }
@@ -2846,7 +2860,7 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
   position: fixed;
   inset: 0;
   z-index: var(--z-modal);
-  background: color-mix(in srgb, var(--surface-page) 62%, transparent);
+  background: color-mix(in oklab, var(--surface-page) 62%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2893,7 +2907,7 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
      backdrop's blur and painted pixelated, and a dark high-alpha
      box-shadow shows its blur's edge as a hard halo; at low alpha
      there is no edge to see. */
-  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.55), 0 0 22px color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.55), 0 0 22px color-mix(in oklab, var(--accent) 14%, transparent);
   width: min(34rem, 100%);
   max-height: 82vh;
   overflow-y: auto;
@@ -3054,8 +3068,8 @@ html[data-nav="hidden"] body { grid-template-columns: 0 minmax(0, 1fr); }
   min-width: 0;
   /* The translucent hairline sits over the rail itself, not the
      page wallpaper: the edge reads the same on Home and interiors. */
-  background: linear-gradient(var(--panel), var(--surface-page)) border-box;
-  border-right: 1px solid var(--hairline);
+  background: linear-gradient(var(--surface-inset), var(--surface-page)) border-box;
+  border-right: 1px solid var(--panel-edge);
 }
 html[data-nav="hidden"] .sidebar {
   visibility: hidden;
@@ -3130,12 +3144,12 @@ html.js[data-nav="hidden"] .nav-reopen { display: inline-flex; }
 .nav-expand-btn[aria-expanded="true"] .expand-icon-minus { display: block; }
 #nav-collapse .nav-control-svg { transition: transform var(--t-quick) ease; }
 html[data-nav="rail"] #nav-collapse .nav-control-svg { transform: scaleX(-1); }
-.nav-reopen:hover { color: var(--text-bright); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.nav-reopen:hover { color: var(--text-bright); background: color-mix(in oklab, var(--accent) 14%, transparent); }
 .nav-state-btn:hover,
 .nav-drawer-close:hover,
 .nav-expand-btn:hover {
   color: var(--text-bright);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
   border-color: transparent;
 }
 .sidenav {
@@ -3296,7 +3310,7 @@ html[data-nav="rail"] .sidebar .branch > summary {
     transform: translateY(-50%);
     padding: 0.35rem 0.7rem;
     border-radius: var(--r-sm);
-    background: color-mix(in srgb, var(--panel) 95%, transparent);
+    background: color-mix(in oklab, var(--panel) 95%, transparent);
     border: 1px solid var(--flyout-edge);
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
     color: var(--text-bright);
@@ -3382,7 +3396,7 @@ html[data-nav="rail"] .sidebar .branch.sidebar-settings .menu { top: auto; botto
 @media (min-width: 861px) {
   html[data-nav="rail"] .sidebar .branch:not([open]) > .menu { display: none; }
   html[data-nav="rail"] .sidebar .branch[open]:not(.active) > summary {
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    background: color-mix(in oklab, var(--accent) 14%, transparent);
     box-shadow: none;
   }
 }
@@ -3516,7 +3530,7 @@ html[data-nav="rail"] { --nav-axis: calc(2.5rem - 0.5px); }
 }
 /* The phone-bar hamburger has no resting box, like the sidebar glyph
    controls. */
-.nav-hamburger:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.nav-hamburger:hover { background: color-mix(in oklab, var(--accent) 14%, transparent); }
 .topsearch { flex: 0 1 28rem; min-width: 0; margin-left: 0; }
 .searchwrap.topsearch-wrap { flex: 1 1 auto; width: 100%; }
 .nav-hamburger:focus-visible,
@@ -3537,7 +3551,7 @@ html[data-nav="rail"] { --nav-axis: calc(2.5rem - 0.5px); }
    danger tint, restated per cell like tr.yours so the pinned first
    column in .tw shows it too. The key swatch above the table uses
    the same tint. */
-tbody tr.order-beaten td { background: color-mix(in srgb, var(--bad) 10%, transparent); }
+tbody tr.order-beaten td { background: color-mix(in oklab, var(--bad) 10%, transparent); }
 @supports not ((-webkit-background-clip: text) or (background-clip: text)) {
   .wordmark {
     background: none;
@@ -3965,7 +3979,7 @@ input.charselector-input {
   overflow-y: auto;
   /* Solid like .suggest: it floats over the page's text. */
   background: var(--panel);
-  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border: 1px solid color-mix(in oklab, var(--accent) 25%, transparent);
   border-radius: var(--r-md);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
 }
@@ -3993,11 +4007,11 @@ input.charselector-input {
   text-decoration: none;
 }
 .charselector-option:focus-visible {
-  outline: 1px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  outline: 1px solid color-mix(in oklab, var(--accent) 65%, transparent);
   outline-offset: -1px;
 }
 .charselector-option.active {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
   color: var(--gold);
 }
 .charselector-option[hidden] { display: none; }
@@ -4101,11 +4115,11 @@ select:not([multiple]):not([size]) {
    Content-Security-Policy allows no style="…"; per-row numbers ride
    geo classes (geo.css). */
 form.inline-form { display: inline; }
-.meter { background: color-mix(in srgb, var(--panel) 80%, var(--accent) 20%); height: 8px; max-width: 420px; }
+.meter { background: color-mix(in oklab, var(--panel) 80%, var(--accent) 20%); height: 8px; max-width: 420px; }
 .meter > span {
   display: block;
   height: 8px;
-  background: linear-gradient(90deg, var(--gold), var(--accent) 55%, var(--sch-end, var(--accent)));
+  background: linear-gradient(90deg, var(--gold), var(--accent) 55%, var(--sch-end));
 }
 
 /* left: 0 keeps the hidden box at its containing block's start: left
@@ -4136,8 +4150,8 @@ form.inline-form { display: inline; }
   border-radius: var(--r-sm);
 }
 .notify > summary::-webkit-details-marker { display: none; }
-.notify > summary:hover, .notify[open] > summary { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.notify > summary:focus-visible { outline: none; box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent); }
+.notify > summary:hover, .notify[open] > summary { background: color-mix(in oklab, var(--accent) 12%, transparent); }
+.notify > summary:focus-visible { outline: none; box-shadow: 0 0 8px color-mix(in oklab, var(--accent) 55%, transparent); }
 .notify-icon { width: 1.3rem; height: 1.3rem; opacity: 0.5; }
 .notify.has-unread .notify-icon { opacity: 1; }
 .notify-dot { fill: var(--bad); }
@@ -4449,7 +4463,7 @@ table.notify-settings.is-narrow td:has(> .checkselector) { grid-column: 1 / -1; 
   padding: 0.5rem 0.75rem;
   color: var(--text);
   background: var(--input-bg);
-  border: 1px solid var(--box-edge);
+  border: 1px solid var(--glass-edge);
   border-radius: var(--r-sm);
   font: inherit; text-align: left;
   cursor: pointer;
@@ -4459,7 +4473,7 @@ table.notify-settings.is-narrow td:has(> .checkselector) { grid-column: 1 / -1; 
 .checkselector-sum { flex: 1 1 auto; min-width: 0; }
 .checkselector-chev {
   flex: none; width: 1.1rem; height: 1.1rem;
-  color: color-mix(in srgb, var(--text) 55%, transparent);
+  color: color-mix(in oklab, var(--text) 55%, transparent);
 }
 .as-sheet.open .checkselector-search { display: block; width: 100%; margin: 0 0 0.5rem; }
 .as-sheet.open .checkselector-search[hidden] { display: none; }
@@ -4599,12 +4613,12 @@ thead th {
   color: var(--text-bright);
 }
 :is(input:not([type]), input[type="text"], input[type="search"], input[type="number"], input[type="url"], select, textarea):hover:where(:not(:focus, :disabled)) {
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  border-color: color-mix(in oklab, var(--accent) 55%, transparent);
 }
 
 /* Top search results: the suggestion rows glow (kind headers and
    the empty row stay plain). */
-.suggest li:not(.sug-kind):not(.sug-empty):hover, .suggest li.sel { background: color-mix(in srgb, var(--accent) 13%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text-bright); }
+.suggest li:not(.sug-kind):not(.sug-empty):hover, .suggest li.sel { background: color-mix(in oklab, var(--accent) 13%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 45%, transparent), 0 0 14px color-mix(in oklab, var(--accent) 18%, transparent); color: var(--text-bright); }
 
 /* --- Touch targets -------------------------------------------------------
    On coarse pointers (phones, tablets) the shared small controls
@@ -4717,7 +4731,7 @@ thead th {
   content: "";
   width: 2.25rem; height: 0.24rem;
   border-radius: 999px;
-  background: var(--glass-edge);
+  background: var(--muted);
 }
 :is(.as-sheet.open, [popover].as-sheet:popover-open) > .sheet-head h2 { margin: 0; font-size: var(--fs-lg); }
 .sheet-close {
@@ -4960,7 +4974,7 @@ html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none
     position: absolute; top: 0.4rem; left: 50%;
     width: 2.25rem; height: 0.25rem; margin-left: -1.125rem;
     border-radius: 1rem;
-    background: color-mix(in srgb, var(--text) 30%, transparent);
+    background: color-mix(in oklab, var(--text) 30%, transparent);
   }
   .phone-sheet-head h2 {
     grid-column: 2;
@@ -5065,7 +5079,7 @@ html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none
   .phone-sheet-chev {
     flex: none; margin-left: auto;
     width: 1.1rem; height: 1.1rem;
-    color: color-mix(in srgb, var(--text) 55%, transparent);
+    color: color-mix(in oklab, var(--text) 55%, transparent);
   }
   .phone-sheet-signout { color: var(--bad); }
   /* The signed-in pilot heads the root: portrait, name, and the
@@ -5129,8 +5143,8 @@ html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none
   align-items: center;
   gap: 0.6rem;
   padding: 0.5rem 0.5rem 0.5rem 0.8rem;
-  background: color-mix(in srgb, var(--gn-c) 13%, transparent);
-  border: 1px solid color-mix(in srgb, var(--gn-c) 45%, transparent);
+  background: color-mix(in oklab, var(--gn-c) 13%, transparent);
+  border: 1px solid color-mix(in oklab, var(--gn-c) 45%, transparent);
   border-left: 3px solid var(--gn-c);
   border-radius: var(--r-sm);
   color: var(--text-bright);
@@ -5239,7 +5253,7 @@ button.gn-title:hover .gn-more, button.gn-title:focus-visible .gn-more { color: 
   border-color: var(--accent);
   outline: 2px solid transparent;
   outline-offset: 2px;
-  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent);
+  box-shadow: 0 0 8px color-mix(in oklab, var(--accent) 35%, transparent);
 }
 .asset-scope-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .asset-scope-panel { min-width: min(17rem, 85vw); padding: 0.4rem; }
@@ -5347,7 +5361,7 @@ html[data-vision="blueyellow"] .pip-t2 { background: #6b5280; color: #f5ecff; }
 
 /* The inspector's estimate bar: the headline value of the
    selection in a tinted band, with its action riding the right. */
-.estbar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0.8rem 0 0.2rem; padding: 0.55rem 0.7rem; border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.estbar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0.8rem 0 0.2rem; padding: 0.55rem 0.7rem; border: 1px solid color-mix(in oklab, var(--accent) 30%, transparent); border-radius: var(--r-sm); background: color-mix(in oklab, var(--accent) 9%, transparent); }
 .estbar form { margin: 0; }
 .estbar-l { display: flex; flex-direction: column; gap: 0.05rem; min-width: 0; }
 .estbar-lab { font-family: var(--font-display); font-synthesis-weight: none; color: var(--muted-2); font-size: var(--fs-2xs); font-weight: var(--fw-display); letter-spacing: 0.08em; text-transform: uppercase; }
@@ -5413,15 +5427,14 @@ html:is(.fit-full-open, .map-full-open) { overflow: hidden; scrollbar-gutter: au
 /* Header menus move to body. The sidebar blurs on its own layer
    so rail menus can sample the page behind them. */
 :root {
-  --flyout-bg: color-mix(in srgb, var(--panel) 55%, transparent);
-  --flyout-edge: color-mix(in srgb, var(--text-bright) 5%, transparent);
+  --flyout-bg: color-mix(in oklab, var(--panel) 55%, transparent);
   --flyout-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
   --flyout-frost: blur(30px) saturate(1.45);
 }
 /* Dominion is neutral charcoal; only explicit schemes tint the
    glass with their accent. The default's orange is for actions. */
 html[data-scheme] {
-  --flyout-bg: color-mix(in srgb, color-mix(in srgb, var(--panel) 90%, var(--accent)) 55%, transparent);
+  --flyout-bg: color-mix(in oklab, color-mix(in oklab, var(--panel) 90%, var(--accent)) 55%, transparent);
 }
 .switcher .menu, .switcher-menu, .notify-menu, .notify-prompt {
   background: var(--flyout-bg);
@@ -5579,7 +5592,7 @@ html.js .notify-prompt.is-open { opacity: 1; transform: none; }
   font-size: var(--fs-xs);
   line-height: 1.35;
   max-width: 17.5rem;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6), 0 0 12px color-mix(in srgb, var(--ring) 25%, transparent);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6), 0 0 12px color-mix(in oklab, var(--ring) 25%, transparent);
 }
 .fit-tip-name { font-weight: 600; color: var(--text); margin-bottom: 0.15rem; }
 .fit-tip-sub { color: var(--muted); font-size: var(--fs-xs); }
@@ -5594,7 +5607,7 @@ html.js .notify-prompt.is-open { opacity: 1; transform: none; }
   fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round;
   color: var(--k, var(--muted));
 }
-[class*=" k-"] > .fit-tip-v:not(.good):not(.bad):not([class*="res-"]) { color: color-mix(in srgb, var(--k) 70%, var(--text)); }
+[class*=" k-"] > .fit-tip-v:not(.good):not(.bad):not([class*="res-"]) { color: color-mix(in oklab, var(--k) 70%, var(--text)); }
 .fit-tip-res { display: grid; grid-template-columns: 0.95rem 3.4rem repeat(4, minmax(2.2rem, 1fr)); align-items: center; gap: 0 0.3rem; font-size: var(--fs-xs); margin: 0.05rem 0; }
 .fit-tip-rc {
   position: relative; overflow: hidden; text-align: center; border-radius: var(--r-xs);

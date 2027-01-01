@@ -466,6 +466,8 @@ func (app *Application) applyAccountThemeWith(ctx context.Context, shell *module
 				shell.ThemeBackdrop = prefs.Backdrop
 				shell.ThemeVision = prefs.Vision
 				shell.ThemeStarsOnly = prefs.StarsOnly
+				shell.ThemeContrast = prefs.Contrast
+				shell.ThemeCustom = prefs.Custom
 			}
 		}
 	}
@@ -485,6 +487,8 @@ func (app *Application) applyAccountTheme(ctx context.Context, shell *module.She
 				shell.ThemeBackdrop = prefs.Backdrop
 				shell.ThemeVision = prefs.Vision
 				shell.ThemeStarsOnly = prefs.StarsOnly
+				shell.ThemeContrast = prefs.Contrast
+				shell.ThemeCustom = prefs.Custom
 			}
 		}
 	}

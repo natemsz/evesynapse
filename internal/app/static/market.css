@@ -204,6 +204,7 @@
 
 /* Tier 2: Order Book Explorer */
 .mkt-explorer {
+  container: book / inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -250,18 +251,25 @@
 
 .mkt-book-split {
   --l-min: 64rem;
-  gap: var(--space-4);
+  position: relative;
+  gap: calc(2 * var(--space-4));
   align-items: flex-start;
+}
+/* Only draw the divider while the switcher has both books side by side. */
+@container book (width >= 64rem) {
+  .mkt-book-split::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 50%;
+    width: 1px;
+    background: var(--panel-edge);
+  }
 }
 .mkt-book-pane {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.55rem;
   min-width: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-sm);
-  background: var(--row-alt);
 }
 .mkt-pane-head {
   display: flex;
@@ -323,33 +331,27 @@
 .mkt-book-foot > p {
   margin: 0;
 }
-/* The order book panes scroll on their own: script sizes each
-   box to its header plus ten entries (market.js), and the rest
-   scrolls under the same thin bar the market tree uses, so sells
-   and buys move independently. */
+/* Each book scrolls independently. market.js leaves part of the next
+   order visible when more than ten orders match the filters. */
 .mkt-book-pane > .tw {
+  --ground: color-mix(in oklab, var(--text-bright) 2.4%, var(--panel-fill));
+  border-radius: 0;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--muted) transparent;
 }
-/* Every row stands two lines tall, wrapped or not: with uniform
-   rows ten entries always fill the same height on both sides,
-   and the script's lock lands on the same count everywhere. */
+/* The scroll box ends at the last order. A trailing table margin
+   would signal more rows even when all of them are visible. */
+.mkt-book-pane > .tw > .mkt-book-table { margin-bottom: 0; }
+/* Reserve two lines for each row to keep both sides aligned. */
 .mkt-book-table tbody tr { height: 3.4rem; }
-/* The book header rides the top of its own scroll box, in the
-   same opaque panel the sticky first column uses, so rows slide
-   under it instead of through the text. */
-.mkt-book-table thead th {
+.mkt-book-table tbody tr:last-child td { border-bottom: 0; }
+/* The entire sticky header sits flush with the surrounding panel. */
+.tw .mkt-book-table thead th {
   position: sticky;
   top: 0;
   z-index: 3;
-  background: var(--panel);
+  background: var(--panel-fill);
 }
 .mkt-book-table thead th:first-child { z-index: 4; }
-.mkt-book-pane > .tw::-webkit-scrollbar { width: 0.45rem; height: 0.45rem; }
-.mkt-book-pane > .tw::-webkit-scrollbar-track { background: transparent; }
-.mkt-book-pane > .tw::-webkit-scrollbar-thumb { background: var(--muted); border-radius: var(--r-xs); }
-.mkt-book-pane > .tw::-webkit-scrollbar-thumb:hover { background: var(--accent); }
 
 /* Tier 3: History Charts + Regional Hub Comparison & Stats */
 .mkt-lower-grid {
@@ -405,9 +407,6 @@
   .mkt-head > .mkt-region-pick {
     flex-basis: 100%;
     width: 100%;
-  }
-  .mkt-book-pane {
-    padding: var(--space-2);
   }
   .mkt-col-vs {
     display: none;

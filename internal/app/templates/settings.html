@@ -85,8 +85,8 @@
 </div>
 
 <section class="l-panel page-card" data-tabpanel="interface" hidden>
-  <h2>Theme</h2>
-  <p><small>Preferences are saved to your account automatically.</small></p>
+  <h2>Interface</h2>
+  <p><small>{{if .ThemeAccount}}Preferences save automatically to your account.{{else}}Preferences save in this browser.{{end}}</small></p>
 
   {{template "theme-picker" .}}
 

@@ -456,93 +456,10 @@
   document.addEventListener("mouseover", csPrefetch, true);
   document.addEventListener("focusin", csPrefetch, true);
 
-  var wiredForm = null, drawerFit = null;
-  // The specialty sheet is independent of the ordinary filters. Its
-  // stable grid cell, not the viewport or the open sheet, decides fit.
-  function fitSpecialtySheet(form, sheet, tabs) {
-    var region = sheet.parentElement, row = sheet.querySelector(".cs-spectabs");
-    var label = row.querySelector(".l-label");
-    var trigger = region.querySelector("[data-sheet-open='cs-specs']");
-    var hunts = form.parentElement.querySelector(".cs-hunts");
-    var huntsAnchor = hunts && document.createComment("Quick hunts");
-    if (hunts) hunts.parentElement.insertBefore(huntsAnchor, hunts);
-    var phone = window.matchMedia("(max-width: 45rem)");
-    var lastWidth = 0, running = false;
-    var observer = window.ResizeObserver ? new ResizeObserver(function () { fit(false); }) : null;
-    function fit(force) {
-      if (!running || !region.isConnected) return;
-      var style = getComputedStyle(region);
-      var width = region.getBoundingClientRect().width -
-        (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0) -
-        (parseFloat(style.borderLeftWidth) || 0) - (parseFloat(style.borderRightWidth) || 0);
-      // The selected-contract view hides this grid cell on phones, but
-      // its Quick Hunts must still leave the toolbar.
-      if (width <= 0 && !phone.matches) { lastWidth = 0; return; }
-      if (!force && width === lastWidth && width > 0) return;
-      lastWidth = width;
-      var compact = sheet.hasAttribute("data-sheet-compact");
-      var next = phone.matches;
-      if (!next) {
-        if (!row.getBoundingClientRect().width) sheet.setAttribute("data-spec-measuring", "");
-        var gap = parseFloat(getComputedStyle(row).columnGap) || 0;
-        var needed = (label ? label.getBoundingClientRect().width : 0) + tabs.length * gap;
-        tabs.forEach(function (t) { needed += t.getBoundingClientRect().width; });
-        sheet.removeAttribute("data-spec-measuring");
-        next = needed > width + 0.5;
-      }
-      if (compact === next) return;
-      var focused = document.activeElement;
-      sheet.toggleAttribute("data-sheet-compact", next);
-      if (hunts) {
-        if (next) {
-          hunts.setAttribute("data-narrow", "wrap");
-          sheet.insertBefore(hunts, row);
-        } else {
-          hunts.setAttribute("data-narrow", "swipe");
-          huntsAnchor.after(hunts);
-        }
-      }
-      window.EveSynapseSheets.layout(form);
-      if (next && sheet.contains(focused)) trigger.focus({ preventScroll: true });
-      if (!next && (focused === trigger || (focused && focused.classList.contains("sheet-close")))) {
-        var active = tabs.filter(function (t) { return t.classList.contains("on"); })[0] || tabs[0];
-        active.focus({ preventScroll: true });
-      }
-    }
-    function refresh() { fit(true); }
-    return {
-      refresh: refresh,
-      start: function () {
-        if (running) return;
-        running = true;
-        if (observer) observer.observe(region);
-        else window.addEventListener("resize", refresh);
-        phone.addEventListener("change", refresh);
-        if (document.fonts) {
-          document.fonts.addEventListener("loadingdone", refresh);
-          document.fonts.ready.then(refresh);
-        }
-        refresh();
-      },
-      stop: function () {
-        if (!running) return;
-        running = false;
-        lastWidth = 0;
-        if (observer) observer.disconnect();
-        else window.removeEventListener("resize", refresh);
-        phone.removeEventListener("change", refresh);
-        if (document.fonts) document.fonts.removeEventListener("loadingdone", refresh);
-      }
-    };
-  }
+  var wiredForm = null;
   function init() {
   var form = document.getElementById("cs-form") || document.querySelector("[data-ab-roll-form]");
-  if (form === wiredForm) {
-    if (drawerFit) drawerFit.start();
-    return;
-  }
-  if (drawerFit) drawerFit.stop();
-  drawerFit = null;
+  if (form === wiredForm) return;
   wiredForm = form;
   if (!form) return;
 
@@ -564,11 +481,6 @@
   form.querySelectorAll("[data-drawer-panel]").forEach(function (p) {
     panels[p.getAttribute("data-drawer-panel")] = p;
   });
-  var specialty = form.querySelector("#cs-specs[data-sheet-fit]");
-  if (specialty && tabs.length) {
-    drawerFit = fitSpecialtySheet(form, specialty, tabs);
-    drawerFit.start();
-  }
   function openDrawer(name) {
     tabs.forEach(function (t) {
       var on = t.getAttribute("data-drawer-tab") === name;
@@ -586,7 +498,6 @@
         specField.value = "";
       }
     }
-    if (drawerFit) drawerFit.refresh();
   }
   tabs.forEach(function (t) {
     t.addEventListener("click", function (e) {
@@ -609,7 +520,7 @@
   // buttons that opens it.
   if (document.getElementById("cs-specs")) {
     form.addEventListener("submit", function () {
-      form.action = "/contracts/search/" + (!specField || !specField.value ? "" : form.querySelector(".cs-fields.as-sheet") ? "#cs-go" : "#cs-specs");
+      form.action = "/contracts/search/" + (!specField || !specField.value ? "" : form.querySelector(".cs-specbox.as-sheet") ? "#cs-go" : "#cs-specs");
     });
   }
 
@@ -1417,9 +1328,6 @@
   }
 
   init();
-  document.addEventListener("evesynapse:content-will-swap", function () {
-    if (drawerFit) drawerFit.stop();
-  });
   document.addEventListener("evesynapse:content-ready", init);
   window.esLive.page(function () {
     var body = document.querySelector("[data-cs-live-rows]");

@@ -13,9 +13,8 @@ import (
 // it fills its column at its content height, so container pages
 // span the column and wide content stays inside its own scroll
 // regions. In the block layout under 860px the same floor comes
-// from a min-height under the in-flow top bar. The footer paints
-// black glass: the top bar's gradient inverted and deepened to
-// near-black, over the same backdrop blur.
+// from a min-height under the in-flow top bar. The footer uses
+// the theme's opaque page and panel colors.
 func TestStickyFooterShell(t *testing.T) {
 	css := readStatic(t, "style.css")
 
@@ -47,11 +46,8 @@ func TestStickyFooterShell(t *testing.T) {
 	}
 
 	foot := cssBlock(t, css, "footer {")
-	if !strings.Contains(foot, "background: linear-gradient(to bottom, rgba(5, 5, 5, 0.9), rgba(18, 18, 18, 0.9));") {
-		t.Error("the footer's black glass paint changed; the footer is the top bar's gradient inverted and deepened to near-black")
-	}
-	if !strings.Contains(foot, "backdrop-filter: blur(18px);") {
-		t.Error("the footer lost the top bar's backdrop blur; the wallpaper must blur through its black glass")
+	if !strings.Contains(foot, "background: linear-gradient(var(--surface-page), var(--panel));") {
+		t.Error("the footer should fade from the page ground to the panel color")
 	}
 }
 

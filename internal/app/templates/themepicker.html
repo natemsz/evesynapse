@@ -1,4 +1,10 @@
 {{define "theme-picker"}}{{/* The theme picker: the Settings Interface tab and the home Customize menu's Theme modal render the same rows, and settings.js drives either by its data-scheme-row and data-vision-row marks. */}}
+  <div class="l-tabbar" role="tablist" aria-label="Interface preferences" data-tabs hidden>
+    <button type="button" role="tab" id="appearance-themes" aria-controls="appearance-presets" aria-selected="true">Themes</button>
+    <button type="button" role="tab" id="appearance-access" aria-controls="appearance-reading" aria-selected="false">Accessibility</button>
+    <button type="button" role="tab" id="appearance-editor" aria-controls="appearance-custom" aria-selected="false">Customizer</button>
+  </div>
+  <section role="tabpanel" id="appearance-presets" aria-labelledby="appearance-themes">
   {{range themeSchemes}}
   {{if .ID}}
     <div class="scheme-row" data-scheme-row="{{.ID}}">
@@ -29,6 +35,15 @@
     </div>
   </div>
 
+  </section>
+  <section role="tabpanel" id="appearance-reading" aria-labelledby="appearance-access">
+  <p class="scheme-group-label">Readability</p>
+  <div class="scheme-row">
+    <div class="scheme-meta"><div class="scheme-name">High contrast</div><div class="scheme-sub">Brighten labels and links, strengthen borders and focus rings, and dim the nebula behind text.</div></div>
+    <div class="l-seg tier-seg" role="group" aria-label="High contrast">
+      <button type="button" data-contrast-choice="">Off</button><button type="button" data-contrast-choice="high">On</button>
+    </div>
+  </div>
   <p class="scheme-group-label">Color vision</p>
   <div class="scheme-row vision-row" data-vision-row>
     <div class="scheme-swatch vision-swatch" aria-hidden="true"><span class="vs-good"></span><span class="vs-warn"></span><span class="vs-bad"></span></div>
@@ -38,4 +53,28 @@
     </div>
   </div>
   <p><small>Red-green suits protanopia and deuteranopia. Blue-yellow suits tritanopia.</small></p>
+  </section>
+  <section role="tabpanel" id="appearance-custom" aria-labelledby="appearance-editor">
+    <p class="scheme-group-label">Personal palette</p>
+    <div class="scheme-row">
+      <div class="scheme-meta"><div class="scheme-name">Custom colors</div><div class="scheme-sub">Adjust any slider to apply your palette. Choosing a theme switches these colors off and keeps them for later.</div></div>
+      <div class="l-seg tier-seg" role="group" aria-label="Custom colors">
+        <button type="button" data-custom-choice="0">Off</button><button type="button" data-custom-choice="1">On</button>
+      </div>
+    </div>
+    <div class="palette-preview">
+      <strong>Preview</strong>
+      <span class="palette-link">Item name</span>
+      <span class="palette-selected">Selected</span>
+    </div>
+    <div class="palette-controls">
+      <label>Accent <output for="palette-accent"></output><input type="range" min="0" max="359" value="285" id="palette-accent"></label>
+      <label>Links <output for="palette-link"></output><input type="range" min="0" max="359" value="340" id="palette-link"></label>
+      <label>Nebula <output for="palette-sky"></output><input type="range" min="0" max="359" value="255" id="palette-sky"></label>
+      <label>Nebula strength <output for="palette-strength"></output><input type="range" min="0" max="100" value="65" id="palette-strength"></label>
+    </div>
+    <p><small>Use a Full or Muted theme with Starfield only off to see the nebula on interior pages. Status colors follow your accessibility settings.</small></p>
+    <button type="button" class="btn btn-quiet" data-palette-reset>Reset custom colors</button>
+  </section>
+  <p class="palette-message" role="status" data-theme-message></p>
 {{end}}

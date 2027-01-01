@@ -72,6 +72,11 @@ try {
     }
     // The color-blind mode retunes the status colors of any
     // scheme, so it applies on its own, beside the scheme.
+    if (window.localStorage.getItem("evesynapse-contrast") === "1") {
+      document.documentElement.setAttribute("data-contrast", "high");
+    }
+    var palette = window.localStorage.getItem("evesynapse-custom");
+    if (palette) document.documentElement.setAttribute("data-palette", palette);
     var savedVision = window.localStorage.getItem("evesynapse-vision");
     if (savedVision === "redgreen" || savedVision === "blueyellow") {
       document.documentElement.setAttribute("data-vision", savedVision);
@@ -83,6 +88,26 @@ try {
     }
   }
 } catch (e) {}
+
+// Shared by first paint and the picker. Only bounded numbers become
+// CSS values. An inactive palette keeps the user's last four choices.
+window.EveSynapsePalette = function (value) {
+  var root = document.documentElement;
+  var parts = (value || "").split(",");
+  var valid = parts.length === 5 && [1, 359, 359, 359, 100].every(function (max, i) {
+    var n = Number(parts[i]);
+    return Number.isInteger(n) && n >= 0 && n <= max && String(n) === parts[i];
+  });
+  var on = valid && parts[0] === "1";
+  if (valid) root.setAttribute("data-palette", value);
+  else root.removeAttribute("data-palette");
+  root.toggleAttribute("data-custom", on);
+  ["--custom-accent", "--custom-link", "--custom-sky", "--custom-strength"].forEach(function (key, i) {
+    if (on) root.style.setProperty(key, parts[i + 1] + (i === 3 ? "%" : ""));
+    else root.style.removeProperty(key);
+  });
+};
+window.EveSynapsePalette(document.documentElement.getAttribute("data-palette"));
 
 // Tags a cross-document view transition with the direction of
 // travel between a console's directory and its picked place or

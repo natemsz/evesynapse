@@ -1241,6 +1241,8 @@ type ShellData struct {
 	ThemeBackdrop  string
 	ThemeVision    string
 	ThemeStarsOnly bool
+	ThemeContrast  bool
+	ThemeCustom    string
 	ThemeAccount   bool
 	ThemeStored    bool
 	// Banners is the administrators' global notices this render

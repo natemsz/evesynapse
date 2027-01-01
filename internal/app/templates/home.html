@@ -144,7 +144,7 @@
       <h2 id="theme-modal-title">Theme</h2>
       <button type="button" class="modal-close" data-close-modal aria-label="Close">×</button>
     </div>
-    <p><small>Preferences are saved to your account automatically.</small></p>
+    <p><small>{{if .ThemeAccount}}Preferences save automatically to your account.{{else}}Preferences save in this browser.{{end}}</small></p>
     {{template "theme-picker" .}}
   </div>
 </div>

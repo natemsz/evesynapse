@@ -198,6 +198,8 @@
         store("evesynapse-backdrop", backdropWire(root.getAttribute("data-backdrop")) || "muted");
       }
       store("evesynapse-vision", visionWire(root.getAttribute("data-vision")) || null);
+      store("evesynapse-contrast", root.hasAttribute("data-contrast") ? "1" : null);
+      store("evesynapse-custom", root.getAttribute("data-palette"));
       var isMinimal = root.getAttribute("data-tier") === "minimalistic" ||
         root.getAttribute("data-backdrop") === "glow";
       store("evesynapse-stars-only", !isMinimal && root.getAttribute("data-stars-only") === "1" ? "1" : null);
@@ -219,7 +221,8 @@
       body.set("tier", "");
       body.set("backdrop", bdVal);
       if (bdVal === "glow") savedStarsOnly = "";
-    } else if (visionWire(read("evesynapse-vision")) || savedStarsOnly) {
+    } else if (visionWire(read("evesynapse-vision")) || savedStarsOnly ||
+        root.hasAttribute("data-contrast") || root.hasAttribute("data-palette")) {
       body.set("scheme", "");
       body.set("tier", "");
       body.set("backdrop", "");
@@ -228,6 +231,8 @@
     }
     body.set("vision", visionWire(read("evesynapse-vision")));
     body.set("starsOnly", savedStarsOnly);
+    body.set("contrast", root.hasAttribute("data-contrast") ? "1" : "");
+    body.set("custom", root.getAttribute("data-palette") || "");
     fetch("/settings/theme", {
       method: "POST",
       headers: { "X-Requested-With": "XMLHttpRequest" },
@@ -1429,12 +1434,26 @@
   function besideResults(sheet) {
     var filters = '.l-pane--dir[data-narrow="above"]', panes = sheet.closest(".l-panes");
     if (!panes || !(sheet.closest(filters) || sheet.querySelector(filters))) return false;
-    if (sheetPanes && !panes.sheetWatched) { panes.sheetWatched = true; sheetPanes.observe(panes); }
+    watchSheetPane(panes);
     return getComputedStyle(panes).gridTemplateColumns.split(" ").length > 1;
   }
   var sheetPanes = window.ResizeObserver ? new window.ResizeObserver(function (entries) {
-    if (sheetQuery && sheetQuery.matches) entries.forEach(function (e) { if (e.target.isConnected) layoutPhoneSheets(e.target); });
+    entries.forEach(function (e) {
+      var pane = e.target;
+      if (!pane.isConnected) {
+        sheetPanes.unobserve(pane);
+        pane.sheetWatched = false;
+      } else if (pane.sheetWidth !== e.contentRect.width) {
+        pane.sheetWidth = e.contentRect.width;
+        layoutPhoneSheets(pane);
+      }
+    });
   }) : null;
+  function watchSheetPane(pane) {
+    if (!sheetPanes || pane.sheetWatched) return;
+    pane.sheetWatched = true;
+    sheetPanes.observe(pane);
+  }
   function layoutPhoneSheets(root) {
     if (openSheet && !openSheet.isConnected) {
       openSheet = null;
@@ -1444,8 +1463,15 @@
     var band = !!(sheetQuery && sheetQuery.matches);
     var sheets = (root || document).querySelectorAll('[data-narrow="sheet"]'), i, j;
     for (i = 0; i < sheets.length; i++) {
-      var sheet = sheets[i], on = sheet.hasAttribute("data-sheet-fit")
-        ? sheet.hasAttribute("data-sheet-compact") : band && !besideResults(sheet);
+      var sheet = sheets[i], on = band && !besideResults(sheet);
+      // A component can request a sheet before the phone band. Its
+      // parent stays in flow even while the sheet is closed.
+      var fit = sheet.hasAttribute("data-sheet-fit"), focus = document.activeElement;
+      if (fit) {
+        watchSheetPane(sheet.parentElement);
+        on = on || getComputedStyle(sheet).getPropertyValue("--sheet-compact").trim() === "1";
+      }
+      var switching = fit && on !== sheet.classList.contains("as-sheet");
       var pages = sheetPages(sheet);
       var head = sheet.querySelector(":scope > .sheet-head");
       if (!head) {
@@ -1540,6 +1566,14 @@
         t[j].hidden = !on && !sheet._ownPopover;
         t[j].setAttribute("aria-controls", sheet.id);
         t[j].setAttribute("aria-expanded", openSheet === sheet ? "true" : "false");
+      }
+      if (switching && on && sheet.contains(focus) && t.length) {
+        t[0].focus({ preventScroll: true });
+      } else if (switching && !on && (sheet.contains(focus) || Array.prototype.includes.call(t, focus))) {
+        var dest = sheet.contains(focus) && !head.contains(focus) && !focus.closest(".sheet-only")
+          ? focus : sheet.querySelector('button[aria-expanded="true"]') ||
+            sheet.querySelector('button:not(.sheet-close), a[href], input:not([type="hidden"])');
+        if (dest) dest.focus({ preventScroll: true });
       }
       if (activeModalPage) {
         var modalKey = activeModalPage.getAttribute("data-sheet-page");
@@ -4851,7 +4885,42 @@
       })(tableFilterBoxes[filterIndex]);
     }
   }
+  // Native scrollbars may be hidden until the user starts scrolling.
+  // Only mark edges with content beyond them, including after a filter
+  // shrinks a book or a branch opens inside the fitting browser.
+  var edgeBoxes = new WeakSet();
+  function watchScrollEdges(box) {
+    if (edgeBoxes.has(box)) return;
+    edgeBoxes.add(box);
+    function update() {
+      var remaining = box.scrollHeight - box.clientHeight;
+      var y = box.scrollTop;
+      box.toggleAttribute("data-more-above", remaining > 1 && y > 1);
+      box.toggleAttribute("data-more-below", remaining > 1 && remaining - y > 1);
+    }
+    box.addEventListener("scroll", update, { passive: true });
+    var resize = window.ResizeObserver && new ResizeObserver(update);
+    var table = box.querySelector("table");
+    if (resize) {
+      resize.observe(box);
+      if (table) resize.observe(table);
+    }
+    var changes;
+    if (!table || !resize) {
+      changes = new MutationObserver(update);
+      changes.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden"] });
+    }
+    document.addEventListener("evesynapse:content-will-swap", function () {
+      if (resize) resize.disconnect();
+      if (changes) changes.disconnect();
+      box.removeEventListener("scroll", update);
+      edgeBoxes.delete(box);
+    }, { once: true });
+    update();
+  }
+
   function initContentWidgets(root) {
+    root.querySelectorAll("[data-scroll-edges]").forEach(watchScrollEdges);
     initCSVExport(root);
     initTableFilters(root);
   }

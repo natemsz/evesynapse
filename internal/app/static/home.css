@@ -44,19 +44,10 @@
 
 .grid.home-grid {
   --home-cols: 1;
-  --widget-edge: var(--glass-edge);
   grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: auto;
   grid-auto-flow: row;
   align-items: stretch;
-}
-/* The ordinary widget frame keeps its scheme tint, at a quieter
-   weight than the interactive/Customize frame. */
-.grid.home-grid:not(.home-custom) {
-  --widget-edge: color-mix(in srgb, var(--text-bright) 7%, transparent);
-}
-html[data-scheme] .grid.home-grid:not(.home-custom) {
-  --widget-edge: color-mix(in srgb, var(--accent-text, var(--accent)) 7%, transparent);
 }
 /* Only the layer that touches the sky gets frost. In Customize
    that is always the draggable card, including Glance and Briefing. */
@@ -69,7 +60,7 @@ html[data-scheme] .grid.home-grid:not(.home-custom) {
 .home-grid.home-custom > .card,
 .home-grid:not(.home-custom) .w-body:is(.brf-small, .brf-tall) {
   background: var(--glass);
-  border: 1px solid var(--widget-edge);
+  border: 1px solid var(--panel-edge);
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
 }
 .home-grid > .card:where(:not([data-widget="glance"], [data-widget="briefing"])),

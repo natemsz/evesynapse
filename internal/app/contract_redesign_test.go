@@ -88,6 +88,9 @@ func TestContractSearchChipsAndDrawerState(t *testing.T) {
 
 	_, body := getAnon(t, app, "/contracts/search/?me_min=10&spec=blueprints")
 	mustContain(t, "chips and drawer", body,
+		`data-sheet-open="cs-specs" hidden`,
+		`data-sheet-title="Filters" data-sheet-count="0"`,
+		`id="cs-specs" data-narrow="sheet" data-sheet-fit data-sheet-title="Specialty filters" data-sheet-count="1"`,
 		"Min ME: 10", "Reset Blueprint Filters",
 		"Reset Abyssal Filters", "Reset Courier Filters",
 		"Abyssal mutaplasmid roll &amp; valuation filters",

@@ -315,7 +315,7 @@ html[data-scheme][data-tier="minimalistic"] body::before {
 /* The home Theme modal gives the picker room: at the standard
    modal width the rows squeeze their text into a ribbon. */
 .modal.theme-modal { width: min(46rem, 100%); }
-.theme-default, .scheme-row { display: flex; align-items: center; gap: 1rem; padding: .7rem .9rem; border: 1px solid var(--panel-edge); border-radius: var(--r-md); background: var(--panel-fill); }
+.theme-default, .scheme-row { display: flex; align-items: center; gap: 1rem; padding: .7rem .9rem; border: 1px solid var(--panel-edge); border-radius: var(--r-md); background: var(--surface-raise); }
 .theme-default.current, .scheme-row.current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset, 0 0 18px -6px var(--accent); }
 .scheme-list { display: flex; flex-direction: column; gap: .55rem; }
 .scheme-swatch { flex: 0 0 92px; height: 44px; border-radius: var(--r-xs); border: 1px solid rgba(255,255,255,.14); }

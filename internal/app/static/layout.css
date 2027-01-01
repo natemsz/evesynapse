@@ -319,9 +319,8 @@ html:not(.js) .subnav a { flex: none; }
    it hangs from whichever bar the page has, the sub-nav where
    there is one and the top bar where there is no sub-nav and no
    page title in the way (the Map is the title-less case). The
-   bar's bottom border and the footer's top border are its only
-   horizontal edges, and on a short page it still fills the column
-   so the footer meets it. Home keeps its open field of widget
+   page shell has no outer horizontal border at the top or footer,
+   and on a short page it still fills the column so the footer meets it. Home keeps its open field of widget
    cards, and a titled page keeps its title on the sky above the
    column; both still join the footer. */
 .page-shell:not(:has(.home-grid)) > main {

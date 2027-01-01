@@ -30,6 +30,14 @@ on:
       - "**"
   pull_request:
 
+# A newer push to a branch cancels the run it supersedes, so
+# bursts do not queue stale suites ahead of the current one.
+# The release branches get a group per run, so a main or
+# evesynapse-dev run is never cancelled by the next push.
+concurrency:
+  group: heavy-gates-${{ github.ref }}-${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/evesynapse-dev') && github.run_id || 'branch' }}
+  cancel-in-progress: true
+
 jobs:
   # A merge that changes nothing its branch did not already pass
   # with is not tested twice: the three blocking gates skip and
@@ -44,7 +52,7 @@ jobs:
       commit: ${{ steps.find.outputs.commit }}
     steps:
       - name: Check out the merge and its parents
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 2
       - name: Look for the same files on a branch that passed
@@ -63,13 +71,13 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - name: Check out the source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
-          go-version: '1.27.4'
+          go-version-file: go.mod
           cache: true
       # The generated database code (internal/db/sqlc) must
       # match what the pinned sqlc makes of the schema and
@@ -176,13 +184,13 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - name: Check out the source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
-          go-version: '1.27.4'
+          go-version-file: go.mod
           cache: true
       - name: Decode the embedded assets
         run: make assets
@@ -212,51 +220,107 @@ jobs:
             -d "{\"state\":\"$state\",\"context\":\"github/race\",\"description\":\"Race gate on GitHub runners\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}" \
             "https://forge.natems.dev/api/v1/repos/EveSynapse/evesynapse/statuses/${{ github.sha }}"
 
-  core-only:
+  # The module loop is the long pole: every module compiles
+  # and vets on its own, in series that is most of the wall.
+  # Two shards split the module list by position, so each
+  # module is checked exactly once across the pair and the
+  # proof is the same as the serial loop. The core-only
+  # build, vet and tests run on shard 0 only.
+  core-only-modules:
     needs: tested
     if: ${{ !cancelled() && github.server_url == 'https://github.com' && !needs.tested.outputs.commit }}
     runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
     steps:
       - name: Check out the source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
-          go-version: '1.27.4'
+          go-version-file: go.mod
           cache: true
       - name: Decode the embedded assets
         run: make assets
       - name: Build and vet core-only
+        if: matrix.shard == 0
         run: |
           go build -tags core_only ./...
           go vet -tags core_only ./...
       - name: Start PostgreSQL
+        if: matrix.shard == 0
         run: |
           sudo systemctl start postgresql.service
           sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'postgres';"
           echo "PGTEST_DSN=postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable" >> "$GITHUB_ENV"
       - name: Run the core-only tests
+        if: matrix.shard == 0
         run: go test -tags core_only -timeout 20m -run 'TestCoreOnly' ./internal/app/
       # The module build tool: every module must compile and
-      # vet on its own, with only what it declares.
+      # vet on its own, with only what it declares. The shard
+      # picks every second module from the full list and
+      # checks its count against the list size, so a module
+      # dropped from either shard fails the count.
       - name: Check every module builds on its own
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
           go run ./cmd/modbuild -all -check
-          for id in $(go run ./cmd/modbuild -ids); do
+          ids="$(go run ./cmd/modbuild -ids)"
+          total="$(printf '%s\n' "$ids" | grep -c .)"
+          picked=""
+          index=0
+          for id in $ids; do
+            if [ $((index % 2)) -eq "$SHARD" ]; then
+              picked="$picked $id"
+            fi
+            index=$((index + 1))
+          done
+          count="$(printf '%s\n' $picked | grep -c .)"
+          if [ "$SHARD" -eq 0 ]; then
+            want=$(((total + 1) / 2))
+          else
+            want=$((total / 2))
+          fi
+          echo "shard $SHARD checks $count of $total modules:$picked"
+          if [ "$count" -ne "$want" ] || [ "$count" -eq 0 ]; then
+            echo "shard $SHARD picked $count modules, want $want of $total"
+            exit 1
+          fi
+          for id in $picked; do
             go run ./cmd/modbuild -modules "$id" -write > /dev/null
             echo "== $id"
             go build ./cmd/evesynapse
             go vet ./internal/app/
           done
+
+  # One verdict for the pair of shards, reported to Forgejo
+  # under the same context the serial job used, so the
+  # tested-job skip logic and the release gate read the same
+  # name they always have.
+  core-only:
+    needs: [tested, core-only-modules]
+    if: ${{ always() && github.server_url == 'https://github.com' && !needs.tested.outputs.commit }}
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Check both module shards passed
+        run: |
+          result="${{ needs.core-only-modules.result }}"
+          echo "core-only-modules result: $result"
+          if [ "$result" != "success" ]; then
+            exit 1
+          fi
       - name: Report the result to Forgejo
         if: always()
         continue-on-error: true
         env:
           FORGEJO_TOKEN: ${{ secrets.FORGEJO_TOKEN }}
         run: |
-          case "${{ job.status }}" in
+          case "${{ needs.core-only-modules.result }}" in
             success) state=success ;;
             failure) state=failure ;;
             *) state=error ;;
@@ -276,13 +340,13 @@ jobs:
     continue-on-error: true
     steps:
       - name: Check out the source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
-          go-version: '1.27.4'
+          go-version-file: go.mod
           cache: true
       - name: Decode the embedded assets
         run: make assets
@@ -338,7 +402,7 @@ jobs:
       FORGEJO_API: https://forge.natems.dev/api/v1/repos/EveSynapse/evesynapse
     steps:
       - name: Check out the version file
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Hand the release to GitHub
         run: |
           VERSION="$(tr -d '[:space:]' < internal/app/version.txt)"

@@ -808,8 +808,22 @@
   & .cs-isk-hint:empty { display: none; }
 
   /* One kind of contract has filters of its own. They open in place. */
-  & .cs-spectabs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  & .cs-spectabs { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  & .cs-spectabs > :is(.l-label, [data-drawer-tab]) { flex: none; white-space: nowrap; }
   & .cs-spectabs > select[data-drawer-select] { display: none; }
+  & .cs-spectabs[data-drawer-compact] { flex-wrap: nowrap; }
+  & .cs-spectabs[data-drawer-compact] > [data-drawer-tab] { display: none; }
+  & .cs-spectabs[data-drawer-compact] > select[data-drawer-select] { display: block; flex: 1 1 0; min-width: 0; width: 0; }
+  /* Measure the original controls at their natural width when the
+     select is showing. No extra controls or persistent overflow. */
+  & .cs-spectabs[data-drawer-measuring] > [data-drawer-tab] {
+    display: inline-flex;
+    position: absolute;
+    inset: 0 auto auto 0;
+    visibility: hidden;
+    pointer-events: none;
+    width: max-content;
+  }
   /* Each opens its own filters under the row: a chip with an arrow, and
      the accent along the top of the open one. */
   & .cs-tab { display: inline-flex; align-items: center; gap: .45rem; min-height: var(--control-h); padding: 0 .7rem; border: 1px solid var(--box-edge); border-radius: var(--r-xs); background: transparent; color: var(--muted-2); cursor: pointer; }
@@ -845,7 +859,7 @@
   /* Results */
   & .cs-total { font-size: var(--fs-sm); }
   & .cs-total p { margin: 0; }
-  & .cs-total strong { font-family: var(--font-num); font-size: var(--fs-2xl); font-weight: var(--fw-num); color: var(--text-bright); }
+  & .cs-total strong { font-family: var(--font-num); font-size: inherit; font-weight: var(--fw-num); color: var(--text-bright); }
   & .cs-sort { display: none; }
 
   & .cs-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }

@@ -125,16 +125,6 @@
     border-radius: 0;
   }
   .page-body:has(.home-grid) { margin: 0 0.4rem; padding-left: 0; padding-right: 0; }
-  /* The contract-kind drawers share a single native selector on a
-     phone. Without the initialized selector the original tabs remain. */
-  .cs-page .cs-spectabs:has(> [data-drawer-select]) { flex-wrap: nowrap; }
-  .cs-page .cs-spectabs:has(> [data-drawer-select]) > [data-drawer-tab] { display: none; }
-  .cs-page .cs-spectabs > select[data-drawer-select] {
-    display: block;
-    flex: 1 1 0;
-    min-width: 0;
-    width: 0;
-  }
   /* The title and its buttons line up with what the cards hold. */
   .page-head { margin-inline: 0.4rem; padding-inline: 0.75rem; }
   /* Without JavaScript contract search's specs band stays in the page

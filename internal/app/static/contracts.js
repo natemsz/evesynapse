@@ -456,11 +456,75 @@
   document.addEventListener("mouseover", csPrefetch, true);
   document.addEventListener("focusin", csPrefetch, true);
 
-  var wiredForm = null;
+  var wiredForm = null, drawerFit = null;
+  // Measure the row itself, not the window: a directory collapse,
+  // side pane or font change can change how many tabs fit.
+  function fitDrawerTabs(row, tabs, select) {
+    var label = row.querySelector(".l-label");
+    var phone = window.matchMedia("(max-width: 45rem)");
+    var lastWidth = 0, running = false;
+    var observer = window.ResizeObserver ? new ResizeObserver(function () { fit(false); }) : null;
+    function fit(force) {
+      if (!running || !row.isConnected) return;
+      var width = row.getBoundingClientRect().width;
+      if (!width) { lastWidth = 0; return; }
+      if (!force && width === lastWidth) return;
+      lastWidth = width;
+      var compact = row.hasAttribute("data-drawer-compact");
+      // With the native select visible the original buttons have no
+      // layout box. Measure those same buttons briefly and invisibly.
+      if (compact) row.setAttribute("data-drawer-measuring", "");
+      var gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+      var needed = (label ? label.getBoundingClientRect().width : 0) + tabs.length * gap;
+      tabs.forEach(function (t) { needed += t.getBoundingClientRect().width; });
+      row.removeAttribute("data-drawer-measuring");
+      var next = phone.matches || needed > width + 0.5;
+      var focused = document.activeElement;
+      row.toggleAttribute("data-drawer-compact", next);
+      if (next !== compact) {
+        if (next && tabs.indexOf(focused) !== -1) select.focus({ preventScroll: true });
+        if (!next && focused === select) {
+          var active = tabs.filter(function (t) { return t.classList.contains("on"); })[0] || tabs[0];
+          active.focus({ preventScroll: true });
+        }
+      }
+    }
+    function refresh() { fit(true); }
+    return {
+      refresh: refresh,
+      start: function () {
+        if (running) return;
+        running = true;
+        if (observer) observer.observe(row);
+        else window.addEventListener("resize", refresh);
+        phone.addEventListener("change", refresh);
+        if (document.fonts) {
+          document.fonts.addEventListener("loadingdone", refresh);
+          document.fonts.ready.then(refresh);
+        }
+        refresh();
+      },
+      stop: function () {
+        if (!running) return;
+        running = false;
+        lastWidth = 0;
+        if (observer) observer.disconnect();
+        else window.removeEventListener("resize", refresh);
+        phone.removeEventListener("change", refresh);
+        if (document.fonts) document.fonts.removeEventListener("loadingdone", refresh);
+      }
+    };
+  }
   function init() {
   var form = document.getElementById("cs-form") || document.querySelector("[data-ab-roll-form]");
-  if (!form || form === wiredForm) return;
+  if (form === wiredForm) {
+    if (drawerFit) drawerFit.start();
+    return;
+  }
+  if (drawerFit) drawerFit.stop();
+  drawerFit = null;
   wiredForm = form;
+  if (!form) return;
 
   // ---- drawer slot -------------------------------------------------
   // One slot, three spec sets. The tabs control visibility
@@ -480,7 +544,7 @@
   form.querySelectorAll("[data-drawer-panel]").forEach(function (p) {
     panels[p.getAttribute("data-drawer-panel")] = p;
   });
-  // The phone's select uses the very same choices and drawer state.
+  // The compact select uses the same choices and drawer state.
   // It has no form name; only specField carries the open drawer on submit.
   var drawerSelect = null;
   if (tabs.length && tabs[0].parentElement.classList.contains("cs-spectabs")) {
@@ -493,6 +557,8 @@
     });
     tabs[0].parentElement.appendChild(drawerSelect);
     drawerSelect.addEventListener("change", function () { openDrawer(drawerSelect.value); });
+    drawerFit = fitDrawerTabs(tabs[0].parentElement, tabs, drawerSelect);
+    drawerFit.start();
   }
   function openDrawer(name) {
     if (drawerSelect) drawerSelect.value = name;
@@ -512,6 +578,7 @@
         specField.value = "";
       }
     }
+    if (drawerFit) drawerFit.refresh();
   }
   tabs.forEach(function (t) {
     t.addEventListener("click", function (e) {
@@ -1354,6 +1421,9 @@
   }
 
   init();
+  document.addEventListener("evesynapse:content-will-swap", function () {
+    if (drawerFit) drawerFit.stop();
+  });
   document.addEventListener("evesynapse:content-ready", init);
   window.esLive.page(function () {
     var body = document.querySelector("[data-cs-live-rows]");

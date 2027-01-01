@@ -145,3 +145,25 @@
 .sov-fp-sum { margin: 0; font-size: var(--fs-sm); }
 .sov-fp-all { align-self: flex-start; font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); letter-spacing: 0.06em; text-transform: uppercase; }
 .sov-live-pill { margin-inline-start: auto; }
+
+/* The list stands alone until the two map files are available. */
+.sov-map[hidden] { display: none; }
+.sov-map { min-width: 0; }
+.sov-map canvas {
+  display: block;
+  width: 100%;
+  height: clamp(18rem, 60cqi, 42rem);
+  background: var(--surface-well);
+  border-radius: var(--r-sm);
+}
+.sov-map canvas.can-pick { cursor: pointer; }
+.sov-territory { display: grid; gap: var(--space-4); }
+.sov-territory .sov-ph { margin: 0; }
+.sov-territory .sov-search { flex: 1 1 10rem; }
+.sov-territory .sov-ph select { width: auto; }
+@container (min-width: 66rem) {
+  .sov-territory:has(.sov-map:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) minmax(30rem, 1fr);
+    align-items: start;
+  }
+}

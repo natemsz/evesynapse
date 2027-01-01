@@ -260,3 +260,17 @@ WHERE s.region_id = sqlc.arg(region_id)::bigint
 GROUP BY sov.alliance_id, sov.corporation_id, sov.faction_id, sov.faction_name
 ORDER BY systems DESC, sov.alliance_id, sov.corporation_id, sov.faction_id
 LIMIT sqlc.arg(lim)::bigint;
+
+-- The small tracker map has two independent sources: the SDE
+-- geometry and the sovereignty snapshot. Page reads only need hashes.
+-- name: GetTerritoryMeta :one
+SELECT source, etag FROM map_territory WHERE kind = $1;
+
+-- name: GetTerritoryPayload :one
+SELECT etag, payload FROM map_territory WHERE kind = $1;
+
+-- name: UpsertTerritoryPayload :exec
+INSERT INTO map_territory (kind, source, etag, payload)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (kind) DO UPDATE SET
+    source = EXCLUDED.source, etag = EXCLUDED.etag, payload = EXCLUDED.payload;

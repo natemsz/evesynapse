@@ -149,4 +149,25 @@ func TestSovTracker(t *testing.T) {
 			t.Errorf("tracker page lacks %q", want)
 		}
 	}
+
+	// A link from the alliance page lands on its complete holdings,
+	// including systems outside the current vulnerability window.
+	if _, err := app.db.ExecContext(ctx, `INSERT INTO sde_systems(system_id, name, region_id, security)
+		SELECT 30999000 + i, 'Fixture-' || i, 10000060, -0.5 FROM generate_series(1, 13) i`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.db.ExecContext(ctx, `INSERT INTO system_sovereignty(system_id, alliance_id, updated_at)
+		SELECT 30999000 + i, 99000002, now() FROM generate_series(1, 13) i`); err != nil {
+		t.Fatal(err)
+	}
+	page := func(params string) string {
+		t.Helper()
+		status, html := getPage(t, app, &http.Cookie{Name: "nobody", Value: "x"}, "/intel/sov/?alliance=99000002"+params)
+		if status != http.StatusOK {
+			t.Fatalf("held systems: %d", status)
+		}
+		return html
+	}
+	mustContain(t, "held systems", page(""), "Held systems", "Capital", "Window (UTC)", "Page 1 of 2")
+	mustContain(t, "held search", page("&order=system&search=Fixture&region=10000060&page=2"), "Page 2 of 2", "Fixture-9", "Delve", "search=Fixture")
 }

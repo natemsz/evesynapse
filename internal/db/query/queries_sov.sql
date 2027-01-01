@@ -157,8 +157,27 @@ FROM system_sovereignty s
 JOIN sde_systems ss ON ss.system_id = s.system_id
 LEFT JOIN sde_regions r ON r.region_id = ss.region_id
 WHERE s.alliance_id = sqlc.arg(alliance_id)::bigint
-ORDER BY s.is_capital DESC, s.adm DESC, ss.name
-LIMIT sqlc.arg(max_rows)::bigint;
+  AND (sqlc.arg(region_id)::bigint = 0 OR ss.region_id = sqlc.arg(region_id)::bigint)
+  AND (sqlc.arg(search)::text = '' OR strpos(lower(ss.name), lower(sqlc.arg(search))) > 0
+       OR strpos(lower(r.name), lower(sqlc.arg(search))) > 0)
+ORDER BY
+    CASE WHEN sqlc.arg(sort_by)::text = 'region' THEN r.name END,
+    CASE WHEN sqlc.arg(sort_by)::text = 'adm' THEN s.adm END DESC,
+    CASE WHEN sqlc.arg(sort_by)::text = 'window' THEN s.vuln_start END NULLS LAST,
+    CASE WHEN sqlc.arg(sort_by)::text = '' THEN s.is_capital END DESC,
+    CASE WHEN sqlc.arg(sort_by)::text = '' THEN s.adm END DESC,
+    ss.name, s.system_id
+LIMIT sqlc.arg(max_rows)::bigint OFFSET sqlc.arg(skip_rows)::bigint;
+
+-- name: CountAllianceSovSystems :one
+SELECT count(*)::bigint
+FROM system_sovereignty s
+JOIN sde_systems ss ON ss.system_id = s.system_id
+LEFT JOIN sde_regions r ON r.region_id = ss.region_id
+WHERE s.alliance_id = sqlc.arg(alliance_id)::bigint
+  AND (sqlc.arg(region_id)::bigint = 0 OR ss.region_id = sqlc.arg(region_id)::bigint)
+  AND (sqlc.arg(search)::text = '' OR strpos(lower(ss.name), lower(sqlc.arg(search))) > 0
+       OR strpos(lower(r.name), lower(sqlc.arg(search))) > 0);
 
 -- When the change log began: losses are known from then on.
 -- name: SovChangeLogStart :one

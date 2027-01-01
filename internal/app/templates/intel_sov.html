@@ -38,8 +38,50 @@
   </div>
   {{end}}
 
+  {{if .AllianceID}}
+  <div class="sov-territory">
+    {{template "sov-map" .}}
+    <section class="l-panel sov-panel" id="sov-held" aria-labelledby="sov-held-h">
+      <div class="sov-ph"><h2 id="sov-held-h">Held systems <span class="cnt">{{.Held}}</span></h2>
+        <a href="{{.ClearHref}}">{{.AllianceName}} ×</a>
+      </div>
+      <form class="sov-ph" method="get" action="/intel/sov/#sov-held">
+        <input type="hidden" name="alliance" value="{{.AllianceID}}">
+        {{if .RegionID}}<input type="hidden" name="region" value="{{.RegionID}}">{{end}}
+        {{if .Window}}<input type="hidden" name="window" value="{{.Window}}">{{end}}
+        <input type="search" class="sov-search" name="search" value="{{.Search}}" placeholder="System or region" aria-label="Search held systems">
+        <select name="order" aria-label="Sort held systems">
+          <option value="">Capital first</option>
+          <option value="region"{{if eq .Order "region"}} selected{{end}}>Region</option>
+          <option value="system"{{if eq .Order "system"}} selected{{end}}>System</option>
+          <option value="adm"{{if eq .Order "adm"}} selected{{end}}>Highest ADM</option>
+          <option value="window"{{if eq .Order "window"}} selected{{end}}>Next window</option>
+        </select>
+        <button class="btn small" type="submit">Show</button>
+      </form>
+      {{if .Systems}}
+      <div class="tw sov-tw" tabindex="0" role="region" aria-labelledby="sov-held-h">
+        <table class="sov-t" data-narrow="cards">
+          <thead><tr><th>System and region</th><th>ADM</th><th data-col="figure">Window (UTC)</th></tr></thead>
+          <tbody>{{range .Systems}}
+            <tr>
+              <th scope="row">{{template "sov-system" .System}}{{if .Capital}} <span class="badge sov-cap">Capital</span>{{end}}</th>
+              <td>{{template "sov-adm" .}}</td>
+              <td class="sov-nw">{{if .Window}}{{.Window}}{{else}}<span class="sov-dim">Unknown</span>{{end}}</td>
+            </tr>
+          {{end}}</tbody>
+        </table>
+      </div>
+      {{template "pager" .Pager}}
+      {{else if .HeldError}}<p class="sov-empty">Held systems are unavailable.</p>
+      {{else}}<p class="sov-empty">No held systems match these filters.</p>{{end}}
+    </section>
+  </div>
+  {{end}}
+
   <div class="l-sidebar l-sidebar--end sov-layout">
   <div class="l-stack sov-main">
+    {{if not .AllianceID}}{{template "sov-map" .}}{{end}}
 
     {{/* Each contest's Fight cell opens its kills in a row under it
          (sovfights.js, from /intel/sov/fight/{id}/); new kills stream
@@ -226,3 +268,14 @@
   <td data-sort="{{.Fight.Kills}}">{{template "sov-fight-fig" .Fight}}</td>
   <td data-sort="{{.Ended.Unix}}" class="sov-nw">{{.Ago}}</td>
 </tr>{{end}}
+
+{{define "sov-map"}}{{if and .GeometryURL .HoldersURL}}
+<section class="l-panel sov-panel sov-map" hidden data-territory data-geometry="{{.GeometryURL}}" data-holders="{{.HoldersURL}}" data-alliance="{{.AllianceID}}" aria-labelledby="sov-map-h">
+  <div class="sov-ph">
+    <h2 id="sov-map-h">Territory</h2>
+    <span class="sov-dim">{{if .AllianceID}}{{.AllianceName}}{{else}}All alliances{{end}}</span>
+  </div>
+  <canvas aria-label="Sovereignty by alliance. Select an alliance in the filters to list its systems."></canvas>
+  <p class="sov-note" data-readout>Point to a system to identify its holder. Select it to see the alliance’s systems.</p>
+</section>
+{{end}}{{end}}

@@ -47,6 +47,30 @@ func (q *Queries) AllianceSovSummary(ctx context.Context, arg AllianceSovSummary
 	return i, err
 }
 
+const countAllianceSovSystems = `-- name: CountAllianceSovSystems :one
+SELECT count(*)::bigint
+FROM system_sovereignty s
+JOIN sde_systems ss ON ss.system_id = s.system_id
+LEFT JOIN sde_regions r ON r.region_id = ss.region_id
+WHERE s.alliance_id = $1::bigint
+  AND ($2::bigint = 0 OR ss.region_id = $2::bigint)
+  AND ($3::text = '' OR strpos(lower(ss.name), lower($3)) > 0
+       OR strpos(lower(r.name), lower($3)) > 0)
+`
+
+type CountAllianceSovSystemsParams struct {
+	AllianceID int64  `json:"alliance_id"`
+	RegionID   int64  `json:"region_id"`
+	Search     string `json:"search"`
+}
+
+func (q *Queries) CountAllianceSovSystems(ctx context.Context, arg CountAllianceSovSystemsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countAllianceSovSystems, arg.AllianceID, arg.RegionID, arg.Search)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const listAllianceSovSystems = `-- name: ListAllianceSovSystems :many
 SELECT s.system_id, ss.name AS system_name, ss.security, ss.region_id,
        COALESCE(r.name, '')::text AS region_name, s.claimed_since,
@@ -55,13 +79,26 @@ FROM system_sovereignty s
 JOIN sde_systems ss ON ss.system_id = s.system_id
 LEFT JOIN sde_regions r ON r.region_id = ss.region_id
 WHERE s.alliance_id = $1::bigint
-ORDER BY s.is_capital DESC, s.adm DESC, ss.name
-LIMIT $2::bigint
+  AND ($2::bigint = 0 OR ss.region_id = $2::bigint)
+  AND ($3::text = '' OR strpos(lower(ss.name), lower($3)) > 0
+       OR strpos(lower(r.name), lower($3)) > 0)
+ORDER BY
+    CASE WHEN $4::text = 'region' THEN r.name END,
+    CASE WHEN $4::text = 'adm' THEN s.adm END DESC,
+    CASE WHEN $4::text = 'window' THEN s.vuln_start END NULLS LAST,
+    CASE WHEN $4::text = '' THEN s.is_capital END DESC,
+    CASE WHEN $4::text = '' THEN s.adm END DESC,
+    ss.name, s.system_id
+LIMIT $6::bigint OFFSET $5::bigint
 `
 
 type ListAllianceSovSystemsParams struct {
-	AllianceID int64 `json:"alliance_id"`
-	MaxRows    int64 `json:"max_rows"`
+	AllianceID int64  `json:"alliance_id"`
+	RegionID   int64  `json:"region_id"`
+	Search     string `json:"search"`
+	SortBy     string `json:"sort_by"`
+	SkipRows   int64  `json:"skip_rows"`
+	MaxRows    int64  `json:"max_rows"`
 }
 
 type ListAllianceSovSystemsRow struct {
@@ -79,7 +116,14 @@ type ListAllianceSovSystemsRow struct {
 
 // One alliance's systems, its capital first, then by ADM.
 func (q *Queries) ListAllianceSovSystems(ctx context.Context, arg ListAllianceSovSystemsParams) ([]ListAllianceSovSystemsRow, error) {
-	rows, err := q.db.Query(ctx, listAllianceSovSystems, arg.AllianceID, arg.MaxRows)
+	rows, err := q.db.Query(ctx, listAllianceSovSystems,
+		arg.AllianceID,
+		arg.RegionID,
+		arg.Search,
+		arg.SortBy,
+		arg.SkipRows,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}

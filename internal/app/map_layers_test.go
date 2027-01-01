@@ -61,6 +61,13 @@ func TestMapLayersBuildAndServe(t *testing.T) {
 		app.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
 		return rec
 	}
+	holders := app.territoryURL(ctx, "holders")
+	resp := get(holders)
+	if resp.Code != http.StatusOK || !strings.Contains(resp.Header().Get("Cache-Control"), "immutable") ||
+		!strings.Contains(resp.Body.String(), `"id":[30004759,1],"a":[99003581,99003581]`) {
+		t.Fatalf("territory holders: %d %s", resp.Code, resp.Body.String())
+	}
+
 	rec := get("/map/layers.json?v=" + meta.Etag)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Cache-Control"), "immutable") {
 		t.Fatalf("layers: %d %v", rec.Code, rec.Header())
@@ -95,6 +102,14 @@ func TestMapLayersBuildAndServe(t *testing.T) {
 	app.refreshMapLayers(ctx)
 	if moved, _ := q.GetMapLayersMeta(ctx); moved.Etag == meta.Etag {
 		t.Errorf("a moved source must rebuild the layers")
+	}
+	if app.territoryURL(ctx, "holders") != holders {
+		t.Error("jump data changed the territory URL")
+	}
+	put(esi.GlobalSovMap, `[{"system_id":30004759,"alliance_id":99003582}]`)
+	app.refreshMapLayers(ctx)
+	if updated := app.territoryURL(ctx, "holders"); updated == "" || updated == holders {
+		t.Error("new holder did not change territory URL")
 	}
 }
 

@@ -1444,7 +1444,8 @@
     var band = !!(sheetQuery && sheetQuery.matches);
     var sheets = (root || document).querySelectorAll('[data-narrow="sheet"]'), i, j;
     for (i = 0; i < sheets.length; i++) {
-      var sheet = sheets[i], on = band && !besideResults(sheet);
+      var sheet = sheets[i], on = sheet.hasAttribute("data-sheet-fit")
+        ? sheet.hasAttribute("data-sheet-compact") : band && !besideResults(sheet);
       var pages = sheetPages(sheet);
       var head = sheet.querySelector(":scope > .sheet-head");
       if (!head) {

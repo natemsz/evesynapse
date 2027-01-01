@@ -36,16 +36,13 @@
     </div>
     <label class="box cs-deals" id="cs-go"><input type="checkbox" name="deals" value="1" class="cs-auto"{{if $s.Filters.DealsOnly}} checked{{end}}> Deals only <span class="cs-switch" aria-hidden="true"></span></label>
     <button type="button" class="btn btn-quiet cs-more-btn filter-toggle" data-sheet-open="cs-more" hidden>Filters{{with $s.Chips}} <span class="cs-count">{{len .}}</span>{{end}}</button>
-    {{$ab := $s.AbCount}}{{$bp := $s.BPCount}}{{$co := $s.CourierCount}}
-    {{if $ab}}<button type="button" class="btn btn-quiet filter-toggle cs-spec-go" data-sheet-open="cs-more" data-drawer-go="abyssal" hidden>Abyssal <span class="cs-count">{{$ab}}</span></button>{{end}}
-    {{if $bp}}<button type="button" class="btn btn-quiet filter-toggle cs-spec-go" data-sheet-open="cs-more" data-drawer-go="blueprints" hidden>Blueprints <span class="cs-count">{{$bp}}</span></button>{{end}}
-    {{if $co}}<button type="button" class="btn btn-quiet filter-toggle cs-spec-go" data-sheet-open="cs-more" data-drawer-go="couriers" hidden>Couriers <span class="cs-count">{{$co}}</span></button>{{end}}
     <button class="btn btn-main cs-searchbar-go" type="submit">Search</button>
   </div>
 
   <div class="l-panes cs-panes">
-  <div class="cs-fields" id="cs-more" data-narrow="sheet" data-sheet-title="Filters" data-sheet-count="{{len $s.Chips}}">
-  <div class="cs-specbox" id="cs-specs">
+  <div class="cs-spec-region">
+  <button type="button" class="btn btn-quiet filter-toggle cs-specialty-trigger" data-sheet-open="cs-specs" hidden>Specialty filters</button>
+  <div class="cs-specbox" id="cs-specs" data-narrow="sheet" data-sheet-fit data-sheet-title="Specialty filters" data-sheet-count="0">
     <div class="cs-spectabs" role="group" aria-labelledby="cs-spec-l"><span class="l-label" id="cs-spec-l">Filters for</span>
       <button type="submit" name="spec" value="blueprints" class="cs-tab{{if eq $open "blueprints"}} on{{end}}" data-drawer-tab="blueprints" aria-expanded="{{if eq $open "blueprints"}}true{{else}}false{{end}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5" opacity=".6"/></svg>Blueprints{{if $s.BPCount}} <span class="cs-count">{{$s.BPCount}}</span>{{end}}</button>
       <button type="submit" name="spec" value="abyssal" class="cs-tab{{if eq $open "abyssal"}} on{{end}}" data-drawer-tab="abyssal" aria-expanded="{{if eq $open "abyssal"}}true{{else}}false{{end}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-24 12 12)"/></svg>Abyssal Mutaplasmids{{if $s.AbCount}} <span class="cs-count">{{$s.AbCount}}</span>{{end}}</button>
@@ -150,8 +147,11 @@
       <div class="cs-panel-foot"><button class="btn" type="submit">Search</button></div>
     </section>
     </div>
+    <div class="sheet-foot sheet-only"><button class="btn btn-main" type="submit">Show results</button></div>
+  </div>
   </div>
 
+  <div class="cs-fields" id="cs-more" data-narrow="sheet" data-sheet-title="Filters" data-sheet-count="{{len $s.Chips}}">
   <div class="l-pane l-pane--dir cs-rail" data-narrow="above">
     <div class="l-pane-bar cs-rail-head"><h2 class="l-pane-title">Filters</h2>{{if $s.Chips}}<a class="l-push" href="/contracts/search/">Clear filters</a>{{end}}</div>
     <details class="l-group" open>

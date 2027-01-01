@@ -134,7 +134,7 @@
 @container page (min-width: 70rem) {
   .jb {
     & .jb-panes { --l-insp: 21rem; column-gap: var(--space-3); }
-    & .jb-insp { border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: var(--lift); }
+    & .jb-insp { --ground: var(--panel-fill); border: 1px solid var(--panel-edge); border-radius: var(--r-md); background: var(--ground); box-shadow: var(--lift); }
   }
 }
 /* With less room no job stands beside the board until one is picked, so

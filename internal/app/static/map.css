@@ -349,14 +349,13 @@
 /* --- The system card --- */
 /* In the side column (.map-side), which places and sizes it. */
 .map-card {
+  --ground: var(--panel-fill);
   position: relative;
   padding: 0.8rem 0.9rem 0.9rem;
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--r-lg);
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(var(--glass-blur));
-  backdrop-filter: blur(var(--glass-blur));
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--panel-edge);
+  border-radius: var(--r-md);
+  background: var(--ground);
+  box-shadow: var(--lift);
 }
 .map-card-close {
   position: absolute;

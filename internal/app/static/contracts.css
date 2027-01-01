@@ -274,15 +274,16 @@
 .cs-tel .abm-estbox { margin: 0 0 var(--space-3); }
 .cs-pgrid.cd-cards-single { grid-template-columns: minmax(0, 1fr); }
 .cs-dcard {
-  background: var(--surface-inset);
-  border: 1px solid var(--hairline);
+  --ground: var(--panel-fill);
+  background: var(--ground);
+  border: 1px solid var(--panel-edge);
   border-radius: var(--r-md); padding: 0.75rem;
   display: flex; flex-direction: column;
 }
 .cs-dhead {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
   margin-bottom: 0.5rem; padding-bottom: 0.4rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--glass-edge) 40%, transparent);
+  border-bottom: 1px solid var(--hairline);
 }
 .cs-dhead-t { color: var(--text-bright); }
 .cs-dhead-id { font-size: var(--fs-xs); color: var(--muted-2); }
@@ -740,7 +741,7 @@
 .abm-score-high { color: var(--good); }
 .abm-score-mid { color: var(--warn); }
 .abm-empty { margin: var(--space-3) 0; color: var(--muted); }
-.abm-estbox { display: flex; flex-direction: column; gap: 0.25rem; margin: var(--space-3) 0; padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); }
+.abm-estbox { --ground: var(--panel-fill); display: flex; flex-direction: column; gap: 0.25rem; margin: var(--space-3) 0; padding: var(--space-3); border: 1px solid var(--panel-edge); border-radius: var(--r-md); background: var(--ground); }
 .abm-estbox-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .abm-estval { font-family: var(--font-num); font-size: var(--fs-2xl); font-weight: var(--fw-num-strong); color: var(--text-bright); font-variant-numeric: tabular-nums; }
 .abm-insp-act { margin-bottom: var(--space-3); }
@@ -757,17 +758,20 @@
 .cs-page {
   & .l-panes { --l-dir: 18rem; --l-insp: 24rem; }
   & .cs-results { container: cs-results / inline-size; scroll-margin-top: calc(var(--sticky-top) + var(--space-2)); }
-  /* The filters are one sheet on a phone. With room, the ones for a kind
-     of contract stand over the results, and the rest beside both. */
+  /* Specialty filters stand over the results until their row would
+     wrap, then share a sheet with Quick Hunts. General filters keep
+     their separate list pane and phone sheet. */
   & .cs-fields:not(.as-sheet) { display: contents; }
-  & .cs-fields:not(.as-sheet) > .cs-specbox { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--hairline); }
+  & .cs-spec-region { min-width: 0; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--hairline); }
+  & .cs-specialty-trigger:not([hidden]) { display: flex; width: 100%; justify-content: center; }
+  & .cs-specbox.as-sheet .cs-hunts { flex-wrap: wrap; margin: 0 0 var(--space-3); }
   & .cs-searchbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
   & .cs-searchbox { flex: 1 1 18rem; }
   @container console (width >= 34rem) {
     & .cs-panes { grid-template-rows: auto 1fr; }
     & .cs-rail { grid-area: 1 / 1 / span 2; }
-    & .cs-specbox { grid-area: 1 / 2; border-left: 1px solid var(--hairline); }
-    & .cs-panes[data-filter-rail-collapsed] .cs-specbox { border-left: 0; }
+    & .cs-spec-region { grid-area: 1 / 2; border-left: 1px solid var(--hairline); }
+    & .cs-panes[data-filter-rail-collapsed] .cs-spec-region { border-left: 0; }
     & .cs-results { grid-area: 2 / 2; }
     & .cs-insp { grid-area: 1 / 3 / span 2; }
   }
@@ -779,20 +783,18 @@
   /* One pane at the reader's depth: the inspector alone,
      the search bar and spec box out of its way. */
   @container console (width < 46rem) {
-    & .cs-form[data-depth="2"] :is(.cs-searchbar, .cs-specbox) { display: none; }
+    & .cs-form[data-depth="2"] :is(.cs-searchbar, .cs-spec-region) { display: none; }
     & .cs-form[data-depth="2"] .cs-panes { grid-template-columns: minmax(0, 1fr); }
     & .cs-form[data-depth="2"] .cs-insp { grid-area: 1 / 1; }
   }
   & .cs-count { margin-left: .35rem; font-size: var(--fs-xs); padding: 0 .42rem; border-radius: var(--r-xs); background: var(--accent); color: var(--on-accent); font-family: var(--font-num); font-weight: var(--fw-num-strong); line-height: 1.35; }
-  & .cs-spec-go { display: none; }
-  &:has(.as-sheet) .cs-spec-go { display: inline-flex; }
-  &:has(.as-sheet) .cs-searchbar-go { display: none; }
+  &:has(.cs-fields.as-sheet) .cs-searchbar-go { display: none; }
   & #cs-specs { scroll-margin-top: calc(var(--sticky-top) + 4rem); }
 
   /* The fields, two to a row where a pair belongs together. */
   & :is(.cs-duo, .cs-drawer-grid, .cs-abyssal-primary, .cs-abyssal-valuation, .cs-rollgrid) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin: 0; }
   & :is(.cs-abyssal-primary, .cs-rollgrid) > *, & :is(.cs-drawer-grid, .cs-abyssal-valuation) > .cs-wide { grid-column: 1 / -1; }
-  & .cs-fields:not(.as-sheet) > .cs-specbox {
+  & .cs-specbox:not(.as-sheet) {
     & :is(.cs-drawer-grid, .cs-abyssal-primary, .cs-abyssal-valuation) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
     & .cs-rollgrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-2) var(--space-4); }
     & :is(.cs-drawer-grid, .cs-abyssal-primary, .cs-abyssal-valuation, .cs-rollgrid) > * { grid-column: auto; }
@@ -800,30 +802,16 @@
   }
   /* The reset link shares the panel's first row. */
   @container console (width >= 70rem) {
-    & .cs-fields:not(.as-sheet) .cs-drawer { grid-template-columns: minmax(0, 1fr) auto; }
-    & .cs-fields:not(.as-sheet) .cs-drawer > .cs-drawer-head { grid-area: 1 / 2; align-self: start; }
-    & .cs-fields:not(.as-sheet) .cs-drawer > .cs-drawer-head ~ * ~ * { grid-column: 1 / -1; }
+    & .cs-specbox:not(.as-sheet) .cs-drawer { grid-template-columns: minmax(0, 1fr) auto; }
+    & .cs-specbox:not(.as-sheet) .cs-drawer > .cs-drawer-head { grid-area: 1 / 2; align-self: start; }
+    & .cs-specbox:not(.as-sheet) .cs-drawer > .cs-drawer-head ~ * ~ * { grid-column: 1 / -1; }
   }
   & :is(.cs-field, .cs-abyssal-valuation, .cs-abyssal-sliders-wrap)[hidden] { display: none; }
   & .cs-isk-hint:empty { display: none; }
 
   /* One kind of contract has filters of its own. They open in place. */
-  & .cs-spectabs { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-  & .cs-spectabs > :is(.l-label, [data-drawer-tab]) { flex: none; white-space: nowrap; }
-  & .cs-spectabs > select[data-drawer-select] { display: none; }
-  & .cs-spectabs[data-drawer-compact] { flex-wrap: nowrap; }
-  & .cs-spectabs[data-drawer-compact] > [data-drawer-tab] { display: none; }
-  & .cs-spectabs[data-drawer-compact] > select[data-drawer-select] { display: block; flex: 1 1 0; min-width: 0; width: 0; }
-  /* Measure the original controls at their natural width when the
-     select is showing. No extra controls or persistent overflow. */
-  & .cs-spectabs[data-drawer-measuring] > [data-drawer-tab] {
-    display: inline-flex;
-    position: absolute;
-    inset: 0 auto auto 0;
-    visibility: hidden;
-    pointer-events: none;
-    width: max-content;
-  }
+  & .cs-spectabs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  & .cs-spectabs > * { flex: none; white-space: nowrap; }
   /* Each opens its own filters under the row: a chip with an arrow, and
      the accent along the top of the open one. */
   & .cs-tab { display: inline-flex; align-items: center; gap: .45rem; min-height: var(--control-h); padding: 0 .7rem; border: 1px solid var(--box-edge); border-radius: var(--r-xs); background: transparent; color: var(--muted-2); cursor: pointer; }
@@ -843,10 +831,9 @@
   & :is(.cs-panel-foot, .cs-rail-foot) .btn { width: 100%; justify-content: center; }
   & .cs-rail-foot { padding-top: var(--space-2); border-top: 1px solid var(--hairline); }
   /* The phone's sheet: one button sends it, always in reach. */
-  & .as-sheet { background: var(--panel) padding-box; }
+  & .as-sheet { background: var(--ground) padding-box; }
   & .as-sheet .cs-rail { padding: 0; background: none; }
   & .as-sheet .cs-rail-head { display: none; }
-  & .as-sheet .cs-specbox { padding-bottom: var(--space-3); }
   & .as-sheet :is(.cs-panel-foot, .cs-rail-foot) { display: none; }
   & .as-sheet .cs-drawer { isolation: isolate; }
   & .as-sheet :is(.cs-drawer, .cs-abyssal-sliders-wrap) { scroll-margin-top: 5rem; }
@@ -865,7 +852,7 @@
   & .cs-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
   & .cs-table th { padding: .5rem .75rem; text-align: left; background: none; border-bottom: 1px solid var(--hairline); white-space: nowrap; }
   & .cs-table td { padding: .7rem .75rem; vertical-align: top; background: none; }
-  & .cs-table :is(th, td):first-child { padding-left: .5rem; }
+  & .cs-table :is(th, td):first-child { padding-left: .85rem; }
   & .cs-table :is(th, td).n { text-align: right; }
   & .cs-table td.cs-col-what { width: 37%; }
   & .cs-table td.cs-col-place { position: relative; width: 31%; padding-right: 2.6rem; }
@@ -915,12 +902,12 @@
       display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .9rem;
       grid-template-areas: "what price" "what spread" "what cost" "place place";
       grid-template-rows: auto auto 1fr auto;
-      padding: .8rem 0 .7rem;
+      padding: .8rem .5rem .7rem;
     }
     & .cs-table .cs-result > td:is(.cs-col-what, .n, .cs-col-place) { display: block; width: auto; padding: 0; border: 0; }
-    /* outside the row: its text starts at the edge here */
+    /* Keep the selection rail outside the row; inset both content edges. */
     & .cs-result:is(.is-live, .yours) { box-shadow: -3px 0 0 var(--accent); }
-    & .cs-result.is-live > :first-child { box-shadow: none; }
+    & .cs-result:is(.is-live, .yours) > :first-child { box-shadow: none; }
     & .cs-result > .cs-col-what { grid-area: what; }
     & .cs-result > .cs-col-price { grid-area: price; }
     & .cs-result > .cs-col-spread { grid-area: spread; }
@@ -945,3 +932,21 @@
 @container page (max-width: 46rem) {
   .cs-page :is(.cs-sorthead, .cs-morelines) { min-height: var(--tap); display: inline-flex; align-items: center; gap: .35em; }
 }
+
+/* The original specialty controls remain the ruler even when their sheet
+   is closed. Only the synchronous fit measurement reveals this box. */
+#main-content .cs-specbox[data-spec-measuring] {
+  display: block !important;
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: max-content;
+  max-width: none;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: none;
+  opacity: 0;
+}
+#main-content .cs-specbox[data-spec-measuring] .cs-spectabs { width: max-content; }

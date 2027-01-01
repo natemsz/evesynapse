@@ -950,6 +950,7 @@ rect.l-flow-down { fill: var(--bad); }
 
 /* A field in a well goes one step further down, so it still reads as
    set in. */
+.l-pane--insp { --ground: var(--panel-fill); background: var(--ground); }
 .l-pane--dir {
   --ground: var(--surface-well);
   --input-bg: color-mix(in srgb, #000 20%, var(--ground));
@@ -1055,7 +1056,7 @@ rect.l-flow-down { fill: var(--bad); }
    they rearrange when an inspector opens beside it, as a panel of its own. */
 .l-panes--bare { column-gap: var(--space-4); border: 0; border-radius: 0; background: none; box-shadow: none; }
 .l-panes--bare > .l-pane--main { container: page / inline-size; padding: 0; border: 0; }
-:where(.l-panes--bare) > .l-pane--insp { --ground: var(--panel); background: var(--ground); border: 1px solid var(--hairline); border-radius: var(--r-md); }
+:where(.l-panes--bare) > .l-pane--insp { --ground: var(--panel-fill); background: var(--ground); border: 1px solid var(--panel-edge); border-radius: var(--r-md); }
 
 /* Medium: directory and main side by side; an open inspector is a
    drawer pinned over the main pane's right edge, with a scrim over
@@ -1070,8 +1071,9 @@ rect.l-flow-down { fill: var(--bad); }
     justify-self: end;
     z-index: 6;
     width: min(var(--l-insp), 92%);
-    background: var(--surface-float);
-    border-left: 1px solid var(--glass-edge);
+    --ground: var(--panel-fill);
+    background: var(--ground);
+    border-left: 1px solid var(--panel-edge);
     border-radius: 0 var(--l-corner) var(--l-corner) 0;
     box-shadow: -18px 0 40px rgba(0, 0, 0, 0.45);
   }
@@ -1095,8 +1097,8 @@ rect.l-flow-down { fill: var(--bad); }
   .l-console:is([data-depth="2"], [data-insp="ambient"]) .l-panes { grid-template-columns: var(--l-dir-track) minmax(0, 1fr) var(--l-insp); }
   .l-pane--dir { grid-column: 1; grid-row: 1; border-radius: var(--l-corner) 0 0 var(--l-corner); }
   .l-pane--main { grid-column: 2; grid-row: 1; border-left: 1px solid var(--hairline); border-radius: 0; }
-  .l-pane--insp { grid-column: 3; grid-row: 1; border-left: 1px solid var(--hairline); border-radius: 0 var(--l-corner) var(--l-corner) 0; }
-  .l-panes--bare > .l-pane--insp { border-radius: var(--r-md); }
+  .l-pane--insp { --ground: var(--surface-directory); grid-column: 3; grid-row: 1; border-left: 1px solid var(--hairline); border-radius: 0 var(--l-corner) var(--l-corner) 0; }
+  .l-panes--bare > .l-pane--insp { --ground: var(--panel-fill); border-radius: var(--r-md); }
   .l-console:not([data-depth="2"], [data-insp="ambient"]) .l-pane--insp { display: none; }
   /* An inspector that is always there has nothing to close. */
   .l-console:is([data-depth="2"], :not([data-insp="ambient"])) .l-pane--insp .l-close { display: inline-flex; }
@@ -1142,8 +1144,9 @@ rect.l-flow-down { fill: var(--bad); }
     z-index: 6;
     width: min(var(--l-insp), 92%);
     min-height: calc(100dvh - var(--l-top));
-    background: var(--surface-float);
-    border-left: 1px solid var(--glass-edge);
+    --ground: var(--panel-fill);
+    background: var(--ground);
+    border-left: 1px solid var(--panel-edge);
     box-shadow: -18px 0 40px rgba(0, 0, 0, 0.45);
   }
   .l-console[data-insp="over"] .l-pane--insp .l-close { display: inline-flex; }

@@ -1557,7 +1557,11 @@ band, app.js turns the block into a bottom sheet in the top
 layer (an auto popover). It stays in place in the DOM, so a
 sheet of form fields still submits with its form. In a list pane marked
 `data-narrow="above"` it becomes a sheet only once the pane is over its
-results: beside them it has the room. JS adds the
+results: beside them it has the room. A sheet marked `data-sheet-fit`
+can instead follow a component's measured width. Toggle
+`data-sheet-compact` on that sheet and call
+`EveSynapseSheets.layout` on its containing form to switch modes.
+JS adds the
 sheet's head and close button. Anything inside marked
 `.sheet-only` shows only in sheet mode, and a `.sheet-foot`
 rides the sheet's bottom edge: put the submit there. Contract

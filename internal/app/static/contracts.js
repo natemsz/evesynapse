@@ -457,36 +457,56 @@
   document.addEventListener("focusin", csPrefetch, true);
 
   var wiredForm = null, drawerFit = null;
-  // Measure the row itself, not the window: a directory collapse,
-  // side pane or font change can change how many tabs fit.
-  function fitDrawerTabs(row, tabs, select) {
+  // The specialty sheet is independent of the ordinary filters. Its
+  // stable grid cell, not the viewport or the open sheet, decides fit.
+  function fitSpecialtySheet(form, sheet, tabs) {
+    var region = sheet.parentElement, row = sheet.querySelector(".cs-spectabs");
     var label = row.querySelector(".l-label");
+    var trigger = region.querySelector("[data-sheet-open='cs-specs']");
+    var hunts = form.parentElement.querySelector(".cs-hunts");
+    var huntsAnchor = hunts && document.createComment("Quick hunts");
+    if (hunts) hunts.parentElement.insertBefore(huntsAnchor, hunts);
     var phone = window.matchMedia("(max-width: 45rem)");
     var lastWidth = 0, running = false;
     var observer = window.ResizeObserver ? new ResizeObserver(function () { fit(false); }) : null;
     function fit(force) {
-      if (!running || !row.isConnected) return;
-      var width = row.getBoundingClientRect().width;
-      if (!width) { lastWidth = 0; return; }
-      if (!force && width === lastWidth) return;
+      if (!running || !region.isConnected) return;
+      var style = getComputedStyle(region);
+      var width = region.getBoundingClientRect().width -
+        (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0) -
+        (parseFloat(style.borderLeftWidth) || 0) - (parseFloat(style.borderRightWidth) || 0);
+      // The selected-contract view hides this grid cell on phones, but
+      // its Quick Hunts must still leave the toolbar.
+      if (width <= 0 && !phone.matches) { lastWidth = 0; return; }
+      if (!force && width === lastWidth && width > 0) return;
       lastWidth = width;
-      var compact = row.hasAttribute("data-drawer-compact");
-      // With the native select visible the original buttons have no
-      // layout box. Measure those same buttons briefly and invisibly.
-      if (compact) row.setAttribute("data-drawer-measuring", "");
-      var gap = parseFloat(getComputedStyle(row).columnGap) || 0;
-      var needed = (label ? label.getBoundingClientRect().width : 0) + tabs.length * gap;
-      tabs.forEach(function (t) { needed += t.getBoundingClientRect().width; });
-      row.removeAttribute("data-drawer-measuring");
-      var next = phone.matches || needed > width + 0.5;
+      var compact = sheet.hasAttribute("data-sheet-compact");
+      var next = phone.matches;
+      if (!next) {
+        if (!row.getBoundingClientRect().width) sheet.setAttribute("data-spec-measuring", "");
+        var gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+        var needed = (label ? label.getBoundingClientRect().width : 0) + tabs.length * gap;
+        tabs.forEach(function (t) { needed += t.getBoundingClientRect().width; });
+        sheet.removeAttribute("data-spec-measuring");
+        next = needed > width + 0.5;
+      }
+      if (compact === next) return;
       var focused = document.activeElement;
-      row.toggleAttribute("data-drawer-compact", next);
-      if (next !== compact) {
-        if (next && tabs.indexOf(focused) !== -1) select.focus({ preventScroll: true });
-        if (!next && focused === select) {
-          var active = tabs.filter(function (t) { return t.classList.contains("on"); })[0] || tabs[0];
-          active.focus({ preventScroll: true });
+      sheet.toggleAttribute("data-sheet-compact", next);
+      if (hunts) {
+        if (next) {
+          hunts.setAttribute("data-narrow", "wrap");
+          sheet.insertBefore(hunts, row);
+        } else {
+          hunts.setAttribute("data-narrow", "swipe");
+          huntsAnchor.after(hunts);
         }
+      }
+      window.EveSynapseSheets.layout(form);
+      if (next && sheet.contains(focused)) trigger.focus({ preventScroll: true });
+      if (!next && (focused === trigger || (focused && focused.classList.contains("sheet-close")))) {
+        var active = tabs.filter(function (t) { return t.classList.contains("on"); })[0] || tabs[0];
+        active.focus({ preventScroll: true });
       }
     }
     function refresh() { fit(true); }
@@ -495,7 +515,7 @@
       start: function () {
         if (running) return;
         running = true;
-        if (observer) observer.observe(row);
+        if (observer) observer.observe(region);
         else window.addEventListener("resize", refresh);
         phone.addEventListener("change", refresh);
         if (document.fonts) {
@@ -544,24 +564,12 @@
   form.querySelectorAll("[data-drawer-panel]").forEach(function (p) {
     panels[p.getAttribute("data-drawer-panel")] = p;
   });
-  // The compact select uses the same choices and drawer state.
-  // It has no form name; only specField carries the open drawer on submit.
-  var drawerSelect = null;
-  if (tabs.length && tabs[0].parentElement.classList.contains("cs-spectabs")) {
-    drawerSelect = document.createElement("select");
-    drawerSelect.setAttribute("data-drawer-select", "");
-    drawerSelect.setAttribute("aria-labelledby", "cs-spec-l");
-    drawerSelect.add(new Option("Choose type", ""));
-    tabs.forEach(function (t) {
-      drawerSelect.add(new Option(t.textContent.trim().replace(/\s+/g, " "), t.getAttribute("data-drawer-tab")));
-    });
-    tabs[0].parentElement.appendChild(drawerSelect);
-    drawerSelect.addEventListener("change", function () { openDrawer(drawerSelect.value); });
-    drawerFit = fitDrawerTabs(tabs[0].parentElement, tabs, drawerSelect);
+  var specialty = form.querySelector("#cs-specs[data-sheet-fit]");
+  if (specialty && tabs.length) {
+    drawerFit = fitSpecialtySheet(form, specialty, tabs);
     drawerFit.start();
   }
   function openDrawer(name) {
-    if (drawerSelect) drawerSelect.value = name;
     tabs.forEach(function (t) {
       var on = t.getAttribute("data-drawer-tab") === name;
       t.classList.toggle("on", on);
@@ -587,18 +595,6 @@
       var name = t.getAttribute("data-drawer-tab");
       var isOpen = panels[name] && !panels[name].hidden;
       openDrawer(isOpen ? "" : name);
-    });
-  });
-  // A button that opens the phone's filter sheet at one drawer.
-  document.querySelectorAll("[data-drawer-go]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var name = b.getAttribute("data-drawer-go");
-      openDrawer(name);
-      // With the module picked, the rolls are what is being adjusted.
-      var family = form.querySelector('select[name="family"]');
-      var rolls = form.querySelector("[data-ab-sliders]:not([hidden])");
-      var at = name === "abyssal" && rolls && family && family.value ? rolls : panels[name];
-      if (at) requestAnimationFrame(function () { requestAnimationFrame(function () { at.scrollIntoView({ block: "start" }); }); });
     });
   });
   // Seed the spec field from the server-rendered open drawer.

@@ -189,6 +189,11 @@ html[data-scheme] {
   --ring-hi: color-mix(in srgb, var(--sch-hi) 55%, white);
   --ring-lo: var(--sch-core);
 }
+/* Restore the original Minmatar tint on the category separator,
+   without changing the quieter borders of any other component. */
+html[data-scheme="minmatar"] .subnav > .section-tabs:has(+ .section-subtabs) {
+  --hairline: rgba(255, 214, 170, .11);
+}
 html[data-scheme="minmatar"] {
   --ring: var(--sch-core);
   --ring-hi: var(--sch-hi);

@@ -475,12 +475,27 @@
     specField.name = "spec";
     form.appendChild(specField);
   }
-  var tabs = Array.prototype.slice.call(document.querySelectorAll("[data-drawer-tab]"));
+  var tabs = Array.prototype.slice.call(form.querySelectorAll("[data-drawer-tab]"));
   var panels = {};
-  document.querySelectorAll("[data-drawer-panel]").forEach(function (p) {
+  form.querySelectorAll("[data-drawer-panel]").forEach(function (p) {
     panels[p.getAttribute("data-drawer-panel")] = p;
   });
+  // The phone's select uses the very same choices and drawer state.
+  // It has no form name; only specField carries the open drawer on submit.
+  var drawerSelect = null;
+  if (tabs.length && tabs[0].parentElement.classList.contains("cs-spectabs")) {
+    drawerSelect = document.createElement("select");
+    drawerSelect.setAttribute("data-drawer-select", "");
+    drawerSelect.setAttribute("aria-labelledby", "cs-spec-l");
+    drawerSelect.add(new Option("Choose type", ""));
+    tabs.forEach(function (t) {
+      drawerSelect.add(new Option(t.textContent.trim().replace(/\s+/g, " "), t.getAttribute("data-drawer-tab")));
+    });
+    tabs[0].parentElement.appendChild(drawerSelect);
+    drawerSelect.addEventListener("change", function () { openDrawer(drawerSelect.value); });
+  }
   function openDrawer(name) {
+    if (drawerSelect) drawerSelect.value = name;
     tabs.forEach(function (t) {
       var on = t.getAttribute("data-drawer-tab") === name;
       t.classList.toggle("on", on);
@@ -522,7 +537,7 @@
   // Seed the spec field from the server-rendered open drawer.
   (function () {
     var open = tabs.filter(function (t) { return t.classList.contains("on"); })[0];
-    if (open && specField) specField.value = open.getAttribute("data-drawer-tab");
+    if (open) openDrawer(open.getAttribute("data-drawer-tab"));
   })();
 
   // A search made with a panel open comes back to that panel, with the

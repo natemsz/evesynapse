@@ -65,7 +65,6 @@
      scrolling content paints with it. */
   --ground: var(--surface-page);
   --hairline: var(--box-edge);
-  --subnav-divider: color-mix(in srgb, var(--text-bright) 9%, transparent);
   --sel-bg: color-mix(in srgb, var(--accent) 13%, transparent);
   --sel-edge: var(--accent);
   /* Text on a bright fill, the accent as text, and text on a filled
@@ -207,7 +206,7 @@ html:has(.page-shell > .subnav nav) { scroll-padding-top: var(--subnav-h); }
 .subnav > .section-tabs:has(+ .section-subtabs) {
   flex: 0 1 auto;
   padding-right: var(--space-3);
-  border-right: 1px solid var(--subnav-divider);
+  border-right: 1px solid var(--hairline);
 }
 .subnav > .section-tabs:not(:has(+ .section-subtabs)) { flex: 1 1 auto; }
 /* Without JavaScript nothing folds the tabs that do not fit into
@@ -1026,7 +1025,7 @@ rect.l-flow-down { fill: var(--bad); }
   .l-pane--dir[data-narrow="above"] { --ground: var(--surface-directory); }
   .l-panes:has([data-narrow="above"]) { grid-template-columns: min(var(--l-dir-track), 38%) minmax(0, 1fr); }
   .l-console[data-depth="1"] .l-pane--dir[data-narrow="above"] { border-bottom: 0; border-radius: var(--l-corner) 0 0 var(--l-corner); }
-  .l-pane--dir[data-narrow="above"] ~ .l-pane--main { border-left: 1px solid var(--hairline); }
+  .l-panes:has(:where(.l-pane--dir[data-narrow="above"])) > .l-pane--main { border-left: 1px solid var(--hairline); }
 }
 /* A filter-only directory can give its entire track back to the
    results. Do not move or disable its fields: their form still owns them.
@@ -1468,6 +1467,11 @@ tbody tr[data-row-sel] { cursor: pointer; }
    instead of folding, the way a native segmented header does;
    the page body loses its outer frame so panes use the full
    width. */
+/* Keep the main column and docked sub-nav aligned when the shell
+   drops its desktop gutter. Set the token here, after its default. */
+@media (max-width: 860px) {
+  :root { --page-main-gutter: 0px; }
+}
 @media (max-width: 45rem) {
   :root {
     --subnav-h: 2.75rem;

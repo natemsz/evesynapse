@@ -3675,7 +3675,6 @@ tbody tr.order-beaten td { background: color-mix(in srgb, var(--bad) 10%, transp
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  :root { --page-main-gutter: 0px; }
   main { margin: 0; }
   footer { padding: 0 0.6rem 1rem; }
 }

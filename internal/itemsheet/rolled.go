@@ -457,7 +457,7 @@ func LoadRolled(ctx context.Context, q RolledQuerier, items []db.AbyssalItem, na
 var rollLabels = map[int64]string{
 	6: "Capacitor Need", 9: "Structure HP", 20: "Velocity Bonus", 30: "Powergrid",
 	37: "Max Velocity", 50: "CPU", 54: "Optimal Range", 64: "Damage Multiplier",
-	67: "Capacitor Capacity", 68: "Shield Boost Amount", 72: "Cargo Capacity Bonus",
+	67: "Capacitor Capacity", 68: "Shield Boost Amount", 72: "Shield HP Bonus",
 	73: "Cycle Time", 77: "Mining Yield", 84: "Armor Repair Amount", 90: "Energy Transfer Amount",
 	97: "Energy Neutralized", 99: "Smartbomb Range", 114: "EM Damage", 116: "Explosive Damage",
 	117: "Kinetic Damage", 118: "Thermal Damage", 158: "Falloff", 160: "Tracking Speed",

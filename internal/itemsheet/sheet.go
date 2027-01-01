@@ -231,8 +231,8 @@ var shownAnyway = map[int64]string{
 	898:  "Jump Drive", // jumpDriveCapacitorNeed
 	1001: "Jump Drive", // jumpPortalConsumptionMassFactor
 	1005: "Jump Drive", // jumpPortalCapacitorNeed
-	1981: "Jump Drive", // jumpHarmonicsModifier
-	1982: "Jump Drive", // jumpFatigueMultiplier
+	1541: "Jump Drive", // jumpHarmonicsModifier
+	1971: "Jump Drive", // jumpFatigueMultiplier
 }
 
 // sectionOf names the section an attribute shows under; false means

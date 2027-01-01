@@ -911,9 +911,9 @@ rect.l-flow-down { fill: var(--bad); }
   &::after {
     content: ""; position: absolute; inset: 0; border: 1px solid transparent; border-top: var(--edge-rim); border-radius: inherit; pointer-events: none;
     background:
-      linear-gradient(to right, transparent 10%, color-mix(in srgb, var(--edge-hue) calc(34% * var(--edge-lamp)), transparent) 88%) 0 0 / 100% 4px no-repeat border-box,
-      linear-gradient(color-mix(in srgb, var(--edge-hue) calc(19% * var(--edge-lamp)), transparent), transparent 64%) 0 0 / 4px 100% no-repeat border-box,
-      linear-gradient(to right, transparent 10%, color-mix(in srgb, var(--edge-hue) calc(22% * var(--edge-lamp)), transparent) 88%) 0 100% / 100% 4px no-repeat border-box,
+      linear-gradient(to right, transparent 10%, color-mix(in srgb, var(--edge-rim-hue, var(--edge-hue)) calc(34% * var(--edge-lamp)), transparent) 88%) 0 0 / 100% 4px no-repeat border-box,
+      linear-gradient(color-mix(in srgb, var(--edge-rim-hue, var(--edge-hue)) calc(19% * var(--edge-lamp)), transparent), transparent 64%) 0 0 / 4px 100% no-repeat border-box,
+      linear-gradient(to right, transparent 10%, color-mix(in srgb, var(--edge-rim-hue, var(--edge-hue)) calc(22% * var(--edge-lamp)), transparent) 88%) 0 100% / 100% 4px no-repeat border-box,
       linear-gradient(var(--edge-line, var(--hairline)) 0 0) border-box;
     mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0) border-box;
   }

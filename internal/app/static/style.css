@@ -1521,7 +1521,7 @@ footer .hash-pop {
 }
 .home-custom .fleet-tags { display: none; }
 /* The fleet search row is divided from the pilot table by a rule. */
-.fleet-tools { border-bottom: 1px solid var(--glass-edge); padding-bottom: 1.03rem; margin-top: 0.35rem; margin-bottom: 0; }
+.fleet-tools { border-bottom: 1px solid var(--hairline); padding-bottom: 1.03rem; margin-top: 0.35rem; margin-bottom: 0; }
 /* The glance and briefing tiles sit directly on the sky until
    Customize gives their whole widget a surface to drag. */
 #main-content .grid.home-grid:not(.home-custom) > .card[data-widget="glance"] { padding-left: 0; padding-right: 0; border-left-width: 0; border-right-width: 0; }

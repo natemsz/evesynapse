@@ -1876,6 +1876,7 @@ that restyles a kit piece.
   | `--surface-well` | set into a panel: a console's list, a picture's ground |
   | `--surface-inset` | the solid ground behind pinned content |
   | `--panel-fill` | solid fill for panels, consoles and tiles, tinted by the page color |
+  | `--surface-directory` | the darker opaque directory alongside a console's main pane |
   | `--input-bg` | a form field, a step under the panel or the list it is in |
   | `--surface-raise` | what stands off a panel: a button |
   | `--row-alt` | a box on a panel; see-through, so a box inside that one is a step lighter again |

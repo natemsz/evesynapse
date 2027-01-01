@@ -54,6 +54,7 @@
   --page-veil: color-mix(in srgb, var(--surface-page) 40%, transparent);
   --surface-inset: color-mix(in srgb, var(--panel) 84%, var(--surface-page));
   --panel-fill: color-mix(in srgb, var(--surface-inset) 74%, var(--surface-page));
+  --surface-directory: color-mix(in srgb, var(--panel-fill) 78%, #000);
   --panel-edge: color-mix(in srgb, var(--text-bright) 3%, transparent);
   --surface-pane: var(--panel);
   --surface-float: var(--panel);
@@ -869,7 +870,7 @@ rect.l-flow-down { fill: var(--bad); }
   grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
   min-width: 0;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--panel-edge);
   border-radius: var(--r-md);
   /* A console is a block like any .l-panel; its list is a well beside
      the page it opens. */
@@ -952,7 +953,7 @@ rect.l-flow-down { fill: var(--bad); }
    set in. */
 .l-pane--dir {
   --ground: var(--surface-well);
-  --input-bg: color-mix(in srgb, #000 20%, var(--surface-well));
+  --input-bg: color-mix(in srgb, #000 20%, var(--ground));
   background: var(--ground);
 }
 /* The console draws the frame. A pane has none of its own, and one with
@@ -1022,6 +1023,7 @@ rect.l-flow-down { fill: var(--bad); }
 /* A pane of filters needs less room than one of entries, so it keeps its
    place beside the results down to here. */
 @container console (34rem <= width < 46rem) {
+  .l-pane--dir[data-narrow="above"] { --ground: var(--surface-directory); }
   .l-panes:has([data-narrow="above"]) { grid-template-columns: min(var(--l-dir-track), 38%) minmax(0, 1fr); }
   .l-console[data-depth="1"] .l-pane--dir[data-narrow="above"] { border-bottom: 0; border-radius: var(--l-corner) 0 0 var(--l-corner); }
   .l-pane--dir[data-narrow="above"] ~ .l-pane--main { border-left: 1px solid var(--hairline); }
@@ -1161,6 +1163,9 @@ rect.l-flow-down { fill: var(--bad); }
    on their own when they run taller than the screen; their bars
    then stick to the pane's own top. */
 @container console (width >= 46rem) {
+  /* Beside its results the directory stays one opaque step darker
+     than the main console. Its pinned bar and table cells inherit it. */
+  .l-pane--dir { --ground: var(--surface-directory); }
   .l-pane--dir, .l-pane--insp {
     position: sticky;
     top: var(--l-top);

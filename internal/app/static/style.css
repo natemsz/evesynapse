@@ -3337,10 +3337,12 @@ html[data-nav="rail"] .sidebar .branch > summary {
     min-width: 12rem;
     margin: 0;
     padding: 0.3rem;
-    background: var(--surface-float);
+    background: var(--flyout-bg);
     border: 1px solid var(--flyout-edge);
     border-radius: var(--r-md);
     box-shadow: var(--flyout-shadow);
+    -webkit-backdrop-filter: blur(20px) saturate(1.45);
+    backdrop-filter: blur(20px) saturate(1.45);
   }
   /* Keep the pointer inside the branch across the gap to the menu. */
   html[data-nav="rail"] .sidebar .branch[open]::before {
@@ -4927,7 +4929,9 @@ html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none
     max-height: calc(100dvh - 2.5rem - env(safe-area-inset-top, 0px));
     overflow: hidden;
     padding-bottom: env(safe-area-inset-bottom, 0px);
-    background: var(--surface-pane);
+    background: linear-gradient(rgba(21, 21, 21, 0.92), rgba(15, 15, 15, 0.97)) padding-box;
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
     border-top: 1px solid var(--glass-edge);
     border-radius: var(--r-lg) var(--r-lg) 0 0;
     box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.55);

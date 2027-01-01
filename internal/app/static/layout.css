@@ -155,6 +155,37 @@
   background-position: top, top, bottom, top;
   border-radius: var(--r-lg) var(--r-lg) 0 0;
 }
+/* On pages with a nebula, composite a viewport-sized wash, clipped
+   by an empty decorative layer to the page body. A fixed background
+   on the scrolling column would repaint that column on each scroll.
+   The wrapper clips only the light, never a sticky bar or popover.
+   Older browsers retain the solid, scrolling wash above. */
+.page-wash-layer { display: none; }
+@supports (clip-path: border-box) {
+  html:where(:not([data-backdrop="glow"]):not([data-tier="minimalistic"]):not([data-stars-only])) .page-body:not(:has(.home-grid)):has(> .page-wash-layer) {
+    position: relative;
+    background: none;
+  }
+  html:where(:not([data-backdrop="glow"]):not([data-tier="minimalistic"]):not([data-stars-only])) .page-body:not(:has(.home-grid)) > .page-wash-layer {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: inherit;
+    clip-path: border-box;
+  }
+  .page-wash-layer::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(var(--page-veil) 0 0), var(--page-wash, none), var(--surface-page);
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    background-position: center;
+    transform: translateZ(0);
+  }
+}
 
 /* ---- Sub-nav ----
    The section's category navigation, docked under the top bar

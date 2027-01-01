@@ -294,6 +294,7 @@
 {{with .Banners}}{{template "noticebanners" .}}{{end}}
 {{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
 {{template "content" .}}
+{{if ne .NavPage "home.html"}}<div class="page-wash-layer" aria-hidden="true"></div>{{end}}
   </div>
 </main>
 <footer>

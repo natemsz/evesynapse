@@ -1872,7 +1872,11 @@ that restyles a kit piece.
 - Spacing: `--space-1` to `--space-6` and `--gutter`, each fluid
   between a floor and a ceiling. Use them for gaps and padding
   instead of fixed rem values that jump at breakpoints.
-- Surfaces follow the scheme's ground and panel colors.
+- Surfaces follow the scheme's ground and panel colors. The interior
+  page's nebula wash is a fixed, opaque viewport layer, clipped to the
+  page body by the decorative `.page-wash-layer` (no backdrop blur).
+  Do not place page controls inside it. Home and flat backdrop modes
+  retain their own surface treatment.
 
   | Token | For |
   | --- | --- |

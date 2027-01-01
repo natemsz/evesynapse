@@ -64,7 +64,7 @@ jobs:
       FORGEJO_TOKEN: ${{ secrets.FORGEJO_TOKEN }}
     steps:
       - name: Check out the source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
       # A version carrying a suffix (0.4.1.4-dev) is a
@@ -116,9 +116,9 @@ jobs:
           key: go-${{ hashFiles('go.sum') }}
       - name: Install Go
         if: steps.decide.outputs.publish == 'true'
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
-          go-version: '1.27.4'
+          go-version-file: go.mod
           cache: false
       - name: Install the toolbox
         if: steps.decide.outputs.publish == 'true'
@@ -401,7 +401,7 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Check out the publish script
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Fetch the built files
         uses: actions/download-artifact@v4.1.3
         with:
@@ -428,7 +428,7 @@ jobs:
       GITLAB_TOKEN: ${{ secrets.GL_TOKEN }}
     steps:
       - name: Check out the publish script
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Fetch the built files
         uses: actions/download-artifact@v4.1.3
         with:
@@ -464,7 +464,7 @@ jobs:
       AWS_REGION: auto
     steps:
       - name: Check out the publish script
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Fetch the built files
         uses: actions/download-artifact@v4.1.3
         with:
@@ -583,7 +583,7 @@ jobs:
       AWS_REGION: auto
     steps:
       - name: Check out the publish script
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Fetch the built files
         continue-on-error: true
         uses: actions/download-artifact@v4.1.3

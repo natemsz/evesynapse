@@ -198,6 +198,8 @@
         store("evesynapse-backdrop", backdropWire(root.getAttribute("data-backdrop")) || "muted");
       }
       store("evesynapse-vision", visionWire(root.getAttribute("data-vision")) || null);
+      store("evesynapse-contrast", root.hasAttribute("data-contrast") ? "1" : null);
+      store("evesynapse-custom", root.getAttribute("data-palette"));
       var isMinimal = root.getAttribute("data-tier") === "minimalistic" ||
         root.getAttribute("data-backdrop") === "glow";
       store("evesynapse-stars-only", !isMinimal && root.getAttribute("data-stars-only") === "1" ? "1" : null);
@@ -206,24 +208,21 @@
     }
     if (read("evesynapse-theme-src") === "account" || !window.fetch) return;
     var body = new URLSearchParams();
-    var savedScheme = read("evesynapse-scheme");
-    var savedStarsOnly = read("evesynapse-stars-only") === "1" ? "1" : "";
-    if (savedScheme === "jove" || savedScheme === "caldari" || savedScheme === "gallente" ||
-        savedScheme === "amarr" || savedScheme === "triglavian" || savedScheme === "edencom" || savedScheme === "soe" ||
-        savedScheme === "minmatar" || savedScheme === "minmatar-v3") {
+    // Adopt the validated choice that boot.js applied before first paint.
+    var savedScheme = root.getAttribute("data-scheme");
+    var savedStarsOnly = root.getAttribute("data-stars-only") === "1" ? "1" : "";
+    var bdVal = backdropWire(root.getAttribute("data-backdrop"));
+    if (savedScheme) {
       body.set("scheme", savedScheme);
-      var savedTier = read("evesynapse-tier");
-      var tierVal = savedTier === "minimalistic" ? "minimalistic" : savedTier === "full" ? "full" : "muted";
-      body.set("tier", tierVal);
+      body.set("tier", root.getAttribute("data-tier") || "muted");
       body.set("backdrop", backdropWire(read("evesynapse-backdrop")));
-      if (tierVal === "minimalistic") savedStarsOnly = "";
-    } else if (backdropWire(read("evesynapse-backdrop"))) {
-      var bdVal = backdropWire(read("evesynapse-backdrop"));
+    } else if (bdVal) {
       body.set("scheme", "");
       body.set("tier", "");
       body.set("backdrop", bdVal);
       if (bdVal === "glow") savedStarsOnly = "";
-    } else if (visionWire(read("evesynapse-vision")) || savedStarsOnly) {
+    } else if (visionWire(read("evesynapse-vision")) || savedStarsOnly ||
+        root.hasAttribute("data-contrast") || root.hasAttribute("data-palette")) {
       body.set("scheme", "");
       body.set("tier", "");
       body.set("backdrop", "");
@@ -232,6 +231,8 @@
     }
     body.set("vision", visionWire(read("evesynapse-vision")));
     body.set("starsOnly", savedStarsOnly);
+    body.set("contrast", root.hasAttribute("data-contrast") ? "1" : "");
+    body.set("custom", root.getAttribute("data-palette") || "");
     fetch("/settings/theme", {
       method: "POST",
       headers: { "X-Requested-With": "XMLHttpRequest" },
@@ -681,7 +682,16 @@
     if (bar && bar.classList && bar.classList.contains("subnav") && pages && pages.classList.contains("section-subtabs")) {
       var bcs = window.getComputedStyle(bar);
       var cur = pages.querySelector("a.active");
-      var pagesMin = (cur ? cur.getBoundingClientRect().width : 0) + moreReserve(pages);
+      var pagesGap = parseFloat(window.getComputedStyle(pages).columnGap) || 0;
+      var pagesMin = (cur ? cur.getBoundingClientRect().width : 0) + moreReserve(pages) + pagesGap;
+      // The page strip's status note also needs room before groups
+      // decide how many labels can stay in the narrower sub-nav.
+      for (var n = 0; n < pages.children.length; n++) {
+        var extra = pages.children[n];
+        if (extra.tagName === "A" || extra.classList.contains("tabs-more") || extra.hidden) continue;
+        var extraWidth = extra.getBoundingClientRect().width;
+        if (extraWidth) pagesMin += extraWidth + pagesGap;
+      }
       avail = bar.getBoundingClientRect().width -
         (parseFloat(bcs.paddingLeft) || 0) - (parseFloat(bcs.paddingRight) || 0) -
         (parseFloat(bcs.columnGap) || 0) - pagesMin -
@@ -1228,7 +1238,7 @@
       try { sheet.hidePopover(); } catch (_) {}
     }
     if (sheetBackdrop) sheetBackdrop.hidden = true;
-    document.documentElement.classList.remove("sheet-lock", "sheet-fallback");
+    document.documentElement.classList.remove("sheet-lock");
     var t = sheetTriggers(sheet);
     for (var i = 0; i < t.length; i++) t[i].setAttribute("aria-expanded", "false");
     if (refocus && opener && opener.focus) opener.focus({ preventScroll: true });
@@ -1410,7 +1420,6 @@
       }
     } else {
       sheetBackdrop.hidden = false;
-      document.documentElement.classList.add("sheet-fallback");
     }
     document.documentElement.classList.add("sheet-lock");
     var t = sheetTriggers(sheet);
@@ -1425,22 +1434,44 @@
   function besideResults(sheet) {
     var filters = '.l-pane--dir[data-narrow="above"]', panes = sheet.closest(".l-panes");
     if (!panes || !(sheet.closest(filters) || sheet.querySelector(filters))) return false;
-    if (sheetPanes && !panes.sheetWatched) { panes.sheetWatched = true; sheetPanes.observe(panes); }
+    watchSheetPane(panes);
     return getComputedStyle(panes).gridTemplateColumns.split(" ").length > 1;
   }
   var sheetPanes = window.ResizeObserver ? new window.ResizeObserver(function (entries) {
-    if (sheetQuery && sheetQuery.matches) entries.forEach(function (e) { if (e.target.isConnected) layoutPhoneSheets(e.target); });
+    entries.forEach(function (e) {
+      var pane = e.target;
+      if (!pane.isConnected) {
+        sheetPanes.unobserve(pane);
+        pane.sheetWatched = false;
+      } else if (pane.sheetWidth !== e.contentRect.width) {
+        pane.sheetWidth = e.contentRect.width;
+        layoutPhoneSheets(pane);
+      }
+    });
   }) : null;
+  function watchSheetPane(pane) {
+    if (!sheetPanes || pane.sheetWatched) return;
+    pane.sheetWatched = true;
+    sheetPanes.observe(pane);
+  }
   function layoutPhoneSheets(root) {
     if (openSheet && !openSheet.isConnected) {
       openSheet = null;
       sheetOpener = null;
-      document.documentElement.classList.remove("sheet-lock", "sheet-fallback");
+      document.documentElement.classList.remove("sheet-lock");
     }
     var band = !!(sheetQuery && sheetQuery.matches);
     var sheets = (root || document).querySelectorAll('[data-narrow="sheet"]'), i, j;
     for (i = 0; i < sheets.length; i++) {
       var sheet = sheets[i], on = band && !besideResults(sheet);
+      // A component can request a sheet before the phone band. Its
+      // parent stays in flow even while the sheet is closed.
+      var fit = sheet.hasAttribute("data-sheet-fit"), focus = document.activeElement;
+      if (fit) {
+        watchSheetPane(sheet.parentElement);
+        on = on || getComputedStyle(sheet).getPropertyValue("--sheet-compact").trim() === "1";
+      }
+      var switching = fit && on !== sheet.classList.contains("as-sheet");
       var pages = sheetPages(sheet);
       var head = sheet.querySelector(":scope > .sheet-head");
       if (!head) {
@@ -1536,6 +1567,14 @@
         t[j].setAttribute("aria-controls", sheet.id);
         t[j].setAttribute("aria-expanded", openSheet === sheet ? "true" : "false");
       }
+      if (switching && on && sheet.contains(focus) && t.length) {
+        t[0].focus({ preventScroll: true });
+      } else if (switching && !on && (sheet.contains(focus) || Array.prototype.includes.call(t, focus))) {
+        var dest = sheet.contains(focus) && !head.contains(focus) && !focus.closest(".sheet-only")
+          ? focus : sheet.querySelector('button[aria-expanded="true"]') ||
+            sheet.querySelector('button:not(.sheet-close), a[href], input:not([type="hidden"])');
+        if (dest) dest.focus({ preventScroll: true });
+      }
       if (activeModalPage) {
         var modalKey = activeModalPage.getAttribute("data-sheet-page");
         openPhoneSheet(sheet, t[0]);
@@ -1612,6 +1651,86 @@
   if (sheetQuery && sheetQuery.addEventListener) {
     sheetQuery.addEventListener("change", function () { layoutPhoneSheets(document); });
   }
+
+  // Filter-only consoles can give their results the directory's room
+  // without moving the fields, so submitted filters and phone sheets keep
+  // their existing form owners. The result bar always has a way back.
+  var filterRailSerial = 0;
+  function initFilterRails(root) {
+    var scope = root.closest && root.closest(".l-panes") || root;
+    var rails = scope.querySelectorAll('.l-pane--dir[data-narrow="above"]');
+    for (var i = 0; i < rails.length; i++) armFilterRail(rails[i]);
+  }
+  function armFilterRail(rail) {
+    var panes = rail.closest(".l-panes");
+    var main = panes && panes.querySelector(":scope > .l-pane--main");
+    var resultBar = main && main.querySelector(":scope > .l-pane-bar");
+    var head = rail.querySelector(":scope > .l-pane-bar");
+    // Some filter panes already have a native Hide/Show disclosure.
+    var fold = !head && rail.querySelector(":scope > details");
+    if (!resultBar || (!head && !fold)) return;
+    var previous = panes.filterRail;
+    if (previous && previous.rail === rail && previous.show.isConnected) return;
+    if (previous) previous.dispose();
+
+    if (!rail.id) rail.id = "es-filter-rail-" + (++filterRailSerial);
+    var key = "es-filter-rail:" + location.pathname + ":" + (panes.id || "");
+    var collapsed = panes.hasAttribute("data-filter-rail-collapsed");
+    try {
+      var saved = sessionStorage.getItem(key);
+      if (saved !== null) collapsed = saved === "1";
+    } catch (_) {}
+    function control(kind, text, label) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn btn-quiet";
+      b.dataset.filterRailToggle = kind;
+      b.textContent = text;
+      b.title = label;
+      b.setAttribute("aria-label", label);
+      b.setAttribute("aria-controls", rail.id);
+      return b;
+    }
+    var hide = head && control("hide", "Hide", "Hide filters");
+    var show = control("show", "Show filters", "Show filters");
+    if (hide) head.appendChild(hide);
+    resultBar.appendChild(show);
+
+    function setCollapsed(value, focus) {
+      panes.toggleAttribute("data-filter-rail-collapsed", value);
+      if (hide) hide.setAttribute("aria-expanded", String(!value));
+      show.setAttribute("aria-expanded", String(!value));
+      if (fold && fold.open === value) fold.open = !value;
+      try { sessionStorage.setItem(key, value ? "1" : "0"); } catch (_) {}
+      if (focus) {
+        var next = value ? show : hide || fold.querySelector("summary");
+        if (next && next.offsetWidth) next.focus({ preventScroll: true });
+      }
+    }
+    function onHide() { setCollapsed(true, true); }
+    function onShow() { setCollapsed(false, true); }
+    function onFold() {
+      var value = !fold.open;
+      if (value !== panes.hasAttribute("data-filter-rail-collapsed")) setCollapsed(value, true);
+    }
+    function onInvalid() { setCollapsed(false, false); }
+    if (hide) hide.addEventListener("click", onHide);
+    if (fold) fold.addEventListener("toggle", onFold);
+    show.addEventListener("click", onShow);
+    rail.addEventListener("invalid", onInvalid, true);
+    setCollapsed(collapsed, false);
+    panes.filterRail = {
+      rail: rail, show: show,
+      dispose: function () {
+        if (hide) hide.remove();
+        if (fold) fold.removeEventListener("toggle", onFold);
+        show.remove();
+        rail.removeEventListener("invalid", onInvalid, true);
+      }
+    };
+  }
+  onContentReady(initFilterRails);
+  initFilterRails(document);
 
   // --- Confirmed forms ------------------------------------------
   // A form carrying data-confirm asks before it submits: its first
@@ -3844,20 +3963,6 @@
     openActiveCategory();
   }
   syncNavigationControls();
-  // Enable width/visibility transitions only after the
-  // state the head script restored has had frames to land:
-  // user toggles glide, but a refresh or navigation into a
-  // saved rail/hidden state opens already settled.
-  function enableNavMotion() {
-    root.classList.add("nav-motion-ready");
-  }
-  if (window.requestAnimationFrame) {
-    window.requestAnimationFrame(function () {
-      window.requestAnimationFrame(enableNavMotion);
-    });
-  } else {
-    window.setTimeout(enableNavMotion, 0);
-  }
 })();
 
 // --- Quick jump (Ctrl+K) --------------------------------------
@@ -4780,7 +4885,42 @@
       })(tableFilterBoxes[filterIndex]);
     }
   }
+  // Native scrollbars may be hidden until the user starts scrolling.
+  // Only mark edges with content beyond them, including after a filter
+  // shrinks a book or a branch opens inside the fitting browser.
+  var edgeBoxes = new WeakSet();
+  function watchScrollEdges(box) {
+    if (edgeBoxes.has(box)) return;
+    edgeBoxes.add(box);
+    function update() {
+      var remaining = box.scrollHeight - box.clientHeight;
+      var y = box.scrollTop;
+      box.toggleAttribute("data-more-above", remaining > 1 && y > 1);
+      box.toggleAttribute("data-more-below", remaining > 1 && remaining - y > 1);
+    }
+    box.addEventListener("scroll", update, { passive: true });
+    var resize = window.ResizeObserver && new ResizeObserver(update);
+    var table = box.querySelector("table");
+    if (resize) {
+      resize.observe(box);
+      if (table) resize.observe(table);
+    }
+    var changes;
+    if (!table || !resize) {
+      changes = new MutationObserver(update);
+      changes.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden"] });
+    }
+    document.addEventListener("evesynapse:content-will-swap", function () {
+      if (resize) resize.disconnect();
+      if (changes) changes.disconnect();
+      box.removeEventListener("scroll", update);
+      edgeBoxes.delete(box);
+    }, { once: true });
+    update();
+  }
+
   function initContentWidgets(root) {
+    root.querySelectorAll("[data-scroll-edges]").forEach(watchScrollEdges);
     initCSVExport(root);
     initTableFilters(root);
   }
@@ -6488,7 +6628,6 @@
     var root = typeof document !== "undefined" ? document.documentElement : null;
     if (!root || typeof root.getAttribute !== "function") return { theme: "", vision: "" };
     var scheme = root.getAttribute("data-scheme") || "";
-    if (scheme === "minmatar-v3") scheme = "";
     var vision = root.getAttribute("data-vision") || "";
     if (vision !== "redgreen" && vision !== "blueyellow") vision = "";
     return { theme: scheme, vision: vision };

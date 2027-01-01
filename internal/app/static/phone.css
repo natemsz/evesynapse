@@ -81,7 +81,7 @@
      under the status bar and around the notch; the top bar pads
      itself clear, and sideways content clears a landscape notch.
      The bottom bar already pads for the home indicator. */
-  header { padding-top: env(safe-area-inset-top, 0px); }
+  body > header { padding-top: env(safe-area-inset-top, 0px); }
   header nav {
     padding-left: max(1rem, env(safe-area-inset-left, 0px));
     padding-right: max(1rem, env(safe-area-inset-right, 0px));
@@ -122,22 +122,17 @@
   .page-body {
     margin: 0.6rem 0 0.75rem;
     padding: 0.85rem 0.7rem 1rem;
-    border-left: 0;
-    border-right: 0;
     border-radius: 0;
   }
   .page-body:has(.home-grid) { margin: 0 0.4rem; padding-left: 0; padding-right: 0; }
   /* The title and its buttons line up with what the cards hold. */
   .page-head { margin-inline: 0.4rem; padding-inline: 0.75rem; }
-  /* Without JavaScript contract search's specs band stays in the page
-     instead of a sheet: it bleeds by the phone body's own inset. */
-  html:not(.js) .cs-specs { margin-left: -0.7rem; margin-right: -0.7rem; padding-left: 0.7rem; padding-right: 0.7rem; }
   .page-body:not(:has(.home-grid)) .page-card + .page-card { margin-top: 0.85rem; }
   th, td { padding: 0.45rem 0.5rem; }
 
   /* Swipe rows: a row of chips or pills that would wrap into a
      ragged block scrolls sideways as one line instead, edge to
-     edge with the page glass, its right edge fading. Chips do this
+     edge with the page, its right edge fading. Chips do this
      by themselves; data-narrow="wrap" keeps them wrapping. */
   [data-narrow="swipe"],
   .fchips.l-chips:not([data-narrow="wrap"]) {
@@ -218,188 +213,11 @@
      volume, and the station wrapping under its own column). */
   .tw table[data-narrow="scroll"]:not(.cal) { width: 100%; }
   .tw table[data-narrow="scroll"]:not(.cal) td:not(.num) { white-space: normal; overflow-wrap: anywhere; }
-  /* Phone sheets (app.js "Phone sheets"): a data-narrow="sheet" block leaves
-     the page flow and rises from the bottom edge in the top layer,
-     animating cleanly both in (@starting-style) and out (deterministic
-     data-closing slide + allow-discrete). */
-  .as-sheet {
-    position: fixed; inset: auto 0 0 0; z-index: calc(var(--z-sheet) + 1);
-    width: auto; height: auto;
-    max-width: none;
-    max-height: 85vh;
-    max-height: 85dvh;
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    margin: 0;
-    padding: 0 0.85rem calc(0.9rem + env(safe-area-inset-bottom, 0px));
-    color: var(--text);
-    border: 0;
-    background: linear-gradient(rgba(21, 21, 21, 0.96), rgba(17, 17, 17, 0.98)) padding-box;
-    border-top: 1px solid var(--glass-edge);
-    border-radius: var(--r-lg) var(--r-lg) 0 0;
-    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45);
-    opacity: 0;
-    transition-property: transform, opacity, display, overlay;
-    transition-duration: 240ms;
-    transition-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1);
-    transition-behavior: allow-discrete;
-  }
-  #main-content .as-sheet:not([popover]):not(.open),
-  #main-content [popover].as-sheet:not(:popover-open) { display: none; }
-  .as-sheet.open, .as-sheet.sheet-dragging { will-change: transform; }
-  /* A closed sheet has nothing to animate: with a transition its block
-     would stay in the page for a moment after every load. */
-  .as-sheet:not(.open, :popover-open), .as-sheet.sheet-dragging { transition: none; }
-  .as-sheet > :is(.sheet-head, .sheet-foot) { flex: 1 1 100%; }
-  :is(.as-sheet.open, [popover].as-sheet:popover-open) {
-    display: block;
-    opacity: 1;
-    @starting-style { opacity: 0; }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .as-sheet { transform: translate3d(0, 100%, 0); }
-    :is(.as-sheet.open, [popover].as-sheet:popover-open):not([data-closing]) {
-      transform: translate3d(0, 0, 0);
-      @starting-style { transform: translate3d(0, 100%, 0); }
-    }
-    :is(.as-sheet.open, [popover].as-sheet:popover-open)[data-closing] {
-      pointer-events: none;
-      opacity: 1;
-      transform: translate3d(0, 100%, 0);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    :is(.as-sheet.open, [popover].as-sheet:popover-open)[data-closing] {
-      pointer-events: none;
-      opacity: 0;
-    }
-  }
-  :is(.as-sheet.open, [popover].as-sheet:popover-open) > .sheet-head {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    position: sticky; top: 0; z-index: 2;
-    margin: 0 -0.85rem 0.6rem;
-    padding: 0.45rem 0.85rem 0.55rem;
-    background: inherit;
-    border-bottom: 1px solid var(--box-edge);
-    touch-action: none;
-  }
-  .sheet-grab {
-    flex: 1 1 100%;
-    display: flex; justify-content: center;
-    padding: 0.1rem 0 0.45rem;
-  }
-  .sheet-grab::before {
-    content: "";
-    width: 2.25rem; height: 0.24rem;
-    border-radius: 999px;
-    background: var(--glass-edge);
-  }
-  :is(.as-sheet.open, [popover].as-sheet:popover-open) > .sheet-head h2 { margin: 0; font-size: var(--fs-lg); }
-  .sheet-close {
-    min-width: 2.5rem; min-height: 2.5rem;
-    color: var(--gold);
-    background: transparent;
-    border: 1px solid transparent; border-radius: var(--r-sm);
-    font-size: var(--fs-4xl); line-height: 1;
-    cursor: pointer;
-  }
-  :is(.as-sheet.open, [popover].as-sheet:popover-open) > .sheet-head.sheet-head--drill {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-    gap: 0 var(--space-2);
-  }
-  .sheet-head--drill > .sheet-grab { grid-column: 1 / -1; }
-  .sheet-head--drill > h2 { grid-column: 2; text-align: center; }
-  .sheet-head--drill > .sheet-close { grid-column: 3; justify-self: end; }
-  .sheet-back {
-    grid-column: 1; justify-self: start;
-    display: inline-flex; align-items: center; gap: 0.15rem;
-    max-width: 100%; min-height: var(--tap);
-    padding: 0 0.45rem 0 0;
-    color: var(--gold);
-    background: transparent; border: 0;
-    font-family: var(--font-display); font-weight: var(--fw-display);
-    font-size: var(--fs-sm); letter-spacing: 0.06em; text-transform: uppercase;
-    cursor: pointer;
-  }
-  .sheet-back > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sheet-back[hidden] { display: none; }
-  .sheet-back-icon { flex: none; width: 1.15rem; height: 1.15rem; transform: scaleX(-1); }
-  .as-sheet > [data-sheet-page][hidden] { display: none; }
-  .as-sheet > .modal-backdrop[data-sheet-page]:not([hidden]) {
-    position: static; inset: auto; z-index: auto;
-    display: block; padding: 0; background: none;
-    -webkit-backdrop-filter: none; backdrop-filter: none;
-  }
-  .as-sheet > .modal-backdrop[data-sheet-page] > .modal { display: contents; }
-  .as-sheet > .modal-backdrop[data-sheet-page] > .modal > :is(.modal-head, .form-actions) { display: none; }
-  .sheet-drill {
-    display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
-    width: 100%; min-height: var(--tap);
-    padding: 0.6rem 0.75rem;
-    color: var(--text);
-    background: var(--surface-inset);
-    border: 1px solid var(--hairline); border-radius: var(--r-md);
-    font: inherit; text-align: left;
-    cursor: pointer;
-  }
-  .sheet-drill:hover, .sheet-drill:focus-visible { border-color: var(--accent); background: var(--row-hover); }
-  .sheet-drill-text { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
-  .sheet-drill-label { font-weight: 600; color: var(--text-bright); }
-  .sheet-drill-text small { color: var(--muted); font-size: var(--fs-xs); line-height: 1.35; }
-  .sheet-drill-chev { flex: none; width: 1rem; height: 1rem; color: var(--muted); }
-  @media (prefers-reduced-motion: no-preference) {
-    .as-sheet > .sheet-pane-in-fwd { animation: sheet-pane-fwd 0.24s cubic-bezier(0.2, 0.9, 0.25, 1); }
-    .as-sheet > .sheet-pane-in-back { animation: sheet-pane-back 0.24s cubic-bezier(0.2, 0.9, 0.25, 1); }
-  }
-  @keyframes sheet-pane-fwd { from { transform: translateX(40%); opacity: 0; } }
-  @keyframes sheet-pane-back { from { transform: translateX(-40%); opacity: 0; } }
-  :is(.as-sheet.open, [popover].as-sheet:popover-open) .sheet-only { display: revert; }
-  :is(.as-sheet.open, [popover].as-sheet:popover-open) .sheet-drill.sheet-only { display: flex; }
-  /* A sheet's own actions ride its bottom edge while its body
-     scrolls; the in-flow copies of them stand down. */
-  :is(.as-sheet.open, [popover].as-sheet:popover-open) > .sheet-foot {
-    display: flex; align-items: center; justify-content: flex-end; gap: 1rem;
-    position: sticky; bottom: calc(-0.9rem - env(safe-area-inset-bottom, 0px)); z-index: 2;
-    margin: 0.8rem -0.85rem calc(-0.9rem - env(safe-area-inset-bottom, 0px));
-    padding: 0.65rem 0.85rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
-    background: inherit;
-    border-top: 1px solid var(--box-edge);
-  }
-  :is(.as-sheet.open, [popover].as-sheet:popover-open) > .sheet-foot .btn { flex: 1 1 auto; }
-  .as-sheet::backdrop {
-    background-color: rgba(0, 0, 0, 0);
-    transition-property: background-color, display, overlay;
-    transition-duration: 210ms;
-    transition-timing-function: ease-out;
-    transition-behavior: allow-discrete;
-  }
-  [popover].as-sheet:popover-open:not([data-closing])::backdrop {
-    background-color: rgba(0, 0, 0, 0.66);
-    @starting-style { background-color: rgba(0, 0, 0, 0); }
-  }
-  [popover].as-sheet[data-closing]::backdrop {
-    background-color: rgba(0, 0, 0, 0);
-    pointer-events: none;
-  }
-  .sheet-backdrop:not([hidden]) {
-    display: block;
-    position: fixed; inset: 0; z-index: var(--z-sheet);
-    background: rgba(0, 0, 0, 0.66);
-  }
-  html.sheet-lock, html.sheet-lock body { overflow: hidden; }
-  /* Non-popover fallback only: a fixed sheet inside a blurred surface
-     would take that surface as its frame. Top-layer popovers are
-     unaffected and avoid re-compositing the page body on every open. */
-  html.sheet-fallback .page-body:has(.as-sheet.open) { -webkit-backdrop-filter: none; backdrop-filter: none; }
-  [data-sheet-open][hidden] { display: none; }
   #main-content form .filter-fields:not(.as-sheet) { display: contents; }
   /* Archetype filter-bar collapse on phones: desktop-only shortcut
      switches step aside for the drawer's controls, primary pickers
      share a row, and the inline submit yields to the drawer footer. */
-  .l-head .l-filterbar-inline-only { display: none; }
+  .js .l-head .l-filterbar-inline-only { display: none; }
   .l-filterbar .l-filterbar-pickers {
     display: flex; flex: 1 1 100%; gap: var(--space-3); min-width: 0;
   }
@@ -408,7 +226,6 @@
   }
   .l-filterbar-pickers label:first-child { flex-grow: 1.35; }
   .l-filterbar-pickers select { width: 100%; min-height: var(--tap); }
-  .l-filterbar .filter-fields > label.tr-kind:has(select) { display: flex; }
   .l-filterbar:has(> .as-sheet) > button[type="submit"] { display: none; }
   .l-filterbar-actions { margin-left: 0; }
   /* When every control in a filter bar moved into its phone sheet,
@@ -431,16 +248,11 @@
     min-height: var(--tap);
   }
 
-  .btn.filter-toggle {
-    align-items: center; justify-content: center; gap: var(--space-2);
-    border-color: var(--glass-edge);
-  }
   .btn.filter-toggle::before {
     content: ""; display: inline-block; width: 1em; height: 1em;
     background: var(--accent);
     clip-path: polygon(0 9%, 100% 9%, 100% 21%, 60% 59%, 60% 85%, 40% 98%, 40% 59%, 0 21%);
   }
-  .filter-fields.as-sheet > .sheet-head { border-bottom-color: var(--glass-edge); }
   .filter-fields.as-sheet > .sheet-head h2 {
     display: inline-flex; align-items: center; gap: var(--space-2);
     margin-right: auto;
@@ -512,12 +324,12 @@
      screen a sticky bar is a sixth of it. Sticky in-page bars
      park at the top edge instead (--sticky-top). */
   :root { --sticky-top: env(safe-area-inset-top, 0px); }
-  header { position: absolute; left: 0; right: 0; }
+  body > header { position: absolute; left: 0; right: 0; }
   #main-content > h1 { margin-top: 0; font-size: var(--fs-3xl); }
   .page-body { margin-top: 0.5rem; }
 }
 @media (max-height: 30rem) and (orientation: landscape) and (pointer: coarse) and (max-width: 860px) {
-  header { position: relative; }
+  body > header { position: relative; }
 }
 @media (max-width: 45rem) and (max-height: 30rem) and (orientation: landscape) {
   :root { --phone-bar-h: 2.7rem; }

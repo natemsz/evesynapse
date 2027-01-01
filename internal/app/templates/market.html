@@ -185,7 +185,7 @@
           <h3>Sell orders in {{$item.RegionName}}</h3>
           <span class="mkt-pane-stats" data-kpi="sell-pane">{{template "mkt-pane-sell" $item}}</span>
         </div>
-        <div class="tw">
+        <div class="tw" data-scroll-edges="table">
         <table class="mkt-book-table" data-narrow="scroll">
           <thead><tr><th>Price</th><th class="num mkt-col-vs">vs Best</th><th class="num">Volume</th><th>Location</th></tr></thead>
           <tbody data-book-rows="sell">
@@ -211,7 +211,7 @@
           <h3>Buy orders in {{$item.RegionName}}</h3>
           <span class="mkt-pane-stats" data-kpi="buy-pane">{{template "mkt-pane-buy" $item}}</span>
         </div>
-        <div class="tw">
+        <div class="tw" data-scroll-edges="table">
         <table class="mkt-book-table" data-narrow="scroll">
           <thead><tr><th>Price</th><th class="num mkt-col-vs">vs Best</th><th class="num">Volume</th><th>Location</th></tr></thead>
           <tbody data-book-rows="buy">

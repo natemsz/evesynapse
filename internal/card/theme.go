@@ -58,7 +58,6 @@ var defaultPalette = Palette{
 }
 
 var namedPalettes = map[string]Palette{
-	"minmatar-v3": defaultPalette,
 	"jove": {
 		GroundTop:  hex(0x170b2c),
 		GroundBot:  hex(0x0d0716),

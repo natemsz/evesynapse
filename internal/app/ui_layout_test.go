@@ -94,7 +94,7 @@ func TestNoHasInsideHas(t *testing.T) {
 }
 
 // TestPhoneSheetAndFilterbarPrimitives pins the shared archetype
-// primitives across layout.css, phone.css, and framework_parts.html:
+// primitives across the shared styles and framework_parts.html:
 // filter bars, swipe rows, data cards, native top-layer bottom sheet
 // transitions, and the reusable template partials available to both
 // full pages and live-region fragments.
@@ -113,11 +113,21 @@ func TestPhoneSheetAndFilterbarPrimitives(t *testing.T) {
 		}
 	}
 
-	phoneCSS := readStatic(t, "phone.css")
+	// A narrow component can need a sheet on a wide screen too.
+	shared := readStatic(t, "style.css")
 	for _, want := range []string{
 		"@starting-style",
 		"transition-behavior: allow-discrete",
 		".sheet-grab",
+		".as-sheet[data-sheet-fit]",
+	} {
+		if !strings.Contains(shared, want) {
+			t.Errorf("style.css: missing responsive sheet rule %q", want)
+		}
+	}
+
+	phoneCSS := readStatic(t, "phone.css")
+	for _, want := range []string{
 		`[data-narrow="swipe"]`,
 		".l-filterbar-inline-only",
 		".l-filterbar-pickers",

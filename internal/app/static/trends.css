@@ -5,7 +5,8 @@
    page's own: the filter row, the ranked column's highlight, the
    rank badges, confirmation/warning badges, and the inspector's figures. */
 
-.tr-pickers, .tr-filters .filter-fields > label.tr-kind { display: none; }
+.tr-filters:not(:has(> .as-sheet)) .tr-pickers,
+.tr-filters .filter-fields:not(.as-sheet) > label.tr-kind { display: none; }
 
 .tr .l-panes { --l-insp: 21rem; }
 

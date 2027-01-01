@@ -204,6 +204,7 @@
 
 /* Tier 2: Order Book Explorer */
 .mkt-explorer {
+  container: book / inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -250,18 +251,25 @@
 
 .mkt-book-split {
   --l-min: 64rem;
-  gap: var(--space-4);
+  position: relative;
+  gap: calc(2 * var(--space-4));
   align-items: flex-start;
+}
+/* Only draw the divider while the switcher has both books side by side. */
+@container book (width >= 64rem) {
+  .mkt-book-split::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 50%;
+    width: 1px;
+    background: var(--panel-edge);
+  }
 }
 .mkt-book-pane {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.55rem;
   min-width: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-sm);
-  background: var(--row-alt);
 }
 .mkt-pane-head {
   display: flex;
@@ -323,33 +331,27 @@
 .mkt-book-foot > p {
   margin: 0;
 }
-/* The order book panes scroll on their own: script sizes each
-   box to its header plus ten entries (market.js), and the rest
-   scrolls under the same thin bar the market tree uses, so sells
-   and buys move independently. */
+/* Each book scrolls independently. market.js leaves part of the next
+   order visible when more than ten orders match the filters. */
 .mkt-book-pane > .tw {
+  --ground: color-mix(in oklab, var(--text-bright) 2.4%, var(--panel-fill));
+  border-radius: 0;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--muted) transparent;
 }
-/* Every row stands two lines tall, wrapped or not: with uniform
-   rows ten entries always fill the same height on both sides,
-   and the script's lock lands on the same count everywhere. */
+/* The scroll box ends at the last order. A trailing table margin
+   would signal more rows even when all of them are visible. */
+.mkt-book-pane > .tw > .mkt-book-table { margin-bottom: 0; }
+/* Reserve two lines for each row to keep both sides aligned. */
 .mkt-book-table tbody tr { height: 3.4rem; }
-/* The book header rides the top of its own scroll box, in the
-   same opaque panel the sticky first column uses, so rows slide
-   under it instead of through the text. */
-.mkt-book-table thead th {
+.mkt-book-table tbody tr:last-child td { border-bottom: 0; }
+/* The entire sticky header sits flush with the surrounding panel. */
+.tw .mkt-book-table thead th {
   position: sticky;
   top: 0;
   z-index: 3;
-  background: var(--panel);
+  background: var(--panel-fill);
 }
 .mkt-book-table thead th:first-child { z-index: 4; }
-.mkt-book-pane > .tw::-webkit-scrollbar { width: 0.45rem; height: 0.45rem; }
-.mkt-book-pane > .tw::-webkit-scrollbar-track { background: transparent; }
-.mkt-book-pane > .tw::-webkit-scrollbar-thumb { background: var(--muted); border-radius: var(--r-xs); }
-.mkt-book-pane > .tw::-webkit-scrollbar-thumb:hover { background: var(--accent); }
 
 /* Tier 3: History Charts + Regional Hub Comparison & Stats */
 .mkt-lower-grid {
@@ -405,9 +407,6 @@
   .mkt-head > .mkt-region-pick {
     flex-basis: 100%;
     width: 100%;
-  }
-  .mkt-book-pane {
-    padding: var(--space-2);
   }
   .mkt-col-vs {
     display: none;
@@ -480,9 +479,8 @@ td.mt-reqs { max-width: 12rem; }
 .mb-tree ul { list-style: none; margin: 0; padding: 0; }
 .mb-tree ul.mb-children { padding-left: 1rem; overflow: hidden; }
 .mb-row { display: flex; align-items: center; gap: 0.15rem; }
-.mb-row > a { display: flex; align-items: center; gap: 0.4rem; flex: 1 1 auto; min-width: 0; padding: 0.22rem 0.35rem; border-radius: var(--r-xs); color: var(--text); text-decoration: none; }
+.mb-row > a { display: flex; align-items: center; gap: 0.4rem; flex: 1 1 auto; min-width: 0; padding: 0.22rem 0.35rem; border-radius: var(--r-xs); text-decoration: none; }
 .mb-row > a:hover { background: var(--row-hover); }
-.mb-node.open > .mb-row > a { color: var(--text-bright); }
 .mb-node.chosen > .mb-row > a { background: var(--row-hover); box-shadow: inset 2px 0 0 var(--accent); }
 .mb-children .mb-row > a { font-size: var(--fs-xs); }
 /* The tree's type ladder: top-level categories carry spaced capitals
@@ -502,7 +500,7 @@ td.mt-reqs { max-width: 12rem; }
 .mb-node.mb-all { display: none; }
 @container console (width < 46rem) {
   .mb-node.mb-all { display: list-item; }
-  .mb-node.mb-all > .mb-row > a { color: var(--accent); font-weight: var(--fw-display); }
+  .mb-node.mb-all > .mb-row > a { font-weight: var(--fw-display); }
   .mb-tree .mb-guides { display: none; }
   .mb-tree > ul {
     display: grid;
@@ -802,7 +800,7 @@ a:hover .pf-hero-gap, a:focus .pf-hero-gap { fill: color-mix(in srgb, var(--unve
 /* On a phone they would cover the lines; the legend above has both figures. */
 @container page (width < 40rem) { .pf-hero-ends { display: none; } }
 .pf-end-earned { color: var(--accent); }
-.pf-end-nw { color: var(--gold); }
+.pf-end-nw { color: var(--text-bright); }
 .pf-hero-chip { position: absolute; right: 0.5rem; bottom: 0.5rem; z-index: 2; background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid color-mix(in srgb, var(--unverified) 45%, transparent); border-radius: var(--r-xs); padding: 0.18rem 0.6rem; font-size: var(--fs-xs); color: var(--text); text-decoration: none; }
 .pf-hero-chip:hover, .pf-hero-chip:focus { border-color: var(--unverified); color: var(--text); text-decoration: none; }
 .pf-dim { opacity: 0.22; }

@@ -39,7 +39,7 @@ var dataPieces = []Piece{
 		},
 		Marks: []Mark{
 			{".l-stat", "each figure is a stat, with the same marks as in Stats. One that is a link fills under the pointer"},
-			{".l-focus", "on the card: the bright line along its top, and a faint light in its top left corner. The neutral schemes leave the light out"},
+			{".l-focus", "on the card: the bright line along its top, with a neutral interior"},
 			{"--fs-stat", "on a stat: the largest step of the type scale its figure may reach"},
 		},
 	},

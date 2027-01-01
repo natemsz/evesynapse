@@ -17,6 +17,7 @@
 
 /* The console's panes: this page keeps them flush against
    hairline dividers and sets its column widths. */
+.amx { --assets-row: color-mix(in oklab, var(--row-alt) 53%, transparent); }
 .amx .l-panes { --l-dir: 18rem; --l-insp: 22rem; }
 .pane-dir-bar { display: flex; flex-direction: column; gap: 0.4rem; align-items: stretch; }
 .pane-dir-bar-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; width: 100%; }
@@ -64,7 +65,7 @@
 
 /* The container strip above the table: one card per can, its
    icon box tinted by its place in the strip. */
-.canstrip { margin-top: 0.9rem; padding: 0.7rem 0.8rem; background: var(--row-alt); border: 1px solid var(--box-edge); border-radius: var(--r-sm); }
+.canstrip { margin-top: 0.9rem; padding: 0.7rem 0.8rem; background: var(--assets-row); border-radius: var(--r-sm); }
 .canstrip-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.3rem 1rem; margin-bottom: 0.6rem; }
 .canstrip-n { color: var(--muted); font-size: var(--fs-xs); }
 .canstrip-tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; }
@@ -86,7 +87,7 @@
 @media (prefers-reduced-motion: reduce) {
   .cangrid { transition: none; }
 }
-.amx-can { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.65rem; background: var(--row-alt); border: 1px solid var(--box-edge); border-radius: var(--r-sm); color: var(--text); text-decoration: none; }
+.amx-can { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.65rem; background: var(--row-alt); border: 1px solid var(--panel-edge); border-radius: var(--r-sm); color: var(--text); text-decoration: none; }
 .amx-can:hover { border-color: var(--accent); }
 .can-box { flex: none; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: var(--r-xs); font-size: var(--fs-lg); }
 .can-h0 .can-box { background: rgba(56, 132, 255, 0.16); color: #7db4ff; }
@@ -100,7 +101,8 @@
 .can-go { flex: none; color: var(--muted); font-size: var(--fs-xl); }
 
 /* The matrix table. */
-.amx-table { margin: 0.9rem 0 0; background: var(--row-alt); border: 1px solid var(--box-edge); border-collapse: separate; border-spacing: 0; border-radius: var(--r-sm); overflow: clip; }
+.amx-table { margin: 0.9rem 0 0; border-collapse: separate; border-spacing: 0; }
+.amx-table > tbody { background: var(--assets-row); }
 .amx-table > tbody:last-child > tr:last-child > td { border-bottom: 0; }
 /* The figures take the width they need and no more, so none is cut
    when the inspector column is open. The item takes the rest. */

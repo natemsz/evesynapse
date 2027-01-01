@@ -1,9 +1,10 @@
 {{define "base"}}<!DOCTYPE html>
-<html lang="en"{{if .NavState}} data-nav="{{.NavState}}"{{end}}{{if .ThemeScheme}} data-scheme="{{.ThemeScheme}}" data-tier="{{.ThemeTier}}"{{else if .ThemeBackdrop}} data-backdrop="{{.ThemeBackdrop}}"{{end}}{{if .ThemeVision}} data-vision="{{.ThemeVision}}"{{end}}{{if .ThemeStarsOnly}} data-stars-only="1"{{end}}>
+<html lang="en"{{if .NavState}} data-nav="{{.NavState}}"{{end}}{{if .ThemeScheme}} data-scheme="{{.ThemeScheme}}" data-tier="{{.ThemeTier}}"{{else if .ThemeBackdrop}} data-backdrop="{{.ThemeBackdrop}}"{{end}}{{if .ThemeVision}} data-vision="{{.ThemeVision}}"{{end}}{{if .ThemeStarsOnly}} data-stars-only="1"{{end}}{{if .ThemeContrast}} data-contrast="high"{{end}}{{with .ThemeCustom}} data-palette="{{.}}"{{end}}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
+<meta name="es-schemes" content="{{range themeSchemes}}{{if .ID}}{{.ID}} {{end}}{{end}}">
 {{with assetsBase}}<meta name="es-assets" content="{{.}}">{{end}}{{if .ThemeAccount}}<meta name="es-theme-account" content="{{if .ThemeStored}}stored{{else}}none{{end}}">{{end}}<script src="/static/boot.js?v={{.AssetVersion}}" data-cfasync="false"></script>
 <title>{{template "title" .}} · EveSynapse</title>
 {{if .HeadMeta}}{{.HeadMeta}}{{end}}
@@ -21,10 +22,10 @@
 {{/* The backdrop preload names the home page's planet art (bg-calm*); other interior pages wear lightweight tiled star tiles over a CSS radial nebula wash so they need no heavy image preloads (bg.css). */}}
 {{if .ThemeStarsOnly}}
 {{else if eq .NavPage "home.html"}}
-{{if or (and (not .ThemeScheme) (eq .ThemeBackdrop "full")) (and (or (eq .ThemeScheme "minmatar") (eq .ThemeScheme "minmatar-v3")) (eq .ThemeTier "full"))}}
+{{if or (and (not .ThemeScheme) (eq .ThemeBackdrop "full")) (and (eq .ThemeScheme "minmatar") (eq .ThemeTier "full"))}}
 <link rel="preload" as="image" type="image/jxl" fetchpriority="high" href="{{assetsBase}}/static/bg-calm-uhd.jxl?v=afdbe38df4d5f595" media="(min-width: 3201px), (min-width: 1601px) and (min-resolution: 2dppx)">
 <link rel="preload" as="image" type="image/jxl" fetchpriority="high" href="{{assetsBase}}/static/bg-calm-4k.jxl?v=e6653b67c49cd641" media="((min-width: 1501px) and (max-width: 3200px) and (max-resolution: 1.99dppx)), ((min-width: 751px) and (max-width: 1600px) and (min-resolution: 2dppx))">
-{{else if and (not (or (and (not .ThemeScheme) (eq .ThemeBackdrop "glow")) (eq .ThemeTier "minimalistic"))) (or (not assetsBase) (not .ThemeScheme) (eq .ThemeScheme "minmatar") (eq .ThemeScheme "minmatar-v3"))}}
+{{else if and (not (or (and (not .ThemeScheme) (eq .ThemeBackdrop "glow")) (eq .ThemeTier "minimalistic"))) (or (not assetsBase) (not .ThemeScheme) (eq .ThemeScheme "minmatar"))}}
 <link rel="preload" as="image" type="image/jxl" fetchpriority="high" href="{{assetsBase}}/static/bg-calm-muted-uhd.jxl?v=b7e4118004978f2e" media="(min-width: 3201px), (min-width: 1601px) and (min-resolution: 2dppx)">
 <link rel="preload" as="image" type="image/jxl" fetchpriority="high" href="{{assetsBase}}/static/bg-calm-muted-4k.jxl?v=73ff76cacb449b10" media="((min-width: 1501px) and (max-width: 3200px) and (max-resolution: 1.99dppx)), ((min-width: 751px) and (max-width: 1600px) and (min-resolution: 2dppx))">
 {{end}}
@@ -244,7 +245,6 @@
     <span id="page-sync-indicator" class="page-sync" role="status" aria-live="polite" hidden><span class="loading-pulse" aria-hidden="true"></span><span data-page-sync-label>Loading page data…</span></span>
     <form class="topsearch" method="get" action="/search/" role="search">
       <span class="searchwrap topsearch-wrap">
-        <svg class="search-glyph" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="url(#nav-glyph-gradient)" stroke-width="2" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.2"/><path d="M15.2 15.2 20.4 20.4"/></g></svg>
         <input type="search" name="q" id="topbar-q" placeholder="Search anything…" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="topbar-suggest" aria-autocomplete="list" aria-label="Search items, systems, regions, pilots and organizations">
         <ul class="suggest" id="topbar-suggest" role="listbox" hidden></ul>
       </span>
@@ -294,6 +294,7 @@
 {{with .Banners}}{{template "noticebanners" .}}{{end}}
 {{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
 {{template "content" .}}
+{{if ne .NavPage "home.html"}}<div class="page-wash-layer" aria-hidden="true"></div>{{end}}
   </div>
 </main>
 <footer>

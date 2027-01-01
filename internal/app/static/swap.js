@@ -658,7 +658,8 @@
     // Shells expand recursively, however deep the page nests
     // them (main > .page-body > .l-page is the usual chain).
     function collect(node, out) {
-      if (node.tagName === "SCRIPT" || node.tagName === "STYLE" || node.tagName === "TEMPLATE") return;
+      if (node.tagName === "SCRIPT" || node.tagName === "STYLE" || node.tagName === "TEMPLATE" ||
+          (node.classList && node.classList.contains("page-wash-layer"))) return;
       if (node.classList && (node.classList.contains("page-body") || node.classList.contains("l-page"))) {
         for (var j = 0; j < node.children.length; j++) collect(node.children[j], out);
         return;

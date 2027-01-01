@@ -22,6 +22,35 @@
 
   var root = document.documentElement;
 
+  // Serialize writes so a slow earlier request cannot overwrite the
+  // latest palette. The editor posts on change, never on each input.
+  var saving = false, pending;
+  function sendTheme(body) {
+    if (saving) { pending = body; return; }
+    saving = true;
+    function settled(ok) {
+      saving = false;
+      if (pending) {
+        var next = pending;
+        pending = null;
+        sendTheme(next);
+        return;
+      }
+      if (ok) {
+        try { window.localStorage.setItem('evesynapse-theme-src', 'account'); } catch (e) {}
+      }
+      var message = document.querySelector('[data-theme-message]');
+      if (message) message.textContent = ok ? '' : 'Account save failed. Change a setting to retry.';
+    }
+    fetch('/settings/theme', {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      body: body,
+      credentials: 'same-origin',
+      keepalive: true
+    }).then(function (resp) { settled(resp.ok); }, function () { settled(false); });
+  }
+
   function wire(el) {
     if (!el || el.__esSettingsWired) return false;
     el.__esSettingsWired = true;
@@ -130,15 +159,9 @@
       body.set('backdrop', st.scheme
         ? (bd === 'muted' || bd === 'glow' || bd === 'full' ? bd : '')
         : (st.tier === 'full' ? 'full' : st.tier === 'minimalistic' ? 'glow' : 'muted'));
-      fetch('/settings/theme', {
-        method: 'POST',
-        headers: { 'X-Requested-With': 'XMLHttpRequest' },
-        body: body,
-        credentials: 'same-origin',
-        keepalive: true
-      }).then(function (resp) {
-        if (resp.ok) store('evesynapse-theme-src', 'account');
-      }, function () {});
+      body.set('contrast', root.hasAttribute('data-contrast') ? '1' : '');
+      body.set('custom', root.getAttribute('data-palette') || '');
+      sendTheme(body);
     }
 
     function currentState() {
@@ -159,16 +182,10 @@
         row.classList.toggle('current', name === st.scheme);
         var buttons = row.querySelectorAll('.tier-seg button');
         for (var j = 0; j < buttons.length; j++) {
-          var btn = buttons[j], on = false;
-          if (name === '' && st.scheme === '') {
-            var bd = btn.getAttribute('data-bd');
-            on = (bd === 'full' && st.tier === 'full') ||
-              ((bd === 'muted' || bd === '') && st.tier === 'muted') ||
-              (bd === 'glow' && st.tier === 'minimalistic');
-          } else if (name !== '' && name === st.scheme) {
-            on = btn.getAttribute('data-tier') === st.tier;
-          }
+          var btn = buttons[j];
+          var on = name === st.scheme && btn.getAttribute('data-tier') === st.tier;
           btn.classList.toggle('on', on);
+          btn.setAttribute('aria-pressed', String(on));
         }
       }
     }
@@ -205,6 +222,65 @@
       markStarsOnly();
     }
 
+    function markChoice(button, selected) {
+      button.classList.toggle('on', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    }
+
+    var contrast = document.querySelectorAll('[data-contrast-choice]');
+    function markContrast() {
+      contrast.forEach(function (button) {
+        markChoice(button, button.dataset.contrastChoice === (root.dataset.contrast || ''));
+      });
+    }
+    contrast.forEach(function (button) {
+      if (!wire(button)) return;
+      button.addEventListener('click', function () {
+        if (button.dataset.contrastChoice) root.dataset.contrast = 'high';
+        else delete root.dataset.contrast;
+        store('evesynapse-contrast', root.dataset.contrast ? '1' : null);
+        markContrast();
+        saveAccount();
+      });
+    });
+    markContrast();
+
+    var sliders = Array.from(document.querySelectorAll('.palette-controls input'));
+    var switches = document.querySelectorAll('[data-custom-choice]');
+    function renderPalette() {
+      var parts = (root.dataset.palette || '').split(',');
+      switches.forEach(function (button) {
+        markChoice(button, button.dataset.customChoice === (parts[0] || '0'));
+      });
+      sliders.forEach(function (slider, i) {
+        slider.value = parts[i + 1] || slider.defaultValue;
+        var label = slider.value + (i === 3 ? '%' : '°');
+        slider.setAttribute('aria-valuetext', label);
+        slider.parentElement.querySelector('output').value = label;
+      });
+    }
+    function paletteChange(mode, save) {
+      var value = mode === '' ? '' : [mode].concat(sliders.map(function (s) { return s.value; })).join(',');
+      window.EveSynapsePalette(value);
+      renderPalette();
+      if (save) {
+        store('evesynapse-custom', value || null);
+        saveAccount();
+      }
+    }
+    sliders.forEach(function (slider) {
+      if (!wire(slider)) return;
+      slider.addEventListener('input', function () { paletteChange('1', false); });
+      slider.addEventListener('change', function () { paletteChange('1', true); });
+    });
+    switches.forEach(function (button) {
+      if (!wire(button)) return;
+      button.addEventListener('click', function () { paletteChange(button.dataset.customChoice, true); });
+    });
+    var reset = document.querySelector('[data-palette-reset]');
+    if (wire(reset)) reset.addEventListener('click', function () { paletteChange('', true); });
+    renderPalette();
+
     // The color-blind mode sits beside the scheme: it retunes the
     // status colors of whichever scheme is on (bg.css), so a pick
     // here leaves the scheme, its tier and the backdrop alone.
@@ -212,7 +288,7 @@
     function markVision() {
       var v = root.getAttribute('data-vision') || '';
       for (var k = 0; k < visionButtons.length; k++) {
-        visionButtons[k].classList.toggle('on', visionButtons[k].getAttribute('data-vision') === v);
+        markChoice(visionButtons[k], visionButtons[k].getAttribute('data-vision') === v);
       }
     }
     function applyVision(v) {
@@ -246,7 +322,7 @@
       if (starsRow) starsRow.classList.toggle('is-disabled', minimal);
       for (var k = 0; k < starsButtons.length; k++) {
         starsButtons[k].disabled = minimal;
-        starsButtons[k].classList.toggle('on', starsButtons[k].getAttribute('data-stars-only') === on);
+        markChoice(starsButtons[k], starsButtons[k].getAttribute('data-stars-only') === on);
       }
     }
     function applyStarsOnly(val) {
@@ -273,8 +349,13 @@
           (function (btn) {
             if (!wire(btn)) return;
             btn.addEventListener('click', function () {
-              if (name === '') applyDefault(btn.getAttribute('data-bd') || '');
-              else if (btn.getAttribute('data-tier')) applyScheme(name, btn.getAttribute('data-tier'));
+              if (root.hasAttribute('data-custom')) {
+                paletteChange('0', false);
+                store('evesynapse-custom', root.dataset.palette);
+              }
+              var tier = btn.getAttribute('data-tier');
+              if (name === '') applyDefault(tier === 'minimalistic' ? 'glow' : tier);
+              else applyScheme(name, tier);
             });
           })(buttons[j]);
         }

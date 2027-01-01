@@ -349,14 +349,13 @@
 /* --- The system card --- */
 /* In the side column (.map-side), which places and sizes it. */
 .map-card {
+  --ground: var(--panel-fill);
   position: relative;
   padding: 0.8rem 0.9rem 0.9rem;
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--r-lg);
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(var(--glass-blur));
-  backdrop-filter: blur(var(--glass-blur));
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--panel-edge);
+  border-radius: var(--r-md);
+  background: var(--ground);
+  box-shadow: var(--lift);
 }
 .map-card-close {
   position: absolute;
@@ -806,7 +805,7 @@
   cursor: pointer;
   transition: opacity var(--t-quick), color var(--t-quick), border-color var(--t-quick);
 }
-.map-shot:hover, .map-shot:focus-visible { opacity: 1; color: var(--text-bright); border-color: var(--glass-edge); }
+.map-shot:hover, .map-shot:focus-visible { opacity: 1; color: var(--text-bright); border-color: var(--accent); }
 .map-shot:disabled { display: none; }
 /* The share button: the shot button's twin, just to its left. */
 .map-share {
@@ -827,7 +826,7 @@
   cursor: pointer;
   transition: opacity var(--t-quick), color var(--t-quick), border-color var(--t-quick);
 }
-.map-share:hover, .map-share:focus-visible { opacity: 1; color: var(--text-bright); border-color: var(--glass-edge); }
+.map-share:hover, .map-share:focus-visible { opacity: 1; color: var(--text-bright); border-color: var(--accent); }
 .map-share:disabled { display: none; }
 .map-shot.busy { opacity: 1; color: var(--accent); }
 .map-full-btn[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
@@ -902,7 +901,7 @@
 .map-card-kill-list li { padding: 0.12rem 0; border-top: 1px solid var(--box-edge); overflow-wrap: anywhere; }
 .map-card-kill-list li:first-child { border-top: 0; }
 .map-card-more { display: inline-block; margin-top: 0.3rem; font-weight: 600; }
-.map-card-live dd a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; }
+.map-card-live dd a { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; }
 
 /* --- Intel channels on the map --- */
 .map-intel-toggle, .map-data-btn {

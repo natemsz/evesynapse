@@ -114,7 +114,6 @@ type glanceTile struct {
 	SubHref     string // the sub line as a link, when it is the next step
 	SubIdle     bool   // the sub line is the idle pilots' link the Fleet Overview answers
 	Href        string
-	Tone        string // l-stat tone: "", "warn", "hot" or "ok"
 	Change      string // "+1.24B (+3.1%)"
 	ChangeText  string
 	Since       string // the span the change compares: "7 days"
@@ -332,7 +331,7 @@ func glanceTraining(_ context.Context, g *glanceBuild) glanceTile {
 	t.Value, t.Unit = fmt.Sprintf("%d / %d", training, pilots), "training"
 	t.Full = fmt.Sprintf("%d of %d pilots training", training, pilots)
 	if idle > 0 {
-		t.Sub, t.SubHref, t.SubIdle, t.Tone = fmt.Sprintf("%d idle · show them", idle), "/characters/", true, "warn"
+		t.Sub, t.SubHref, t.SubIdle = fmt.Sprintf("%d idle · show them", idle), "/characters/", true
 	} else {
 		t.Sub = "Every queue is running"
 	}
@@ -372,9 +371,6 @@ func glanceProfit(ctx context.Context, g *glanceBuild) glanceTile {
 	t.Value, t.Unit, t.Full = humanize.ISKCompact(kept), "ISK", signedISK(kept)+" ISK kept over 30 days"
 	if kept > 0 {
 		t.Value = "+" + t.Value
-		t.Tone = "ok"
-	} else if kept < 0 {
-		t.Tone = "hot"
 	}
 	t.Sub = "Total income " + humanize.ISKCompact(gross) + " ISK"
 	return t
@@ -428,7 +424,7 @@ func glanceUndercut(ctx context.Context, g *glanceBuild) glanceTile {
 	t.Sub = fmt.Sprintf("Of %s checked", pluralCount(int64(len(health)), "order", "orders"))
 	m := &glanceMeter{Pct: 100 * float64(undercut) / float64(len(health)), Label: "Share of checked orders undercut"}
 	if undercut > 0 {
-		t.Tone, m.Tone = "warn", "warn"
+		m.Tone = "warn"
 	}
 	t.Meter = m
 	return t
@@ -463,9 +459,6 @@ func glanceJobs(_ context.Context, g *glanceBuild) glanceTile {
 	t.Value = fmt.Sprint(ready)
 	t.Full = pluralCount(int64(ready), "job ready to deliver", "jobs ready to deliver")
 	t.Sub = fmt.Sprintf("%d running", running)
-	if ready > 0 {
-		t.Tone = "ok"
-	}
 	if all := ready + running; all > 0 {
 		t.Meter = &glanceMeter{Pct: 100 * float64(ready) / float64(all), Label: "Share of jobs ready to deliver"}
 	}
@@ -502,7 +495,6 @@ func glanceExtractors(_ context.Context, g *glanceBuild) glanceTile {
 		t.Sub = "All " + pluralCount(int64(all), "extractor", "extractors") + " running"
 	default:
 		t.Sub = fmt.Sprintf("Of %d", all)
-		t.Tone = "hot"
 	}
 	if all > 0 {
 		m := &glanceMeter{Pct: 100 * float64(stopped) / float64(all), Label: "Share of extractors stopped"}
@@ -612,7 +604,6 @@ func glanceNextFleet(ctx context.Context, g *glanceBuild) glanceTile {
 		t.Sub, t.SubHref = row.Title, row.Href
 		if row.Live {
 			t.Value, t.Full = "Now", row.Title+": "+row.Running
-			t.Tone = "ok"
 		} else {
 			t.Value, t.Full = strings.TrimPrefix(row.Left, "in "), row.Title+" starts "+row.Left
 		}

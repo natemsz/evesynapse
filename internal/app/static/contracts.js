@@ -459,8 +459,9 @@
   var wiredForm = null;
   function init() {
   var form = document.getElementById("cs-form") || document.querySelector("[data-ab-roll-form]");
-  if (!form || form === wiredForm) return;
+  if (form === wiredForm) return;
   wiredForm = form;
+  if (!form) return;
 
   // ---- drawer slot -------------------------------------------------
   // One slot, three spec sets. The tabs control visibility
@@ -475,9 +476,9 @@
     specField.name = "spec";
     form.appendChild(specField);
   }
-  var tabs = Array.prototype.slice.call(document.querySelectorAll("[data-drawer-tab]"));
+  var tabs = Array.prototype.slice.call(form.querySelectorAll("[data-drawer-tab]"));
   var panels = {};
-  document.querySelectorAll("[data-drawer-panel]").forEach(function (p) {
+  form.querySelectorAll("[data-drawer-panel]").forEach(function (p) {
     panels[p.getAttribute("data-drawer-panel")] = p;
   });
   function openDrawer(name) {
@@ -507,22 +508,10 @@
       openDrawer(isOpen ? "" : name);
     });
   });
-  // A button that opens the phone's filter sheet at one drawer.
-  document.querySelectorAll("[data-drawer-go]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var name = b.getAttribute("data-drawer-go");
-      openDrawer(name);
-      // With the module picked, the rolls are what is being adjusted.
-      var family = form.querySelector('select[name="family"]');
-      var rolls = form.querySelector("[data-ab-sliders]:not([hidden])");
-      var at = name === "abyssal" && rolls && family && family.value ? rolls : panels[name];
-      if (at) requestAnimationFrame(function () { requestAnimationFrame(function () { at.scrollIntoView({ block: "start" }); }); });
-    });
-  });
   // Seed the spec field from the server-rendered open drawer.
   (function () {
     var open = tabs.filter(function (t) { return t.classList.contains("on"); })[0];
-    if (open && specField) specField.value = open.getAttribute("data-drawer-tab");
+    if (open) openDrawer(open.getAttribute("data-drawer-tab"));
   })();
 
   // A search made with a panel open comes back to that panel, with the
@@ -531,7 +520,7 @@
   // buttons that opens it.
   if (document.getElementById("cs-specs")) {
     form.addEventListener("submit", function () {
-      form.action = "/contracts/search/" + (!specField || !specField.value ? "" : form.querySelector(".cs-fields.as-sheet") ? "#cs-go" : "#cs-specs");
+      form.action = "/contracts/search/" + (!specField || !specField.value ? "" : form.querySelector(".cs-specbox.as-sheet") ? "#cs-go" : "#cs-specs");
     });
   }
 

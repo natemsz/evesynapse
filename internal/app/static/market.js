@@ -361,16 +361,13 @@
   });
 
   // ---- Order Book Explorer filters (security band + station/system) ----
-  // Each book pane holds ten entries and scrolls the rest: the box
-  // is sized from its own header plus its first ten visible rows,
-  // so both sides hold ten however their rows wrap. Without
-  // script the panes simply grow to their full lists.
+  // Show ten orders and half of the next visible order, if present.
+  // This signals overflow even when the OS hides native scrollbars.
   function sizeOrderBookPanes() {
-    // The lock is page-wide on purpose: both sides share one
-    // height, so every re-run measures the pair.
     var panes = document.querySelectorAll(".mkt-book-pane > .tw");
-    // Both sides share one height, the taller side's ten, so a
-    // thin book never sits lopsided next to a full one.
+    // Only adjacent books need aligned footers. Stacked books can
+    // have very different row heights when station names wrap.
+    var adjacent = panes.length === 2 && panes[0].offsetLeft !== panes[1].offsetLeft;
     var heights = [];
     for (var i = 0; i < panes.length; i++) {
       var wrap = panes[i];
@@ -381,21 +378,26 @@
       if (head) height += head.getBoundingClientRect().height;
       var shown = 0;
       var rows = table.querySelectorAll("tbody tr");
-      for (var r = 0; r < rows.length && shown < 10; r++) {
+      for (var r = 0; r < rows.length; r++) {
         if (rows[r].hidden) continue;
-        height += rows[r].getBoundingClientRect().height;
+        var rowHeight = rows[r].getBoundingClientRect().height;
+        if (shown === 10) {
+          height += rowHeight / 2;
+          break;
+        }
+        height += rowHeight;
         shown++;
       }
       if (shown) {
         height += wrap.offsetHeight - wrap.clientHeight;
-        heights.push(Math.ceil(height));
+        heights[i] = Math.ceil(height);
       }
     }
-    if (!heights.length) return;
-    var locked = Math.max.apply(null, heights) + "px";
+    var shared = adjacent && Math.max(heights[0] || 0, heights[1] || 0);
     for (var j = 0; j < panes.length; j++) {
-      // Skip a pane already at this lock: setting it again only
-      // churns layout observers for no new information.
+      var limit = shared || heights[j];
+      var locked = limit ? limit + "px" : "";
+      // Avoid churning the resize observer when the lock hasn't moved.
       if (panes[j].style.maxHeight === locked && panes[j].style.minHeight === locked) continue;
       panes[j].style.minHeight = locked;
       panes[j].style.maxHeight = locked;

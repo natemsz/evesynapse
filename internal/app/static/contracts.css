@@ -16,13 +16,13 @@
 
 .cs-searchbox {
   display: flex; flex: 1 1 26rem; min-width: 0;
-  border: 1px solid var(--box-edge); border-radius: var(--r-xs);
+  border: 1px solid var(--glass-edge); border-radius: var(--r-xs);
   background: var(--input-bg);
 }
 .cs-searchwrap { position: relative; flex: 1; min-width: 0; display: flex; }
 .cs-searchbox :is(input, select) { min-height: calc(var(--control-h) - 2px); }
-.cs-searchbox input[type="search"] { flex: 1; min-width: 0; border: 0; border-radius: var(--r-xs) 0 0 var(--r-xs); background: transparent; }
-.cs-searchbox select { border: 0; border-left: 1px solid var(--box-edge); border-radius: 0 var(--r-xs) var(--r-xs) 0; background: transparent; max-width: 9.5rem; }
+.cs-searchbox input[type="search"] { flex: 1; min-width: 0; border: 0; border-radius: var(--r-xs) 0 0 var(--r-xs); background-color: transparent; }
+.cs-searchbox select { border: 0; border-left: 1px solid var(--box-edge); border-radius: 0 var(--r-xs) var(--r-xs) 0; background-color: transparent; max-width: 9.5rem; }
 /* Deals only: green before it is touched, since it is about a gain. On,
    its edge goes to full strength and it glows. */
 .cs-deals { position: relative; display: inline-flex; align-items: center; gap: 0.5rem; min-height: var(--control-h); padding-block: 0; border-color: color-mix(in srgb, var(--good) 55%, transparent); color: var(--good); font-size: var(--fs-xs); cursor: pointer; transition: border-color var(--t-quick) ease, box-shadow var(--t-quick) ease; }
@@ -206,8 +206,8 @@
 .cs-roll-mark-tip {
   display: none; position: absolute; bottom: calc(100% + 2px); left: 50%;
   transform: translateX(-50%);
-  background: rgba(18, 12, 8, 0.96); color: var(--text-bright);
-  border: 1px solid var(--box-edge); border-radius: var(--r-xs);
+  background: var(--surface-float); color: var(--text-bright);
+  border: 1px solid var(--glass-edge); border-radius: var(--r-xs);
   padding: 0.15rem 0.45rem; font-size: var(--fs-2xs); white-space: nowrap;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55); pointer-events: none; z-index: 12;
   font-family: var(--font-body); text-transform: none;
@@ -274,15 +274,16 @@
 .cs-tel .abm-estbox { margin: 0 0 var(--space-3); }
 .cs-pgrid.cd-cards-single { grid-template-columns: minmax(0, 1fr); }
 .cs-dcard {
-  background: var(--surface-inset);
-  border: 1px solid var(--hairline);
+  --ground: var(--panel-fill);
+  background: var(--ground);
+  border: 1px solid var(--panel-edge);
   border-radius: var(--r-md); padding: 0.75rem;
   display: flex; flex-direction: column;
 }
 .cs-dhead {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
   margin-bottom: 0.5rem; padding-bottom: 0.4rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--glass-edge) 40%, transparent);
+  border-bottom: 1px solid var(--hairline);
 }
 .cs-dhead-t { color: var(--text-bright); }
 .cs-dhead-id { font-size: var(--fs-xs); color: var(--muted-2); }
@@ -317,7 +318,7 @@
 .cs-sk { color: var(--muted); }
 .cs-sv { color: var(--text-bright); font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .cs-srow.sp {
-  border-top: 1px solid color-mix(in srgb, var(--glass-edge) 40%, transparent);
+  border-top: 1px solid var(--hairline);
   padding-top: 0.35rem; margin-top: 0.2rem;
 }
 .cs-srow.sp .cs-sv { color: var(--good); font-weight: var(--fw-num-strong); }
@@ -740,7 +741,7 @@
 .abm-score-high { color: var(--good); }
 .abm-score-mid { color: var(--warn); }
 .abm-empty { margin: var(--space-3) 0; color: var(--muted); }
-.abm-estbox { display: flex; flex-direction: column; gap: 0.25rem; margin: var(--space-3) 0; padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); }
+.abm-estbox { --ground: var(--panel-fill); display: flex; flex-direction: column; gap: 0.25rem; margin: var(--space-3) 0; padding: var(--space-3); border: 1px solid var(--panel-edge); border-radius: var(--r-md); background: var(--ground); }
 .abm-estbox-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .abm-estval { font-family: var(--font-num); font-size: var(--fs-2xl); font-weight: var(--fw-num-strong); color: var(--text-bright); font-variant-numeric: tabular-nums; }
 .abm-insp-act { margin-bottom: var(--space-3); }
@@ -748,7 +749,7 @@
 .abm-simlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .abm-simlist li { padding: var(--space-2) var(--space-3); border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--surface-inset); display: flex; flex-direction: column; gap: 0.2rem; }
 .abm-simrow { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.abm-simrow a { font-weight: 600; color: var(--text-bright); }
+.abm-simrow a { font-weight: 600; }
 .abm-simmeta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* ---- Contract search (contract_search.html) ----
@@ -757,41 +758,42 @@
 .cs-page {
   & .l-panes { --l-dir: 18rem; --l-insp: 24rem; }
   & .cs-results { container: cs-results / inline-size; scroll-margin-top: calc(var(--sticky-top) + var(--space-2)); }
-  /* The filters are one sheet on a phone. With room, the ones for a kind
-     of contract stand over the results, and the rest beside both. */
+  /* The same width that stacks result rows folds hunts and specialty
+     tabs into a sheet. The rail and inspector keep the console grid. */
   & .cs-fields:not(.as-sheet) { display: contents; }
-  & .cs-fields:not(.as-sheet) > .cs-specbox { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--hairline); }
-  & .cs-searchbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-  & .cs-searchbox { flex: 1 1 18rem; }
-  @container console (width >= 34rem) {
-    & .cs-panes { grid-template-rows: auto 1fr; }
-    & .cs-rail { grid-area: 1 / 1 / span 2; }
-    & .cs-specbox { grid-area: 1 / 2; border-left: 1px solid var(--hairline); }
-    & .cs-results { grid-area: 2 / 2; }
-    & .cs-insp { grid-area: 1 / 3 / span 2; }
+  & .cs-specbox:not(.as-sheet) { padding-block: var(--space-3); border-bottom: 1px solid var(--hairline); }
+  & .cs-hunts { flex-wrap: wrap; margin: 0 0 var(--space-3); }
+  & .cs-hunts > .btn { padding-inline: var(--space-2); }
+  & .cs-specbox.as-sheet {
+    container: specialty / inline-size;
+    & :is(.cs-hunts, .cs-spectabs) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    & .cs-spectabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    & .cs-group-label { grid-column: 1 / -1; }
+    & :is(.btn, .cs-tab) { justify-content: center; white-space: normal; padding-inline: var(--space-1); min-height: var(--tap); }
+    & .cs-tab { gap: var(--space-1); }
+    & .cs-count { margin: 0; }
+    & .cs-long { display: none; }
   }
-  /* Over the list (layout.css): the pane and its scrim cover
-     the spec box and the results together, both rows. */
-  @container console (46rem <= width < 120rem) {
-    & .cs-form[data-insp="over"] .l-panes > :is(.cs-insp, .cs-scrim) { grid-area: 1 / 2 / span 2; }
+  @container specialty (width < 28rem) {
+    & .cs-tab svg { display: none; }
   }
-  /* One pane at the reader's depth: the inspector alone,
-     the search bar and spec box out of its way. */
+  @container specialty (width < 23rem) {
+    & .cs-tab::after { display: none; }
+  }
+  & .cs-searchbar { display: flex; align-items: center; gap: var(--space-2); }
+  & .cs-searchbox { flex: 1 1 0; }
+  & .cs-searchbar > :not(.cs-searchbox) { flex: none; justify-content: center; }
   @container console (width < 46rem) {
-    & .cs-form[data-depth="2"] :is(.cs-searchbar, .cs-specbox) { display: none; }
-    & .cs-form[data-depth="2"] .cs-panes { grid-template-columns: minmax(0, 1fr); }
-    & .cs-form[data-depth="2"] .cs-insp { grid-area: 1 / 1; }
+    & .cs-form[data-depth="2"] .cs-searchbar { display: none; }
   }
   & .cs-count { margin-left: .35rem; font-size: var(--fs-xs); padding: 0 .42rem; border-radius: var(--r-xs); background: var(--accent); color: var(--on-accent); font-family: var(--font-num); font-weight: var(--fw-num-strong); line-height: 1.35; }
-  & .cs-spec-go { display: none; }
-  &:has(.as-sheet) .cs-spec-go { display: inline-flex; }
-  &:has(.as-sheet) .cs-searchbar-go { display: none; }
+  &:has(.cs-fields.as-sheet) .cs-searchbar-go { display: none; }
   & #cs-specs { scroll-margin-top: calc(var(--sticky-top) + 4rem); }
 
   /* The fields, two to a row where a pair belongs together. */
   & :is(.cs-duo, .cs-drawer-grid, .cs-abyssal-primary, .cs-abyssal-valuation, .cs-rollgrid) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin: 0; }
   & :is(.cs-abyssal-primary, .cs-rollgrid) > *, & :is(.cs-drawer-grid, .cs-abyssal-valuation) > .cs-wide { grid-column: 1 / -1; }
-  & .cs-fields:not(.as-sheet) > .cs-specbox {
+  & .cs-specbox:not(.as-sheet) {
     & :is(.cs-drawer-grid, .cs-abyssal-primary, .cs-abyssal-valuation) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
     & .cs-rollgrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-2) var(--space-4); }
     & :is(.cs-drawer-grid, .cs-abyssal-primary, .cs-abyssal-valuation, .cs-rollgrid) > * { grid-column: auto; }
@@ -799,18 +801,19 @@
   }
   /* The reset link shares the panel's first row. */
   @container console (width >= 70rem) {
-    & .cs-fields:not(.as-sheet) .cs-drawer { grid-template-columns: minmax(0, 1fr) auto; }
-    & .cs-fields:not(.as-sheet) .cs-drawer > .cs-drawer-head { grid-area: 1 / 2; align-self: start; }
-    & .cs-fields:not(.as-sheet) .cs-drawer > .cs-drawer-head ~ * ~ * { grid-column: 1 / -1; }
+    & .cs-specbox:not(.as-sheet) .cs-drawer { grid-template-columns: minmax(0, 1fr) auto; }
+    & .cs-specbox:not(.as-sheet) .cs-drawer > .cs-drawer-head { grid-area: 1 / 2; align-self: start; }
+    & .cs-specbox:not(.as-sheet) .cs-drawer > .cs-drawer-head ~ * ~ * { grid-column: 1 / -1; }
   }
   & :is(.cs-field, .cs-abyssal-valuation, .cs-abyssal-sliders-wrap)[hidden] { display: none; }
   & .cs-isk-hint:empty { display: none; }
 
   /* One kind of contract has filters of its own. They open in place. */
   & .cs-spectabs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  & .cs-spectabs > * { flex: none; white-space: nowrap; }
   /* Each opens its own filters under the row: a chip with an arrow, and
      the accent along the top of the open one. */
-  & .cs-tab { display: inline-flex; align-items: center; gap: .45rem; min-height: var(--control-h); padding: 0 .7rem; border: 1px solid var(--box-edge); border-radius: var(--r-xs); background: transparent; color: var(--muted-2); cursor: pointer; }
+  & .cs-tab { display: inline-flex; align-items: center; gap: .45rem; min-height: var(--control-h); padding: 0 .7rem; border: 1px solid var(--glass-edge); border-radius: var(--r-xs); background: transparent; color: var(--muted-2); cursor: pointer; }
   & .cs-tab svg { width: .95rem; height: .95rem; flex: none; }
   & .cs-tab::after { content: "▾"; color: var(--muted); }
   & .cs-tab:hover { border-color: var(--accent); background: var(--row-alt); color: var(--text-bright); }
@@ -827,10 +830,9 @@
   & :is(.cs-panel-foot, .cs-rail-foot) .btn { width: 100%; justify-content: center; }
   & .cs-rail-foot { padding-top: var(--space-2); border-top: 1px solid var(--hairline); }
   /* The phone's sheet: one button sends it, always in reach. */
-  & .as-sheet { background: var(--panel) padding-box; }
+  & .as-sheet { background: var(--ground) padding-box; }
   & .as-sheet .cs-rail { padding: 0; background: none; }
   & .as-sheet .cs-rail-head { display: none; }
-  & .as-sheet .cs-specbox { padding-bottom: var(--space-3); }
   & .as-sheet :is(.cs-panel-foot, .cs-rail-foot) { display: none; }
   & .as-sheet .cs-drawer { isolation: isolate; }
   & .as-sheet :is(.cs-drawer, .cs-abyssal-sliders-wrap) { scroll-margin-top: 5rem; }
@@ -843,13 +845,13 @@
   /* Results */
   & .cs-total { font-size: var(--fs-sm); }
   & .cs-total p { margin: 0; }
-  & .cs-total strong { font-family: var(--font-num); font-size: var(--fs-2xl); font-weight: var(--fw-num); color: var(--text-bright); }
+  & .cs-total strong { font-family: var(--font-num); font-size: inherit; font-weight: var(--fw-num); color: var(--text-bright); }
   & .cs-sort { display: none; }
 
   & .cs-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
   & .cs-table th { padding: .5rem .75rem; text-align: left; background: none; border-bottom: 1px solid var(--hairline); white-space: nowrap; }
   & .cs-table td { padding: .7rem .75rem; vertical-align: top; background: none; }
-  & .cs-table :is(th, td):first-child { padding-left: .5rem; }
+  & .cs-table :is(th, td):first-child { padding-left: .85rem; }
   & .cs-table :is(th, td).n { text-align: right; }
   & .cs-table td.cs-col-what { width: 37%; }
   & .cs-table td.cs-col-place { position: relative; width: 31%; padding-right: 2.6rem; }
@@ -872,7 +874,6 @@
   & .cs-morelines:hover { color: var(--accent); }
   & .cs-meta { font-size: var(--fs-xs); color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
   & .cs-meta q { color: var(--note); }
-  & .cs-meta a { color: inherit; }
   & .cs-table { --fs-fig: var(--fs-lg); }
   & .cs-asks { max-width: 15rem; margin-left: auto; }
   & .cs-deal { display: inline-block; margin-top: .2rem; padding: .05rem .45rem; border-radius: 3px; font-size: var(--fs-xs); color: var(--good); background: color-mix(in srgb, var(--good) 16%, transparent); }
@@ -892,6 +893,7 @@
 /* A card per contract, item and figures on top, place below, where the
    results have no room for columns. */
 @container cs-results (max-width: 46rem) {
+  .cs-specbox { --sheet-compact: 1; }
   .cs-page {
     & .cs-table, & .cs-table tbody { display: block; }
     & .cs-table thead { display: none; }
@@ -900,12 +902,12 @@
       display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .9rem;
       grid-template-areas: "what price" "what spread" "what cost" "place place";
       grid-template-rows: auto auto 1fr auto;
-      padding: .8rem 0 .7rem;
+      padding: .8rem .5rem .7rem;
     }
     & .cs-table .cs-result > td:is(.cs-col-what, .n, .cs-col-place) { display: block; width: auto; padding: 0; border: 0; }
-    /* outside the row: its text starts at the edge here */
+    /* Keep the selection rail outside the row; inset both content edges. */
     & .cs-result:is(.is-live, .yours) { box-shadow: -3px 0 0 var(--accent); }
-    & .cs-result.is-live > :first-child { box-shadow: none; }
+    & .cs-result:is(.is-live, .yours) > :first-child { box-shadow: none; }
     & .cs-result > .cs-col-what { grid-area: what; }
     & .cs-result > .cs-col-price { grid-area: price; }
     & .cs-result > .cs-col-spread { grid-area: spread; }
@@ -919,13 +921,26 @@
     & .cs-lead-row { gap: .6rem; }
   }
 }
-@container page (max-width: 44rem) {
-  .cs-page {
-    & .cs-searchbar > * { flex: 1 1 auto; justify-content: center; }
-    & .cs-searchbox { flex-basis: 100%; }
-    & .cs-types { flex-basis: 100%; }
-    & .cs-types > * { flex: 1 1 auto; }
+/* Reserve whole rows for each group before controls run out of room. */
+@container console (width < 65rem) {
+  .cs-page .cs-searchbar {
+    flex-wrap: wrap;
+    & > .cs-searchbox { flex-basis: 100%; }
+    & > :not(.cs-searchbox) { flex: 1 1 auto; }
+    & > .cs-types > * { flex: 1 1 auto; }
   }
+}
+@container console (width < 46rem) {
+  .cs-page .cs-searchbar > .cs-types { flex-basis: 100%; }
+}
+@container console (width < 29rem) {
+  .cs-page .cs-searchbar {
+    & .cs-long { display: none; }
+    & > :is(.cs-deals, .filter-toggle) { padding-inline: var(--space-1); gap: var(--space-1); }
+  }
+}
+@container console (width < 24rem) {
+  .cs-page .cs-searchbar .filter-toggle::before { content: none; }
 }
 @container page (max-width: 46rem) {
   .cs-page :is(.cs-sorthead, .cs-morelines) { min-height: var(--tap); display: inline-flex; align-items: center; gap: .35em; }

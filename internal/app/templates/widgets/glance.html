@@ -25,7 +25,7 @@
 {{/* One figure as a KPI tile: its glyph, label, figure and change, the
      bar or 30-day line where it has one, then the sub line. ISK
      figures read in full, as everywhere on the home. */}}
-{{define "glance-tile"}}<div class="kpi glance-tile{{with .Tone}} {{.}}{{end}}" data-tile="{{.ID}}">
+{{define "glance-tile"}}<div class="kpi glance-tile" data-tile="{{.ID}}">
 <span class="kpi-icon" aria-hidden="true">{{template "glance-icon" .ID}}</span>
 <span class="kpi-k">{{if .Href}}<a href="{{.Href}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}</span>
 <span class="kpi-v" title="{{.Full}}">{{if .Hero}}{{iskHero .Hero}}{{else}}{{signed .Value}}{{if .Unit}} <small>{{.Unit}}</small>{{end}}{{end}}{{if .Change}} <span class="kpi-trend {{if .Up}}up{{else}}down{{end}}" title="{{.ChangeText}}" aria-label="{{if .Up}}Up{{else}}Down{{end}} {{.ChangeText}}">{{if .Up}}&#9650;{{else}}&#9660;{{end}} {{.Change}}</span>{{end}}</span>

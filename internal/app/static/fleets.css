@@ -94,7 +94,7 @@
 /* A fleet's fights, each a way into its report */
 .fl-battles { margin: var(--space-3) 0 0; padding: 0; list-style: none; border-top: 1px solid var(--hairline); }
 .fl-battles li + li { border-top: 1px solid var(--hairline); }
-.fl-battles a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.15rem var(--space-3); padding: var(--space-2); color: inherit; }
+.fl-battles a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.15rem var(--space-3); padding: var(--space-2); }
 .fl-battles a:hover { background: var(--surface-inset); text-decoration: none; }
 .fl-battles a:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 .fl-battle-where { color: var(--gold); }

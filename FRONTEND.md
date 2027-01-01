@@ -425,8 +425,8 @@ A page's section tabs are `{{template "sectiontabs" .}}` in its
 `pagetabs` block. base.html renders that block inside the sub-nav
 bar (`.subnav`), first in main, so it docks under the top bar and
 rides with it. The bar carries the section's category navigation
-on one row: the groups as inverted folder tabs hanging from the top
-bar's edge, then the active group's pages. It renders the current
+on one row. The active group and page have matching type and
+different underline strengths. It renders the current
 section's links from `sectionNav` (nav.go), the same list the
 sidebar menus render from, and appears only on the section's own
 pages. Never hand-write a tab strip in a page body. When tabs stop
@@ -444,6 +444,10 @@ The bar and sheet live in the shell (base.html); app.js re-marks
 their active section after each swap.
 
 ### Search boxes
+
+Search inputs and character selectors share a magnifier drawn with
+`--glyph`. To tint a field or select, set its background color alone.
+Leave the input's left padding and the select's right padding to style.css.
 
 Every search box is the same autocomplete widget over one
 suggestion endpoint. Markup: a form whose input carries
@@ -861,10 +865,20 @@ Delegated in app.js, so swapped pages need nothing:
 | `data-history-fragment="<url>"` on `.viz-ranges a` | swaps `.history-body` in place without reloading or leaving the page |
 | `data-local-time="<RFC3339>"` | the browser writes in the reader's own local time for that moment (the element stays hidden without JS) |
 | `data-finish="<RFC3339>"` | a countdown (see Countdowns); only for times, never for anything else |
+| `data-scroll-edges` on a scroll box | shows where more content is above or below |
 
 Attribute names belong to one helper each. A page that needs an
 endpoint or a setting on an element uses its own name for it
 (`data-finish-url`, `data-begin`), never a helper's.
+
+Use `data-scroll-edges` on a vertically scrolling list, or
+`data-scroll-edges="table"` on a scrolling table's `.tw` so the cue
+sits under the pinned header. app.js marks only edges with content
+beyond them, rechecks after scrolling, resizing or filtering, and
+disconnects its observers on page swap. Native scrollbars and keyboard
+navigation stay in place. The market order books show ten matching
+rows and half of the next row when more than ten match; exactly ten
+have no false overflow hint. The fitting tree uses the same list cue.
 
 ### Price hovers
 
@@ -1544,16 +1558,27 @@ half cell left alone on its row takes the whole row.
 
 ### Phone sheets
 
-A block of secondary controls (filters, options) that should
-step aside on a phone carries `data-narrow="sheet"` (with an `id` and a
-`data-sheet-title`), and its trigger is a button with
-`data-sheet-open="<id>"` rendered `hidden`. Off the phone band
-the block renders inline and the trigger stays hidden. In the
-band, app.js turns the block into a bottom sheet in the top
-layer (an auto popover). It stays in place in the DOM, so a
-sheet of form fields still submits with its form. In a list pane marked
-`data-narrow="above"` it becomes a sheet only once the pane is over its
-results: beside them it has the room. JS adds the
+A block of secondary controls can fold into a bottom sheet. Give
+it an `id`, `data-narrow="sheet"` and a `data-sheet-title`. Render
+a button with `data-sheet-open="<id>"` and `hidden`. Without scripts
+the controls stay inline. On phones, app.js shows the button and opens
+the sheet in the top layer as a manual popover. Fields keep their form
+owner. A filter rail marked `data-narrow="above"` stays inline while
+it stands beside the results.
+
+When a component also runs short of space on larger screens, add
+`data-sheet-fit` to the sheet. Use its parent as an inline-size
+container that stays in flow. Set `--sheet-compact: 1` on the sheet in
+the container query that changes the layout. The shared observer in
+app.js handles resizing and focus. Sheet styles live in style.css so
+they also work when phone.css is absent.
+
+Contract search groups Quick Hunts and specialty tabs inside the
+results pane. They fold together when the results switch to cards,
+including when the rail opens. Each filter button gets its own count
+from `data-sheet-count` on its sheet.
+
+JS adds the
 sheet's head and close button. Anything inside marked
 `.sheet-only` shows only in sheet mode, and a `.sheet-foot`
 rides the sheet's bottom edge: put the submit there. Contract
@@ -1788,7 +1813,7 @@ it. Find the job here and use its part as it is.
 | What a page is about: a pilot, a place, an item | `.l-subject` in an `.l-panel` | the picture, name, tags and ways onward sit in the same place every time |
 | How far a block stands out | flat, without a class. Raised (lit from above, with a shadow) are a tile in the color of its state, the row of tiles a page opens with (`.l-focus`) and Home's glance tiles. `--edge-light` is the color, for a state | the light has something to say there. On a plain tile it only looks heavy, and across a wide card, or behind fields, rows and text, it reads as a hollow |
 | The one block a page opens with | `.l-focus`: a bright line along the top of the subject, the filter bar, the split card or the row of tiles | it says "start here", so a page has one, and a pop-up has its own |
-| Light inside a block | figures with `.l-focus`, Home's glance tiles, pop-ups, and a linked figure under the pointer | light picks out the few blocks that matter; light on all of them picks out none. It is a state's color, or the theme's; on the neutral schemes it is grey, because their ground is |
+| Light inside a block | money tiles with a state, pop-ups, and linked figures under the pointer | keep focus panels and Home glance tiles neutral |
 | The block under the pointer | the same light, brighter, with its fade kept: in the state's color, or the theme's where there is no state. A card that is flat at rest catches it along its top and right | the fade is what makes it light; one color all the way around is only a box |
 | A line inside a block: under a heading, between rows | `--hairline`, a neutral gray | the theme's color is for a pick or an action, and a divider is neither |
 | A gain, a loss, a warning | `--good`, `--bad`, `--warn`; an amount takes its color from its sign with `signClass` or `signed` ("ISK figures") | one color for each meaning, no page decides it for itself, and the color vision modes re-color all three in one place |
@@ -1797,7 +1822,7 @@ it. Find the job here and use its part as it is.
 | Things people choose by their look: fits, rolled modules | `.l-cards` of `.l-card`, each with its picture's color behind it | the picture is how a reader finds one again; facts people compare down a column stay a table, and a page can offer both |
 | A list with many filters | the console, filters in the list pane | the filters stay beside the results, and both sit in one frame |
 | A search with a few fields | `.l-panel.l-filterbar` over the results' own `.l-panel` | the question and the answer are two blocks |
-| A field with a name | the name over the control: a `<label>` with a `<small>` in a filter bar, `.field` with a `.field-label` in a form; a `<summary>` that stands among selects wears `.as-select` | a name above its box keeps the box's full width at any size, and the names of a row line up |
+| A field with a name | the name over the control: a `<label>` with a `<small>` in a filter bar, `.field` with a `.field-label` in a form | a name above its box keeps the box's full width at any size, and the names of a row line up |
 | Choices that each need a sentence: settings, permissions | `.l-settings` of `.l-setting`: what it is and what it does at the left, its control at the right | a choice with a consequence is made with its sentence in sight; a field whose name says it all stays a `.field` |
 | Moving between the pages one corporation, alliance or community is run from | the `owner-head` partial (sectiontabs.html): the chooser or the name, then an alliance's or a community's pages as an `.l-tabbar`; a corporation's are in the site menu, which keeps the one picked | the one picked stays picked from page to page, where an alliance's or a community's link in the menu starts over with the first one |
 | The size of the controls | two sizes, never mixed in one component. Regular: a page's head, the bar it opens with, a form, a page of settings, a pop-up (`.l-head`, `.l-filterbar`, `.seg-row`, `.l-settings`, `.modal`, or `.controls-lg` on anything else). Small: six filters or more together, a pane, a table, a pop-up that is a list of boxes (`.l-filterbar--stack`, `.l-filterbar--side`, or `.controls-sm`). The size is the height, `--control-h`; the text in both is `--fs-xs` | what the page is for is easy to hit; a dense set stays in sight without a scroll |
@@ -1850,13 +1875,12 @@ that restyles a kit piece.
 
 ### The frame
 
-- The top bar, the sidebar and the bottom bar are the shell
-  (base.html). They are glass.
-- The sub-nav (`.subnav`) docks under the top bar: the section's
-  tabs (see "Section tabs"). Glass.
-- The page body is solid (`--surface-page`): dense text and tables
-  sit on an opaque ground. Glass is for the frame and for things
-  that float (menus, sheets, drawers).
+- The top bar, sidebar and section tabs use opaque theme colors.
+  Sidebar width changes in one step to avoid repeated page layouts.
+  The sub-nav (`.subnav`) docks under the top bar.
+- The page body shares the gutters' gradients without the stars.
+  Reserve backdrop filters for floating menus and Home widgets over
+  the sky. The phone navigation bar stays opaque.
 - In-page sticky bars park on `--l-top` (under the top bar and the
   sub-nav), never on a literal height.
 
@@ -1865,15 +1889,21 @@ that restyles a kit piece.
 - Spacing: `--space-1` to `--space-6` and `--gutter`, each fluid
   between a floor and a ceiling. Use them for gaps and padding
   instead of fixed rem values that jump at breakpoints.
-- Surfaces, each a small step from the scheme's `--panel`, so none is
-  ever near black:
+- Surfaces follow the scheme's ground and panel colors. The interior
+  page's nebula wash is a fixed, opaque viewport layer, clipped to the
+  page body by the decorative `.page-wash-layer` (no backdrop blur).
+  Do not place page controls inside it. Home and flat backdrop modes
+  retain their own surface treatment.
 
   | Token | For |
   | --- | --- |
-  | `--surface-page` | the page body |
+  | `--surface-page` | opaque base of the page and gutter lighting |
+  | `--page-sky` | the shared nebula softened with its own ground color, without stars |
   | `--surface-well` | set into a panel: a console's list, a picture's ground |
-  | `--surface-inset` | a panel, a console, a tile |
-  | `--input-bg` | a form field, a step under the panel or the list it is in |
+  | `--surface-inset` | the solid ground behind pinned content |
+  | `--panel-fill` | solid fill for panels, consoles and tiles, tinted by the page color |
+  | `--surface-directory` | the darker opaque directory alongside a console's main pane |
+  | `--input-bg` | the inset field surface |
   | `--surface-raise` | what stands off a panel: a button |
   | `--row-alt` | a box on a panel; see-through, so a box inside that one is a step lighter again |
   | `--surface-pane`, `--surface-float` | drawers, bars, anything over content |
@@ -1902,10 +1932,13 @@ that restyles a kit piece.
   bottom bars), `--z-sheet` (a drawer), `--z-full` (full screen),
   `--z-modal`, `--z-palette` (quick jump). A plain number only orders the
   pieces inside one part.
-- Lines: `--hairline` goes around a block and between rows,
-  `--glass-edge` around what people press or type in (a button, a field,
-  a menu). The first is neutral in every theme, mixed from its text
-  color, and the second takes the theme's accent.
+- Use `--panel-edge` around containers, `--glass-edge` around controls
+  and `--flyout-edge` around floating menus. All three use the same
+  resting edge, mixed once from 3% of the theme's bright text color
+  in style.css. Keep row separators on `--hairline` and inset details
+  on `--box-edge`. Preserve visible focus, selection and status colors.
+  Navigation labels use the text color. Menu group names
+  and links in content use `--gold`. Mark selection with the accent and a background.
   `TestLinesUseSharedColors` fails a border in a fixed gray.
 - Ground: `--ground` is the color of the
   block something sits in: `.l-panel`, `.l-panes` and `.l-pane--dir` set
@@ -1929,7 +1962,7 @@ that restyles a kit piece.
   and text on a filled accent is `--on-accent`.
   Anything in the theme's color names `var(--accent)`,
   and a wash, edge or glow mixes it to strength with
-  `color-mix(in srgb, var(--accent) N%, transparent)`. Never a
+  `color-mix(in oklab, var(--accent) N%, transparent)`. Never a
   literal ember (`#ff6a1a`, `rgba(255, 106, 26, …)`): a scheme
   cannot reach it, so it stays orange on every scheme. bg.css
   re-tints only the few rules whose default is a lighter or darker
@@ -2080,13 +2113,10 @@ it. These are the rules that go with them:
   color (`.l-tiles--money`): then it is raised and lit in that color, and
   stands out from the plain ones beside it. `.l-focus` goes on one block,
   at the top: the subject, the filter bar, the split card or the row of
-  tiles, which it raises. It draws the bright line, and on figures a light
-  in the corner too. Tiles with a state set `--edge-light`. The frame is drawn on the tile's `::after`, so
-  a tile cannot use its own for anything else.
-- **The neutral schemes** (the default look and Minmatar V3) have grey
-  ground, so their light is grey too, or none: `--focus-light` and
-  `--focus-wash` in `bg.css`. Color there marks an action, a pick or a
-  state.
+  tiles, which it raises. Each scheme uses the same accent line at the
+  top and keeps the interior neutral. Home glance tiles keep their
+  state in the figures and meters. Money tiles can use `--edge-light` for
+  a state. The frame uses the tile's `::after`.
 - **Tiles that filter a list:** build a `figureTile`, give it its filter
   with `.filters(current, value, href)`, and draw it with
   `{{template "figure" .}}`. Pressing the tile in force clears it.
@@ -2103,24 +2133,92 @@ speak for themselves opens with them.
 
 ### Colors and themes
 
-Every color, size and gap a page uses is a token, so a theme changes the
-whole site without touching a page. To change one thing everywhere,
-change its token: the color, type and radius tokens are in style.css's
-`:root` block, the spacing and surface tokens in layout.css's.
+Dominion v4 is the default. Its id is the empty string and the browser
+omits `data-scheme`. The eight faction schemes use the same rules for
+surfaces, text, and controls. All CSS files below live in
+`internal/app/static/`.
 
-A theme is a set of values for `html[data-scheme="<id>"]`. To add one:
+| Change | Where to edit |
+| --- | --- |
+| Dominion palette | `style.css`, the block shared by `:root` and `.sw-default` |
+| Faction palette and picker preview | `bg.css`, the block shared by `html[data-scheme="<id>"]` and `.sw-<id>` |
+| Text, links, hover, and focus | Shared roles in `style.css` |
+| Surface depth, selection, and text on filled controls | `layout.css` |
+| Lighting, faction status colors, and vision overrides | `bg.css` |
 
-1. In bg.css, copy an existing theme's lines and change the values: the
-   one that starts with `--sch-hi`, the one with `--recycled`, and its
-   `.sw-<id>` swatch. `--sch-core` is the accent, and most of the site
-   follows from it.
-2. Add the id to `themeSchemes` (ui_theme.go) and a line to
-   `signupThemeSchemes` (link_page.go).
-3. Add the id to the check of the saved theme in boot.js and in app.js.
-4. Copy a row in `templates/themepicker.html`.
+Use OKLCH for palette inputs. `--sch-core` is the accent, `--sch-hi`
+the highlight and default link color, and `--sch-end` the deep end of
+the ramp. Set `--sch-gold` when links need a different color. The two
+sky colors are `--sch-ground` and `--sch-ground-2`. Set `--panel` for
+the surface base and `--text-bright`, `--muted`, and `--note` for ink.
+The picker reads the local palette directly so changing the active
+theme leaves every preview intact.
 
-`TestEveryThemeIsComplete` names the place you missed. Then look at the
-theme with both color vision modes on (Settings, Interface).
+Use Oklab for shared mixes. For example, `--surface-inset` mixes
+the panel and page colors. `--panel-fill` uses that result, and
+`--surface-directory` darkens it for the side pane. Change the shared
+mix to adjust depth across all schemes. A page consumes the resulting
+role, such as `var(--panel-fill)`. Keep the sRGB conversion on
+`--holo`, `--holo-hi`, and `--holo-lo` because the WebGL reader expects
+RGB channels.
+
+Define inputs and derived roles on the same root element. CSS resolves
+references before inheritance. The custom palette supplies
+the same inputs and keeps the shared roles in place. Keep profit,
+loss, and security colors independent of the accent. Charts use their
+own series tokens, some of which follow the scheme. Apply `data-vision`
+overrides last so a reader can change color vision mode without
+switching palettes.
+
+Use `--accent-text` for accent-colored text and `--on-accent` for a
+label on a filled control. If the label loses contrast on a gradient,
+adjust `--accent-light` for buttons and `--accent-blend` for selected
+tabs. Triglavian uses its red highlight for both.
+
+#### Accessibility and the Customizer
+
+The shared picker in `themepicker.html` uses the standard `data-tabs`
+behavior in Settings and Home. Choosing a preset disables the personal
+palette and retains its sliders. Reset clears the saved values. Contrast
+and color vision stay independent of that choice.
+
+`ui_theme.go` stores `contrast` and `custom` in the existing account
+theme. An empty custom string clears the palette. Otherwise, for example,
+`1,285,340,255,65` means enabled, accent hue, link hue, nebula hue
+(0–359 degrees each), then glow strength (0–100 percent). Keep the Go
+validator and `EveSynapsePalette` in `boot.js` in sync. Only bounded
+numbers reach CSS. The server renders `data-palette` and `data-contrast`.
+The bootstrap applies the palette before paint. Signed-out and demo
+visitors use browser storage. Older clients can omit both fields.
+
+`bg.css` derives the custom OKLCH hues and glow colors. The static
+`--page-wash` paints the same light behind the stars and inside the
+page. The page omits stars and uses `--sky-veil` to soften the glow.
+High contrast increases the veil, text brightness and edge opacity.
+Use `--input-bg` for fields.
+Dropdown lists need an opaque surface to hide the content behind them.
+
+Check the picker on a phone and desktop with a preset, a custom palette,
+both vision modes and high contrast. Reload after changing one option,
+then switch presets and re-enable the saved palette. Verify the starfield
+and Minimalistic modes too.
+
+#### Adding a faction scheme
+
+1. Add its id, name, and description to `themeSchemes` in
+   `internal/app/ui_theme.go`. Keep Dominion first. Signup, Settings,
+   Home, validation, and the first paint share this list.
+2. In `bg.css`, copy a paired palette and swatch rule, starting with
+   `--sch-hi`. Give both selectors the same id. Add the separate
+   status block starting with `--recycled`. Check the wordmark,
+   accent text, and fitting ring for any needed adjustments.
+3. Check the profile card colors in `internal/card/theme.go`. Cards
+   render outside the browser.
+4. Run `go test ./internal/app -run '^TestEveryThemeIsComplete$'`.
+   In Settings, Interface, switch between Dominion and the new scheme
+   with each color vision mode. Check the picker, text on panel fills,
+   both ends of selected controls, and the fitting hologram. Aim for
+   at least 4.5:1 for normal text. Check phone and desktop widths.
 
 ### The home grid
 
@@ -2248,6 +2346,14 @@ Assets and the Character overview are the worked examples.
   "Clear filters" there only while one is in force, and its button names
   what it brings: "Show offers", "Show fits", "Show contracts". LP Store,
   Contract Search and the loadout lists are the worked examples.
+  Beside its results the same filter-only pane offers a Hide control in
+  its header, or uses its existing native disclosure. app.js keeps the
+  fields in place, gives the directory track's room to the results, and
+  puts Show filters in the results bar. The choice is local to this page
+  in the browser tab. The controls step aside when the filters move
+  above the results; the existing phone sheet and filter values stay
+  unchanged. Directory panes without `data-narrow="above"` never collapse
+  this way.
 - **A main pane made of panels** goes in `.l-panes.l-panes--bare`, which
   draws no frame around them, and an open inspector is a panel beside
   them. The pane is the size container `page`, so its parts rearrange as
@@ -2348,7 +2454,7 @@ With less room: the picker and the action share the first row, and the summary r
 **Panel** (`/dev/kit/panel`). The standard solid block. Put one section of the page in each, and do not nest them. It lies flat: only a tile in the color of a state, and the row a page opens with, are raised. It has no margin of its own: put it in the page, a stack or a grid, which space it.
 With less room: it takes the full width. The heading row's link or tabs move under the heading when both do not fit.
 
-- `.l-focus`: a bright line along its top: the one block a page starts with. On a split card and on tiles, light in the theme's color also falls inside
+- `.l-focus`: a bright line along its top: the one block a page starts with. The interior stays neutral in every scheme. Set `--focus-edge` to soften the line, as in the Fitting search panel
 - `--edge-light`: on a tile: the color of its light and its line, for a state. Without it the light is neutral and the line is the theme's
 - `.l-panel-head`: the heading row: the heading, then its link, note or tabs at the far end. Put things that stay next to the heading in an .l-cluster with it
 - `.l-panel-foot`: the last row: a note, then its pages or links at the far end
@@ -2437,7 +2543,7 @@ With less room: two to a row. With an odd number, the last one takes the whole r
 
 - `data-narrow="figures"`: without room: two to a row, and only the figures: the lines under them go, so the work below starts higher.
 - `.l-stat`: each figure is a stat, with the same marks as in Stats. One that is a link fills under the pointer
-- `.l-focus`: on the card: the bright line along its top, and a faint light in its top left corner. The neutral schemes leave the light out
+- `.l-focus`: on the card: the bright line along its top, with a neutral interior
 - `--fs-stat`: on a stat: the largest step of the type scale its figure may reach
 
 **Picture cards** (`/dev/kit/cards`). Things people choose by their look and a few figures: a fit, a rolled module. The top of a card takes its color from the picture, and a press anywhere above its bottom line opens its link.

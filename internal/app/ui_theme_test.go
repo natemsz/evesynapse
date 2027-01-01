@@ -44,6 +44,11 @@ func TestAccountThemeSaveAndRender(t *testing.T) {
 		return rec.Code
 	}
 
+	legacy := parseThemePrefs(`{"scheme":"minmatar-v3","tier":"minimalistic","backdrop":"muted","vision":"redgreen","starsOnly":true}`)
+	if legacy != (themePrefs{Backdrop: "glow", Vision: "redgreen"}) {
+		t.Fatalf("saved default theme = %+v", legacy)
+	}
+
 	// Nothing saved yet: the load says so, and no theme attributes
 	// are rendered.
 	code, body := getPage(t, app, cookieA, "/characters/")
@@ -163,6 +168,21 @@ func TestAccountThemeSaveAndRender(t *testing.T) {
 	if code := post(cookieA, url.Values{"scheme": {"jove"}, "tier": {"muted"}, "backdrop": {"muted"}, "starsOnly": {"maybe"}}); code != http.StatusBadRequest {
 		t.Fatalf("unknown starsOnly: status %d, want 400", code)
 	}
+	for _, invalid := range []string{"1,360,220,50,60", "1,2,3,4,101", "1,red,0,0,0"} {
+		if code := post(cookieA, url.Values{"custom": {invalid}}); code != http.StatusBadRequest {
+			t.Fatalf("invalid palette %q returned %d", invalid, code)
+		}
+	}
+	if code := post(cookieA, url.Values{"custom": {"1,359,0,240,100"}, "contrast": {"1"}}); code != http.StatusOK {
+		t.Fatalf("save palette and contrast returned %d", code)
+	}
+	if code := post(cookieA, url.Values{"scheme": {"amarr"}, "tier": {"muted"}}); code != http.StatusOK {
+		t.Fatalf("older theme client returned %d", code)
+	}
+	_, body = getPage(t, app, cookieA, "/characters/")
+	mustContain(t, "preserved appearance", body, `data-contrast="high"`, `data-palette="1,359,0,240,100"`, `data-vision="redgreen"`)
+	_, body = getPage(t, app, cookieA, "/settings")
+	mustContain(t, "interface tabs", body, `aria-controls="appearance-reading"`, `aria-controls="appearance-custom"`)
 }
 
 // TestSignupThemePrefs: the sign-up theme step's two answers map
@@ -184,8 +204,6 @@ func TestSignupThemePrefs(t *testing.T) {
 		{"soe", "full", themePrefs{Scheme: "soe", Tier: "full"}, true},
 		{"minmatar", "full", themePrefs{Scheme: "minmatar", Tier: "full"}, true},
 		{"minmatar", "muted", themePrefs{Scheme: "minmatar", Tier: "muted"}, true},
-		{"minmatar-v3", "full", themePrefs{Scheme: "minmatar-v3", Tier: "full"}, true},
-		{"minmatar-v3", "muted", themePrefs{Scheme: "minmatar-v3", Tier: "muted"}, true},
 		{"nope", "muted", themePrefs{}, false},
 		{"soe", "loud", themePrefs{}, false},
 		{"", "", themePrefs{}, false},

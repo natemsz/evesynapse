@@ -125,7 +125,6 @@
   & .jb-list-job { padding-left: 2.85rem; position: relative; }
   & .jb-list-job img { position: absolute; left: .35rem; top: .45rem; width: 2rem; height: 2rem; border-radius: 3px; background: var(--surface-well); }
   & .jb-list-name { font-size: var(--fs-md); }
-  & .l-sub a { color: inherit; }
   & .jb-list-end b { font-weight: 400; font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-bright); }
   & .ready .jb-list-end b { color: var(--accent-text); }
   & :is(.jb-list-end, .jb-list-cost, .jb-list-pilot) { white-space: nowrap; }
@@ -135,7 +134,7 @@
 @container page (min-width: 70rem) {
   .jb {
     & .jb-panes { --l-insp: 21rem; column-gap: var(--space-3); }
-    & .jb-insp { border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: var(--lift); }
+    & .jb-insp { --ground: var(--panel-fill); border: 1px solid var(--panel-edge); border-radius: var(--r-md); background: var(--ground); box-shadow: var(--lift); }
   }
 }
 /* With less room no job stands beside the board until one is picked, so

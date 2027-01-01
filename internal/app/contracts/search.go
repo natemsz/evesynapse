@@ -982,6 +982,16 @@ type searchView struct {
 	HuntCourier   string
 }
 
+// SpecialtyCount counts the filters behind the compact specialty button.
+func (v *searchView) SpecialtyCount() int {
+	return v.BPCount + v.AbCount + v.CourierCount
+}
+
+// GeneralCount excludes chips counted on the separate specialty button.
+func (v *searchView) GeneralCount() int {
+	return len(v.Chips) - v.SpecialtyCount()
+}
+
 func (app *mod) handleContractSearch(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	// Every render of this page runs the search (the default

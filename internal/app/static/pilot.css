@@ -57,10 +57,10 @@
 .pi-watch { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 0.7rem; }
 .pi-watch label > span { display: block; margin-bottom: 0.2rem; }
 .pi-watch select, .pi-watch input[type=text] {
-  padding: 0.38rem 0.5rem;
+  padding-block: 0.38rem;
   border: 1px solid var(--box-edge);
   border-radius: var(--r-xs);
-  background: var(--input-bg);
+  background-color: var(--input-bg);
   color: var(--text);
   font: inherit;
   font-size: var(--fs-sm);

@@ -293,14 +293,28 @@
   src: url('/static/fonts/inter-700.woff2') format('woff2');
 }
 
+/* Dominion supplies the palette when no scheme is selected. The picker
+   uses these same inputs even when another scheme is active. */
+:root, .sw-default {
+  --sch-hi: oklch(88.47% 0.118 82.9);
+  --sch-core: oklch(67.68% 0.1894 43.6);
+  --sch-end: oklch(58.25% 0.1966 34.4);
+  --sch-ground: oklch(16.11% 0.004 48.5);
+  --sch-ground-2: oklch(19.98% 0.0076 48.3);
+  --panel: oklch(17.74% 0.0044 264.5);
+  --text-bright: oklch(100% 0 0);
+  --muted: oklch(71.36% 0.0117 256.7);
+  --note: oklch(82.57% 0.0077 260.7);
+}
+
 :root {
   /* The ground of a star map (map.css, systemmap.css). A color scheme sets
      its two glow colors in bg.css. */
-  --map-glow-1: rgba(255, 106, 26, 0.08);
-  --map-glow-2: rgba(255, 184, 77, 0.05);
+  --map-glow-1: color-mix(in oklab, var(--sch-core) 8%, transparent);
+  --map-glow-2: color-mix(in oklab, var(--sch-hi) 5%, transparent);
   --map-space: radial-gradient(120% 90% at 30% 20%, var(--map-glow-1), transparent 55%),
     radial-gradient(90% 80% at 80% 85%, var(--map-glow-2), transparent 60%),
-    color-mix(in srgb, var(--sch-ground, #070504) 65%, #020203);
+    color-mix(in oklab, var(--sch-ground) 65%, #020203);
   /* What covers what: a menu or tip over its page, the bars, a phone
      sheet, a workbench or map in full screen, a modal, quick jump. */
   --z-pop: 60;
@@ -367,53 +381,49 @@
   --fw-num: 600;
   --fw-num-strong: 700;
   color-scheme: dark;
-  /* The text tones are variables so a scheme can re-tone them. */
-  --text: #e6e7e9;
-  --text-bright: #fff;
-  --accent: #f26619;
-  --gold: #ffd27a;
+  /* Pages consume roles. Palette inputs and their derived colors live
+     on the same element so changing the scheme recomputes both. */
+  --accent: var(--sch-core);
+  --accent-light: white;
+  --accent-blend: var(--gold);
+  --gold: var(--sch-gold, var(--sch-hi));
+  --text: color-mix(in oklab, var(--text-bright) 91%, var(--muted));
+  --muted-2: color-mix(in oklab, var(--muted) 82%, var(--text-bright));
   /* A skill at level V, the same gold in every scheme. */
   --level-v: #ffd27a;
-  --level-queued: color-mix(in srgb, var(--info) 35%, var(--track));
+  --level-queued: color-mix(in oklab, var(--info) 35%, var(--track));
   /* What a figure or a row says about itself, the same three
      everywhere: a gain, a loss, something to look at soon. */
-  --good: #2fbf9a;
-  --bad: #ef5350;
-  --warn: #f0b429;
-  --quiet-fill: color-mix(in srgb, var(--panel) 65%, transparent);
-  --focus-ring: color-mix(in srgb, var(--accent) 55%, var(--text-bright));
-  --nav-head: var(--gold);
-  --muted: #9ea3aa;
-  --muted-2: #b4b8be;
-  --note: #c3c6cb;
+  --good: oklch(72.17% 0.1302 170.9);
+  --bad: oklch(65.39% 0.1926 25.1);
+  --warn: oklch(80.45% 0.1558 82.5);
+  --quiet-fill: color-mix(in oklab, var(--panel) 65%, transparent);
+  --focus-ring: color-mix(in oklab, var(--accent) 55%, var(--text-bright));
   /* Prose ink: explanatory text reads in a tone between the body
      text and muted, derived here so each theme mixes its own from
      its own text and muted values. */
-  --prose: color-mix(in srgb, var(--text) 55%, var(--muted));
+  --prose: color-mix(in oklab, var(--text) 55%, var(--muted));
   /* The Profit page's two own series: capital that came back, and
      sales whose cost is unverified. Profit kept is --good and value
      lost is --bad. Every scheme (bg.css) tunes all four, so they
      stay distinct at a glance in each. */
-  --recycled: #7d828a;
-  --unverified: #fb923c;
-  --panel: #101113;
-  --panel-head: rgba(16, 17, 19, 0.62);
-  /* Glass: the shared card/panel surface: the panel color at 55%
-     strength (muted by default), an accent-tinted edge, and the blur that
-     turns the backdrop art behind a card into atmosphere. Every
-     value rides the theme variables, so faction themes recolor
-     the glass. */
-  --glass: color-mix(in srgb, var(--panel) 55%, transparent);
-  --glass-edge: color-mix(in srgb, var(--accent) 20%, transparent);
+  --recycled: oklch(60.5% 0.0135 259.8);
+  --unverified: oklch(75.76% 0.159 55.9);
+  --panel-head: var(--row);
+  /* Translucent surfaces over the sky, including Home widgets. */
+  --glass: color-mix(in oklab, var(--panel) 55%, transparent);
+  --panel-edge: color-mix(in oklab, var(--text-bright) 3%, transparent);
+  --glass-edge: var(--panel-edge);
+  --flyout-edge: var(--panel-edge);
   /* The inner-box recipe: inset boxes (.box, .band, inset
      summaries) paint the flat light tint in --row-alt and
      edge it with this faint neutral hairline, never a dark
      fill. One token pair restyles every inset box. */
-  --box-edge: color-mix(in srgb, var(--text-bright) 9%, transparent);
+  --box-edge: color-mix(in oklab, var(--text-bright) 6%, transparent);
   --glass-blur: 24px;
-  --row: rgba(14, 15, 17, 0.55);
+  --row: color-mix(in oklab, var(--surface-inset, var(--panel)) 55%, transparent);
   --row-alt: rgba(255, 255, 255, 0.03);
-  --row-hover: rgba(255, 255, 255, 0.045);
+  --row-hover: color-mix(in oklab, var(--accent) 9%, transparent);
   /* Where sticky in-page bars park: the top bar's bottom edge.
      Every sticky element offsets from this one token, so a layout
      that changes the bar (phone.css: the short-screen band lets it
@@ -466,7 +476,7 @@ body::before {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background-color: var(--sch-ground, #0f0d0c);
+  background-color: var(--sch-ground);
   background-repeat: no-repeat;
   background-position: center;
   background-size: cover;
@@ -485,8 +495,8 @@ a { color: var(--gold); text-decoration: none; }
    keeps the plain secondary tone while the header link
    above it takes the lighter shade. */
 a.sublink { color: var(--gold); }
-a:hover { color: color-mix(in srgb, var(--gold) 80%, #ffffff); text-decoration: underline; }
-a:active { color: color-mix(in srgb, var(--gold) 80%, #ffffff); }
+a:hover { color: color-mix(in oklab, var(--gold) 80%, #ffffff); text-decoration: underline; }
+a:active { color: color-mix(in oklab, var(--gold) 80%, #ffffff); }
 
 /* Skip link: the first tab stop jumps past the nav sidebar to the
    page. Visually hidden until focused. */
@@ -517,13 +527,6 @@ h1, h2, h3, h4, .wordmark, .btn, thead th,
   font-synthesis-weight: none;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-}
-/* The sidenav rows and branch summaries carry the display face
-   in capitals, as above. */
-.sidenav a.navlink,
-.sidebar-account-footer .navlink,
-.branch > summary {
-  text-transform: uppercase;
 }
 header a.navlink {
   font-family: var(--font-display);
@@ -581,20 +584,15 @@ small { color: var(--muted); font-size: var(--fs-rel-small); }
 footer small { font-size: var(--fs-rel-small); }
 
 /* --- top bar --- */
-header {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  /* Glass: the bar paint at 90% over a backdrop blur. The paint alone
-     is the no-blur fallback. */
-  background: linear-gradient(to bottom, rgba(24, 24, 24, 0.74), rgba(11, 11, 11, 0.74));
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
-  border-bottom: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+body > header:where(:has(> .topbar)) {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: var(--z-pop);
+  background: linear-gradient(var(--panel), var(--surface-page));
+  padding-bottom: 1px; /* Keep the existing navigation offsets without a divider. */
   box-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
 }
 header nav {
-  max-width: 1720px;
   margin: 0 auto;
   padding-left: 1rem;
   padding-right: 1rem;
@@ -682,27 +680,16 @@ header a.navlink.active,
   display: flex;
   flex-direction: column;
   padding: 0.35rem;
-  background: rgba(14, 11, 9, 0.82);
-  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
-  border-radius: var(--r-md);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
-  -webkit-backdrop-filter: blur(20px) saturate(1.25);
-  backdrop-filter: blur(20px) saturate(1.25);
 }
 .branch .menu a, .switcher-menu a {
-  /* Near the scheme's text, a step under the category label. */
-  color: color-mix(in srgb, var(--text) 80%, var(--muted));
+  color: var(--text);
   padding: 0.35rem 0.6rem;
   border-radius: var(--r-sm);
   white-space: nowrap;
 }
-.branch .menu a:hover, .switcher-menu a:hover { color: var(--text-bright); background: var(--row-hover); text-decoration: none; }
-.branch .menu a.active, .switcher-menu a.active { color: var(--gold); background: color-mix(in srgb, var(--accent) 18%, transparent); }
-/* A subcategory heading inside a nav menu: painted in the scheme's
-   nav header tone, a step up in size from a muted micro-label, with
-   a hairline trailing from the text to the menu's edge and the
-   group's links indented under it, so it reads as a heading over
-   the group and never as one of the links. */
+.branch .menu a:hover, .switcher-menu a:hover { background: var(--row-hover); text-decoration: none; }
+.branch .menu a.active, .switcher-menu a.active { color: var(--text-bright); background: var(--sel-bg); }
+/* Group headings organize the menu. The links share the sidebar text color. */
 .branch .menu .nav-group-label, .switcher-menu .nav-group-label {
   display: flex;
   align-items: center;
@@ -716,7 +703,7 @@ header a.navlink.active,
   letter-spacing: 0.1em;
   text-transform: uppercase;
   white-space: nowrap;
-  color: var(--nav-head);
+  color: var(--gold);
 }
 .branch .menu .nav-group-label svg, .switcher-menu .nav-group-label svg { width: 12px; height: 12px; flex: none; }
 .branch .menu .nav-group-label::after, .switcher-menu .nav-group-label::after {
@@ -724,7 +711,7 @@ header a.navlink.active,
   flex: 1;
   min-width: 1.5rem;
   height: 1px;
-  background: color-mix(in srgb, var(--nav-head) 32%, transparent);
+  background: linear-gradient(to right, color-mix(in oklab, currentColor 18%, transparent), transparent);
 }
 .branch .menu .nav-group-label ~ a, .switcher-menu .nav-group-label ~ a { padding-left: 0.95rem; }
 .branch .menu .nav-group-label:first-child, .branch .menu .nav-flyout-head + .nav-group-label, .switcher-menu .nav-group-label:first-child { margin-top: 0; padding-top: 0.1rem; }
@@ -736,7 +723,7 @@ header a.navlink.active,
 main {
   max-width: 1720px;
   margin: 1.5rem auto 2rem;
-  padding: 0 1rem;
+  padding: 0 var(--page-main-gutter);
 }
 /* The pilot's name sits large in the band's bottom-right corner, apart
    from the portrait, lifted off the backdrop by a black shadow. */
@@ -779,15 +766,19 @@ main {
 .grid .spanall { grid-column: 1 / -1; }
 .card {
   position: relative;
-  /* Glass: one solid translucent
-     surface, accent-tinted edge, deepened shadow. */
-  background: var(--glass);
-  border: 1px solid var(--glass-edge);
   border-radius: var(--r-lg);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-  backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
   padding: 0.85rem 1rem 1rem;
+}
+.card, .searchpanel {
+  background: var(--panel-fill);
+  border: 1px solid var(--panel-edge);
+  box-shadow: var(--lift);
+}
+/* Nested cards share the outer panel's depth. */
+:is(.l-panel, .card, .searchpanel) :is(.card, .searchpanel) {
+  background: var(--row-alt);
+  border-color: var(--hairline);
+  box-shadow: none;
 }
 /* --- inset components ------------------------------------------
    The structured-page kit, shared by any page that groups
@@ -880,8 +871,8 @@ h3 + .tw > table, h3 + table {
   height: 1.25rem;
   padding: 0;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border: 1px solid color-mix(in oklab, var(--accent) 55%, transparent);
+  background: color-mix(in oklab, var(--accent) 8%, transparent);
   color: var(--accent);
   font-family: var(--font-body);
   font-size: var(--fs-2xs);
@@ -903,7 +894,7 @@ h3 + .tw > table, h3 + table {
 .info-tip:hover .info-tip-dot, .info-tip:focus-visible .info-tip-dot, .info-tip:focus-within .info-tip-dot {
   color: var(--text-bright);
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  background: color-mix(in oklab, var(--accent) 20%, transparent);
 }
 .info-tip { position: relative; display: inline-flex; vertical-align: middle; margin-left: 0.4rem; cursor: help; outline: none; }
 .info-tip-pop {
@@ -957,9 +948,9 @@ h3 + .tw > table, h3 + table {
   line-height: normal;
   color: var(--text-bright);
   background: linear-gradient(180deg,
-    color-mix(in srgb, var(--accent) 16%, color-mix(in srgb, #fff 8%, var(--surface-raise))),
-    color-mix(in srgb, var(--accent) 9%, var(--surface-raise)));
-  border: 1px solid color-mix(in srgb, var(--accent) 48%, transparent);
+    color-mix(in oklab, var(--accent) 16%, color-mix(in oklab, #fff 8%, var(--surface-raise))),
+    color-mix(in oklab, var(--accent) 9%, var(--surface-raise)));
+  border: 1px solid color-mix(in oklab, var(--accent) 48%, transparent);
   border-radius: var(--r-sm);
   cursor: pointer;
 }
@@ -984,24 +975,23 @@ h3 + .tw > table, h3 + table {
 }
 .btn:active:where(:not(:disabled, [aria-disabled="true"])),
 :where(button:not([class]), input[type="submit"]:not([class]), input[type="button"]:not([class])):active:not(:disabled, [aria-disabled="true"]) {
-  background: color-mix(in srgb, var(--accent) 9%, var(--surface-raise));
+  background: color-mix(in oklab, var(--accent) 9%, var(--surface-raise));
 }
 .btn.btn-main,
 .l-focus :is(.btn[type="submit"]:not(.btn-quiet, .btn-neutral, .btn-danger, .btn-discord, .small), button[type="submit"]:not([class])) {
-  background: linear-gradient(115deg, color-mix(in oklab, var(--accent) 88%, white), var(--accent));
+  background: linear-gradient(115deg, color-mix(in oklab, var(--accent) 88%, var(--accent-light)), var(--accent));
   border-color: transparent;
   color: var(--on-accent);
-  font-weight: var(--fw-display-strong);
-  box-shadow: inset 0 1px color-mix(in oklab, var(--accent) 55%, white), 0 3px 14px color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: inset 0 1px color-mix(in oklab, var(--accent) 55%, white), 0 3px 14px color-mix(in oklab, var(--accent) 22%, transparent);
 }
 .btn.btn-main:hover:where(:not(:disabled, [aria-disabled="true"])),
 .l-focus :is(.btn[type="submit"]:not(.btn-quiet, .btn-neutral, .btn-danger, .btn-discord, .small), button[type="submit"]:not([class])):hover:where(:not(:disabled, [aria-disabled="true"])) {
-  background: color-mix(in oklab, var(--accent) 80%, white);
+  background: color-mix(in oklab, var(--accent) 80%, var(--accent-light));
   color: var(--on-accent);
 }
 .btn.btn-neutral {
-  background: linear-gradient(180deg, color-mix(in srgb, #fff 8%, var(--surface-raise)), var(--surface-raise));
-  border-color: color-mix(in srgb, var(--text) 18%, transparent);
+  background: linear-gradient(180deg, color-mix(in oklab, #fff 8%, var(--surface-raise)), var(--surface-raise));
+  border-color: color-mix(in oklab, var(--text) 18%, transparent);
 }
 .btn.btn-neutral:hover { border-color: var(--accent); }
 .btn:focus-visible, .modal-close:focus-visible, a:focus-visible,
@@ -1013,15 +1003,15 @@ h3 + .tw > table, h3 + table {
 .btn.btn-danger {
   color: var(--text-bright);
   background: linear-gradient(180deg,
-    color-mix(in srgb, var(--bad) 26%, transparent),
-    color-mix(in srgb, var(--bad) 18%, transparent));
-  border-color: color-mix(in srgb, var(--bad) 55%, transparent);
+    color-mix(in oklab, var(--bad) 26%, transparent),
+    color-mix(in oklab, var(--bad) 18%, transparent));
+  border-color: color-mix(in oklab, var(--bad) 55%, transparent);
 }
 .btn.btn-danger:hover:not(:disabled, [aria-disabled="true"]) {
   background: linear-gradient(180deg,
-    color-mix(in srgb, var(--bad) 36%, transparent),
-    color-mix(in srgb, var(--bad) 26%, transparent));
-  border-color: color-mix(in srgb, var(--bad) 75%, transparent);
+    color-mix(in oklab, var(--bad) 36%, transparent),
+    color-mix(in oklab, var(--bad) 26%, transparent));
+  border-color: color-mix(in oklab, var(--bad) 75%, transparent);
   color: var(--text-bright);
 }
 .btn:disabled, .btn[aria-disabled="true"],
@@ -1033,22 +1023,14 @@ h3 + .tw > table, h3 + table {
 
 /* Native controls and text selections follow live scheme changes. */
 :root { accent-color: var(--accent); }
-::placeholder { color: color-mix(in srgb, var(--muted) 88%, transparent); opacity: 1; }
+::placeholder { color: color-mix(in oklab, var(--muted) 88%, transparent); opacity: 1; }
 ::selection {
   color: var(--text-bright);
-  background: color-mix(in srgb, var(--accent) 32%, var(--panel));
+  background: color-mix(in oklab, var(--accent) 32%, var(--panel));
 }
 
 /* --- tables --- */
-.tw { overflow-x: auto; -webkit-overflow-scrolling: touch;
-  background: var(--glass);
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--r-lg);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-  backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-}
-.card .tw { background: none; border: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.tw { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: var(--r-lg); }
 table {
   border-collapse: collapse;
   width: 100%;
@@ -1099,6 +1081,9 @@ tr[hidden] { display: none !important; }
 
 /* No band under the headings: a table sits straight on its page. */
 .tw thead th { background: none; border-bottom: 1px solid var(--hairline); }
+/* A scrolling table and its pinned cells share one opaque ground, even
+   over the page's background wash. Cards and Home remain unchanged. */
+.tw > table:not(.is-narrow, .home-grid *) { background: var(--ground); }
 /* Inside a .tw scroll container the first column stays pinned.
    Backgrounds are restated per cell: a pinned cell cannot rely on
    the row's, and the rows are transparent by design, so without a
@@ -1172,28 +1157,22 @@ tr[hidden] { display: none !important; }
 
 /* --- alerts --- */
 .err {
-  background: color-mix(in srgb, var(--bad) 16%, var(--panel));
+  background: color-mix(in oklab, var(--bad) 16%, var(--panel));
   border: 1px solid var(--bad);
   border-radius: var(--r-sm);
   color: var(--text-bright);
   padding: 0.6rem 0.85rem;
   box-shadow: rgba(0, 0, 0, 0.425) 0 1px 0, rgba(255, 255, 255, 0.08) 0 1px 0 inset;
 }
-/* The notice takes the quiet buttons' treatment (.btn-quiet):
-   their dark glass paint under the success tint,
-   and their backdrop blur at the same level. The paint layer is
-   the half that shows everywhere, where the panel glass is
-   stripped (home) the bar rides the raw sky, and a backdrop
-   filter samples nothing over the fixed sky layer in some
-   engines, the same failure the header documents; the pills
-   stay readable there on their paint. */
 .ok,
 .notice {
-  background: color-mix(in srgb, var(--good) 14%, var(--quiet-fill));
+  background: color-mix(in oklab, var(--good) 14%, var(--quiet-fill));
   border: 1px solid var(--good);
   border-radius: var(--r-sm);
   color: var(--text-bright);
   padding: 0.6rem 0.85rem;
+}
+.page-body:has(.home-grid) > :is(.ok, .notice) {
   -webkit-backdrop-filter: blur(10px) saturate(1.2);
   backdrop-filter: blur(10px) saturate(1.2);
 }
@@ -1232,7 +1211,7 @@ img.portrait {
    holds is data: it reads in the body face at
    the regular weight, whatever face its label wears. An input with
    no type attribute is a text field. */
-input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="date"], [type="datetime-local"]), select, textarea, .as-select {
+input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="date"], [type="datetime-local"]), select, textarea {
   background: var(--input-bg);
   border: 1px solid var(--glass-edge);
   border-radius: var(--r-sm);
@@ -1268,7 +1247,7 @@ select option, select optgroup {
 input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="date"], [type="datetime-local"]):focus, select:focus, textarea:focus {
   border-color: var(--focus-ring);
   outline: 2px solid transparent;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 24%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 24%, transparent);
 }
 .searchwrap {
   position: relative;
@@ -1290,7 +1269,7 @@ input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="d
      behind the list, and any see-through paint lets the rows under
      it bleed into the names. */
   background: var(--panel);
-  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border: 1px solid color-mix(in oklab, var(--accent) 25%, transparent);
   border-radius: var(--r-md);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
 }
@@ -1352,7 +1331,7 @@ body:has(main .suggest:not([hidden])) main { position: relative; z-index: 5; }
   margin-inline-end: 0.15em;
   padding: 0.1em 0.4em;
   border-radius: var(--r-xs);
-  background: color-mix(in srgb, var(--sec) 22%, transparent);
+  background: color-mix(in oklab, var(--sec) 22%, transparent);
   color: color-mix(in oklab, var(--sec) 80%, white);
   /* The whole figure, minus sign included, in the numeral face's own
      font, so one set of metrics both draws it and centers it. */
@@ -1379,27 +1358,16 @@ body:has(main .suggest:not([hidden])) main { position: relative; z-index: 5; }
 .topsearch { margin: 0; }
 .searchwrap.topsearch-wrap { width: 100%; }
 .topsearch input { padding: 0.3rem 0.55rem 0.3rem 2rem; font-size: var(--fs-xs); }
-/* The magnifier sits at the field's left edge; the input's left padding
-   keeps text clear of it. */
-.search-glyph {
-  position: absolute;
-  left: 0.55rem;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 1rem;
-  height: 1rem;
-  pointer-events: none;
-  fill: var(--glyph);
-  stroke: var(--glyph);
-}
-/* All search inputs get the magnifier glyph, not just the top bar. */
-input[type="search"]:not(.topsearch input),
-.searchwrap input[type="text"] {
+/* One lens and handle for standalone inputs, autocomplete and selectors.
+   Both layers use the current glyph color, including vision adjustments. */
+input[type="search"], .searchwrap input[type="text"], input.charselector-input {
   padding-left: 2rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffb84d' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.8' cy='10.8' r='6.2'/%3E%3Cpath d='M15.2 15.2 20.4 20.4'/%3E%3C/svg%3E");
+  background-image:
+    radial-gradient(circle closest-side, transparent 63%, var(--glyph) 70% 88%, transparent 100%),
+    linear-gradient(45deg, transparent 37%, var(--glyph) 42% 58%, transparent 63%);
+  background-position: 0.64rem center, 1.2rem calc(50% + 0.34rem);
+  background-size: 0.72rem 0.72rem, 0.32rem 0.32rem;
   background-repeat: no-repeat;
-  background-position: 0.55rem center;
-  background-size: 1rem 1rem;
 }
 @media (max-width: 45rem) {
   .searchwrap.topsearch-wrap { width: min(11rem, 40vw); }
@@ -1438,16 +1406,16 @@ input[type="search"]:not(.topsearch input),
    accent edge on its first cell. A value that changed in place
    flashes, tinted by direction when it has one. */
 .is-live {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
   animation: live-in 1.6s ease-out;
 }
 tr.is-live > :first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .is-fading, tr.is-fading > :first-child { transition: background 1.5s ease, box-shadow 1.5s ease; }
-@keyframes live-in { from { background: color-mix(in srgb, var(--accent) 32%, transparent); } }
+@keyframes live-in { from { background: color-mix(in oklab, var(--accent) 32%, transparent); } }
 .live-changed { animation: live-flash 1.6s ease-out; }
 .live-changed[data-dir="up"] { --live-flash: var(--good); }
 .live-changed[data-dir="down"] { --live-flash: var(--bad); }
-@keyframes live-flash { from { background: color-mix(in srgb, var(--live-flash, var(--accent)) 30%, transparent); } }
+@keyframes live-flash { from { background: color-mix(in oklab, var(--live-flash, var(--accent)) 30%, transparent); } }
 @media (prefers-reduced-motion: reduce) {
   .is-live, .live-changed { animation: none; }
   .is-fading { transition: none; }
@@ -1459,14 +1427,9 @@ tr.is-live > :first-child { box-shadow: inset 3px 0 0 var(--accent); }
 
 /* --- footer --- */
 footer {
-  /* Black glass: the top bar's gradient inverted, the dark stop
-     meets the content, the lighter stop the page's bottom edge,
-     and deeper than the bar, near-black at 90% over the same
-     backdrop blur. The paint alone is the no-blur fallback. */
-  background: linear-gradient(to bottom, rgba(5, 5, 5, 0.9), rgba(18, 18, 18, 0.9));
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
-  border-top: 1px solid var(--hairline);
+  /* The top bar's opaque theme gradient inverted, so the darker
+     page surface meets the content without a separate glass layer. */
+  background: linear-gradient(var(--surface-page), var(--panel));
   color: var(--muted);
   font-family: var(--font-body);
   text-align: center;
@@ -1519,7 +1482,7 @@ footer .hash-pop {
   overflow-wrap: anywhere;
   color: var(--text-bright);
   background: rgba(14, 11, 9, 0.82);
-  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border: 1px solid color-mix(in oklab, var(--accent) 25%, transparent);
   border-radius: var(--r-md);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
   -webkit-backdrop-filter: blur(20px) saturate(1.25);
@@ -1529,7 +1492,7 @@ footer .hash-pop {
 /* --- small screens --- */
 @media (max-width: 640px) {
   body { font-size: var(--fs-xs); }
-  main { margin-top: 1rem; padding: 0 0.6rem; }
+  main { margin-top: 1rem; }
   header nav { padding-left: 0.6rem; padding-right: 0.6rem; }
   .wordmark { font-size: var(--fs-md); }
   /* On narrow screens an open branch is a full-width bar beneath the
@@ -1541,7 +1504,7 @@ footer .hash-pop {
   header a.navlink, .branch > summary { padding: 0.5rem 0.65rem; }
   .branch .menu, .switcher-menu { padding: 0.4rem; }
   .branch .menu a, .switcher-menu a { padding: 0.65rem 0.8rem; }
-  .branch[open] > summary { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+  .branch[open] > summary { background: color-mix(in oklab, var(--accent) 15%, transparent); }
   .searchwrap { width: calc(100vw - 9.5rem); }
   th, td { padding: 0.35rem 0.45rem; }
 }
@@ -1573,42 +1536,12 @@ footer .hash-pop {
 }
 .home-custom .fleet-tags { display: none; }
 /* The fleet search row is divided from the pilot table by a rule. */
-.fleet-tools { border-bottom: 1px solid var(--glass-edge); padding-bottom: 1.03rem; margin-top: 0.35rem; margin-bottom: 0; }
-/* At a Glance floats: no enclosing panel in normal view, the
-   tiles carry the glass themselves over the sky. Customize mode
-   brings the container back so the band stays grabbable, and the
-   tiles return to flat tints over it (one blur layer either way). */
-.card[data-widget="glance"] { background: none; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-/* Normal view only: the band has no container of its own, so the
-   tiles are the surface, they span the full column width, their
-   edges lined up with the panels below, instead of sitting inset
-   inside the card's padding and border. Customize mode keeps the
-   padded container so the band stays a grabbable panel. */
+.fleet-tools { border-bottom: 1px solid var(--hairline); padding-bottom: 1.03rem; margin-top: 0.35rem; margin-bottom: 0; }
+/* The glance and briefing tiles sit directly on the sky until
+   Customize gives their whole widget a surface to drag. */
 #main-content .grid.home-grid:not(.home-custom) > .card[data-widget="glance"] { padding-left: 0; padding-right: 0; border-left-width: 0; border-right-width: 0; }
-#main-content .grid.home-grid > .card[data-widget="glance"] > h3:first-child { display: none; }
-.home-custom .card[data-widget="glance"] { background: var(--glass); border-color: var(--glass-edge); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9); backdrop-filter: blur(var(--glass-blur)) saturate(0.9); }
-#main-content .grid.home-grid.home-custom > .card[data-widget="glance"] > h3:first-child { display: flex; }
-/* Briefing floats the same way: no enclosing panel in normal
-   view, the brief cards carry the glass themselves over the
-   sky. The title and the severity filters stay where they are,
-   so the section keeps its padding and its heading. Customize
-   mode brings the container back so the widget stays
-   grabbable, and the cards return to their flat tint over it
-   (one blur layer either way). The cards keep their severity
-   borders; the hover halo outranks the resting shadow. */
-.card[data-widget="briefing"] { background: none; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.card[data-widget="briefing"] .brief-card { background: color-mix(in oklab, var(--brief-tint, var(--glass)) 30%, var(--glass)); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9); backdrop-filter: blur(var(--glass-blur)) saturate(0.9); }
-.card[data-widget="briefing"] .brief-card:hover, .card[data-widget="briefing"] .brief-card:focus-within { box-shadow: 0 0 22px color-mix(in srgb, var(--sev-glow, var(--accent)) 55%, transparent), 0 6px 14px rgba(20, 8, 2, 0.55); }
-.home-custom .card[data-widget="briefing"] { background: var(--glass); border-color: var(--glass-edge); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9); backdrop-filter: blur(var(--glass-blur)) saturate(0.9); }
-.home-custom .card[data-widget="briefing"] .brief-card { background: color-mix(in srgb, var(--brief-tint, transparent) 30%, rgba(255, 255, 255, 0.03)); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+#main-content .grid.home-grid:not(.home-custom) > .card[data-widget="glance"] > h3:first-child { display: none; }
 .home-grid { margin-top: 0.3rem; }
-/* Home links read as text, not as links: names in the home
-   tables and briefing cards take the surrounding weight and
-   color; the hover state keeps the affordance. Bold and ember
-   are for data emphasis (wallet figures, the training skill),
-   not for being a link. */
-.home-grid table td a, .home-grid table th a { color: inherit; font-weight: inherit; }
-.home-grid .brief-card a { color: inherit; font-weight: inherit; }
 /* In-page section anchors land clear of the sticky top bar. */
 .card[id] { scroll-margin-top: 4.5rem; }
 /* Section tabs, sub-tabs and switches read as controls:
@@ -1683,15 +1616,15 @@ footer .hash-pop {
   border-radius: var(--r-xs);
   background: var(--glass);
 }
-:is(.pl-tag, .ib-tag):is(.ok, .accent) { border-color: color-mix(in srgb, currentColor 45%, transparent); }
-:is(.pl-tag, .ib-tag).ok { background: color-mix(in srgb, var(--good) 14%, var(--panel)); }
+:is(.pl-tag, .ib-tag):is(.ok, .accent) { border-color: color-mix(in oklab, currentColor 45%, transparent); }
+:is(.pl-tag, .ib-tag).ok { background: color-mix(in oklab, var(--good) 14%, var(--panel)); }
 /* The box a badge stands in. It takes its line and its ground from the
    color of the word, so a kind sets its color and nothing else. */
 :is(.badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .prodline-chip, .asmbadge, .iw-state, .co-state, .cd-estbadge, .cd-struct-tag, .fit-chip-state, .pc-type, .cs-gchip, .cd-dealbadge, .fo-pill) {
   padding: 0.1em 0.5em;
-  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  border: 1px solid color-mix(in oklab, currentColor 40%, transparent);
   border-radius: var(--r-xs);
-  background: color-mix(in srgb, currentColor 9%, transparent);
+  background: color-mix(in oklab, currentColor 9%, transparent);
 }
 /* Label: names a field, a filter group, a legend or a chart. Column
    headers (thead th) are labels too, in their own brighter ink on
@@ -1840,10 +1773,10 @@ html.js [data-tabs]:not([data-tabs-param]):not([data-tabs-ready]) + [role="tabpa
 .cardbtn:hover, .cardbtn:focus-visible {
   color: var(--text-bright);
   border-color: var(--accent);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 40%, transparent);
+  box-shadow: 0 0 8px color-mix(in oklab, var(--accent) 40%, transparent);
   outline: none;
 }
-.cardremove:hover, .cardremove:focus-visible { border-color: var(--bad); box-shadow: 0 0 8px color-mix(in srgb, var(--bad) 50%, transparent); }
+.cardremove:hover, .cardremove:focus-visible { border-color: var(--bad); box-shadow: 0 0 8px color-mix(in oklab, var(--bad) 50%, transparent); }
 .cardsize[aria-expanded="true"] { color: var(--text-bright); border-color: var(--accent); }
 .draghandle {
   touch-action: none;
@@ -1880,7 +1813,7 @@ html.js [data-tabs]:not([data-tabs-param]):not([data-tabs-ready]) + [role="tabpa
   background: var(--surface-well);
   border: 1px solid var(--accent);
   border-radius: var(--r-sm);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55), 0 0 12px color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55), 0 0 12px color-mix(in oklab, var(--accent) 18%, transparent);
 }
 .sizepick[hidden] { display: none; }
 .sizepick .sizecell {
@@ -1897,13 +1830,13 @@ html.js [data-tabs]:not([data-tabs-param]):not([data-tabs-ready]) + [role="tabpa
   cursor: pointer;
   transition: background-color 90ms ease, border-color 90ms ease;
 }
-.sizepick .sizecell.on { background: color-mix(in srgb, var(--accent) 45%, transparent); border-color: var(--accent); }
+.sizepick .sizecell.on { background: color-mix(in oklab, var(--accent) 45%, transparent); border-color: var(--accent); }
 /* A size the widget has no form for: the picker offers no cell there. */
 .sizepick .sizecell.over { opacity: 0.25; cursor: not-allowed; }
 .sizepick .sizecell.refused { animation: cell-refuse 650ms ease-out; }
 @keyframes cell-refuse {
-  0%, 40% { background: color-mix(in srgb, var(--bad) 75%, transparent); border-color: var(--bad); }
-  20%, 60% { background: color-mix(in srgb, var(--bad) 25%, transparent); border-color: color-mix(in srgb, var(--bad) 55%, black); }
+  0%, 40% { background: color-mix(in oklab, var(--bad) 75%, transparent); border-color: var(--bad); }
+  20%, 60% { background: color-mix(in oklab, var(--bad) 25%, transparent); border-color: color-mix(in oklab, var(--bad) 55%, black); }
 }
 .cardgrip {
   position: absolute;
@@ -1933,24 +1866,24 @@ html.js [data-tabs]:not([data-tabs-param]):not([data-tabs-ready]) + [role="tabpa
   will-change: transform;
   background: var(--panel);
   border-color: var(--accent);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.7), 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 50%, transparent);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.7), 0 0 0 1px color-mix(in oklab, var(--accent) 35%, transparent), 0 0 18px color-mix(in oklab, var(--accent) 50%, transparent);
   opacity: 0.96;
 }
-.grid.home-grid > .card.dragging.landing { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5), 0 0 10px color-mix(in srgb, var(--accent) 35%, transparent); transition: box-shadow 200ms ease; }
+.grid.home-grid > .card.dragging.landing { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5), 0 0 10px color-mix(in oklab, var(--accent) 35%, transparent); transition: box-shadow 200ms ease; }
 /* The slot the card will drop into: a glowing ember fill. */
 .grid.home-grid > .drag-placeholder {
   background:
-    radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--accent) 20%, transparent), color-mix(in srgb, var(--accent) 6%, transparent) 70%),
+    radial-gradient(ellipse at 50% 40%, color-mix(in oklab, var(--accent) 20%, transparent), color-mix(in oklab, var(--accent) 6%, transparent) 70%),
     var(--surface-well);
-  border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent);
-  box-shadow: inset 0 0 26px color-mix(in srgb, var(--accent) 22%, transparent), 0 0 16px color-mix(in srgb, var(--accent) 28%, transparent);
+  border: 1px solid color-mix(in oklab, var(--accent) 70%, transparent);
+  box-shadow: inset 0 0 26px color-mix(in oklab, var(--accent) 22%, transparent), 0 0 16px color-mix(in oklab, var(--accent) 28%, transparent);
 }
 .grid.home-grid > .drag-placeholder::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: inset 0 0 40px color-mix(in srgb, var(--accent) 35%, transparent), 0 0 26px color-mix(in srgb, var(--accent) 40%, transparent);
+  box-shadow: inset 0 0 40px color-mix(in oklab, var(--accent) 35%, transparent), 0 0 26px color-mix(in oklab, var(--accent) 40%, transparent);
   opacity: 0;
   animation: slot-glow 1.6s ease-in-out infinite;
   pointer-events: none;
@@ -1995,7 +1928,7 @@ html.js [data-tabs]:not([data-tabs-param]):not([data-tabs-ready]) + [role="tabpa
 @keyframes slot-hold { to { background-size: 100% 100%; } }
 /* The card a drop would swap with, already in the dragged card's old
    place: its edge lit so the trade reads at a glance. */
-.grid.home-grid > .card.w-swap-with { border-color: var(--accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 30%, transparent); }
+.grid.home-grid > .card.w-swap-with { border-color: var(--accent); box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent) 45%, transparent), 0 0 14px color-mix(in oklab, var(--accent) 30%, transparent); }
 body.drag-active { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 body.resize-active { user-select: none; -webkit-user-select: none; cursor: nwse-resize; }
 /* The grip's frame: follows the pointer exactly while the widget
@@ -2007,8 +1940,8 @@ body.resize-active { user-select: none; -webkit-user-select: none; cursor: nwse-
   box-sizing: border-box;
   border: 1px dashed var(--accent);
   border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--accent) 6%, transparent);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in oklab, var(--accent) 6%, transparent);
+  box-shadow: 0 0 14px color-mix(in oklab, var(--accent) 35%, transparent);
 }
 .resize-frame-label {
   position: absolute;
@@ -2021,12 +1954,12 @@ body.resize-active { user-select: none; -webkit-user-select: none; cursor: nwse-
   color: var(--text-bright);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
 }
-.card.resizing { border-color: var(--accent); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 30%, transparent); }
+.card.resizing { border-color: var(--accent); box-shadow: 0 0 12px color-mix(in oklab, var(--accent) 30%, transparent); }
 /* A refused size: the module blinks red, then stands as it was. */
 .card.refused { animation: card-refuse 650ms ease-out; }
 @keyframes card-refuse {
-  0%, 40% { border-color: var(--bad); box-shadow: 0 0 16px color-mix(in srgb, var(--bad) 70%, transparent); }
-  20%, 60% { border-color: color-mix(in srgb, var(--bad) 55%, black); box-shadow: 0 0 6px color-mix(in srgb, var(--bad) 30%, transparent); }
+  0%, 40% { border-color: var(--bad); box-shadow: 0 0 16px color-mix(in oklab, var(--bad) 70%, transparent); }
+  20%, 60% { border-color: color-mix(in oklab, var(--bad) 55%, black); box-shadow: 0 0 6px color-mix(in oklab, var(--bad) 30%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) {
   .grid.home-grid > .drag-placeholder::after { animation: none; opacity: 0.6; }
@@ -2052,14 +1985,8 @@ body.resize-active { user-select: none; -webkit-user-select: none; cursor: nwse-
   flex-wrap: wrap;
   gap: 0.75rem;
   padding: 0.9rem;
-  background: var(--glass);
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--r-lg);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-  backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
 }
-.card .kpis { background: none; border: none; box-shadow: none; padding: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.card .kpis { padding: 0; }
 .kpis > * { flex: 1 1 13rem; }
 .kpi {
   position: relative;
@@ -2068,8 +1995,8 @@ body.resize-active { user-select: none; -webkit-user-select: none; cursor: nwse-
   gap: 0.3rem;
   min-width: 0;
   padding: 0.7rem 0.8rem;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
+  background: var(--row-alt);
+  border: 1px solid var(--hairline);
   border-radius: var(--r-md);
   box-shadow: var(--lit), var(--lift);
 }
@@ -2133,13 +2060,13 @@ dd, .kpi-v, .fit-gl > b, .fit-vcorner > b, .fit-win-fig, .fit-bar-nums, .fit-cou
 .kpi-v .iskhero.l4 { font-size: var(--fs-sm); }
 .kpi-sub { font-size: var(--fs-xs); color: var(--muted); }
 .kpi-bar { display: block; height: 4px; background: var(--track); border-radius: 2px; overflow: hidden; }
-.kpi-bar > span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--sch-end, #d63c14), var(--accent)); }
-.kpi-bar.warn { background: color-mix(in srgb, var(--bad) 45%, transparent); }
+.kpi-bar > span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--sch-end), var(--accent)); }
+.kpi-bar.warn { background: color-mix(in oklab, var(--bad) 45%, transparent); }
 /* The net-worth sparkline beside the trend arrow: accent line over
    a soft accent fill, shaped server-side from the daily samples. */
 .kpi-spark { display: block; width: 100%; height: 28px; margin-top: 0.25rem; }
 .kpi-spark-line { fill: none; stroke: var(--accent); stroke-width: 1.5; }
-.kpi-spark-area { fill: color-mix(in srgb, var(--accent) 18%, transparent); stroke: none; }
+.kpi-spark-area { fill: color-mix(in oklab, var(--accent) 18%, transparent); stroke: none; }
 
 /* Semantic color classes on the theme tokens (--recycled,
    --good, --bad, --unverified): one class paints an SVG mark
@@ -2221,8 +2148,8 @@ table.is-narrow .spark-hover[data-spark-fallback] { border-bottom: 1px dotted va
 @media (max-width: 75rem) {
   .grid.home-grid > .card[data-widget="briefing"] > h3:first-child { min-height: calc(3.3rem + 1px); }
 }
-.chip.sev-critical { border-color: color-mix(in srgb, var(--bad) 60%, transparent); }
-.chip.sev-warning { border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
+.chip.sev-critical { border-color: color-mix(in oklab, var(--bad) 60%, transparent); }
+.chip.sev-warning { border-color: color-mix(in oklab, var(--warn) 50%, transparent); }
 .chip.sev-critical.on { color: var(--bad); border-color: var(--bad); }
 /* One row only: the decks ride a horizontal pager (buttons or a
    swipe scroll to the next set) instead of wrapping into a wall.
@@ -2263,13 +2190,8 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
   min-width: min(100%, 22rem);
   max-width: calc((100% - 1.5rem) / 3);
   padding: 1rem 1.1rem;
-  /* Briefing glass: the shared recipe at tile scale, one solid
-     translucent surface, no own blur (tiles sit inside the glass
-     card; one blur layer is enough). The tint is the stack's
-     severity color, darker and quieter than its text: the glass
-     itself carries the alert's color family. */
-  background: color-mix(in srgb, var(--brief-tint, var(--panel)) 45%, var(--panel) 17%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
+  background: color-mix(in oklab, var(--brief-tint, transparent) 30%, var(--row-alt));
+  border: 1px solid color-mix(in oklab, var(--accent) 16%, transparent);
   border-left: 3px solid var(--muted);
   border-radius: var(--r-md);
   font-size: var(--fs-md);
@@ -2303,15 +2225,17 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
 .brief-icon-calendar { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffa25e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='17' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 9h18'/></svg>"); }
 .brief-icon-market { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffa25e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m22 7-8.5 8.5-5-5L2 17'/><path d='M16 7h6v6'/></svg>"); }
 .brief-icon-link { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffa25e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/><path d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/></svg>"); }
-.brief-card.sev-critical { border-left-color: var(--bad); border-color: color-mix(in srgb, var(--bad) 35%, transparent); --sev-glow: var(--bad); --brief-tint: #50302e; }
+.brief-card.sev-critical { border-left-color: var(--bad); border-color: color-mix(in oklab, var(--bad) 35%, transparent); --sev-glow: var(--bad); --brief-tint: #50302e; }
 .brief-card.sev-warning { border-left-color: var(--warn); --sev-glow: var(--warn); --brief-tint: #52402a; }
-.brief-card.sev-info { border-left-color: var(--info); border-color: color-mix(in srgb, var(--info) 30%, transparent); --sev-glow: var(--info); --brief-tint: #2f3d48; }
-/* Theme glow on the KPI and briefing cards: the theme accent
-   pools subtly at the card's base and fades to clear by 40% of its
-   height. A background-image layer over each surface's own
-   tint, so the briefing severity tints keep their color. */
-.home-custom .card[data-widget="briefing"] .brief-card { background-image: linear-gradient(to top, color-mix(in srgb, var(--accent) 7%, transparent), transparent 40%); }
-.card[data-widget="briefing"] .brief-card { background-image: linear-gradient(to top, color-mix(in srgb, var(--accent) 7%, transparent), transparent 40%); }
+.brief-card.sev-info { border-left-color: var(--info); border-color: color-mix(in oklab, var(--info) 30%, transparent); --sev-glow: var(--info); --brief-tint: #2f3d48; }
+.home-grid:not(.home-custom) .brief-card {
+  background: linear-gradient(to top, color-mix(in oklab, var(--accent) 7%, transparent), transparent 40%),
+    color-mix(in oklab, var(--brief-tint, var(--glass)) 30%, var(--glass));
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
+}
+.home-grid:not(.home-custom) .brief-card:is(:hover, :focus-within) {
+  box-shadow: 0 0 22px color-mix(in oklab, var(--sev-glow, var(--accent)) 55%, transparent), 0 6px 14px rgba(20, 8, 2, 0.55);
+}
 
 /* Briefing decks: one deck per kind, one painted card per deck.
    The face card sits in flow over two empty shells (the deck's
@@ -2341,19 +2265,18 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
    --brief-tint and border edge onto the deck as --brief-tint
    and --brief-edge whenever the face changes. */
 .brief-deck.has-stack { perspective: 900px; }
-.brief-deck.has-stack::before, .brief-deck.has-stack::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-md); border: 1px solid color-mix(in srgb, var(--brief-edge, color-mix(in srgb, var(--accent) 16%, transparent)) 35%, transparent); border-left: 3px solid var(--brief-edge, var(--muted)); background: color-mix(in srgb, var(--brief-tint, var(--panel)) 45%, var(--panel) 17%, transparent); pointer-events: none; }
+.brief-deck.has-stack::before, .brief-deck.has-stack::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-md); border: 1px solid color-mix(in oklab, var(--brief-edge, color-mix(in oklab, var(--accent) 16%, transparent)) 35%, transparent); border-left: 3px solid var(--brief-edge, var(--muted)); background: color-mix(in oklab, var(--brief-tint, var(--panel)) 45%, var(--panel) 17%, transparent); pointer-events: none; }
 .brief-deck.has-stack::before { transform: translate(5px, 5px); z-index: 2; }
 .brief-deck.has-stack::after { transform: translate(10px, 10px); z-index: 1; }
 .brief-flip-card.brief-off { display: none !important; }
 .brief-deck.brief-off { display: none; }
-.brief-card-link { display: block; color: inherit; text-decoration: none; }
 .brief-card-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .brief-cards .brief-row a, .brief-cards .brief-row button, .brief-cards .brief-row form, .brief-cards .brief-head button { position: relative; z-index: 1; }
-.brief-card-link { display: inline-flex; align-items: center; gap: 0.5rem; }
+.brief-card-link { display: inline-flex; align-items: center; gap: 0.5rem; text-decoration: none; }
 .brief-deck .brief-head { margin-bottom: 0.15rem; }
 .brief-stack-title { font-family: var(--font-display); font-size: var(--fs-3xl); font-weight: var(--fw-display-strong); line-height: 1.05; letter-spacing: 0.01em; }
 .brief-deck .brief-count { border: 1px solid rgba(255, 255, 255, 0.14); border-radius: var(--r-xs); padding: 0.08rem 0.45rem; }
-.brief-row { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.55rem 0; border-top: 1px solid color-mix(in srgb, var(--brief-tint, transparent) 30%, rgba(255, 255, 255, 0.05)); }
+.brief-row { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.55rem 0; border-top: 1px solid color-mix(in oklab, var(--brief-tint, transparent) 30%, rgba(255, 255, 255, 0.05)); }
 .brief-cards .brief-row:first-of-type { border-top: none; }
 .brief-row-main { flex: 1 1 auto; min-width: 0; }
 .brief-row .brief-title { font-size: var(--fs-lg); margin: 0 0 0.12rem; }
@@ -2371,9 +2294,9 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
    severity color over a warm under-shadow. The colors ride the
    severity variables, so faction themes follow. */
 .brief-card:hover, .brief-card:focus-within {
-  border-color: color-mix(in srgb, var(--sev-glow, var(--accent)) 60%, transparent);
+  border-color: color-mix(in oklab, var(--sev-glow, var(--accent)) 60%, transparent);
   transform: translateY(-2px);
-  box-shadow: 0 0 22px color-mix(in srgb, var(--sev-glow, var(--accent)) 55%, transparent),
+  box-shadow: 0 0 22px color-mix(in oklab, var(--sev-glow, var(--accent)) 55%, transparent),
     0 6px 14px rgba(20, 8, 2, 0.55);
 }
 /* The critical card breathes: a slow halo pulse in its severity
@@ -2408,11 +2331,11 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
   background-repeat: no-repeat;
   background-size: contain;
 }
-.brief-card.sev-critical .sev { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); background: color-mix(in srgb, var(--bad) 12%, transparent); }
+.brief-card.sev-critical .sev { color: var(--bad); border-color: color-mix(in oklab, var(--bad) 45%, transparent); background: color-mix(in oklab, var(--bad) 12%, transparent); }
 .brief-card.sev-critical .sev::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff9a9a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.86 2h8.28L22 7.86v8.28L16.14 22H7.86L2 16.14V7.86z'/%3E%3Cpath d='M12 8v4'/%3E%3Cpath d='M12 16h.01'/%3E%3C/svg%3E"); }
-.brief-card.sev-warning .sev { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 30%, transparent); background: color-mix(in srgb, var(--warn) 10%, transparent); }
+.brief-card.sev-warning .sev { color: var(--warn); border-color: color-mix(in oklab, var(--warn) 30%, transparent); background: color-mix(in oklab, var(--warn) 10%, transparent); }
 .brief-card.sev-warning .sev::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff9d42' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E"); }
-.brief-card.sev-info .sev { color: var(--info-ink); border-color: color-mix(in srgb, var(--info) 35%, transparent); background: color-mix(in srgb, var(--info) 9%, transparent); }
+.brief-card.sev-info .sev { color: var(--info-ink); border-color: color-mix(in oklab, var(--info) 35%, transparent); background: color-mix(in oklab, var(--info) 9%, transparent); }
 .brief-card.sev-info .sev::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239adcff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E"); }
 .brief-card.brief-off { display: none; }
 
@@ -2494,12 +2417,12 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
 .card[data-widget="prodline"] .prodline-main { flex: 1; min-width: 0; }
 .card[data-widget="prodline"] .prodline-top { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .card[data-widget="prodline"] .prodline-chip { white-space: nowrap; }
-.card[data-widget="prodline"] .prodline-due { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.card[data-widget="prodline"] .prodline-restart { color: var(--bad); border-color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, var(--panel)); }
-.card[data-widget="prodline"] .prodline-healthy { color: var(--good); border-color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); }
+.card[data-widget="prodline"] .prodline-due { color: var(--accent); border-color: var(--accent); background: color-mix(in oklab, var(--accent) 12%, transparent); }
+.card[data-widget="prodline"] .prodline-restart { color: var(--bad); border-color: var(--bad); background: color-mix(in oklab, var(--bad) 14%, var(--panel)); }
+.card[data-widget="prodline"] .prodline-healthy { color: var(--good); border-color: var(--good); background: color-mix(in oklab, var(--good) 12%, transparent); }
 .card[data-widget="prodline"] .prodline-meter { max-width: none; height: 6px; margin-top: 0.35rem; border-radius: var(--r-xs); overflow: hidden; }
 .card[data-widget="prodline"] .prodline-meter > span { height: 6px; }
-.card[data-widget="prodline"] .prodline-meter-healthy > span { background: linear-gradient(90deg, color-mix(in srgb, var(--good) 45%, #0b2921), var(--good)); }
+.card[data-widget="prodline"] .prodline-meter-healthy > span { background: linear-gradient(90deg, color-mix(in oklab, var(--good) 45%, #0b2921), var(--good)); }
 .card[data-widget="prodline"] .prodline-barlabel { font-size: var(--fs-xs); color: var(--muted-2); margin-top: 0.15rem; }
 .card[data-widget="prodline"] .prodline-runner { display: block; margin-top: 0.1rem; }
 .card[data-widget="prodline"] .prodline-buy, .card[data-widget="prodline"] .prodline-missing { list-style: none; margin: 0.2rem 0 0; padding: 0; }
@@ -2549,7 +2472,7 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
 .pie-s4 { fill: var(--pie-4); background: var(--pie-4); }
 .pie-s5 { fill: var(--pie-5); background: var(--pie-5); }
 /* The profit waterfall, on the Profit page and in its Home widget. */
-.pf-hatch-bg { fill: color-mix(in srgb, var(--unverified) 7%, transparent); }
+.pf-hatch-bg { fill: color-mix(in oklab, var(--unverified) 7%, transparent); }
 .pf-hatch-line { stroke: var(--unverified); stroke-opacity: 0.5; stroke-width: 1.4; }
 .pf-axis-x { position: relative; height: 1.15rem; margin-top: 0.15rem; }
 .pf-axis-x span { position: absolute; top: 0; font-size: var(--fs-2xs); color: var(--muted); white-space: nowrap; }
@@ -2559,7 +2482,7 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
    the steps stay in the recycled family next to its pure tone
    on the COGS step. */
 .pf-wf-gross { fill: var(--text); background: var(--text); }
-.pf-wf-industry { fill: color-mix(in srgb, var(--recycled) 55%, var(--note)); background: color-mix(in srgb, var(--recycled) 55%, var(--note)); }
+.pf-wf-industry { fill: color-mix(in oklab, var(--recycled) 55%, var(--note)); background: color-mix(in oklab, var(--recycled) 55%, var(--note)); }
 .pf-wf-conn { stroke: var(--muted); stroke-opacity: 0.6; stroke-width: 1; stroke-dasharray: 4 3; fill: none; vector-effect: non-scaling-stroke; }
 /* The steps' names, each centered under its bar, on two lines where
    the bars stand close. */
@@ -2635,8 +2558,8 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
 @container (min-width: 821px) {
   .pchart svg:not([data-text-scaled]) text { font-size: var(--fs-2xs); }
 }
-.chart-gridline { stroke: color-mix(in srgb, var(--text) 14%, transparent); stroke-width: 1; }
-.volume-gridline { stroke: color-mix(in srgb, var(--text) 10%, transparent); stroke-dasharray: 3 3; }
+.chart-gridline { stroke: color-mix(in oklab, var(--text) 14%, transparent); stroke-width: 1; }
+.volume-gridline { stroke: color-mix(in oklab, var(--text) 10%, transparent); stroke-dasharray: 3 3; }
 /* An axis label sits on its gridline and knocks the line out behind
    it: the outline is wide enough to close the gaps between glyphs,
    so the line never reads as a strike through the figure. */
@@ -2691,7 +2614,7 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
   transform: translate(-50%, -115%);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
 }
-.ctip .ctip-date { color: var(--gold); font-weight: 600; }
+.ctip .ctip-date { color: var(--text-bright); font-weight: 600; }
 /* Tooltip rows (data-tip-rows): a swatch, the series, its value. */
 .ctip .ctip-row { display: flex; align-items: center; gap: 0.45rem; }
 .ctip .ctip-sw { width: 0.6rem; height: 0.6rem; border-radius: 2px; flex: none; }
@@ -2751,9 +2674,9 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
 :is(.esi-pill, .status-dot):is(.esi-limited, .esi-degraded, .is-limited, .is-degraded) { --st: var(--warn); }
 :is(.esi-pill, .status-dot):is(.esi-down, .is-down) { --st: var(--bad); }
 :is(.esi-pill, .status-dot):is(.esi-ours-lagging, .esi-ours-down, .is-ours-lagging, .is-ours-down) { --st: var(--ours); }
-.esi-pill { border-color: color-mix(in srgb, var(--st) 40%, transparent); }
-.esi-pill:is(.esi-down, .esi-ours-down) { background: color-mix(in srgb, var(--st) 18%, var(--panel)); }
-.esi-pill .esi-dot { background: var(--st); box-shadow: 0 0 6px color-mix(in srgb, var(--st) 80%, transparent); }
+.esi-pill { border-color: color-mix(in oklab, var(--st) 40%, transparent); }
+.esi-pill:is(.esi-down, .esi-ours-down) { background: color-mix(in oklab, var(--st) 18%, var(--panel)); }
+.esi-pill .esi-dot { background: var(--st); box-shadow: 0 0 6px color-mix(in oklab, var(--st) 80%, transparent); }
 .esi-pill .esi-label { color: var(--st); }
 .esi-ok .esi-dot::after, #status-open .status-dot.is-ok::after { animation: esi-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite; }
 .esi-down .esi-dot::after, #status-open .status-dot.is-down::after { animation: esi-ping 1.1s cubic-bezier(0, 0, 0.2, 1) infinite; }
@@ -2767,7 +2690,7 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
    button's tooltip and the freshness modal behind it carry the
    words. */
 .status-dot { display: inline-block; flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--st); vertical-align: middle; }
-.status-dot:not(.is-pending) { box-shadow: 0 0 8px color-mix(in srgb, var(--st) 88%, transparent); }
+.status-dot:not(.is-pending) { box-shadow: 0 0 8px color-mix(in oklab, var(--st) 88%, transparent); }
 
 /* The sidebar status dot carries the ESI pill's ping ring, as on
    the overview pill: same keyframes, same cadence per state. */
@@ -2852,7 +2775,7 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
    On the sky (the home bar and home page) it frosts what is behind it. */
 .btn.btn-quiet {
   background: none;
-  border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  border: 1px solid var(--glass-edge);
   box-shadow: none;
   color: var(--text);
 }
@@ -2863,13 +2786,12 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
 }
 :is(.home-bar, .page-body:has(.home-grid)) .btn.btn-quiet {
   background: var(--quiet-fill);
-  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
   -webkit-backdrop-filter: blur(10px) saturate(1.2);
   backdrop-filter: blur(10px) saturate(1.2);
 }
 :is(.home-bar, .page-body:has(.home-grid)) .btn.btn-quiet:hover:where(:not(:disabled, [aria-disabled="true"])) {
   background: linear-gradient(var(--row-hover), var(--row-hover)), var(--quiet-fill);
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  border-color: color-mix(in oklab, var(--accent) 55%, transparent);
   color: var(--text-bright);
 }
 .btn-quiet .glyph { width: 16px; height: 16px; vertical-align: -3px; margin-right: 0.35rem; }
@@ -2938,15 +2860,15 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
   position: fixed;
   inset: 0;
   z-index: var(--z-modal);
-  /* A deep, slightly warm smoke over a strong blur, for every modal on
-     the site (add module, quick jump, fit picker, planner dialogs). */
-  background: rgba(12, 8, 5, 0.58);
-  -webkit-backdrop-filter: blur(25px) saturate(0.9);
-  backdrop-filter: blur(25px) saturate(0.9);
+  background: color-mix(in oklab, var(--surface-page) 62%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 1rem;
+}
+.modal-backdrop:where(:not(.as-sheet > [data-sheet-page])) {
+  -webkit-backdrop-filter: blur(25px) saturate(0.9);
+  backdrop-filter: blur(25px) saturate(0.9);
 }
 .modal-backdrop[hidden] { display: none; }
 /* Without scripts a link to a window's id opens it. */
@@ -2985,7 +2907,7 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
      backdrop's blur and painted pixelated, and a dark high-alpha
      box-shadow shows its blur's edge as a hard halo; at low alpha
      there is no edge to see. */
-  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.55), 0 0 22px color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.55), 0 0 22px color-mix(in oklab, var(--accent) 14%, transparent);
   width: min(34rem, 100%);
   max-height: 82vh;
   overflow-y: auto;
@@ -3016,8 +2938,9 @@ dialog.share-modal {
   isolation: isolate;
   transform: translateZ(0);
 }
-body:has(dialog.share-modal[open]) .page-body { -webkit-backdrop-filter: none; backdrop-filter: none; }
-body:has(dialog.share-modal[open]) :is(.lvl i.training, [data-live-pill]::before, .esi-dot::after, .status-dot::after) { animation-play-state: paused; }
+body:has(dialog.share-modal:modal) .lvl i.training,
+body:has(dialog.share-modal:modal) [data-live-pill]::before,
+body:has(dialog.share-modal:modal) :is(.esi-dot, .status-dot)::after { animation-play-state: paused; }
 .modal.share-card { width: min(44rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem); max-height: 90vh; }
 .share-card-body { padding: 1rem 1.1rem 1.1rem; max-height: 90vh; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
 .share-lead { margin: 0 0 0.75rem; font-size: var(--fs-sm); color: var(--muted-2); max-width: 40rem; }
@@ -3125,14 +3048,6 @@ body {
   align-items: start;
   padding-top: calc(3.75rem + 1px);
 }
-header {
-  position: fixed;
-  top: 0;
-  right: 0;
-  left: 0;
-  z-index: var(--z-pop);
-}
-header nav { max-width: none; }
 html[data-nav="rail"] body { grid-template-columns: 5rem minmax(0, 1fr); }
 html[data-nav="hidden"] body { grid-template-columns: 0 minmax(0, 1fr); }
 .nav-drawer-checkbox {
@@ -3151,12 +3066,10 @@ html[data-nav="hidden"] body { grid-template-columns: 0 minmax(0, 1fr); }
   height: calc(100vh - 3.75rem - 1px);
   height: calc(100dvh - 3.75rem - 1px);
   min-width: 0;
-  /* Glass, as on the top bar. Rail flyouts and content panels stay
-     solid. */
-  background: linear-gradient(rgba(21, 21, 21, 0.74), rgba(17, 17, 17, 0.74)) padding-box;
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
-  border-right: 1px solid var(--hairline);
+  /* The translucent hairline sits over the rail itself, not the
+     page wallpaper: the edge reads the same on Home and interiors. */
+  background: linear-gradient(var(--surface-inset), var(--surface-page)) border-box;
+  border-right: 1px solid var(--panel-edge);
 }
 html[data-nav="hidden"] .sidebar {
   visibility: hidden;
@@ -3164,27 +3077,13 @@ html[data-nav="hidden"] .sidebar {
   overflow: hidden;
   border-right-color: transparent;
 }
-/* Nav state changes glide. app.js adds .nav-motion-ready only after the
-   saved state has been laid out, so a page load into a saved rail or
-   hidden state does not animate. */
+/* Settle the grid once. Animating its columns forces every responsive
+   panel, table and chart to lay out again on each frame. */
 @media (min-width: 861px) {
   html { scrollbar-gutter: stable; }
-  html.nav-motion-ready body {
-    transition: grid-template-columns 180ms ease-out;
-  }
-  html.nav-motion-ready .sidebar {
-    transition: visibility 0s linear 180ms;
-  }
-  html.nav-motion-ready:not([data-nav="hidden"]) .sidebar {
-    transition-delay: 0s;
-  }
-  html.nav-motion-ready .nav-label {
-    transition: max-width 180ms ease-out, opacity var(--t-quick) ease-out, transform 180ms ease-out;
-  }
-  html.nav-motion-ready .sidenav a.navlink,
-  html.nav-motion-ready .sidebar .branch > summary {
-    transition: gap 180ms ease-out, padding-right 180ms ease-out, padding-left 180ms ease-out;
-  }
+}
+@media (min-width: 861px) and (prefers-reduced-motion: no-preference) {
+  .nav-label { transition: opacity var(--t-quick) ease-out, transform var(--t-quick) ease-out; }
 }
 .sidebar-inner {
   display: flex;
@@ -3245,12 +3144,12 @@ html.js[data-nav="hidden"] .nav-reopen { display: inline-flex; }
 .nav-expand-btn[aria-expanded="true"] .expand-icon-minus { display: block; }
 #nav-collapse .nav-control-svg { transition: transform var(--t-quick) ease; }
 html[data-nav="rail"] #nav-collapse .nav-control-svg { transform: scaleX(-1); }
-.nav-reopen:hover { color: var(--text-bright); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.nav-reopen:hover { color: var(--text-bright); background: color-mix(in oklab, var(--accent) 14%, transparent); }
 .nav-state-btn:hover,
 .nav-drawer-close:hover,
 .nav-expand-btn:hover {
   color: var(--text-bright);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
   border-color: transparent;
 }
 .sidenav {
@@ -3278,8 +3177,7 @@ html[data-nav="rail"] #nav-collapse .nav-control-svg { transform: scaleX(-1); }
   text-decoration: none;
 }
 .sidenav a.navlink.active,
-.sidebar .branch.active > summary {
-  color: var(--text-bright);
+.sidebar .branch.active > summary { color: var(--text-bright);
   background: var(--sel-bg);
   box-shadow: inset 3px 0 0 var(--accent);
 }
@@ -3338,8 +3236,6 @@ html[data-nav="rail"] #nav-collapse .nav-control-svg { transform: scaleX(-1); }
   border-radius: var(--r-sm);
 }
 .sidebar .branch .menu a.active {
-  color: var(--text-bright);
-  background-color: var(--sel-bg);
   box-shadow: inset 2px 0 0 var(--accent);
 }
 .sidenav-utility {
@@ -3414,10 +3310,10 @@ html[data-nav="rail"] .sidebar .branch > summary {
     transform: translateY(-50%);
     padding: 0.35rem 0.7rem;
     border-radius: var(--r-sm);
-    background: color-mix(in srgb, var(--panel) 95%, transparent);
-    border: 1px solid color-mix(in srgb, var(--nav-head) 35%, transparent);
+    background: color-mix(in oklab, var(--panel) 95%, transparent);
+    border: 1px solid var(--flyout-edge);
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
-    color: var(--nav-head);
+    color: var(--text-bright);
     font-size: var(--fs-xs);
     letter-spacing: 0.04em;
     text-transform: none;
@@ -3436,13 +3332,9 @@ html[data-nav="rail"] .sidebar .branch > summary {
     visibility: visible;
     transition-delay: 0.2s;
   }
-  /* A category whose flyout is open already shows its name in the flyout. */
-  html[data-nav="rail"] .sidenav details[open] > summary[data-tip]::before {
-    display: none;
-  }
-  /* One overlay at a time: while any flyout is open, no rail tooltip
-     shows at all, the ESI status tag included. */
-  html[data-nav="rail"] .sidebar:has(details[open]) [data-tip]::before {
+  /* Only the open branch needs to suppress its tooltip. Keep this
+     local so crossing categories does not invalidate the whole rail. */
+  html[data-nav="rail"] .sidebar details[open] > summary[data-tip]::before {
     display: none;
   }
   /* The status tag is a sentence, not a word: let it wrap. */
@@ -3452,21 +3344,29 @@ html[data-nav="rail"] .sidebar .branch > summary {
     max-width: 15rem;
   }
 }
-html[data-nav="rail"] .sidebar .branch > summary::after { display: none; }
-html[data-nav="rail"] .sidebar .branch .menu {
-  position: absolute;
-  top: 0;
-  left: calc(100% + 0.55rem);
-  min-width: 12rem;
-  margin: 0;
-  padding: 0.3rem;
-  background: var(--panel);
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--r-md);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
-}
-html[data-nav="rail"] .sidebar .branch .menu a { white-space: nowrap; }
 @media (min-width: 861px) {
+  html[data-nav="rail"] .sidebar .branch > summary::after { display: none; }
+  html[data-nav="rail"] .sidebar .branch .menu {
+    position: absolute;
+    top: 0;
+    left: calc(100% + 0.55rem);
+    min-width: 12rem;
+    margin: 0;
+    padding: 0.3rem;
+    background: var(--flyout-bg);
+    border: 1px solid var(--flyout-edge);
+    border-radius: var(--r-md);
+    box-shadow: var(--flyout-shadow);
+    -webkit-backdrop-filter: blur(20px) saturate(1.45);
+    backdrop-filter: blur(20px) saturate(1.45);
+  }
+  /* Keep the pointer inside the branch across the gap to the menu. */
+  html[data-nav="rail"] .sidebar .branch[open]::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 100%;
+    width: 0.55rem;
+  }
   html[data-nav="rail"] .sidebar .branch .menu .nav-flyout-head {
     display: block;
     font-family: var(--font-display);
@@ -3475,10 +3375,10 @@ html[data-nav="rail"] .sidebar .branch .menu a { white-space: nowrap; }
     letter-spacing: 0.14em;
     text-transform: uppercase;
     line-height: 1;
-    color: var(--nav-head);
+    color: var(--gold);
     padding: 0.3rem 0.6rem 0.45rem;
     margin-bottom: 0.45rem;
-    border-bottom: 1px solid color-mix(in srgb, var(--nav-head) 24%, transparent);
+    border-bottom: 1px solid var(--hairline);
   }
   html[data-nav="rail"] .sidebar .branch .menu .nav-flyout-head + .nav-group-label { margin-top: 0.55rem; }
   html[data-nav="rail"] .sidebar .branch .menu a { padding-left: 0.6rem; }
@@ -3496,7 +3396,7 @@ html[data-nav="rail"] .sidebar .branch.sidebar-settings .menu { top: auto; botto
 @media (min-width: 861px) {
   html[data-nav="rail"] .sidebar .branch:not([open]) > .menu { display: none; }
   html[data-nav="rail"] .sidebar .branch[open]:not(.active) > summary {
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    background: color-mix(in oklab, var(--accent) 14%, transparent);
     box-shadow: none;
   }
 }
@@ -3551,7 +3451,7 @@ html[data-nav="rail"] .sidebar .branch.sidebar-settings .menu { top: auto; botto
   width: 1px;
   height: 2.25rem;
   transform: translateY(-50%);
-  background: color-mix(in srgb, var(--accent) 25%, transparent);
+  background: var(--hairline);
 }
 /* The logo's centre sits on the nav icons' vertical axis, which moves
    with the nav state: expanded = the sidebar's and the link's 0.55rem
@@ -3630,7 +3530,7 @@ html[data-nav="rail"] { --nav-axis: calc(2.5rem - 0.5px); }
 }
 /* The phone-bar hamburger has no resting box, like the sidebar glyph
    controls. */
-.nav-hamburger:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.nav-hamburger:hover { background: color-mix(in oklab, var(--accent) 14%, transparent); }
 .topsearch { flex: 0 1 28rem; min-width: 0; margin-left: 0; }
 .searchwrap.topsearch-wrap { flex: 1 1 auto; width: 100%; }
 .nav-hamburger:focus-visible,
@@ -3651,7 +3551,7 @@ html[data-nav="rail"] { --nav-axis: calc(2.5rem - 0.5px); }
    danger tint, restated per cell like tr.yours so the pinned first
    column in .tw shows it too. The key swatch above the table uses
    the same tint. */
-tbody tr.order-beaten td { background: color-mix(in srgb, var(--bad) 10%, transparent); }
+tbody tr.order-beaten td { background: color-mix(in oklab, var(--bad) 10%, transparent); }
 @supports not ((-webkit-background-clip: text) or (background-clip: text)) {
   .wordmark {
     background: none;
@@ -3670,7 +3570,7 @@ tbody tr.order-beaten td { background: color-mix(in srgb, var(--bad) 10%, transp
     overflow: visible;
     pointer-events: auto;
   }
-  header { position: sticky; z-index: var(--z-bar); }
+  body > header { position: sticky; z-index: var(--z-bar); }
   /* Drawer: no backdrop blur over the page underneath. */
   .sidebar {
     position: fixed;
@@ -3680,9 +3580,7 @@ tbody tr.order-beaten td { background: color-mix(in srgb, var(--bad) 10%, transp
     width: min(20rem, calc(100vw - 3rem));
     height: 100dvh;
     z-index: 80;
-    background: linear-gradient(rgba(21, 21, 21, 0.74), rgba(17, 17, 17, 0.74)) padding-box;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    background: var(--surface-pane);
     transform: translateX(-105%);
     visibility: hidden;
     box-shadow: 18px 0 42px rgba(0, 0, 0, 0.55);
@@ -3730,17 +3628,6 @@ tbody tr.order-beaten td { background: color-mix(in srgb, var(--bad) 10%, transp
     gap: 0.6rem;
     padding-right: 0.55rem;
     padding-left: 0.55rem;
-  }
-  html[data-nav="rail"] .sidebar .branch > summary::after { display: block; }
-  html[data-nav="rail"] .sidebar .branch .menu {
-    position: static;
-    min-width: 0;
-    margin: 0.15rem 0 0.35rem 1.25rem;
-    padding: 0.15rem 0 0.15rem 0.45rem;
-    background: transparent;
-    border: 0;
-    border-left: 1px solid var(--glass-edge);
-    box-shadow: none;
   }
   .nav-backdrop {
     position: fixed;
@@ -3801,7 +3688,7 @@ tbody tr.order-beaten td { background: color-mix(in srgb, var(--bad) 10%, transp
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  main { margin: 0; padding: 0; }
+  main { margin: 0; }
   footer { padding: 0 0.6rem 1rem; }
 }
 /* Wide top bar: wordmark at the left, the indicator, search and
@@ -3823,7 +3710,7 @@ tbody tr.order-beaten td { background: color-mix(in srgb, var(--bad) 10%, transp
     width: 1px;
     height: 2.25rem;
     transform: translateY(-50%);
-    background: color-mix(in srgb, var(--accent) 25%, transparent);
+    background: var(--hairline);
   }
 }
 @media (max-width: 45rem) {
@@ -3848,14 +3735,6 @@ tbody tr.order-beaten td { background: color-mix(in srgb, var(--bad) 10%, transp
      goes to the search box. */
   .quickjump-btn { display: none; }
 }
-@media (prefers-reduced-motion: reduce) {
-  body,
-  .sidebar,
-  .nav-label,
-  .sidenav a.navlink,
-  .sidebar .branch > summary { transition: none !important; }
-}
-
 /* --- market category browser --- The solid gold is the fallback when
    gradient paint fails. */
 .market-crumbs { margin: 0 0 0.4rem; }
@@ -3974,7 +3853,20 @@ body.quickjump-open { overflow: hidden; }
 /* The wide workbench grid lives in fitting.css: it measures the
    page (.l-page), not the window. */
 
-.page-body { padding: 1.25rem 1.25rem 1.5rem; }
+/* Align the title with the content column. Home widgets sit directly on the sky. */
+#main-content > h1 { margin: 0.25rem max(1.25rem, calc((100% - 1640px) / 2)) 0; }
+.page-body {
+  /* The content column caps at 1640px; the side margins hold
+     the standard gutter until the cap takes over and centers
+     the column. */
+  max-width: var(--page-column-max);
+  padding: 1.25rem var(--page-content-padding) 1.5rem;
+  margin: 1rem max(var(--page-column-gutter), calc((100% - var(--page-column-max)) / 2)) 1.25rem;
+}
+.page-body:has(.home-grid) {
+  margin: 0 max(1.25rem, calc((100% - 1640px) / 2));
+  padding-top: 0.8rem;
+}
 .page-card { padding: 1rem 1.25rem; }
 /* Settings API panel: endpoint URLs, the appraise example and a
    freshly made key are long unbroken strings. Let them wrap inside
@@ -4074,45 +3966,9 @@ body.quickjump-open { overflow: hidden; }
 .charselector:has(> .charselector-dropdown:not([hidden]))::after { margin-top: -0.1rem; rotate: 225deg; }
 input.charselector-input {
   width: 100%;
-  background: var(--input-bg);
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--r-sm);
-  color: var(--text);
-  padding: 0.2rem 2rem;
+  padding-right: 2rem;
   cursor: pointer;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffb84d' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.8' cy='10.8' r='6.2'/%3E%3Cpath d='M15.2 15.2 20.4 20.4'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: 0.55rem center;
-  background-size: 1rem 1rem;
 }
-input.charselector-input:focus {
-  border-color: var(--accent);
-  outline: none;
-  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent);
-}
-/* Under a color scheme the magnifiers above are served in the
-   scheme's highlight instead of the ember tint. */
-html[data-scheme="jove"] input.charselector-input,
-html[data-scheme="jove"] input[type="search"]:not(.topsearch input),
-html[data-scheme="jove"] .searchwrap input[type="text"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f472b6' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.8' cy='10.8' r='6.2'/%3E%3Cpath d='M15.2 15.2 20.4 20.4'/%3E%3C/svg%3E"); }
-html[data-scheme="caldari"] input.charselector-input,
-html[data-scheme="caldari"] input[type="search"]:not(.topsearch input),
-html[data-scheme="caldari"] .searchwrap input[type="text"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237dd3fc' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.8' cy='10.8' r='6.2'/%3E%3Cpath d='M15.2 15.2 20.4 20.4'/%3E%3C/svg%3E"); }
-html[data-scheme="gallente"] input.charselector-input,
-html[data-scheme="gallente"] input[type="search"]:not(.topsearch input),
-html[data-scheme="gallente"] .searchwrap input[type="text"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234ade80' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.8' cy='10.8' r='6.2'/%3E%3Cpath d='M15.2 15.2 20.4 20.4'/%3E%3C/svg%3E"); }
-html[data-scheme="amarr"] input.charselector-input,
-html[data-scheme="amarr"] input[type="search"]:not(.topsearch input),
-html[data-scheme="amarr"] .searchwrap input[type="text"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23facc15' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.8' cy='10.8' r='6.2'/%3E%3Cpath d='M15.2 15.2 20.4 20.4'/%3E%3C/svg%3E"); }
-html[data-scheme="triglavian"] input.charselector-input,
-html[data-scheme="triglavian"] input[type="search"]:not(.topsearch input),
-html[data-scheme="triglavian"] .searchwrap input[type="text"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d41236' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.8' cy='10.8' r='6.2'/%3E%3Cpath d='M15.2 15.2 20.4 20.4'/%3E%3C/svg%3E"); }
-html[data-scheme="edencom"] input.charselector-input,
-html[data-scheme="edencom"] input[type="search"]:not(.topsearch input),
-html[data-scheme="edencom"] .searchwrap input[type="text"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23eab308' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.8' cy='10.8' r='6.2'/%3E%3Cpath d='M15.2 15.2 20.4 20.4'/%3E%3C/svg%3E"); }
-html[data-scheme="soe"] input.charselector-input,
-html[data-scheme="soe"] input[type="search"]:not(.topsearch input),
-html[data-scheme="soe"] .searchwrap input[type="text"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a1dde0' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.8' cy='10.8' r='6.2'/%3E%3Cpath d='M15.2 15.2 20.4 20.4'/%3E%3C/svg%3E"); }
 .charselector-dropdown {
   position: absolute;
   top: calc(100% + 0.25rem);
@@ -4123,7 +3979,7 @@ html[data-scheme="soe"] .searchwrap input[type="text"] { background-image: url("
   overflow-y: auto;
   /* Solid like .suggest: it floats over the page's text. */
   background: var(--panel);
-  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border: 1px solid color-mix(in oklab, var(--accent) 25%, transparent);
   border-radius: var(--r-md);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
 }
@@ -4151,11 +4007,11 @@ html[data-scheme="soe"] .searchwrap input[type="text"] { background-image: url("
   text-decoration: none;
 }
 .charselector-option:focus-visible {
-  outline: 1px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  outline: 1px solid color-mix(in oklab, var(--accent) 65%, transparent);
   outline-offset: -1px;
 }
 .charselector-option.active {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
   color: var(--gold);
 }
 .charselector-option[hidden] { display: none; }
@@ -4215,27 +4071,19 @@ input.charselector-input.selectlist-search {
 .selectlist-option:disabled:hover { background: none; color: var(--muted); }
 .selectlist-group { padding: 0.45rem 0.6rem 0.2rem; }
 .selectlist-group[hidden] { display: none; }
-/* The closed select wears the selector's accent chevron in place of
-   the browser's arrow, so it reads as the same kind of control. The
-   chevron and its room are important: page sheets load later and
-   style their selects with background and padding shorthands, which
-   would otherwise wipe the arrow and run the text under it. A page
-   still sets the select's background color. */
-select:not([multiple]):not([size]), .as-select {
+/* Keep a native list box for multiple selections. A closed select
+   reserves space for the shared chevron. */
+select:not([multiple]):not([size]) {
   appearance: none;
-  padding-right: 1.9rem !important;
+  padding-right: 1.9rem;
   text-overflow: ellipsis;
   background-image:
     linear-gradient(to top right, transparent calc(50% - 1px), var(--accent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
-    linear-gradient(to bottom right, transparent calc(50% - 1px), var(--accent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)) !important;
-  background-position: calc(100% - 1.1rem) 50%, calc(100% - 0.75rem) 50% !important;
-  background-size: 0.35rem 0.35rem, 0.35rem 0.35rem !important;
-  background-repeat: no-repeat !important;
+    linear-gradient(to bottom right, transparent calc(50% - 1px), var(--accent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px));
+  background-position: calc(100% - 1.1rem) 50%, calc(100% - 0.75rem) 50%;
+  background-size: 0.35rem 0.35rem, 0.35rem 0.35rem;
+  background-repeat: no-repeat;
 }
-/* A disclosure that opens a list of its own (Contract Search's regions)
-   and stands among the selects. */
-summary.as-select { display: flex; align-items: center; cursor: pointer; list-style: none; }
-summary.as-select::-webkit-details-marker { display: none; }
 .charselector-tags {
   font-size: var(--fs-2xs);
   color: var(--muted);
@@ -4267,11 +4115,11 @@ summary.as-select::-webkit-details-marker { display: none; }
    Content-Security-Policy allows no style="…"; per-row numbers ride
    geo classes (geo.css). */
 form.inline-form { display: inline; }
-.meter { background: color-mix(in srgb, var(--panel) 80%, var(--accent) 20%); height: 8px; max-width: 420px; }
+.meter { background: color-mix(in oklab, var(--panel) 80%, var(--accent) 20%); height: 8px; max-width: 420px; }
 .meter > span {
   display: block;
   height: 8px;
-  background: linear-gradient(90deg, var(--gold), var(--accent) 55%, var(--sch-end, var(--accent)));
+  background: linear-gradient(90deg, var(--gold), var(--accent) 55%, var(--sch-end));
 }
 
 /* left: 0 keeps the hidden box at its containing block's start: left
@@ -4302,8 +4150,8 @@ form.inline-form { display: inline; }
   border-radius: var(--r-sm);
 }
 .notify > summary::-webkit-details-marker { display: none; }
-.notify > summary:hover, .notify[open] > summary { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.notify > summary:focus-visible { outline: none; box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent); }
+.notify > summary:hover, .notify[open] > summary { background: color-mix(in oklab, var(--accent) 12%, transparent); }
+.notify > summary:focus-visible { outline: none; box-shadow: 0 0 8px color-mix(in oklab, var(--accent) 55%, transparent); }
 .notify-icon { width: 1.3rem; height: 1.3rem; opacity: 0.5; }
 .notify.has-unread .notify-icon { opacity: 1; }
 .notify-dot { fill: var(--bad); }
@@ -4615,7 +4463,7 @@ table.notify-settings.is-narrow td:has(> .checkselector) { grid-column: 1 / -1; 
   padding: 0.5rem 0.75rem;
   color: var(--text);
   background: var(--input-bg);
-  border: 1px solid var(--box-edge);
+  border: 1px solid var(--glass-edge);
   border-radius: var(--r-sm);
   font: inherit; text-align: left;
   cursor: pointer;
@@ -4625,7 +4473,7 @@ table.notify-settings.is-narrow td:has(> .checkselector) { grid-column: 1 / -1; 
 .checkselector-sum { flex: 1 1 auto; min-width: 0; }
 .checkselector-chev {
   flex: none; width: 1.1rem; height: 1.1rem;
-  color: color-mix(in srgb, var(--text) 55%, transparent);
+  color: color-mix(in oklab, var(--text) 55%, transparent);
 }
 .as-sheet.open .checkselector-search { display: block; width: 100%; margin: 0 0 0.5rem; }
 .as-sheet.open .checkselector-search[hidden] { display: none; }
@@ -4765,106 +4613,12 @@ thead th {
   color: var(--text-bright);
 }
 :is(input:not([type]), input[type="text"], input[type="search"], input[type="number"], input[type="url"], select, textarea):hover:where(:not(:focus, :disabled)) {
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  border-color: color-mix(in oklab, var(--accent) 55%, transparent);
 }
 
 /* Top search results: the suggestion rows glow (kind headers and
    the empty row stay plain). */
-.suggest li:not(.sug-kind):not(.sug-empty):hover, .suggest li.sel { background: color-mix(in srgb, var(--accent) 13%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text-bright); }
-
-/* The page wrapper: normal pages sit inside
-   ONE large glass surface instead of a scatter of floating items
-   each with its own transparency, its own blur, or nothing at
-   all. Sections inside step DOWN a tier: whisper fills, hairline
-   borders, no blur of their own (the wrapper already blurs the
-   sky behind everything on the page). Only the widget home is
-   exempt: the home grid is a field of widget cards by design.
-   The fitting workbench sits inside the wrapper like any other
-   page; its drag ghost, tooltips and picker were audited for it:
-   the ghost and the modal backdrops live at body level (swap.js
-   moves the backdrops there) and the tooltips are absolutely
-   positioned against the workbench itself, so no fixed element
-   is left for the wrapper's backdrop-filter to capture. */
-/* Page titles render above the glass panel (each page's
-   pagetitle block, invoked by base.html) instead of inside it:
-   the title sits on the nebula, aligned with the panel's edge,
-   and the panel's own top margin is the gap under the title. */
-#main-content > h1 { margin: 0.25rem max(1.25rem, calc((100% - 1640px) / 2)) 0; }
-.page-body {
-  /* The content column caps at 1640px; the side margins hold
-     the standard gutter until the cap takes over and centers
-     the column. */
-  max-width: 1640px;
-  margin: 1rem max(1.25rem, calc((100% - 1640px) / 2)) 1.25rem;
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-  backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--r-lg);
-}
-.page-body:has(.home-grid) {
-  margin: 0 max(1.25rem, calc((100% - 1640px) / 2));
-  /* Tighter under the page title than the standard panel inset:
-     the header row sits close above the glance band. */
-  padding-top: 0.8rem;
-  background: none;
-  border: 0;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-/* A block standing on its own in the page body is a raised panel,
-   the same surface as .l-panel: hairline edge, top highlight and the
-   lift. Inside another block it flattens to a cell: no shadow, no
-   highlight (the outer block already carries the depth). */
-.page-body:not(:has(.home-grid)) :is(.card, .searchpanel) {
-  background: var(--surface-inset);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  border-color: var(--hairline);
-  box-shadow: var(--lift);
-}
-.page-body:not(:has(.home-grid)) :is(.l-panel, .card, .searchpanel) :is(.card, .searchpanel) {
-  background: rgba(255, 255, 255, 0.03);
-  border-color: color-mix(in srgb, var(--accent) 14%, transparent);
-  box-shadow: none;
-}
-/* The alert bars flatten the same way inside the panel: their
-   own blur survives only where the panel glass is stripped
-   (home) and the bar rides the sky. */
-.page-body:not(:has(.home-grid)) .ok,
-.page-body:not(:has(.home-grid)) .notice {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-/* The module search bar is sticky: page content scrolls beneath it, so
-   unlike the other inner panels it keeps the full panel glass. The
-   flattened tint alone lets text and buttons passing under the bar show
-   through the search field unblurred. */
-.page-body:not(:has(.home-grid)) .fit-modsearch {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 5%, transparent), transparent 55%), var(--glass);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-  backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-  border-color: var(--glass-edge);
-}
-.page-body:not(:has(.home-grid)) .kpis {
-  background: none;
-  border: 0;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  box-shadow: none;
-}
-.page-body:not(:has(.home-grid)) .kpi,
-.page-body:not(:has(.home-grid)) .brief-card {
-  background: rgba(255, 255, 255, 0.03);
-  border-color: color-mix(in srgb, var(--accent) 14%, transparent);
-}
-.page-body:not(:has(.home-grid)) .tw {
-  background: none;
-  border: 0;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
+.suggest li:not(.sug-kind):not(.sug-empty):hover, .suggest li.sel { background: color-mix(in oklab, var(--accent) 13%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 45%, transparent), 0 0 14px color-mix(in oklab, var(--accent) 18%, transparent); color: var(--text-bright); }
 
 /* --- Touch targets -------------------------------------------------------
    On coarse pointers (phones, tablets) the shared small controls
@@ -4897,11 +4651,190 @@ thead th {
    bar's height is one custom property so the page's bottom
    clearance and the appraisal dock's offset (above) share it. */
 .phone-bar, .phone-sheet, .phone-sheet-backdrop { display: none; }
-/* Phone sheets (app.js "Phone sheets"): the injected head, the
-   sheet-only parts and the backdrop exist only in the phone band
-   (phone.css); everywhere else a data-narrow="sheet" block is inline. */
+/* A sheet stays inline until the phone band or an explicit fit decision.
+   Its generated controls render only while the sheet is open. */
 .sheet-head, .sheet-only, .sheet-backdrop { display: none; }
 .filter-fields:not(.as-sheet) { display: contents; }
+/* Responsive sheets (app.js "Phone sheets"): a data-narrow="sheet" block leaves
+   the page flow and rises from the bottom edge in the top layer,
+   animating cleanly both in (@starting-style) and out (deterministic
+   data-closing slide + allow-discrete). */
+.as-sheet {
+  position: fixed; inset: auto 0 0 0; z-index: calc(var(--z-sheet) + 1);
+  width: auto; height: auto;
+  max-width: none;
+  max-height: 85vh;
+  max-height: 85dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 0 0.85rem calc(0.9rem + env(safe-area-inset-bottom, 0px));
+  color: var(--text);
+  border: 0;
+  --ground: var(--panel-fill);
+  background: var(--ground);
+  border-top: 1px solid var(--panel-edge);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transition-property: transform, opacity, display, overlay;
+  transition-duration: 240ms;
+  transition-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1);
+  transition-behavior: allow-discrete;
+}
+#main-content .as-sheet:not([popover]):not(.open),
+#main-content [popover].as-sheet:not(:popover-open) { display: none; }
+.as-sheet.open, .as-sheet.sheet-dragging { will-change: transform; }
+/* A closed sheet has nothing to animate: with a transition its block
+   would stay in the page for a moment after every load. */
+.as-sheet:not(.open, :popover-open), .as-sheet.sheet-dragging { transition: none; }
+.as-sheet > :is(.sheet-head, .sheet-foot) { flex: 1 1 100%; }
+:is(.as-sheet.open, [popover].as-sheet:popover-open) {
+  display: block;
+  opacity: 1;
+  @starting-style { opacity: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .as-sheet { transform: translate3d(0, 100%, 0); }
+  :is(.as-sheet.open, [popover].as-sheet:popover-open):not([data-closing]) {
+    transform: translate3d(0, 0, 0);
+    @starting-style { transform: translate3d(0, 100%, 0); }
+  }
+  :is(.as-sheet.open, [popover].as-sheet:popover-open)[data-closing] {
+    pointer-events: none;
+    opacity: 1;
+    transform: translate3d(0, 100%, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.as-sheet.open, [popover].as-sheet:popover-open)[data-closing] {
+    pointer-events: none;
+    opacity: 0;
+  }
+}
+:is(.as-sheet.open, [popover].as-sheet:popover-open) > .sheet-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 2;
+  margin: 0 -0.85rem 0.6rem;
+  padding: 0.45rem 0.85rem 0.55rem;
+  background: inherit;
+  border-bottom: 1px solid var(--box-edge);
+  touch-action: none;
+}
+.sheet-grab {
+  flex: 1 1 100%;
+  display: flex; justify-content: center;
+  padding: 0.1rem 0 0.45rem;
+}
+.sheet-grab::before {
+  content: "";
+  width: 2.25rem; height: 0.24rem;
+  border-radius: 999px;
+  background: var(--muted);
+}
+:is(.as-sheet.open, [popover].as-sheet:popover-open) > .sheet-head h2 { margin: 0; font-size: var(--fs-lg); }
+.sheet-close {
+  min-width: 2.5rem; min-height: 2.5rem;
+  color: var(--gold);
+  background: transparent;
+  border: 1px solid transparent; border-radius: var(--r-sm);
+  font-size: var(--fs-4xl); line-height: 1;
+  cursor: pointer;
+}
+:is(.as-sheet.open, [popover].as-sheet:popover-open) > .sheet-head.sheet-head--drill {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0 var(--space-2);
+}
+.sheet-head--drill > .sheet-grab { grid-column: 1 / -1; }
+.sheet-head--drill > h2 { grid-column: 2; text-align: center; }
+.sheet-head--drill > .sheet-close { grid-column: 3; justify-self: end; }
+.sheet-back {
+  grid-column: 1; justify-self: start;
+  display: inline-flex; align-items: center; gap: 0.15rem;
+  max-width: 100%; min-height: var(--tap);
+  padding: 0 0.45rem 0 0;
+  color: var(--gold);
+  background: transparent; border: 0;
+  font-family: var(--font-display); font-weight: var(--fw-display);
+  font-size: var(--fs-sm); letter-spacing: 0.06em; text-transform: uppercase;
+  cursor: pointer;
+}
+.sheet-back > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-back[hidden] { display: none; }
+.sheet-back-icon { flex: none; width: 1.15rem; height: 1.15rem; transform: scaleX(-1); }
+.as-sheet > [data-sheet-page][hidden] { display: none; }
+.as-sheet > .modal-backdrop[data-sheet-page]:not([hidden]) {
+  position: static; inset: auto; z-index: auto;
+  display: block; padding: 0; background: none;
+}
+.as-sheet > .modal-backdrop[data-sheet-page] > .modal { display: contents; }
+.as-sheet > .modal-backdrop[data-sheet-page] > .modal > :is(.modal-head, .form-actions) { display: none; }
+.sheet-drill {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  width: 100%; min-height: var(--tap);
+  padding: 0.6rem 0.75rem;
+  color: var(--text);
+  background: var(--surface-inset);
+  border: 1px solid var(--hairline); border-radius: var(--r-md);
+  font: inherit; text-align: left;
+  cursor: pointer;
+}
+.sheet-drill.sheet-only { display: none; }
+.sheet-drill:hover, .sheet-drill:focus-visible { border-color: var(--accent); background: var(--row-hover); }
+.sheet-drill-text { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.sheet-drill-label { font-weight: 600; color: var(--text-bright); }
+.sheet-drill-text small { color: var(--muted); font-size: var(--fs-xs); line-height: 1.35; }
+.sheet-drill-chev { flex: none; width: 1rem; height: 1rem; color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .as-sheet > .sheet-pane-in-fwd { animation: sheet-pane-fwd 0.24s cubic-bezier(0.2, 0.9, 0.25, 1); }
+  .as-sheet > .sheet-pane-in-back { animation: sheet-pane-back 0.24s cubic-bezier(0.2, 0.9, 0.25, 1); }
+}
+@keyframes sheet-pane-fwd { from { transform: translateX(40%); opacity: 0; } }
+@keyframes sheet-pane-back { from { transform: translateX(-40%); opacity: 0; } }
+:is(.as-sheet.open, [popover].as-sheet:popover-open) .sheet-only { display: revert; }
+:is(.as-sheet.open, [popover].as-sheet:popover-open) .sheet-drill.sheet-only { display: flex; }
+/* A sheet's own actions ride its bottom edge while its body
+   scrolls; the in-flow copies of them stand down. */
+:is(.as-sheet.open, [popover].as-sheet:popover-open) > .sheet-foot {
+  display: flex; align-items: center; justify-content: flex-end; gap: 1rem;
+  position: sticky; bottom: calc(-0.9rem - env(safe-area-inset-bottom, 0px)); z-index: 2;
+  margin: 0.8rem -0.85rem calc(-0.9rem - env(safe-area-inset-bottom, 0px));
+  padding: 0.65rem 0.85rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  background: inherit;
+  border-top: 1px solid var(--box-edge);
+}
+:is(.as-sheet.open, [popover].as-sheet:popover-open) > .sheet-foot .btn { flex: 1 1 auto; }
+.as-sheet::backdrop {
+  background-color: rgba(0, 0, 0, 0);
+  transition-property: background-color, display, overlay;
+  transition-duration: 210ms;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+[popover].as-sheet:popover-open:not([data-closing])::backdrop {
+  background-color: rgba(0, 0, 0, 0.66);
+  @starting-style { background-color: rgba(0, 0, 0, 0); }
+}
+[popover].as-sheet[data-closing]::backdrop {
+  background-color: rgba(0, 0, 0, 0);
+  pointer-events: none;
+}
+.sheet-backdrop:not([hidden]) {
+  display: block;
+  position: fixed; inset: 0; z-index: var(--z-sheet);
+  background: rgba(0, 0, 0, 0.66);
+}
+html.sheet-lock, html.sheet-lock body { overflow: hidden; }
+[data-sheet-open][hidden] { display: none; }
+
+/* A fit-driven drawer uses the same top-layer sheet on a desktop,
+   centered and capped so it never becomes another wide container. */
+@media (min-width: 45.01rem) {
+  .as-sheet[data-sheet-fit] { inset-inline: 0; width: min(36rem, 100%); margin-inline: auto; }
+}
 /* With JS active (boot.js marks html.js before first paint), expandable
    detail rows start collapsed immediately so pages like Home's Fleet
    Overview do not flash 200+ px of open rows before app.js binds them. */
@@ -4955,7 +4888,7 @@ html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none
        most pages) rests 0.5px above the bar's top edge. */
     padding-bottom: calc(var(--phone-bar-h) + env(safe-area-inset-bottom, 0px) + 0.5px);
     /* The short-page floor inside this band: the in-flow top
-       bar here is 3.2rem plus its 1px bottom border (and any
+       bar here is 3.2rem plus its 1px bottom padding (and any
        top safe-area padding it carries), not the 3.75rem the
        860px floor subtracts, so the shell reaches the
        viewport's bottom edge and the footer lands on it
@@ -4968,10 +4901,7 @@ html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none
     position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-bar);
     height: calc(var(--phone-bar-h) + env(safe-area-inset-bottom, 0px));
     padding: 0.3rem 0.4rem env(safe-area-inset-bottom, 0px);
-    background: linear-gradient(rgba(21, 21, 21, 0.82), rgba(17, 17, 17, 0.9)) padding-box;
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
-    border-top: 1px solid var(--hairline);
+    background: linear-gradient(var(--surface-page), var(--panel));
   }
   .phone-bar-item {
     flex: 1 1 0;
@@ -5044,7 +4974,7 @@ html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none
     position: absolute; top: 0.4rem; left: 50%;
     width: 2.25rem; height: 0.25rem; margin-left: -1.125rem;
     border-radius: 1rem;
-    background: color-mix(in srgb, var(--text) 30%, transparent);
+    background: color-mix(in oklab, var(--text) 30%, transparent);
   }
   .phone-sheet-head h2 {
     grid-column: 2;
@@ -5121,7 +5051,7 @@ html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
-  .phone-sheet-section:hover, .phone-sheet-row:hover, .phone-sheet-pilot-card:hover { color: var(--text-bright); text-decoration: none; }
+  .phone-sheet-section:hover, .phone-sheet-row:hover, .phone-sheet-pilot-card:hover { background: var(--row-hover); text-decoration: none; }
   .phone-sheet-signout:hover { color: var(--bad); }
   .phone-sheet-section .phone-sheet-label { text-transform: uppercase; letter-spacing: 0.06em; }
   .phone-sheet-section.active, .phone-sheet-row.active {
@@ -5149,7 +5079,7 @@ html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none
   .phone-sheet-chev {
     flex: none; margin-left: auto;
     width: 1.1rem; height: 1.1rem;
-    color: color-mix(in srgb, var(--text) 55%, transparent);
+    color: color-mix(in oklab, var(--text) 55%, transparent);
   }
   .phone-sheet-signout { color: var(--bad); }
   /* The signed-in pilot heads the root: portrait, name, and the
@@ -5170,7 +5100,6 @@ html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none
     font-size: var(--fs-lg);
     overflow: hidden; white-space: nowrap;
   }
-  .phone-sheet-more { color: var(--gold); }
   /* A section screen's group heading: small capitals over its
      block, its icon beside it. */
   .phone-sheet-group {
@@ -5178,7 +5107,7 @@ html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none
     margin: var(--space-2) 0 0.4rem 0.85rem;
     font-family: var(--font-display); font-weight: var(--fw-display);
     font-size: var(--fs-xs); letter-spacing: 0.1em; text-transform: uppercase;
-    color: color-mix(in srgb, var(--gold) 70%, var(--text));
+    color: var(--gold);
   }
   .phone-sheet-group svg { width: 0.85rem; height: 0.85rem; flex: none; }
   .phone-sheet-pane > .phone-sheet-group:first-child { margin-top: 0; }
@@ -5214,8 +5143,8 @@ html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none
   align-items: center;
   gap: 0.6rem;
   padding: 0.5rem 0.5rem 0.5rem 0.8rem;
-  background: color-mix(in srgb, var(--gn-c) 13%, transparent);
-  border: 1px solid color-mix(in srgb, var(--gn-c) 45%, transparent);
+  background: color-mix(in oklab, var(--gn-c) 13%, transparent);
+  border: 1px solid color-mix(in oklab, var(--gn-c) 45%, transparent);
   border-left: 3px solid var(--gn-c);
   border-radius: var(--r-sm);
   color: var(--text-bright);
@@ -5324,7 +5253,7 @@ button.gn-title:hover .gn-more, button.gn-title:focus-visible .gn-more { color: 
   border-color: var(--accent);
   outline: 2px solid transparent;
   outline-offset: 2px;
-  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent);
+  box-shadow: 0 0 8px color-mix(in oklab, var(--accent) 35%, transparent);
 }
 .asset-scope-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .asset-scope-panel { min-width: min(17rem, 85vw); padding: 0.4rem; }
@@ -5353,11 +5282,11 @@ button.gn-title:hover .gn-more, button.gn-title:focus-visible .gn-more { color: 
 .dirlist { display: flex; flex-direction: column; gap: 0.35rem; }
 .diritem { display: block; min-width: 0; padding: 0.55rem 0.7rem; border: 1px solid transparent; border-radius: var(--r-sm); color: var(--text); text-decoration: none; }
 .diritem[hidden] { display: none; }
-.diritem:hover { background: var(--glass); }
+.diritem:hover { background: var(--row-hover); }
 .diritem.on { background: var(--sel-bg); border-color: var(--sel-edge); }
 .dir-top { display: flex; align-items: center; gap: 0.5rem; }
 .dir-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dir-name a { color: inherit; text-decoration: none; }
+a.diritem .dir-name, .dir-name a { color: var(--gold); }
 .dir-val { flex: none; color: var(--text-bright); font-variant-numeric: tabular-nums; }
 .dir-sub { display: block; margin-top: 0.15rem; color: var(--muted); font-size: var(--fs-xs); }
 .dir-note { display: block; margin-top: 0.2rem; color: var(--unverified); font-size: var(--fs-xs); }
@@ -5390,7 +5319,7 @@ button.gn-title:hover .gn-more, button.gn-title:focus-visible .gn-more { color: 
 /* The inspector pane: a detail column for one selected thing,
    its slot sections grouped by family with a value per line, and
    a total at the foot. */
-.insp { padding: 1rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: var(--glass); }
+.insp { --ground: var(--panel-fill); padding: 1rem; border: 1px solid var(--panel-edge); border-radius: var(--r-md); background: var(--ground); }
 .insp-head { display: flex; align-items: flex-start; gap: 0.8rem; }
 .insp-head img { border-radius: var(--r-sm); }
 .insp-head h3 { margin: 0; }
@@ -5432,7 +5361,7 @@ html[data-vision="blueyellow"] .pip-t2 { background: #6b5280; color: #f5ecff; }
 
 /* The inspector's estimate bar: the headline value of the
    selection in a tinted band, with its action riding the right. */
-.estbar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0.8rem 0 0.2rem; padding: 0.55rem 0.7rem; border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.estbar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0.8rem 0 0.2rem; padding: 0.55rem 0.7rem; border: 1px solid color-mix(in oklab, var(--accent) 30%, transparent); border-radius: var(--r-sm); background: color-mix(in oklab, var(--accent) 9%, transparent); }
 .estbar form { margin: 0; }
 .estbar-l { display: flex; flex-direction: column; gap: 0.05rem; min-width: 0; }
 .estbar-lab { font-family: var(--font-display); font-synthesis-weight: none; color: var(--muted-2); font-size: var(--fs-2xs); font-weight: var(--fw-display); letter-spacing: 0.08em; text-transform: uppercase; }
@@ -5495,23 +5424,17 @@ html:is(.fit-full-open, .map-full-open) { overflow: hidden; scrollbar-gutter: au
   .fee-info { width: 2.25rem; height: 2.25rem; font-size: var(--fs-xs); }
 }
 
-/* The flyout glass: one recipe for every panel that floats over
-   the page from the chrome (the notifications menu, the character
-   switcher's menu, the first-run notification prompt, the rail's
-   category flyouts). The tokens hang off the html element, where
-   the color schemes set --panel and
-   --accent, so each scheme tints the glass and its edge. The
-   blur only bites where the panel's ancestry lets it sample the
-   page: the header and the sidebar are backdrop roots, so the
-   header flyouts are hoisted to the body (app.js) and the
-   sidebar's own frost moves to a pseudo-element below. The tint
-   is light enough for that frost to read: at 88% the paint hid
-   it and the glass looked solid. */
+/* Header menus move to body. The sidebar blurs on its own layer
+   so rail menus can sample the page behind them. */
 :root {
-  --flyout-bg: color-mix(in srgb, var(--panel) 55%, transparent);
-  --flyout-edge: color-mix(in srgb, var(--accent) 25%, transparent);
+  --flyout-bg: color-mix(in oklab, var(--panel) 55%, transparent);
   --flyout-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
   --flyout-frost: blur(30px) saturate(1.45);
+}
+/* Dominion is neutral charcoal; only explicit schemes tint the
+   glass with their accent. The default's orange is for actions. */
+html[data-scheme] {
+  --flyout-bg: color-mix(in oklab, color-mix(in oklab, var(--panel) 90%, var(--accent)) 55%, transparent);
 }
 .switcher .menu, .switcher-menu, .notify-menu, .notify-prompt {
   background: var(--flyout-bg);
@@ -5521,32 +5444,6 @@ html:is(.fit-full-open, .map-full-open) { overflow: hidden; scrollbar-gutter: au
   -webkit-backdrop-filter: var(--flyout-frost);
   backdrop-filter: var(--flyout-frost);
 }
-@media (min-width: 861px) {
-  html[data-nav="rail"] .sidebar .branch .menu {
-    background: var(--flyout-bg);
-    border-color: var(--flyout-edge);
-    box-shadow: var(--flyout-shadow);
-    -webkit-backdrop-filter: var(--flyout-frost);
-    backdrop-filter: var(--flyout-frost);
-  }
-  /* The sidebar's frost on a layer behind its content, so the
-     sidebar itself is no backdrop root and a rail flyout hanging
-     past its edge blurs the page under it. */
-  .sidebar {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  .sidebar::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
-  }
-}
-
 /* The header flyouts as top-level surfaces: app.js moves them to
    the body and places them under their toggles, so their
    backdrop-filter samples the page under the open panel instead
@@ -5695,7 +5592,7 @@ html.js .notify-prompt.is-open { opacity: 1; transform: none; }
   font-size: var(--fs-xs);
   line-height: 1.35;
   max-width: 17.5rem;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6), 0 0 12px color-mix(in srgb, var(--ring) 25%, transparent);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6), 0 0 12px color-mix(in oklab, var(--ring) 25%, transparent);
 }
 .fit-tip-name { font-weight: 600; color: var(--text); margin-bottom: 0.15rem; }
 .fit-tip-sub { color: var(--muted); font-size: var(--fs-xs); }
@@ -5710,7 +5607,7 @@ html.js .notify-prompt.is-open { opacity: 1; transform: none; }
   fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round;
   color: var(--k, var(--muted));
 }
-[class*=" k-"] > .fit-tip-v:not(.good):not(.bad):not([class*="res-"]) { color: color-mix(in srgb, var(--k) 70%, var(--text)); }
+[class*=" k-"] > .fit-tip-v:not(.good):not(.bad):not([class*="res-"]) { color: color-mix(in oklab, var(--k) 70%, var(--text)); }
 .fit-tip-res { display: grid; grid-template-columns: 0.95rem 3.4rem repeat(4, minmax(2.2rem, 1fr)); align-items: center; gap: 0 0.3rem; font-size: var(--fs-xs); margin: 0.05rem 0; }
 .fit-tip-rc {
   position: relative; overflow: hidden; text-align: center; border-radius: var(--r-xs);

@@ -80,7 +80,7 @@ type linkView struct {
 // and order.
 type signupThemeView struct {
 	Types   []signupThemeType
-	Schemes []signupThemeScheme
+	Schemes []themeScheme
 }
 
 type signupThemeType struct {
@@ -89,27 +89,10 @@ type signupThemeType struct {
 	Disabled         bool
 }
 
-type signupThemeScheme struct {
-	ID, Name, Sub string
-	Selected      bool
-}
-
 var signupThemeTypes = []signupThemeType{
 	{ID: "full", Title: "Full", Blurb: "Full home wallpaper with glass effects. Takes more system resources."},
 	{ID: "muted", Title: "Muted", Blurb: "Less distracting, darker home wallpaper."},
 	{ID: "minimalistic", Title: "Minimalistic", Blurb: "Light on system resources, best for multiboxing."},
-}
-
-var signupThemeSchemes = []signupThemeScheme{
-	{ID: "", Name: "Dominion v4", Sub: "Dark gray with orange, the standard look"},
-	{ID: "jove", Name: "Jove", Sub: "Purple and violet"},
-	{ID: "caldari", Name: "Caldari", Sub: "Steel blue"},
-	{ID: "gallente", Name: "Gallente", Sub: "Teal and green"},
-	{ID: "amarr", Name: "Amarr", Sub: "Gold"},
-	{ID: "triglavian", Name: "Triglavian", Sub: "Crimson, maroon, blood red"},
-	{ID: "edencom", Name: "EdenCom", Sub: "Pale gold on slate"},
-	{ID: "soe", Name: "Servant Sisters of EVE", Sub: "Coral red and pale cyan"},
-	{ID: "minmatar", Name: "Minmatar", Sub: "Ember, the classic look"},
 }
 
 // signupThemeViewFor is the theme step as the visitor left it (the
@@ -138,7 +121,7 @@ func signupThemeViewFor(q url.Values) *signupThemeView {
 		}
 		view.Types = append(view.Types, t)
 	}
-	for _, s := range signupThemeSchemes {
+	for _, s := range themeSchemes {
 		s.Selected = s.ID == scheme
 		view.Schemes = append(view.Schemes, s)
 	}

@@ -76,7 +76,7 @@ func (app *Application) handlePilotShareCard(w http.ResponseWriter, r *http.Requ
 }
 
 func validCardTheme(s string) string {
-	if s == "" || s == "minmatar-v3" {
+	if s == "" {
 		return ""
 	}
 	if card.KnownTheme(s) {

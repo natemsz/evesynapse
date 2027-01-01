@@ -51,25 +51,32 @@ try {
   if (acctTheme !== "stored" && !staleMirror) {
     var fullOK = !!document.querySelector('meta[name="es-assets"]');
     var savedBackdrop = window.localStorage.getItem("evesynapse-backdrop");
+    var savedScheme = window.localStorage.getItem("evesynapse-scheme");
+    var savedTier = window.localStorage.getItem("evesynapse-tier");
+    // Local choices can predate the account setting.
+    if (savedScheme === "minmatar-v3") {
+      savedScheme = "";
+      savedBackdrop = savedTier === "minimalistic" ? "glow" : savedTier === "full" ? "full" : "muted";
+    }
     if (savedBackdrop === "full" && !fullOK) savedBackdrop = "muted";
     if (savedBackdrop === "muted" || savedBackdrop === "glow" || savedBackdrop === "full") {
       document.documentElement.setAttribute("data-backdrop", savedBackdrop);
     }
-    // A saved color scheme replaces the backdrop choice: the
-    // scheme carries its own strength, so the backdrop attribute
-    // comes off and the scheme's tier applies.
-    var savedScheme = window.localStorage.getItem("evesynapse-scheme");
-    if (savedScheme === "jove" || savedScheme === "caldari" || savedScheme === "gallente" ||
-        savedScheme === "amarr" || savedScheme === "triglavian" || savedScheme === "edencom" || savedScheme === "soe" ||
-        savedScheme === "minmatar" || savedScheme === "minmatar-v3") {
+    var schemeMeta = document.querySelector('meta[name="es-schemes"]');
+    var schemes = schemeMeta ? schemeMeta.content : "";
+    if (savedScheme && schemes.split(" ").indexOf(savedScheme) !== -1) {
       document.documentElement.setAttribute("data-scheme", savedScheme);
       document.documentElement.removeAttribute("data-backdrop");
-      var savedTier = window.localStorage.getItem("evesynapse-tier");
       document.documentElement.setAttribute("data-tier",
         savedTier === "minimalistic" ? "minimalistic" : savedTier === "full" && fullOK ? "full" : "muted");
     }
     // The color-blind mode retunes the status colors of any
     // scheme, so it applies on its own, beside the scheme.
+    if (window.localStorage.getItem("evesynapse-contrast") === "1") {
+      document.documentElement.setAttribute("data-contrast", "high");
+    }
+    var palette = window.localStorage.getItem("evesynapse-custom");
+    if (palette) document.documentElement.setAttribute("data-palette", palette);
     var savedVision = window.localStorage.getItem("evesynapse-vision");
     if (savedVision === "redgreen" || savedVision === "blueyellow") {
       document.documentElement.setAttribute("data-vision", savedVision);
@@ -81,6 +88,26 @@ try {
     }
   }
 } catch (e) {}
+
+// Shared by first paint and the picker. Only bounded numbers become
+// CSS values. An inactive palette keeps the user's last four choices.
+window.EveSynapsePalette = function (value) {
+  var root = document.documentElement;
+  var parts = (value || "").split(",");
+  var valid = parts.length === 5 && [1, 359, 359, 359, 100].every(function (max, i) {
+    var n = Number(parts[i]);
+    return Number.isInteger(n) && n >= 0 && n <= max && String(n) === parts[i];
+  });
+  var on = valid && parts[0] === "1";
+  if (valid) root.setAttribute("data-palette", value);
+  else root.removeAttribute("data-palette");
+  root.toggleAttribute("data-custom", on);
+  ["--custom-accent", "--custom-link", "--custom-sky", "--custom-strength"].forEach(function (key, i) {
+    if (on) root.style.setProperty(key, parts[i + 1] + (i === 3 ? "%" : ""));
+    else root.style.removeProperty(key);
+  });
+};
+window.EveSynapsePalette(document.documentElement.getAttribute("data-palette"));
 
 // Tags a cross-document view transition with the direction of
 // travel between a console's directory and its picked place or

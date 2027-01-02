@@ -21,13 +21,16 @@
     var url = new URL(feed.getAttribute("data-ch-feed"), location.href);
     var after = +feed.getAttribute("data-ch-after") || 0;
     var pill = doc.querySelector("[data-live-pill]");
-    var polling = false;
-    if (pill) pill.hidden = false;
+    var request = null;
+    var lastCheck = "";
+    window.esLive.pill(pill, "pending");
 
     function put(html) {
       var fresh = doc.createElement("template");
       fresh.innerHTML = html;
-      var cards = Array.from(fresh.content.querySelectorAll("li[data-id]")).filter(function (li) {
+      var reports = fresh.content.querySelectorAll("li[data-id]");
+      if (!reports.length) throw new Error("Expected intel reports");
+      var cards = Array.from(reports).filter(function (li) {
         return !feed.querySelector('li[data-id="' + li.getAttribute("data-id") + '"]');
       });
       if (!cards.length) return;
@@ -55,19 +58,34 @@
       nav.hidden = false;
     }
     function poll() {
-      if (polling || document.visibilityState !== "visible" || !feed.isConnected) return;
-      polling = true;
+      if (request || document.visibilityState !== "visible" || !feed.isConnected) return;
+      request = new AbortController();
+      var timeout = setTimeout(function () { request.abort(); }, EVERY);
       url.searchParams.set("after", after);
-      fetch(url, { credentials: "same-origin" }).then(function (r) {
-        return r.status === 200 ? r.text() : "";
-      }).then(put).catch(function () { /* the next look tries again */ })
-        .then(function () { polling = false; });
+      fetch(url, { credentials: "same-origin", redirect: "error", signal: request.signal })
+        .then(function (r) {
+          if (r.status === 204) return;
+          if (r.status !== 200) throw new Error("Intel refresh failed");
+          return r.text().then(put);
+        }).then(function () {
+          lastCheck = new Date().toLocaleTimeString();
+          window.esLive.pill(pill, "live");
+          if (pill) pill.removeAttribute("title");
+        }).catch(function () {
+          window.esLive.pill(pill, "stale");
+          if (pill) pill.title = lastCheck ? "Last checked at " + lastCheck : "Could not check for reports";
+        }).finally(function () {
+          clearTimeout(timeout);
+          request = null;
+        });
     }
+    poll();
     var timer = setInterval(poll, EVERY);
     // Back from another tab: catch up at once.
     doc.addEventListener("visibilitychange", poll);
     doc.addEventListener("evesynapse:content-will-swap", function () {
       clearInterval(timer);
+      if (request) request.abort();
       doc.removeEventListener("visibilitychange", poll);
     }, { once: true });
   }

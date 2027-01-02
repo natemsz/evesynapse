@@ -935,6 +935,13 @@ meanwhile. `flash` marks a value that changed in place
 `time[data-live-ago]` ages current. A live page uses these, never its
 own `EventSource` or glow.
 
+For a polled feed use `esLive.pill(element, state)` on a
+`data-live-pill` status element. Show `pending` until the first check,
+`live` after a successful check (including 204), and `stale` when
+the check fails. Keep the reports visible during recovery. Streams use
+`retry` and `down` for disconnected and closed connections. The label
+changes only when the state changes.
+
 A row that streams in is the page's own row: the server renders it from
 the define the page lists it with and sends it as `html` in the event.
 No script builds a row's markup a second time. A page that asks instead
@@ -1892,7 +1899,8 @@ that restyles a kit piece.
 - Surfaces follow the scheme's ground and panel colors. The interior
   page's nebula wash is a fixed, opaque viewport layer, clipped to the
   page body by the decorative `.page-wash-layer` (no backdrop blur).
-  Do not place page controls inside it. Home and flat backdrop modes
+  The footer continues the same light and fades it toward the background.
+  Do not place page controls inside the layer. Home and flat backdrop modes
   retain their own surface treatment.
 
   | Token | For |
@@ -2202,6 +2210,16 @@ Check the picker on a phone and desktop with a preset, a custom palette,
 both vision modes and high contrast. Reload after changing one option,
 then switch presets and re-enable the saved palette. Verify the starfield
 and Minimalistic modes too.
+
+#### Performance
+
+Settings adds a Performance tab to the shared theme picker. The map
+renderer follows the View menu's `evesynapse-map-renderer` browser
+preference. The 3D ship form posts to `/settings/fitting`. The standalone
+landing page and Settings load `landing-motion.js` before their controls.
+Use `EveSynapseLandingMotion.read()` and `.write("on" | "off")` to
+share the `landing-motion` cookie, with local storage as the fallback.
+Reduced motion still takes precedence.
 
 #### Adding a faction scheme
 

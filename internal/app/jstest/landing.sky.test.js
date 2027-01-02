@@ -17,7 +17,9 @@ function skySource() {
     path.join(__dirname, "..", "static", "landing.js"), "utf8");
   const end = src.indexOf("// Public tools modal:");
   assert.notEqual(end, -1, "sky section ends before the modal section");
-  return src.slice(0, end);
+  const preference = fs.readFileSync(
+    path.join(__dirname, "..", "static", "landing-motion.js"), "utf8");
+  return preference + "\n" + src.slice(0, end);
 }
 
 function fakeGL() {
@@ -44,7 +46,7 @@ function fakeGL() {
 // Runs the sky section against stubbed browser surfaces. The
 // hero observer reports visible at once. Advance past first
 // paint and record each request through the Image constructor.
-function runSky(resourceNames, connection = {}, reduced = false) {
+function runSky(resourceNames, connection = {}, reduced = false, cookie = "") {
   const events = {};
   let now = 0, next;
   function on(name, fn) { events[name] = fn; }
@@ -82,7 +84,7 @@ function runSky(resourceNames, connection = {}, reduced = false) {
   }
   const sandbox = {
     document: {
-      hidden: false, readyState: "complete",
+      hidden: false, readyState: "complete", cookie,
       body: { clientWidth: 1425 },
       querySelector(sel) {
         if (sel === ".ld-sky") return canvas;
@@ -222,6 +224,11 @@ test("context loss and exhausted texture retries leave the wallpaper and control
 });
 
 test("motion off and reduced motion stop rendering", () => {
+  const saved = runSky([], {}, false, "evesynapse-nav=rail; landing-motion=off");
+  assert.equal(saved.images.length, 0);
+  saved.events.click();
+  assert.match(saved.document.cookie, /^landing-motion=on;/);
+  assert.equal(saved.images.length, 1);
   const reduced = runSky([], {}, true);
   assert.equal(reduced.canvas.dataset.tier, "static");
   assert.equal(reduced.images.length, 0);

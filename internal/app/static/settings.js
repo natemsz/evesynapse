@@ -227,6 +227,36 @@
       button.setAttribute('aria-pressed', String(selected));
     }
 
+    // Maps already read this preference in the View menu and on system pages.
+    // The landing page is a separate, signed-out document.
+    var performanceMessage = document.querySelector('[data-performance-message]');
+    function preference(row, read, write) {
+      if (!row) return;
+      var buttons = row.querySelectorAll('button');
+      function render() {
+        var value = read();
+        buttons.forEach(function (button) { markChoice(button, button.value === value); });
+        return value;
+      }
+      render();
+      row.hidden = false;
+      buttons.forEach(function (button) {
+        if (!wire(button)) return;
+        button.addEventListener('click', function () {
+          write(button.value);
+          performanceMessage.textContent = render() === button.value ? '' : 'This browser could not save the setting.';
+        });
+      });
+    }
+    preference(document.querySelector('[data-performance="map"]'), function () {
+      try { return localStorage.getItem('evesynapse-map-renderer') === 'canvas' ? 'canvas' : 'webgl'; }
+      catch (_) { return 'webgl'; }
+    }, function (value) { store('evesynapse-map-renderer', value); });
+    var landing = window.EveSynapseLandingMotion;
+    var skyRow = document.querySelector('[data-performance="landing"]');
+    if (landing) preference(skyRow, landing.read, landing.write);
+    else if (skyRow) performanceMessage.textContent = 'Reload to change landing page motion.';
+
     var contrast = document.querySelectorAll('[data-contrast-choice]');
     function markContrast() {
       contrast.forEach(function (button) {

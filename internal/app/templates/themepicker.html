@@ -3,6 +3,7 @@
     <button type="button" role="tab" id="appearance-themes" aria-controls="appearance-presets" aria-selected="true">Themes</button>
     <button type="button" role="tab" id="appearance-access" aria-controls="appearance-reading" aria-selected="false">Accessibility</button>
     <button type="button" role="tab" id="appearance-editor" aria-controls="appearance-custom" aria-selected="false">Customizer</button>
+    {{if eq .NavPage "settings.html"}}<button type="button" role="tab" id="appearance-performance-tab" aria-controls="appearance-performance" aria-selected="false">Performance</button>{{end}}
   </div>
   <section role="tabpanel" id="appearance-presets" aria-labelledby="appearance-themes">
   {{range themeSchemes}}

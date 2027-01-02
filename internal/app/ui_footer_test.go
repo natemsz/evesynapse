@@ -46,8 +46,12 @@ func TestStickyFooterShell(t *testing.T) {
 	}
 
 	foot := cssBlock(t, css, "footer {")
-	if !strings.Contains(foot, "background: linear-gradient(var(--surface-page), var(--panel));") {
-		t.Error("the footer should fade from the page ground to the panel color")
+	if !strings.Contains(foot, "linear-gradient(var(--surface-page), var(--backdrop-ground, var(--surface-page)))") {
+		t.Error("the footer should meet the page surface and fade toward the backdrop ground")
+	}
+	wash := cssBlock(t, readStatic(t, "layout.css"), ".page-shell > footer > .page-wash-layer {")
+	if !strings.Contains(wash, "mask-image: linear-gradient(") {
+		t.Error("the page lighting should fade across the footer")
 	}
 }
 

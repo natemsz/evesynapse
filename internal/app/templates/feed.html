@@ -25,7 +25,7 @@
     </form>
   </div>
   <section class="l-pane l-pane--main" aria-labelledby="feed-h">
-    <div class="l-pane-bar"><h2 class="l-pane-title" id="feed-h">Reports <span class="badge kill" data-live-pill hidden>Live</span></h2><a class="btn btn-quiet l-push" href="/intel/channels/">Your channels</a></div>
+    <div class="l-pane-bar"><h2 class="l-pane-title" id="feed-h">Reports <span class="badge kill" data-live-pill role="status" hidden>Live</span></h2><a class="btn btn-quiet l-push" href="/intel/channels/">Your channels</a></div>
     {{with .Active}}{{template "filter-chips" .}}{{end}}
     {{if or .Saved.Views .Saved.Save}}<div class="fchips">{{template "saved-views" .Saved}}</div>{{end}}
     {{with .Pick.Unknown}}<p class="l-note">No system is called “{{.}}”.</p>{{end}}

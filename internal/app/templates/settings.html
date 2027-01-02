@@ -86,19 +86,38 @@
 
 <section class="l-panel page-card" data-tabpanel="interface" hidden>
   <h2>Interface</h2>
-  <p><small>{{if .ThemeAccount}}Preferences save automatically to your account.{{else}}Preferences save in this browser.{{end}}</small></p>
+  <p><small>{{if .ThemeAccount}}Theme and 3D ship preferences save automatically to your account.{{else}}Preferences save in this browser.{{end}}</small></p>
 
   {{template "theme-picker" .}}
 
-  {{$holo := and .NotifySettings .NotifySettings.FitHologram}}
-  <p class="scheme-group-label">Loadout Workbench</p>
-  <form method="post" action="/settings/fitting" class="scheme-row holo-row" data-holo-row>
-    <div class="scheme-swatch holo-swatch" aria-hidden="true"></div>
-    <div class="scheme-meta"><div class="scheme-name">3D ship</div><div class="scheme-sub">Shows the ship in the fitting tool as a 3D hologram you can turn. Off, the ring shows its line drawing.</div></div>
-    <div class="l-seg tier-seg" role="group" aria-label="3D ship">
-      <button type="submit" name="hologram" value=""{{if not $holo}} class="on"{{end}} aria-pressed="{{if $holo}}false{{else}}true{{end}}">Off</button><button type="submit" name="hologram" value="1"{{if $holo}} class="on"{{end}} aria-pressed="{{if $holo}}true{{else}}false{{end}}">On</button>
+  <section role="tabpanel" id="appearance-performance" aria-labelledby="appearance-performance-tab">
+    <div class="l-stack">
+      <div class="scheme-row" data-performance="map" hidden>
+        <div class="scheme-swatch performance-map" aria-hidden="true"><svg width="30" height="30" class="nav-icon-svg"><use href="#ico-map"/></svg></div>
+        <div class="scheme-meta"><div class="scheme-name">Map renderer</div><div class="scheme-sub" id="map-renderer-hint">WebGL uses graphics acceleration when available. Choose Canvas if maps run slowly on this device.</div></div>
+        <div class="l-seg tier-seg" role="group" aria-label="Map renderer" aria-describedby="map-renderer-hint">
+          <button type="button" value="canvas">Canvas</button><button type="button" value="webgl">WebGL</button>
+        </div>
+      </div>
+      {{$holo := and .NotifySettings .NotifySettings.FitHologram}}
+      <form method="post" action="/settings/fitting" class="scheme-row holo-row" data-holo-row>
+        <div class="scheme-swatch holo-swatch" aria-hidden="true"></div>
+        <div class="scheme-meta"><div class="scheme-name">3D ships</div><div class="scheme-sub" id="ship-renderer-hint">Rotate a 3D ship in the Loadout Workbench. Turn this off to use a line drawing.</div></div>
+        <div class="l-seg tier-seg" role="group" aria-label="3D ships" aria-describedby="ship-renderer-hint">
+          <button type="submit" name="hologram" value=""{{if not $holo}} class="on"{{end}} aria-pressed="{{if $holo}}false{{else}}true{{end}}">Off</button><button type="submit" name="hologram" value="1"{{if $holo}} class="on"{{end}} aria-pressed="{{if $holo}}true{{else}}false{{end}}">On</button>
+        </div>
+      </form>
+      <div class="scheme-row" data-performance="landing" hidden>
+        <div class="scheme-swatch stars-only-swatch" aria-hidden="true"></div>
+        <div class="scheme-meta"><div class="scheme-name">Landing page WebGL</div><div class="scheme-sub" id="landing-renderer-hint">Animate the background when signed out. Reduced motion keeps it still.</div></div>
+        <div class="l-seg tier-seg" role="group" aria-label="Landing page WebGL" aria-describedby="landing-renderer-hint">
+          <button type="button" value="off">Off</button><button type="button" value="on">On</button>
+        </div>
+      </div>
     </div>
-  </form>
+    <p class="l-note">Map and landing page choices apply to this browser.</p>
+    <p class="l-note" role="status" data-performance-message></p>
+  </section>
 </section>
 
 <section class="l-panel page-card" data-tabpanel="security" hidden>

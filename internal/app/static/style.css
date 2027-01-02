@@ -349,6 +349,8 @@
   --r-xs: 0.35rem;
   /* How long a control takes to answer a hover or a press. */
   --t-quick: 140ms;
+  --t-slide: 200ms;
+  --ease-slide: cubic-bezier(0.2, 0.8, 0.25, 1);
   /* The one type scale: every font-size in every sheet names a
      step here, or one of the relative steps after it. Dense data
      sits in the middle steps; display type takes the top ones. */
@@ -1389,17 +1391,39 @@ input[type="search"], .searchwrap input[type="text"], input.charselector-input {
 .badge.wait { color: var(--muted); }
 .badge.demo { color: var(--accent); }
 .countdown { font-variant-numeric: tabular-nums; }
-/* The live pill: a badge with a pulsing dot that says a page's feed
-   is streaming. Hidden until its script connects; data-state="retry"
-   or "down" stills the dot and mutes the badge. */
-/* The pill's box hugs its capitals (text-box trim), so equal padding
-   centers the word, and the dot sits on the capitals' middle. */
-[data-live-pill]:not([hidden]) { display: inline-block; line-height: 1; text-box: trim-both cap alphabetic; padding: 0.4em 0.6em; }
-[data-live-pill]::before { content: ""; display: inline-block; width: 0.4rem; height: 0.4rem; margin-right: 0.3rem; border-radius: 50%; background: currentColor; vertical-align: calc(0.5cap - 0.2rem); animation: live-pulse 2s ease-in-out infinite; }
-[data-live-pill]:is([data-state="retry"], [data-state="down"]) { color: var(--muted); border-color: currentColor; background: transparent; }
-[data-live-pill]:is([data-state="retry"], [data-state="down"])::before { animation: none; opacity: 0.5; }
-@keyframes live-pulse { 50% { opacity: 0.25; } }
-@media (prefers-reduced-motion: reduce) { [data-live-pill]::before { animation: none; } }
+/* Keep the label and a solid dot visible throughout the pulse. */
+[data-live-pill]:not([hidden]) {
+  display: inline-block;
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+  padding: 0.4em 0.6em;
+}
+[data-live-pill]::before {
+  content: "";
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.35rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: calc(0.5cap - 0.25rem);
+}
+[data-live-pill][data-state="pending"] { color: var(--muted); }
+[data-live-pill]:is([data-state="retry"], [data-state="stale"]) { color: var(--warn); }
+[data-live-pill][data-state="down"] { color: var(--bad); }
+[data-live-pill]:is([data-state="pending"], [data-state="retry"])::before { background: transparent; }
+[data-live-pill][data-state="stale"]::before { border-radius: 1px; transform: rotate(45deg); }
+[data-live-pill][data-state="down"]::before { border-radius: 1px; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-live-pill][data-state="live"]::before {
+    box-shadow: 0 0 0 0.15rem color-mix(in oklab, currentColor 22%, transparent);
+    animation: live-pulse 2s ease-in-out infinite;
+  }
+}
+@keyframes live-pulse {
+  50% { transform: scale(0.75); }
+}
 /* Live rows and values (esLive in app.js). A row that streamed in
    glows in and holds the theme's accent tint until it has been on
    screen a few seconds, then fades back. A table row carries its
@@ -1427,9 +1451,9 @@ tr.is-live > :first-child { box-shadow: inset 3px 0 0 var(--accent); }
 
 /* --- footer --- */
 footer {
-  /* The top bar's opaque theme gradient inverted, so the darker
-     page surface meets the content without a separate glass layer. */
-  background: linear-gradient(var(--surface-page), var(--panel));
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(var(--surface-page), var(--backdrop-ground, var(--surface-page)));
   color: var(--muted);
   font-family: var(--font-body);
   text-align: center;
@@ -2678,22 +2702,34 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
 .esi-pill:is(.esi-down, .esi-ours-down) { background: color-mix(in oklab, var(--st) 18%, var(--panel)); }
 .esi-pill .esi-dot { background: var(--st); box-shadow: 0 0 6px color-mix(in oklab, var(--st) 80%, transparent); }
 .esi-pill .esi-label { color: var(--st); }
-.esi-ok .esi-dot::after, #status-open .status-dot.is-ok::after { animation: esi-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite; }
-.esi-down .esi-dot::after, #status-open .status-dot.is-down::after { animation: esi-ping 1.1s cubic-bezier(0, 0, 0.2, 1) infinite; }
+.esi-ok .esi-dot::after, #status-open .status-dot.is-ok::after { animation: esi-ping 1.8s cubic-bezier(0, 0, 0.2, 1) 2; }
+.esi-down .esi-dot::after, #status-open .status-dot.is-down::after { animation: esi-ping 1.1s cubic-bezier(0, 0, 0.2, 1) 2; }
 @keyframes esi-ping {
   0% { transform: scale(1); opacity: 0.75; }
   75%, 100% { transform: scale(2.6); opacity: 0; }
 }
-/* The status dot: the ESI pill's colors and glow. The sidebar
-   button's dot also carries the pill's ping ring (the #status-open
-   rules below); the modal's dot rests on the glow alone, and the
-   button's tooltip and the freshness modal behind it carry the
-   words. */
+/* The sidebar, phone menu and freshness dialog share the state label. */
 .status-dot { display: inline-block; flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--st); vertical-align: middle; }
 .status-dot:not(.is-pending) { box-shadow: 0 0 8px color-mix(in oklab, var(--st) 88%, transparent); }
 
-/* The sidebar status dot carries the ESI pill's ping ring, as on
-   the overview pill: same keyframes, same cadence per state. */
+/* The rail has no visible labels. Keep its states distinct without color. */
+.status-dot.is-pending { background: transparent; border: 1px solid var(--st); }
+.status-dot.is-limited { border-radius: 50%; background: transparent; border: 2px solid var(--st); }
+.status-dot.is-degraded { border-radius: 1px; transform: rotate(45deg); }
+.status-dot.is-down { border-radius: 1px; }
+.status-dot:is(.is-ours-lagging, .is-ours-down) {
+  border-radius: 1px;
+  background: transparent;
+  border: 2px solid var(--st);
+}
+.status-dot.is-ours-lagging { transform: rotate(45deg); }
+@media (forced-colors: active) {
+  .status-dot { border: 1px solid CanvasText; }
+  .status-dot:is(.is-ok, .is-degraded, .is-down),
+  [data-live-pill]:is([data-state="live"], [data-state="stale"], [data-state="down"])::before {
+    background: CanvasText;
+  }
+}
 #status-open .status-dot { position: relative; }
 #status-open .status-dot::after {
   content: "";
@@ -2725,7 +2761,7 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
 .status-rows .st-bad { color: var(--bad); }
 .status-rows .st-none { color: var(--muted); }
 @media (prefers-reduced-motion: reduce) {
-  .esi-dot::after { animation: none !important; }
+  .esi-dot::after, #status-open .status-dot::after { animation: none !important; }
 }
 @media (max-width: 45rem) {
   .esi-pill .esi-tq { display: none; }
@@ -3044,11 +3080,13 @@ body:has(dialog.share-modal:modal) :is(.esi-dot, .status-dot)::after { animation
    hangs below it, offset by the bar's height in every nav state. */
 body {
   display: grid;
-  grid-template-columns: 15.5rem minmax(0, 1fr);
+  --nav-wide: 15.5rem;
+  --nav-rail: 5rem;
+  grid-template-columns: var(--nav-wide) minmax(0, 1fr);
   align-items: start;
   padding-top: calc(3.75rem + 1px);
 }
-html[data-nav="rail"] body { grid-template-columns: 5rem minmax(0, 1fr); }
+html[data-nav="rail"] body { grid-template-columns: var(--nav-rail) minmax(0, 1fr); }
 html[data-nav="hidden"] body { grid-template-columns: 0 minmax(0, 1fr); }
 .nav-drawer-checkbox {
   position: fixed;
@@ -3066,10 +3104,7 @@ html[data-nav="hidden"] body { grid-template-columns: 0 minmax(0, 1fr); }
   height: calc(100vh - 3.75rem - 1px);
   height: calc(100dvh - 3.75rem - 1px);
   min-width: 0;
-  /* The translucent hairline sits over the rail itself, not the
-     page wallpaper: the edge reads the same on Home and interiors. */
-  background: linear-gradient(var(--surface-inset), var(--surface-page)) border-box;
-  border-right: 1px solid var(--panel-edge);
+  border-right: 1px solid transparent;
 }
 html[data-nav="hidden"] .sidebar {
   visibility: hidden;
@@ -3081,9 +3116,36 @@ html[data-nav="hidden"] .sidebar {
    panel, table and chart to lay out again on each frame. */
 @media (min-width: 861px) {
   html { scrollbar-gutter: stable; }
+  /* Slide a full-width surface behind the controls. The rail's flyouts
+     remain outside the surface and the main grid changes width once. */
+  .sidebar::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--nav-wide);
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(var(--surface-inset), var(--surface-page)) border-box;
+    border-right: 1px solid var(--panel-edge);
+    box-sizing: border-box;
+  }
+  html[data-nav="rail"] .sidebar::before {
+    transform: translateX(calc(var(--nav-rail) - var(--nav-wide)));
+  }
+  html[data-nav="hidden"] .sidebar {
+    width: var(--nav-wide);
+    transform: translateX(-100%);
+  }
 }
 @media (min-width: 861px) and (prefers-reduced-motion: no-preference) {
+  .sidebar::before, .sidebar {
+    transition: transform var(--t-slide) var(--ease-slide);
+  }
+  html[data-nav="hidden"] .sidebar {
+    transition: transform var(--t-slide) var(--ease-slide), visibility 0s var(--t-slide);
+  }
   .nav-label { transition: opacity var(--t-quick) ease-out, transform var(--t-quick) ease-out; }
+  #nav-collapse .nav-control-svg { transition: transform var(--t-quick) ease; }
 }
 .sidebar-inner {
   display: flex;
@@ -3142,7 +3204,6 @@ html.js[data-nav="hidden"] .nav-reopen { display: inline-flex; }
 .nav-expand-btn .expand-icon-minus { display: none; }
 .nav-expand-btn[aria-expanded="true"] .expand-icon-plus { display: none; }
 .nav-expand-btn[aria-expanded="true"] .expand-icon-minus { display: block; }
-#nav-collapse .nav-control-svg { transition: transform var(--t-quick) ease; }
 html[data-nav="rail"] #nav-collapse .nav-control-svg { transform: scaleX(-1); }
 .nav-reopen:hover { color: var(--text-bright); background: color-mix(in oklab, var(--accent) 14%, transparent); }
 .nav-state-btn:hover,
@@ -3588,7 +3649,10 @@ tbody tr.order-beaten td { background: color-mix(in oklab, var(--bad) 10%, trans
   .nav-drawer-checkbox:checked ~ .sidebar {
     transform: translateX(0);
     visibility: visible;
-    transition: transform 0.22s ease, visibility 0s linear 0s;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .sidebar { transition: transform var(--t-slide) var(--ease-slide), visibility 0s var(--t-slide); }
+    .nav-drawer-checkbox:checked ~ .sidebar { transition-delay: 0s; }
   }
   .sidebar-inner { padding-top: 3.7rem; }
   /* In drawer mode the navigation is always the full labeled list, and

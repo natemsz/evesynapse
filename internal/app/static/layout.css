@@ -163,7 +163,7 @@
     position: relative;
     background: none;
   }
-  html:where(:not([data-backdrop="glow"]):not([data-tier="minimalistic"]):not([data-stars-only])) .page-body:not(:has(.home-grid)) > .page-wash-layer {
+  html:where(:not([data-backdrop="glow"]):not([data-tier="minimalistic"]):not([data-stars-only])) :is(.page-body:not(:has(.home-grid)), .page-shell > footer) > .page-wash-layer {
     display: block;
     position: absolute;
     inset: 0;
@@ -171,6 +171,11 @@
     pointer-events: none;
     border-radius: inherit;
     clip-path: border-box;
+  }
+  /* Continue the column's viewport lighting across the seam. Soften
+     it toward the ground without sampling the stars or blurring text. */
+  .page-shell > footer > .page-wash-layer {
+    mask-image: linear-gradient(black, rgb(0 0 0 / 50%));
   }
   .page-wash-layer::before {
     content: "";

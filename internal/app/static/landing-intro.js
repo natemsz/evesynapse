@@ -4,7 +4,7 @@
   "use strict";
   // Flip to true to re-enable the WebGL map zoom-in intro and its Replay control.
   const mapIntroEnabled = false;
-  if (!window.matchMedia) return;
+  if (!window.matchMedia || !window.EveSynapseLandingMotion) return;
   const motion = matchMedia("(prefers-reduced-motion: no-preference)");
 
   function arrive() {
@@ -14,9 +14,7 @@
 
   if (!mapIntroEnabled) {
     if (location.hash || document.hidden || !motion.matches) return;
-    try {
-      if (localStorage.getItem("landing-motion") === "off") return;
-    } catch (_) {}
+    if (window.EveSynapseLandingMotion.read() === "off") return;
     arrive();
     return;
   }
@@ -110,7 +108,7 @@
   });
   if (location.hash || document.hidden || !allowed()) return;
   try {
-    if (localStorage.getItem("landing-motion") === "off") return;
+    if (window.EveSynapseLandingMotion.read() === "off") return;
     if (sessionStorage.getItem("landing-intro")) return arrive();
     sessionStorage.setItem("landing-intro", "seen");
   } catch (_) {}

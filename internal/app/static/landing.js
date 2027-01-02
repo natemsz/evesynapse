@@ -3,7 +3,7 @@
 (function () {
   var canvas = document.querySelector(".ld-sky");
   var control = document.querySelector(".ld-motion");
-  if (!canvas || !control || !window.IntersectionObserver || !window.ResizeObserver ||
+  if (!canvas || !control || !window.EveSynapseLandingMotion || !window.IntersectionObserver || !window.ResizeObserver ||
       !window.matchMedia || !window.WebGL2RenderingContext) return;
 
   // Project only the visible crop into the original image coordinates.
@@ -167,9 +167,7 @@
   var motion = window.matchMedia("(prefers-reduced-motion: no-preference)");
   var connection = navigator.connection;
   var intro = document.querySelector(".ld-intro");
-  var key = "landing-motion";
-  var paused = false;
-  try { paused = localStorage.getItem(key) === "off"; } catch (_) {}
+  var paused = window.EveSynapseLandingMotion.read() === "off";
 
   var names = ["static", "clever", "medium", "high"];
   var budgets = [0, 50, 1000 / 30, 1000 / 60];
@@ -461,7 +459,7 @@
 
   control.addEventListener("click", function () {
     paused = tier > 0;
-    try { localStorage.setItem(key, paused ? "off" : "on"); } catch (_) {}
+    window.EveSynapseLandingMotion.write(paused ? "off" : "on");
     if (!paused) {
       failed = false;
       retryAt = 0;

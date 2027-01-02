@@ -118,6 +118,7 @@
 <section class="l-pane l-pane--main" aria-label="Rolled abyssal items">
   <div class="l-pane-bar abm-bar">
     <h2 class="l-pane-title">{{.TotalLabel}} rolled {{if eq .Total 1}}item{{else}}items{{end}}</h2>
+    {{with $.SubTabMeta}}<p class="l-dim l-subtab-note-fallback">{{.Text}}{{if not .At.IsZero}}<time datetime="{{rfc3339 .At}}" data-live-ago>{{.Age}}</time>{{end}}{{.Tail}}</p>{{end}}
     <span class="abm-bar-hint">Click any {{if .List}}row{{else}}card{{end}} to inspect rolls and similar listings</span>
   </div>
   {{if not .Rows}}

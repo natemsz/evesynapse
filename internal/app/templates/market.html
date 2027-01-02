@@ -163,8 +163,10 @@
     <div class="mkt-explorer-head">
       <div class="mkt-explorer-title">
         <h2>Order book</h2>
-        <span class="badge kill" data-live-pill role="status" hidden>Live</span>
-        <span class="mkt-explorer-meta">{{$item.RegionName}} · {{$item.SellOrders}} sell / {{$item.BuyOrders}} buy orders{{if $item.BookStoredAt}} · swept <time datetime="{{rfc3339 $item.BookSweptAt}}" data-live-ago data-book-swept>{{$item.BookStoredAt}}</time>{{end}}{{if $item.BookStoredTop}} · top {{$item.BookStoredTop}} per side{{end}}</span>
+        <span class="mkt-explorer-live l-subtab-note-fallback">
+          <span class="badge kill" data-live-pill role="status" hidden>Live</span>
+          <span class="mkt-explorer-meta">{{$item.RegionName}} · {{$item.SellOrders}} sell / {{$item.BuyOrders}} buy orders{{if $item.BookStoredAt}} · swept <time datetime="{{rfc3339 $item.BookSweptAt}}" data-live-ago data-book-swept>{{$item.BookStoredAt}}</time>{{end}}{{if $item.BookStoredTop}} · top {{$item.BookStoredTop}} per side{{end}}</span>
+        </span>
       </div>
       <button class="btn btn-quiet small filter-toggle" type="button" data-sheet-open="mkt-book-filters" hidden>Filter orders</button>
       <div class="l-cluster mkt-explorer-controls" id="mkt-book-filters" data-narrow="sheet" data-sheet-title="Order book filters">

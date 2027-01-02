@@ -87,6 +87,12 @@ type intelDashboardView struct {
 // dashboardThreads builds the rows for some of the reader's channels, and for
 // some systems when any are named.
 func (app *Application) dashboardThreads(ctx context.Context, channels []accessChannel, systems []int64, now time.Time) []threadRow {
+	return app.dashboardThreadsFor(ctx, channels, systems, 0, now)
+}
+
+// dashboardThreadsFor is dashboardThreads narrowed to threads with a
+// report involving characterID when positive.
+func (app *Application) dashboardThreadsFor(ctx context.Context, channels []accessChannel, systems []int64, characterID int64, now time.Time) []threadRow {
 	if len(channels) == 0 {
 		return []threadRow{}
 	}
@@ -96,7 +102,25 @@ func (app *Application) dashboardThreads(ctx context.Context, channels []accessC
 		ids = append(ids, c.ID)
 		chName[c.ID] = c.Name
 	}
-	rows, err := app.queries.ListRecentThreads(ctx, db.ListRecentThreadsParams{ChannelIds: ids, SystemIds: append([]int64{}, systems...), Since: now.Add(-dashThreadWindow), MaxRows: dashThreadCap})
+	var (
+		rows []db.ListRecentThreadsRow
+		err  error
+	)
+	if characterID > 0 {
+		_, _, pattern := app.pilotFilterName(ctx, characterID)
+		prows, perr := app.queries.ListRecentThreadsForPilot(ctx, db.ListRecentThreadsForPilotParams{
+			ChannelIds: ids, SystemIds: append([]int64{}, systems...),
+			CharacterID: characterID, NamePattern: pattern,
+			Since: now.Add(-dashThreadWindow), MaxRows: dashThreadCap,
+		})
+		err = perr
+		rows = make([]db.ListRecentThreadsRow, len(prows))
+		for i, r := range prows {
+			rows[i] = db.ListRecentThreadsRow(r)
+		}
+	} else {
+		rows, err = app.queries.ListRecentThreads(ctx, db.ListRecentThreadsParams{ChannelIds: ids, SystemIds: append([]int64{}, systems...), Since: now.Add(-dashThreadWindow), MaxRows: dashThreadCap})
+	}
 	if err != nil {
 		logging.Warnf("intel: dashboard threads: %v", err)
 		return []threadRow{}
@@ -160,8 +184,8 @@ func (app *Application) workbenchDashboard(ctx context.Context, id intelIdentity
 		ThreadsURL: pick.href("/intel/workbench/threads"), FeedURL: pick.href("/intel/feed/reports"),
 		Map: app.loadMapPageView(ctx), OpenThread: openThread}
 	v.Map.IntelURL = pick.href("/map/intel.json")
-	v.Threads = app.dashboardThreads(ctx, pick.from(channels), pick.Systems, time.Now())
-	v.Reports = app.feedReports(ctx, id, pick.from(channels), pick.Systems, 0, intelFeedTop(), 1<<62, intelFeedPage)
+	v.Threads = app.dashboardThreadsFor(ctx, pick.from(channels), pick.Systems, pick.Character, time.Now())
+	v.Reports = app.feedReportsFor(ctx, id, pick.from(channels), pick.Systems, pick.Character, 0, intelFeedTop(), 1<<62, intelFeedPage)
 	v.LastID = newestReport(v.Reports)
 	return v
 }
@@ -208,5 +232,5 @@ func (app *Application) handleIntelThreads(w http.ResponseWriter, r *http.Reques
 	channels := app.accessibleChannels(ctx, app.intelIdentity(ctx))
 	pick := app.workbenchPick(ctx, r.URL.Query(), channels)
 	app.RenderFragment(w, "intel_workbench.html", "wbd-threads", &intelDashboardView{Pick: pick,
-		Channels: len(channels), Threads: app.dashboardThreads(ctx, pick.from(channels), pick.Systems, time.Now())})
+		Channels: len(channels), Threads: app.dashboardThreadsFor(ctx, pick.from(channels), pick.Systems, pick.Character, time.Now())})
 }

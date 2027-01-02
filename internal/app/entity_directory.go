@@ -183,8 +183,12 @@ func (app *Application) buildSearchAndEntityDirectory(ctx context.Context) error
 		entities: make(map[int64]entityDirectoryEntry, len(pilotRows)+len(corpRows)+len(allianceRows)+len(structRows)),
 	}
 	for _, row := range pilotRows {
-		if name, corpName, ok := searchPilotEntry(row.Payload); ok {
-			searchSnap.pilots[row.CharacterID] = searchIndexPilot{name: name, lower: strings.ToLower(name), corpName: corpName}
+		if name, corpName, corpID, allianceID, ok := searchPilotEntry(row.Payload); ok {
+			lower := strings.ToLower(name)
+			searchSnap.pilots[row.CharacterID] = searchIndexPilot{
+				name: name, lower: lower, corpName: corpName,
+				corpID: corpID, allianceID: allianceID, mask: letterMask(lower),
+			}
 			dirSnap.entities[row.CharacterID] = entityDirectoryEntry{
 				ID:   row.CharacterID,
 				Name: name,
@@ -194,7 +198,8 @@ func (app *Application) buildSearchAndEntityDirectory(ctx context.Context) error
 	}
 	for _, row := range corpRows {
 		if name, ticker, ok := searchCorpEntry(row.Payload); ok {
-			searchSnap.corps[row.CorporationID] = searchIndexOrg{name: name, lower: strings.ToLower(name), ticker: ticker}
+			lower := strings.ToLower(name)
+			searchSnap.corps[row.CorporationID] = searchIndexOrg{name: name, lower: lower, ticker: ticker, mask: letterMask(lower)}
 			if name != "" {
 				dirSnap.entities[row.CorporationID] = entityDirectoryEntry{
 					ID:     row.CorporationID,
@@ -207,7 +212,8 @@ func (app *Application) buildSearchAndEntityDirectory(ctx context.Context) error
 	}
 	for _, row := range allianceRows {
 		if name, ticker, ok := searchAllianceEntry(row.Payload); ok {
-			searchSnap.alliances[row.AllianceID] = searchIndexOrg{name: name, lower: strings.ToLower(name), ticker: ticker}
+			lower := strings.ToLower(name)
+			searchSnap.alliances[row.AllianceID] = searchIndexOrg{name: name, lower: lower, ticker: ticker, mask: letterMask(lower)}
 			if name != "" {
 				dirSnap.entities[row.AllianceID] = entityDirectoryEntry{
 					ID:     row.AllianceID,
@@ -274,7 +280,7 @@ func (app *Application) buildEntityDirectory(ctx context.Context) error {
 	}
 
 	for _, row := range pilotRows {
-		if name, _, ok := searchPilotEntry(row.Payload); ok && name != "" {
+		if name, _, _, _, ok := searchPilotEntry(row.Payload); ok && name != "" {
 			snap.entities[row.CharacterID] = entityDirectoryEntry{
 				ID:   row.CharacterID,
 				Name: name,

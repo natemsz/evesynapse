@@ -52,14 +52,15 @@ type intelFeedView struct {
 
 // feedPick is what a feed is narrowed to, by ID.
 type feedPick struct {
-	Channels []int64
-	Systems  []int64
-	Lost     bool   // channels were named, and the reader can read none of them
-	Unknown  string // a system was named, and there is none of that name
+	Channels  []int64
+	Systems   []int64
+	Character int64
+	Lost      bool   // channels were named, and the reader can read none of them
+	Unknown   string // a system was named, and there is none of that name
 }
 
 // On reports that something was picked.
-func (p feedPick) On() bool { return len(p.Channels)+len(p.Systems) > 0 }
+func (p feedPick) On() bool { return len(p.Channels)+len(p.Systems) > 0 || p.Character > 0 }
 
 // from is the channels that feed it: all of them when none was named.
 func (p feedPick) from(channels []accessChannel) []accessChannel {
@@ -87,6 +88,9 @@ func (p feedPick) values() url.Values {
 	}
 	if len(p.Systems) > 0 {
 		q["system"] = idStrings(p.Systems)
+	}
+	if p.Character > 0 {
+		q.Set("character", strconv.FormatInt(p.Character, 10))
 	}
 	return q
 }
@@ -129,7 +133,22 @@ func (app *Application) readFeedPick(ctx context.Context, q url.Values, channels
 		}
 	}
 	slices.Sort(p.Systems)
+	if cid, err := strconv.ParseInt(q.Get("character"), 10, 64); err == nil && cid > 0 {
+		p.Character = cid
+	}
 	return p
+}
+
+// pilotFilterName returns the display name and the escaped ILIKE
+// pattern for a pilot id. When the name has not been resolved yet,
+// pattern is empty so SQL filters match by character id only.
+func (app *Application) pilotFilterName(ctx context.Context, characterID int64) (display, raw, pattern string) {
+	display = app.newKillNames(ctx).character(characterID)
+	if display != "" && !strings.HasPrefix(display, "Character #") {
+		raw = display
+		pattern = module.EscapeLike(display)
+	}
+	return display, raw, pattern
 }
 
 // rememberFeedChannels keeps the channels a reader picked for their next
@@ -146,6 +165,12 @@ func (app *Application) rememberFeedChannels(ctx context.Context, q url.Values, 
 // feedReports lists reports across channels as the feed shows them, each
 // naming its channel; systems narrows them, none for any.
 func (app *Application) feedReports(ctx context.Context, id intelIdentity, channels []accessChannel, systems []int64, after int64, beforeAt time.Time, beforeID int64, limit int) []reportView {
+	return app.feedReportsFor(ctx, id, channels, systems, 0, after, beforeAt, beforeID, limit)
+}
+
+// feedReportsFor is feedReports narrowed to reports mentioning or
+// authored by characterID when positive.
+func (app *Application) feedReportsFor(ctx context.Context, id intelIdentity, channels []accessChannel, systems []int64, characterID int64, after int64, beforeAt time.Time, beforeID int64, limit int) []reportView {
 	if len(channels) == 0 {
 		return nil
 	}
@@ -154,6 +179,23 @@ func (app *Application) feedReports(ctx context.Context, id intelIdentity, chann
 	for _, c := range channels {
 		ids = append(ids, c.ID)
 		namesByID[c.ID] = c.Name
+	}
+	if characterID > 0 {
+		_, _, pattern := app.pilotFilterName(ctx, characterID)
+		prows, err := app.queries.ListIntelReportsAcrossChannelsForPilot(ctx, db.ListIntelReportsAcrossChannelsForPilotParams{
+			ChannelIds: ids, SystemIds: append([]int64{}, systems...),
+			CharacterID: characterID, NamePattern: pattern,
+			AfterID: after, BeforeAt: beforeAt, BeforeID: beforeID, MaxRows: int32(limit),
+		})
+		if err != nil {
+			logging.Warnf("channels: pilot feed reports: %v", err)
+			return nil
+		}
+		rows := make([]db.ListIntelReportsAcrossChannelsRow, len(prows))
+		for i, r := range prows {
+			rows[i] = db.ListIntelReportsAcrossChannelsRow(r)
+		}
+		return app.reportViewsOf(ctx, id, rows, namesByID)
 	}
 	rows, err := app.queries.ListIntelReportsAcrossChannels(ctx, db.ListIntelReportsAcrossChannelsParams{ChannelIds: ids, SystemIds: append([]int64{}, systems...),
 		AfterID: after, BeforeAt: beforeAt, BeforeID: beforeID, MaxRows: int32(limit)})
@@ -173,11 +215,11 @@ func (app *Application) feedFilters(ctx context.Context, channels []accessChanne
 		on := slices.Contains(p.Channels, c.ID)
 		chans.Choices = append(chans.Choices, module.FilterChoice{Value: strconv.FormatInt(c.ID, 10), Label: c.Name, On: on})
 		if on {
-			active = append(active, module.NavLink{Label: c.Name, Href: feedPick{Channels: withoutID(p.Channels, c.ID), Systems: p.Systems}.href(path)})
+			active = append(active, module.NavLink{Label: c.Name, Href: feedPick{Channels: withoutID(p.Channels, c.ID), Systems: p.Systems, Character: p.Character}.href(path)})
 		}
 	}
 	if len(p.Channels) > 0 || p.Lost {
-		chans.AnyURL = feedPick{Systems: p.Systems}.href(path)
+		chans.AnyURL = feedPick{Systems: p.Systems, Character: p.Character}.href(path)
 	}
 	if len(channels) > 1 {
 		rows = append(rows, chans)
@@ -204,14 +246,20 @@ func (app *Application) feedFilters(ctx context.Context, channels []accessChanne
 		on := slices.Contains(p.Systems, r.SystemID)
 		systems.Choices = append(systems.Choices, module.FilterChoice{Value: strconv.FormatInt(r.SystemID, 10), Label: sys.Name, Lead: secStatus(sys.Security), Count: int(r.Reports), Tally: true, On: on})
 		if on {
-			active = append(active, module.NavLink{Label: sys.Name, Href: feedPick{Channels: p.Channels, Systems: withoutID(p.Systems, r.SystemID)}.href(path)})
+			active = append(active, module.NavLink{Label: sys.Name, Href: feedPick{Channels: p.Channels, Systems: withoutID(p.Systems, r.SystemID), Character: p.Character}.href(path)})
 		}
 	}
 	if len(p.Systems) > 0 {
-		systems.AnyURL = feedPick{Channels: p.Channels}.href(path)
+		systems.AnyURL = feedPick{Channels: p.Channels, Character: p.Character}.href(path)
 	}
 	if len(systems.Choices) > 0 {
 		rows = append(rows, systems)
+	}
+	if p.Character > 0 {
+		active = append(active, module.NavLink{
+			Label: "Pilot: " + names.character(p.Character),
+			Href:  feedPick{Channels: p.Channels, Systems: p.Systems}.href(path),
+		})
 	}
 	return rows, active
 }
@@ -229,7 +277,7 @@ func (app *Application) handleIntelFeed(w http.ResponseWriter, r *http.Request) 
 	app.rememberFeedChannels(ctx, q, pick)
 	at, before, paged := reportsBefore(q)
 	v := &intelFeedView{Channels: len(channels), ClearURL: feedPick{}.href("/intel/feed/"), Pick: pick,
-		Reports: app.feedReports(ctx, id, pick.from(channels), pick.Systems, 0, at, before, intelFeedPage)}
+		Reports: app.feedReportsFor(ctx, id, pick.from(channels), pick.Systems, pick.Character, 0, at, before, intelFeedPage)}
 	v.Filters, v.Active = app.feedFilters(ctx, channels, pick)
 	v.Saved = app.savedFeedViews(ctx, channels, pick)
 	v.Older = olderReports(pick.href("/intel/feed/"), v.Reports)
@@ -251,7 +299,7 @@ func (app *Application) handleFeedReports(w http.ResponseWriter, r *http.Request
 	channels := app.accessibleChannels(ctx, id)
 	pick := app.readFeedPick(ctx, q, channels)
 	after, _ := strconv.ParseInt(q.Get("after"), 10, 64)
-	app.writeReportCards(w, app.feedReports(ctx, id, pick.from(channels), pick.Systems, after, intelFeedTop(), 1<<62, intelFeedPage))
+	app.writeReportCards(w, app.feedReportsFor(ctx, id, pick.from(channels), pick.Systems, pick.Character, after, intelFeedTop(), 1<<62, intelFeedPage))
 }
 
 // --- One feed, across channels or of one ---

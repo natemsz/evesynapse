@@ -238,3 +238,182 @@ func (app *Application) CorrectSearch(q string) (string, bool) {
 	}
 	return snap.vocab.correct(q)
 }
+
+// fuzzyNameMatcher matches a possibly misspelled pilot, corporation,
+// alliance or character query against candidate names using the same
+// bitmask pre-filter and bounded edit distance as searchVocab. It is
+// allocated once per query and reused across every candidate.
+type fuzzyNameMatcher struct {
+	lowerQ     string
+	qWords     []string
+	qSpaceless string
+	qMask      uint64
+	maxEdits   int
+	active     bool
+	rows       editRows
+}
+
+func newFuzzyNameMatcher(q string) *fuzzyNameMatcher {
+	lowerQ := strings.ToLower(strings.TrimSpace(q))
+	qWords := searchWordsOf(lowerQ)
+	qSpaceless := strings.Join(qWords, "")
+	if len(qSpaceless) < minFixLen || allDigits(qSpaceless) {
+		return &fuzzyNameMatcher{}
+	}
+	maxEdits := 1
+	switch {
+	case len(qWords) >= 2 && len(qSpaceless) >= 10:
+		maxEdits = 3
+	case len(qWords) >= 2 || len(qSpaceless) >= 6:
+		maxEdits = 2
+	}
+	return &fuzzyNameMatcher{
+		lowerQ:     lowerQ,
+		qWords:     qWords,
+		qSpaceless: qSpaceless,
+		qMask:      letterMask(qSpaceless),
+		maxEdits:   maxEdits,
+		active:     true,
+	}
+}
+
+func wordEditLimit(w string) int {
+	switch {
+	case len(w) >= 10:
+		return 3
+	case len(w) >= 6:
+		return 2
+	default:
+		return 1
+	}
+}
+
+// wordDist returns the best edit distance between query word qw and
+// candidate word nw (including a prefix slice of nw when qw looks
+// like a misspelled prefix), or limit+1 when too far.
+func (m *fuzzyNameMatcher) wordDist(qw, nw string, limit int) int {
+	if strings.HasPrefix(nw, qw) {
+		return 0
+	}
+	best := limit + 1
+	if dlen := len(nw) - len(qw); dlen >= -limit && dlen <= limit {
+		if d := m.rows.distance(qw, nw, limit); d < best {
+			best = d
+		}
+	}
+	// Prefix-with-typo: e.g. "nnene" vs "nene" or "hanak" vs "hanako".
+	if len(qw) >= minFixLen && len(nw) > len(qw) {
+		for _, cut := range []int{len(qw), min(len(nw), len(qw)+1)} {
+			if d := m.rows.distance(qw, nw[:cut], min(limit, best-1)); d < best {
+				best = d
+			}
+		}
+	}
+	return best
+}
+
+// match returns the edit distance between this query and lowerName,
+// or ok=false when no close match exists. nameMask is letterMask(lowerName).
+func (m *fuzzyNameMatcher) match(lowerName string, nameMask uint64) (int, bool) {
+	if !m.active {
+		return 0, false
+	}
+	// Every distinct letter in q missing from the candidate costs at
+	// least one edit; reject non-candidates in a single bit op.
+	if bits.OnesCount64(m.qMask&^nameMask) > m.maxEdits {
+		return 0, false
+	}
+	nWords := searchWordsOf(lowerName)
+	if len(nWords) == 0 {
+		return 0, false
+	}
+	if len(m.qWords) >= 2 {
+		if len(nWords) >= len(m.qWords) {
+			used := make([]bool, len(nWords))
+			total := 0
+			allOK := true
+			for _, qw := range m.qWords {
+				wLim := wordEditLimit(qw)
+				if len(qw) < 3 {
+					wLim = 0
+				}
+				bestIdx, bestD := -1, wLim+1
+				for j, nw := range nWords {
+					if used[j] {
+						continue
+					}
+					d := m.wordDist(qw, nw, min(wLim, bestD-1))
+					if d < bestD {
+						bestIdx, bestD = j, d
+						if d == 0 {
+							break
+						}
+					}
+				}
+				if bestIdx < 0 || total+bestD > m.maxEdits {
+					allOK = false
+					break
+				}
+				used[bestIdx] = true
+				total += bestD
+			}
+			if allOK {
+				return total, true
+			}
+		}
+		// Catch missing/extra space typos ("nene han ako" vs "nene hanako").
+		nSpaceless := strings.Join(nWords, "")
+		if dlen := len(nSpaceless) - len(m.qSpaceless); dlen >= -m.maxEdits && dlen <= m.maxEdits {
+			if d := m.rows.distance(m.qSpaceless, nSpaceless, m.maxEdits); d <= m.maxEdits {
+				return d, true
+			}
+		}
+		return 0, false
+	}
+
+	qw := m.qWords[0]
+	wLim := wordEditLimit(qw)
+	best := wLim + 1
+	for _, nw := range nWords {
+		d := m.wordDist(qw, nw, min(wLim, best-1))
+		if d < best {
+			best = d
+			if d == 0 {
+				break
+			}
+		}
+	}
+	if best <= wLim {
+		return best, true
+	}
+	// Catch run-together queries like "nenehanako" against "nene hanako".
+	if len(qw) >= 6 && len(nWords) >= 2 {
+		nSpaceless := strings.Join(nWords, "")
+		if dlen := len(nSpaceless) - len(qw); dlen >= -m.maxEdits && dlen <= m.maxEdits {
+			if d := m.rows.distance(qw, nSpaceless, m.maxEdits); d <= m.maxEdits {
+				return d, true
+			}
+		}
+	}
+	return 0, false
+}
+
+// longestSearchWord returns the longest alphanumeric word in q when q
+// has more than one word, or "" otherwise. Used by the SQL fallback
+// path to pull candidate rows for multi-word prefix/typo queries.
+func longestSearchWord(q string) string {
+	words := searchWordsOf(strings.ToLower(strings.TrimSpace(q)))
+	if len(words) < 2 {
+		return ""
+	}
+	best := ""
+	for _, w := range words {
+		if len(w) > len(best) {
+			best = w
+		}
+	}
+	if len(best) < 3 {
+		return ""
+	}
+	return best
+}

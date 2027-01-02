@@ -59,6 +59,9 @@ func (app *Application) pickWords(ctx context.Context, channels []accessChannel,
 	default:
 		parts = append(parts, humanize.Plural(n, "system"))
 	}
+	if p.Character > 0 {
+		parts = append(parts, app.newKillNames(ctx).character(p.Character))
+	}
 	return strings.Join(parts, ", ")
 }
 

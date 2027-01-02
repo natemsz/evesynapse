@@ -159,6 +159,25 @@ WHERE user_id = $1
 ORDER BY started_at DESC
 LIMIT 100;
 
+-- Fights of one account that include a given pilot as either the
+-- logger (character_id) or one of the fight's parties.
+-- name: ListBattleFightsByUserForCharacter :many
+SELECT f.* FROM battle_fights f
+WHERE f.user_id = sqlc.arg(user_id)::bigint
+  AND (
+    f.character_id = sqlc.arg(character_id)::bigint
+    OR EXISTS (
+      SELECT 1 FROM battle_fight_parties p
+      WHERE p.fight_id = f.id
+        AND (
+          p.character_id = sqlc.arg(character_id)::bigint
+          OR (sqlc.arg(pilot_name)::text <> '' AND lower(p.name) = lower(sqlc.arg(pilot_name)::text))
+        )
+    )
+  )
+ORDER BY f.started_at DESC
+LIMIT 100;
+
 -- name: GetBattleFightSeries :one
 -- Leaves out the aligned steps, which only a fleet report build reads.
 SELECT fight_id, series, slices, chart FROM battle_fight_series WHERE fight_id = $1;

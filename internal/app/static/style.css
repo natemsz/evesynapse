@@ -1401,20 +1401,16 @@ input[type="search"], .searchwrap input[type="text"], input.charselector-input {
 [data-live-pill]::before {
   content: "";
   display: inline-block;
-  width: 0.5rem;
-  height: 0.5rem;
+  width: 0.45rem;
+  height: 0.45rem;
   margin-right: 0.35rem;
-  border: 1px solid currentColor;
   border-radius: 50%;
   background: currentColor;
-  vertical-align: calc(0.5cap - 0.25rem);
+  vertical-align: calc(0.5cap - 0.225rem);
 }
 [data-live-pill][data-state="pending"] { color: var(--muted); }
 [data-live-pill]:is([data-state="retry"], [data-state="stale"]) { color: var(--warn); }
 [data-live-pill][data-state="down"] { color: var(--bad); }
-[data-live-pill]:is([data-state="pending"], [data-state="retry"])::before { background: transparent; }
-[data-live-pill][data-state="stale"]::before { border-radius: 1px; transform: rotate(45deg); }
-[data-live-pill][data-state="down"]::before { border-radius: 1px; }
 @media (prefers-reduced-motion: no-preference) {
   [data-live-pill][data-state="live"]::before {
     box-shadow: 0 0 0 0.15rem color-mix(in oklab, currentColor 22%, transparent);
@@ -2711,22 +2707,10 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
 /* The sidebar, phone menu and freshness dialog share the state label. */
 .status-dot { display: inline-block; flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--st); vertical-align: middle; }
 .status-dot:not(.is-pending) { box-shadow: 0 0 8px color-mix(in oklab, var(--st) 88%, transparent); }
-
-/* The rail has no visible labels. Keep its states distinct without color. */
-.status-dot.is-pending { background: transparent; border: 1px solid var(--st); }
-.status-dot.is-limited { border-radius: 50%; background: transparent; border: 2px solid var(--st); }
-.status-dot.is-degraded { border-radius: 1px; transform: rotate(45deg); }
-.status-dot.is-down { border-radius: 1px; }
-.status-dot:is(.is-ours-lagging, .is-ours-down) {
-  border-radius: 1px;
-  background: transparent;
-  border: 2px solid var(--st);
-}
-.status-dot.is-ours-lagging { transform: rotate(45deg); }
 @media (forced-colors: active) {
-  .status-dot { border: 1px solid CanvasText; }
-  .status-dot:is(.is-ok, .is-degraded, .is-down),
-  [data-live-pill]:is([data-state="live"], [data-state="stale"], [data-state="down"])::before {
+  .status-dot,
+  [data-live-pill]::before {
+    border: 1px solid CanvasText;
     background: CanvasText;
   }
 }

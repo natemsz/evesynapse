@@ -13,6 +13,7 @@
     <p class="prose">Fights read from your game logs, sent by Axon or added here, matched to their killmails. A whole fleet's battles are in <a href="/fleets/history/">Past Fleets</a>.</p>
     <div class="l-head-act"><a class="btn btn-quiet" href="/intel/channels/?tab=axon">Get Axon</a><a class="btn" href="#bt-add" data-open-modal="bt-add" aria-haspopup="dialog">Add a fight</a></div>
   </div>
+  {{with .ScopeChips}}{{template "filter-chips" .}}{{end}}
   {{with .Queue}}{{if or .Waiting .Results}}
   {{/* The account's game logs in the queue (battle_queue.go) and
        what the last hour's came to. battle.js asks every few
@@ -55,8 +56,13 @@
   </section>
   {{else}}
   <section class="l-panel bt-empty">
+    {{if .ScopeName}}
+    <h2>No fights with {{.ScopeName}}</h2>
+    <p class="prose">None of your stored fights include {{.ScopeName}}. <a href="{{.ClearHref}}">Show every fight</a>.</p>
+    {{else}}
     <h2>No fights yet</h2>
     <p class="prose">Axon sends this page your game log while it runs. The site finds the fights with other players in it and keeps their damage, repairs, energy warfare and tackle, second by second. Without Axon, add a game log yourself.</p>
+    {{end}}
   </section>
   {{end}}
   {{template "battles-add" .}}

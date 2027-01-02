@@ -152,12 +152,13 @@ func (app *Application) killScopeSearch(ctx context.Context, q string, userID in
 	// People and organizations ride the banner search's tiers: the
 	// in-memory index where it is built, the warmed records otherwise,
 	// each already ranked and capped.
-	pilots, _ := app.searchPilotTier(ctx, q, nil, kbSearchLimit)
+	aff := app.searchAffinityFor(ctx, userID)
+	pilots, _ := app.searchPilotTier(ctx, q, nil, kbSearchLimit, aff)
 	charHit := len(pilots) > 0
 	add(kbItemsFromHits("character", pilots, "Pilot"))
-	corps, _ := app.searchCorporationTier(ctx, q, kbSearchLimit)
+	corps, _ := app.searchCorporationTier(ctx, q, kbSearchLimit, aff)
 	add(kbItemsFromHits("corporation", corps, "Corporation"))
-	alliances, _ := app.searchAllianceTier(ctx, q, kbSearchLimit)
+	alliances, _ := app.searchAllianceTier(ctx, q, kbSearchLimit, aff)
 	add(kbItemsFromHits("alliance", alliances, "Alliance"))
 
 	// No warmed pilot matched: a signed-in search for a full pilot

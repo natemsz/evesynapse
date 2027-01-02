@@ -623,6 +623,22 @@ func (app *Application) handleMarket(w http.ResponseWriter, r *http.Request) {
 			view.YourOrders = app.buildYourOrders(ctx, userID, map[int64]bool{view.Item.TypeID: true})
 		}
 	}
+	if item := view.Item; item != nil && !item.BookPending {
+		meta := &module.SubTabMeta{
+			Live: true,
+			Text: fmt.Sprintf("%s · %d sell / %d buy orders", item.RegionName, item.SellOrders, item.BuyOrders),
+		}
+		if item.BookStoredAt != "" {
+			meta.Text += " · swept "
+			meta.At = item.BookSweptAt
+			meta.Age = item.BookStoredAt
+			meta.TimeHook = "book-swept"
+		}
+		if item.BookStoredTop > 0 {
+			meta.Tail = fmt.Sprintf(" · top %d per side", item.BookStoredTop)
+		}
+		data.SubTabMeta = meta
+	}
 
 	app.render(ctx, w, http.StatusOK, "market.html", data)
 	if took := time.Since(start); view.Item != nil && took > slowMarketItemView {

@@ -375,6 +375,9 @@ func (app *Application) fillShell(ctx context.Context, shell *module.ShellData, 
 	// page's strip comes from its nav section.
 	if len(shell.SectionTabs) == 0 {
 		tabs, sub := sectionTabsGrouped(shell.NavLinks, shell.Section)
+		if len(tabs) == 0 && (navAs == "pilot.html" || navAs == "corporation.html" || navAs == "alliance.html") {
+			tabs, sub = entitySectionTabs(shell.NavLinks, shell.Section)
+		}
 		shell.SectionTabs = tabs
 		// A detail page may bring its own second row (one fleet's tabs).
 		if len(shell.SectionSubTabs) == 0 {

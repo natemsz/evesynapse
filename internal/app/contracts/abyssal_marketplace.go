@@ -144,6 +144,13 @@ func (app *mod) handleAbyssalMarketplace(w http.ResponseWriter, r *http.Request)
 	ctx := r.Context()
 	data := &PageData{ShellData: app.deps.PublicShell(ctx)}
 	data.AbyssalMarket = app.buildAbyssalMarketView(ctx, r, r.URL.Query(), time.Now().UTC())
+	if stats, err := app.queries.GetPublicContractCorpusStats(ctx); err == nil && !stats.LastSweepAt.IsZero() {
+		data.SubTabMeta = &module.SubTabMeta{
+			Text: "Contract sweep ",
+			At:   stats.LastSweepAt,
+			Age:  app.deps.AgeText(stats.LastSweepAt),
+		}
+	}
 	app.deps.Render(ctx, w, http.StatusOK, "abyssal_marketplace.html", data)
 }
 

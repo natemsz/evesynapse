@@ -38,22 +38,22 @@ var Module = module.Module{
 			// The killboard's pages are core (killboard.go): they
 			// serve in every build, and lead this section's menu
 			// when the section exists.
-			{Href: "/intel/kills/", Label: "Killboard", Pages: []string{"killboard.html", "kill.html", "pilot.html", "corporation.html", "alliance.html"}},
+			{Href: "/intel/kills/", Label: "Killboard", Pages: []string{"killboard.html", "kill.html"}},
 			// The leaderboards are core too (killboard_leaders.go).
 			{Href: "/intel/kills/top/", Label: "Leaderboards", Pages: []string{"killboard_top.html"}},
 			// Battle reports are core too (public_battle_pages.go).
 			{Href: "/intel/battles/", Label: "Battle Reports", Pages: []string{"battle_reports.html", "battle_report.html"}},
 			// Fight analysis is core too (battle_pages.go).
 			{Href: "/intel/fights/", Label: "Fight Analysis", Pages: []string{"battles.html", "battle.html"}},
-			{Href: "/intel/scan/", Label: "D-Scan Parser", Pages: []string{"scans.html", "scan.html", "scan_compare.html"}},
-			{Href: "/intel/channels/", Label: "Intel Channels", Pages: []string{"channels.html", "channel.html"}},
+			{Href: "/intel/scan/", Label: "D-Scan Parser", Pages: []string{"scans.html", "scan.html", "scan_compare.html"}, NoCharacter: true},
+			{Href: "/intel/channels/", Label: "Intel Channels", Pages: []string{"channels.html", "channel.html"}, NoCharacter: true},
 			{Href: "/intel/workbench/", Label: "Intel Workbench", Pages: []string{"intel_workbench.html"}},
 			{Href: "/intel/feed/", Label: "Intel Feed", Pages: []string{"feed.html"}},
-			{Href: "/intel/wars/", Label: "Wars", Pages: []string{"intel_wars.html"}},
-			{Href: "/intel/incursions/", Label: "Incursions", Pages: []string{"intel_incursions.html"}},
-			{Href: "/intel/fw/", Label: "Faction Warfare", Pages: []string{"intel_fw.html"}},
+			{Href: "/intel/wars/", Label: "Wars", Pages: []string{"intel_wars.html"}, NoCharacter: true},
+			{Href: "/intel/incursions/", Label: "Incursions", Pages: []string{"intel_incursions.html"}, NoCharacter: true},
+			{Href: "/intel/fw/", Label: "Faction Warfare", Pages: []string{"intel_fw.html"}, NoCharacter: true},
 			// The sovereignty tracker is core (intel_sov_page.go).
-			{Href: "/intel/sov/", Label: "Sovereignty", Pages: []string{"intel_sov.html"}},
+			{Href: "/intel/sov/", Label: "Sovereignty", Pages: []string{"intel_sov.html"}, NoCharacter: true},
 		},
 	}},
 	Pages: []module.Page{

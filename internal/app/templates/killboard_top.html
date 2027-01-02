@@ -10,7 +10,7 @@
      it opens that row's own leaderboard. */}}
 <div class="l-page kbt">
   <div class="l-head">
-    <p class="l-head-sum">{{if .Warming}}The leaderboards are being ranked. They show here within a few minutes.{{else}}Ranked from the public kills of {{.PeriodText}}, updated {{.Updated}}. Padding is left out: losses under 1M ISK, ships their own pilot helped kill, and kills inside one corporation.{{end}}</p>
+    <p class="l-head-sum">{{if .Warming}}The leaderboards are being ranked. They show here within a few minutes.{{else if eq .ScopeKind "character"}}Ranked from {{.ScopeName}}'s public kills over {{.PeriodText}}. Padding is left out: losses under 1M ISK and self-kills.{{else}}Ranked from the public kills of {{.PeriodText}}, updated {{.Updated}}. Padding is left out: losses under 1M ISK, ships their own pilot helped kill, and kills inside one corporation.{{end}}</p>
   </div>
 
   <div class="l-cluster kbt-bar">
@@ -26,6 +26,26 @@
   </div>
 
   {{if not .Warming}}
+  {{with .Standings}}
+  <section class="l-panel kbt-board" aria-labelledby="kbt-standings">
+    <div class="kbt-bh">
+      <h2 id="kbt-standings">{{.Title}}</h2>
+    </div>
+    <p class="kbt-note">Boards where {{$.KillLeaders.ScopeName}} currently holds a ranked position for {{$.KillLeaders.PeriodText}}.</p>
+    <ol class="kbt-rows">
+      {{$b := .}}
+      {{range .Rows}}
+      <li class="kbt-row">
+        <span class="kbt-rank">#{{.Rank}}</span>
+        {{if .Img}}<img class="kbt-img" src="{{.Img}}" alt="" width="28" height="28" loading="lazy">{{else if .HasSec}}<span class="kbt-img kbt-sec sec sec-{{.SecTier}}">{{.SecText}}</span>{{else}}<span class="kbt-img" aria-hidden="true"></span>{{end}}
+        <span class="kbt-name"><a href="{{.Href}}">{{.Name}}</a>{{if .Sub}}<span class="kbt-sub">{{.Sub}}</span>{{end}}</span>
+        <span class="kbt-fig">{{if $b.Count}}<span class="kbt-count">{{battleNum .Count}} <span class="kbt-unit">{{$b.Count}}</span></span>{{end}}<span class="kbt-isk">{{.ISK}} <span class="kbt-unit">ISK</span></span></span>
+        <span class="kbt-top" aria-hidden="true"></span>
+      </li>
+      {{end}}
+    </ol>
+  </section>
+  {{end}}
   <div class="kbt-grid{{if .Board}} kbt-one{{end}}">
     {{range .Boards}}
     <section class="l-panel kbt-board" aria-labelledby="kbt-{{.Key}}">

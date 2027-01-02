@@ -510,3 +510,47 @@ func TestNavGroupsMirror(t *testing.T) {
 		}
 	}
 }
+
+// TestPilotProfileIntelNav: a public pilot profile sits in the intel
+// section without marking Killboard active, carries ?character= to
+// pilot-aware intel tools, and leaves it off territory, channels and
+// D-Scan Parser.
+func TestPilotProfileIntelNav(t *testing.T) {
+	app, _, q := buildCorpTestApp(t, &countingTransport{})
+	ctx := context.Background()
+	user, err := q.CreateUser(ctx)
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	seedCharacter(t, q, user.ID, fixtureCharA, "Fixture Alpha")
+	cookie := sessionCookie(t, app, user.ID, fixtureCharA, "Fixture Alpha")
+
+	const pilotID = 91009999
+	code, body := getPage(t, app, cookie, "/pilot/?character="+strconv.FormatInt(pilotID, 10))
+	if code != http.StatusOK {
+		t.Fatalf("GET /pilot/: status %d", code)
+	}
+	tabs := sectionTabsBlock(t, body)
+	sub := sectionSubTabsBlock(t, body)
+	if strings.Contains(tabs, `class="active"`) || strings.Contains(sub, `class="active"`) {
+		t.Errorf("pilot profile marked an intel tab active:\ntabs=%s\nsub=%s", tabs, sub)
+	}
+	pid := strconv.FormatInt(pilotID, 10)
+	mustContain(t, "pilot group tabs", tabs,
+		`href="/intel/kills/?character=`+pid+`"`,
+		`href="/intel/workbench/?character=`+pid+`"`,
+		`href="/intel/sov/"`)
+	if strings.Contains(tabs, "/intel/sov/?character=") {
+		t.Error("Territory tab leaked ?character= parameter")
+	}
+	mustContain(t, "pilot subtabs", sub,
+		`href="/intel/kills/?character=`+pid+`"`,
+		`href="/intel/kills/top/?character=`+pid+`"`,
+		`href="/intel/battles/?character=`+pid+`"`,
+		`href="/intel/fights/?character=`+pid+`"`)
+	for _, forbidden := range []string{"/intel/sov/?character=", "/intel/fw/?character=", "/intel/wars/?character=", "/intel/incursions/?character=", "/intel/channels/?character=", "/intel/scan/?character="} {
+		if strings.Contains(body, forbidden) {
+			t.Errorf("pilot page nav leaked %s", forbidden)
+		}
+	}
+}

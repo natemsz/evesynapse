@@ -135,7 +135,7 @@ func navLinksFor(section, page string, character int64, owner string) map[string
 			case sec != section:
 			case e.PerOwner && owner != "":
 				href = standing.Address(href, owner)
-			case character > 0 && !strings.Contains(href, "?"):
+			case character > 0 && !e.NoCharacter && !strings.Contains(href, "?"):
 				href += "?character=" + strconv.FormatInt(character, 10)
 			}
 			links[i] = module.NavLink{Href: href, Label: e.Label, Active: sec == section && slices.Contains(e.Pages, page)}
@@ -316,6 +316,53 @@ func sectionTabsGrouped(links map[string][]module.NavLink, section string) ([]mo
 	}
 	if len(groupTabs) < 2 || sub == nil {
 		return tabs, nil
+	}
+	return groupTabs, sub
+}
+
+// entitySectionTabs builds the section's grouped tab strip for a
+// public record page (pilot, corporation, alliance) that belongs to
+// the section without being one of its tab destinations. None of the
+// tabs are marked active; the first group's pages appear in the
+// sub-row so the reader can jump straight to Killboard, Leaderboards,
+// Battle Reports or Fight Analysis for the record in view.
+func entitySectionTabs(links map[string][]module.NavLink, section string) ([]module.NavLink, []module.NavLink) {
+	tabs := links[section]
+	groups, grouped := sectionGroups[section]
+	if !grouped || len(tabs) < 2 {
+		return nil, nil
+	}
+	member := make(map[string]int, len(tabs))
+	for gi, g := range groups {
+		for _, h := range g.Hrefs {
+			member[h] = gi
+		}
+	}
+	byBase := make(map[string]module.NavLink, len(tabs))
+	buckets := make([][]module.NavLink, len(groups))
+	for _, t := range tabs {
+		t.Active = false
+		b := baseHref(t.Href)
+		byBase[b] = t
+		gi, ok := member[b]
+		if !ok {
+			return nil, nil
+		}
+		buckets[gi] = append(buckets[gi], t)
+	}
+	var groupTabs, sub []module.NavLink
+	for gi, g := range groups {
+		pages := orderGroup(buckets[gi], g.Hrefs)
+		if len(pages) == 0 {
+			continue
+		}
+		groupTabs = append(groupTabs, module.NavLink{Href: pages[0].Href, Label: g.Label})
+		if sub == nil {
+			sub = append(slices.Clone(pages), extraSubLinks(byBase, g.SubExtra)...)
+		}
+	}
+	if len(groupTabs) < 2 {
+		return nil, nil
 	}
 	return groupTabs, sub
 }

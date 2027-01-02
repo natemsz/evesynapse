@@ -820,6 +820,87 @@ func (q *Queries) ListBattleFightsByUser(ctx context.Context, userID int64) ([]B
 	return items, nil
 }
 
+const listBattleFightsByUserForCharacter = `-- name: ListBattleFightsByUserForCharacter :many
+SELECT f.id, f.user_id, f.character_id, f.listener, f.session_file, f.started_at, f.ended_at, f.system_id, f.system_from, f.hull_type_id, f.hull_from, f.damage_out, f.damage_in, f.reps_out, f.reps_in, f.cap_in, f.peak_in_dps, f.peak_in_at, f.pilots, f.kills, f.losses, f.isk_destroyed, f.isk_lost, f.outcome, f.spark_out, f.spark_in, f.lines, f.unparsed, f.share_token, f.shared, f.received_at, f.correlated_at, f.merge_digest, f.merge_dirty_seq FROM battle_fights f
+WHERE f.user_id = $1::bigint
+  AND (
+    f.character_id = $2::bigint
+    OR EXISTS (
+      SELECT 1 FROM battle_fight_parties p
+      WHERE p.fight_id = f.id
+        AND (
+          p.character_id = $2::bigint
+          OR ($3::text <> '' AND lower(p.name) = lower($3::text))
+        )
+    )
+  )
+ORDER BY f.started_at DESC
+LIMIT 100
+`
+
+type ListBattleFightsByUserForCharacterParams struct {
+	UserID      int64  `json:"user_id"`
+	CharacterID int64  `json:"character_id"`
+	PilotName   string `json:"pilot_name"`
+}
+
+// Fights of one account that include a given pilot as either the
+// logger (character_id) or one of the fight's parties.
+func (q *Queries) ListBattleFightsByUserForCharacter(ctx context.Context, arg ListBattleFightsByUserForCharacterParams) ([]BattleFight, error) {
+	rows, err := q.db.Query(ctx, listBattleFightsByUserForCharacter, arg.UserID, arg.CharacterID, arg.PilotName)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BattleFight
+	for rows.Next() {
+		var i BattleFight
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.CharacterID,
+			&i.Listener,
+			&i.SessionFile,
+			&i.StartedAt,
+			&i.EndedAt,
+			&i.SystemID,
+			&i.SystemFrom,
+			&i.HullTypeID,
+			&i.HullFrom,
+			&i.DamageOut,
+			&i.DamageIn,
+			&i.RepsOut,
+			&i.RepsIn,
+			&i.CapIn,
+			&i.PeakInDps,
+			&i.PeakInAt,
+			&i.Pilots,
+			&i.Kills,
+			&i.Losses,
+			&i.IskDestroyed,
+			&i.IskLost,
+			&i.Outcome,
+			&i.SparkOut,
+			&i.SparkIn,
+			&i.Lines,
+			&i.Unparsed,
+			&i.ShareToken,
+			&i.Shared,
+			&i.ReceivedAt,
+			&i.CorrelatedAt,
+			&i.MergeDigest,
+			&i.MergeDirtySeq,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBattleFightsToCorrelate = `-- name: ListBattleFightsToCorrelate :many
 SELECT id, user_id, character_id, listener, session_file, started_at, ended_at, system_id, system_from, hull_type_id, hull_from, damage_out, damage_in, reps_out, reps_in, cap_in, peak_in_dps, peak_in_at, pilots, kills, losses, isk_destroyed, isk_lost, outcome, spark_out, spark_in, lines, unparsed, share_token, shared, received_at, correlated_at, merge_digest, merge_dirty_seq FROM battle_fights
 WHERE ended_at > $1

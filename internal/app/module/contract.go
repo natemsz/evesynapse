@@ -38,6 +38,9 @@ type NavEntry struct {
 	// PerOwner: the page is about one corporation, alliance or community
 	// (?owner=), so its link names the one on screen.
 	PerOwner bool
+	// NoCharacter: the page does not scope to a single character, so
+	// section links leave ?character= off its address.
+	NoCharacter bool
 }
 
 // NavSection associates nav entries with a category section key (e.g. "industry").
@@ -1093,6 +1096,19 @@ type SuggestPool struct {
 
 // NavLink is one link of a row of them: a menu, a tab strip, a switch
 // (the "switch" template part), the filters in force.
+// SubTabMeta is optional structured telemetry rendered right-aligned in
+// the subnav row, stepping down into the page's .l-subtab-note-fallback
+// when horizontal room is tight.
+type SubTabMeta struct {
+	Live     bool      // show the [data-live-pill] badge instead of a static dot
+	Dot      bool      // show the green .subtab-dot (ignored when Live is true)
+	Text     string    // label before the optional ticking <time>
+	At       time.Time // when non-zero, renders <time datetime data-live-ago>
+	Age      string    // initial server-rendered age text for At
+	TimeHook string    // optional extra attribute hook ("book-swept" -> data-book-swept)
+	Tail     string    // optional text after <time>
+}
+
 type NavLink struct {
 	Href   string
 	Label  string
@@ -1217,9 +1233,13 @@ type ShellData struct {
 	BottomNav      []BottomNavItem
 	BottomSections []BottomSection
 	// SubTabNote is a quiet right-aligned readout a page
-	// may set for its subtab row (today: the contract
-	// search's sweep telemetry). Empty shows nothing.
-	SubTabNote   string
+	// may set for its subtab row (e.g. contract search's
+	// sweep telemetry). Empty shows nothing.
+	SubTabNote string
+	// SubTabMeta is optional rich telemetry rendered right-aligned
+	// in the subtab row (with optional live pill, dot and ticking
+	// timestamp). When set, it takes precedence over SubTabNote.
+	SubTabMeta   *SubTabMeta
 	NavCharacter int64
 	// NavOwner is whose page this is: a corporation's, an alliance's or a
 	// community's. The menu's links to pages kept per owner name it.

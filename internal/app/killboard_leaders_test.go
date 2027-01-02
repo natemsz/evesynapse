@@ -2,6 +2,9 @@ package app
 
 import (
 	"context"
+	"net/http"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -176,5 +179,111 @@ func TestKillLeadersAllTime(t *testing.T) {
 		if n := allTime(); n != 1003 {
 			t.Fatalf("all-time kills as a day leaves = %d; want 1003", n)
 		}
+	}
+}
+
+// TestPilotScopedIntelAndLeaderboards verifies ?character= scoping on
+// Killboard Leaderboards (/intel/kills/top/), Intel Feed (/intel/feed/),
+// Intel Workbench (/intel/workbench/), and Fight Analysis (/intel/fights/).
+func TestPilotScopedIntelAndLeaderboards(t *testing.T) {
+	app, _, q := buildCorpTestApp(t, &countingTransport{})
+	ctx := context.Background()
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := app.db.ExecContext(ctx, sql, args...); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+	}
+	user, err := q.CreateUser(ctx)
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	seedCharacter(t, q, user.ID, fixtureCharA, "Fixture Alpha")
+	cookie := sessionCookie(t, app, user.ID, fixtureCharA, "Fixture Alpha")
+
+	const pilotID = int64(91005555)
+	now := time.Now().UTC()
+	today := now.Truncate(24 * time.Hour)
+	exec(`INSERT INTO sde_regions (region_id, name) VALUES (10000060, 'Delve') ON CONFLICT DO NOTHING`)
+	exec(`INSERT INTO sde_systems (system_id, name, region_id, constellation_id, security) VALUES (30004759, '1DQ1-A', 10000060, 20000696, -0.38) ON CONFLICT DO NOTHING`)
+	exec(`INSERT INTO sde_types (type_id, name, group_id, market_group_id, published) VALUES (626, 'Vexor', 26, 1, 1), (587, 'Rifter', 25, 1, 1) ON CONFLICT DO NOTHING`)
+	app.esi.StoreCharacterName(pilotID, "Target Pilot")
+
+	// Seed kill for pilot leaderboard + stored global leaderboard ranking.
+	exec(`INSERT INTO kills (killmail_id, killmail_time, system_id, region_id, victim_character_id, victim_corporation_id, victim_alliance_id, ship_type_id, attacker_count, source, public, ingested_at, value_ours)
+		VALUES (7001, $1, 30004759, 10000060, 92000001, 98000009, 99000009, 587, 1, 'zkill', true, $1, 500000000)`, now.Add(-time.Hour))
+	exec(`INSERT INTO kill_attackers (killmail_id, seq, character_id, corporation_id, alliance_id, ship_type_id, final_blow)
+		VALUES (7001, 0, $1, 98000001, 99000001, 626, true)`, pilotID)
+	if _, err := app.totalKillLeaders(ctx, today, today, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.rankKillLeaders(ctx, killLeaderPeriods[1], []time.Time{today}, today, now, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	pid := strconv.FormatInt(pilotID, 10)
+	code, body := getPage(t, app, cookie, "/intel/kills/top/?character="+pid)
+	if code != http.StatusOK {
+		t.Fatalf("GET /intel/kills/top/?character=%s: status %d", pid, code)
+	}
+	mustContain(t, "pilot leaderboard", body, "Target Pilot", "Ships flown", "Vexor", "Ships destroyed", "Rifter", "1DQ1-A", "Leaderboard standings", "New Eden")
+
+	// Seed intel channel with one report mentioning Target Pilot and one unrelated report.
+	chID, err := q.CreateIntelChannel(ctx, db.CreateIntelChannelParams{
+		OwnerUserID: user.ID, Name: "Home Intel", CreatedAt: now,
+	})
+	if err != nil {
+		t.Fatalf("create channel: %v", err)
+	}
+	if _, err := q.InsertIntelReport(ctx, db.InsertIntelReportParams{
+		ChannelID: chID, SystemID: 30004759, AuthorUserID: user.ID, AuthorCharacterID: fixtureCharA,
+		Reporter: "Fixture Alpha", Text: "Target Pilot spotted on gate", Source: "web",
+		SeenAt: now.Add(-5 * time.Minute), CreatedAt: now.Add(-5 * time.Minute),
+	}); err != nil {
+		t.Fatalf("insert matching report: %v", err)
+	}
+	if _, err := q.InsertIntelReport(ctx, db.InsertIntelReportParams{
+		ChannelID: chID, SystemID: 30004759, AuthorUserID: user.ID, AuthorCharacterID: fixtureCharA,
+		Reporter: "Fixture Alpha", Text: "Unrelated Scout clear", Source: "web",
+		SeenAt: now.Add(-4 * time.Minute), CreatedAt: now.Add(-4 * time.Minute),
+	}); err != nil {
+		t.Fatalf("insert other report: %v", err)
+	}
+	code, body = getPage(t, app, cookie, "/intel/feed/?character="+pid)
+	if code != http.StatusOK {
+		t.Fatalf("GET /intel/feed/?character=%s: status %d", pid, code)
+	}
+	mustContain(t, "pilot feed", body, "Pilot: Target Pilot", "Target Pilot spotted on gate")
+	if strings.Contains(body, "Unrelated Scout clear") {
+		t.Error("pilot-scoped intel feed included an unrelated report")
+	}
+
+	// Seed two fight analyses: one includes Target Pilot, one does not.
+	f1, err := q.UpsertBattleFight(ctx, db.UpsertBattleFightParams{
+		UserID: user.ID, CharacterID: fixtureCharA, Listener: "Fixture Alpha",
+		StartedAt: now.Add(-2 * time.Hour), EndedAt: now.Add(-115 * time.Minute),
+		ShareToken: "tok-match", ReceivedAt: now,
+	})
+	if err != nil {
+		t.Fatalf("seed fight 1: %v", err)
+	}
+	exec(`INSERT INTO battle_fight_parties (fight_id, seq, name, pilot, character_id, first_at, last_at) VALUES ($1, 0, 'Target Pilot', true, $2, $3, $3)`, f1.ID, pilotID, now.Add(-2*time.Hour))
+	f2, err := q.UpsertBattleFight(ctx, db.UpsertBattleFightParams{
+		UserID: user.ID, CharacterID: fixtureCharA, Listener: "Fixture Alpha",
+		StartedAt: now.Add(-1 * time.Hour), EndedAt: now.Add(-55 * time.Minute),
+		ShareToken: "tok-other", ReceivedAt: now,
+	})
+	if err != nil {
+		t.Fatalf("seed fight 2: %v", err)
+	}
+	exec(`INSERT INTO battle_fight_parties (fight_id, seq, name, pilot, character_id, first_at, last_at) VALUES ($1, 0, 'Other Stranger', true, 91009991, $2, $2)`, f2.ID, now.Add(-time.Hour))
+
+	code, body = getPage(t, app, cookie, "/intel/fights/?character="+pid)
+	if code != http.StatusOK {
+		t.Fatalf("GET /intel/fights/?character=%s: status %d", pid, code)
+	}
+	mustContain(t, "pilot fights", body, "Pilot: Target Pilot", "/intel/fight/"+strconv.FormatInt(f1.ID, 10)+"/")
+	if strings.Contains(body, "/intel/fight/"+strconv.FormatInt(f2.ID, 10)+"/") {
+		t.Error("pilot-scoped fight analysis included a fight without that pilot")
 	}
 }

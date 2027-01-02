@@ -1333,6 +1333,6 @@
     var body = document.querySelector("[data-cs-live-rows]");
     if (!body) return null;
     feed.opened(body, body.querySelectorAll("tr.cs-row"));
-    return { url: "/contracts/search/stream", pill: document.querySelector("[data-live-pill]"), on: { contracts: applyLiveRows } };
+    return { url: "/contracts/search/stream", pill: null, on: { contracts: applyLiveRows } };
   });
 })();

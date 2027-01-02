@@ -24,7 +24,7 @@
   {{with .Map}}<div class="wbd-map" data-map-compact>{{template "mapview" .}}</div>{{end}}
   <div class="l-tabbar" role="tablist" aria-label="Threads and activity" data-tabs hidden>
     <button type="button" role="tab" id="threads-tab" aria-controls="threads" aria-selected="true">Threads</button>
-    <button type="button" role="tab" id="activity-tab" aria-controls="activity" aria-selected="false">Activity <span class="badge kill" data-live-pill hidden>Live</span></button>
+    <button type="button" role="tab" id="activity-tab" aria-controls="activity" aria-selected="false">Activity <span class="badge kill" data-live-pill role="status" hidden>Live</span></button>
   </div>
   <section role="tabpanel" id="threads" aria-labelledby="threads-tab">
     <h2 class="l-tab-h">Threads</h2>

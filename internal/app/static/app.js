@@ -3722,6 +3722,7 @@
     if (reopenButton) {
       reopenButton.setAttribute("aria-expanded", currentState() === "hidden" ? "false" : "true");
     }
+    if (sidebar) sidebar.inert = drawerQuery.matches ? !drawerOpen : currentState() === "hidden";
     if (collapseButton) {
       var rail = currentState() === "rail";
       collapseButton.setAttribute("aria-label", rail ? "Expand navigation" : "Collapse navigation");
@@ -3748,13 +3749,10 @@
     storeState(state);
     syncNavigationControls();
   }
-  function closeDrawer(returnFocus) {
+  function closeDrawer() {
     if (!drawerToggle || !drawerToggle.checked) return;
     drawerToggle.checked = false;
     drawerToggle.dispatchEvent(new Event("change", { bubbles: true }));
-    if (returnFocus && hamburger) {
-      hamburger.focus();
-    }
   }
   if (expandAllButton) {
     expandAllButton.addEventListener("click", function () {
@@ -3867,16 +3865,36 @@
   if (hideButton) {
     hideButton.addEventListener("click", function () {
       applyNavigationState("hidden");
+      if (reopenButton) reopenButton.focus({ preventScroll: true });
     });
   }
   if (reopenButton) {
     reopenButton.addEventListener("click", function () {
       applyNavigationState("expanded");
-      reopenButton.setAttribute("aria-expanded", "true");
+      if (collapseButton) collapseButton.focus({ preventScroll: true });
     });
   }
   if (drawerToggle) {
-    drawerToggle.addEventListener("change", syncNavigationControls);
+    // The same navigation is a modal drawer only at tablet widths.
+    // Keep the checkbox and its labels working without scripts.
+    var background = document.querySelectorAll("body > header, .page-shell, .skip-link");
+    drawerToggle.addEventListener("change", function () {
+      syncNavigationControls();
+      if (!sidebar) return;
+      var open = drawerToggle.checked && drawerQuery.matches;
+      for (var i = 0; i < background.length; i++) background[i].inert = open;
+      if (open) {
+        sidebar.setAttribute("role", "dialog");
+        sidebar.setAttribute("aria-modal", "true");
+        sidebar.setAttribute("aria-label", "Navigation");
+        if (drawerClose) drawerClose.focus({ preventScroll: true });
+      } else {
+        sidebar.removeAttribute("role");
+        sidebar.removeAttribute("aria-modal");
+        sidebar.removeAttribute("aria-label");
+        if (drawerQuery.matches && hamburger) hamburger.focus({ preventScroll: true });
+      }
+    });
   }
   if (hamburger) {
     hamburger.addEventListener("keydown", function (e) {
@@ -3901,7 +3919,7 @@
       }
       var link = e.target && e.target.closest ? e.target.closest("a") : null;
       if (link) {
-        closeDrawer(false);
+        closeDrawer();
       }
     });
   }
@@ -3929,13 +3947,13 @@
   });
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && drawerQuery.matches) {
-      closeDrawer(true);
+      closeDrawer();
     }
   });
   function handleDrawerBreakpoint(event) {
     // Entering small screens always starts with the drawer
     // closed; leaving them must not leave it hanging open either.
-    closeDrawer(false);
+    closeDrawer();
     if (railActive()) {
       closeCategoryBranches(null);
     } else {
@@ -3951,7 +3969,7 @@
   // The drawer starts closed on small screens, period: a
   // restored or stale checkbox state must not pop it open.
   if (drawerQuery.matches) {
-    closeDrawer(false);
+    closeDrawer();
   }
   // A page that loads straight into the rail (the saved choice
   // the head script applied, a restored page) starts with
@@ -7557,31 +7575,36 @@
     el.className = "status-dot is-" + (state === "ok" || state === "limited" || state === "degraded" || state === "down" || state === "ours-lagging" || state === "ours-down" ? state : "pending");
   }
 
-  // The phone menu's status row: its dot, and its state in words
-  // (a phone has no hover for the sidebar button's tooltip).
+  // Show the same state in words on the sidebar and the phone menu.
   var extraDots = document.querySelectorAll("[data-status-dot]");
   var extraLabels = document.querySelectorAll("[data-status-label]");
   var opener = openBtn;
 
+  function showStatus(state, label) {
+    paintDot(dot, state);
+    paintDot(modalDot, state);
+    for (var d = 0; d < extraDots.length; d++) paintDot(extraDots[d], state);
+    esiLabel.textContent = label;
+    for (var l = 0; l < extraLabels.length; l++) extraLabels[l].textContent = label;
+  }
+
   function load() {
     return fetch("/status/freshness", { credentials: "same-origin" })
-      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (r) {
+        if (!r.ok) throw new Error("Status check failed");
+        return r.json();
+      })
       .then(function (data) {
-        if (!data) return;
-        paintDot(dot, data.esi.state);
-        paintDot(modalDot, data.esi.state);
-        for (var d = 0; d < extraDots.length; d++) paintDot(extraDots[d], data.esi.state);
+        showStatus(data.esi.state, data.esi.state === "pending" ? "Checking ESI" : data.esi.label);
         var tips = {
           ok: "ESI is answering normally. Click for detailed stats.",
-          limited: "ESI is answering slowly. Click for detailed stats.",
+          limited: "ESI requests are limited. Click for detailed stats.",
           degraded: "ESI is degraded. Click for detailed stats.",
           down: "ESI is not answering. Click for detailed stats.",
           "ours-lagging": "Sync is behind on this server. Click for detailed stats.",
           "ours-down": "Sync has stalled on this server. Click for detailed stats."
         };
         openBtn.setAttribute("data-tip", tips[data.esi.state] || "Checking ESI. Click for detailed stats.");
-        esiLabel.textContent = data.esi.label;
-        for (var l = 0; l < extraLabels.length; l++) extraLabels[l].textContent = data.esi.label;
         esiTq.textContent = data.esi.players ? "Tranquility " + data.esi.players + " online" : "";
         if (routesLine) routesLine.textContent = data.degraded || "";
         rowsBody.innerHTML = "";
@@ -7605,7 +7628,14 @@
         });
         note.textContent = data.note || "";
       })
-      .catch(function () { /* the dot stays grey; the modal says checking */ });
+      .catch(function () {
+        showStatus("pending", "Status unavailable");
+        openBtn.setAttribute("data-tip", "Could not check ESI status.");
+        esiTq.textContent = "";
+        if (routesLine) routesLine.textContent = "";
+        rowsBody.innerHTML = "";
+        note.textContent = "Could not refresh status. Retrying automatically.";
+      });
   }
 
   function loadGuarded() {
@@ -7660,18 +7690,17 @@
       open();
     });
   }
-  load();
+  loadGuarded();
   // While the modal is closed, the sidebar dot refreshes on a
   // light interval when the tab is visible; returning to a hidden
   // tab refreshes it at once, and an open modal refreshes through
   // its own poll.
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) return;
-    if (modal.hidden) load();
-    else loadGuarded();
+    loadGuarded();
   });
   dotTimer = setInterval(function () {
-    if (modal.hidden && !document.hidden) load();
+    if (modal.hidden && !document.hidden) loadGuarded();
   }, 60000);
   if (dotTimer.unref) dotTimer.unref();
 })();
@@ -7765,13 +7794,13 @@
     el._liveFlash = setTimeout(function () { el.classList.remove("live-changed"); }, FLASH_MS);
   }
 
-  // pill shows a stream's state: "live" while it is open, "retry"
-  // while the browser reconnects, "down" once it has given up.
+  // Streams and polled feeds announce a change once, even on repeated errors.
+  var states = { pending: "Checking", live: "Live", retry: "Reconnecting", down: "Offline", stale: "Stale" };
   function pill(el, state) {
-    if (!el) return;
+    if (!el || el.getAttribute("data-state") === state) return;
     el.hidden = false;
     el.setAttribute("data-state", state);
-    el.textContent = state === "live" ? "Live" : state === "retry" ? "Reconnecting" : "Offline";
+    el.textContent = states[state];
   }
 
   // stream opens an EventSource and drives a pill from it. handlers
@@ -7779,6 +7808,7 @@
   // frame is skipped.
   function stream(url, pillEl, handlers) {
     if (!("EventSource" in window)) return null;
+    pill(pillEl, "pending");
     var src = new EventSource(url);
     src.addEventListener("open", function () { pill(pillEl, "live"); });
     src.addEventListener("error", function () {
@@ -8123,5 +8153,5 @@
   });
   document.addEventListener("pointerdown", function () { arrowed = ""; }, true);
 
-  window.esLive = { page: page, mark: mark, drop: drop, flash: flash, seen: seen, retime: retime };
+  window.esLive = { page: page, pill: pill, mark: mark, drop: drop, flash: flash, seen: seen, retime: retime };
 })();

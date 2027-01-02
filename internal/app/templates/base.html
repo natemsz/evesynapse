@@ -218,7 +218,7 @@
     </div>{{end}}
       {{if .LoggedIn}}<div class="sidebar-account-footer">
         <button type="button" id="install-app" class="install-app navlink" data-tip="Install App" hidden><span class="nav-icon" aria-hidden="true"><svg width="17" height="17" class="nav-icon-svg" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-install"/></svg></span><span class="nav-label">Install App</span></button>
-        <button type="button" id="status-open" class="navlink" data-tip="Checking ESI. Click for detailed stats." aria-haspopup="dialog" aria-controls="status-modal"><span class="nav-icon" aria-hidden="true"><span class="status-dot is-pending" id="status-dot"></span></span><span class="nav-label">ESI status</span></button>
+        <button type="button" id="status-open" class="navlink" data-tip="Checking ESI. Click for detailed stats." aria-haspopup="dialog" aria-controls="status-modal"><span class="nav-icon" aria-hidden="true"><span class="status-dot is-pending" id="status-dot"></span></span><span class="nav-label" data-status-label>Checking ESI</span></button>
         <details class="branch sidebar-settings">
           <summary class="navlink" data-tip="Settings" aria-label="Settings"><span class="nav-icon" aria-hidden="true"><svg width="17" height="17" class="nav-icon-svg" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-settings"/></svg></span><span class="nav-label">Settings</span></summary>
           <div class="menu">
@@ -298,6 +298,7 @@
   </div>
 </main>
 <footer>
+  <div class="page-wash-layer" aria-hidden="true"></div>
   <p>EVE Online and all associated material are the intellectual property of Fenris Creations and are used with permission.<br>
   No official affiliation or endorsement by Fenris Creations is stated or implied.</p>
   <p><a href="/about/#about">About</a> · <a href="/about/#contact">Contact</a> · <a href="/about/#privacy">Privacy Policy</a> · <a href="/changelog/">Changelog</a> · <a href="/license/">License</a> · <a href="/report/">Report a bug</a>{{if .StatusPage}} · <a href="{{.StatusPage}}">Service Health</a>{{end}}</p>

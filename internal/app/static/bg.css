@@ -763,8 +763,22 @@ html[data-vision="blueyellow"] .map {
    page and Minimalistic mode untouched. */
 .stars-only-row.is-disabled .scheme-swatch,
 .stars-only-row.is-disabled .scheme-meta { opacity: .55; }
-/* The 3D ship row (Settings, Interface): a ring with a glowing hull
-   line, the fitting tool's look in miniature. */
+/* Keep all four Interface tabs visible on narrow screens. */
+@container page (max-width: 30rem) {
+  [data-tabpanel="interface"] > .l-tabbar:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  [data-tabpanel="interface"] > .l-tabbar > button {
+    padding-inline: .25rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+.scheme-row[hidden] { display: none; }
+
+/* Performance previews use the map glyph and fitting colors. */
+.performance-map { display: grid; place-items: center; background: var(--surface-well); }
 .holo-row { margin: 0; }
 .holo-swatch { background: radial-gradient(ellipse 38% 14% at 50% 52%, var(--holo-hi, #ffb070) 0 18%, transparent 60%), radial-gradient(circle at 50% 50%, transparent 0 46%, var(--holo, #ff6a1a) 48% 52%, transparent 54%), #0d0a08; }
 .stars-only-swatch {

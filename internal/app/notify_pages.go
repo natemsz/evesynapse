@@ -565,7 +565,7 @@ func (app *Application) handleNotificationSettingsRedirect(w http.ResponseWriter
 func (app *Application) handleSettings(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := app.page(ctx)
-	data.Scripts = []string{"/static/settings.js", "/static/webauthn.js"}
+	data.Scripts = []string{"/static/landing-motion.js", "/static/settings.js", "/static/webauthn.js"}
 	userID := app.userID(ctx)
 	prefs := app.notifyPrefsFor(ctx, userID)
 	view := &notifySettingsView{

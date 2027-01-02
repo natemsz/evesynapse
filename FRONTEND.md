@@ -2203,6 +2203,16 @@ both vision modes and high contrast. Reload after changing one option,
 then switch presets and re-enable the saved palette. Verify the starfield
 and Minimalistic modes too.
 
+#### Performance
+
+Settings adds a Performance tab to the shared theme picker. The map
+renderer follows the View menu's `evesynapse-map-renderer` browser
+preference. The 3D ship form posts to `/settings/fitting`. The standalone
+landing page and Settings load `landing-motion.js` before their controls.
+Use `EveSynapseLandingMotion.read()` and `.write("on" | "off")` to
+share the `landing-motion` cookie, with local storage as the fallback.
+Reduced motion still takes precedence.
+
 #### Adding a faction scheme
 
 1. Add its id, name, and description to `themeSchemes` in

@@ -9,6 +9,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
+const motion = fs.readFileSync(
+  path.join(__dirname, "..", "static", "landing-motion.js"), "utf8");
 const src = fs.readFileSync(
   path.join(__dirname, "..", "static", "landing-intro.js"), "utf8");
 
@@ -29,6 +31,7 @@ function runIntro(opts = {}) {
   };
   const domReady = [];
   const doc = {
+    cookie: opts.cookie || "",
     hidden: !!opts.hidden,
     body: {
       classList: {
@@ -64,6 +67,7 @@ function runIntro(opts = {}) {
     URL,
     Event: function (name) { this.type = name; },
   };
+  vm.runInNewContext(motion, sandbox, { filename: "landing-motion.js" });
   vm.runInNewContext(src, sandbox, { filename: "landing-intro.js" });
   for (const fn of domReady) fn();
   return { classes, showModalCalls, fetchCalls, replayHidden: replay.hidden };
@@ -83,4 +87,6 @@ test("landing arrival respects reduced motion, deep links, hidden tabs, and moti
   assert.equal(runIntro({ hash: "#tools" }).classes.has("ld-arrival"), false);
   assert.equal(runIntro({ hidden: true }).classes.has("ld-arrival"), false);
   assert.equal(runIntro({ motionPref: "off" }).classes.has("ld-arrival"), false);
+  assert.equal(runIntro({ cookie: "landing-motion=off", motionPref: "on" }).classes.has("ld-arrival"), false);
+  assert.equal(runIntro({ cookie: "landing-motion=on", motionPref: "off" }).classes.has("ld-arrival"), true);
 });

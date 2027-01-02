@@ -10,7 +10,7 @@
      it opens that row's own leaderboard. */}}
 <div class="l-page kbt">
   <div class="l-head">
-    <p class="l-head-sum">{{if .Warming}}The leaderboards are being ranked. They show here within a few minutes.{{else if eq .ScopeKind "character"}}Ranked from {{.ScopeName}}'s public kills over {{.PeriodText}}. Padding is left out: losses under 1M ISK and self-kills.{{else}}Ranked from the public kills of {{.PeriodText}}, updated {{.Updated}}. Padding is left out: losses under 1M ISK, ships their own pilot helped kill, and kills inside one corporation.{{end}}</p>
+    <p class="l-head-sum">{{if .Warming}}The leaderboards are being ranked. They show here within a few minutes.{{else if eq .ScopeKind "character"}}Ranked from {{.ScopeName}}'s public kills over {{.PeriodText}}. Padding is left out: losses under 1M ISK and self-kills.{{else}}Ranked from the public kills of {{.PeriodText}}. Padding is left out: losses under 1M ISK, ships their own pilot helped kill, and kills inside one corporation.{{with .Updated}} <span class="l-subtab-note-fallback">Updated <time datetime="{{rfc3339 $.KillLeaders.UpdatedAt}}" data-live-ago>{{.}}</time>.</span>{{end}}{{end}}</p>
   </div>
 
   <div class="l-cluster kbt-bar">

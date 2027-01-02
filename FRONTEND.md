@@ -2468,7 +2468,7 @@ With less room: the picker and the action share the first row, and the summary r
 - `.l-head-sum`: the one-line summary
 - `.l-head-who`: on the name of whom the page is about, in the sum: it is left out where the picker beside it already says it
 - `.l-head-act`: holds the main action and sits at the far end
-- `.l-subtab-note-fallback`: repeats a subtab note (`ShellData.SubTabNote` or `ShellData.SubTabMeta`) inside the page below 1280px or when `.subnav-note-fallback` is set because the tab row lacks horizontal room for both its tabs and the note
+- `.l-subtab-note-fallback`: repeats a subtab note (ShellData.SubTabNote or ShellData.SubTabMeta) inside the page below 1280px or when .subnav-note-fallback is set because the tab row lacks horizontal room for both its tabs and the note
 
 **Panel** (`/dev/kit/panel`). The standard solid block. Put one section of the page in each, and do not nest them. It lies flat: only a tile in the color of a state, and the row a page opens with, are raised. It has no margin of its own: put it in the page, a stack or a grid, which space it.
 With less room: it takes the full width. The heading row's link or tabs move under the heading when both do not fit.

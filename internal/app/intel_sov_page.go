@@ -46,8 +46,9 @@ const (
 
 // sovPageView is the tracker page.
 type sovPageView struct {
-	Warming bool
-	Updated string // "4 minutes ago", when the holder set was stored
+	Warming   bool
+	Updated   string    // "4 minutes ago", when the holder set was stored
+	UpdatedAt time.Time // raw fetched_at for ticking <time data-live-ago>
 
 	// The filters: a region and an alliance, 0 for all.
 	RegionID     int64
@@ -260,6 +261,16 @@ func (app *Application) handleSovTracker(w http.ResponseWriter, r *http.Request)
 		app.loadHeldSystems(ctx, &view, q)
 	}
 	data.Sov = &view
+	if !view.Warming && !view.UpdatedAt.IsZero() {
+		hasLive := len(view.Contests) > 0
+		data.SubTabMeta = &module.SubTabMeta{
+			Live: hasLive,
+			Dot:  !hasLive && cadenceSovereignty.state(view.UpdatedAt, time.Now()) == "ok",
+			Text: "Updated ",
+			At:   view.UpdatedAt,
+			Age:  view.Updated,
+		}
+	}
 	data.HeadMeta = app.HeadMeta(module.PageMeta{
 		Title:         "Sovereignty",
 		Description:   "Who holds null-sec in EVE Online: live sovereignty contests, systems that changed hands, vulnerability windows and ADM, refreshed every few minutes.",
@@ -287,6 +298,7 @@ func (app *Application) loadSovPage(ctx context.Context, regionID, allianceID in
 		return v
 	}
 	v.Updated = agoText(now.Sub(meta.FetchedAt))
+	v.UpdatedAt = meta.FetchedAt
 	v.GeometryURL = app.territoryURL(ctx, "geometry")
 	v.HoldersURL = app.territoryURL(ctx, "holders")
 	dayAgo, weekAgo := now.Add(-24*time.Hour), now.Add(-7*24*time.Hour)

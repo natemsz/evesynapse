@@ -97,18 +97,20 @@
 
   // readAt moves the last-read time after a read that found nothing new.
   function readAt(data) {
-    var t = document.querySelector("#fl-live [data-fl-asof]");
+    var nodes = document.querySelectorAll("[data-fl-asof]");
     var at = data && data.at ? new Date(data.at) : null;
-    if (!t || !at || isNaN(at)) return;
-    t.setAttribute("datetime", data.at);
+    if (!nodes.length || !at || isNaN(at)) return;
     var hh = String(at.getUTCHours()).padStart(2, "0"), mm = String(at.getUTCMinutes()).padStart(2, "0");
-    t.textContent = hh + ":" + mm + " EVE";
+    nodes.forEach(function (t) {
+      t.setAttribute("datetime", data.at);
+      t.textContent = hh + ":" + mm + " EVE";
+    });
   }
 
   window.esLive.page(function () {
     var el = region();
     var url = el && el.getAttribute("data-fleet-stream");
-    return url ? { url: url, pill: document.querySelector(".fl-page [data-live-pill]"), on: { fleet: fetchFleet, read: readAt }, back: fetchFleet } : null;
+    return url ? { url: url, pill: document.querySelectorAll("[data-live-pill]"), on: { fleet: fetchFleet, read: readAt }, back: fetchFleet } : null;
   });
 
   // The demo's sample fleet: a Save asks the server to redraw the fleet

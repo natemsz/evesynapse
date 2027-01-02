@@ -384,6 +384,9 @@ func (app *Application) fillShell(ctx context.Context, shell *module.ShellData, 
 			shell.SectionSubTabs = sub
 		}
 	}
+	if shell.SubTabMeta == nil && shell.SubTabNote == "" {
+		shell.SubTabMeta = app.subTabSyncMeta(ctx, shell, navAs, userID)
+	}
 	shell.BottomNav, shell.BottomSections = bottomNavFor(shell.NavLinks, shell.NavGroups, shell.Section)
 	if len(shell.Scripts) == 0 {
 		if p, ok := registeredPages[page]; ok {

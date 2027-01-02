@@ -19,8 +19,8 @@
       <button class="btn btn-main" type="submit">Search</button>
     </form>
     {{if .ScopeKind}}<p class="kb-scope"><span class="kb-scope-k">{{.ScopeLabel}}</span> {{if .ScopeProfileHref}}<a href="{{.ScopeProfileHref}}"><strong>{{.ScopeName}}</strong></a>{{else}}<strong>{{.ScopeName}}</strong>{{end}} <a class="kb-scope-x" href="{{.ClearHref}}" aria-label="Show every kill">×</a></p>{{end}}
-    {{template "switch" (switchOf "Show" .Chips)}}
-    <span class="badge kill kb-live-pill" data-live-pill role="status" hidden>Live</span>
+    <div class="kb-chips">{{template "switch" (switchOf "Show" .Chips)}}</div>
+    <span class="l-subtab-note-fallback kb-live-fallback"><span class="badge kill kb-live-pill" data-live-pill role="status" hidden>Live</span></span>
   </div>
   {{with .Filter}}{{if .Bands}}
   {{/* The filters (killboard_filter.go): each picker reloads the

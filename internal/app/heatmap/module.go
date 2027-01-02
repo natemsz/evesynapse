@@ -80,6 +80,15 @@ func (p *page) handleHeatmap(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data := &PageData{ShellData: p.deps.PublicShell(ctx), Heatmap: p.buildView(ctx, q)}
+	if h := data.Heatmap; h != nil && h.HasData {
+		meta := &module.SubTabMeta{Live: true}
+		if !h.AsOfAt.IsZero() {
+			meta.Text = "Swept "
+			meta.At = h.AsOfAt
+			meta.Age = p.deps.AgeText(h.AsOfAt)
+		}
+		data.SubTabMeta = meta
+	}
 	data.HeadMeta = p.deps.HeadMeta(module.PageMeta{
 		Title:         "Sector HMAP",
 		Description:   "A trade hub's EVE Online market as a heatmap of sectors: the most traded items sized by ISK traded and colored by how their estimated value moved.",

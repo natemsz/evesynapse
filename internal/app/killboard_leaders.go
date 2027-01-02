@@ -476,6 +476,7 @@ type killLeadersView struct {
 	Standings    *killLeaderBoard // pilot's own ranks on the global/org/place boards
 	Boards       []killLeaderBoard
 	Updated      string
+	UpdatedAt    time.Time
 	Warming      bool
 }
 
@@ -596,6 +597,7 @@ func (app *Application) handleKillLeaders(w http.ResponseWriter, r *http.Request
 
 	if at := ranked[v.Period]; !at.IsZero() {
 		v.Updated = agoText(time.Since(at))
+		v.UpdatedAt = at
 	} else if v.ScopeKind != "character" {
 		v.Warming = true
 	}
@@ -615,6 +617,14 @@ func (app *Application) handleKillLeaders(w http.ResponseWriter, r *http.Request
 	}
 
 	data.KillLeaders = v
+	if !v.Warming && v.ScopeKind != "character" && !v.UpdatedAt.IsZero() {
+		data.SubTabMeta = &module.SubTabMeta{
+			Dot:  time.Since(v.UpdatedAt) <= 2*period.Every+15*time.Minute,
+			Text: "Updated ",
+			At:   v.UpdatedAt,
+			Age:  v.Updated,
+		}
+	}
 	title := "Killboard leaderboards"
 	if v.ScopeName != "" {
 		title = v.ScopeName + " · " + title

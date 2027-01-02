@@ -17,11 +17,14 @@
   .kb-big-row img { width: 1.6rem; height: 1.6rem; }
 }
 
-/* --- Name search: the box at the head of the bar; its list is the
-   shared suggestion dropdown (style.css). A query that resolved to
-   nothing is named in a note under the bar. --- */
-.kb-search { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
-.kb-search .searchwrap { width: 26rem; max-width: 55vw; }
+/* --- Name search: leads the bar on the left and stretches wide on
+   desktop; its list is the shared suggestion dropdown (style.css).
+   A query that resolved to nothing is named in a note under the bar. --- */
+.kb-bar { justify-content: flex-start; }
+.kb-search { display: flex; align-items: center; gap: 0.5rem; flex: 1 1 28rem; max-width: 44rem; min-width: min(100%, 16rem); }
+.kb-search .searchwrap { flex: 1 1 auto; min-width: 0; }
+.kb-search .searchwrap input { width: 100%; }
+.kb-chips { margin-left: auto; }
 .kb-search-note { margin: 0; color: var(--muted-2); }
 
 /* --- Scope pill and narrowing chips --- */
@@ -88,11 +91,12 @@
 .kb-kill:hover { background: var(--row-hover); }
 /* A live kill row takes the shared .is-live treatment (style.css). */
 .kb-kill.is-live { box-shadow: inset 3px 0 0 var(--accent); }
-/* The Live pill opens the row at the left; search and filters keep
-   the right. On a phone it closes the filters' line at the right. */
-.kb-live-pill { order: -1; margin-right: auto; align-self: center; }
+/* The fallback Live pill sits at the end of the bar when the subnav
+   drops it into the page. */
+.kb-live-fallback { align-self: center; }
 @container page (width < 45rem) {
-  .kb-live-pill { order: 0; margin-right: 0; margin-left: auto; }
+  .kb-chips { margin-left: 0; }
+  .kb-live-fallback { margin-left: auto; }
 }
 /* --- Feed header: one label per column in the site's small caps,
    on the same grid as the rows so each label sits over its

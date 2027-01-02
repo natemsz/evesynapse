@@ -63,6 +63,7 @@ type View struct {
 	Rows       []sectorheat.Tile // every shown tile, for the table and the narrow page
 	Summary    string            // "35 items, 371.3T ISK traded in 7 days, 6 shock alerts"
 	AsOf       string
+	AsOfAt     time.Time
 	HasData    bool
 	SignedIn   bool
 	WatchEmpty bool // the watchlist preset with nothing watched here
@@ -241,6 +242,7 @@ func (p *page) buildView(ctx context.Context, q map[string][]string) *View {
 	v.HasData = len(inputs) > 0 || v.Preset == "watch"
 	if !asOf.IsZero() {
 		v.AsOf = "Figures as of " + humanize.Moment(asOf)
+		v.AsOfAt = asOf
 	}
 
 	needle := strings.ToLower(v.Query)

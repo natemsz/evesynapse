@@ -25,7 +25,7 @@
 <section class="l-panel fl-now" aria-labelledby="fl-now-title">
   <div class="fl-now-head">
     <h2 id="fl-now-title"><span class="badge kill">Live</span> Running for {{.Running}}</h2>
-    <p class="fl-asof{{if .Stale}} is-stale{{end}}">{{if .Stale}}Out of date: last read {{.AsOf}}.{{else}}Updated every minute, last at {{.AsOf}}.{{end}}</p>
+    <p class="fl-asof{{if .Stale}} is-stale{{end}} l-subtab-note-fallback">{{if .Stale}}Out of date: last read {{.AsOf}}.{{else}}Updated every minute, last at {{.AsOf}}.{{end}}</p>
     <a class="btn" href="/fleets/{{.ID}}/composition">{{if .CanEdit}}Set roles and tags{{else}}See composition{{end}}</a>
   </div>
   {{with $op.InFleet}}<p class="fl-you">You are in this fleet: {{range $i, $s := .}}{{if $i}}; {{end}}{{$s}}{{end}}.</p>{{end}}

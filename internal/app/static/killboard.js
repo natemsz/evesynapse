@@ -132,7 +132,7 @@
     feed.opened(list, list.querySelectorAll("li.kb-kill"));
     return {
       url: streamURLFor(),
-      pill: document.querySelector("[data-live-pill]"),
+      pill: document.querySelectorAll("[data-live-pill]"),
       on: { kill: addKill, "kill-price": setKillPrice, stats: setStats }
     };
   });

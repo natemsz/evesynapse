@@ -325,4 +325,29 @@ func TestContractSearchSweepTelemetry(t *testing.T) {
 	if strings.Contains(body, "subtab-note") {
 		t.Error("the sweep note leaked onto the detail page")
 	}
+
+	// Abyssal Market shows a non-live sweep note in the subnav and its
+	// responsive fallback inside the results bar.
+	_, body = getAnon(t, app, "/market/abyssal/")
+	mustContain(t, "abyssal subtab note", body, `class="subtab-note"`, "Contract sweep ", "l-subtab-note-fallback")
+	if strings.Contains(body, `data-live-pill`) {
+		t.Error("abyssal market should not show a live pill")
+	}
+}
+
+func TestCharacterFrequentSyncSubTabNote(t *testing.T) {
+	now := time.Now().UTC()
+	readAt := map[string]time.Time{
+		esi.SnapProfile:  now.Add(-20 * time.Hour),
+		esi.SnapFatigue:  now.Add(-15 * time.Minute),
+		esi.SnapLocation: now.Add(-2 * time.Minute),
+		esi.SnapWallet:   now.Add(-4 * time.Minute),
+	}
+	if got := characterFrequentSyncAt(readAt); !got.Equal(readAt[esi.SnapLocation]) {
+		t.Fatalf("characterFrequentSyncAt = %v, want location %v", got, readAt[esi.SnapLocation])
+	}
+	// A character with only long-window snapshots has no frequent sync stamp.
+	if got := characterFrequentSyncAt(map[string]time.Time{esi.SnapProfile: now.Add(-time.Hour)}); !got.IsZero() {
+		t.Fatalf("long-window only characterFrequentSyncAt = %v, want zero", got)
+	}
 }

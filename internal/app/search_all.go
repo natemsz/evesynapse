@@ -70,7 +70,9 @@ func searchQuery(r *http.Request) string {
 func (app *Application) searchAll(ctx context.Context, q string, userID int64, lim searchLimits) searchSet {
 	var set searchSet
 	ownIDs := map[int64]bool{}
+	var aff *searchAffinity
 	if userID > 0 {
+		aff = app.searchAffinityFor(ctx, userID)
 		if chars, err := app.queries.ListCharactersByUser(ctx, userID); err == nil {
 			for _, ch := range chars {
 				ownIDs[ch.CharacterID] = true
@@ -78,6 +80,22 @@ func (app *Application) searchAll(ctx context.Context, q string, userID int64, l
 					set.Characters = append(set.Characters, searchHit{
 						Kind: "character", ID: ch.CharacterID, Name: ch.Name, Label: "Your character",
 					})
+				}
+			}
+			if len(set.Characters) == 0 {
+				if fm := newFuzzyNameMatcher(q); fm.active {
+					for _, ch := range chars {
+						if ch.Name == "" {
+							continue
+						}
+						lower := strings.ToLower(ch.Name)
+						if dist, ok := fm.match(lower, letterMask(lower)); ok {
+							set.Characters = append(set.Characters, searchHit{
+								Kind: "character", ID: ch.CharacterID, Name: ch.Name, Label: "Your character",
+								fuzzyDist: dist,
+							})
+						}
+					}
 				}
 			}
 			sortHitsByName(set.Characters, q)
@@ -103,23 +121,23 @@ func (app *Application) searchAll(ctx context.Context, q string, userID int64, l
 	}()
 	go func() {
 		defer wg.Done()
-		systems, systemFix = app.searchSystemTier(ctx, q, lim.systems)
+		systems, systemFix = app.searchSystemTier(ctx, q, lim.systems, aff)
 	}()
 	go func() {
 		defer wg.Done()
-		regionHits, regionFix = app.searchRegionTier(ctx, q, lim.regions)
+		regionHits, regionFix = app.searchRegionTier(ctx, q, lim.regions, aff)
 	}()
 	go func() {
 		defer wg.Done()
-		corpHits, corpGuesses = app.searchCorporationTier(ctx, q, lim.orgs)
+		corpHits, corpGuesses = app.searchCorporationTier(ctx, q, lim.orgs, aff)
 	}()
 	go func() {
 		defer wg.Done()
-		allianceHits, allianceGuesses = app.searchAllianceTier(ctx, q, lim.orgs)
+		allianceHits, allianceGuesses = app.searchAllianceTier(ctx, q, lim.orgs, aff)
 	}()
 	go func() {
 		defer wg.Done()
-		pilotHits, pilotGuesses = app.searchPilotTier(ctx, q, ownIDs, lim.pilots)
+		pilotHits, pilotGuesses = app.searchPilotTier(ctx, q, ownIDs, lim.pilots, aff)
 	}()
 	wg.Wait()
 
@@ -171,12 +189,12 @@ func (app *Application) searchItemTier(ctx context.Context, q string, limItems i
 
 // searchSystemTier is the systems tier: the local star map. A
 // system names its region and carries its security status.
-func (app *Application) searchSystemTier(ctx context.Context, q string, limSystems int) ([]searchSystem, string) {
+func (app *Application) searchSystemTier(ctx context.Context, q string, limSystems int, aff *searchAffinity) ([]searchSystem, string) {
 	if snap := app.searchSnapshot(); snap != nil {
-		out := snap.searchSystems(q, int64(limSystems))
+		out := snap.searchSystems(q, int64(limSystems), aff)
 		if len(out) == 0 && snap.vocab != nil {
 			if fix, ok := snap.vocab.correct(q); ok {
-				return snap.searchSystems(fix, int64(limSystems)), fix
+				return snap.searchSystems(fix, int64(limSystems), aff), fix
 			}
 		}
 		return out, ""
@@ -187,8 +205,15 @@ func (app *Application) searchSystemTier(ctx context.Context, q string, limSyste
 			sec, tier := secRound(row.Security)
 			out = append(out, searchSystem{
 				searchHit: searchHit{Kind: "system", ID: row.SystemID, Name: row.Name, Label: "System · " + row.RegionName,
-					Sec: sec, SecTier: tier},
+					Sec: sec, SecTier: tier, affinity: aff.systemScore(row.SystemID, row.RegionID)},
 				RegionID: row.RegionID, RegionName: row.RegionName, Security: row.Security,
+			})
+		}
+		if aff != nil && len(out) > 1 {
+			slices.SortStableFunc(out, func(a, b searchSystem) int {
+				ti, _ := nameMatchTier(a.Name, q)
+				tj, _ := nameMatchTier(b.Name, q)
+				return cmp.Or(cmp.Compare(ti, tj), cmp.Compare(b.affinity, a.affinity), cmp.Compare(a.Name, b.Name))
 			})
 		}
 	} else {
@@ -197,12 +222,12 @@ func (app *Application) searchSystemTier(ctx context.Context, q string, limSyste
 	return out, ""
 }
 
-func (app *Application) searchRegionTier(ctx context.Context, q string, limRegions int) ([]searchHit, string) {
+func (app *Application) searchRegionTier(ctx context.Context, q string, limRegions int, aff *searchAffinity) ([]searchHit, string) {
 	if snap := app.searchSnapshot(); snap != nil {
-		out := snap.searchRegions(q, int64(limRegions))
+		out := snap.searchRegions(q, int64(limRegions), aff)
 		if len(out) == 0 && snap.vocab != nil {
 			if fix, ok := snap.vocab.correct(q); ok {
-				return snap.searchRegions(fix, int64(limRegions)), fix
+				return snap.searchRegions(fix, int64(limRegions), aff), fix
 			}
 		}
 		return out, ""
@@ -210,7 +235,10 @@ func (app *Application) searchRegionTier(ctx context.Context, q string, limRegio
 	var out []searchHit
 	if rows, err := app.queries.SuggestSDERegions(ctx, db.SuggestSDERegionsParams{Q: q, Lim: int64(limRegions)}); err == nil {
 		for _, row := range rows {
-			out = append(out, searchHit{Kind: "region", ID: row.RegionID, Name: row.Name, Label: "Region"})
+			out = append(out, searchHit{Kind: "region", ID: row.RegionID, Name: row.Name, Label: "Region", affinity: aff.regionScore(row.RegionID)})
+		}
+		if aff != nil && len(out) > 1 {
+			sortHitsByName(out, q)
 		}
 	} else {
 		logging.Errorf("search: regions for %q: %v", q, err)
@@ -221,8 +249,10 @@ func (app *Application) searchRegionTier(ctx context.Context, q string, limRegio
 // searchCorporationTier and searchAllianceTier are the
 // corporations and alliances tiers: the warmed public records, so a
 // name the app knows links straight to its record page.
-func (app *Application) searchCorporationTier(ctx context.Context, q string, limOrgs int) (hits []searchHit, guesses []typingGuess) {
-	return app.searchOrgTier(ctx, q, limOrgs, "corporation", "Corporation", pageWantCorporation, app.searchIndexCorporations,
+func (app *Application) searchCorporationTier(ctx context.Context, q string, limOrgs int, aff *searchAffinity) (hits []searchHit, guesses []typingGuess) {
+	return app.searchOrgTier(ctx, q, limOrgs, "corporation", "Corporation", pageWantCorporation, aff,
+		func(q string, lim int) ([]searchHit, bool) { return app.searchIndexCorporations(q, lim, aff) },
+		func(id int64) int { return aff.corpScore(id) },
 		func(ctx context.Context, q string) ([]orgSearchRecord, error) {
 			rows, err := app.queries.SearchCorporationRecordsByName(ctx, q)
 			out := make([]orgSearchRecord, 0, len(rows))
@@ -235,8 +265,10 @@ func (app *Application) searchCorporationTier(ctx context.Context, q string, lim
 		})
 }
 
-func (app *Application) searchAllianceTier(ctx context.Context, q string, limOrgs int) (hits []searchHit, guesses []typingGuess) {
-	return app.searchOrgTier(ctx, q, limOrgs, "alliance", "Alliance", pageWantAlliance, app.searchIndexAlliances,
+func (app *Application) searchAllianceTier(ctx context.Context, q string, limOrgs int, aff *searchAffinity) (hits []searchHit, guesses []typingGuess) {
+	return app.searchOrgTier(ctx, q, limOrgs, "alliance", "Alliance", pageWantAlliance, aff,
+		func(q string, lim int) ([]searchHit, bool) { return app.searchIndexAlliances(q, lim, aff) },
+		func(id int64) int { return aff.allianceScore(id) },
 		func(ctx context.Context, q string) ([]orgSearchRecord, error) {
 			rows, err := app.queries.SearchAllianceRecordsByName(ctx, q)
 			out := make([]orgSearchRecord, 0, len(rows))
@@ -260,17 +292,49 @@ type orgSearchRecord struct {
 // in-memory index when it has landed, otherwise the SQL records,
 // matched, labeled, sorted and capped the same way. Every hit is
 // noted as a typing guess of kind want.
-func (app *Application) searchOrgTier(ctx context.Context, q string, lim int, kind, fallback string, want pageWantKind,
+func (app *Application) searchOrgTier(ctx context.Context, q string, lim int, kind, fallback string, want pageWantKind, aff *searchAffinity,
 	indexed func(q string, lim int) ([]searchHit, bool),
+	scoreOf func(int64) int,
 	records func(ctx context.Context, q string) ([]orgSearchRecord, error)) (hits []searchHit, guesses []typingGuess) {
 	if found, ok := indexed(q, lim); ok {
 		hits = found
 	} else if rows, err := records(ctx, q); err == nil {
-		for _, row := range rows {
-			if _, ok := nameMatchTier(row.name, q); !ok {
-				continue
+		collect := func(src []orgSearchRecord, fuzzy bool) {
+			var fm *fuzzyNameMatcher
+			if fuzzy {
+				fm = newFuzzyNameMatcher(q)
+				if !fm.active {
+					return
+				}
 			}
-			hits = append(hits, searchHit{Kind: kind, ID: row.id, Name: row.name, Label: orgTickerLabel(row.ticker, fallback)})
+			for _, row := range src {
+				dist := 0
+				if fuzzy {
+					lower := strings.ToLower(row.name)
+					d, ok := fm.match(lower, letterMask(lower))
+					if !ok {
+						continue
+					}
+					dist = d
+				} else if _, ok := nameMatchTier(row.name, q); !ok {
+					continue
+				}
+				hits = append(hits, searchHit{
+					Kind: kind, ID: row.id, Name: row.name, Label: orgTickerLabel(row.ticker, fallback),
+					affinity: scoreOf(row.id), fuzzyDist: dist,
+				})
+			}
+		}
+		collect(rows, false)
+		if len(hits) == 0 {
+			if tok := longestSearchWord(q); tok != "" {
+				if wide, werr := records(ctx, tok); werr == nil {
+					collect(wide, false)
+					if len(hits) == 0 {
+						collect(wide, true)
+					}
+				}
+			}
 		}
 		sortHitsByName(hits, q)
 		hits = capHits(hits, lim)
@@ -286,28 +350,58 @@ func (app *Application) searchOrgTier(ctx context.Context, q string, lim int, ki
 // searchPilotTier is the pilots tier: the warmed pilot records,
 // skipping the searcher's own characters (they answer in the
 // characters tier).
-func (app *Application) searchPilotTier(ctx context.Context, q string, ownIDs map[int64]bool, limPilots int) (hits []searchHit, guesses []typingGuess) {
-	if indexed, ok := app.searchIndexPilots(q, ownIDs, limPilots); ok {
+func (app *Application) searchPilotTier(ctx context.Context, q string, ownIDs map[int64]bool, limPilots int, aff *searchAffinity) (hits []searchHit, guesses []typingGuess) {
+	if indexed, ok := app.searchIndexPilots(q, ownIDs, limPilots, aff); ok {
 		hits = indexed
 	} else if rows, err := app.queries.SearchPilotRecordsByName(ctx, q); err == nil {
-		for _, row := range rows {
-			if ownIDs[row.CharacterID] || row.Payload == "" {
-				continue
+		collect := func(src []db.SearchPilotRecordsByNameRow, fuzzy bool) {
+			var fm *fuzzyNameMatcher
+			if fuzzy {
+				fm = newFuzzyNameMatcher(q)
+				if !fm.active {
+					return
+				}
 			}
-			var payload pilotPayload
-			if jerr := json.Unmarshal([]byte(row.Payload), &payload); jerr != nil || payload.Profile.Name == "" {
-				continue
+			for _, row := range src {
+				if ownIDs[row.CharacterID] || row.Payload == "" {
+					continue
+				}
+				var payload pilotPayload
+				if jerr := json.Unmarshal([]byte(row.Payload), &payload); jerr != nil || payload.Profile.Name == "" {
+					continue
+				}
+				dist := 0
+				if fuzzy {
+					lower := strings.ToLower(payload.Profile.Name)
+					d, ok := fm.match(lower, letterMask(lower))
+					if !ok {
+						continue
+					}
+					dist = d
+				} else if _, ok := nameMatchTier(payload.Profile.Name, q); !ok {
+					continue
+				}
+				label := "Pilot"
+				if payload.Corp.Name != "" {
+					label = payload.Corp.Name
+				}
+				hits = append(hits, searchHit{
+					Kind: "pilot", ID: row.CharacterID, Name: payload.Profile.Name, Label: label,
+					affinity:  aff.pilotScore(row.CharacterID, payload.Profile.CorporationID, payload.Profile.AllianceID),
+					fuzzyDist: dist,
+				})
 			}
-			if _, ok := nameMatchTier(payload.Profile.Name, q); !ok {
-				continue
+		}
+		collect(rows, false)
+		if len(hits) == 0 {
+			if tok := longestSearchWord(q); tok != "" {
+				if wide, werr := app.queries.SearchPilotRecordsByName(ctx, tok); werr == nil {
+					collect(wide, false)
+					if len(hits) == 0 {
+						collect(wide, true)
+					}
+				}
 			}
-			label := "Pilot"
-			if payload.Corp.Name != "" {
-				label = payload.Corp.Name
-			}
-			hits = append(hits, searchHit{
-				Kind: "pilot", ID: row.CharacterID, Name: payload.Profile.Name, Label: label,
-			})
 		}
 		sortHitsByName(hits, q)
 		hits = capHits(hits, limPilots)
@@ -327,7 +421,8 @@ func (app *Application) searchPilotTier(ctx context.Context, q string, ownIDs ma
 // again.
 func (app *Application) SuggestPeople(ctx context.Context, q string, limit int) []module.SuggestItem {
 	each := (limit + 2) / 3
-	pilots, _ := app.searchPilotTier(ctx, q, nil, each)
+	aff := app.searchAffinityFor(ctx, app.userID(ctx))
+	pilots, _ := app.searchPilotTier(ctx, q, nil, each, aff)
 	pending := false
 	if len(pilots) == 0 {
 		var found *searchHit
@@ -335,8 +430,8 @@ func (app *Application) SuggestPeople(ctx context.Context, q string, limit int) 
 			pilots = append(pilots, *found)
 		}
 	}
-	corporations, _ := app.searchCorporationTier(ctx, q, each)
-	alliances, _ := app.searchAllianceTier(ctx, q, each)
+	corporations, _ := app.searchCorporationTier(ctx, q, each, aff)
+	alliances, _ := app.searchAllianceTier(ctx, q, each, aff)
 	var out []module.SuggestItem
 	for _, kind := range []struct {
 		word string
@@ -394,6 +489,49 @@ func exactFirst(hits []searchHit, q string) {
 	slices.SortStableFunc(hits, func(a, b searchHit) int { return cmp.Compare(rank(a), rank(b)) })
 }
 
+// rankTopbarHits orders non-own-character results for the banner box:
+// exact places, then exact names, then clean matches inside the
+// user's constellation (corp mates, contacts, mail interactions, own
+// orgs, current system), then word-start/prefix matches before
+// mid-word substrings, and finally typo-corrected matches.
+func rankTopbarHits(hits []searchHit, q string) {
+	lowerQ := strings.ToLower(strings.TrimSpace(q))
+	bucket := func(h searchHit) int {
+		switch {
+		case h.fuzzyDist > 0:
+			return 5
+		case strings.EqualFold(h.Name, q) && (h.Kind == "system" || h.Kind == "region"):
+			return 0
+		case strings.EqualFold(h.Name, q):
+			return 1
+		case h.affinity > 0:
+			return 2
+		case isWordStartMatch(strings.ToLower(h.Name), lowerQ):
+			return 3
+		default:
+			return 4
+		}
+	}
+	slices.SortStableFunc(hits, func(a, b searchHit) int {
+		ba, bb := bucket(a), bucket(b)
+		if ba != bb {
+			return cmp.Compare(ba, bb)
+		}
+		if ba == 2 && a.affinity != b.affinity {
+			return cmp.Compare(b.affinity, a.affinity)
+		}
+		if ba == 5 {
+			if a.fuzzyDist != b.fuzzyDist {
+				return cmp.Compare(a.fuzzyDist, b.fuzzyDist)
+			}
+			if a.affinity != b.affinity {
+				return cmp.Compare(b.affinity, a.affinity)
+			}
+		}
+		return 0
+	})
+}
+
 // handleTopbarSearch serves GET /search.json?q=: the signed-in
 // user's characters first (they're the highest-intent match),
 // then what is named exactly as typed, then items, systems, regions,
@@ -421,7 +559,7 @@ func (app *Application) handleTopbarSearch(w http.ResponseWriter, r *http.Reques
 	hits = append(hits, set.Corporations...)
 	hits = append(hits, set.Alliances...)
 	hits = append(hits, set.Pilots...)
-	exactFirst(hits[len(set.Characters):], q)
+	rankTopbarHits(hits[len(set.Characters):], q)
 	if userID > 0 { // anonymous typing warms nothing ahead of a visit
 		app.setTypingGuesses(ctx, app.typingBox(ctx, "topbar"), set.guesses, time.Now().UTC())
 	}

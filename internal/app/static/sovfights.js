@@ -109,7 +109,7 @@
     var host = document.querySelector("[data-sov-fights][data-live]");
     return host && {
       url: "/intel/kills/stream?fights=1",
-      pill: host.querySelector("[data-live-pill]"),
+      pill: document.querySelectorAll("[data-live-pill]"),
       on: { "fight-kill": onKill, "kill-price": onPrice }
     };
   });

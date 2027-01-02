@@ -6,7 +6,7 @@
 <div class="l-page fl-page">
 <div class="l-head">
   <h2 class="l-head-title">{{.Title}}</h2>
-  <p class="l-head-sum">Who is in the fleet now, read from EVE every minute.{{if .Live}} <span class="badge kill" data-live-pill role="status" hidden>Live</span>{{end}}</p>
+  <p class="l-head-sum">Who is in the fleet now, read from EVE every minute.{{if .Live}} <span class="l-subtab-note-fallback"><span class="badge kill" data-live-pill role="status" hidden>Live</span></span>{{end}}</p>
 </div>
 <p class="visually-hidden" role="status" id="fl-live-said"></p>
 {{template "fleet-live" .}}
@@ -19,7 +19,7 @@
 {{$v := .}}
 {{if .TryURL}}<p class="fl-try-note">This is a sample fleet. Set roles and tags under Roles and tags to try the commander tools. Nothing is saved: your changes reset when you leave the page.</p>{{end}}
 {{if .Has}}
-<p class="fl-asof{{if .Stale}} is-stale{{end}}">{{if .Stale}}Out of date: last read <time datetime="{{.AsOfRaw}}" data-fl-asof>{{.AsOf}}</time>.{{else}}Last read <time datetime="{{.AsOfRaw}}" data-fl-asof>{{.AsOf}}</time>.{{end}}{{with .Running}} Running for {{.}}.{{end}}{{if .CanManage}} {{.Status}}{{end}}</p>
+<p class="fl-asof{{if .Stale}} is-stale{{end}} l-subtab-note-fallback">{{if .Stale}}Out of date: last read <time datetime="{{.AsOfRaw}}" data-fl-asof>{{.AsOf}}</time>.{{else}}Last read <time datetime="{{.AsOfRaw}}" data-fl-asof>{{.AsOf}}</time>.{{end}}{{with .Running}} Running for {{.}}.{{end}}</p>{{if and .CanManage .Status}}<p class="fl-asof">{{.Status}}</p>{{end}}
 {{if .Notes}}<ul class="fl-notes">{{range .Notes}}<li>{{.}}</li>{{end}}</ul>{{end}}
 {{with .Comp}}
 <div class="l-split l-focus">

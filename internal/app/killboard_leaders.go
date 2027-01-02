@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	json "github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
 
 	"evesynapse/internal/app/module"
@@ -408,6 +409,8 @@ func killLeaderBoards(kind string) []string {
 		return []string{"corporation", "character"}
 	case "corporation":
 		return []string{"character"}
+	case "character":
+		return []string{"ship_used", "ship_lost", "system", "corporation", "alliance", "kill"}
 	}
 	return nil
 }
@@ -463,15 +466,17 @@ type killLeadersView struct {
 	ScopeID      int64
 	ScopeName    string
 	ScopeLabel   string
-	ScopeHref    string // the scope's killboard feed
+	ScopeHref    string // the scope's killboard feed or profile
 	ClearHref    string
 	RegionPicker module.RegionPicker
 	ShowRegion   bool
 	Hidden       module.Options
-	Board        string // one board in full, "" for the overview
-	OverHref     string // back to the overview
+	Board        string           // one board in full, "" for the overview
+	OverHref     string           // back to the overview
+	Standings    *killLeaderBoard // pilot's own ranks on the global/org/place boards
 	Boards       []killLeaderBoard
 	Updated      string
+	UpdatedAt    time.Time
 	Warming      bool
 }
 
@@ -501,7 +506,7 @@ func (app *Application) handleKillLeaders(w http.ResponseWriter, r *http.Request
 	data := app.publicPage(ctx)
 	qs := r.URL.Query()
 	v := &killLeadersView{ByISK: qs.Get("rank") == "isk"}
-	for _, s := range []string{"region", "system", "ship", "alliance", "corporation"} {
+	for _, s := range []string{"region", "system", "ship", "alliance", "corporation", "character"} {
 		if n, err := strconv.ParseInt(qs.Get(s), 10, 64); err == nil && n > 0 {
 			v.ScopeKind, v.ScopeID = s, n
 			break
@@ -517,7 +522,7 @@ func (app *Application) handleKillLeaders(w http.ResponseWriter, r *http.Request
 	}
 	var periods []killLeaderPeriod
 	for _, p := range killLeaderPeriods {
-		if !p.All || !ranked[p.Key].IsZero() && v.ScopeKind != "system" && v.ScopeKind != "ship" {
+		if !p.All || v.ScopeKind == "character" || (!ranked[p.Key].IsZero() && v.ScopeKind != "system" && v.ScopeKind != "ship") {
 			periods = append(periods, p)
 		}
 	}
@@ -534,7 +539,10 @@ func (app *Application) handleKillLeaders(w http.ResponseWriter, r *http.Request
 		http.Redirect(w, r, killLeadersHref(v.Period, v.ByISK, "", 0, qs.Get("board")), http.StatusFound)
 		return
 	}
-	boards := slices.DeleteFunc(killLeaderBoards(v.ScopeKind), func(b string) bool { return b == "kill" && period.All })
+	boards := killLeaderBoards(v.ScopeKind)
+	if v.ScopeKind != "character" {
+		boards = slices.DeleteFunc(boards, func(b string) bool { return b == "kill" && period.All })
+	}
 	for _, b := range boards {
 		if qs.Get("board") == b {
 			v.Board = b
@@ -550,8 +558,15 @@ func (app *Application) handleKillLeaders(w http.ResponseWriter, r *http.Request
 	}
 	if v.ScopeKind != "" {
 		v.ScopeName = names.scopeName(v.ScopeKind, v.ScopeID)
-		v.ScopeLabel = map[string]string{"region": "Region", "system": "System", "ship": "Flying", "alliance": "Members of", "corporation": "Members of"}[v.ScopeKind]
+		v.ScopeLabel = map[string]string{"region": "Region", "system": "System", "ship": "Flying", "alliance": "Members of", "corporation": "Members of", "character": "Pilot"}[v.ScopeKind]
 		v.ScopeHref = "/intel/kills/?" + v.ScopeKind + "=" + strconv.FormatInt(v.ScopeID, 10)
+		if v.ScopeKind == "character" {
+			if app.isOwnCharacter(ctx, v.ScopeID) {
+				v.ScopeHref = "/character/?character=" + strconv.FormatInt(v.ScopeID, 10)
+			} else {
+				v.ScopeHref = "/pilot/?character=" + strconv.FormatInt(v.ScopeID, 10)
+			}
+		}
 		v.ClearHref = killLeadersHref(v.Period, v.ByISK, "", 0, "")
 	}
 	v.ShowRegion = v.ScopeKind == "" || v.ScopeKind == "region"
@@ -580,10 +595,11 @@ func (app *Application) handleKillLeaders(w http.ResponseWriter, r *http.Request
 		v.OverHref = killLeadersHref(v.Period, v.ByISK, v.ScopeKind, v.ScopeID, "")
 	}
 
-	if at := ranked[v.Period]; at.IsZero() {
-		v.Warming = true
-	} else {
+	if at := ranked[v.Period]; !at.IsZero() {
 		v.Updated = agoText(time.Since(at))
+		v.UpdatedAt = at
+	} else if v.ScopeKind != "character" {
+		v.Warming = true
 	}
 
 	cut := killLeaderCut(v.ScopeKind)
@@ -592,13 +608,23 @@ func (app *Application) handleKillLeaders(w http.ResponseWriter, r *http.Request
 	if v.Board != "" {
 		show, rows = []string{v.Board}, cut
 	}
-	if !v.Warming {
+	if v.ScopeKind == "character" {
+		app.fillPilotLeaderBoards(ctx, names, v, period, show, rows, cut, !ranked[v.Period].IsZero())
+	} else if !v.Warming {
 		for _, key := range show {
 			v.Boards = append(v.Boards, app.killLeaderBoard(ctx, names, v, key, rows, cut))
 		}
 	}
 
 	data.KillLeaders = v
+	if !v.Warming && v.ScopeKind != "character" && !v.UpdatedAt.IsZero() {
+		data.SubTabMeta = &module.SubTabMeta{
+			Dot:  time.Since(v.UpdatedAt) <= 2*period.Every+15*time.Minute,
+			Text: "Updated ",
+			At:   v.UpdatedAt,
+			Age:  v.Updated,
+		}
+	}
 	title := "Killboard leaderboards"
 	if v.ScopeName != "" {
 		title = v.ScopeName + " · " + title
@@ -648,6 +674,7 @@ func (app *Application) killLeaderBoard(ctx context.Context, names *killNames, v
 			row.Name = names.character(r.EntityID)
 			row.Img = portraitURL(r.EntityID, 64)
 			row.Href = "/intel/kills/?character=" + id(r.EntityID)
+			row.TopHref = killLeadersHref(v.Period, v.ByISK, "character", r.EntityID, "")
 		case "corporation":
 			row.Name = names.corp(r.EntityID)
 			row.Img = "https://images.evetech.net/corporations/" + id(r.EntityID) + "/logo?size=64"
@@ -733,11 +760,218 @@ func (app *Application) killLeaderRail(ctx context.Context, names *killNames, ki
 	return top
 }
 
-// killLeadersScopeHref is the leaderboard for a killboard scope: New
-// Eden's for a pilot, which has no board of its own.
+// fillPilotLeaderBoards populates one pilot's personal boards (ships
+// flown, hulls destroyed, systems, target corporations, target
+// alliances, biggest kills) from their bounded attacker index, and
+// looks up any ranked positions they hold on the stored leaderboards.
+func (app *Application) fillPilotLeaderBoards(ctx context.Context, names *killNames, v *killLeadersView, period killLeaderPeriod, show []string, rows, cut int32, hasRanked bool) {
+	now := time.Now().UTC()
+	var since time.Time
+	switch {
+	case period.All:
+		since = time.Unix(0, 0).UTC()
+	case period.Days == 0:
+		since = now.Add(-24 * time.Hour)
+	default:
+		since = now.AddDate(0, 0, -period.Days)
+	}
+	list, err := app.queries.ListPilotLeaderBoards(ctx, db.ListPilotLeaderBoardsParams{
+		CharacterID:  v.ScopeID,
+		Since:        since,
+		PaddingValue: killPaddingValue,
+		ByIsk:        v.ByISK,
+		OnlyBoard:    v.Board,
+		MaxRows:      rows,
+	})
+	if err != nil {
+		logging.Errorf("killboard leaders: pilot %d: %v", v.ScopeID, err)
+		return
+	}
+	byBoard := map[string][]db.ListPilotLeaderBoardsRow{}
+	var killIDs []int64
+	for _, r := range list {
+		byBoard[r.Board] = append(byBoard[r.Board], r)
+		if r.Board == "kill" {
+			killIDs = append(killIDs, r.EntityID)
+		}
+	}
+	kills := map[int64]db.Kill{}
+	if len(killIDs) > 0 {
+		if ks, err := app.queries.ListPublicKillsByID(ctx, killIDs); err == nil {
+			for _, k := range ks {
+				kills[k.KillmailID] = k
+			}
+		}
+	}
+	pilotTitles := map[string]killLeaderBoardDef{
+		"ship_used":   {"ship_used", "Ships flown", "kills", "ISK destroyed"},
+		"ship_lost":   {"ship_lost", "Ships destroyed", "kills", "ISK destroyed"},
+		"system":      {"system", "Top systems", "kills", "ISK destroyed"},
+		"corporation": {"corporation", "Corporations hit", "kills", "ISK destroyed"},
+		"alliance":    {"alliance", "Alliances hit", "kills", "ISK destroyed"},
+		"kill":        {"kill", "Biggest kills", "", "value"},
+	}
+	id := func(n int64) string { return strconv.FormatInt(n, 10) }
+	for _, key := range show {
+		def := pilotTitles[key]
+		b := killLeaderBoard{Key: key, Title: def.Title, Count: def.Count, ISK: def.ISK}
+		if v.Board == "" && cut > rows && len(byBoard[key]) >= int(rows) {
+			b.Href = killLeadersHref(v.Period, v.ByISK, v.ScopeKind, v.ScopeID, key)
+		}
+		for i, r := range byBoard[key] {
+			row := killLeaderRow{Rank: i + 1, ID: r.EntityID, Count: r.Kills, Solo: r.Solo, ISK: humanize.ISKCompact(r.Isk)}
+			switch key {
+			case "ship_used", "ship_lost":
+				row.Name = names.typeName(r.EntityID)
+				row.Img = "https://images.evetech.net/types/" + id(r.EntityID) + "/icon?size=64"
+				row.Href = "/intel/kills/?ship=" + id(r.EntityID)
+				row.TopHref = killLeadersHref(v.Period, v.ByISK, "ship", r.EntityID, "")
+			case "system":
+				s := names.system(r.EntityID)
+				row.Name = s.Name
+				row.SecText, row.SecTier = secRound(s.Security)
+				row.HasSec = true
+				row.Sub = names.region(s.RegionID)
+				row.Href = "/intel/kills/?system=" + id(r.EntityID)
+				row.TopHref = killLeadersHref(v.Period, v.ByISK, "system", r.EntityID, "")
+			case "corporation":
+				row.Name = names.corp(r.EntityID)
+				row.Img = "https://images.evetech.net/corporations/" + id(r.EntityID) + "/logo?size=64"
+				row.Href = "/intel/kills/?corporation=" + id(r.EntityID)
+				row.TopHref = killLeadersHref(v.Period, v.ByISK, "corporation", r.EntityID, "")
+			case "alliance":
+				row.Name = names.alliance(r.EntityID)
+				row.Img = "https://images.evetech.net/alliances/" + id(r.EntityID) + "/logo?size=64"
+				row.Href = "/intel/kills/?alliance=" + id(r.EntityID)
+				row.TopHref = killLeadersHref(v.Period, v.ByISK, "alliance", r.EntityID, "")
+			case "kill":
+				k, ok := kills[r.EntityID]
+				if !ok {
+					continue
+				}
+				kr := names.row(k)
+				row.Name = kr.ShipName
+				row.Img = "https://images.evetech.net/types/" + id(k.ShipTypeID) + "/icon?size=64"
+				row.Href = "/intel/kill/" + id(r.EntityID) + "/"
+				row.Sub = kr.VictimName
+				if kr.VictimIsStructure || row.Sub == "" {
+					row.Sub = kr.CorpName
+				}
+				row.Sub += " · " + kr.SystemName
+			}
+			if row.TopHref != "" {
+				row.TopName = row.Name
+			}
+			b.Rows = append(b.Rows, row)
+		}
+		v.Boards = append(v.Boards, b)
+	}
+
+	if !hasRanked || v.Board != "" {
+		return
+	}
+	// Build candidate (scope_kind, scope_id) keys to probe kill_leaders_pkey
+	// directly: New Eden, the pilot's corporation and alliance, and the
+	// ships, systems and regions they were active in.
+	seenScope := map[string]bool{}
+	var scopeKinds []string
+	var scopeIDs []int64
+	addScope := func(kind string, sid int64) {
+		key := kind + ":" + strconv.FormatInt(sid, 10)
+		if seenScope[key] {
+			return
+		}
+		seenScope[key] = true
+		scopeKinds = append(scopeKinds, kind)
+		scopeIDs = append(scopeIDs, sid)
+	}
+	addScope("", 0)
+	if rec, err := app.queries.GetPilotRecord(ctx, v.ScopeID); err == nil && rec.Payload != "" {
+		var p pilotPayload
+		if json.Unmarshal([]byte(rec.Payload), &p) == nil {
+			if p.Profile.CorporationID > 0 {
+				addScope("corporation", p.Profile.CorporationID)
+			}
+			if p.Profile.AllianceID > 0 {
+				addScope("alliance", p.Profile.AllianceID)
+			}
+		}
+	} else if aff, err := app.queries.GetIntelPilotAffiliation(ctx, v.ScopeID); err == nil {
+		if aff.CorporationID > 0 {
+			addScope("corporation", aff.CorporationID)
+		}
+		if aff.AllianceID > 0 {
+			addScope("alliance", aff.AllianceID)
+		}
+	}
+	for _, r := range byBoard["ship_used"] {
+		addScope("ship", r.EntityID)
+	}
+	for _, r := range byBoard["system"] {
+		addScope("system", r.EntityID)
+		if reg := names.system(r.EntityID).RegionID; reg > 0 {
+			addScope("region", reg)
+		}
+	}
+	standings, err := app.queries.ListPilotLeaderRanks(ctx, db.ListPilotLeaderRanksParams{
+		Period:      v.Period,
+		CharacterID: v.ScopeID,
+		ScopeKinds:  scopeKinds,
+		ScopeIds:    scopeIDs,
+		ByIsk:       v.ByISK,
+	})
+	if err != nil || len(standings) == 0 {
+		return
+	}
+	sb := &killLeaderBoard{Key: "standings", Title: "Leaderboard standings", Count: "kills", ISK: "ISK destroyed"}
+	for _, s := range standings {
+		rank := int(s.RankKills)
+		if v.ByISK {
+			rank = int(s.RankIsk)
+		}
+		row := killLeaderRow{
+			Rank:  rank,
+			ID:    s.ScopeID,
+			Count: s.Kills,
+			Solo:  s.Solo,
+			ISK:   humanize.ISKCompact(s.Isk),
+			Href:  killLeadersHref(v.Period, v.ByISK, s.ScopeKind, s.ScopeID, "character"),
+		}
+		switch s.ScopeKind {
+		case "":
+			row.Name = "New Eden"
+			row.Sub = "Global pilot leaderboard"
+		case "corporation":
+			row.Name = names.corp(s.ScopeID)
+			row.Img = "https://images.evetech.net/corporations/" + id(s.ScopeID) + "/logo?size=64"
+			row.Sub = "Corporation"
+		case "alliance":
+			row.Name = names.alliance(s.ScopeID)
+			row.Img = "https://images.evetech.net/alliances/" + id(s.ScopeID) + "/logo?size=64"
+			row.Sub = "Alliance"
+		case "ship":
+			row.Name = names.typeName(s.ScopeID)
+			row.Img = "https://images.evetech.net/types/" + id(s.ScopeID) + "/icon?size=64"
+			row.Sub = "Flying hull"
+		case "system":
+			sys := names.system(s.ScopeID)
+			row.Name = sys.Name
+			row.SecText, row.SecTier = secRound(sys.Security)
+			row.HasSec = true
+			row.Sub = "System · " + names.region(sys.RegionID)
+		case "region":
+			row.Name = names.region(s.ScopeID)
+			row.Sub = "Region"
+		}
+		sb.Rows = append(sb.Rows, row)
+	}
+	v.Standings = sb
+}
+
+// killLeadersScopeHref is the leaderboard for a killboard scope.
 func killLeadersScopeHref(kind string, id int64) string {
 	switch kind {
-	case "system", "region", "ship", "alliance", "corporation":
+	case "system", "region", "ship", "alliance", "corporation", "character":
 		return killLeadersHref("week", false, kind, id, "")
 	}
 	return "/intel/kills/top/"

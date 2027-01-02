@@ -101,12 +101,16 @@ type searchIndexOrg struct {
 	name   string
 	lower  string
 	ticker string
+	mask   uint64
 }
 
 type searchIndexPilot struct {
-	name     string
-	lower    string
-	corpName string
+	name       string
+	lower      string
+	corpName   string
+	corpID     int64
+	allianceID int64
+	mask       uint64
 }
 
 // searchSnapshot is one built index. The SDE slices never change
@@ -141,10 +145,12 @@ type searchRecordKey struct {
 // Deltas noted while a build runs are folded into the snapshot
 // it swaps in, so a store is never lost to a rebuild.
 type searchRecordDelta struct {
-	name     string
-	ticker   string
-	corpName string
-	drop     bool
+	name       string
+	ticker     string
+	corpName   string
+	corpID     int64
+	allianceID int64
+	drop       bool
 }
 
 func (d searchRecordDelta) applyTo(snap *searchSnapshot, key searchRecordKey) {
@@ -153,19 +159,25 @@ func (d searchRecordDelta) applyTo(snap *searchSnapshot, key searchRecordKey) {
 		if d.drop {
 			delete(snap.pilots, key.id)
 		} else {
-			snap.pilots[key.id] = searchIndexPilot{name: d.name, lower: strings.ToLower(d.name), corpName: d.corpName}
+			lower := strings.ToLower(d.name)
+			snap.pilots[key.id] = searchIndexPilot{
+				name: d.name, lower: lower, corpName: d.corpName,
+				corpID: d.corpID, allianceID: d.allianceID, mask: letterMask(lower),
+			}
 		}
 	case searchRecordCorporation:
 		if d.drop {
 			delete(snap.corps, key.id)
 		} else {
-			snap.corps[key.id] = searchIndexOrg{name: d.name, lower: strings.ToLower(d.name), ticker: d.ticker}
+			lower := strings.ToLower(d.name)
+			snap.corps[key.id] = searchIndexOrg{name: d.name, lower: lower, ticker: d.ticker, mask: letterMask(lower)}
 		}
 	case searchRecordAlliance:
 		if d.drop {
 			delete(snap.alliances, key.id)
 		} else {
-			snap.alliances[key.id] = searchIndexOrg{name: d.name, lower: strings.ToLower(d.name), ticker: d.ticker}
+			lower := strings.ToLower(d.name)
+			snap.alliances[key.id] = searchIndexOrg{name: d.name, lower: lower, ticker: d.ticker, mask: letterMask(lower)}
 		}
 	}
 }
@@ -277,18 +289,24 @@ func (app *Application) buildSearchIndex(ctx context.Context) error {
 	}
 	snap.vocab = buildSearchVocab(snap)
 	for _, row := range pilotRows {
-		if name, corpName, ok := searchPilotEntry(row.Payload); ok {
-			snap.pilots[row.CharacterID] = searchIndexPilot{name: name, lower: strings.ToLower(name), corpName: corpName}
+		if name, corpName, corpID, allianceID, ok := searchPilotEntry(row.Payload); ok {
+			lower := strings.ToLower(name)
+			snap.pilots[row.CharacterID] = searchIndexPilot{
+				name: name, lower: lower, corpName: corpName,
+				corpID: corpID, allianceID: allianceID, mask: letterMask(lower),
+			}
 		}
 	}
 	for _, row := range corpRows {
 		if name, ticker, ok := searchCorpEntry(row.Payload); ok {
-			snap.corps[row.CorporationID] = searchIndexOrg{name: name, lower: strings.ToLower(name), ticker: ticker}
+			lower := strings.ToLower(name)
+			snap.corps[row.CorporationID] = searchIndexOrg{name: name, lower: lower, ticker: ticker, mask: letterMask(lower)}
 		}
 	}
 	for _, row := range allianceRows {
 		if name, ticker, ok := searchAllianceEntry(row.Payload); ok {
-			snap.alliances[row.AllianceID] = searchIndexOrg{name: name, lower: strings.ToLower(name), ticker: ticker}
+			lower := strings.ToLower(name)
+			snap.alliances[row.AllianceID] = searchIndexOrg{name: name, lower: lower, ticker: ticker, mask: letterMask(lower)}
 		}
 	}
 
@@ -324,12 +342,12 @@ func (app *Application) invalidateSearchIndexSDE() {
 // searchPilotEntry reads a stored pilot record's search fields
 // with the same rules the SQL search path applies: an undecodable
 // payload or an empty profile name is not a search entry.
-func searchPilotEntry(payload string) (name, corpName string, ok bool) {
+func searchPilotEntry(payload string) (name, corpName string, corpID, allianceID int64, ok bool) {
 	var p pilotPayload
 	if err := json.Unmarshal([]byte(payload), &p); err != nil || p.Profile.Name == "" {
-		return "", "", false
+		return "", "", 0, 0, false
 	}
-	return p.Profile.Name, p.Corp.Name, true
+	return p.Profile.Name, p.Corp.Name, p.Profile.CorporationID, p.Profile.AllianceID, true
 }
 
 func searchCorpEntry(payload string) (name, ticker string, ok bool) {
@@ -375,8 +393,8 @@ func (app *Application) noteSearchRecord(key searchRecordKey, delta searchRecord
 func (app *Application) noteSearchPilotRecord(id int64, state, payload string) {
 	delta := searchRecordDelta{drop: true}
 	if state == pilotStateReady && payload != "" {
-		if name, corpName, ok := searchPilotEntry(payload); ok {
-			delta = searchRecordDelta{name: name, corpName: corpName}
+		if name, corpName, corpID, allianceID, ok := searchPilotEntry(payload); ok {
+			delta = searchRecordDelta{name: name, corpName: corpName, corpID: corpID, allianceID: allianceID}
 			app.noteEntity(id, entityDirectoryEntry{ID: id, Name: name, Kind: "pilot"}, false)
 		} else {
 			app.noteEntity(id, entityDirectoryEntry{}, true)
@@ -459,7 +477,7 @@ func (snap *searchSnapshot) suggestTypes(q, pool string, limit int64) []suggestI
 	}
 	var matches []match
 	for _, e := range snap.types {
-		if !strings.Contains(e.lower, lowerQ) || !e.inPool(pool) {
+		if !e.inPool(pool) || (!strings.Contains(e.lower, lowerQ) && !multiWordPrefixMatch(e.lower, lowerQ)) {
 			continue
 		}
 		tier := 1
@@ -484,25 +502,23 @@ func (snap *searchSnapshot) suggestTypes(q, pool string, limit int64) []suggestI
 	return out
 }
 
-func (snap *searchSnapshot) searchSystems(q string, lim int64) []searchSystem {
+func (snap *searchSnapshot) searchSystems(q string, lim int64, aff *searchAffinity) []searchSystem {
 	lowerQ := strings.ToLower(q)
 	type match struct {
-		e    searchIndexSystem
-		tier int
+		e        searchIndexSystem
+		tier     int
+		affinity int
 	}
 	var matches []match
 	for _, e := range snap.systems {
-		if !strings.Contains(e.lower, lowerQ) {
+		tier, ok := nameMatchTier(e.lower, lowerQ)
+		if !ok {
 			continue
 		}
-		tier := 1
-		if strings.HasPrefix(e.lower, lowerQ) {
-			tier = 0
-		}
-		matches = append(matches, match{e: e, tier: tier})
+		matches = append(matches, match{e: e, tier: tier, affinity: aff.systemScore(e.id, e.regionID)})
 	}
 	slices.SortStableFunc(matches, func(a, b match) int {
-		return cmp.Or(cmp.Compare(a.tier, b.tier), cmp.Compare(a.e.name, b.e.name))
+		return cmp.Or(cmp.Compare(a.tier, b.tier), cmp.Compare(b.affinity, a.affinity), cmp.Compare(a.e.name, b.e.name))
 	})
 	out := []searchSystem{}
 	for _, m := range matches {
@@ -512,39 +528,37 @@ func (snap *searchSnapshot) searchSystems(q string, lim int64) []searchSystem {
 		sec, tier := secRound(m.e.security)
 		out = append(out, searchSystem{
 			searchHit: searchHit{Kind: "system", ID: m.e.id, Name: m.e.name, Label: "System · " + m.e.regionName,
-				Sec: sec, SecTier: tier},
+				Sec: sec, SecTier: tier, affinity: m.affinity},
 			RegionID: m.e.regionID, RegionName: m.e.regionName, Security: m.e.security,
 		})
 	}
 	return out
 }
 
-func (snap *searchSnapshot) searchRegions(q string, lim int64) []searchHit {
+func (snap *searchSnapshot) searchRegions(q string, lim int64, aff *searchAffinity) []searchHit {
 	lowerQ := strings.ToLower(q)
 	type match struct {
-		e    searchIndexRegion
-		tier int
+		e        searchIndexRegion
+		tier     int
+		affinity int
 	}
 	var matches []match
 	for _, e := range snap.regions {
-		if !strings.Contains(e.lower, lowerQ) {
+		tier, ok := nameMatchTier(e.lower, lowerQ)
+		if !ok {
 			continue
 		}
-		tier := 1
-		if strings.HasPrefix(e.lower, lowerQ) {
-			tier = 0
-		}
-		matches = append(matches, match{e: e, tier: tier})
+		matches = append(matches, match{e: e, tier: tier, affinity: aff.regionScore(e.id)})
 	}
 	slices.SortStableFunc(matches, func(a, b match) int {
-		return cmp.Or(cmp.Compare(a.tier, b.tier), cmp.Compare(a.e.name, b.e.name))
+		return cmp.Or(cmp.Compare(a.tier, b.tier), cmp.Compare(b.affinity, a.affinity), cmp.Compare(a.e.name, b.e.name))
 	})
 	out := []searchHit{}
 	for _, m := range matches {
 		if int64(len(out)) >= lim {
 			break
 		}
-		out = append(out, searchHit{Kind: "region", ID: m.e.id, Name: m.e.name, Label: "Region"})
+		out = append(out, searchHit{Kind: "region", ID: m.e.id, Name: m.e.name, Label: "Region", affinity: m.affinity})
 	}
 	return out
 }
@@ -553,19 +567,22 @@ func (snap *searchSnapshot) searchRegions(q string, lim int64) []searchHit {
 // snapshot's corporation or alliance entries under the index lock.
 // ok is false when no snapshot exists, telling the caller to serve
 // the SQL path.
-func (app *Application) searchIndexCorporations(q string, lim int) (hits []searchHit, ok bool) {
-	return app.searchIndexOrgs(func(s *searchSnapshot) map[int64]searchIndexOrg { return s.corps }, "corporation", "Corporation", q, lim)
+func (app *Application) searchIndexCorporations(q string, lim int, aff *searchAffinity) (hits []searchHit, ok bool) {
+	return app.searchIndexOrgs(func(s *searchSnapshot) map[int64]searchIndexOrg { return s.corps }, "corporation", "Corporation", q, lim,
+		func(id int64) int { return aff.corpScore(id) })
 }
 
-func (app *Application) searchIndexAlliances(q string, lim int) (hits []searchHit, ok bool) {
-	return app.searchIndexOrgs(func(s *searchSnapshot) map[int64]searchIndexOrg { return s.alliances }, "alliance", "Alliance", q, lim)
+func (app *Application) searchIndexAlliances(q string, lim int, aff *searchAffinity) (hits []searchHit, ok bool) {
+	return app.searchIndexOrgs(func(s *searchSnapshot) map[int64]searchIndexOrg { return s.alliances }, "alliance", "Alliance", q, lim,
+		func(id int64) int { return aff.allianceScore(id) })
 }
 
 // searchIndexOrgs is the shared corporation and alliance snapshot
-// search: matching entries in id order, then the SQL path's name
-// sort and cap. Hits are labeled with the ticker, or with
-// fallback when there is none.
-func (app *Application) searchIndexOrgs(orgs func(*searchSnapshot) map[int64]searchIndexOrg, kind, fallback, q string, lim int) (hits []searchHit, ok bool) {
+// search: exact/prefix/multi-word matches first, then bounded typo
+// tolerance when none matched, ranked by match tier, affinity, and
+// name. Hits are labeled with the ticker, or with fallback when there
+// is none.
+func (app *Application) searchIndexOrgs(orgs func(*searchSnapshot) map[int64]searchIndexOrg, kind, fallback, q string, lim int, scoreOf func(int64) int) (hits []searchHit, ok bool) {
 	idx := &app.searchIdx
 	idx.mu.RLock()
 	snap := idx.snap
@@ -574,19 +591,33 @@ func (app *Application) searchIndexOrgs(orgs func(*searchSnapshot) map[int64]sea
 		return nil, false
 	}
 	type found struct {
-		id int64
-		e  searchIndexOrg
+		id   int64
+		e    searchIndexOrg
+		dist int
 	}
 	var founds []found
-	for id, e := range orgs(snap) {
+	entries := orgs(snap)
+	for id, e := range entries {
 		if _, ok := nameMatchTier(e.name, q); ok {
 			founds = append(founds, found{id: id, e: e})
+		}
+	}
+	if len(founds) == 0 {
+		if fm := newFuzzyNameMatcher(q); fm.active {
+			for id, e := range entries {
+				if dist, ok := fm.match(e.lower, e.mask); ok {
+					founds = append(founds, found{id: id, e: e, dist: dist})
+				}
+			}
 		}
 	}
 	idx.mu.RUnlock()
 	slices.SortFunc(founds, func(a, b found) int { return cmp.Compare(a.id, b.id) })
 	for _, f := range founds {
-		hits = append(hits, searchHit{Kind: kind, ID: f.id, Name: f.e.name, Label: orgTickerLabel(f.e.ticker, fallback)})
+		hits = append(hits, searchHit{
+			Kind: kind, ID: f.id, Name: f.e.name, Label: orgTickerLabel(f.e.ticker, fallback),
+			affinity: scoreOf(f.id), fuzzyDist: f.dist,
+		})
 	}
 	sortHitsByName(hits, q)
 	return capHits(hits, lim), true
@@ -601,7 +632,7 @@ func orgTickerLabel(ticker, fallback string) string {
 	return "[" + ticker + "]"
 }
 
-func (app *Application) searchIndexPilots(q string, ownIDs map[int64]bool, lim int) (hits []searchHit, ok bool) {
+func (app *Application) searchIndexPilots(q string, ownIDs map[int64]bool, lim int, aff *searchAffinity) (hits []searchHit, ok bool) {
 	idx := &app.searchIdx
 	idx.mu.RLock()
 	snap := idx.snap
@@ -610,8 +641,9 @@ func (app *Application) searchIndexPilots(q string, ownIDs map[int64]bool, lim i
 		return nil, false
 	}
 	type found struct {
-		id int64
-		e  searchIndexPilot
+		id   int64
+		e    searchIndexPilot
+		dist int
 	}
 	var founds []found
 	for id, e := range snap.pilots {
@@ -622,6 +654,18 @@ func (app *Application) searchIndexPilots(q string, ownIDs map[int64]bool, lim i
 			founds = append(founds, found{id: id, e: e})
 		}
 	}
+	if len(founds) == 0 {
+		if fm := newFuzzyNameMatcher(q); fm.active {
+			for id, e := range snap.pilots {
+				if ownIDs[id] {
+					continue
+				}
+				if dist, ok := fm.match(e.lower, e.mask); ok {
+					founds = append(founds, found{id: id, e: e, dist: dist})
+				}
+			}
+		}
+	}
 	idx.mu.RUnlock()
 	slices.SortFunc(founds, func(a, b found) int { return cmp.Compare(a.id, b.id) })
 	for _, f := range founds {
@@ -629,7 +673,10 @@ func (app *Application) searchIndexPilots(q string, ownIDs map[int64]bool, lim i
 		if f.e.corpName != "" {
 			label = f.e.corpName
 		}
-		hits = append(hits, searchHit{Kind: "pilot", ID: f.id, Name: f.e.name, Label: label})
+		hits = append(hits, searchHit{
+			Kind: "pilot", ID: f.id, Name: f.e.name, Label: label,
+			affinity: aff.pilotScore(f.id, f.e.corpID, f.e.allianceID), fuzzyDist: f.dist,
+		})
 	}
 	sortHitsByName(hits, q)
 	return capHits(hits, lim), true

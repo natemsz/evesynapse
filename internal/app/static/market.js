@@ -625,7 +625,7 @@
     return root && {
       url: "/market/stream?region=" + encodeURIComponent(root.getAttribute("data-region-id")) +
         "&type=" + encodeURIComponent(root.getAttribute("data-type-id")),
-      pill: document.querySelector("#mkt-order-book [data-live-pill]"),
+      pill: document.querySelectorAll("[data-live-pill]"),
       on: { book: applyBookEvent }
     };
   });

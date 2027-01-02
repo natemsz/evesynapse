@@ -55,6 +55,10 @@ type battlesView struct {
 	// Queue is the account's game logs waiting to be read and read
 	// in the last hour (battle_queue.go).
 	Queue battleQueueView
+	// Scope narrows the list to fights that include one pilot (?character=).
+	ScopeName  string
+	ScopeChips []module.NavLink
+	ClearHref  string
 }
 
 type battlePilot struct {
@@ -400,9 +404,25 @@ func (app *Application) handleBattles(w http.ResponseWriter, r *http.Request) {
 			v.Pilots = append(v.Pilots, battlePilot{ID: c.CharacterID, Name: c.Name, Selected: c.CharacterID == active})
 		}
 	}
+	var (
+		fights []db.BattleFight
+		err    error
+	)
+	title := "Fight Analysis"
+	if cid, perr := strconv.ParseInt(r.URL.Query().Get("character"), 10, 64); perr == nil && cid > 0 {
+		display, raw, _ := app.pilotFilterName(ctx, cid)
+		v.ScopeName = display
+		v.ClearHref = "/intel/fights/"
+		v.ScopeChips = []module.NavLink{{Label: "Pilot: " + display, Href: "/intel/fights/"}}
+		title = display + " · " + title
+		fights, err = app.queries.ListBattleFightsByUserForCharacter(ctx, db.ListBattleFightsByUserForCharacterParams{
+			UserID: userID, CharacterID: cid, PilotName: raw,
+		})
+	} else {
+		fights, err = app.queries.ListBattleFightsByUser(ctx, userID)
+	}
 	data.Battles = v
-	data.HeadMeta = app.HeadMeta(module.PageMeta{Title: "Fight Analysis", CanonicalPath: "/intel/fights/"})
-	fights, err := app.queries.ListBattleFightsByUser(ctx, userID)
+	data.HeadMeta = app.HeadMeta(module.PageMeta{Title: title, CanonicalPath: "/intel/fights/"})
 	if err != nil {
 		logging.Errorf("fight analyses: list for user %d: %v", userID, err)
 		data.Error = "Could not load your fights; check the server log."

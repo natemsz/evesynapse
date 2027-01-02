@@ -607,6 +607,7 @@ type fleetLiveView struct {
 	Live        bool // the page holds the fleet's stream open until the fleet closes
 	AsOf        string
 	AsOfRaw     string
+	AsOfAt      time.Time
 	Status      string
 	Notes       []string
 	Comp        *fleetComposition
@@ -1175,8 +1176,9 @@ func (app *Application) fleetLiveFor(ctx context.Context, op db.Op, v fleetViewe
 	}
 	comp := live.comp
 	view.Has = true
-	view.AsOf = live.row.ComputedAt.UTC().Format("15:04") + " EVE"
-	view.AsOfRaw = live.row.ComputedAt.UTC().Format(time.RFC3339)
+	view.AsOfAt = live.row.ComputedAt.UTC()
+	view.AsOf = view.AsOfAt.Format("15:04") + " EVE"
+	view.AsOfRaw = view.AsOfAt.Format(time.RFC3339)
 	view.Stale = now.Sub(live.row.ComputedAt) > fleetLiveStaleAfter
 	view.Running = fleetRunningText(now.Sub(op.StartsAt))
 	view.Structure = fleetStructure(comp, live.sight, view.CanEdit)
@@ -1326,7 +1328,28 @@ func (app *Application) handleFleetComposition(w http.ResponseWriter, r *http.Re
 		return
 	}
 	w.Header().Set("X-Robots-Tag", "noindex")
-	data := pageData{ShellData: app.PublicShell(ctx), FleetLive: app.fleetLiveFor(ctx, op, v, a, live, fleetListQueryOf(r), time.Now())}
+	fl := app.fleetLiveFor(ctx, op, v, a, live, fleetListQueryOf(r), time.Now())
+	data := pageData{ShellData: app.PublicShell(ctx), FleetLive: fl}
+	if fl != nil && (fl.Live || fl.Has) {
+		meta := &module.SubTabMeta{
+			Live: fl.Live,
+			Dot:  !fl.Live && fl.Has && !fl.Stale,
+		}
+		if fl.Has {
+			if fl.Stale {
+				meta.Text = "Out of date · last read "
+			} else {
+				meta.Text = "Last read "
+			}
+			meta.At = fl.AsOfAt
+			meta.Age = fl.AsOf
+			meta.TimeHook = "fl-asof"
+			if fl.Running != "" {
+				meta.Tail = " · running " + fl.Running
+			}
+		}
+		data.SubTabMeta = meta
+	}
 	// A pilot let in only by being in the fleet has no Overview to go to.
 	_, _, _, srp := app.seesFleetSRP(ctx, op, v)
 	data.SectionSubTabs = fleetTabs(op.ID, a.View, true, srp, app.fleetReportTab(ctx, op, v, time.Now()), "composition")

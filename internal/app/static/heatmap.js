@@ -136,7 +136,7 @@
     var root = document.querySelector("[data-hm-live]");
     return root && {
       url: "/market/stream/heat?region=" + encodeURIComponent(root.getAttribute("data-region-id") || ""),
-      pill: root.querySelector("[data-live-pill]"),
+      pill: document.querySelectorAll("[data-live-pill]"),
       on: { sweep: refresh }
     };
   }, function () {

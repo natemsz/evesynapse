@@ -264,6 +264,31 @@ WHERE channel_id = ANY(sqlc.arg(channel_ids)::bigint[])
 ORDER BY seen_at DESC, id DESC
 LIMIT sqlc.arg(max_rows)::int;
 
+-- Same feed narrowed to reports that include one pilot: authored by
+-- them, naming them in text or pilot list, or carrying a local scan
+-- with their character id.
+-- name: ListIntelReportsAcrossChannelsForPilot :many
+SELECT id, channel_id, system_id, author_user_id, reporter, text, pilots, hostiles, clear, scan_id, source, seen_at, created_at, kind, analysis, group_id
+FROM intel_reports
+WHERE channel_id = ANY(sqlc.arg(channel_ids)::bigint[])
+  AND (cardinality(sqlc.arg(system_ids)::bigint[]) = 0 OR system_id = ANY(sqlc.arg(system_ids)::bigint[]))
+  AND id > sqlc.arg(after_id)::bigint
+  AND (seen_at, id) < (sqlc.arg(before_at)::timestamptz, sqlc.arg(before_id)::bigint)
+  AND (
+    author_character_id = sqlc.arg(character_id)::bigint
+    OR (sqlc.arg(name_pattern)::text <> '' AND (
+      text ILIKE '%' || sqlc.arg(name_pattern)::text || '%' ESCAPE '\'
+      OR pilots ILIKE '%' || sqlc.arg(name_pattern)::text || '%' ESCAPE '\'
+    ))
+    OR (scan_id <> '' AND EXISTS (
+      SELECT 1 FROM scans s
+      WHERE s.id = intel_reports.scan_id AND s.kind = 'local'
+        AND s.result::jsonb -> 'local' -> 'pilots' @> jsonb_build_array(jsonb_build_object('id', sqlc.arg(character_id)::bigint))
+    ))
+  )
+ORDER BY seen_at DESC, id DESC
+LIMIT sqlc.arg(max_rows)::int;
+
 -- The systems the newest reports across some channels are about,
 -- the most reported first.
 -- name: ListIntelFeedSystems :many
@@ -566,6 +591,40 @@ FROM (
     AND (cardinality(sqlc.arg(system_ids)::bigint[]) = 0 OR system_id = ANY(sqlc.arg(system_ids)::bigint[]))
     AND latest_at >= sqlc.arg(since)::timestamptz
   ORDER BY thread_id, latest_at DESC
+) t
+ORDER BY t.latest_at DESC
+LIMIT sqlc.arg(max_rows);
+
+-- Recent threads narrowed to groups that have a report including one
+-- pilot (as author, in text or pilot list, or in a local scan).
+-- name: ListRecentThreadsForPilot :many
+SELECT t.thread_id, t.channel_id, t.system_id, t.latest_at, t.composite,
+  (SELECT count(DISTINCT g.system_id) FROM intel_group_composites g WHERE g.thread_id = t.thread_id) AS systems,
+  (SELECT g.system_id FROM intel_group_composites g WHERE g.thread_id = t.thread_id ORDER BY g.latest_at DESC LIMIT 1)::bigint AS last_system_id
+FROM (
+  SELECT DISTINCT ON (c.thread_id) c.thread_id, c.channel_id, c.system_id, c.latest_at, c.composite
+  FROM intel_group_composites c
+  WHERE c.channel_id = ANY(sqlc.arg(channel_ids)::bigint[]) AND c.thread_id > 0
+    AND (cardinality(sqlc.arg(system_ids)::bigint[]) = 0 OR c.system_id = ANY(sqlc.arg(system_ids)::bigint[]))
+    AND c.latest_at >= sqlc.arg(since)::timestamptz
+    AND EXISTS (
+      SELECT 1 FROM intel_reports r
+      WHERE r.group_id = c.group_id
+        AND r.channel_id = c.channel_id
+        AND (
+          r.author_character_id = sqlc.arg(character_id)::bigint
+          OR (sqlc.arg(name_pattern)::text <> '' AND (
+            r.text ILIKE '%' || sqlc.arg(name_pattern)::text || '%' ESCAPE '\'
+            OR r.pilots ILIKE '%' || sqlc.arg(name_pattern)::text || '%' ESCAPE '\'
+          ))
+          OR (r.scan_id <> '' AND EXISTS (
+            SELECT 1 FROM scans s
+            WHERE s.id = r.scan_id AND s.kind = 'local'
+              AND s.result::jsonb -> 'local' -> 'pilots' @> jsonb_build_array(jsonb_build_object('id', sqlc.arg(character_id)::bigint))
+          ))
+        )
+    )
+  ORDER BY c.thread_id, c.latest_at DESC
 ) t
 ORDER BY t.latest_at DESC
 LIMIT sqlc.arg(max_rows);

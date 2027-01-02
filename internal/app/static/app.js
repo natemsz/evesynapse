@@ -663,15 +663,35 @@
     // (the sub-nav's group strip) measures exactly its content, and
     // whole-pixel rounding would fold a tab that fits. The half
     // pixel absorbs what rounding is left in the layout itself.
-    var avail = strip.getBoundingClientRect().width -
+    var rawAvail = strip.getBoundingClientRect().width -
       (parseFloat(cs.borderLeftWidth) || 0) - (parseFloat(cs.borderRightWidth) || 0) -
       (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) + 0.5;
-    // Anything else sharing the row (the sub-row's note) keeps
-    // its room; only what is left is the tabs' to fit into.
+    var avail = rawAvail;
+    // Measure tabs first so we know if the sub-row's status note fits
+    // beside all of them; if not, drop the note into the page body
+    // (.subnav-note-fallback) before folding navigation tabs into More.
+    var totalTabs = 0;
+    for (i = 0; i < st.tabs.length; i++) {
+      if (st.tabs[i].parentNode === strip) st.widths[i] = st.tabs[i].getBoundingClientRect().width;
+      totalTabs += st.widths[i] + (i ? gap : 0);
+    }
+    var subtabNote = strip.querySelector(":scope > .subtab-note");
+    if (subtabNote) {
+      var shell = strip.closest && strip.closest(".page-shell");
+      var noteRect = subtabNote.getBoundingClientRect();
+      if (noteRect.width > 0) st.noteWidth = noteRect.width;
+      if (shell && st.noteWidth > 0) {
+        var fitsNote = totalTabs + st.noteWidth + gap + 16 <= rawAvail;
+        shell.classList.toggle("subnav-note-fallback", !fitsNote);
+      }
+    }
+    // Anything else sharing the row (the sub-row's note, when visible)
+    // keeps its room; only what is left is the tabs' to fit into.
     for (var c = 0; c < strip.children.length; c++) {
       var child = strip.children[c];
       if (child === st.wrap || child.tagName === "A" || child.hidden) continue;
-      avail -= child.getBoundingClientRect().width + gap;
+      var cw = child.getBoundingClientRect().width;
+      if (cw > 0) avail -= cw + gap;
     }
     // The sub-nav's group strip sits at its natural width beside the
     // page strip, so its own width says nothing about the room it
@@ -748,6 +768,8 @@
   }
 
   function initTabOverflow(root) {
+    var shell = document.querySelector(".page-shell");
+    if (shell) shell.classList.remove("subnav-note-fallback");
     var strips = root.querySelectorAll(".section-tabs, .section-subtabs");
     for (var i = 0; i < strips.length; i++) {
       var strip = strips[i];
@@ -787,6 +809,8 @@
       if (window.ResizeObserver) {
         st.ro = new window.ResizeObserver(queueTabLayouts);
         st.ro.observe(strip);
+        var noteEl = strip.querySelector(":scope > .subtab-note");
+        if (noteEl) st.ro.observe(noteEl);
       }
       layoutTabStrip(st);
     }
@@ -7796,11 +7820,19 @@
 
   // Streams and polled feeds announce a change once, even on repeated errors.
   var states = { pending: "Checking", live: "Live", retry: "Reconnecting", down: "Offline", stale: "Stale" };
-  function pill(el, state) {
+  function pillOne(el, state) {
     if (!el || el.getAttribute("data-state") === state) return;
     el.hidden = false;
     el.setAttribute("data-state", state);
     el.textContent = states[state];
+  }
+  function pill(el, state) {
+    if (!el) return;
+    if (typeof el.length === "number" && !el.tagName) {
+      for (var i = 0; i < el.length; i++) pillOne(el[i], state);
+      return;
+    }
+    pillOne(el, state);
   }
 
   // stream opens an EventSource and drives a pill from it. handlers
@@ -8053,7 +8085,7 @@
     if (!a || a.target || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     var to = new URL(a.href), view = "";
     try { view = sessionStorage.getItem("evesynapse-workbench-view") || ""; } catch (err) { /* private mode */ }
-    if (!view || to.searchParams.has("channel") || to.searchParams.has("system")) return;
+    if (!view || to.searchParams.has("channel") || to.searchParams.has("system") || to.searchParams.has("character")) return;
     new URLSearchParams(view).forEach(function (v, k) { to.searchParams.append(k, v); });
     var bare = a.getAttribute("href");
     a.setAttribute("href", to.pathname + to.search + to.hash);

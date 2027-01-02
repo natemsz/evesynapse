@@ -233,6 +233,10 @@
   color: var(--muted);
   font-size: var(--fs-xs);
 }
+.mkt-explorer-live {
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+}
 .mkt-explorer-head [data-sheet-open][hidden] {
   display: none;
 }

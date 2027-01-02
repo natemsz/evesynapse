@@ -340,6 +340,207 @@ func (q *Queries) ListKillLeadersState(ctx context.Context) ([]KillLeadersState,
 	return items, nil
 }
 
+const listPilotLeaderBoards = `-- name: ListPilotLeaderBoards :many
+WITH mine AS MATERIALIZED (
+    SELECT k.killmail_id, k.system_id, k.region_id, k.ship_type_id,
+           k.victim_corporation_id, k.victim_alliance_id,
+           k.solo, COALESCE(k.value_ours, 0)::double precision AS isk,
+           a.ship_type_id AS flown_ship_type_id
+    FROM (
+        SELECT DISTINCT ON (a.killmail_id) a.killmail_id, a.ship_type_id
+        FROM kill_attackers a
+        WHERE a.character_id = $2::bigint AND a.character_id > 0
+        ORDER BY a.killmail_id DESC
+        LIMIT 2000
+    ) a
+    JOIN kills k ON k.killmail_id = a.killmail_id
+    WHERE k.public AND NOT k.npc
+      AND k.victim_character_id <> $2::bigint
+      AND k.killmail_time >= $3::timestamptz
+      AND COALESCE(k.value_ours, 0) >= $4::double precision
+),
+grouped AS (
+    SELECT 'ship_used'::text AS board, flown_ship_type_id AS entity_id,
+           count(*)::bigint AS kills, (count(*) FILTER (WHERE solo))::bigint AS solo,
+           COALESCE(sum(isk), 0)::double precision AS isk
+    FROM mine
+    WHERE flown_ship_type_id > 0 AND flown_ship_type_id NOT IN (670, 33328)
+    GROUP BY flown_ship_type_id
+    UNION ALL
+    SELECT 'ship_lost'::text, ship_type_id,
+           count(*)::bigint, (count(*) FILTER (WHERE solo))::bigint,
+           COALESCE(sum(isk), 0)::double precision
+    FROM mine
+    WHERE ship_type_id > 0
+    GROUP BY ship_type_id
+    UNION ALL
+    SELECT 'system'::text, system_id,
+           count(*)::bigint, (count(*) FILTER (WHERE solo))::bigint,
+           COALESCE(sum(isk), 0)::double precision
+    FROM mine
+    WHERE system_id > 0
+    GROUP BY system_id
+    UNION ALL
+    SELECT 'corporation'::text, victim_corporation_id,
+           count(*)::bigint, (count(*) FILTER (WHERE solo))::bigint,
+           COALESCE(sum(isk), 0)::double precision
+    FROM mine
+    WHERE victim_corporation_id > 0 AND victim_corporation_id NOT BETWEEN 1000000 AND 1999999
+    GROUP BY victim_corporation_id
+    UNION ALL
+    SELECT 'alliance'::text, victim_alliance_id,
+           count(*)::bigint, (count(*) FILTER (WHERE solo))::bigint,
+           COALESCE(sum(isk), 0)::double precision
+    FROM mine
+    WHERE victim_alliance_id > 0
+    GROUP BY victim_alliance_id
+    UNION ALL
+    SELECT 'kill'::text, killmail_id, 1::bigint,
+           (CASE WHEN solo THEN 1 ELSE 0 END)::bigint, isk
+    FROM mine
+),
+ranked AS (
+    SELECT board, entity_id, kills, solo, isk,
+           row_number() OVER (
+               PARTITION BY board
+               ORDER BY CASE WHEN board = 'kill' OR $5::boolean THEN isk ELSE kills::double precision END DESC,
+                        CASE WHEN board = 'kill' OR $5::boolean THEN kills::double precision ELSE isk END DESC,
+                        entity_id
+           )::integer AS rn
+    FROM grouped
+    WHERE $6::text = '' OR board = $6::text
+)
+SELECT board, entity_id, kills, solo, isk, rn
+FROM ranked
+WHERE rn <= $1::integer
+ORDER BY board, rn
+`
+
+type ListPilotLeaderBoardsParams struct {
+	MaxRows      int32     `json:"max_rows"`
+	CharacterID  int64     `json:"character_id"`
+	Since        time.Time `json:"since"`
+	PaddingValue float64   `json:"padding_value"`
+	ByIsk        bool      `json:"by_isk"`
+	OnlyBoard    string    `json:"only_board"`
+}
+
+type ListPilotLeaderBoardsRow struct {
+	Board    string  `json:"board"`
+	EntityID int64   `json:"entity_id"`
+	Kills    int64   `json:"kills"`
+	Solo     int64   `json:"solo"`
+	Isk      float64 `json:"isk"`
+	Rn       int32   `json:"rn"`
+}
+
+// One pilot's personal leaderboards for a period: ships flown, hulls
+// destroyed, systems, target corporations, target alliances and biggest
+// kills. Walks only kill_attackers_char_idx for that pilot (capped at
+// 2000 newest attacker rows) so a pilot with no kills scans nothing and
+// a high-volume pilot stays bounded.
+func (q *Queries) ListPilotLeaderBoards(ctx context.Context, arg ListPilotLeaderBoardsParams) ([]ListPilotLeaderBoardsRow, error) {
+	rows, err := q.db.Query(ctx, listPilotLeaderBoards,
+		arg.MaxRows,
+		arg.CharacterID,
+		arg.Since,
+		arg.PaddingValue,
+		arg.ByIsk,
+		arg.OnlyBoard,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPilotLeaderBoardsRow
+	for rows.Next() {
+		var i ListPilotLeaderBoardsRow
+		if err := rows.Scan(
+			&i.Board,
+			&i.EntityID,
+			&i.Kills,
+			&i.Solo,
+			&i.Isk,
+			&i.Rn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPilotLeaderRanks = `-- name: ListPilotLeaderRanks :many
+SELECT k.scope_kind, k.scope_id, k.kills, k.solo, k.isk, k.rank_kills, k.rank_isk
+FROM unnest($1::text[]) WITH ORDINALITY AS sk(scope_kind, ord)
+JOIN unnest($2::bigint[]) WITH ORDINALITY AS si(scope_id, ord) ON si.ord = sk.ord
+JOIN kill_leaders k
+  ON k.period = $3::text
+ AND k.scope_kind = sk.scope_kind
+ AND k.scope_id = si.scope_id
+ AND k.board = 'character'
+ AND k.entity_id = $4::bigint
+ORDER BY (CASE WHEN $5::boolean THEN k.rank_isk ELSE k.rank_kills END), k.scope_kind, k.scope_id
+`
+
+type ListPilotLeaderRanksParams struct {
+	ScopeKinds  []string `json:"scope_kinds"`
+	ScopeIds    []int64  `json:"scope_ids"`
+	Period      string   `json:"period"`
+	CharacterID int64    `json:"character_id"`
+	ByIsk       bool     `json:"by_isk"`
+}
+
+type ListPilotLeaderRanksRow struct {
+	ScopeKind string  `json:"scope_kind"`
+	ScopeID   int64   `json:"scope_id"`
+	Kills     int64   `json:"kills"`
+	Solo      int64   `json:"solo"`
+	Isk       float64 `json:"isk"`
+	RankKills int32   `json:"rank_kills"`
+	RankIsk   int32   `json:"rank_isk"`
+}
+
+// Stored leaderboard positions held by one pilot in a period across a
+// caller-supplied list of (scope_kind, scope_id) pairs; each pair hits
+// kill_leaders_pkey directly.
+func (q *Queries) ListPilotLeaderRanks(ctx context.Context, arg ListPilotLeaderRanksParams) ([]ListPilotLeaderRanksRow, error) {
+	rows, err := q.db.Query(ctx, listPilotLeaderRanks,
+		arg.ScopeKinds,
+		arg.ScopeIds,
+		arg.Period,
+		arg.CharacterID,
+		arg.ByIsk,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPilotLeaderRanksRow
+	for rows.Next() {
+		var i ListPilotLeaderRanksRow
+		if err := rows.Scan(
+			&i.ScopeKind,
+			&i.ScopeID,
+			&i.Kills,
+			&i.Solo,
+			&i.Isk,
+			&i.RankKills,
+			&i.RankIsk,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPublicKillsByID = `-- name: ListPublicKillsByID :many
 SELECT killmail_id, hash, killmail_time, system_id, region_id, location_id, victim_character_id, victim_corporation_id, victim_alliance_id, victim_faction_id, ship_type_id, damage_taken, attacker_count, fb_character_id, fb_corporation_id, fb_alliance_id, fb_ship_type_id, npc, solo, awox, points, value_zkill, value_ours, value_dropped_ours, value_coverage, priced_at, source, public, ingested_at FROM kills WHERE killmail_id = ANY($1::bigint[]) AND public
 `

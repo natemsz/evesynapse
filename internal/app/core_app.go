@@ -71,6 +71,10 @@ type Application struct {
 	// record and SDE tables per keystroke.
 	searchIdx searchIndexState
 
+	// searchAff caches per-user social and location affinity for
+	// search ranking (search_affinity.go).
+	searchAff searchAffinityCache
+
 	// nameMarks records which snapshots the name warm-up last
 	// harvested in a complete pass (worker_name_marks.go).
 	nameMarks nameHarvestMarks

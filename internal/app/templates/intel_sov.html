@@ -15,7 +15,7 @@
   <div class="l-panel"><p class="prose">Sovereignty data is not loaded yet. It is fetched from EVE on a regular cycle and shows here within a few minutes.</p></div>
 {{else}}
   <div class="l-head">
-    <p class="l-head-sum">Updated {{.Updated}}.</p>
+    <p class="l-head-sum l-subtab-note-fallback">{{if .Contests}}<span class="badge kill" data-live-pill role="status" hidden>Live</span>{{end}}<span>Updated <time datetime="{{rfc3339 .UpdatedAt}}" data-live-ago>{{.Updated}}</time>.</span></p>
     <form class="l-head-act l-filterbar sov-filters" method="get" action="/intel/sov/">
       {{template "filter-toggle" "sov-filters"}}
       <div class="filter-fields" id="sov-filters" data-narrow="sheet" data-sheet-title="Sovereignty filters">
@@ -89,7 +89,6 @@
     <section class="l-panel sov-panel" id="sov-contests" aria-labelledby="sov-contests-h" data-sov-fights{{if .Contests}} data-live{{end}}>
       <div class="sov-ph">
         <h2 id="sov-contests-h">Live contests{{if .ContestTotal}} <span class="cnt">{{.ContestTotal}}</span>{{end}}</h2>
-        <span class="badge kill sov-live-pill" data-live-pill role="status" hidden>Live</span>
         {{if gt .ContestTotal 3}}<input class="sov-search" type="search" placeholder="Filter by system, region or alliance" aria-label="Filter live contests" data-table-filter="sov-contests-t" data-row-class="sov-row">{{end}}
       </div>
       {{if .Contests}}

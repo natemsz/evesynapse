@@ -1631,6 +1631,108 @@ func (q *Queries) ListIntelReportsAcrossChannels(ctx context.Context, arg ListIn
 	return items, nil
 }
 
+const listIntelReportsAcrossChannelsForPilot = `-- name: ListIntelReportsAcrossChannelsForPilot :many
+SELECT id, channel_id, system_id, author_user_id, reporter, text, pilots, hostiles, clear, scan_id, source, seen_at, created_at, kind, analysis, group_id
+FROM intel_reports
+WHERE channel_id = ANY($1::bigint[])
+  AND (cardinality($2::bigint[]) = 0 OR system_id = ANY($2::bigint[]))
+  AND id > $3::bigint
+  AND (seen_at, id) < ($4::timestamptz, $5::bigint)
+  AND (
+    author_character_id = $6::bigint
+    OR ($7::text <> '' AND (
+      text ILIKE '%' || $7::text || '%' ESCAPE '\'
+      OR pilots ILIKE '%' || $7::text || '%' ESCAPE '\'
+    ))
+    OR (scan_id <> '' AND EXISTS (
+      SELECT 1 FROM scans s
+      WHERE s.id = intel_reports.scan_id AND s.kind = 'local'
+        AND s.result::jsonb -> 'local' -> 'pilots' @> jsonb_build_array(jsonb_build_object('id', $6::bigint))
+    ))
+  )
+ORDER BY seen_at DESC, id DESC
+LIMIT $8::int
+`
+
+type ListIntelReportsAcrossChannelsForPilotParams struct {
+	ChannelIds  []int64   `json:"channel_ids"`
+	SystemIds   []int64   `json:"system_ids"`
+	AfterID     int64     `json:"after_id"`
+	BeforeAt    time.Time `json:"before_at"`
+	BeforeID    int64     `json:"before_id"`
+	CharacterID int64     `json:"character_id"`
+	NamePattern string    `json:"name_pattern"`
+	MaxRows     int32     `json:"max_rows"`
+}
+
+type ListIntelReportsAcrossChannelsForPilotRow struct {
+	ID           int64     `json:"id"`
+	ChannelID    int64     `json:"channel_id"`
+	SystemID     int64     `json:"system_id"`
+	AuthorUserID int64     `json:"author_user_id"`
+	Reporter     string    `json:"reporter"`
+	Text         string    `json:"text"`
+	Pilots       string    `json:"pilots"`
+	Hostiles     int32     `json:"hostiles"`
+	Clear        bool      `json:"clear"`
+	ScanID       string    `json:"scan_id"`
+	Source       string    `json:"source"`
+	SeenAt       time.Time `json:"seen_at"`
+	CreatedAt    time.Time `json:"created_at"`
+	Kind         string    `json:"kind"`
+	Analysis     string    `json:"analysis"`
+	GroupID      int64     `json:"group_id"`
+}
+
+// Same feed narrowed to reports that include one pilot: authored by
+// them, naming them in text or pilot list, or carrying a local scan
+// with their character id.
+func (q *Queries) ListIntelReportsAcrossChannelsForPilot(ctx context.Context, arg ListIntelReportsAcrossChannelsForPilotParams) ([]ListIntelReportsAcrossChannelsForPilotRow, error) {
+	rows, err := q.db.Query(ctx, listIntelReportsAcrossChannelsForPilot,
+		arg.ChannelIds,
+		arg.SystemIds,
+		arg.AfterID,
+		arg.BeforeAt,
+		arg.BeforeID,
+		arg.CharacterID,
+		arg.NamePattern,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListIntelReportsAcrossChannelsForPilotRow
+	for rows.Next() {
+		var i ListIntelReportsAcrossChannelsForPilotRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ChannelID,
+			&i.SystemID,
+			&i.AuthorUserID,
+			&i.Reporter,
+			&i.Text,
+			&i.Pilots,
+			&i.Hostiles,
+			&i.Clear,
+			&i.ScanID,
+			&i.Source,
+			&i.SeenAt,
+			&i.CreatedAt,
+			&i.Kind,
+			&i.Analysis,
+			&i.GroupID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listIntelReportsByGateSystem = `-- name: ListIntelReportsByGateSystem :many
 SELECT id, channel_id, system_id, author_user_id, reporter, text, pilots, hostiles, clear, scan_id, source, seen_at, created_at, kind, analysis
 FROM intel_reports
@@ -2149,6 +2251,95 @@ func (q *Queries) ListRecentThreads(ctx context.Context, arg ListRecentThreadsPa
 	var items []ListRecentThreadsRow
 	for rows.Next() {
 		var i ListRecentThreadsRow
+		if err := rows.Scan(
+			&i.ThreadID,
+			&i.ChannelID,
+			&i.SystemID,
+			&i.LatestAt,
+			&i.Composite,
+			&i.Systems,
+			&i.LastSystemID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRecentThreadsForPilot = `-- name: ListRecentThreadsForPilot :many
+SELECT t.thread_id, t.channel_id, t.system_id, t.latest_at, t.composite,
+  (SELECT count(DISTINCT g.system_id) FROM intel_group_composites g WHERE g.thread_id = t.thread_id) AS systems,
+  (SELECT g.system_id FROM intel_group_composites g WHERE g.thread_id = t.thread_id ORDER BY g.latest_at DESC LIMIT 1)::bigint AS last_system_id
+FROM (
+  SELECT DISTINCT ON (c.thread_id) c.thread_id, c.channel_id, c.system_id, c.latest_at, c.composite
+  FROM intel_group_composites c
+  WHERE c.channel_id = ANY($1::bigint[]) AND c.thread_id > 0
+    AND (cardinality($2::bigint[]) = 0 OR c.system_id = ANY($2::bigint[]))
+    AND c.latest_at >= $3::timestamptz
+    AND EXISTS (
+      SELECT 1 FROM intel_reports r
+      WHERE r.group_id = c.group_id
+        AND r.channel_id = c.channel_id
+        AND (
+          r.author_character_id = $4::bigint
+          OR ($5::text <> '' AND (
+            r.text ILIKE '%' || $5::text || '%' ESCAPE '\'
+            OR r.pilots ILIKE '%' || $5::text || '%' ESCAPE '\'
+          ))
+          OR (r.scan_id <> '' AND EXISTS (
+            SELECT 1 FROM scans s
+            WHERE s.id = r.scan_id AND s.kind = 'local'
+              AND s.result::jsonb -> 'local' -> 'pilots' @> jsonb_build_array(jsonb_build_object('id', $4::bigint))
+          ))
+        )
+    )
+  ORDER BY c.thread_id, c.latest_at DESC
+) t
+ORDER BY t.latest_at DESC
+LIMIT $6
+`
+
+type ListRecentThreadsForPilotParams struct {
+	ChannelIds  []int64   `json:"channel_ids"`
+	SystemIds   []int64   `json:"system_ids"`
+	Since       time.Time `json:"since"`
+	CharacterID int64     `json:"character_id"`
+	NamePattern string    `json:"name_pattern"`
+	MaxRows     int32     `json:"max_rows"`
+}
+
+type ListRecentThreadsForPilotRow struct {
+	ThreadID     int64        `json:"thread_id"`
+	ChannelID    int64        `json:"channel_id"`
+	SystemID     int64        `json:"system_id"`
+	LatestAt     sql.NullTime `json:"latest_at"`
+	Composite    string       `json:"composite"`
+	Systems      int64        `json:"systems"`
+	LastSystemID int64        `json:"last_system_id"`
+}
+
+// Recent threads narrowed to groups that have a report including one
+// pilot (as author, in text or pilot list, or in a local scan).
+func (q *Queries) ListRecentThreadsForPilot(ctx context.Context, arg ListRecentThreadsForPilotParams) ([]ListRecentThreadsForPilotRow, error) {
+	rows, err := q.db.Query(ctx, listRecentThreadsForPilot,
+		arg.ChannelIds,
+		arg.SystemIds,
+		arg.Since,
+		arg.CharacterID,
+		arg.NamePattern,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRecentThreadsForPilotRow
+	for rows.Next() {
+		var i ListRecentThreadsForPilotRow
 		if err := rows.Scan(
 			&i.ThreadID,
 			&i.ChannelID,

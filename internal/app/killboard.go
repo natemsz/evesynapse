@@ -449,6 +449,9 @@ func (app *Application) handleKillboard(w http.ResponseWriter, r *http.Request) 
 	v.Stats, v.Top = app.killboardBoardStats(ctx, names, v.ScopeKind, v.ScopeID, v.ScopeName)
 	v.FleetRecord = app.fleetRecord(ctx, v.ScopeKind, v.ScopeID)
 	data.Killboard = v
+	if !paged && f.Date.IsZero() {
+		data.SubTabMeta = &module.SubTabMeta{Live: true}
+	}
 	title := "Killboard"
 	if v.ScopeName != "" {
 		title = v.ScopeName + " · Killboard"

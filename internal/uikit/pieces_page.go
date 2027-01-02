@@ -26,7 +26,7 @@ var pagePieces = []Piece{
 			{".l-head-sum", "the one-line summary"},
 			{".l-head-who", "on the name of whom the page is about, in the sum: it is left out where the picker beside it already says it"},
 			{".l-head-act", "holds the main action and sits at the far end"},
-			{".l-subtab-note-fallback", "repeats a tab's note in the page on a phone, where the tab row has no room for it"},
+			{".l-subtab-note-fallback", "repeats a subtab note (ShellData.SubTabNote or ShellData.SubTabMeta) inside the page below 1280px or when .subnav-note-fallback is set because the tab row lacks horizontal room for both its tabs and the note"},
 		},
 	},
 	{

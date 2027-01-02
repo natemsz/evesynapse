@@ -237,6 +237,10 @@ type searchHit struct {
 	// and its color step (0 null to 10 for 1.0); systems only.
 	Sec     string `json:"sec,omitempty"`
 	SecTier int    `json:"secTier,omitempty"`
+	// affinity and fuzzyDist are unexported ranking signals kept out
+	// of JSON responses (search_affinity.go, search_typos.go).
+	affinity  int
+	fuzzyDist int
 }
 
 func nameMatchTier(name, q string) (tier int, ok bool) {
@@ -246,16 +250,79 @@ func nameMatchTier(name, q string) (tier int, ok bool) {
 		return 0, true
 	case strings.Contains(lowerName, lowerQ):
 		return 1, true
+	case multiWordPrefixMatch(lowerName, lowerQ):
+		return 1, true
 	}
 	return 0, false
 }
 
+// isWordStartMatch reports whether lowerQ matches the start of any
+// word in lowerName (or multi-word prefixes), distinguishing
+// word-boundary matches like "Nennamaila" from mid-word substrings
+// like "Permanent" for "nen".
+func isWordStartMatch(lowerName, lowerQ string) bool {
+	if strings.HasPrefix(lowerName, lowerQ) {
+		return true
+	}
+	if multiWordPrefixMatch(lowerName, lowerQ) {
+		return true
+	}
+	for _, w := range searchWordsOf(lowerName) {
+		if strings.HasPrefix(w, lowerQ) {
+			return true
+		}
+	}
+	return false
+}
+
+// multiWordPrefixMatch reports whether every whitespace-separated word
+// in lowerQ is a prefix of a distinct word in lowerName in order (for
+// example, "nen hanako" matches "nene hanako"). Single-word queries
+// return false so prefix/substring checks stay unchanged.
+func multiWordPrefixMatch(lowerName, lowerQ string) bool {
+	if !strings.ContainsAny(lowerQ, " 	") {
+		return false
+	}
+	qWords := searchWordsOf(lowerQ)
+	if len(qWords) < 2 {
+		return false
+	}
+	nWords := searchWordsOf(lowerName)
+	if len(nWords) < len(qWords) {
+		return false
+	}
+	ni := 0
+	for _, qw := range qWords {
+		found := false
+		for ni < len(nWords) {
+			if strings.HasPrefix(nWords[ni], qw) {
+				ni++
+				found = true
+				break
+			}
+			ni++
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}
+
 func sortHitsByName(hits []searchHit, q string) {
 	sort.SliceStable(hits, func(i, j int) bool {
-		ti, _ := nameMatchTier(hits[i].Name, q)
-		tj, _ := nameMatchTier(hits[j].Name, q)
-		if ti != tj {
-			return ti < tj
+		if hits[i].fuzzyDist != hits[j].fuzzyDist {
+			return hits[i].fuzzyDist < hits[j].fuzzyDist
+		}
+		if hits[i].fuzzyDist == 0 {
+			ti, _ := nameMatchTier(hits[i].Name, q)
+			tj, _ := nameMatchTier(hits[j].Name, q)
+			if ti != tj {
+				return ti < tj
+			}
+		}
+		if hits[i].affinity != hits[j].affinity {
+			return hits[i].affinity > hits[j].affinity
 		}
 		return strings.ToLower(hits[i].Name) < strings.ToLower(hits[j].Name)
 	})

@@ -299,3 +299,98 @@ LIMIT sqlc.arg(max_rows)::integer;
 -- The kills a page names, by id, public only.
 -- name: ListPublicKillsByID :many
 SELECT * FROM kills WHERE killmail_id = ANY(sqlc.arg(ids)::bigint[]) AND public;
+
+-- One pilot's personal leaderboards for a period: ships flown, hulls
+-- destroyed, systems, target corporations, target alliances and biggest
+-- kills. Walks only kill_attackers_char_idx for that pilot (capped at
+-- 2000 newest attacker rows) so a pilot with no kills scans nothing and
+-- a high-volume pilot stays bounded.
+-- name: ListPilotLeaderBoards :many
+WITH mine AS MATERIALIZED (
+    SELECT k.killmail_id, k.system_id, k.region_id, k.ship_type_id,
+           k.victim_corporation_id, k.victim_alliance_id,
+           k.solo, COALESCE(k.value_ours, 0)::double precision AS isk,
+           a.ship_type_id AS flown_ship_type_id
+    FROM (
+        SELECT DISTINCT ON (a.killmail_id) a.killmail_id, a.ship_type_id
+        FROM kill_attackers a
+        WHERE a.character_id = sqlc.arg(character_id)::bigint AND a.character_id > 0
+        ORDER BY a.killmail_id DESC
+        LIMIT 2000
+    ) a
+    JOIN kills k ON k.killmail_id = a.killmail_id
+    WHERE k.public AND NOT k.npc
+      AND k.victim_character_id <> sqlc.arg(character_id)::bigint
+      AND k.killmail_time >= sqlc.arg(since)::timestamptz
+      AND COALESCE(k.value_ours, 0) >= sqlc.arg(padding_value)::double precision
+),
+grouped AS (
+    SELECT 'ship_used'::text AS board, flown_ship_type_id AS entity_id,
+           count(*)::bigint AS kills, (count(*) FILTER (WHERE solo))::bigint AS solo,
+           COALESCE(sum(isk), 0)::double precision AS isk
+    FROM mine
+    WHERE flown_ship_type_id > 0 AND flown_ship_type_id NOT IN (670, 33328)
+    GROUP BY flown_ship_type_id
+    UNION ALL
+    SELECT 'ship_lost'::text, ship_type_id,
+           count(*)::bigint, (count(*) FILTER (WHERE solo))::bigint,
+           COALESCE(sum(isk), 0)::double precision
+    FROM mine
+    WHERE ship_type_id > 0
+    GROUP BY ship_type_id
+    UNION ALL
+    SELECT 'system'::text, system_id,
+           count(*)::bigint, (count(*) FILTER (WHERE solo))::bigint,
+           COALESCE(sum(isk), 0)::double precision
+    FROM mine
+    WHERE system_id > 0
+    GROUP BY system_id
+    UNION ALL
+    SELECT 'corporation'::text, victim_corporation_id,
+           count(*)::bigint, (count(*) FILTER (WHERE solo))::bigint,
+           COALESCE(sum(isk), 0)::double precision
+    FROM mine
+    WHERE victim_corporation_id > 0 AND victim_corporation_id NOT BETWEEN 1000000 AND 1999999
+    GROUP BY victim_corporation_id
+    UNION ALL
+    SELECT 'alliance'::text, victim_alliance_id,
+           count(*)::bigint, (count(*) FILTER (WHERE solo))::bigint,
+           COALESCE(sum(isk), 0)::double precision
+    FROM mine
+    WHERE victim_alliance_id > 0
+    GROUP BY victim_alliance_id
+    UNION ALL
+    SELECT 'kill'::text, killmail_id, 1::bigint,
+           (CASE WHEN solo THEN 1 ELSE 0 END)::bigint, isk
+    FROM mine
+),
+ranked AS (
+    SELECT board, entity_id, kills, solo, isk,
+           row_number() OVER (
+               PARTITION BY board
+               ORDER BY CASE WHEN board = 'kill' OR sqlc.arg(by_isk)::boolean THEN isk ELSE kills::double precision END DESC,
+                        CASE WHEN board = 'kill' OR sqlc.arg(by_isk)::boolean THEN kills::double precision ELSE isk END DESC,
+                        entity_id
+           )::integer AS rn
+    FROM grouped
+    WHERE sqlc.arg(only_board)::text = '' OR board = sqlc.arg(only_board)::text
+)
+SELECT board, entity_id, kills, solo, isk, rn
+FROM ranked
+WHERE rn <= sqlc.arg(max_rows)::integer
+ORDER BY board, rn;
+
+-- Stored leaderboard positions held by one pilot in a period across a
+-- caller-supplied list of (scope_kind, scope_id) pairs; each pair hits
+-- kill_leaders_pkey directly.
+-- name: ListPilotLeaderRanks :many
+SELECT k.scope_kind, k.scope_id, k.kills, k.solo, k.isk, k.rank_kills, k.rank_isk
+FROM unnest(sqlc.arg(scope_kinds)::text[]) WITH ORDINALITY AS sk(scope_kind, ord)
+JOIN unnest(sqlc.arg(scope_ids)::bigint[]) WITH ORDINALITY AS si(scope_id, ord) ON si.ord = sk.ord
+JOIN kill_leaders k
+  ON k.period = sqlc.arg(period)::text
+ AND k.scope_kind = sk.scope_kind
+ AND k.scope_id = si.scope_id
+ AND k.board = 'character'
+ AND k.entity_id = sqlc.arg(character_id)::bigint
+ORDER BY (CASE WHEN sqlc.arg(by_isk)::boolean THEN k.rank_isk ELSE k.rank_kills END), k.scope_kind, k.scope_id;

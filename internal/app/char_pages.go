@@ -137,9 +137,10 @@ func (app *Application) LocationTitle(ctx context.Context, id int64, locType str
 type characterView struct {
 	CharacterID   int64
 	CharacterName string
-	Loaded        bool              // anything has loaded
-	Warming       bool              // nothing has been read from ESI yet
-	Read          map[string]string // how long ago each snapshot was read, by its kind
+	Loaded        bool                 // anything has loaded
+	Warming       bool                 // nothing has been read from ESI yet
+	Read          map[string]string    // how long ago each snapshot was read, by its kind
+	ReadAt        map[string]time.Time // raw fetched_at timestamp per snapshot kind
 
 	Share            *module.ShareCard // the Share Pilot Card dialog
 	ShareProfileHref string            // the character's public profile
@@ -247,7 +248,7 @@ func (app *Application) handleCharacter(w http.ResponseWriter, r *http.Request) 
 
 	app.foresightOpened(ctx, app.userID(ctx), foresightSkillsView(active.CharacterID))
 	app.applyAccountTheme(ctx, &data.ShellData)
-	view := &characterView{CharacterID: active.CharacterID, CharacterName: active.Name, Read: map[string]string{}}
+	view := &characterView{CharacterID: active.CharacterID, CharacterName: active.Name, Read: map[string]string{}, ReadAt: map[string]time.Time{}}
 	view.Share = pilotShareView(active.CharacterID, active.Name, data.ThemeScheme, data.ThemeVision)
 	view.ShareProfileHref = "/pilot/?character=" + strconv.FormatInt(active.CharacterID, 10) + "&view=public"
 
@@ -262,6 +263,15 @@ func (app *Application) handleCharacter(w http.ResponseWriter, r *http.Request) 
 	view.State = parseOverviewState(r)
 	data.CharacterPage = view
 	app.fillCharacterView(ctx, active, view)
+	if syncAt := characterFrequentSyncAt(view.ReadAt); !syncAt.IsZero() {
+		now := time.Now()
+		data.SubTabMeta = &module.SubTabMeta{
+			Dot:  cadenceCharacterSync.state(syncAt, now) == "ok",
+			Text: "Last synced ",
+			At:   syncAt,
+			Age:  ageText(now, syncAt),
+		}
+	}
 
 	app.render(ctx, w, http.StatusOK, "character.html", data)
 }
@@ -292,8 +302,34 @@ func (app *Application) characterSnapshot(ctx context.Context, view *characterVi
 	at, ok := app.loadSnapshotAt(ctx, view.CharacterID, kind, out)
 	if ok {
 		view.Read[kind] = ageText(time.Now(), at)
+		if view.ReadAt != nil {
+			view.ReadAt[kind] = at
+		}
 	}
 	return ok
+}
+
+// characterFrequentKinds are the character snapshots ESI refreshes on
+// a short window (5s to 2m), used for the subnav's "Last synced"
+// readout so long-window snapshots like profile (24h) or fatigue (5m)
+// never skew it.
+var characterFrequentKinds = []string{
+	esi.SnapLocation,
+	esi.SnapShip,
+	esi.SnapOnline,
+	esi.SnapWallet,
+	esi.SnapSkillqueue,
+	esi.SnapSkills,
+}
+
+func characterFrequentSyncAt(readAt map[string]time.Time) time.Time {
+	var latest time.Time
+	for _, kind := range characterFrequentKinds {
+		if at, ok := readAt[kind]; ok && at.After(latest) {
+			latest = at
+		}
+	}
+	return latest
 }
 
 // fillCharacterStatus: online state and login history.

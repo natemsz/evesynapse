@@ -1024,6 +1024,23 @@ func (app *Application) renderFleet(w http.ResponseWriter, r *http.Request, op d
 		view.LogPilots = app.fleetConsentChoices(ctx, op.ID, v)
 	}
 	data := pageData{ShellData: app.PublicShell(ctx), Op: view}
+	if lv := view.LiveView; lv != nil && lv.Has {
+		meta := &module.SubTabMeta{
+			Dot:      !lv.Stale,
+			At:       lv.AsOfAt,
+			Age:      lv.AsOf,
+			TimeHook: "fl-asof",
+		}
+		if lv.Stale {
+			meta.Text = "Out of date · last read "
+		} else {
+			meta.Text = "Live · last read "
+		}
+		if lv.Running != "" {
+			meta.Tail = " · running " + lv.Running
+		}
+		data.SubTabMeta = meta
+	}
 	// The tab opens by the fleet's address, where a share link does not
 	// count, so it is offered only to those it would let in.
 	direct := facts
